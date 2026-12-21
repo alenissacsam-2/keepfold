@@ -130,21 +130,12 @@
     ],
     "plural": false
   },
-  "/keepfold mock · paste in Claude": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "/keepfold review · paste in Claude": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -423,6 +414,15 @@
     "files": [
       "src/AppPalette.tsx",
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Active": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -751,15 +751,6 @@
     ],
     "plural": false
   },
-  "Applications": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Applied.": {
     "where": [
       "app"
@@ -1056,7 +1047,7 @@
     ],
     "files": [
       "src/dash/home/model.ts",
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -1376,6 +1367,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "By topic": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -2059,6 +2059,15 @@
     ],
     "plural": false
   },
+  "Companies": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Compare two apps": {
     "where": [
       "app"
@@ -2093,7 +2102,8 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -2333,6 +2343,15 @@
     ],
     "plural": false
   },
+  "Copy a prompt to add the steps": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Copy details": {
     "where": [
       "app"
@@ -2476,7 +2495,16 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Copy mock prompt for {name}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -2495,7 +2523,7 @@
     ],
     "files": [
       "src/dash/home/Due.tsx",
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -2598,6 +2626,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Coursework": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -2743,6 +2780,24 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Deadline today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Deadline {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -2980,9 +3035,11 @@
   },
   "Done": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/study/PathDetail.tsx",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
@@ -3000,6 +3057,15 @@
     "files": [
       "src/screens/review.tsx",
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Done {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -3140,6 +3206,26 @@
     ],
     "plural": false
   },
+  "Dropped": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Dropped {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
   "Drugs": {
     "where": [
       "app"
@@ -3173,7 +3259,8 @@
     ],
     "files": [
       "src/dash/brain/Legend.tsx",
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -3192,7 +3279,7 @@
     ],
     "files": [
       "src/dash/home/Due.tsx",
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -3201,7 +3288,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -3220,6 +3307,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Each button copies a prompt. Paste it in Claude to begin.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -3426,6 +3522,15 @@
     ],
     "plural": false
   },
+  "Every concept here is solid.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Every saved chat is deleted from this computer. This cannot be undone.": {
     "where": [
       "app"
@@ -3509,15 +3614,6 @@
     ],
     "plural": false
   },
-  "Exam": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Exams": {
     "where": [
       "app"
@@ -3551,7 +3647,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -3560,16 +3656,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
-  "Explain it back": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -3869,6 +3956,24 @@
     ],
     "plural": false
   },
+  "Finished": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Finished {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
   "Finished.": {
     "where": [
       "app"
@@ -3951,6 +4056,15 @@
     ],
     "plural": false
   },
+  "Follow a syllabus": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Follow the system theme": {
     "where": [
       "app",
@@ -3976,15 +4090,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Forecast recall on the day: {pct}%": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -4515,7 +4620,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -4882,15 +4987,6 @@
     ],
     "plural": false
   },
-  "In {n} day | In {n} days": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": true
-  },
   "Include private browsing pages in git history": {
     "where": [
       "app"
@@ -5001,11 +5097,9 @@
   },
   "Interview": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/study/Study.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -6118,7 +6212,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Subjects.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/Subjects.tsx",
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -6142,6 +6238,15 @@
     ],
     "plural": false
   },
+  "Learn something new": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Learning": {
     "where": [
       "dash"
@@ -6158,6 +6263,15 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Left": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -6764,7 +6878,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Study.tsx",
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -6985,15 +7100,6 @@
     ],
     "plural": false
   },
-  "Needs you most": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Needs you stopped offering {list}; Status has Resume.": {
     "where": [
       "app"
@@ -7104,12 +7210,57 @@
     ],
     "plural": false
   },
+  "Next step: {step}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Next test {when}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Next test: {name} {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Next test: {name} {when}, {pct}% ready": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Next: restart Claude Desktop": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Next: {name} {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -7217,7 +7368,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -7235,7 +7386,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -7293,6 +7444,24 @@
     ],
     "plural": false
   },
+  "No concepts yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "No concepts yet. They show up here as you learn them.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "No evidence yet. Try /keepfold learn on it.": {
     "where": [
       "dash"
@@ -7320,12 +7489,12 @@
     ],
     "plural": false
   },
-  "No interview or application yet. Tell any Claude chat about one.": {
+  "No learning path yet.": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -7401,7 +7570,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -7486,12 +7655,31 @@
     ],
     "plural": false
   },
-  "No test with a date yet. Tell any Claude chat about a test and its date.": {
+  "No sprint yet": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "No sprint yet.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "No steps yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -7501,15 +7689,6 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
-    ],
-    "plural": false
-  },
-  "No topics yet.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -7754,6 +7933,16 @@
     ],
     "plural": false
   },
+  "Not studied yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
   "Not used: {error}": {
     "where": [
       "app"
@@ -7899,6 +8088,15 @@
     "files": [
       "src/dash/home/Due.tsx",
       "src/dash/home/Lead.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing is due.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -8049,15 +8247,6 @@
     ],
     "plural": false
   },
-  "Nothing taught is waiting to be checked.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Nothing to change.": {
     "where": [
       "app"
@@ -8092,15 +8281,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Nothing to study yet. Run /keepfold in Claude to pick what to learn next.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -8155,6 +8335,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Now": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -8763,7 +8952,8 @@
     "files": [
       "src/dash/brain/model.ts",
       "src/dash/home/Week.tsx",
-      "src/dash/home/words.ts"
+      "src/dash/home/words.ts",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -8884,6 +9074,15 @@
     ],
     "plural": false
   },
+  "Past companies ({n})": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Past history": {
     "where": [
       "app"
@@ -8996,6 +9195,15 @@
     ],
     "plural": false
   },
+  "Phases": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Pick a model above; Save choice keeps it. Load is for LM Studio models: it starts LM Studio and loads the model. Ollama loads its models by itself. Test sends one made-up sentence and shows the answer and time. {link} in LM Studio, or download an Ollama model below.": {
     "where": [
       "app"
@@ -9073,7 +9281,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -9438,15 +9646,6 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
-    ],
-    "plural": false
-  },
-  "Readiness": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -9988,7 +10187,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -9997,7 +10196,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -10214,15 +10413,6 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
-    ],
-    "plural": false
-  },
-  "Same as a week ago ({pct}%).": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -11017,6 +11207,7 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
+      "src/dash/study/PathDetail.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -11075,12 +11266,21 @@
     ],
     "plural": false
   },
+  "Show concepts": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Show fewer": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -11399,6 +11599,24 @@
     ],
     "plural": false
   },
+  "Start a new path": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "Start a path": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Start a recall": {
     "where": [
       "app"
@@ -11423,7 +11641,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -11433,6 +11651,15 @@
     ],
     "files": [
       "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Start placement prep": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -11551,6 +11778,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Steps come from your chats.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -11753,15 +11989,6 @@
     ],
     "plural": false
   },
-  "Studying for:": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Studying now": {
     "where": [
       "dash"
@@ -11905,7 +12132,7 @@
     ],
     "files": [
       "src/dash/home/model.ts",
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -12620,6 +12847,15 @@
     ],
     "plural": false
   },
+  "This week on this path": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Tick at least one browser.": {
     "where": [
       "app"
@@ -12670,7 +12906,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Study.tsx",
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -12681,7 +12918,6 @@
     ],
     "files": [
       "src/dash/home/Kept.tsx",
-      "src/dash/study/Study.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -12706,11 +12942,9 @@
   },
   "Tomorrow": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/study/Study.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -12765,8 +12999,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts",
-      "src/dash/study/Study.tsx"
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -12776,15 +13009,6 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
-    ],
-    "plural": false
-  },
-  "Topics for {test}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -13230,15 +13454,6 @@
     ],
     "plural": false
   },
-  "Up from {pct}% a week ago.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Up next": {
     "where": [
       "app"
@@ -13455,7 +13670,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -14040,6 +14255,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Where you are": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -14665,6 +14889,15 @@
     ],
     "plural": false
   },
+  "Your paths": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Your picks only choose the order of Home. AI apps never see them.": {
     "where": [
       "app"
@@ -15244,6 +15477,15 @@
     ],
     "plural": false
   },
+  "in {n} day | in {n} days": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": true
+  },
   "indexed {n}": {
     "where": [
       "app"
@@ -15386,7 +15628,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -15395,7 +15637,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -15404,7 +15646,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },
@@ -15833,15 +16075,6 @@
     ],
     "plural": false
   },
-  "ready": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "refresh due today": {
     "where": [
       "dash"
@@ -15938,7 +16171,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -16087,7 +16320,17 @@
       "src/ago.ts",
       "src/capture.ts",
       "src/dash/brain/model.ts",
-      "src/dash/brain/words.ts"
+      "src/dash/brain/words.ts",
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "tomorrow": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -16164,7 +16407,8 @@
       "src/ago.ts",
       "src/capture.ts",
       "src/dash/brain/model.ts",
-      "src/dash/brain/words.ts"
+      "src/dash/brain/words.ts",
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -16347,6 +16591,15 @@
       "src/dash/home/Week.tsx"
     ],
     "plural": false
+  },
+  "{done} of {n} step ticked | {done} of {n} steps ticked": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
+    ],
+    "plural": true
   },
   "{done} of {n} still in place": {
     "where": [
@@ -16650,6 +16903,15 @@
     ],
     "plural": false
   },
+  "{name} {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "{name}, opens a website": {
     "where": [
       "app"
@@ -16721,7 +16983,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": true
   },
@@ -16734,12 +16996,12 @@
     ],
     "plural": true
   },
-  "{n} application open | {n} applications open": {
+  "{n} application | {n} applications": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": true
   },
@@ -16845,21 +17107,22 @@
     ],
     "plural": true
   },
-  "{n} concept is solid so far | {n} concepts are solid so far": {
+  "{n} company | {n} companies": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/pathwords.ts"
     ],
     "plural": true
   },
-  "{n} concept taught and not checked yet | {n} concepts taught and not checked yet": {
+  "{n} concept | {n} concepts": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/pathwords.ts"
     ],
     "plural": true
   },
@@ -16889,6 +17152,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": true
+  },
+  "{n} day to its deadline | {n} days to its deadline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": true
   },
@@ -16933,7 +17205,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Subjects.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/dash/study/Subjects.tsx",
+      "src/dash/study/pathwords.ts"
     ],
     "plural": true
   },
@@ -17085,6 +17359,15 @@
     ],
     "plural": false
   },
+  "{n} more step | {n} more steps": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": true
+  },
   "{n} need you. Clear them and the box sleeps.": {
     "where": [
       "app"
@@ -17160,6 +17443,15 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": true
+  },
+  "{n} path. | {n} paths.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": true
   },
@@ -17340,7 +17632,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -17349,7 +17641,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/reader/Reader.tsx"
+      "src/dash/reader/Reader.tsx",
+      "src/dash/study/PathCard.tsx",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -17416,12 +17710,12 @@
     ],
     "plural": false
   },
-  "{solid} / {total} solid": {
+  "{solid} of {total} concepts solid": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -17430,7 +17724,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },

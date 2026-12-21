@@ -5,7 +5,8 @@ import { LIVE } from './mode';
 import { dash } from './store';
 
 // Sections, as the old dashboard script's show(): replaceState (never pushState); hashchange shows the section;
-// boot reads the hash, else Home; the page scrolls to the top on a change.
+// boot reads the hash, else Home; the page scrolls to the top on a change. Study alone has a sub-address, #study/<path id>:
+// `sub` is that id (decoded), null on every other address.
 // Old addresses: Library is now the Brain's list, Ideas a card on Home; You, Timeline and Help moved to the app (only the live
 // page can follow them: a snapshot has no app, so it opens Home).
 const MOVED: Record<string, string> = { library: 'brain', ideas: 'home' };
@@ -17,16 +18,33 @@ function resolve(h: string): Section {
   if (LIVE && OTHER[h]) location.replace(OTHER[h]);
   return (ALL as readonly string[]).includes(name) ? (name as Section) : 'home';
 }
-export const route = createStore({ current: resolve(location.hash.slice(1)) });
+
+/** A hash split into its section, the text after the slash and, for Study, that text decoded as a path id. */
+function split(hash: string): { head: string; rest: string; sub: string | null } {
+  const [head, ...tail] = hash.split('/'), rest = tail.join('/');
+  let sub: string | null = null;
+  try {
+    sub = head === 'study' && rest ? decodeURIComponent(rest) : null;
+  } catch {
+    /* a bad escape: the overview */
+  }
+  return { head, rest, sub };
+}
+const first = split(location.hash.slice(1));
+export const route = createStore({ current: resolve(first.head), sub: first.sub });
 
 export function show(name: string) {
   const list = sectionsFor(dash.get().home);
-  const target = resolve(name);
+  const { head, rest, sub } = split(name);
+  const target = resolve(head);
   const next = list.includes(target) ? target : 'home';
-  const changed = next !== route.get().current;
-  if (changed) route.set({ current: next });
+  const keep = next === 'study' && head === 'study' ? sub : null;
+  const cur = route.get();
+  const changed = next !== cur.current || keep !== cur.sub;
+  if (changed) route.set({ current: next, sub: keep });
+  const hash = '#' + next + (keep != null ? '/' + rest : '');
   try {
-    if (location.hash !== '#' + next) history.replaceState(null, '', '#' + next); // an old name is rewritten even on the place it lands on
+    if (location.hash !== hash) history.replaceState(null, '', hash); // an old name is rewritten even on the place it lands on
   } catch {
     /* a file URL may refuse */
   }

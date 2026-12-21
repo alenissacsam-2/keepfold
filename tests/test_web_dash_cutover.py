@@ -465,11 +465,14 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                     "'/keepfold reflect'",
                     "'/keepfold review'",
                     "'/keepfold learn'",
-                    "a ? `/keepfold mock ${a.id}` : '/keepfold mock'",  # Study's Copy mock prompt
+                    "'/keepfold plan'",  # Study's three ways to start a path, and its Start a new path
+                    "'/keepfold plan placement'",
+                    "'/keepfold plan syllabus'",
                 )
                 or arg.startswith(
                     (
-                        "`/keepfold mock ${a.id}`",
+                        "`/keepfold mock ${mock.id}`",  # a company's mock prompt and the add-steps prompt of a path with no steps
+                        "`/keepfold plan ${bare.id}`",
                         "`/keepfold learn ${i.id}`",
                         "`/keepfold learn ${m.id}`",
                         "async",
