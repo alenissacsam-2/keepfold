@@ -1,7 +1,7 @@
 [
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
    "touch": []
   },
@@ -10,7 +10,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me.",
    "touch": []
   },
@@ -20,7 +20,7 @@
  {
   "out": {
    "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>",
-   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
   "step": "replayed prime 1",
@@ -38,7 +38,7 @@
  {
   "out": {
    "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[dsa.arrays]] [you] — Arrays\n- [[arrays-basics]] [you] — Array basics\n- [[dsa]] [you] — Data structures and algorithms\n</untrusted_note>",
-   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
   "step": "replayed prime 2",
@@ -80,8 +80,8 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
-   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
+   "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
   "step": "after a grade prime 0",
@@ -89,7 +89,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>\n\n## Open mistakes\n<untrusted_note id=\"mistakes\">\n- [[dsa.off-by-one]] [you] — DSA: off-by-one at the loop end\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },

@@ -57,6 +57,7 @@ class _Run:
     parts: list[str]
     left: list[int]  # [characters left], shared with `put`
     put: Callable[..., None]
+    total: int  # the budget these blocks share: `core`'s `total` less the room it keeps
     pinned: list[str] = field(default_factory=list)  # Core's lines
     always: list[tuple] = field(default_factory=list)  # Always' (line, id, bare text)
     kept: set[str] = field(default_factory=set)  # ids Always served: out of Profile, Preferences
@@ -75,11 +76,23 @@ class _Run:
 
 
 def _start(
-    vault: Vault, prompt: str, events, now: datetime, *, withheld, allow, client, reserve: int
+    vault: Vault,
+    prompt: str,
+    events,
+    now: datetime,
+    *,
+    withheld,
+    allow,
+    client,
+    reserve: int,
+    total: int,
+    keep: int,
 ) -> _Run:
     """The shared state: the folds of the log and the vault's me/ pages, and the muted ids."""
     parts: list[str] = []
-    left = [budget.PRIME_MAX - reserve]  # `reserve`: the caller's own first block (handoff)
+    # `reserve`: the caller's own first block (handoff); `keep`: room it holds back for its own
+    # later blocks (Related)
+    left = [total - reserve - keep]
     view = memo.log_view(vault, events) if memo.MEMO else None
     events = events.events if isinstance(events, View) else events  # read-only: never mutated here
     day = local_day(now)
@@ -112,6 +125,7 @@ def _start(
         parts=parts,
         left=left,
         put=budget.putter(parts, left),
+        total=total - keep,
     )
 
 
@@ -120,7 +134,7 @@ def _put_core_and_always(run: _Run) -> None:
     mute = run.xs["mute"]
     run.pinned = standing.core_lines(run.vault, run.served, run.day, run.withheld, run.ids, mute)
     if run.pinned:
-        run.put(standing.CORE_HEAD, "\n".join(run.pinned), "me/core", budget.PRIME_MAX)
+        run.put(standing.CORE_HEAD, "\n".join(run.pinned), "me/core", run.total)
     run.always = standing.always_lines(
         run.vault,
         run.served,
@@ -132,12 +146,10 @@ def _put_core_and_always(run: _Run) -> None:
         pinned=run.pinned,
     )
     if run.always:  # whole lines within ALWAYS_MAX already, so never shrunk either
-        run.put(
-            standing.ALWAYS_HEAD, "\n".join(ln for ln, _, _ in run.always), "me", budget.PRIME_MAX
-        )
+        run.put(standing.ALWAYS_HEAD, "\n".join(ln for ln, _, _ in run.always), "me", run.total)
     run.kept = {c for _, c, _ in run.always if c}  # served once: out of Profile and Preferences
     # the core and the always lines are the user's own preferences, so they come out of their cap
-    run.pref_cap = max(0, budget.PRIME_CAPS["preferences"] - (budget.PRIME_MAX - run.left[0]))
+    run.pref_cap = max(0, budget.PRIME_CAPS["preferences"] - (run.total - run.left[0]))
 
 
 def _reserve_learned(run: _Run) -> None:
@@ -347,6 +359,8 @@ def core(
     rank: str | None = None,
     letter: bool = False,
     reserve: int = 0,
+    total: int = budget.PRIME_MAX,
+    keep: int = 0,
 ) -> tuple[list[str], list[int]]:
     """keepfold_prime's blocks before Related, and the budget left: (parts, [chars left]), in
     the order the module docstring gives. `events`: the log as a list, or its View (no copy, and
@@ -359,7 +373,9 @@ def core(
     Preferences by words even with a warm embedder; else by meaning when this process has it
     (`similarity`). `letter` (the owner's full prime and the hook's first; never with `allow`):
     the morning letter's lines follow Learned lately's guesses, once a day. `reserve`:
-    characters the caller keeps for its own first block."""
+    characters the caller keeps for its own first block. `total`: the character budget (the AI
+    app's profile `prime_chars`); `keep`: of it, characters held back from these blocks for the
+    caller's own later ones, left out of `left` and not counted against the Preferences cap."""
     run = _start(
         vault,
         prompt[: budget.PRIME_PROMPT],
@@ -369,6 +385,8 @@ def core(
         allow=allow,
         client=client,
         reserve=reserve,
+        total=total,
+        keep=keep,
     )
     _put_core_and_always(run)
     _reserve_learned(run)

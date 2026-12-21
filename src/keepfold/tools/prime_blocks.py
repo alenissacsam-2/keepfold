@@ -1,9 +1,10 @@
 """The blocks keepfold_prime adds after the light blocks of `keepfold.prime.core`.
 
-Each `put_*` step appends one block (playbooks, related pages, pages touched lately, visits, open
-mistakes, intentions) to the shared parts within the one character budget `Pick.left`, and
-records what it served or cut in `Pick.xr` for the X-ray. `core` is the `Keepfold` object whose
-index, log and session the steps read; the order of the steps is `PrimeTools._prime_select`'s.
+Each `put_*` step appends one block (playbooks, related pages, pages touched lately that the
+prompt names, visits, open mistakes, intentions) to the shared parts within the one character
+budget `Pick.left`, and records what it served or cut in `Pick.xr` for the X-ray. `core` is the
+`Keepfold` object whose index, log and session the steps read; the order of the steps is
+`PrimeTools._prime_select`'s.
 """
 
 from __future__ import annotations
@@ -11,28 +12,74 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import zip_longest
 from typing import Any
 
-from keepfold import lesson_health, loops, origin, poison, prime, render, xray
+from keepfold import lesson_health, loops, origin, poison, prime, profiles, render, xray
 from keepfold.events import local_day
-from keepfold.index import _wrap
+from keepfold.index import STOPWORDS, _wrap
 from keepfold.prime import (
     LEGEND,
     PLAYBOOK_SAYS,
     PRIME_CAPS,
-    PRIME_MAX,
+    PRIME_COVERAGE_KEEP,
     PRIME_PLAYBOOKS,
+    PRIME_RELATED_MIN,
 )
+from keepfold.textnorm import WORD_RE
 from keepfold.tools.hints import COVERAGE_SAYS, LATELY_HEAD
 from keepfold.tools.limits import PRIME_LATELY, PRIME_MISTAKES, PRIME_POOL, PRIME_RECALLS
+from keepfold.vault.schema import ENUMS
 
 PRIME_VISITS = 3  # visit items a prime adds
+TYPED_KINDS = ("concept", "decision", "assessment", "project")  # what the keyphrase search finds
+# what a message asks for, not what it is about; question words are index.STOPWORDS
+ASK_PHRASES = re.compile(
+    r"\b(?:teach me|quiz me|test me|explain|i (?:do not|don'?t|dont) (?:get|understand))\b",
+    re.IGNORECASE,
+)
+REVIEW_STATUSES = ("proposed", "accepted")  # a decision in these has a review that can be missed
 
 
-def page_line(og, i: str, text: str) -> str:
-    """`- [[id]] <origin tag> — <text>`: the text neutralised and framed by who wrote the page
-    (`og(id)`, from stored provenance), as an AI app's page reads as quoted AI text."""
-    return f"- [[{i}]] {origin.tag(og(i))} — " + poison.frame(origin.neutral(text), og(i))
+def page_line(p: Pick, i: str, text: str) -> str:
+    """`- [[id]] <origin tag> <day> — <text>`: the text neutralised and framed by who wrote the
+    page (`p.og(i)`, from stored provenance), as an AI app's page reads as quoted AI text; then
+    a decision's status and, when its review day has passed, that it was missed."""
+    from keepfold.topics import page_date
+
+    n, who = p.notes[i], p.og(i)
+    day = page_date(i, n["fields"], n["body"])
+    line = f"- [[{i}]] {origin.tag(who)}" + (f" {day}" if day else "") + " — "
+    return line + poison.frame(origin.neutral(text), who) + _decision_state(n, p.today)
+
+
+def _decision_state(n: dict, today: str) -> str:
+    """` (proposed, review was due 2026-12-16)` for a decision, else "": the status, and the
+    review day only when it is past and the decision still stands."""
+    status = n["fields"].get("status")
+    if n["kind"] != "decision" or status not in ENUMS["decision", "status"]:
+        return ""
+    due = loops.parse_day(n["fields"].get("review_on"))
+    missed = status in REVIEW_STATUSES and due is not None and due.isoformat() < today
+    return f" ({status}, review was due {due})" if missed else f" ({status})"
+
+
+def keyphrase(prompt: str) -> str:
+    """The prompt without what it asks for ("quiz me on knapsack" -> "knapsack"); "" when it asks
+    for nothing in particular, so a search on it would only repeat the first."""
+    words = WORD_RE.findall(ASK_PHRASES.sub(" ", prompt).lower())
+    kept = [w for w in words if w not in STOPWORDS]
+    return " ".join(kept) if len(kept) < len(WORD_RE.findall(prompt)) else ""
+
+
+def merge_hits(first: list[dict], second: list[dict]) -> list[dict]:
+    """`first` and `second` alternately, `first` leading, each page once."""
+    out: dict[str, dict] = {}
+    for pair in zip_longest(first, second):
+        for h in pair:
+            if h is not None:
+                out.setdefault(h["id"], h)
+    return list(out.values())
 
 
 def intention_line(og, r: dict) -> str:
@@ -64,9 +111,9 @@ class Pick:
     notes: dict | None = None  # the index's pages: no private or hidden one
     og: Callable | None = None  # page id -> who wrote it
     books: list[str] | None = None  # the playbook ids already served
-    pcost: int = 0  # characters the Playbooks block cost
     shown: set[str] | None = None  # ids a block above served: out of Related and Lately
     q: Any = None  # what a date, an order or a service in the prompt asks for
+    today: str = ""  # the local day, for a decision's missed review
 
 
 def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) -> Pick:
@@ -86,8 +133,10 @@ def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) 
             take=save if take is None else take,
         )
     )
+    total = profiles.prime_chars(core.vault, core.sessions.client)  # this AI app's budget
+    keep = PRIME_RELATED_MIN + PRIME_COVERAGE_KEEP  # given back by `reserve_coverage`, Related
     parts, left = (
-        ([], [PRIME_MAX - room])
+        ([], [total - room - keep])
         if related_only
         else prime.core(
             core.vault,
@@ -100,32 +149,56 @@ def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) 
             core.sessions.client,
             letter=core.role == "owner",  # the morning letter: never a reader
             reserve=room,
+            total=total,
+            keep=keep,
         )
     )
     if hand:
         parts.insert(0, hand)
         xr["served"]["handoff"] = [prime.HANDOFF_ID]
-    return Pick(prompt, save, xs, xr, view.events, parts, left, prime.putter(parts, left))
+    return Pick(
+        prompt,
+        save,
+        xs,
+        xr,
+        view.events,
+        parts,
+        left,
+        prime.putter(parts, left),
+        today=local_day(core._now()),
+    )
 
 
 def reserve_coverage(core, p: Pick) -> tuple[str, int]:
-    """The coverage line and its room, kept from the start so it is last and never squeezed."""
+    """The coverage line and its room, kept from the start so it is last and never squeezed:
+    the PRIME_COVERAGE_KEEP `start` held back, less the room the line takes."""
     cov = core._coverage()
     room = len(f"## Coverage\n{_wrap('coverage', cov)}\n{COVERAGE_SAYS}") + 2 if cov else 0
-    p.left[0] -= room
+    p.left[0] += PRIME_COVERAGE_KEEP - room
     return cov, room
 
 
 def search(core, p: Pick, semantic, topics) -> None:
     """Recall the pages the prompt is about and the topic hub, then keep what the blocks read."""
     p.quiet = core._quiet()
+    p.notes = core.index._notes  # no private or hidden page, so none can be served below
     p.hits = semantic.search(core.index, p.prompt, PRIME_POOL, 1, quiet=p.quiet, save=p.save)[0]
     hub = topics.prompt_hub(
         core.index, semantic.embedder_at(core.vault.root), p.prompt, p.hits, p.save
     )
     p.hub = None if hub in p.xs["mute"] else hub
+    if phrase := keyphrase(p.prompt):  # the typed pages a chat about the message may outrank
+        typed = semantic.search(
+            core.index,
+            phrase,
+            PRIME_POOL,
+            1,
+            quiet=p.quiet,
+            save=p.save,
+            keep=lambda i: p.notes.get(i, {}).get("kind") in TYPED_KINDS,
+        )[0]
+        p.hits = merge_hits(typed, p.hits)
     p.said = {h["id"]: h.get("summary") or h["title"] for h in p.hits}
-    p.notes = core.index._notes  # no private or hidden page, so none can be served below
     p.og = core._origin()  # a tag on each page line, from stored provenance
 
 
@@ -161,9 +234,8 @@ def put_intentions(core, p: Pick) -> None:
 
 
 def put_playbooks(core, p: Pick) -> None:
-    """The playbooks the prompt matches lead, out of the Related budget, and are not repeated in
-    Related or Lately."""
-    before, found = p.left[0], core._playbooks(p.prompt, p.hits, p.notes, p.xs["mute"], p.evs)
+    """The playbooks the prompt matches lead, and are not repeated in Related or Lately."""
+    found = core._playbooks(p.prompt, p.hits, p.notes, p.xs["mute"], p.evs)
     say = len(PLAYBOOK_SAYS) + 1  # the instruction line follows the wrapped lines
     # Related keeps a fifth (a tag on each line); the outcome sentence of PLAYBOOK_SAYS is not
     # paid out of the lines' room
@@ -179,7 +251,6 @@ def put_playbooks(core, p: Pick) -> None:
         p.put("Playbooks", "\n".join(lines), "playbooks", cap, PLAYBOOK_SAYS)
     if not (p.parts and p.parts[-1].startswith("## Playbooks\n")):
         lines = []  # put found no room
-    p.pcost = before - p.left[0]
     p.books = [i for i, _ in found[: len(lines)]]
     p.xr["served"]["playbooks"] = p.books
     p.xr["trimmed"]["playbooks"] = [i for i, _ in found[len(lines) :]]
@@ -227,57 +298,63 @@ def related_line(p: Pick, i: str) -> str:
     """One Related line; a project page also lists its open Done when items (`notes` holds no
     private, hidden or withheld page)."""
     n = p.notes[i]
-    line = page_line(p.og, i, p.said.get(i) or n["fields"].get("summary") or n["title"])
+    line = page_line(p, i, p.said.get(i) or n["fields"].get("summary") or n["title"])
     if n["kind"] == "project" and (t := prime.done_when(n["body"])):
         line += "\n" + poison.frame(t, p.og(i))
     return line
 
 
-def put_lately_and_related(core, p: Pick, ids: list[str]) -> list[str]:
-    """Pages touched lately, then Related; returns the Related lines that fit."""
-    from keepfold import semantic
-
-    notes, xs = p.notes, p.xs
-    # pages touched lately, out of the Related budget; `notes` and the mutes keep private, hidden
-    # and withheld pages out, as for Related
-    recent = [
-        i
-        for i in core._lately(p.evs)
-        if i in notes
-        and i not in xs["mute"]
-        and i not in ids
-        and i not in p.shown
-        and notes[i]["kind"] != "me"
-        and i != p.hub
-        and not semantic.is_chat(notes[i])
-    ][:PRIME_LATELY]
-    lat = prime.fit(
-        [page_line(p.og, i, notes[i]["title"]) for i in recent],
-        "lately",
-        min(PRIME_CAPS["related"] // 2, PRIME_CAPS["related"] - p.pcost),
-        p.left[0],
-    )
-    cost = p.pcost + (len(_wrap("lately", "\n".join(lat))) + len(LATELY_HEAD) + 6 if lat else 0)
+def put_related_and_lately(core, p: Pick, ids: list[str]) -> list[str]:
+    """Related first, in the room `start` kept for it (PRIME_RELATED_MIN), then Lately; returns
+    the Related lines that fit."""
+    p.left[0] += PRIME_RELATED_MIN  # the room kept from the start is Related's now
     rel = prime.fit_tails(
         [related_line(p, i) for i in ids],  # fit_tails drops a tail before it drops a page
         "related",
-        PRIME_CAPS["related"] - cost,
-        p.left[0] - cost + p.pcost,
+        PRIME_RELATED_MIN,
+        p.left[0],
         "related",
     )
-    if lat:  # before Related: it holds for the day, Related is this prompt's
-        p.put(LATELY_HEAD, "\n".join(lat), "lately", cost)
-    p.xr["served"]["lately"] = recent[: len(lat)]
     if rel:
         p.put(
             "Related",
             "\n".join(rel),
             "related",
-            PRIME_CAPS["related"] - cost,
+            PRIME_RELATED_MIN,
             prime.more(len(ids) - len(rel), "related"),
         )
     p.xr["served"]["related"], p.xr["trimmed"]["related"] = ids[: len(rel)], ids[len(rel) :]
+    put_lately(core, p, ids)
     return rel
+
+
+def put_lately(core, p: Pick, related: list[str]) -> None:
+    """Pages touched lately whose title shares a word with the prompt, out of what Related left;
+    `notes` and the mutes keep private, hidden and withheld pages out, as for Related."""
+    from keepfold import semantic
+
+    notes, xs, words = p.notes, p.xs, prime.terms(p.prompt)
+    recent = [
+        i
+        for i in core._lately(p.evs)
+        if i in notes
+        and i not in xs["mute"]
+        and i not in related
+        and i not in p.shown
+        and notes[i]["kind"] != "me"
+        and i != p.hub
+        and not semantic.is_chat(notes[i])
+        and any(w in notes[i]["title"].lower() for w in words)
+    ][:PRIME_LATELY]
+    lat = prime.fit(
+        [page_line(p, i, notes[i]["title"]) for i in recent],
+        "lately",
+        PRIME_CAPS["related"] // 2,
+        p.left[0],
+    )
+    if lat:
+        p.put(LATELY_HEAD, "\n".join(lat), "lately", PRIME_CAPS["related"] // 2)
+    p.xr["served"]["lately"] = recent[: len(lat)]
 
 
 def put_visits(core, p: Pick, served_ids: list[str]) -> None:
@@ -308,7 +385,7 @@ def put_mistakes(core, p: Pick) -> None:
         )
     )[:PRIME_MISTAKES]
     mis = prime.fit(
-        [page_line(p.og, m, notes[m]["fields"].get("summary") or notes[m]["title"]) for m in ids],
+        [page_line(p, m, notes[m]["fields"].get("summary") or notes[m]["title"]) for m in ids],
         "mistakes",
         PRIME_CAPS["mistakes"],
         p.left[0],

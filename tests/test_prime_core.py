@@ -380,7 +380,9 @@ def test_related_skips_pages_already_served(root, monkeypatch):
                 "payload": {"note": "patched", "change": {"tool": "patch", "id": id, "kind": kind}}
             },
         )
-    ctx = Keepfold(v).keepfold_prime("solve lc-167 Two Sum II with two pointers")["context"]
+    ctx = Keepfold(v).keepfold_prime("solve lc-167 Two Sum II with two pointers, then acme")[
+        "context"
+    ]
     assert "## Attempt first\n[[lc-167]]" in ctx
     related = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
     lately = ctx.split(f"## {LATELY_HEAD}\n", 1)[1].split("\n\n## ", 1)[0]

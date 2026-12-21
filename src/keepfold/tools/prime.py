@@ -47,6 +47,7 @@ from keepfold.vault import VaultError, invalid, scan_secrets
 log = logging.getLogger(__name__)
 SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
 CASCADE_ASKS = 3  # plans resting on a changed premise a full prime asks about, at most
+SETTLE_AGAIN_DAYS = 3  # a test or plan asked about is not asked about again for this long
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -139,6 +140,20 @@ def _settle_sentence(rows: list[dict], still_ask: str) -> str:
     )
 
 
+def _settle_text(rows: list[dict], on: list[tuple[str, str]]) -> str:
+    """The ask for the tests and plans in `rows` and the plans in `on` (`_settle_picks`); "" when
+    there are none."""
+    still = " ".join(
+        [
+            *(f"Is [[{render.esc(i)}]] still on? {why}." for i, why in on),
+            "If not, record it: set_field status done or dropped.",
+        ]
+    )
+    if not rows:
+        return f" If it fits, ask once: {still}" if on else ""
+    return _settle_sentence(rows, still if on else "")
+
+
 class PrimeTools:
     """keepfold_prime, keepfold_as_me, `_prime_select` and `_lately`."""
 
@@ -194,6 +209,7 @@ class PrimeTools:
         context = "\n\n".join(parts)
         if chat and not related_only:  # a later turn's delta never repeats these
             self._served(chat).update(c for c, _ in delta.claim_lines(self.vault, parts))
+        settle = ([], []) if related_only else self._settle_picks()
         xray.record(
             self.vault,
             "keepfold_prime",
@@ -201,6 +217,8 @@ class PrimeTools:
             xr["served"],
             xr["trimmed"],
             len(context),
+            # the ids the AI app is asked about: `_asked_lately` reads them back, not the X-ray
+            extra={"asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])]},
         )
         touch = xr["served"]["hub"]
         attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
@@ -218,6 +236,7 @@ class PrimeTools:
                     related_only=related_only,
                     tagged=tagged,
                     chat=chat,
+                    settle=settle,
                 ),
             },
         )
@@ -252,7 +271,15 @@ class PrimeTools:
         return attempt, offer
 
     def _prime_next(
-        self, touch: list[str], offer: str, *, attempt: bool, related_only: bool, tagged, chat
+        self,
+        touch: list[str],
+        offer: str,
+        *,
+        attempt: bool,
+        related_only: bool,
+        tagged,
+        chat,
+        settle: tuple[list[dict], list[tuple[str, str]]],
     ) -> str:
         """The `next` line of a prime: what the AI app does with the context, what to record and
         the one ask this chat gets (a test or plan to settle, else a retrieval question)."""
@@ -273,7 +300,7 @@ class PrimeTools:
                 + (
                     ""
                     if related_only
-                    else self._settle_ask()
+                    else _settle_text(*settle)
                     + ("" if offer or attempt else self._next_question_ask())
                 )
             )
@@ -300,33 +327,46 @@ class PrimeTools:
             + _wrap(q["id"], q["question"][: render.CUE_CHARS])
         )
 
-    def _settle_ask(self) -> str:
-        """A full prime's one ask per chat: at most SETTLE_IDS tests that need a date or a
-        result, then plans past their deadline (planner.unsettled), then at most CASCADE_ASKS
-        plans resting on a changed premise (Keepfold._cascade: "Is [[plan]] still on? [[test]]
-        is done."); "" when there are none. The owner only, and tests only for a client whose
-        profile has learning pages."""
+    def _settle_picks(self) -> tuple[list[dict], list[tuple[str, str]]]:
+        """A full prime's one ask per chat: (at most SETTLE_IDS tests that need a date or a
+        result, then plans past their deadline (planner.unsettled); at most CASCADE_ASKS plans
+        resting on a changed premise (Keepfold._cascade) as (id, why)); none for an id asked about
+        in the last SETTLE_AGAIN_DAYS (`_asked_lately`). The owner only, and tests only for a
+        client whose profile has learning pages."""
         from keepfold import access, planner
 
         if self.role != "owner":
-            return ""
-        day = local_day(self._now())
+            return [], []
+        day, asked = local_day(self._now()), self._asked_lately()
         tests = access.scope_kind(self._scopes(), "assessment")
-        rows = planner.unsettled(
-            planner.assessments(self.vault) if tests else [],
-            day,
-            planner.overdue_plans(self.vault, day),
-        )[:SETTLE_IDS]
-        notes, asked = self.index._notes, {r["id"] for r in rows}
+        rows = [
+            r
+            for r in planner.unsettled(
+                planner.assessments(self.vault) if tests else [],
+                day,
+                planner.overdue_plans(self.vault, day),
+            )
+            if r["id"] not in asked
+        ][:SETTLE_IDS]
+        notes, named = self.index._notes, asked | {r["id"] for r in rows}
         on = [
-            f"Is [[{render.esc(i)}]] still on? {why}."
+            (i, why)
             for i, (why, _) in sorted(self._cascade().items())
-            if notes.get(i, {}).get("kind") == "track" and i not in asked
+            if notes.get(i, {}).get("kind") == "track" and i not in named
         ][:CASCADE_ASKS]
-        still = " ".join([*on, "If not, record it: set_field status done or dropped."])
-        if not rows:
-            return f" If it fits, ask once: {still}" if on else ""
-        return _settle_sentence(rows, still if on else "")
+        return rows, on
+
+    def _asked_lately(self) -> set[str]:
+        """The ids a prime asked about within SETTLE_AGAIN_DAYS: the `asked` ids of the X-ray
+        rows (keepfold.xray) that many days back, so nothing more is stored."""
+        since = (self._now() - timedelta(days=SETTLE_AGAIN_DAYS)).strftime(xray.TS)
+        return {
+            i
+            for r in xray.rows(self.vault, since)
+            if r.get("tool") == "keepfold_prime" and isinstance(r.get("asked"), list)
+            for i in r["asked"]
+            if isinstance(i, str)
+        }
 
     def _prime_picked(
         self, prompt: str, related_only: bool = False, take: bool | None = None
@@ -387,7 +427,7 @@ class PrimeTools:
         prime_blocks.put_intentions(self, p)
         prime_blocks.put_playbooks(self, p)
         ids = prime_blocks.related_ids(self, p)
-        rel = prime_blocks.put_lately_and_related(self, p, ids)
+        rel = prime_blocks.put_related_and_lately(self, p, ids)
         prime_blocks.put_visits(self, p, ids[: len(rel)])
         prime_blocks.put_mistakes(self, p)
         p.left[0] += cov_room
