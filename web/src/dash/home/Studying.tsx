@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Ring, Tile } from '../../kit';
 import { t, tn } from '../../i18n';
 import { countsLine, pathsOf, whereYouAre } from '../study/paths';
+import { pathHref } from '../study/PathCard';
 import { show } from '../route';
 import { useCtx } from './ctx';
 import { closeBrackets } from './words';
@@ -18,7 +19,7 @@ export default function Studying() {
     <Tile as="section" className="hm-studying" aria-labelledby="studying-h">
       <div className="hm-kept-head">
         <h2 id="studying-h" className="t-label">{t('Studying now')}</h2>
-        <span className="t-label hm-muted">{tn(rows.length, '{n} plan', '{n} plans')}</span>
+        <span className="t-label hm-muted">{tn(rows.length, '{n} path', '{n} paths')}</span>
       </div>
       <ul className="hm-subj">
         {rows.slice(0, SHOWN).map((p) => {
@@ -28,7 +29,7 @@ export default function Studying() {
             <li key={p.id}>
               <span className="hm-pct"><Ring value={c.solidPct} hot={c.solidPct > 0} size={36} /><b>{c.total ? `${c.solidPct}%` : '–'}</b></span>
               <div>
-                <a className="hm-open" data-user-content href={`#study/${p.id}`} onClick={(e) => { e.preventDefault(); show('study'); }}>{p.title}</a>
+                <button type="button" className="hm-open" data-user-content onClick={() => show(pathHref(p.id).slice(1))}>{p.title}</button>
                 <p className="hm-when" data-user-content>{closeBrackets(line)}</p>
               </div>
             </li>

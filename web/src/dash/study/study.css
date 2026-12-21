@@ -1,38 +1,61 @@
 /* The Study page. Token-only (shell/tokens.css); matte tiles, no glass; one lit thing: the readiness gauge and its one primary button.
-   Values are the approved picture's (grid 1.15fr / 1fr, gauge 236, rows 13 px apart). Every class starts st4- so no other page is touched. */
+   Study is organised by learning path: the overview is a list of path cards, a path's page is the detail. Every class starts st4- so no other page is touched. */
 
-/* the head: the chips stand at the right of the title row, under it on a narrow screen */
-.st4-chiprow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.st4-chips { display: grid; gap: 8px; justify-items: end; }
-.st4-chips .k-chip { font-size: 14px; padding: 0 16px; }
-.st4-chips .k-chip[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
-.st4-why { margin: 0; min-height: 1.4em; max-width: 36ch; text-align: right; font-size: 13px; font-weight: 520; color: var(--tx); }
+/* the heading takes focus on a move between the overview and a path (a new page); it is no control, so no box */
+#h-study:focus, #h-study:focus-visible { outline: none; }
 
-/* your subjects: the study plans going at once, a row of cards that wraps */
-.st4-subjects { margin-top: 6px; }
-.st4-subjects h2 { margin: 0 0 10px; }
-.st4-subj-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.st4-subj { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 20px; }
-.st4-subj-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.st4-subj-t { margin: 0; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.st4-subj-step { margin: 6px 0 0; font-size: 14.5px; font-weight: 560; overflow-wrap: anywhere; }
-.st4-subj-meta { margin: 0; font-size: 13px; }
-.st4-subj-due { font-weight: 640; color: var(--em); }
-.st4-subjects + .st4 { margin-top: 16px; }
+/* the detail's back link: first stop of the panel; the sky is behind it, so full ink */
+.st4-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-inline-start: -6px; padding-inline: 6px 12px; border-radius: 22px; font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.st4-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-.st4 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 6px; align-items: start; }
-.st4 > [data-k="gauge"], .st4 > [data-k="explain"] { grid-column: 1; grid-row: 1; }
-.st4 > [data-k="topics"], .st4 > [data-k="apps"] { grid-column: 2; grid-row: 1 / span 2; padding-block: 10px; }
-.st4 > .st4-pair { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.st4-pair > :only-child { grid-column: 1 / -1; }
+/* ---- the overview: the path cards ---- */
+.st4-paths { margin-top: 6px; }
+.st4-paths > h2 { margin: 0 0 10px; }
+.st4-path-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.k-tile.st4-path { padding: 0; }
+.st4-path-a { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; height: 100%; padding: 20px 22px; border-radius: inherit; color: inherit; text-decoration: none; transition: transform var(--duration-press) var(--ease-fold); }
+.st4-path-a:active { transform: scale(0.985); transition-duration: 80ms; }
+.st4-path-a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.st4-path-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.st4-path-t { min-width: 0; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.st4-path-chev { flex: none; margin-inline-start: auto; color: var(--tx2); }
+.st4-steps { display: block; height: 4px; border-radius: 2px; background: var(--bar); overflow: hidden; }
+.st4-steps i { display: block; height: 100%; border-radius: 2px; background: var(--ember-bar); }
+.st4-path-d { display: grid; gap: 2px; font-size: 14px; color: var(--tx2); }
+.st4-path-l, .st4-path-m { overflow-wrap: anywhere; }
+.st4-path-l:first-child { font-weight: 560; color: var(--tx); }
+/* a finished or dropped path comes after the going ones and reads softer */
+.st4-path[data-ended] .st4-path-t, .st4-path[data-ended] .st4-path-l:first-child { color: var(--tx2); }
+.st4-path[data-ended] .k-ring { opacity: 0.6; }
+.st4-path[data-ended] .st4-steps i { background: var(--tx2); }
+.st4-new { display: flex; width: fit-content; margin: 16px 0 0 auto; }
 
+/* nothing to study yet: three ways to start */
+.st4-none-yet h2 { margin: 0 0 4px; }
+.st4-none-yet p { margin: 0; }
+.st4-start-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+/* the tiles about the learner as a whole */
+.st4-cross { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.st4-fold > summary, .st4-past > summary, .st4-group > summary { list-style: none; cursor: pointer; }
+.st4-fold > summary::-webkit-details-marker, .st4-past > summary::-webkit-details-marker, .st4-group > summary::-webkit-details-marker { display: none; }
+/* the one chevron of every disclosure: it turns when the section opens */
+.st4-fold > summary::after, .st4-past > summary::after, .st4-group > summary::after { content: ""; position: absolute; inset-inline-end: 22px; top: 50%; width: 7px; height: 7px; border-inline-end: 2px solid var(--tx2); border-block-end: 2px solid var(--tx2); translate: 0 -70%; rotate: 45deg; transition: rotate var(--duration-press) var(--ease-fold); }
+:is(.st4-fold, .st4-past, .st4-group)[open] > summary::after { rotate: -135deg; }
+.st4-fold { border-radius: calc(28px * var(--brm)); background: var(--tile-bg); box-shadow: var(--tile-ring), var(--tile-rim); color: var(--tx); overflow: hidden; }
+.st4-fold > summary { position: relative; box-sizing: border-box; display: flex; align-items: center; min-height: 52px; padding: 12px 48px 12px 20px; font-size: 15.5px; font-weight: 600; }
+.st4-fold .st4-tile { padding-top: 0; background: transparent; box-shadow: none; }
+.st4-fold .st4-lab { display: none; }
+
+/* ---- shared by the tiles ---- */
 .st4-lab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .st4-lab h2 { margin: 0; }
 .st4-right { font-size: 13px; }
 .st4-none { margin: 14px 0 6px; }
 .st4-head { margin: 0 0 6px; font-size: 28px; line-height: 1.15; text-wrap: balance; }
 .st4-trend p { margin: 0; }
-.st4-up { color: var(--em); font-weight: 620; }
+.st4-empty p { margin: 0; }
+.st4-go { margin-top: 22px; }
 
 /* the readiness gauge tile */
 .st4-gauge { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 26px; align-items: center; padding: 26px; }
@@ -44,25 +67,16 @@
 .st4-num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .st4-num b { display: block; font-size: 60px; font-stretch: 110%; }
 .st4-num small { display: block; margin-top: 2px; font-size: 13px; font-weight: 520; color: var(--tx2); }
-.st4-go { margin-top: 22px; }
-.st4-empty { grid-column: 1 / -1; }
-
-/* topics: a ring, the name, when it is due, the percent */
-.st4-rows, .st4-mlist { margin: 0; padding: 0; list-style: none; }
-.st4-rows { margin-top: 4px; }
-.st4-trow { display: flex; align-items: center; gap: 14px; padding: 13px 0; }
-.st4-trow + .st4-trow { border-top: 1px solid var(--hair); }
-.st4-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 540; overflow-wrap: anywhere; }
-.st4-needs { display: block; margin-top: 1px; font-size: 12px; font-weight: 620; color: var(--em); }
-.st4-when { width: 92px; text-align: right; font-size: 13px; }
-.st4-pct { width: 44px; text-align: right; font-size: 16px; }
+.st4-start.k-btn { max-width: 100%; flex-direction: column; gap: 2px; height: auto; min-height: 44px; padding-block: 10px; }
+.st4-start-l { display: inline-flex; align-items: center; gap: 8px; }
+.st4-start-s { font-size: 12.5px; font-weight: 500; white-space: normal; text-wrap: pretty; }
 
 /* this week */
 .st4-week .k-bars { margin-top: 14px; }
 .st4-week .k-bars-row { height: 70px; gap: 8px; }
 
 /* mistakes and the things to explain back: a name with its note under it, and the quiet action at the right */
-.st4-mlist { display: grid; gap: 4px; margin-top: 8px; font-size: 14px; }
+.st4-mlist { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
 .st4-mlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
 .st4-mname { min-width: 0; overflow-wrap: anywhere; }
 .st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
@@ -70,51 +84,108 @@
 .st4-link:hover { text-decoration-color: currentColor; }
 .st4-explain .st4-go { margin-top: 14px; }
 
+/* ---- a path's page ---- */
+.st4-d { display: grid; gap: 16px; margin-top: 6px; }
+.st4-d-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.st4-where { display: grid; align-content: start; gap: 8px; padding: 26px; }
+.st4-where p, .st4-where h2 { margin: 0; }
+.st4-where-main { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.st4-due { font-weight: 640; color: var(--em); }
+.st4-add { justify-self: start; margin-top: 8px; max-width: 100%; height: auto; min-height: 44px; padding-block: 10px; white-space: normal; text-align: center; }
+
+/* a tile whose rows run edge to edge: the kit's Row brings its own padding */
+.k-tile.st4-flush { padding: 0; overflow: clip; }
+.st4-flush :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.st4-pad { padding: 18px 24px 10px; }
+.st4-pad h2, .st4-pad p { margin: 0; }
+.st4-phases li + li, .st4-comp li + li { border-top: 1px solid var(--hair); }
+.st4-n { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: 12.5px; font-weight: 620; }
+.st4-nosprint { display: grid; justify-items: start; gap: 10px; padding-bottom: 20px; }
+/* a display-only line of a list (the phases and the companies): label and detail at the left, value and actions at the right */
+.st4-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head side" "detail side"; align-items: center; gap: 2px 20px; padding: 14px 24px; }
+.st4-line-l { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-weight: 560; overflow-wrap: anywhere; }
+.st4-line-d { grid-area: detail; font-size: 14px; line-height: 1.5; color: var(--tx2); }
+.st4-line-s { grid-area: side; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
+.st4-line-v { max-width: 36ch; text-align: end; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
+@media (max-width: 639.98px) {
+  .st4-line { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "detail" "side"; padding-inline: 16px; }
+  .st4-line-s { grid-row: auto; justify-content: flex-start; margin-top: 6px; }
+  .st4-line-v { text-align: start; }
+}
+.st4-cv { display: inline-flex; align-items: center; gap: 10px; }
+.st4-past { position: relative; border-top: 1px solid var(--hair); }
+.st4-past > summary { position: relative; padding: 14px 48px 14px 24px; font-weight: 560; }
+.st4-past li:first-child { border-top: 1px solid var(--hair); }
+
+/* concepts: a Seg of three views; by topic, a disclosure per domain with a stacked state bar */
+.st4-khead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 14px; }
+.st4-group { border-top: 1px solid var(--hair); }
+.st4-group > summary { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(90px, 1fr) auto; align-items: center; gap: 16px; padding: 14px 48px 14px 24px; }
+.st4-gtitle { font-weight: 600; overflow-wrap: anywhere; }
+.st4-gsolid { font-size: 13px; }
+.st4-stack { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--bar); }
+.st4-stack i { display: block; flex-basis: 0; min-width: 4px; }
+.st4-stack i[data-s="solid"] { background: var(--color-data-2); }
+.st4-stack i[data-s="learning"] { background: var(--color-data-6); }
+.st4-stack i[data-s="needs_refresh"] { background: var(--ember-bar); }
+.st4-stack i[data-s="unverified"] { background: var(--color-data-8); }
+.st4-stack i[data-s="not_started"] { background: var(--bar); }
+.st4-group ul, .st4-clist { padding-bottom: 8px; }
+.st4-crow { display: grid; grid-template-columns: minmax(0, 1fr) 132px 96px; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 24px; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
+button.st4-crow { cursor: pointer; }
+button.st4-crow:hover { background: var(--fill); }
+button.st4-crow:focus-visible { outline-offset: -2px; }
+.st4-ctitle { font-weight: 540; overflow-wrap: anywhere; }
+.st4-cdue { text-align: end; font-size: 13px; }
+.st4-khead + p, .st4-khead + .st4-clist { margin-top: 0; }
+.st4-all { margin: 0 24px 12px; }
+
+/* the stage pills of the companies: text is always the ink (AA on every tint); the stage shows in the tint and the hairline */
+.st4-pill { flex: none; padding: 3px 10px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--tx); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); }
+.st4-pill[data-stage="interview"] { background: color-mix(in srgb, var(--primary) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+.st4-pill[data-stage="oa"] { background: color-mix(in srgb, var(--cat-3) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-3) 45%, transparent); }
+
 @media (max-width: 1099.98px) {
   .st4-gauge { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .st4-dial { max-width: 100%; }
-}
-/* under 768 px: one column, a 2-column bento for the small tiles when there is room */
-@media (max-width: 899.98px) {
-  .st4 { grid-template-columns: minmax(0, 1fr); }
-  .st4 > * { grid-column: 1 !important; grid-row: auto !important; }
-  .st4 > .st4-pair { display: grid; }
+  .st4-d-top { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 559.98px) {
-  .st4-subj-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .st4-subj { padding: 14px 14px 16px; }
-  .st4-subj-top { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .st4 > .st4-pair { grid-template-columns: minmax(0, 1fr); }
+  /* a path is a full-width row: ring, title, the where and next lines, a chevron */
+  .st4-path-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .st4-path-a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "ring title chev" "ring lines chev"; align-items: center; column-gap: 14px; row-gap: 2px; padding: 14px 16px; }
+  .st4-path-top { display: contents; }
+  .st4-path-top .k-ring { grid-area: ring; }
+  .st4-path-t { grid-area: title; }
+  .st4-path-chev { grid-area: chev; margin: 0; }
+  .st4-steps, .st4-path-m { display: none; }
+  .st4-path-d { grid-area: lines; display: block; }
+  .st4-path-l { display: inline; }
+  .st4-path-l + .st4-path-l::before { content: " · "; }
+  .st4-new { width: 100%; margin-top: 12px; }
+  .st4-start-btns .k-btn { width: 100%; }
+  .st4-cross { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .st4-gauge { gap: 8px; padding: 18px 16px 20px; }
   .st4-dial, .st4-dial svg { width: min(176px, 100%); height: auto; aspect-ratio: 1; }
   .st4-num b { font-size: 42px; }
   .st4-num small { font-size: 12px; }
   .st4-go { margin-top: 14px; }
   .st4-head { font-size: 22px; }
-  .st4-chips { justify-items: start; }
-  .st4-chiprow { justify-content: flex-start; }
-  .st4-why { text-align: left; }
-  .st4-when { width: auto; min-width: 5.5em; }
+  .st4-where { padding: 18px 16px 20px; }
+  .st4-pad { padding: 16px 16px 8px; }
+  .st4-group > summary { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 44px 14px 16px; }
+  .st4-past > summary { padding-inline: 16px 44px; }
+  .st4-crow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding: 6px 16px; }
+  .st4-cdue { grid-column: 1 / -1; text-align: start; }
+  .st4-cdue:empty { display: none; }
+  .st4-all { margin-inline: 16px; }
 }
 @media (forced-colors: active) {
   .st4-tick { stroke: GrayText; forced-color-adjust: none; }
   .st4-tick[data-lit] { stroke: Highlight; }
   .st4-tick[data-tip] { filter: none; }
+  .st4-pill { border: 1px solid CanvasText; box-shadow: none; background: transparent; }
+  .st4-stack, .st4-steps { outline: 1px solid CanvasText; }
+  .st4-stack i, .st4-steps i { forced-color-adjust: none; background: GrayText; }
+  .st4-stack i[data-s="solid"], .st4-steps i { background: Highlight; }
 }
-
-/* the "Studying for:" label, the two-line start button, the subject pair, applications with dividers and stage pills, the retry button */
-.st4-for { align-self: center; margin-right: 2px; }
-.st4-start.k-btn { flex-direction: column; gap: 2px; height: auto; min-height: 44px; padding-block: 10px; }
-.st4-start-l { display: inline-flex; align-items: center; gap: 8px; }
-.st4-start-s { font-size: 12.5px; font-weight: 500; }
-.st4-subjects[data-count="2"] .st4-subj-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.st4-alist { gap: 0; }
-.st4-alist li + li { border-top: 1px solid var(--hair); }
-.st4-alist li { min-height: 52px; }
-.st4-alist .st4-mname { font-size: 15px; font-weight: 540; }
-/* text is always the ink (AA on every tint); the stage shows in the tint and the hairline */
-.st4-pill { flex: none; padding: 3px 10px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--tx); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); }
-.st4-pill[data-stage="interview"] { background: color-mix(in srgb, var(--primary) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
-.st4-pill[data-stage="oa"] { background: color-mix(in srgb, var(--cat-3) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-3) 45%, transparent); }
-.st4-all { margin-top: 8px; }
-@media (forced-colors: active) { .st4-pill { border: 1px solid CanvasText; box-shadow: none; background: transparent; } }

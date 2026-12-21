@@ -1,0 +1,235 @@
+import { useState, type ReactNode } from 'react';
+import { Btn, Ring, Seg, State, Tile } from '../../kit';
+import { useMedia } from '../../hooks';
+import { t, tn } from '../../i18n';
+import { copyText } from '../copy';
+import { STATE_SHAPE, STATE_WORD, todayOf } from '../home/model';
+import { readerBus } from '../reader/bus';
+import type { Home, PathRow } from '../store';
+import Gauge from './Gauge';
+import { SEGMENTS } from './model';
+import { STATES, companiesOf, countsLine, pathConcepts, whereYouAre } from './paths';
+import { dayWord, inDays, isEnded, nextTest, shortDay, stepsTicked, testName, whereLine } from './pathwords';
+import { Label, WeekTile } from './Tiles';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// One learning path's page (#study/<id>): the readiness gauge, where the person is, the phases, for placement the companies, and
+// the path's concepts. Every number is a fold of the dashboard's `paths` row and graph. Its actions copy a prompt for Claude.
+// Under 560 px a Seg picks one of Phases, Companies and Concepts; above, all of them stand one under another.
+
+type Test = NonNullable<PathRow['tests']>[number];
+const pctOf = (x?: Test['readiness']) => (!x?.total ? null : x.share != null ? Math.round(100 * x.share) : Math.round((100 * x.solid) / x.total));
+const stageOf = (a: { stage?: string }) => (a.stage === 'interview' || a.stage === 'oa' ? a.stage : 'applied');
+
+function GaugeTile({ p }: { p: PathRow }) {
+  const c = countsLine(p), solid = c.parts.find((x) => x.state === 'solid')?.n ?? 0;
+  if (!c.total) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
+  return (
+    <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-labelledby="st4-g-h">
+      <Gauge big={`${c.solidPct}%`} lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
+      <div className="st4-trend">
+        <h2 id="st4-g-h" className="t-title st4-head">{t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
+        <Btn variant="primary" className="st4-go st4-start" onClick={() => void copyText('/keepfold review')} data-sound="keep">
+          <span className="st4-start-l">{t('Copy review prompt')}</span>
+          <span className="st4-start-s">{t('/keepfold review · paste in Claude')}</span>
+        </Btn>
+      </div>
+    </Tile>
+  );
+}
+
+function WhereTile({ p, today }: { p: PathRow; today: string }) {
+  const w = whereYouAre(p), test = nextTest(p.tests), line = whereLine(p);
+  const total = w.phase ? w.phase.done + w.phase.left : 0, pct = pctOf(test?.readiness);
+  const bare = !isEnded(p) && w.phase && !total ? w.phase : null; // a going phase with no steps: the one place a prompt adds them
+  return (
+    <Tile as="section" className="st4-tile st4-where" data-k="where" aria-labelledby="st4-w-h">
+      <h2 id="st4-w-h" className="t-label">{t('Where you are')}</h2>
+      {line && <p className="st4-where-main t-title" data-user-content>{line}</p>}
+      {w.step && !isEnded(p) && (
+        <p data-user-content>
+          {t('Next step: {step}', { step: w.step })}
+          {w.phase!.left > 1 && <span className="t-soft"> · {tn(w.phase!.left - 1, '{n} more step', '{n} more steps')}</span>}
+        </p>
+      )}
+      {bare && <p className="t-soft">{t('Steps come from your chats.')}</p>}
+      {test && !isEnded(p) && (
+        <p data-user-content>{pct == null ? t('Next test: {name} {when}', { name: testName(test), when: inDays(test.days_left!) }) : t('Next test: {name} {when}, {pct}% ready', { name: testName(test), when: inDays(test.days_left!), pct })}</p>
+      )}
+      <p className="t-soft">
+        {p.last_day ? t('Last studied {day}', { day: dayWord(p.last_day, today) }) : t('Not studied yet')}
+        {!!p.due && <> · <b className="st4-due">{tn(p.due, '{n} due', '{n} due')}</b></>}
+      </p>
+      {bare && <Btn variant="secondary" className="st4-add" onClick={() => void copyText(`/keepfold plan ${bare.id}`)} data-sound="keep">{t('Copy a prompt to add the steps')}</Btn>}
+    </Tile>
+  );
+}
+
+/** One display-only line of a list: a label, a detail under it, and a value and actions at the right. (The kit's Row is for settings and brings a checkbox and tooltips into the page.) */
+function Line({ label, detail, value, actions }: { label: ReactNode; detail?: ReactNode; value?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="st4-line">
+      <div className="st4-line-l">{label}</div>
+      {detail && <div className="st4-line-d">{detail}</div>}
+      {(value || actions) && <div className="st4-line-s">{value && <span className="st4-line-v">{value}</span>}{actions}</div>}
+    </div>
+  );
+}
+
+function Phases({ p }: { p: PathRow }) {
+  const now = p.current?.phase;
+  const word = (x: PathRow['phases'][number]) => (x.status === 'done' ? (x.ended ? t('Done {day}', { day: shortDay(x.ended) }) : t('Done')) : x.status === 'dropped' ? (x.ended ? t('Dropped {day}', { day: shortDay(x.ended) }) : t('Dropped')) : x.id === now ? t('Now') : t('Active'));
+  return (
+    <Tile as="section" className="st4-tile st4-flush st4-phases" data-k="phases" aria-labelledby="st4-p-h">
+      <div className="st4-pad"><h2 id="st4-p-h" className="t-label">{t('Phases')}</h2></div>
+      {p.phases.length
+        ? (
+          <ol>
+            {p.phases.map((x, i) => {
+              const total = x.done + x.left;
+              return (
+                <li key={x.id}>
+                  <Line
+                    label={<><span className="st4-n" aria-hidden="true">{i + 1}</span><span data-user-content>{x.title}</span></>}
+                    detail={<span data-user-content>{[x.section, total ? stepsTicked(x.done, total) : t('No steps yet')].filter(Boolean).join(' · ')}</span>}
+                    value={word(x)}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        )
+        : (
+          <div className="st4-pad st4-nosprint">
+            <p className="t-soft">{t('No sprint yet.')}</p>
+            <Btn variant="secondary" onClick={() => void copyText('/keepfold plan placement')} data-sound="keep">{t('Copy a prompt to add the steps')}</Btn>
+          </div>
+        )}
+    </Tile>
+  );
+}
+
+type Company = NonNullable<PathRow['companies']>[number];
+function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
+  const mine = c.tests.flatMap((id) => tests.get(id) ?? []), next = nextTest(mine), mock = next ?? mine[0];
+  const first = c.applications[0], pct = pctOf(next?.readiness);
+  const detail = [c.applications.length > 1 ? tn(c.applications.length, '{n} application', '{n} applications') : '', c.concepts.length ? tn(c.concepts.length, '{n} concept', '{n} concepts') : ''].filter(Boolean).join(' · ');
+  return (
+    <Line
+      label={<><span data-user-content>{c.company}</span>{first?.stage_word && <em className="st4-pill" data-stage={stageOf(first)} data-user-content>{first.stage_word}</em>}</>}
+      detail={detail || undefined}
+      value={next && !c.closed ? <span className="st4-cv"><span data-user-content>{t('{name} {when}', { name: testName(next), when: inDays(next.days_left!) })}</span>{pct != null && <Ring value={pct} size={30} label={t('{pct}% ready', { pct })} />}</span> : undefined}
+      actions={mock && !c.closed ? <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold mock ${mock.id}`)} aria-label={t('Copy mock prompt for {name}', { name: c.company })} data-sound="keep">{t('Copy mock prompt')}</Btn> : undefined}
+    />
+  );
+}
+
+function Companies({ p }: { p: PathRow }) {
+  const { open, past } = companiesOf(p), tests = new Map((p.tests || []).map((x) => [x.id, x] as const));
+  return (
+    <Tile as="section" className="st4-tile st4-flush st4-comp" data-k="companies" aria-labelledby="st4-c-h">
+      <div className="st4-pad"><h2 id="st4-c-h" className="t-label">{t('Companies')}</h2></div>
+      {!open.length && !past.length && <p className="t-soft st4-pad">{t('No applications yet.')}</p>}
+      {open.length > 0 && <ul>{open.map((c) => <li key={c.company}><CompanyRow c={c} tests={tests} /></li>)}</ul>}
+      {past.length > 0 && (
+        <details className="st4-past">
+          <summary>{t('Past companies ({n})', { n: past.length })}</summary>
+          <ul>{past.map((c) => <li key={c.company}><CompanyRow c={c} tests={tests} /></li>)}</ul>
+        </details>
+      )}
+    </Tile>
+  );
+}
+
+// ---- concepts ----
+
+type View = 'topic' | 'left' | 'due';
+const SHOWN = 60;
+const stateCounts = (nodes: any[]) => STATES.map((state) => ({ state, n: nodes.filter((c) => c.state === state).length })).filter((x) => x.n > 0);
+
+/** The path's concepts stacked by state in one bar; the words under it are its text equivalent. */
+function Stack({ nodes }: { nodes: any[] }) {
+  const parts = stateCounts(nodes);
+  return (
+    <span className="st4-stack" role="img" aria-label={parts.map((x) => `${x.n} ${(STATE_WORD[x.state] ?? x.state).toLowerCase()}`).join(', ')}>
+      {parts.map((x) => <i key={x.state} data-s={x.state} style={{ flexGrow: x.n }} />)}
+    </span>
+  );
+}
+
+function ConceptRow({ c, today, known }: { c: any; today: string; known: boolean }) {
+  const due = !c.next_due ? '' : String(c.next_due).slice(0, 10) <= today ? t('Due today') : t('Due {day}', { day: shortDay(c.next_due) });
+  const inner = (
+    <>
+      <span className="st4-ctitle" data-user-content>{c.title}</span>
+      <State s={STATE_SHAPE[c.state] ?? 'off'} word={STATE_WORD[c.state] ?? ''} />
+      <span className="st4-cdue t-data t-soft">{due}</span>
+    </>
+  );
+  return <li>{known ? <button type="button" className="st4-crow" onClick={(e) => readerBus.open(c.id, e.currentTarget)}>{inner}</button> : <div className="st4-crow">{inner}</div>}</li>;
+}
+
+function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
+  const [view, setView] = useState<View>('topic'), [all, setAll] = useState(false);
+  const nodes = pathConcepts(h, p), known = new Set(h.pages.map((x) => x.id));
+  if (!nodes.length) return <Tile as="section" className="st4-tile st4-empty" data-k="concepts"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
+  const row = (c: any) => <ConceptRow key={c.id} c={c} today={today} known={known.has(c.id)} />;
+  const weak = (a: any, b: any) => (a.r ?? 0) - (b.r ?? 0) || String(a.title).localeCompare(String(b.title));
+  let body: ReactNode;
+  if (view === 'topic') {
+    const names = new Map(((h.graph?.nodes || []) as any[]).filter((n) => n.kind === 'domain').map((n) => [n.id, n.title as string]));
+    const by = new Map<string, any[]>();
+    for (const c of nodes) by.set(c.domain ?? '', [...(by.get(c.domain ?? '') ?? []), c]);
+    const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || String(names.get(a[0])).localeCompare(String(names.get(b[0]))));
+    body = groups.map(([id, list], i) => {
+      const solid = list.filter((c) => c.state === 'solid').length;
+      return (
+        <details key={id} className="st4-group" open={i === 0 || undefined}>
+          <summary>
+            <span className="st4-gtitle" data-user-content>{names.get(id) ?? t('Other')}</span>
+            <Stack nodes={list} />
+            <span className="t-data t-soft st4-gsolid">{t('{solid} of {total} solid', { solid, total: list.length })}</span>
+          </summary>
+          <ul>{[...list].sort(weak).map(row)}</ul>
+        </details>
+      );
+    });
+  } else {
+    const list = (view === 'left' ? nodes.filter((c) => c.state !== 'solid').sort(weak) : nodes.filter((c) => c.next_due && String(c.next_due).slice(0, 10) <= today).sort((a, b) => String(a.next_due).localeCompare(String(b.next_due)) || weak(a, b)));
+    body = list.length
+      ? <><ul className="st4-clist">{(all ? list : list.slice(0, SHOWN)).map(row)}</ul>{list.length > SHOWN && <Btn variant="ghost" sm className="st4-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : t('View all {n}', { n: list.length })}</Btn>}</>
+      : <p className="t-soft st4-pad">{view === 'left' ? t('Every concept here is solid.') : t('Nothing is due.')}</p>;
+  }
+  return (
+    <Tile as="section" className="st4-tile st4-flush st4-concepts" data-k="concepts" aria-labelledby="st4-k-h">
+      <div className="st4-pad st4-khead">
+        <h2 id="st4-k-h" className="t-label">{t('Concepts')}</h2>
+        <Seg label={t('Show concepts')} value={view} onChange={(v) => { setView(v as View); setAll(false); }} items={[{ id: 'topic', label: t('By topic') }, { id: 'left', label: t('Left') }, { id: 'due', label: t('Due') }]} />
+      </div>
+      {body}
+    </Tile>
+  );
+}
+
+// ---- the page ----
+
+type Sec = 'phases' | 'companies' | 'concepts';
+export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
+  const today = todayOf(h), phone = useMedia('(max-width: 559.98px)');
+  const placement = p.kind === 'placement';
+  const has: Sec[] = [...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), 'concepts'];
+  const [pick, setPick] = useState<Sec>(has[0]);
+  const on = (s: Sec) => has.includes(s) && (!phone || pick === s);
+  return (
+    <div className="st4-d">
+      <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /></div>
+      {phone && has.length > 1 && (
+        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : t('Concepts') }))} />
+      )}
+      {on('phases') && <Phases p={p} />}
+      {on('companies') && <Companies p={p} />}
+      {on('concepts') && <Concepts h={h} p={p} today={today} />}
+      {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} />}
+    </div>
+  );
+}
