@@ -7,9 +7,19 @@ import { BLOB, LIVE } from './mode';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
+/** One learning path of dashboard.paths; concepts are ids, joined with graph.nodes by study/paths.ts. */
+export type PathRow = {
+  id: string; kind: 'placement' | 'plan' | 'coursework'; title: string; summary?: string | null; status: string; deadline?: string | null; days_left?: number | null;
+  phases: { id: string; title: string; status: string; started?: string | null; ended?: string | null; done: number; left: number; section?: string | null; next?: string | null }[];
+  current?: { phase: string | null; section?: string | null; step?: string | null } | null;
+  concepts: string[]; counts?: Partial<Record<'not_started' | 'unverified' | 'learning' | 'needs_refresh' | 'solid', number>>; due?: number; last_day?: string | null;
+  tests?: { id: string; title: string; company?: string | null; kind?: string; date?: string; days_left?: number | null; outcome?: string; readiness?: { solid: number; total: number; share: number | null } }[];
+  companies?: { company: string; applications: { id: string; title: string; stage?: string; stage_word?: string; why?: string | null }[]; tests: string[]; concepts: string[]; plans: string[]; closed: boolean }[];
+  week?: { day: string; answers: number }[];
+};
 export type Home = {
   v?: unknown; as_of?: string; day?: string; owner?: { name?: string }; edition?: string; studies?: boolean;
-  pages: Page[]; clusters?: { id: string; title: string }[]; help?: { commands_md?: string; glossary_md?: string };
+  pages: Page[]; paths?: PathRow[]; clusters?: { id: string; title: string }[]; help?: { commands_md?: string; glossary_md?: string };
   [k: string]: any;
 };
 export type Update = { version: string; mode: string };

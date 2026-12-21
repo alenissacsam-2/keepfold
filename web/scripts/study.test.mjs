@@ -1,6 +1,8 @@
 // The Study page's model (web/src/dash/study/model.ts): which scenario puts what first, and the ring and bar numbers, from one fixture.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { companiesOf, countsLine, pathConcepts, pathsOf, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
 import { LAYOUT, SEGMENTS, appTitle, availability, firstClause, firstScenario, gaugeOf, subjectsOf, testOf, topicsOf, weekBars } from '../src/dash/study/model.ts';
 
 const exam = { id: 'a/os', kind: 'exam', company: 'Operating systems', days_left: 3, domains: ['Systems'], readiness: { solid: 3, total: 6, share: 0.77, before: 0.64, forecast: null, calibrating: null } };
@@ -104,4 +106,58 @@ test('an application shows its title, and a bare id is read as words, never as a
   assert.equal(appTitle('accenture-2026', 'accenture-2026'), 'Accenture 2026');
   assert.equal(appTitle('', 'idfc-first-associate-data-analyst'), 'Idfc First Associate Data Analyst');
   assert.equal(appTitle('infosys', 'infosys'), 'infosys');
+});
+
+// ---- learning paths (study/paths.ts), from a synthetic dashboard.paths fixture ----
+
+const pathsHome = JSON.parse(readFileSync(new URL('./fixtures/paths.json', import.meta.url), 'utf8'));
+const byId = (id) => pathsOf(pathsHome).find((p) => p.id === id);
+
+test('paths: active first, then the latest study day, then title; the finished path goes last', () => {
+  assert.deepEqual(pathsOf(pathsHome).map((p) => p.id), ['placement', 'civics', 'empty', 'coursework']);
+});
+
+test('paths: a dashboard without `paths`, or with an empty or junk one, gives nothing and throws nowhere', () => {
+  for (const h of [{ pages: [] }, { pages: [], paths: [] }, { pages: [], paths: null }, { pages: [], paths: [null, {}] }]) assert.deepEqual(pathsOf(h), []);
+});
+
+test('path concepts join graph.nodes, skip unknown ids, and a concept can sit in two paths', () => {
+  assert.deepEqual(pathConcepts(pathsHome, byId('placement')).map((c) => c.id), ['c/two-pointers', 'c/heaps']);
+  assert.ok(pathConcepts(pathsHome, byId('civics')).some((c) => c.id === 'c/heaps'));
+  assert.deepEqual(pathConcepts(pathsHome, byId('empty')), []);
+  assert.deepEqual(pathConcepts({ pages: [] }, byId('placement')), []);
+});
+
+test('counts line: non-empty states in fixed order, the total and the Solid share; empty counts are zero', () => {
+  assert.deepEqual(countsLine(byId('placement')), { parts: [{ state: 'solid', n: 1 }, { state: 'learning', n: 1 }], total: 2, solidPct: 50 });
+  assert.deepEqual(countsLine(byId('empty')), { parts: [], total: 0, solidPct: 0 });
+  assert.equal(countsLine({ id: 'x' }).total, 0);
+});
+
+test('where you are: the current phase, its place, heading and step; a path with no steps has none', () => {
+  const w = whereYouAre(byId('placement'));
+  assert.deepEqual([w.phase.id, w.n, w.of, w.section, w.step, w.last, w.finished], ['sprint-two', 2, 2, 'Day 5', 'Heaps drill', '2026-12-20', false]);
+  const none = whereYouAre(byId('empty'));
+  assert.deepEqual([none.n, none.of, none.step, none.finished], [1, 1, null, false]);
+});
+
+test('where you are: a finished path (every phase done, nothing current) and a bare row', () => {
+  const done = { id: 'd', status: 'done', phases: [{ id: 'p1', status: 'done' }], current: { phase: null }, last_day: '2026-11-01' };
+  assert.deepEqual([whereYouAre(done).phase, whereYouAre(done).finished, whereYouAre(done).of, whereYouAre(done).last], [null, true, 1, '2026-11-01']);
+  assert.equal(whereYouAre({ id: 'x' }).finished, true);
+  assert.equal(whereYouAre(byId('coursework')).n, 0);
+});
+
+test('companies: open ones first, closed ones apart; none for a path without companies', () => {
+  const c = companiesOf(byId('placement'));
+  assert.deepEqual([c.open.map((x) => x.company), c.past.map((x) => x.company)], [['Acme'], ['Zeta']]);
+  assert.deepEqual(companiesOf(byId('civics')), { open: [], past: [] });
+  assert.deepEqual(companiesOf({ id: 'x' }), { open: [], past: [] });
+});
+
+test('topics of a path count only the path concepts; none when the path has no concepts', () => {
+  const t = topicsOfPath(pathsHome, byId('civics'));
+  assert.deepEqual(t.map((x) => [x.title, x.pct]).sort(), [['Algorithms', 50], ['Civics', 30]]);
+  assert.deepEqual(topicsOfPath(pathsHome, byId('placement')).map((x) => [x.title, x.pct]), [['Algorithms', 70]]);
+  assert.deepEqual(topicsOfPath(pathsHome, byId('empty')), []);
 });

@@ -1,0 +1,67 @@
+// The learning paths Study draws, as plain functions over `home.paths` (the server's dashboard.paths rows): no words, no DOM, no
+// i18n, so node --test runs this file as is. Older dashboards have no `paths`; every function treats that as an empty list.
+import type { Home, PathRow } from '../store';
+import { topicsOf, type Topic } from './model.ts';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
+const ENDED = new Set(['done', 'dropped']);
+
+/** The paths, active first, then the latest study day, then title; done and dropped last. Rows without an id are dropped. */
+export function pathsOf(h: Home): PathRow[] {
+  const rank = (p: PathRow) => (ENDED.has(p.status) ? 1 : 0);
+  return ((Array.isArray(h.paths) ? h.paths : []) as PathRow[])
+    .filter((p) => p && p.id)
+    .slice()
+    .sort((a, b) => rank(a) - rank(b) || (b.last_day ?? '').localeCompare(a.last_day ?? '') || String(a.title).localeCompare(String(b.title)));
+}
+
+/** The graph nodes of a path's concepts (the server sends ids only), in the path's order; an id the graph lacks is skipped. */
+export function pathConcepts(h: Home, p: PathRow): any[] {
+  const byId = new Map<string, any>(((h.graph?.nodes || []) as any[]).filter((n) => n.kind === 'concept').map((n) => [n.id, n]));
+  return (p.concepts || []).flatMap((id) => byId.get(id) ?? []);
+}
+
+export type CountsLine = { parts: { state: (typeof STATES)[number]; n: number }[]; total: number; solidPct: number };
+/** The path's concepts by state: the non-empty states in the fixed order, the total and the Solid share (0 to 100). */
+export function countsLine(p: PathRow): CountsLine {
+  const parts = STATES.map((state) => ({ state, n: +(p.counts?.[state] ?? 0) || 0 })).filter((x) => x.n > 0);
+  const total = parts.reduce((n, x) => n + x.n, 0);
+  const solid = parts.find((x) => x.state === 'solid')?.n ?? 0;
+  return { parts, total, solidPct: total ? Math.round((100 * solid) / total) : 0 };
+}
+
+export type Where = {
+  phase: PathRow['phases'][number] | null;
+  /** 1-based position of the current phase, 0 when none. */
+  n: number; of: number;
+  section: string | null; step: string | null; last: string | null;
+  /** No phase is going: every one is done or dropped, or there are none. */
+  finished: boolean;
+};
+/** Where the person is: the current phase with its position, the heading and step; `finished` when no phase is going. */
+export function whereYouAre(p: PathRow): Where {
+  const phases = p.phases || [];
+  const i = phases.findIndex((x) => x.id === p.current?.phase);
+  const phase = i < 0 ? null : phases[i];
+  return {
+    phase, n: i + 1, of: phases.length, section: phase ? p.current?.section ?? null : null, step: phase ? p.current?.step ?? null : null,
+    last: p.last_day ?? null, finished: !phase,
+  };
+}
+
+type Companies = NonNullable<PathRow['companies']>;
+/** The placement companies: open ones first as sent, closed ones apart as the "Past companies" list. */
+export function companiesOf(p: PathRow): { open: Companies; past: Companies } {
+  const all = p.companies || [];
+  return { open: all.filter((c) => !c.closed), past: all.filter((c) => c.closed) };
+}
+
+/** The topics (domains) of a path, each with the mean recall of the path's own concepts only (not the whole domain). */
+export function topicsOfPath(h: Home, p: PathRow): Topic[] {
+  const mine = pathConcepts(h, p);
+  if (!mine.length) return [];
+  const domains = new Set(mine.map((c) => c.domain));
+  const nodes = ((h.graph?.nodes || []) as any[]).filter((n) => n.kind === 'domain' && domains.has(n.id));
+  return topicsOf({ ...h, graph: { nodes: [...nodes, ...mine] } }, undefined);
+}
