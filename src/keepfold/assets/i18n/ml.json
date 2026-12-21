@@ -2402,5 +2402,12 @@
     "other": "75% എത്താൻ തുടർച്ചയായി {n} ക്ലാസിൽ പങ്കെടുക്കണം"
   },
   "No class to spare": "ഒഴിവാക്കാവുന്ന ക്ലാസ് ഇല്ല",
-  "SGPA {sgpa}": "സെമസ്റ്റർ ഗ്രേഡ് ശരാശരി (SGPA) {sgpa}"
+  "SGPA {sgpa}": "സെമസ്റ്റർ ഗ്രേഡ് ശരാശരി (SGPA) {sgpa}",
+  "Asked: {topics}": "ചോദിച്ചത്: {topics}",
+  "Last note: {note}": "അവസാന കുറിപ്പ്: {note}",
+  "Round": "റൗണ്ട്",
+  "{kind} done, result not in": "{kind} കഴിഞ്ഞു, ഫലം വന്നിട്ടില്ല",
+  "{kind} failed": "{kind} പരാജയപ്പെട്ടു",
+  "{kind} passed": "{kind} വിജയിച്ചു",
+  "{kind} {when}": "{kind} {when}"
 }

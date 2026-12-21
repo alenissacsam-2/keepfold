@@ -116,6 +116,8 @@ def root(tmp_path):
     make(
         r,
         "assessments/globex-interview.md",
+        "# Globex interview\n\n## Notes\nFirst line\n\n"
+        "Asked [joins](http://x.test) vs <b>indexes</b>\n",
         company="Globex",
         kind="interview",
         date="2026-12-01",
@@ -445,6 +447,26 @@ def test_dashboard_rows_carry_the_contract(root):
     }
     assert p["last_day"] == (NOW - timedelta(days=1)).date().isoformat()
     assert (p["streak"], p["minutes_week"]) == (1, 2)  # yesterday only: the streak runs through it
+
+
+def test_company_rows_carry_rounds_asked_topics_and_the_last_note(root):
+    acme, globex = (
+        next(c for c in rows(root)["placement"]["companies"] if c["company"] == n)
+        for n in ("Acme", "Globex")
+    )
+    (r,) = acme["rounds"]
+    assert (r["id"], r["kind"], r["date"], r["status"], r["note"]) == (
+        "acme-oa",
+        "oa",
+        "2026-12-24",
+        "upcoming",
+        None,
+    )
+    assert acme["asked"] == [] and acme["last_note"] is None  # nothing taken yet
+    (r,) = globex["rounds"]
+    assert (r["status"], r["outcome"]) == ("result", "fail")
+    assert globex["asked"] == ["indexes", "joins"]
+    assert globex["last_note"] == "Asked joins vs indexes"  # links and tags stripped
 
 
 def test_dashboard_rows_strip_note_text(root):

@@ -69,6 +69,8 @@ class Company:
     concepts: list[str]
     plans: list[str]  # placement tracks that link one of its applications or tests
     closed: bool
+    asked: list[str] = field(default_factory=list)  # titles of the concepts its taken rounds tested
+    notes: dict[str, str] = field(default_factory=dict)  # test id -> last line under its `## Notes`
 
 
 @dataclass
@@ -383,10 +385,23 @@ def _companies(group: _Group, ctx: _Ctx) -> list[Company]:
     return sorted(found, key=lambda c: (c.closed, c.name.casefold()))
 
 
+def _round_note(test) -> str | None:
+    """The student's latest line under the round's `## Notes` heading (raw text)."""
+    lines, inside = [], False
+    for line in test.body.splitlines():
+        if line.startswith("## "):
+            inside = line.strip() == "## Notes"
+        elif inside and line.strip():
+            lines.append(line.strip())
+    return lines[-1] if lines else None
+
+
 def _company(name: str, apps: list, tests: list, group: _Group, ctx: _Ctx) -> Company:
     refs = [_app_ref(a) for a in apps]
     mine = {n.id for n in (*apps, *tests)}
     ids = {c for t in tests for c in path_concepts.tested(ctx.catalog, t)}
+    taken = {c for t in tests if not _is_pending(t) for c in path_concepts.tested(ctx.catalog, t)}
+    notes = {t.id: n for t in tests if (n := _round_note(t))}
     return Company(
         name=name,
         applications=refs,
@@ -394,6 +409,8 @@ def _company(name: str, apps: list, tests: list, group: _Group, ctx: _Ctx) -> Co
         concepts=sorted(_shown(ctx.catalog, ids, ctx.hide)),
         plans=sorted(t.id for t in group.tracks if ctx.pool.near.get(t.id, set()) & mine),
         closed=bool(refs) and all(r["closed"] for r in refs),
+        asked=sorted(ctx.catalog.entries[c].title for c in _shown(ctx.catalog, taken, ctx.hide)),
+        notes=notes,
     )
 
 

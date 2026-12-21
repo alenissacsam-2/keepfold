@@ -1069,6 +1069,15 @@
     ],
     "plural": false
   },
+  "Asked: {topics}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.": {
     "where": [
       "app"
@@ -6328,6 +6337,15 @@
     ],
     "plural": false
   },
+  "Last note: {note}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Last restore test: {result}": {
     "where": [
       "app"
@@ -10422,6 +10440,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Round": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -16929,6 +16956,42 @@
     ],
     "files": [
       "src/cards.tsx"
+    ],
+    "plural": false
+  },
+  "{kind} done, result not in": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "{kind} failed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "{kind} passed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "{kind} {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },

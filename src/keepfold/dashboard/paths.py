@@ -158,8 +158,28 @@ def _application_row(ref: dict, inputs: PathInputs) -> dict:
     }
 
 
-def _company_row(company: Company, inputs: PathInputs) -> dict:
+def _round_row(test_id: str, company: Company, inputs: PathInputs) -> dict:
+    """One round of a company: its date, kind and result, and the student's last note on it."""
+    row = inputs.tests[test_id]
+    taken = row["outcome"] not in (None, "pending") or (row["days_left"] or 0) < 0
+    result = row["outcome"] in ("pass", "fail")
     return {
+        "id": test_id,
+        "kind": row["kind"],
+        "date": row["date"],
+        "days_left": row["days_left"],
+        "outcome": row["outcome"],
+        "status": ("result" if result else "waiting") if taken else "upcoming",
+        "note": _text(company.notes.get(test_id)),
+    }
+
+
+def _company_row(company: Company, inputs: PathInputs) -> dict:
+    rounds = [_round_row(t, company, inputs) for t in company.tests if t in inputs.tests]
+    return {
+        "rounds": rounds,
+        "asked": [plain(a, TITLE_CUT) for a in company.asked],
+        "last_note": next((r["note"] for r in reversed(rounds) if r["note"]), None),
         "company": plain(company.name) or company.name,
         "applications": [_application_row(a, inputs) for a in company.applications],
         "tests": [t for t in company.tests if t in inputs.tests],

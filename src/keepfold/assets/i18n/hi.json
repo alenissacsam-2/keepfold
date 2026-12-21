@@ -2403,5 +2403,12 @@
     "other": "75% तक पहुँचने के लिए लगातार {n} क्लास में आना होगा"
   },
   "No class to spare": "छोड़ने लायक कोई क्लास नहीं",
-  "SGPA {sgpa}": "सेमेस्टर ग्रेड औसत (SGPA) {sgpa}"
+  "SGPA {sgpa}": "सेमेस्टर ग्रेड औसत (SGPA) {sgpa}",
+  "Asked: {topics}": "पूछे गए: {topics}",
+  "Last note: {note}": "आख़िरी नोट: {note}",
+  "Round": "राउंड",
+  "{kind} done, result not in": "{kind} हो गया, नतीजा अभी नहीं आया",
+  "{kind} failed": "{kind} में असफल",
+  "{kind} passed": "{kind} में पास",
+  "{kind} {when}": "{kind} {when}"
 }

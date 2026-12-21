@@ -155,6 +155,28 @@ def placement(**over) -> dict:
                 "concepts": ["c/a"],
                 "plans": ["sprint-two"],
                 "closed": False,
+                "rounds": [
+                    {
+                        "id": "assess/acme-oa",
+                        "kind": "oa",
+                        "date": "2026-12-24",
+                        "days_left": 3,
+                        "outcome": "pending",
+                        "status": "upcoming",
+                        "note": None,
+                    },
+                    {
+                        "id": "assess/acme-hr",
+                        "kind": "interview",
+                        "date": "2026-12-10",
+                        "days_left": -11,
+                        "outcome": "taken",
+                        "status": "waiting",
+                        "note": "Asked <b>heaps</b>",
+                    },
+                ],
+                "asked": ["Heaps"],
+                "last_note": "Asked <b>heaps</b>",
             },
             {
                 "company": "Zeta",
@@ -737,7 +759,10 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         "1 Phase 1 sprint 21 of 177 steps ticked Done 10 Nov",
         "2 Phase 2 sprint No steps yet Now",
     ]
-    assert v["comp"] == ["Acme Online test 1 concept Acme online test in 3 days Copy mock prompt"]
+    assert v["comp"] == [
+        "Acme Online test 1 concept OA in 3 days · Interview done, result not in "
+        "Asked: Heaps Last note: Asked <b>heaps</b> Acme online test in 3 days Copy mock prompt"
+    ]  # the note is text, never markup
     assert v["pill"] == [["Online test", "oa"], ["Rejected", "applied"]] and v["past"] == [
         "Past companies (1)",
         False,
