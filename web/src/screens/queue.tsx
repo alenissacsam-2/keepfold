@@ -91,7 +91,7 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
       </div>
       {!compact && next.length > 0 && (
         <Tile as="section" className="rq-next" aria-labelledby="rq-next-h">
-          <h2 id="rq-next-h" className="t-label">{shared ? `${t('Up next')} · ${shared}` : t('Up next')}</h2>
+          <h2 id="rq-next-h" className="t-label">{t('Up next')}{shared && <span className="rq-next-kind">{shared}</span>}</h2>
           <ol>
             {next.slice(0, LIST_MAX).map((i) => (
               <li key={items[i].id}>

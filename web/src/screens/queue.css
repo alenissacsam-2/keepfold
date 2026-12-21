@@ -13,6 +13,7 @@
 /* the list: each line is one tap to bring that card forward */
 .rq-next { padding: 18px 8px 10px 18px; }
 .rq-next h2 { margin: 0 0 8px; }
+.rq-next-kind { margin-inline-start: 0.6em; opacity: 0.7; }
 .rq-next ol { margin: 0; padding: 0; list-style: none; }
 .rq-row { box-sizing: border-box; display: block; width: 100%; min-height: var(--hit-min); padding: 9px 12px 9px 0; border: 0; border-top: 1px solid var(--hair); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .rq-next li:first-child .rq-row { border-top: 0; }
