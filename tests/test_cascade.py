@@ -209,8 +209,11 @@ def test_plans_decisions_and_goals_resting_on_a_changed_premise_are_asked_about(
     w, ids = _world(tmp_path)
     before = {p: p.read_bytes() for p in (w.root / "tracks").glob("*.md")}
     plans = w("keepfold_context", scope="projects")["context"].split("## Plans\n", 1)[1]
+    parts = [
+        seg for ln in plans.splitlines() for seg in ln.split("; ")
+    ]  # a path's tracks share a line
     line = {
-        i: next(ln for ln in plans.splitlines() if f"[[{i}]]" in ln)
+        i: next(seg for seg in parts if f"[[{i}]]" in seg)
         for i in ("sprint", "prep", "gate")
         for i in [ids[i]]
     }
@@ -279,8 +282,8 @@ def test_a_meaning_guess_is_recorded_when_the_line_changes_and_served_without_a_
     assert rests == {"rule": cascade.RULE, "on": {job: [ids["promo"]]}}  # via the Finly goal
     monkeypatch.setattr(semantic, "_embedder", None)  # none now: served as recorded
     plans = w("keepfold_context", scope="projects")["context"]
-    assert f"[[{ids['promo']}]] Staff promotion packet (ask) me/profile changed" in plans
-    assert f"[[{ids['cloud']}]] Cloud reading list (ask)" not in plans
+    assert f"Staff promotion packet: [[{ids['promo']}]] (ask) me/profile changed" in plans
+    assert f"Cloud reading list: [[{ids['cloud']}]] (ask)" not in plans
     # a guess another rule made is not trusted
     other = {
         "kind": "change",
@@ -306,7 +309,8 @@ def test_a_plan_made_after_the_change_or_marked_done_is_not_asked_about(tmp_path
     w("keepfold_patch", id=ids["sprint"], op="set_field", target="status", text="done")
     plans = w("keepfold_context", scope="projects")["context"]
     assert (
-        f"[[{late}]] GATE 2027 mocks" in plans and f"[[{late}]] GATE 2027 mocks (ask)" not in plans
+        f"GATE 2027 mocks: [[{late}]]" in plans
+        and f"GATE 2027 mocks: [[{late}]] (ask)" not in plans
     )
     assert f"[[{ids['sprint']}]]" not in plans
     assert f"[[{ids['sprint']}]]" not in w("keepfold_prime", prompt="plan my day")["next"]
