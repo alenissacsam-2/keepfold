@@ -246,18 +246,19 @@ def go(url: str) -> str:
 PAGE_FILES = [p for p in SRC.glob("*.ts*") if p.name not in ("host.ts", "Slot.tsx", "SlotTip.tsx")]
 
 
-def test_the_page_source_has_no_html_sink_no_link_or_image_and_fetches_only_the_capture():
+def test_the_page_source_has_no_html_sink_no_link_or_image_and_no_call_of_its_own():
     sinks = re.compile(
         r"innerHTML|outerHTML|dangerouslySetInnerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|<img|<a[ >]|\bhref=|\bsrc="
     )
     for f in PAGE_FILES:
         text = f.read_text(encoding="utf-8")
         assert not sinks.search(text), (f.name, sinks.search(text).group(0))
-    # the one call to the app is the ask bar's capture, in Brain.tsx, and only through the live dock
+    # the ask bar is Home's (home/HomeDock.tsx), only in the live app: the page itself calls nothing
     calls = {
         f.name: re.findall(r"dapi\(([^)]*)\)", f.read_text(encoding="utf-8")) for f in PAGE_FILES
     }
-    assert {k: v for k, v in calls.items() if v} == {"Brain.tsx": ["'/api/capture', { text }"]}
+    assert {k: v for k, v in calls.items() if v} == {}
+    assert "<HomeDock" in (SRC / "Brain.tsx").read_text(encoding="utf-8")
     assert "LIVE && onBrain" in (SRC / "Brain.tsx").read_text(encoding="utf-8")
 
 
@@ -376,12 +377,25 @@ def test_hostile_names_stay_text_in_the_pill_the_card_the_list_and_the_hover_tag
     assert out["errors"] == []
 
 
-# ---- the ask bar: Enter asks (nothing is sent), Ctrl Enter keeps ----
+# ---- the ask bar: Enter answers here, over the stage; Ctrl Enter keeps ----
+
+# the chat POST answers with a streamed Response, which the page stub cannot make
+CHAT = r"""
+const f0 = window.fetch;
+window.fetch = (u, o) => {
+  if (new URL(u, location.href).pathname === '/api/chat' && o && o.method === 'POST') {
+    window.__chatBodies = (window.__chatBodies || []).concat([JSON.parse(o.body)]);
+    const e = new TextEncoder(), lines = [{ id: 'c1' }, { t: 'tok', s: 'A heap is a tree.' }];
+    return Promise.resolve(new Response(new ReadableStream({ start(c) { for (const l of lines) c.enqueue(e.encode(JSON.stringify(l) + '\n')); c.close(); } }), { status: 200 }));
+  }
+  return f0(u, o);
+};
+"""
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_ask_bar_names_the_picked_cluster_enter_asks_and_sends_nothing_ctrl_enter_keeps(
+def test_the_ask_bar_names_the_picked_cluster_enter_answers_here_ctrl_enter_keeps(
     tmp_path, url, big
 ):
     out = run(
@@ -397,30 +411,29 @@ def test_the_ask_bar_names_the_picked_cluster_enter_asks_and_sends_nothing_ctrl_
             until("!!document.querySelector('#bk-drawer')"),
             E("named", "document.querySelector('.ks-dock-input').placeholder"),
             E(
-                "hook",
-                "window.__asked = []; document.addEventListener('kf:quick-chat-fill', (e) => window.__asked.push(e.detail)); 1",
-            ),
-            E(
                 "type",
                 A(
                     "setv('.ks-dock-input', 'what is a heap?'); document.querySelector('.ks-dock-input').focus(); return 1;"
                 ),
             ),
             {"op": "key", "key": "Enter", "code": "Enter", "vk": 13},
-            wait(300),
-            E("asked", "[window.__asked, window.__calls.filter((c) => c.startsWith('POST'))]"),
-            E("back", "location.hash"),
+            until("!!document.querySelector('.hm-answer .md')"),
+            E(
+                "asked",
+                "[window.__chatBodies, document.querySelector('.hm-answer .md').textContent]",
+            ),
+            E("stay", "location.hash"),
         ],
-        init=app(big),
+        init=app(big, CHAT),
     )
     v = out["by"]
     assert v["hint"] == ["Ask or keep anything…", "Enter asks · Ctrl Enter keeps", True]
     assert v["named"] == "Ask or keep in Data structures…"
-    assert (
-        v["asked"][0] == ["In Data structures: what is a heap?"]
-        and v["asked"][1] == []
-        and v["back"] == "#home"
-    )
+    assert v["asked"] == [
+        [{"id": None, "text": "In Data structures: what is a heap?"}],
+        "A heap is a tree.",
+    ]
+    assert v["stay"] == "#brain"  # answered over the stage: the page is not left
     keep = run(
         tmp_path,
         go(url),

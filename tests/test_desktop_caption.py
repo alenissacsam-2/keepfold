@@ -160,3 +160,13 @@ def test_create_windows_options(state, monkeypatch):
     assert main["background_color"] == "#FBF2E9"
     assert [n for n in dir(main["js_api"]) if not n.startswith("_")] == ["sky"]
     assert box["easy_drag"] is False
+
+
+def test_sky_paints_the_stage_but_saves_the_sky(state, monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    api = caption.SkyApi(lambda: window())
+    assert api.sky("day", "night") is True
+    assert dwm.calls[0] == (42, 35, caption.colorref("#111014"))
+    assert caption.saved_phase() == "day"
+    assert api.sky("day", "noon") is False

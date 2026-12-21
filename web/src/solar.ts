@@ -109,8 +109,27 @@ export function skyPhase(now: Date = new Date()): SkyPhase {
 
 // ---- the page: layers, tokens and the native caption (browser only) ----
 
-type Bridge = { pywebview?: { api?: { sky?: (phase: string) => unknown } } };
+type Bridge = { pywebview?: { api?: { sky?: (phase: string, paint: string) => unknown } } };
 const RECHECK_MS = 5 * 60_000;
+
+let told = ''; // the phase the window was last told
+let stage = false; // a dark stage (the Brain's map) fills the page: the caption is night over it, whatever the sky
+const tell = () => {
+  const sendNow = (window as Bridge).pywebview?.api?.sky;
+  if (!sendNow || !told) return;
+  try {
+    Promise.resolve(sendNow(told, stage ? 'night' : told)).catch(() => {}); // a bridge that throws must never break the page
+  } catch {
+    /* no bridge */
+  }
+};
+
+/** The page shows a dark stage (true) or its sky (false): the window's caption follows, so a light sky's title bar never sits over a dark stage. */
+export function stageCaption(dark: boolean): void {
+  if (dark === stage) return;
+  stage = dark;
+  tell();
+}
 
 /** What the page shows. A chosen theme is the user's word and wins: Dark is night, Light is never night. Otherwise `?sky=` (screenshots, tests), else the sun. */
 function shown(now: Date, asked: SkyPhase | null): SkyWeights {
@@ -131,16 +150,6 @@ export function startSky(): void {
   for (const p of PHASES) sky.append(Object.assign(document.createElement('i'), { className: `sky-l sky-${p}` }));
   document.body.prepend(sky);
 
-  let told = '';
-  const tell = () => {
-    const sendNow = (window as Bridge).pywebview?.api?.sky;
-    if (!sendNow || !told) return;
-    try {
-      Promise.resolve(sendNow(told)).catch(() => {}); // a bridge that throws must never break the page
-    } catch {
-      /* no bridge */
-    }
-  };
   const update = () => {
     const w = shown(new Date(), ASKED);
     const phase = dominant(w);

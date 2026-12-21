@@ -4,7 +4,7 @@
 
 /* ---- the night set: the 3D and map stages are dark under any sky, so they and the dock over them take the night frame variables;
    the List is a page of the day (or the user's dark theme) and keeps the frame variables the sky gives it ---- */
-.bk:not([data-view="list"]), :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks-dock {
+.bk:not([data-view="list"]), :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) :is(.ks-dock, .hm-answer) {
   --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: rgb(29 27 34); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --focus-ring: var(--star);
@@ -145,9 +145,6 @@
   .bk-key-coral { forced-color-adjust: none; }
 }
 
-/* the ask bar over the stage: the mockup's 560 px, centred in the free area left of the card column (the key sits under that column) */
-:root:has(#view-brain:not([hidden])) .ks-dock { left: calc(var(--ks-left) + (100% - var(--ks-left) - 376px) / 2); width: min(560px, calc(100% - var(--ks-left) - 424px)); }
-
 /* the stage reaches the window edge: the scrollbar gutter the page reserves shows the stage's night, not the sky behind it */
 :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) body { background: var(--sky-night-2); }
 
@@ -227,11 +224,12 @@
 .bk-stagebar .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
 .bk-look-lab { margin: 0 -4px 0 4px; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .bk-stagebar .k-chip[aria-pressed="false"]:hover { background: var(--bar); } }
-/* the ask bar (62 px, 26 px up) sits over the stage's bottom edge and the shell's blur skirt over its bottom 112 px: the stage's own tools stand above both
-   (the full view covers the ask bar and the skirt, so its tools stay low), and the skirt is left off the map views, where it only blurred the key's last line */
+/* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's tools
+   and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
+   the map views, where it only blurred the key's last line */
 @media (min-width: 768px) {
-  .bk-zoom, .bk-stagebar { bottom: 104px; }
-  .bk[data-full] .bk-zoom, .bk[data-full] .bk-stagebar { bottom: 26px; }
+  .bk-zoom, .bk-stagebar, .bk .bk-legend { bottom: 104px; }
+  .bk[data-full] .bk-zoom, .bk[data-full] .bk-stagebar, .bk[data-full] .bk-legend { bottom: 26px; }
   html:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks::after { display: none; }
 }
 @media (max-width: 767.98px) { .bk-stagebar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; } .bk-look-lab { display: none; } }

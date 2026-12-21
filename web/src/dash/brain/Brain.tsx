@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { toast } from '../../feedback';
 import { useReduced } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
-import Dock from '../../shell/Dock';
-import { ApiError, dapi } from '../api';
 import { useLayer } from '../layers';
 import { LIVE } from '../mode';
-import { route, show } from '../route';
+import { route } from '../route';
 import { dash } from '../store';
+import { stageCaption } from '../../solar';
+import HomeDock from '../home/HomeDock';
 import Bar from './Bar';
 import { dataOf, type BrainData } from './data';
 import Drawer from './Drawer';
@@ -35,25 +34,17 @@ function Field() {
   return <canvas ref={cv} className="bk-field" aria-hidden="true" />;
 }
 
-// Enter asks (Home's chat takes the question; nothing is sent from here), Ctrl Enter keeps the line.
+// Home's ask bar, answering over the stage; with a cluster picked, the question and the placeholder name it.
 function BrainDock({ D }: { D: BrainData }) {
   const { sel } = useStore(bk);
   const c = sel ? (sel.kind === 'cluster' ? D.clusterAt.get(sel.id) : D.L.cl[D.at.get(sel.id) ?? -1]) : undefined;
   const name = c !== undefined && c >= 0 ? D.L.clusters[c].title : '';
-  const ask = (text: string) => {
-    show('home');
-    document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: name ? t('In {cluster}: {text}', { cluster: name, text }) : text }));
-  };
-  const keep = async (text: string) => {
-    try {
-      await dapi('/api/capture', { text });
-      toast(t('Kept.'));
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : t('Keepfold is not answering.'));
-      return false;
-    }
-  };
-  return <Dock placeholder={name ? t('Ask or keep in {cluster}…', { cluster: name }) : t('Ask or keep anything…')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />;
+  return (
+    <HomeDock
+      placeholder={name ? t('Ask or keep in {cluster}…', { cluster: name }) : t('Ask or keep anything…')}
+      frame={name ? (text) => t('In {cluster}: {text}', { cluster: name, text }) : undefined}
+    />
+  );
 }
 
 export default function Brain() {
@@ -70,6 +61,8 @@ export default function Brain() {
   const view = viewOf({ view: s.view, can3d: can }), three = is3d({ view: s.view, can3d: can }), full = s.full && three && onBrain;
   useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)
   useEffect(() => { if (s.full && !full) leaveFull(); }, [s.full, full]); // another page, the List or the map: no full view
+  const dark = onBrain && !!D && view !== 'list'; // the 3D stage and the 2D map are dark in either theme
+  useEffect(() => { stageCaption(dark); return () => stageCaption(false); }, [dark]);
   useEffect(() => { // the sidebar and tab bar sit behind the full stage: Tab must not reach them
     const chrome = full ? document.querySelector<HTMLElement>('.ks-chrome') : null;
     if (!chrome) return;

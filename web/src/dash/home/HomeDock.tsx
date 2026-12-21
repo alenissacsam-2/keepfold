@@ -34,9 +34,10 @@ const Need = ({ what, why }: { what: 'llm' | 'setup'; why: string }) => (
   <p className="hm-need-line">{why + ' '}<a href={what === 'llm' ? '/manage#llm' : '/manage#setup'}>{what === 'llm' ? t('Set up a local model') : t('Finish setup')}</a></p>
 );
 
-// The Home dock: Enter asks the app's chat (the answer and its numbered sources open above the bar), Ctrl or Meta Enter keeps the line
-// (the call the desktop's quick capture box makes), Escape closes the answer. Live only: the snapshot has no dock (App.tsx).
-export default function HomeDock() {
+// The ask bar of Home and the Brain: Enter asks the app's chat (the answer and its numbered sources open above the bar, on the page
+// the person is on), Ctrl or Meta Enter keeps the line (the call the desktop's quick capture box makes), Escape closes the answer.
+// `frame` words the question for the page (the Brain names the picked cluster). Live only: the snapshot has no dock (App.tsx).
+export default function HomeDock({ placeholder, frame }: { placeholder?: string; frame?: (text: string) => string } = {}) {
   const home = useHome();
   const memory = !!home && !edition(home).studies;
   const [need, setNeed] = useState<ReactNode>(null);
@@ -76,7 +77,7 @@ export default function HomeDock() {
     setOut({ k: 'thinking' });
     let answer = '', src: Src[] = [], failed: { code?: string; message?: string } | null = null;
     try {
-      const r = await dstream('/api/chat', { id: chat.current, text });
+      const r = await dstream('/api/chat', { id: chat.current, text: frame ? frame(text) : text });
       await readEvents(r.body!, (ev) => {
         if (ev.id) chat.current = ev.id;
         if (ev.t === 'tok') answer += ev.s;
@@ -136,7 +137,7 @@ export default function HomeDock() {
           )}
         </Tile>
       )}
-      <Dock inputRef={input} placeholder={memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />
+      <Dock inputRef={input} placeholder={placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />
     </div>
   );
 }

@@ -106,11 +106,16 @@ class SkyApi:
     def __init__(self, get_window) -> None:
         self._get_window = get_window
 
-    def sky(self, phase) -> bool:
-        """The page's sky phase changed: tint the caption and remember it for the next start."""
+    def sky(self, phase, paint=None) -> bool:
+        """The page's sky phase changed: tint the caption and remember the phase for the next start.
+
+        `paint` is the caption the page wants over its sky now (the Brain's dark stage asks for
+        night in a light sky); only `phase` is remembered."""
         if not isinstance(phase, str) or phase not in PHASES:
             return False
-        tint(self._get_window(), phase)
+        if paint is not None and (not isinstance(paint, str) or paint not in PHASES):
+            return False
+        tint(self._get_window(), paint or phase)
         try:
             save_state("sky", phase)
         except OSError as e:
