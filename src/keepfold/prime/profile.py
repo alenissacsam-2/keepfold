@@ -24,6 +24,16 @@ PROFILE_TEMPLATE = "Who I am"  # the me/profile.md summary `keepfold init` write
 
 # relink's navigation lines (`Up: [[x]]`, `People: [[people]]`, `Topics: [[a]], [[b]]`)
 _NAV_LINE = re.compile(r"\s*\w+:\s*\[\[[^\]]*\]\](?:\s*,\s*\[\[[^\]]*\]\])*\s*")
+SUMMARY_MAX = 300
+# who the user is (course, year, goal) before where they can be found (handles, links)
+_ABOUT = re.compile(r"course|degree|b\.?tech|major|student|year|semester|college|univers|goal|aim")
+_HANDLE = re.compile(r"@|https?:|github|linkedin|twitter|handle|username|e-?mail|account")
+
+
+def _rank(head: str, line: str) -> int:
+    """0 for a line about the user's study or goal, 2 for an account handle or link, else 1."""
+    text = f"{head} {line}".lower()
+    return 2 if _HANDLE.search(text) else 0 if _ABOUT.search(text) else 1
 
 
 def _first_paragraph(body: str) -> str:
@@ -42,7 +52,8 @@ def _first_paragraph(body: str) -> str:
 def _template_lines(vault: Vault, profile, labels: dict, held_ids: set[str], prompt) -> str:
     """The live claim lines of the profile page, less those whose id is in `held_ids`. With a
     `prompt`: best match first (the preference lines' word match), newest first on a tie, never
-    a guess before the user's own line of its section."""
+    a guess before the user's own line of its section. Course, year and goal lines come before
+    account handles."""
     ids = claimlines.claim_ids(vault) if held_ids else {}
     lines = [
         (head, claims.strip_id(ln))
@@ -52,13 +63,15 @@ def _template_lines(vault: Vault, profile, labels: dict, held_ids: set[str], pro
         if ln.startswith("- ")
         and ids.get(("profile", head, claims.strip_id(ln)[2:].strip())) not in held_ids
     ]
-    if prompt is not None:
+    if prompt is None:
+        lines = sorted(lines, key=lambda x: _rank(*x))
+    else:
         want = matching.terms(prompt)
-        # reversed() stays: the stable sort then keeps equal scores newest first
+        # reversed() stays: the stable sort then keeps equal keys newest first
         lines = sorted(  # noqa: C414
             reversed(lines),
-            key=lambda x: -sum(t in f"{x[0]} {x[1][2:]}".lower() for t in want),
-        )  # stable: newest first
+            key=lambda x: (-sum(t in f"{x[0]} {x[1][2:]}".lower() for t in want), _rank(*x)),
+        )
         lines = matching.owner_first(lines, lambda x: x[0], lambda x: x[1][2:].strip() in labels)
     return "\n".join(ln for _, ln in lines)
 
@@ -88,11 +101,13 @@ def profile_summary(
     profile = pages.me(vault, "profile")
     summary = str(profile.fields.get("summary") or "").strip() if profile else ""
     labels = {t: lab for (p, _, t), (lab, _) in (served or {}).items() if p == "profile" and lab}
-    is_template = summary == PROFILE_TEMPLATE
-    if is_template:
+    is_template = summary in ("", PROFILE_TEMPLATE) and profile is not None
+    if is_template:  # no summary of its own: the claim lines, else the first paragraph
         text = _template_lines(vault, profile, labels, held_ids, prompt)
+        is_template = bool(text) or summary == PROFILE_TEMPLATE
+        text = text or _first_paragraph(profile.body)
     else:
-        text = summary or (_first_paragraph(profile.body) if profile else "")
+        text = summary[:SUMMARY_MAX].rstrip()
     # template claim lines are held (`held_ids`) until Keep; free text has no Keep
     return "\n".join(
         _labelled(ln, labels)

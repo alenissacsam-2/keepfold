@@ -13,6 +13,7 @@ from datetime import date
 from keepfold import flags, levels
 from keepfold.catalog import Catalog
 from keepfold.levels import ConceptState
+from keepfold.levels.accumulator import real_question
 from keepfold.planner.assessments import exam_concepts
 from keepfold.planner.visibility import hidden
 
@@ -90,33 +91,42 @@ def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
         return levels.last_questions(vault)
     out: dict[str, str] = {}
     for it in levels._items(events, levels.problem_concepts(vault)):  # ts order: last wins
-        question = it.ev.get("question")
-        if it.concept and isinstance(question, str) and question.strip():
+        if it.concept and (question := real_question(it.ev)):
             out[it.concept] = question
     return out
 
 
 def next_question(
-    vault, catalog, states, day: str, events: list[dict] | None = None
+    vault,
+    catalog,
+    states,
+    day: str,
+    events: list[dict] | None = None,
+    *,
+    prefer: set[str] = frozenset(),
 ) -> dict | None:
     """The Student layer's one next retrieval question: a confident miss first, else the most
     overdue concept, that has a past question (last_questions) and is not hidden. {id, title,
     why, question (raw untrusted text; the caller wraps or escapes it)}. None outside the
-    student edition."""
+    student edition. Concepts in `prefer`, and their prerequisites, come before the rest."""
     if flags.edition() != "student":
         return None
     asked = last_questions(vault, events)
+    first = {
+        *prefer,
+        *(r for c in prefer if c in catalog.entries for r in catalog.entries[c].requires),
+    }
     rows = [
-        (not st.confident_miss, str(st.next_due or "")[:10], c)
+        (c not in first, not st.confident_miss, str(st.next_due or "")[:10], c)
         for c, st in states.items()
         if c in asked and c in catalog.entries and (st.confident_miss or is_due(st, day))
     ]
     if rows:  # `hidden` walks the vault: only when a question is a candidate
         hide = hidden(vault, catalog)
-        rows = [r for r in rows if r[2] not in hide]
+        rows = [r for r in rows if r[3] not in hide]
     if not rows:
         return None
-    no_miss, due, c = min(rows)
+    _, no_miss, due, c = min(rows)
     return {
         "id": c,
         "title": catalog.entries[c].title,
