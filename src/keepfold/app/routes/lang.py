@@ -8,8 +8,13 @@ import contextlib
 
 
 class LangRoutes:
-    GET = {"/api/app/language": "language_get"}
+    GET = {"/api/app/language": "language_get", "/api/appearance": "appearance"}
     POST = {"/api/app/language": "language_set"}
+
+    def appearance(self) -> dict:
+        """The Appearance and sound page has no answer of its own: Language and the capture key
+        each read theirs. This only lets the page load like every other section."""
+        return {}
 
     def language_get(self) -> dict:
         from keepfold import i18n

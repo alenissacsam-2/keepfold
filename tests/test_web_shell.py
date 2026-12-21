@@ -178,7 +178,7 @@ def test_debug_eval(tmp_path, url):
 
 # ---- accessibility: the P2-2 harness on every section route and on the snapshot ----
 
-# the twelve sections, in the rail's and the boot's order
+# the thirteen sections, in the rail's and the boot's order
 SECTION_IDS = [
     "tonight",
     "setup",
@@ -192,6 +192,7 @@ SECTION_IDS = [
     "vault",
     "about",
     "business",
+    "appearance",
 ]
 
 
@@ -937,7 +938,11 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
                 "js": "window.__stub['/api/job/cancel'] = {status: 409, json: {error: 'Wait: Importing new history is still running.'}}; 0",
                 "skip": True,
             },
-            click("#job-cancel"),
+            {
+                "op": "eval",
+                "js": "document.querySelector('#job-cancel').click(); 0",
+                "skip": True,
+            },  # a click by point lands on the error toast when the page is short
             wait(800),
             ev(
                 "[window.__calls.filter((c) => c === 'POST /api/job/cancel').length, window.__calls.filter((c) => c === 'GET /api/job').length > 3]"
@@ -1366,13 +1371,13 @@ def test_the_full_body_mascot_gets_a_crease_outline_in_dark_and_on_the_stage_nev
 # ---- the files (no browser) ----
 
 
-def test_route_ids_are_the_twelve_section_ids_in_the_same_order():
+def test_route_ids_are_the_thirteen_section_ids_in_the_same_order():
     assert _web_sections() == SECTION_IDS
     # every id has a title and a lede in sections.ts
     src = (SRC / "sections.ts").read_text(encoding="utf-8")
     for s in _web_sections():
         assert re.search(rf"\b{s}: \{{ title: (?:t\()?'", src), s
-    assert len(re.findall(r"\n\s+\w+: \{ title: (?:t\()?'([^']+)'", src)) == 12
+    assert len(re.findall(r"\n\s+\w+: \{ title: (?:t\()?'([^']+)'", src)) == 13
 
 
 def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
@@ -1893,16 +1898,16 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             ev("!!document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]')"),
             {"op": "viewport", "w": 390, "h": 844},
             until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
-            {"op": "eval", "js": "location.hash = '#settings'; 0", "skip": True},
-            until("!!document.querySelector('.sh-me .k-seg button')"),
+            {"op": "eval", "js": "location.hash = '#settings/appearance'; 0", "skip": True},
+            until("!!document.querySelector('#row-theme .k-seg button')"),
             wait(400),
-            click(".sh-me .k-seg button:nth-child(3)"),
+            click("#row-theme .k-seg button:nth-child(3)"),
             looks(["dark", "night", False]),
             ev(look),
             ev(
-                "[...document.querySelectorAll('.sh-me .k-seg button')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
+                "[...document.querySelectorAll('#row-theme .k-seg button')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
             ),
-            click(".sh-me .k-seg button:nth-child(1)"),
+            click("#row-theme .k-seg button:nth-child(1)"),
             looks([None, None, False]),
             ev(look),
         ],

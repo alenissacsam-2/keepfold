@@ -58,12 +58,12 @@ const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capt
 export const headText = (h: string) => HEADS[h] ?? h;
 
 // Every place is one row, under the one verb "Go to"; the words the old verb rows used (review, wrap up, test recall, export, connect) are keywords of that row.
-const WORDS: Partial<Record<string, string>> = { review: 'start review cards approve', tonight: 'wrap up close the day', xray: 'test recall ask told apps', vault: 'export back up notes folder dashboard', connect: 'connect claude chatgpt cursor' };
+const WORDS: Partial<Record<string, string>> = { review: 'start review cards approve', tonight: 'wrap up close the day', xray: 'test recall ask told apps', vault: 'export back up notes folder dashboard', connect: 'connect claude chatgpt cursor', appearance: 'theme dark light language hindi malayalam sound mascot fidget capture key' };
 registerAction({ id: 'add-note', verb: 'Capture', title: t('Add a note'), keywords: 'quick capture write save', run: () => void capture() });
 // "Go to" a place: Home, Brain and Study are the dashboard's (a plain page change), the rest are this app's pages
 registerAction({ id: 'go-home', verb: 'Go to', title: t('Home'), keywords: 'home today', run: go('home') });
 registerAction({ id: 'go-brain', verb: 'Go to', title: t('Brain'), keywords: 'brain map memories', run: go('brain') });
-registerAction({ id: 'go-study', verb: 'Go to', title: t('Study'), keywords: 'study exams', run: go('study'), when: () => app.get().edition === 'student' });
+registerAction({ id: 'go-study', verb: 'Go to', title: t('Study'), keywords: 'study exams placement prep paths', run: go('study'), when: () => app.get().edition === 'student' });
 registerAction({ id: 'go-settings', verb: 'Go to', title: SETTINGS.title, keywords: 'settings vault', run: go('settings') });
 for (const id of SECTIONS) {
   registerAction({ id: 'go-' + id, verb: 'Go to', title: META[id].title, keywords: WORDS[id] ?? id, run: go(id), when: id === 'business' ? () => app.get().edition === 'business' : undefined });

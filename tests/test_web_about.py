@@ -368,7 +368,7 @@ def test_business_not_installed_disables_the_buttons_with_the_first_row_as_their
     clean(out)
     labels, buttons, half, reason, fields = out["v"]
     assert labels == [
-        "The team server is a separate package",
+        "The keepfold-business package is missing",
         "Run the team server on this computer",
         "Join a team",
         "Just me for now",
@@ -380,7 +380,7 @@ def test_business_not_installed_disables_the_buttons_with_the_first_row_as_their
     ]
     assert (
         half is True
-        and reason.startswith("The business package (keepfold-business) is not on this computer.")
+        and reason.startswith("The team server comes from a separate package, keepfold-business,")
         and fields is None
     )
 

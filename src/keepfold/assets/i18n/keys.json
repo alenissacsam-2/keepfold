@@ -586,6 +586,15 @@
     ],
     "plural": false
   },
+  "Advanced: profiles and history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "After:": {
     "where": [
       "app"
@@ -720,6 +729,15 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Appearance & sound": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -1158,6 +1176,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Before you connect an app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2688,7 +2715,7 @@
       "app"
     ],
     "files": [
-      "src/SettingsIndex.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -4582,7 +4609,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -4604,6 +4631,15 @@
       "src/dash/sections.ts",
       "src/palette.ts",
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -5945,7 +5981,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -6184,7 +6220,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -6240,7 +6276,16 @@
       "app"
     ],
     "files": [
-      "src/SettingsIndex.tsx"
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Light, dark, or the same as this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -6538,6 +6583,15 @@
     ],
     "files": [
       "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Look, language and sound": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -8130,8 +8184,8 @@
     ],
     "files": [
       "src/kit/State.tsx",
-      "src/screens/browse.tsx",
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx",
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -8222,7 +8276,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -8342,7 +8396,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -8361,6 +8415,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Only the settings files of the apps you tick: it adds or removes Keepfold there, after listing each file, and backs each one up first. Your notes are not touched.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -9118,6 +9181,15 @@
     ],
     "plural": false
   },
+  "Private pages, never, under any profile. Cloud apps also never get your ID numbers unless you turn that off below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Problem": {
     "where": [
       "dash"
@@ -9244,12 +9316,10 @@
   },
   "Quick capture": {
     "where": [
-      "app",
       "capture"
     ],
     "files": [
-      "src/capture.ts",
-      "src/screens/status.tsx"
+      "src/capture.ts"
     ],
     "plural": false
   },
@@ -9258,7 +9328,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -10143,7 +10213,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -10170,7 +10240,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -10927,7 +10997,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11250,7 +11320,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11706,7 +11776,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11771,7 +11841,7 @@
       "app"
     ],
     "files": [
-      "src/SettingsIndex.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11789,7 +11859,7 @@
       "app"
     ],
     "files": [
-      "src/screens/vault.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -12011,15 +12081,6 @@
     ],
     "plural": false
   },
-  "The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/business.tsx"
-    ],
-    "plural": false
-  },
   "The button runs:": {
     "where": [
       "app"
@@ -12129,6 +12190,15 @@
     ],
     "plural": false
   },
+  "The keepfold-business package is missing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "The local model is not used: {why}": {
     "where": [
       "app"
@@ -12219,7 +12289,7 @@
     ],
     "plural": false
   },
-  "The team server is a separate package": {
+  "The team server comes from a separate package, keepfold-business, and it is not on this computer. Keepfold never installs it by itself. Next: install keepfold-business yourself (docs/TEAM.md has the steps), then open this screen again. “Just me for now” below works without it.": {
     "where": [
       "app"
     ],
@@ -12238,6 +12308,15 @@
     "plural": false
   },
   "Theme": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Theme, language, sound and quick capture key": {
     "where": [
       "app"
     ],
@@ -13584,12 +13663,30 @@
     ],
     "plural": false
   },
+  "What Apply changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.": {
     "where": [
       "app"
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "What a connected app can read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -13675,15 +13772,6 @@
     ],
     "plural": false
   },
-  "What comes in": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/SettingsIndex.tsx"
-    ],
-    "plural": false
-  },
   "What did I decide about the exam date?": {
     "where": [
       "app"
@@ -13753,6 +13841,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "What it cannot read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -14586,6 +14683,15 @@
     ],
     "plural": false
   },
+  "Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Your recordings, transcribed on this computer; the audio never leaves it.": {
     "where": [
       "app"
@@ -15253,7 +15359,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -16342,7 +16448,7 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -16717,6 +16823,15 @@
     "files": [
       "src/makers.tsx",
       "src/receiptText.ts"
+    ],
+    "plural": true
+  },
+  "{n} check is working | {n} checks are working": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": true
   },

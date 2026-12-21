@@ -98,7 +98,7 @@ def test_the_ledger_lists_each_app_its_last_call_and_the_cards_it_borrowed_this_
     probe = """(() => { const c = document.querySelector('#connect-ledger'); return {
       title: c.querySelector('h2').textContent, note: c.querySelector('.st-note').textContent, notch: c.classList.contains('icard-notch'),
       rows: [...c.querySelectorAll('tbody tr')].map((r) => ({ name: r.querySelector('.cn-ln').textContent, state: r.querySelector('.cn-st').textContent, cells: [...r.querySelectorAll('td')].map((d) => d.textContent.trim()), btn: (r.querySelector('button') || {}).ariaLabel || null })),
-      total: c.querySelector('tfoot').textContent, first: document.querySelector('main section.st-panel h2').textContent }; })()"""
+      total: c.querySelector('tfoot').textContent, first: document.querySelector('#connect-ledger h2').textContent }; })()"""
     out = cpage(
         tmp_path,
         url,

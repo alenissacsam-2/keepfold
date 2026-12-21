@@ -200,8 +200,6 @@ def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_th
         "row-snapshot",
         "backups-row",
         "row-health",
-        "row-sound",
-        "row-fidget",
     ]
     assert folder["blocks"] == [FOLDER, "Your notes live here as Markdown files."]
     assert (

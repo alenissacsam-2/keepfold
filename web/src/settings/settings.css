@@ -126,7 +126,8 @@ pre.st-well, textarea.st-well { display: block; width: 100%; max-width: 72ch; fo
 .sh-link > svg { flex: none; color: var(--tx2); }
 .sh-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .sh-title { font-weight: 560; }
-.sh-line { color: var(--tx2); font-size: 14px; overflow-wrap: anywhere; }
+.sh-line { min-height: calc(2 * 1.4em); min-height: 2lh; color: var(--tx2); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.st-fine { margin-top: 4px; border-top: 1px solid var(--hair); }
 li + li > .sh-link { margin-top: 2px; }
 .sh-me { display: flex; flex-direction: column; gap: 4px; }
 .sh-set { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 52px; padding: 4px 12px; }

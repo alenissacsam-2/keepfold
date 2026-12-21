@@ -70,3 +70,12 @@
 .cn-t + .cn-t { border-top: 1px solid var(--hair); }
 .cn-t > .kr-row { border-top: 0; }
 .cn-text-trigger { margin: 4px 0; }
+
+/* the summary at the top, and the folded Advanced group */
+.cn-sum { margin: 0; padding: 4px 24px 16px; }
+.cn-sum > div { display: grid; grid-template-columns: minmax(12ch, 18ch) minmax(0, 1fr); gap: 4px 16px; padding: 8px 0; }
+.cn-sum > div + div { border-top: 1px solid var(--hair); }
+.cn-sum dt { font-weight: 560; }
+.cn-sum dd { margin: 0; color: var(--tx2); }
+@media (max-width: 639.98px) { .cn-sum { padding-inline: 16px; } .cn-sum > div { grid-template-columns: minmax(0, 1fr); } }
+.cn-adv { margin-top: 4px; }

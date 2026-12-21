@@ -169,6 +169,20 @@ def page(tmp_path, url, init, steps, **cfg) -> dict:
     return out
 
 
+def apage(tmp_path, url, init, steps, **cfg) -> dict:
+    """The Appearance and sound page (where Quick capture's key lives now), with the same stubs as Status."""
+    out = run_page(
+        tmp_path,
+        url + "#settings/appearance",
+        [READY, until("!!document.querySelector('#hotkey-field')", 8000), *steps],
+        init=init,
+        limit=150,
+        **cfg,
+    )
+    out["v"] = out["vals"][2:]
+    return out
+
+
 def board_rows(sel="#computer") -> str:
     return f"[...document.querySelectorAll('{sel} .kr-row')].map((r) => r.id)"
 
@@ -409,7 +423,7 @@ def test_uninstall_button_only_in_the_mac_and_linux_app(tmp_path, url, mode, rem
         assert banner == "" and toasts == [note]
 
 
-# ---- Quick capture: a Base UI select of the keys and the taken note ----
+# ---- Quick capture key (on Appearance and sound): a Base UI select of the keys and the taken note ----
 
 HK_ANSWER = "(o) => (o && o.method === 'POST' ? Object.assign(%s, {key: JSON.parse(o.body).hotkey, taken: %s}) : %s)"
 
@@ -418,7 +432,7 @@ HK_ANSWER = "(o) => (o && o.method === 'POST' ? Object.assign(%s, {key: JSON.par
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("where", ["desktop", "browser", "linux"])
 def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
-    """Status's Quick capture board: in the desktop app a select of the four keys and, when another app holds the key, "<key> is taken by
+    """The Quick capture key row of Appearance and sound: in the desktop app a select of the four keys and, when another app holds the key, "<key> is taken by
     another app. Pick another." under it (announced, never red); in the browser app the row says it is only in the desktop app."""
     hk = {**HOTKEY, "key": "ctrl+alt+k", "taken": True}
     if where == "browser":
@@ -433,7 +447,7 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
         payload(), fnstub("/api/app/hotkey", HK_ANSWER % (json.dumps(hk), "true", json.dumps(hk)))
     )
     if where != "desktop":
-        out = page(
+        out = apage(
             tmp_path,
             url,
             init,
@@ -448,7 +462,7 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
         has, text = out["v"][1]
         assert has is False and text.endswith(hk.get("note") or "Only in the desktop app.")
         return
-    out = page(
+    out = apage(
         tmp_path,
         url,
         init,
@@ -791,6 +805,10 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
             click("#row-git button:nth-of-type(1)"),
             wait(200),
             ev(POSTS),
+            click(
+                "#computer .st-fine .st-more"
+            ),  # the working checks fold; Open is in the folded Local model row
+            wait(300),
             click("#row-llm button"),
             wait(300),
             ev(
@@ -802,7 +820,8 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
     ids, vault, resume, bad, g, evil_info, primary, links, states, _, t1, t2, urls, posts, jump = (
         out["v"]
     )
-    assert ids == ["row-vault", "row-resume", "row-config", "row-git", "row-evil", "row-llm"]
+    # the rows that need you first (in their own order), then the working ones under the fold
+    assert ids == ["row-resume", "row-config", "row-git", "row-vault", "row-evil", "row-llm"]
     assert vault["buttons"] == [] and "1 note" in vault["state"] + "1 note"
     assert resume["buttons"] == ["Resume: Night facts paused"] and bad["buttons"] == [
         "Restore the last good copy: unreadable"
@@ -815,7 +834,7 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
         ["https://example.com/license", "_blank", "noopener noreferrer"],
         ["https://git-scm.com/download", "_blank", "noopener noreferrer"],
     ]
-    assert states == ["Ready", "Check", "Failed", "Check", "Ready", "Off"]
+    assert states == ["Check", "Failed", "Check", "Ready", "Ready", "Off"]
     assert t1 == ["Resumed: Needs you offers these cards again."] and t2 == [
         "Restored the last good copy."
     ]
@@ -1577,15 +1596,6 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             [key("Escape", "Escape", 27), wait(400)],
         ),
         (
-            "select list",
-            [
-                click("#hotkey"),
-                until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-                wait(300),
-            ],
-            [key("Escape", "Escape", 27), wait(300)],
-        ),
-        (
             "tooltip",
             [
                 ev("document.querySelector('#row-history .kr-time').focus(); 0"),
@@ -1620,7 +1630,7 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
     out = page(tmp_path, url, setup(p, stub("/api/app/chat-import", {})), steps)
     clean(out)
     found = [v for v in out["v"] if isinstance(v, list)]
-    assert len(found) == 14 and all(v == [] for v in found), found
+    assert len(found) == 12 and all(v == [] for v in found), found
 
 
 @pytest.mark.slow
@@ -1652,13 +1662,6 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             none,
             click("#chat-import [role=checkbox]"),
             wait(500),
-            none,
-            click("#hotkey"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            wait(400),
-            none,
-            key("Escape", "Escape", 27),
-            wait(400),
             none,
             click(GO_BACK),
             until(DIALOG_OPEN),
@@ -1781,13 +1784,6 @@ def test_screenshots_of_the_status_overlays(tmp_path, url):
             {"op": "shot", "path": str(SHOTS / f"go-back-dialog-{scheme}-320.png")},
             key("Escape", "Escape", 27),
             wait(400),
-            {"op": "viewport", "w": 1440, "h": 900},
-            click("#hotkey"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            wait(400),
-            {"op": "shot", "path": str(SHOTS / f"hotkey-open-{scheme}-1440.png")},
-            key("Escape", "Escape", 27),
-            wait(300),
         ]
     out = page(tmp_path, url, setup(p), steps)
     clean(out)
@@ -1834,3 +1830,107 @@ def test_help_shows_a_cell_with_an_escaped_pipe_as_one_pipe_and_every_cell_as_te
         "A saved page <img src=x onerror=window.__pwn=1> [[notes/series]]",
     ]
     assert bad == [0, "undefined"]
+
+
+# ---- needs-action first, the working checks folded; Appearance and sound; the settings index ----
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_rows_that_need_you_come_first_and_the_working_checks_fold_under_one_line(tmp_path, url):
+    out = page(
+        tmp_path,
+        url,
+        setup(payload(rows=[ROW_VAULT, ROW_STALE, ROW_OFF, ROW_BAD])),
+        [
+            ev("[...document.querySelectorAll('#computer > .kr-row')].map((r) => r.id)"),
+            ev(
+                "(() => { const f = document.querySelector('#computer .st-fine'); const t = f.querySelector('.st-more'); return [t.textContent, t.getAttribute('aria-expanded'), [...f.querySelectorAll('.kr-row')].map((r) => r.id), f.querySelector('.kr-row').offsetParent === null]; })()"
+            ),
+            click("#computer .st-fine .st-more"),
+            wait(300),
+            ev("document.querySelector('#row-vault').offsetParent !== null"),
+        ],
+    )
+    clean(out)
+    todo, fine, opened = out["v"]
+    assert todo == ["row-history", "row-config"]  # the two that need you, in their own order
+    assert fine == ["2 checks are working", "false", ["row-vault", "row-llm"], True]
+    assert opened is True
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_appearance_and_sound_holds_theme_language_sound_fidget_and_the_capture_key_in_one_panel(
+    tmp_path, url
+):
+    out = apage(
+        tmp_path,
+        url,
+        setup(payload(), stub("/api/appearance", {})),
+        [
+            ev("[...document.querySelectorAll('#appearance .kr-row')].map((r) => r.id)"),
+            ev("document.querySelector('main h1').textContent"),
+            ev("document.querySelectorAll('.st-panel').length"),
+        ],
+    )
+    clean(out)
+    rows, h1, panels = out["v"]
+    assert rows == ["row-theme", "language-field", "row-sound", "row-fidget", "hotkey-field"]
+    assert h1 == "Appearance & sound" and panels == 1
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_settings_index_links_appearance_has_no_group_of_one_and_reserves_two_lines_per_row(
+    tmp_path, url
+):
+    out = run_page(
+        tmp_path,
+        url + "#settings",
+        [
+            READY,
+            until("!!document.querySelector('.sh-group')", 8000),
+            ev(
+                "[...document.querySelectorAll('.sh-group:not(.sh-me)')].map((g) => [g.querySelectorAll('li').length, [...g.querySelectorAll('li a')].map((a) => a.dataset.page)])"
+            ),
+            ev(
+                "(() => { const l = document.querySelector('.sh-line'); const fs = parseFloat(getComputedStyle(l).fontSize); return l.offsetHeight >= 2 * fs * 1.3; })()"
+            ),
+            ev("!!document.querySelector('.sh-me .k-seg')"),
+        ],
+        init=[STUB],
+    )
+    clean(out)
+    groups, reserved, theme_here = out["vals"][-3:]
+    assert all(n >= 2 for n, _ in groups), groups  # no group of one row
+    assert any("appearance" in ids for _, ids in groups)
+    assert reserved is True and theme_here is False
+
+
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshots_of_appearance_and_status_desktop(tmp_path, url):
+    SHOTS.mkdir(parents=True, exist_ok=True)
+
+    def shoot(scheme, name):
+        return [
+            {"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]},
+            {"op": "viewport", "w": 1440, "h": 1000},
+            wait(500),
+            {"op": "shot", "path": str(SHOTS / name)},
+        ]
+
+    p = payload(rows=[ROW_VAULT, ROW_STALE, ROW_OFF, ROW_BAD])
+    clean(
+        apage(
+            tmp_path,
+            url,
+            setup(p, stub("/api/appearance", {})),
+            shoot("light", "appearance-light-1440.png"),
+        )
+    )
+    clean(page(tmp_path, url, setup(p), shoot("dark", "status-dark-1440.png")))
