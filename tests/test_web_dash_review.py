@@ -109,7 +109,7 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
         init=app(study(), STUB_JS),
     )
     v = out["by"]
-    assert v["button"] == "Review 2 due" and v["n"] == "Card 1 of 2" and v["title"] == "Deadlocks"
+    assert v["button"] == "Review 2 due with a question" and v["n"] == "Card 1 of 2" and v["title"] == "Deadlocks"
     assert v["q"] == "What are the four Coffman conditions?"
     assert v["focus0"] == "Show answer" and v["a0"] == 0 and v["posted0"] == []
     assert v["a1"].startswith("Mutual exclusion") and v["focus1"].startswith("Good")
@@ -165,7 +165,7 @@ def test_escape_closes_the_review_and_a_failed_save_stays_on_the_card_until_it_w
         and v["posted"] == []
     )
     assert v["posted2"] == [{"id": "c/b", "rating": 2}] and v["err2"] == 0
-    assert v["open"] == [1, "Review 1 due"]  # one card was rated; one is left
+    assert v["open"] == [1, "Review 1 due with a question"]  # one card was rated; one is left
     clean(out)
 
 

@@ -505,3 +505,24 @@ def test_plans_leave_out_a_finished_plan_unless_asked_and_read_a_subject_list(ro
     by_id = {p["id"]: p for p in planner.plans(vault, catalog, set(), {})}
     assert by_id["multi"]["subject"] == "sql"  # the first name the catalog knows
     assert found(root)["multi"].concepts == ["consensus", "indexes", "joins"]
+
+
+def test_a_path_with_no_phase_and_no_concept_is_not_finished(root):
+    make(root, "assessments/end-sem.md", title="End semester", date="2026-12-30", outcome="pass")
+    coursework = found(root)["coursework"]
+    assert coursework.concepts == [] and coursework.status == "active"
+
+
+def test_a_finished_phase_is_listed_before_a_going_one_even_when_the_going_one_began_first(root):
+    make(
+        root,
+        "tracks/placement-phase-2-sprint.md",
+        "## Steps\n",
+        title="Placement phase 2 sprint",
+        status="active",
+        date="2026-09-01",
+    )
+    assert [p.id for p in found(root)["placement"].phases] == [
+        "placement-sprint-2026",
+        "placement-phase-2-sprint",
+    ]
