@@ -184,7 +184,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
         ["My own life and work", "false", False],
         ["My team or company", "false", False],
     ]
-    assert edition == ["Save"] and what.startswith("One memory for every AI app")
+    assert edition == ["Save"] and what.startswith("One brain every AI app")
     assert back == [] and goal == ["Add goal"] and blank == []
     assert tick == ["Copy ticked playbooks"]
     assert (

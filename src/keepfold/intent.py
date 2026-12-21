@@ -93,7 +93,13 @@ GROUP = {"student": "study", "learning": "study", "working": "build", "research"
 PLAYBOOKS = {
     "student": ("study-session", "explain-at-my-level"),
     "learning": ("study-session", "explain-at-my-level"),
-    "working": ("review-code-my-way", "debug-with-me", "write-in-my-voice"),
+    "working": (
+        "review-code-my-way",
+        "debug-with-me",
+        "write-in-my-voice",
+        "build-an-app",
+        "design-an-app",
+    ),
     "research": ("explain-at-my-level", "weekly-review"),
     "goals": ("weekly-review",),
     "remember": ("write-in-my-voice",),

@@ -1821,7 +1821,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         "student": ("What are you studying?", "B.Tech biotech, 3rd year"),
     }
     chips = "[...document.querySelectorAll('#wg-picks button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')])"
-    eds = "[...document.querySelectorAll('#wg-ed [role=radio]')].map((r) => [r.textContent, r.getAttribute('aria-checked')])"
+    eds = "[...document.querySelectorAll('#wg-ed [role=radio]')].map((r) => [r.querySelector('.wg-ed-name').textContent, r.getAttribute('aria-checked')])"
     pick = lambda t: act(f"{WGB(t)}.click(); 0")  # noqa: E731
     out = wg_page(
         tmp_path,
@@ -1833,7 +1833,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             ev("[...document.querySelectorAll('#welcome label')].map((l) => l.textContent)"),
             ev("document.querySelector('#wg-embed [role=checkbox]').getAttribute('aria-checked')"),
             ev(
-                "[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .k-chip').offsetHeight]"
+                "[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .wg-ed').offsetHeight]"
             ),
             pick("Working on something"),
             pick("I want my AI apps to remember me"),
@@ -1855,7 +1855,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             ev(eds),
             ev("document.querySelector('#wg-ed-help').textContent"),
             act(
-                "[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.textContent === 'My own life and work').click(); 0"
+                "[...document.querySelectorAll('#wg-ed [role=radio]')].find((r) => r.querySelector('.wg-ed-name').textContent === 'My own life and work').click(); 0"
             ),
             wait(200),
             ev(eds),
@@ -1907,7 +1907,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             "group",
             "What brings you to Keepfold?",
         ]
-        and v[4][4] == 40
+        and v[4][4] >= 40
     )
     assert v[5] == [ask[x][0] for x in follow] and v[6] == [ask[x][1] for x in follow]
     assert v[7] == ["I’m a student", "Working on something", "I have goals to reach"] or sorted(
@@ -1918,10 +1918,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         ["My own life and work", "false"],
         ["My team or company", "false"],
     ]  # studying picks map to Studying
-    assert (
-        v[9]
-        == "Exams, courses and placements: reviews, tests and your next question. You can change this later in About you."
-    )
+    assert v[9] == "You can switch any time in About you."
     assert v[10] == [
         ["Studying", "false"],
         ["My own life and work", "true"],

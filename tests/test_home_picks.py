@@ -59,7 +59,7 @@ def test_home_carries_the_pick_order_and_study_from_day_one(tmp_path, monkeypatc
     srv, app = _serve(_new_vault(tmp_path))
     try:
         home = call(app, "GET", "/api/home")[1]
-        assert home["pick_order"] == [] and home["studies"] is False  # no pick: today's order
+        assert home["pick_order"] == [] and home["studies"] is True  # no pick: today's order
         assert home["recent_signals"] == {"study": 0, "build": 0, "research": 0}
         v = Vault(app.root)
         intent.save(v, ["goals", "research", "student"])
@@ -67,7 +67,7 @@ def test_home_carries_the_pick_order_and_study_from_day_one(tmp_path, monkeypatc
         assert home["pick_order"] == ["research", "study"] and home["studies"] is True
         intent.save(v, ["working"])
         home = call(app, "GET", "/api/home")[1]
-        assert home["pick_order"] == ["build"] and home["studies"] is False
+        assert home["pick_order"] == ["build"] and home["studies"] is True
         intent.save(v, [])  # Skip
         assert call(app, "GET", "/api/home")[1]["pick_order"] == []
     finally:

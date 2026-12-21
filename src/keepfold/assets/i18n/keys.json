@@ -312,6 +312,16 @@
     ],
     "plural": false
   },
+  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
+    ],
+    "plural": false
+  },
   "A thought, a link, or //fact: …": {
     "where": [
       "capture"
@@ -601,6 +611,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "After 1.0": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -3672,6 +3691,15 @@
     ],
     "plural": false
   },
+  "Every AI app you connect can teach: ask it to teach you or to clarify, or just talk": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "Every cluster and memory": {
     "where": [
       "dash"
@@ -3726,6 +3754,15 @@
     ],
     "plural": false
   },
+  "Everything in Personal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "Everything in Personal, plus a team server your firm’s AI apps share.": {
     "where": [
       "app",
@@ -3751,6 +3788,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Everything stays on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -3796,16 +3842,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Exams, courses and placements: reviews, tests and your next question.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/state.ts"
     ],
     "plural": false
   },
@@ -4978,6 +5014,15 @@
     ],
     "plural": false
   },
+  "Home shows today, open loops, people and your journal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": {
     "where": [
       "app"
@@ -5376,6 +5421,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "It remembers how you work and which tools you use for each task": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -7692,6 +7746,15 @@
     ],
     "plural": false
   },
+  "No backup yet.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "No backup yet; they go to {folder}": {
     "where": [
       "app"
@@ -8851,6 +8914,16 @@
     ],
     "plural": false
   },
+  "One brain every AI app plugs into.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
+    ],
+    "plural": false
+  },
   "One domain per line; a domain covers its subdomains.": {
     "where": [
       "app"
@@ -8869,13 +8942,12 @@
     ],
     "plural": false
   },
-  "One memory for every AI app: today, open loops, people, chats and your journal.": {
+  "One memory that every AI app reads and adds to": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/state.ts"
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -9605,6 +9677,15 @@
     ],
     "plural": false
   },
+  "Picks your next question from what is due": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "Pin": {
     "where": [
       "app"
@@ -9684,6 +9765,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Plus everything in My own life and work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -10646,6 +10736,15 @@
     ],
     "files": [
       "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
+  "Reviews, quizzes and study plans that follow your exams": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -11649,6 +11748,15 @@
     ],
     "plural": false
   },
+  "Shared spaces for each team": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "Shared words: {words}": {
     "where": [
       "app"
@@ -12466,6 +12574,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Student": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -14715,6 +14832,7 @@
     ],
     "files": [
       "src/screens/about.tsx",
+      "src/setup/editions.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -15132,12 +15250,12 @@
     ],
     "plural": true
   },
-  "You can change this later in About you.": {
+  "You can switch any time in About you.": {
     "where": [
       "app"
     ],
     "files": [
-      "src/setup/welcome.tsx"
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -15266,6 +15384,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your AI chats, notes and calendar become pages you can ask about": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -18504,15 +18631,6 @@
     ],
     "files": [
       "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{what} You can change this later in About you.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
     ],
     "plural": false
   },

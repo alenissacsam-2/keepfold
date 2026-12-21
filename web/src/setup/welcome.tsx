@@ -16,7 +16,8 @@ import { reduced, useMedia } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
-import { app, EDITIONS } from '../state';
+import { app } from '../state';
+import EditionCards from './editions';
 import { createStore, useStore } from '../store';
 import { isToday } from './calls';
 import { ClaudeSteps, Field, Filled, RESTART_DESKTOP, TextInput, planThenApply, shape } from './common';
@@ -245,15 +246,14 @@ const Loading = () => <Note>{t('Loading…')}</Note>;
 /* ---- screen 1 ---- */
 function StepYou({ d }: { d: D }) {
   const s = useStore(wg);
-  const now = wgEdition(s), w = EDITIONS.find((x) => x[0] === now);
+  const now = wgEdition(s);
   const asks = wgAsks(d, s.picks), e = d.embed;
   const enter = (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' && !ev.nativeEvent.isComposing) { ev.preventDefault(); void wgNext(); } };
   return (
     <>
       <div className="wg-sec">
         <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
-        <Choices kind="one" id="wg-ed" label={t('What will you use Keepfold for?')} value={now ?? ''} onChange={(v) => wg.set({ edition: v })} options={EDITIONS.map(([id, label]) => ({ value: id, label }))} />
-        <p className="help" id="wg-ed-help">{w ? t('{what} You can change this later in About you.', { what: w[2] }) : t('You can change this later in About you.')}</p>
+        <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
       </div>
       <div className="wg-sec">
         <p className="help" id="wg-pick-q">{t('(pick any)')}</p>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Tile } from '../../kit';
+import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import Anniversary from './Anniversary';
 import Asked from './Asked';
@@ -72,6 +73,7 @@ function Body() {
       {c.live && <Needs />}
       {first && <Start />}
       {c.studies ? <Student /> : <Memory />}
+      {c.live && typeof c.home.no_backup === 'string' && <p className="hm-need-line hm-backup">{t('No backup yet.')} <code>{c.home.no_backup}</code></p>}
     </div>
   );
 }

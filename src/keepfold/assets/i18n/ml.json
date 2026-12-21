@@ -420,7 +420,6 @@
   "Evidence trail": "തെളിവിന്റെ വഴി",
   "Exact: counted or quoted from your pages": "കൃത്യം: നിങ്ങളുടെ പേജുകളിൽ നിന്ന് എണ്ണിയതോ ഉദ്ധരിച്ചതോ",
   "Exams": "പരീക്ഷകൾ",
-  "Exams, courses and placements: reviews, tests and your next question.": "പരീക്ഷകൾ, കോഴ്സുകൾ, പ്ലേസ്‌മെന്റുകൾ: റിവിഷനുകൾ, ടെസ്റ്റുകൾ, നിങ്ങളുടെ അടുത്ത ചോദ്യം.",
   "Expiring": "കാലാവധി തീരുന്നത്",
   "Explain": "വിശദീകരിക്കുക",
   "Explain back: {title}": "തിരിച്ച് വിശദീകരിക്കുക: {title}",
@@ -979,7 +978,6 @@
   "Once a browser is found on this computer, import its history and its progress shows here.": "ഈ കമ്പ്യൂട്ടറിൽ ഒരു ബ്രൗസർ കണ്ടെത്തിയാൽ അതിന്റെ ഹിസ്റ്ററി ഇംപോർട്ട് ചെയ്യൂ, പുരോഗതി ഇവിടെ കാണിക്കും.",
   "One domain per line; a domain covers its subdomains.": "ഒരു വരിയിൽ ഒരു ഡൊമെയ്ൻ; ഒരു ഡൊമെയ്ൻ അതിന്റെ സബ്ഡൊമെയ്‌നുകളെയും ഉൾക്കൊള്ളും.",
   "One goal, with a date if it has one": "ഒരു ലക്ഷ്യം, തീയതി ഉണ്ടെങ്കിൽ അതും",
-  "One memory for every AI app: today, open loops, people, chats and your journal.": "ഓരോ AI ആപ്പിനും ഒരേ മെമ്മറി: ഇന്ന്, തുറന്ന ലൂപ്പുകൾ, ആളുകൾ, ചാറ്റുകൾ, നിങ്ങളുടെ ഡയറി.",
   "One more check after a break": "ഇടവേളയ്ക്ക് ശേഷം ഒരു പരിശോധന കൂടി",
   "One more step": "ഇനി ഒരു ഘട്ടം കൂടി",
   "One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.": "Keepfold ഇല്ലാതെ തുറക്കുന്ന നിങ്ങളുടെ നോട്ടുകളുടെ ഒരു പേജ്, കൂടെ 3D ബ്രെയിനും. സ്വകാര്യ ഇനങ്ങൾ ഒരിക്കലും ഇതിൽ ഉണ്ടാകില്ല.",
@@ -1637,7 +1635,6 @@
     "one": "നിങ്ങളുടെ കയ്യിൽ ഇതിനകം Keepfold-ന് ഉപയോഗിക്കാവുന്ന {n} മോഡൽ ഉണ്ട്. അത് ഉപയോഗിക്കൂ, കൂടുതൽ ഒന്നും ഡൗൺലോഡ് ചെയ്യില്ല.",
     "other": "നിങ്ങളുടെ കയ്യിൽ ഇതിനകം Keepfold-ന് ഉപയോഗിക്കാവുന്ന {n} മോഡലുകൾ ഉണ്ട്. ഒന്ന് ഉപയോഗിക്കൂ, കൂടുതൽ ഒന്നും ഡൗൺലോഡ് ചെയ്യില്ല."
   },
-  "You can change this later in About you.": "ഇത് പിന്നീട് “നിങ്ങളെക്കുറിച്ച്” എന്നതിൽ മാറ്റാം.",
   "You have the latest version": "നിങ്ങളുടെ കയ്യിൽ ഏറ്റവും പുതിയ പതിപ്പാണ് ഉള്ളത്",
   "You joined a team": "നിങ്ങൾ ഒരു ടീമിൽ ചേർന്നു",
   "You kept {n} this week.": "ഈ ആഴ്ച നിങ്ങൾ {n} സൂക്ഷിച്ചു.",
@@ -2257,7 +2254,6 @@
   "{title}, open in Obsidian": "{title}, Obsidian-ൽ തുറക്കുക",
   "{tradeoff} {larger}": "{tradeoff} {larger}",
   "{weekday}, {time}": "{weekday}, {time}",
-  "{what} You can change this later in About you.": "{what} ഇത് പിന്നീട് “നിങ്ങളെക്കുറിച്ച്” എന്നതിൽ മാറ്റാം.",
   "{what} {size} to download and {ram} of memory.": "{what} {size} ഡൗൺലോഡും {ram} മെമ്മറിയും വേണം.",
   "{what}… {secs} s": "{what}… {secs} സെ.",
   "{where}, {files}": "{where}, {files}",
@@ -2465,5 +2461,22 @@
   "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
     "one": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശം \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു.",
     "other": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശങ്ങൾ \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു."
-  }
+  },
+  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": "നിങ്ങൾക്കൊപ്പം വളരുന്ന ഒരു അധ്യാപകനും സുഹൃത്തും: നിങ്ങൾക്ക് എന്തറിയാം, എന്തറിയില്ല, എന്താണ് ചെയ്യാനുള്ളത് എന്ന് ഇത് അറിയുന്നു.",
+  "After 1.0": "1.0-ന് ശേഷം",
+  "Every AI app you connect can teach: ask it to teach you or to clarify, or just talk": "നിങ്ങൾ ബന്ധിപ്പിക്കുന്ന ഓരോ AI ആപ്പിനും പഠിപ്പിക്കാനാകും: പഠിപ്പിക്കാനോ വ്യക്തമാക്കാനോ ആവശ്യപ്പെടാം, അല്ലെങ്കിൽ വെറുതെ സംസാരിക്കാം",
+  "Everything in Personal": "പേഴ്സണലിലുള്ള എല്ലാം",
+  "Everything stays on this computer": "എല്ലാം ഈ കമ്പ്യൂട്ടറിൽ തന്നെ തുടരുന്നു",
+  "Home shows today, open loops, people and your journal": "ഹോമിൽ ഇന്ന്, തുറന്ന കാര്യങ്ങൾ, ആളുകൾ, നിങ്ങളുടെ ജേണൽ എന്നിവ കാണാം",
+  "Picks your next question from what is due": "ചെയ്യാനുള്ളതിൽ നിന്ന് നിങ്ങളുടെ അടുത്ത ചോദ്യം തിരഞ്ഞെടുക്കുന്നു",
+  "It remembers how you work and which tools you use for each task": "നിങ്ങൾ എങ്ങനെ ജോലി ചെയ്യുന്നു, ഓരോ ജോലിക്കും ഏത് ടൂളുകൾ ഉപയോഗിക്കുന്നു എന്ന് ഇത് ഓർക്കുന്നു",
+  "No backup yet.": "ഇതുവരെ ബാക്കപ്പ് ഇല്ല.",
+  "One brain every AI app plugs into.": "എല്ലാ AI ആപ്പും ബന്ധിപ്പിക്കുന്ന ഒരു ബ്രെയിൻ.",
+  "One memory that every AI app reads and adds to": "എല്ലാ AI ആപ്പും വായിക്കുകയും ചേർക്കുകയും ചെയ്യുന്ന ഒരു ഓർമ്മ",
+  "Reviews, quizzes and study plans that follow your exams": "നിങ്ങളുടെ പരീക്ഷകളെ പിന്തുടരുന്ന റിവ്യൂകൾ, ക്വിസുകൾ, പഠന പദ്ധതികൾ",
+  "Shared spaces for each team": "ഓരോ ടീമിനും പങ്കിട്ട സ്പേസുകൾ",
+  "Student": "വിദ്യാർത്ഥി",
+  "You can switch any time in About you.": "“നിങ്ങളെക്കുറിച്ച്” എന്നതിൽ ഏത് സമയത്തും മാറ്റാം.",
+  "Your AI chats, notes and calendar become pages you can ask about": "നിങ്ങളുടെ AI ചാറ്റുകൾ, കുറിപ്പുകൾ, കലണ്ടർ എന്നിവ നിങ്ങൾക്ക് ചോദിക്കാവുന്ന പേജുകളാകുന്നു",
+  "Plus everything in My own life and work": "“എന്റെ സ്വന്തം ജീവിതവും ജോലിയും” എന്നതിലുള്ള എല്ലാം കൂടി"
 }

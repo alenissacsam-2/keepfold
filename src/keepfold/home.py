@@ -512,9 +512,9 @@ class HomeCache:
 
 def prefs(vault: Vault) -> dict:
     """What Home reads from config.yaml and the picks, not from the notes: the pinned layout,
-    whether Get started is hidden, the picks' board order, the edition and (for a student whose
-    picks say so) `studies`. One place, so the live `/api/home` and an exported snapshot cannot
-    drift (the live page adds `connected` itself)."""
+    whether Get started is hidden, the picks' board order, the edition and (student) `studies`.
+    One place, so the live `/api/home` and an exported snapshot cannot drift (the live page
+    adds `connected` itself)."""
     a = taint.config().get("app")
     a = a if isinstance(a, dict) else {}
     picks = intent.load(vault)
@@ -528,7 +528,7 @@ def prefs(vault: Vault) -> dict:
         # Personal and Business get their own Home and no Study
         "edition": edition,
     }
-    if edition == "student" and ("student" in picks or "learning" in picks):
+    if edition == "student":  # Student is Personal plus study: Study shows before the first concept
         out["studies"] = True
     return out
 

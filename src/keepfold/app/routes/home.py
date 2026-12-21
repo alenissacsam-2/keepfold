@@ -13,7 +13,7 @@ import time
 from datetime import UTC, date, datetime
 from urllib.parse import urlsplit
 
-from keepfold import ai_apps, xray
+from keepfold import ai_apps, backup, xray
 from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
@@ -118,6 +118,9 @@ class HomeRoutes:
         private = self._private(query)
         home = home_mod.blob(self._vault(), self._home(), private=private is True)
         home = {**home, **self._connected(home), "reads": self._reads(home)}
+        # Home's one quiet line, with the command to run; absent once a backup exists
+        if backup.unsaved(self.need_root()):
+            home["no_backup"] = "keepfold backup" if backup.encrypted() else "keepfold backup setup"
         return home if private is not None else {**home, "relock": True}
 
     def _reads(self, home: dict) -> list[dict]:
