@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """The morph between the brain and the galaxy in brain3d.js (`KeepfoldBrain.MORPH`,
 `mount().setView`), run under node: the shader's position formula against `GALAXY.at`, the plan of
 a view switch (reduced motion crossfades instead of flying), the easing, and a mount on a stand-in
@@ -25,16 +26,16 @@ const g = K.MORPH.glsl;
 const glsl = new Function(
   'c', 'r', 't', 'vec3', 'cos', 'sin', 'const a = ' + g.phase + '; return ' + g.at + ';');
 const vec3 = (x, y, z) => [x, y, z];
-const orbit = new Float32Array(6 * 5);
+const orbit = new Float32Array(K.GALAXY.stride * 5);
 let s = 7;
 const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 for (let i = 0; i < orbit.length; i++) orbit[i] = (rnd() - 0.5) * 4;
 let worst = 0;
 for (let i = 0; i < 5; i++) {
   for (const t of [0, 0.5, 3.7, 120, 900.25]) {
-    const b = 6 * i, want = K.GALAXY.at(orbit, i, t, [0, 0, 0]);
-    const c = { x: orbit[b], y: orbit[b + 1], z: orbit[b + 2] };
-    const r = { x: orbit[b + 3], y: orbit[b + 4], z: orbit[b + 5] };
+    const b = K.GALAXY.stride * i, want = K.GALAXY.at(orbit, i, t, [0, 0, 0]);
+    const c = { x: orbit[b], y: orbit[b + 1], z: orbit[b + 2], w: orbit[b + 3] };  // texel 1: centre, lean x
+    const r = { x: orbit[b + 4], y: orbit[b + 5], z: orbit[b + 6], w: orbit[b + 7] };  // texel 2: radius, phase, speed, lean z
     const got = glsl(c, r, t, vec3, Math.cos, Math.sin);
     for (let d = 0; d < 3; d++) worst = Math.max(worst, Math.abs(want[d] - got[d]));
   }
@@ -156,7 +157,9 @@ def test_both_vertex_shaders_carry_that_formula():
 
 def test_the_formula_matches_the_engine_constants(run):
     assert run["glsl"]["phase"] == "r.y + r.z * t"
-    assert run["glsl"]["at"].startswith("vec3(c.x + cos(a) * r.x, c.y,")
+    assert run["glsl"]["at"].startswith(
+        "vec3(c.x + cos(a) * r.x, c.y + r.x * (c.w * cos(a) + r.w * sin(a)),"
+    )
 
 
 def test_a_view_switch_flies_unless_motion_is_reduced(run):

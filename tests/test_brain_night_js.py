@@ -245,7 +245,7 @@ def test_orbit_motes_of_a_crowded_spot_are_thinned_to_a_cap_a_cell(tmp_path):
     keeps at most cap of a cell, while a sparse system keeps every mote."""
     o = run(
         r"""
-const G = B.GAL_MOTES, M = 8, six = (cx, cz, r, ph) => [cx, 0, cz, r, ph, 0.1];
+const G = B.GAL_MOTES, M = 8, six = (cx, cz, r, ph) => [cx, 0, cz, 0, r, ph, 0.1, 0];  // cx, cy, cz, lean x, radius, phase, speed, lean z
 const orb = [];
 for (let i = 0; i < 480; i++) orb.push(...six(0, 0, 40 + (i % 12), i * 2.399));      // the crowded ring
 for (let i = 0; i < 40; i++) orb.push(...six(600, 0, 20 + 2 * i, i * 2.399));        // a sparse system far out

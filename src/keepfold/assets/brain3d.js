@@ -71,7 +71,7 @@
   // (the tests run both); ORW: pages a row of the orbit texture (2 texels a page); GAL_SPAN: the galaxy's
   // radius in brain radii; GAL_FIB: the share of a fibre's light kept in the galaxy; MORPH_MS: the morph
   // and the flight; FADE_MS: the crossfade of reduced motion.
-  const GAL_PHASE = 'r.y + r.z * t', GAL_AT = 'vec3(c.x + cos(a) * r.x, c.y, c.z + sin(a) * r.x)';
+  const GAL_PHASE = 'r.y + r.z * t', GAL_AT = 'vec3(c.x + cos(a) * r.x, c.y + r.x * (c.w * cos(a) + r.w * sin(a)), c.z + sin(a) * r.x)';
   const ORW = 1024, GAL_SPAN = 2.2, GAL_FIB = 0.5, MORPH_MS = 900, FADE_MS = 200;
   // The galaxy's look (drawn while uMorph > 0): GAL_RINGS: the most orbit rings of a system (one per quartile of
   // its planets); GAL_HAZE: a system's haze radius as a multiple of its own; GAL_UNIT: floats an instance of the
@@ -79,7 +79,7 @@
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
-  const GAL_PITCH = 0.3, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
+  const GAL_PITCH = 0.48, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
   // GAL_WIDE: the most of the stage's width the galaxy's outer ring may span; GAL_PX: the ring's width in px under which the galaxy
   // counts as small on screen (a phone): the suns' glow shrinks with it, and the motes' alpha with its square (the same dots a
   // smaller area would add up to white)
@@ -98,14 +98,14 @@
     gain(orb, n, M) {
       const g = new Float32Array(n * M).fill(1), at = new Int32Array(n * M);
       let ext = 1e-9;
-      for (let i = 0; i < n; i++) ext = Math.max(ext, Math.abs(orb[6 * i]) + orb[6 * i + 3], Math.abs(orb[6 * i + 2]) + orb[6 * i + 3]);
+      for (let i = 0; i < n; i++) ext = Math.max(ext, Math.abs(orb[8 * i]) + orb[8 * i + 4], Math.abs(orb[8 * i + 2]) + orb[8 * i + 4]);
       const C = GAL_MOTES.cells, w = C / (2 * ext), count = new Int32Array(C * C);
       for (let i = 0, o = 0; i < n; i++) {
-        const b = 6 * i;
+        const b = 8 * i;
         for (let m = 1; m <= M; m++, o++) {
-          const a = orb[b + 4] - m * GAL_MOTES.arc / M;
-          const x = Math.min(C - 1, Math.max(0, Math.floor((orb[b] + Math.cos(a) * orb[b + 3] + ext) * w)));
-          const z = Math.min(C - 1, Math.max(0, Math.floor((orb[b + 2] + Math.sin(a) * orb[b + 3] + ext) * w)));
+          const a = orb[b + 5] - m * GAL_MOTES.arc / M;
+          const x = Math.min(C - 1, Math.max(0, Math.floor((orb[b] + Math.cos(a) * orb[b + 4] + ext) * w)));
+          const z = Math.min(C - 1, Math.max(0, Math.floor((orb[b + 2] + Math.sin(a) * orb[b + 4] + ext) * w)));
           count[at[o] = z * C + x]++;
         }
       }
@@ -215,7 +215,7 @@
     tightness: 0.1, spread: 1, palette: 'topic', saturation: 0.15, bloom: 0.35, fog: 0.15, background: 'black', nebula: 0,
     vignette: 0.35, alive: true, aliveRate: 0.4, spinSpeed: 0.1, labels: 'atlas', marks: 'square', haze: 'warm' };
   // the Night overview cameras: a lateral view a little above the brain's side (pitch about 0.18 rad), the brain
-  // filling `fillW` of the stage width; the galaxy seen at a grazing pitch of about 0.3 rad (GAL_PITCH)
+  // filling `fillW` of the stage width; the galaxy seen from about 27 degrees above (GAL_PITCH 0.48 rad), so its depth reads
   const CAM_NIGHT = { azimuth: 8, elevation: 10.3, fill: 0.85, fillW: 0.7, nudge: 0 };
   const PRESETS = [
     preset('night', 'Night', NIGHT, CAM_NIGHT),
@@ -483,10 +483,10 @@ void main() {
   // and s = (1 - tightness) * g); other lobes and no lobe stay put.
   const GAL_FN = `
 uniform highp sampler2D uOrb; uniform float uMorph, uGT;
-vec3 galaxyAt(float i, float t) {  // page i's place in the galaxy at t seconds: GALAXY.at, 2 texels a page
+vec3 galaxyAt(float i, float t) {  // page i's place in the galaxy at t seconds: GALAXY.at, 2 texels a page (c.w, r.w: the orbit plane's lean)
   int k = int(i + 0.5);
   ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
-  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  vec4 c = texelFetch(uOrb, q, 0), r = texelFetch(uOrb, q + ivec2(1, 0), 0);
   float a = ${GAL_PHASE};
   return ${GAL_AT};
 }`;
@@ -780,7 +780,7 @@ void main() {
   vSeed = dot(aS.xyz, vec3(0.173, 0.291, 0.447));  // a haze's own place in the noise
   vec4 c;
   if (uKind == 0) {
-    c = uVP * vec4(aS.xyz + vec3(aCorner.x, 0.0, aCorner.y) * aS.w * uHazeK, 1.0);
+    c = uVP * vec4(aS.xyz + vec3(aCorner.x, aCorner.x * aCol.x + aCorner.y * aCol.y, aCorner.y) * aS.w * uHazeK, 1.0);
     vI = vec4(1.0 / uHazeK, aI.xyz);
     vCol.a = 1.0;
   } else if (uKind == 1) {
@@ -844,10 +844,10 @@ float hs(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
 void main() {
   int k = int(aM.x + 0.5);
   ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
-  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  vec4 c = texelFetch(uOrb, q, 0), r = texelFetch(uOrb, q + ivec2(1, 0), 0);
   if (r.x < 1e-4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float a = r.y + r.z * uGT - aM.y * uArc / uM, j1 = hs(aM.z * 91.7) * 2.0 - 1.0, j2 = hs(aM.z * 53.3 + 1.7) * 2.0 - 1.0, rad = r.x * (1.0 + uRad * j1);
-  vec4 p = uVP * vec4(c.x + cos(a) * rad, c.y + uVert * r.x * j2, c.z + sin(a) * rad, 1.0);
+  vec4 p = uVP * vec4(c.x + cos(a) * rad, c.y + rad * (c.w * cos(a) + r.w * sin(a)) + uVert * r.x * j2, c.z + sin(a) * rad, 1.0);
   gl_Position = p;
   gl_PointSize = uSize * uDpr;
   vA = p.w < 0.05 ? 0.0 : uMorph * uAlpha * pow(1.0 - aM.y / (uM + 1.0), 1.5);
@@ -1510,11 +1510,11 @@ void main() {
         nMotes = data.length / 3; moteM = m;
       },
       get motes() { return nMotes; },
-      setOrbit(O) {  // the galaxy's orbits, 6 floats a page (cx, cy, cz, radius, phase, speed)
-        const rows = Math.max(1, Math.ceil(S.N / ORW)), T = new Float32Array(rows * ORW * 6);
+      setOrbit(O) {  // the galaxy's orbits, 8 floats a page (cx, cy, cz, lean x, radius, phase, speed, lean z): two RGBA texels
+        const rows = Math.max(1, Math.ceil(S.N / ORW)), T = new Float32Array(rows * ORW * 8);
         T.set(O);
         gl.activeTexture(gl.TEXTURE4);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 2 * ORW, rows, 0, gl.RGB, gl.FLOAT, T);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2 * ORW, rows, 0, gl.RGBA, gl.FLOAT, T);
         gl.activeTexture(gl.TEXTURE0);
       },
       setOffset(i, D) {  // page i's offset (D: 4 floats a page)
@@ -2067,8 +2067,8 @@ void main() {
   };
 
   /* ---- the galaxy layout (pure: the numbers of the second view; nothing here draws) ---- */
-  // Every page is a body on a flat circle: `orbit` holds 6 floats a page (cx, cy, cz, radius, phase,
-  // speed), and GALAXY.at gives its place at time t. Systems are the lobes (one sun, the rest planets),
+  // Every page is a body on a circle (its system's plane leans): `orbit` holds 8 floats a page (cx, cy, cz, lean x, radius, phase,
+  // speed, lean z), and GALAXY.at gives its place at time t. Systems are the lobes (one sun, the rest planets),
   // You (me/*) is a small ring round the origin, unsorted chats (archive lobes) a belt outside it,
   // pages with no link or no lobe drift on a slow ring outside the outermost system, and the stem's
   // websites (kind 'site') form a loose halo outside the drift.
@@ -2080,12 +2080,17 @@ void main() {
     // thick disk with belts, not as islands; under 0.5 they never touch);
     // kepler, cap: speed = kepler * orbit^-1.5, at most cap (rad/s); slow: the Kepler share of each ring;
     // me, belt, drift, halo: a ring's radius as [first, spread] times the system gap (me, belt) or the outer
-    // edge; thick: a ring's height scatter as a share of its radius (the belt and the halo are not flat);
+    // edge (halo: the websites' ring, tilted siteTilt degrees toward siteAxis, rotating as one, a category an arc with siteGap of the
+    // circle between arcs); thick: a ring's height scatter as a share of its radius (the belt and the drift cloud are not flat);
+    // flat: the systems' centres lie in an oblate spheroid, this share of the outer edge tall; tilt: each system's orbit plane leans
+    // between these degrees (the hash picks the angle and the direction); scatter: its members' height as a share of its radius;
     // comet: a page born within this many days of today is a comet (0: born today).
     const K = { r0: 90, a: 55, c: 6, few: 16, share: 0.8, kepler: 4, cap: 0.6, week: 7, comet: 0,
       slow: { me: 0.5, belt: 0.3, drift: 0.1, halo: 0.05 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12],
-      halo: [1.32, 0.16], thick: { belt: 0.06, halo: 0.14 } };
+      halo: [1.34, 0.04], thick: { belt: 0.25, drift: 0.45 },
+      flat: 0.5, tilt: [8, 25], scatter: 0.2, siteTilt: 20, siteAxis: 2, siteGap: 0.05 };
     const WHO = { member: 0, you: 1, belt: 2, drift: 3, halo: 4 };
+    const OS = 8;  // floats a page in `orbit`: cx, cy, cz, lean x, radius, phase, speed, lean z (a page's height: cy + radius * (lean x cos a + lean z sin a))
     const fnv = (s) => {  // FNV-1a, 32 bit, over UTF-16 units
       let h = 0x811c9dc5;
       for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -2102,6 +2107,8 @@ void main() {
       const doy = Math.floor((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5) + d - 1;
       return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
     };
+    // a number in [0, 1) from a name: a system's height, lean and direction come from its id, so they never depend on the order of the lobes or the pages
+    const unit = (s) => { let h = fnv(s); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
     const spin = (r, share) => Math.min(K.cap, K.kepler / (r * Math.sqrt(r))) * share;  // r = 0: the cap
 
     // Links as the brain counts them: undirected, once, between known pages. Targets are resolved once
@@ -2163,8 +2170,8 @@ void main() {
 
     // The systems: a lobe's centre on the spiral (archive lobes have none), its radius from its pages,
     // cut to clear its nearest neighbour and the belt. Empty lobes keep their slot and get radius 0.
-    // Returns sys (5 floats a lobe: cx, cy, cz, radius, activity), the lobes with a system, the nearest
-    // centre to the origin (minD) and the outermost edge.
+    // Returns sys (5 floats a lobe: cx, cy, cz, radius, activity), tilt (2 floats a lobe), the lobes with a system, the nearest
+    // centre to the origin (minD) and the outermost edge (in the plane: the heights stay inside it).
     function systems(lobes, size, touched) {
       const L = lobes.length, sys = new Float32Array(5 * L), live = [];
       for (let k = 0, s = 0; k < L; k++) {
@@ -2189,7 +2196,16 @@ void main() {
         sys[5 * k + 3] = Math.min(sys[5 * k + 3], cut[q]);
         outer = Math.max(outer, Math.hypot(sys[5 * k], sys[5 * k + 2]) + sys[5 * k + 3]);
       });
-      return { sys, live, minD, outer };
+      // the centres' heights: each at a hash height inside an oblate spheroid (equator `outer`, poles flat * outer), so a system near the middle may sit
+      // higher or lower than one at the edge; each system's orbit plane leans by a hash angle in the direction of a hash axis (tan of the angle, x and z)
+      const tilt = new Float32Array(2 * L);
+      for (const k of live) {
+        const id = String(lobes[k].id), d = Math.hypot(sys[5 * k], sys[5 * k + 2]);
+        sys[5 * k + 1] = (2 * unit(id + '/y') - 1) * K.flat * Math.sqrt(Math.max(0, outer * outer - d * d));
+        const lean = Math.tan((K.tilt[0] + (K.tilt[1] - K.tilt[0]) * unit(id + '/t')) * Math.PI / 180), axis = unit(id + '/a') * 2 * Math.PI;
+        tilt[2 * k] = lean * Math.cos(axis); tilt[2 * k + 1] = lean * Math.sin(axis);
+      }
+      return { sys, tilt, live, minD, outer };
     }
 
     // The page indexes of `own`, newest first, ties by id, with one numeric sort: a key packs the age in
@@ -2217,14 +2233,14 @@ void main() {
     }
 
     return {
-      K,
+      K, stride: OS,
       // pages: {id, cluster (a lobe's id) or lobe (its index), updated, date, links}; lobes: B.lobes order
       // (archive lobes are the unsorted chats); today: 'YYYY-MM-DD', the only clock. Place never depends
-      // on the order of `pages`. Returns { sys, orbit, drift, ids, who, sun, count, comet }: sys 5 floats a
+      // on the order of `pages`. Returns { sys, tilt, orbit, drift, ids, who, sun, count, comet }: tilt 2 floats a lobe, sys 5 floats a
       // lobe (cx, cy, cz, radius, activity; radius 0 for an archive or empty lobe), drift 1 for a page on the
       // outer ring, who each page's WHO class, sun each lobe's hub page (an index; -1 without a system),
       // count each lobe's pages in its system, comet 1 for a page born within K.comet days of today.
-      // A page with `kind: 'site'` is a website: it joins the halo.
+      // A page with `kind: 'site'` (and a `category`, its `visits`) is a website: it joins the ring of sites.
       // deg: the links of each page, as the brain counts them (an Int32Array in page order); the brain has
       // them already; without them the layout counts them from `links`, which costs more time.
       layout(pages, lobes, today, deg) {
@@ -2232,12 +2248,13 @@ void main() {
         for (let i = 0; i < N; i++) { ids[i] = String(pages[i].id); hash[i] = fnv(ids[i]); }
         if (!(deg instanceof Int32Array && deg.length === N)) deg = degrees(pages, ids);
         const { who, lob, day, size, touched, latest, comet } = classify(pages, ids, lobes, deg, today);
-        const { sys, live, minD, outer } = systems(lobes, size, touched);
-        const orbit = new Float32Array(6 * N), drift = new Uint8Array(N);
+        const { sys, tilt, live, minD, outer } = systems(lobes, size, touched);
+        const orbit = new Float32Array(OS * N), drift = new Uint8Array(N), sites = [];
         const sunOf = new Int32Array(lobes.length).fill(-1), count = new Int32Array(lobes.length);
-        const put = (i, cx, cz, r, speed, cy) => {
-          orbit[6 * i] = cx; orbit[6 * i + 1] = cy || 0; orbit[6 * i + 2] = cz; orbit[6 * i + 3] = r;
-          orbit[6 * i + 4] = hash[i] / 4294967296 * 2 * Math.PI; orbit[6 * i + 5] = speed;
+        const put = (i, cx, cz, r, speed, cy, lx, lz) => {
+          const b = OS * i;
+          orbit[b] = cx; orbit[b + 1] = cy || 0; orbit[b + 2] = cz; orbit[b + 3] = lx || 0; orbit[b + 4] = r;
+          orbit[b + 5] = hash[i] / 4294967296 * 2 * Math.PI; orbit[b + 6] = speed; orbit[b + 7] = lz || 0;
         };
         // a ring round the origin: the hash picks the radius within the ring's spread, other hash bits the
         // height within `thick` (a share of the radius)
@@ -2248,15 +2265,32 @@ void main() {
         for (let i = 0; i < N; i++) {
           if (who[i] === WHO.you) ring(i, K.me, minD, K.slow.me);
           else if (who[i] === WHO.belt) ring(i, K.belt, minD, K.slow.belt, K.thick.belt);
-          else if (who[i] === WHO.drift) { ring(i, K.drift, outer, K.slow.drift); drift[i] = 1; }
-          else if (who[i] === WHO.halo) ring(i, K.halo, outer, K.slow.halo, K.thick.halo);
+          else if (who[i] === WHO.drift) { ring(i, K.drift, outer, K.slow.drift, K.thick.drift); drift[i] = 1; }
+          else if (who[i] === WHO.halo) sites.push(i);
+        }
+        // the websites: one ring just past the drift, leaning siteTilt degrees, turning as one (one radius, one speed) so a category stays an arc of it:
+        // the arcs in the order of the category names, each as wide as its share of the sites, the most visited first (the ring never depends on the order of the pages)
+        if (sites.length) {
+          const by = new Map();
+          for (const i of sites) { const c = String(pages[i].category || ''); if (!by.has(c)) by.set(c, []); by.get(c).push(i); }
+          const cats = [...by.keys()].sort(), gap = cats.length > 1 ? K.siteGap * 2 * Math.PI : 0, room = 2 * Math.PI - gap * cats.length;
+          const base = outer * K.halo[0], speed = spin(base, K.slow.halo), lean = Math.tan(K.siteTilt * Math.PI / 180);
+          let at = 0;
+          for (const c of cats) {
+            const own = by.get(c).sort((a, b) => (pages[b].visits || 0) - (pages[a].visits || 0) || (ids[a] < ids[b] ? -1 : 1)), width = room * own.length / sites.length;
+            own.forEach((i, q) => {
+              put(i, 0, 0, base * (1 + K.halo[1] * ((hash[i] & 255) / 255 - 0.5)), speed, 0, lean * Math.cos(K.siteAxis), lean * Math.sin(K.siteAxis));
+              orbit[OS * i + 5] = at + width * (q + 0.5) / own.length;
+            });
+            at += width + gap;
+          }
         }
         // inside a system: the sun is the most linked page (lowest id on a tie), the planets ring it
         // by days since update, newest innermost, ties by id
         const members = new Array(size[lobes.length]), fill = size.slice(0, lobes.length);
         for (let i = 0; i < N; i++) if (lob[i] >= 0) members[fill[lob[i]]++] = i;
         for (const k of live) {
-          const cx = sys[5 * k], cz = sys[5 * k + 2], R = sys[5 * k + 3], act = Math.max(0, sys[5 * k + 4]);
+          const cx = sys[5 * k], cy = sys[5 * k + 1], cz = sys[5 * k + 2], R = sys[5 * k + 3], act = Math.max(0, sys[5 * k + 4]), lx = tilt[2 * k], lz = tilt[2 * k + 1];
           const own = members.slice(size[k], size[k + 1]);
           let sun = own[0];
           for (let q = 1; q < own.length; q++) {
@@ -2265,21 +2299,21 @@ void main() {
           }
           const sorted = newestFirst(own, day, ids, hash, latest, N), n = own.length - 1;
           sunOf[k] = sun; count[k] = own.length;
-          put(sun, cx, cz, 0, spin(0, act));
+          put(sun, cx, cz, 0, spin(0, act), cy, lx, lz);
           for (let q = 0, rank = 0; q < sorted.length; q++) {
             const i = sorted[q];
             if (i === sun) continue;
             const r = R * (0.18 + 0.82 * Math.sqrt((rank++ + 0.5) / n));
-            put(i, cx, cz, r, spin(r, act));
+            put(i, cx, cz, r, spin(r, act), cy + ((hash[i] >>> 8 & 255) / 255 - 0.5) * 2 * K.scatter * R, lx, lz);
           }
         }
-        return { sys, orbit, drift, ids, who, sun: sunOf, count, comet };
+        return { sys, tilt, orbit, drift, ids, who, sun: sunOf, count, comet };
       },
       // page i's place at t seconds, written to out (x, y, z); the one formula the shader and the tests share
       at(orbit, i, t, out) {
-        const b = 6 * i, a = orbit[b + 4] + orbit[b + 5] * t;
+        const b = 8 * i, a = orbit[b + 5] + orbit[b + 6] * t, c = Math.cos(a), s = Math.sin(a), r = orbit[b + 4];
         out = out || [0, 0, 0];
-        out[0] = orbit[b] + Math.cos(a) * orbit[b + 3]; out[1] = orbit[b + 1]; out[2] = orbit[b + 2] + Math.sin(a) * orbit[b + 3];
+        out[0] = orbit[b] + c * r; out[1] = orbit[b + 1] + r * (orbit[b + 3] * c + orbit[b + 7] * s); out[2] = orbit[b + 2] + s * r;
         return out;
       },
     };
@@ -3674,24 +3708,26 @@ void main() {
       const pg = new Array(N), dg = new Int32Array(N);
       for (let i = 0; i < N; i++) {
         pg[i] = i < SF ? { id: PG[i].id, lobe: LOBE[i] < L ? LOBE[i] : -1, updated: PG[i].updated, date: PG[i].date, born: GROWTH.birth(PG[i], BORN[i]) }
-          : { id: PG[i].id, kind: 'site' };
+          : { id: PG[i].id, kind: 'site', category: PG[i].category, visits: PG[i].visits };
         dg[i] = i < SF ? deg(i) : 0;
       }
       const lay = GALAXY.layout(pg, lobes, todayIso, dg), o = lay.orbit;
       let far = 1e-9;
-      for (let i = 0; i < N; i++) far = Math.max(far, Math.hypot(o[6 * i], o[6 * i + 2]) + o[6 * i + 3]);
+      for (let i = 0; i < N; i++) far = Math.max(far, Math.hypot(o[8 * i], o[8 * i + 1], o[8 * i + 2]) + o[8 * i + 4] * Math.hypot(1, o[8 * i + 3], o[8 * i + 7]));  // the heights and the lean count
       const k = GAL_SPAN * Rb / far;
-      ORB = new Float32Array(6 * N);
+      ORB = new Float32Array(8 * N);
       for (let i = 0; i < N; i++) {
-        for (let d = 0; d < 3; d++) ORB[6 * i + d] = ctr[d] + o[6 * i + d] * k;
-        ORB[6 * i + 3] = o[6 * i + 3] * k;
-        ORB[6 * i + 4] = o[6 * i + 4];
-        ORB[6 * i + 5] = o[6 * i + 5];
+        for (let d = 0; d < 3; d++) ORB[8 * i + d] = ctr[d] + o[8 * i + d] * k;
+        ORB[8 * i + 3] = o[8 * i + 3];  // the lean is a slope: no units
+        ORB[8 * i + 4] = o[8 * i + 4] * k;
+        ORB[8 * i + 5] = o[8 * i + 5];
+        ORB[8 * i + 6] = o[8 * i + 6];
+        ORB[8 * i + 7] = o[8 * i + 7];
       }
       R.setOrbit(ORB);
       GX = lookOf(lay, k, still);
       let me = Infinity;  // the centre box stands inside the inner ring (You), else at a small share of the galaxy
-      for (let i = 0; i < N; i++) if (lay.who[i] === 1) me = Math.min(me, ORB[6 * i + 3]);
+      for (let i = 0; i < N; i++) if (lay.who[i] === 1) me = Math.min(me, ORB[8 * i + 4]);
       boxHalf = BOX_HALF * (Number.isFinite(me) ? me : 0.1 * GAL_SPAN * Rb);
       nightKey = '';
       syncNight();
@@ -3709,7 +3745,7 @@ void main() {
         const r = lay.sys[5 * q + 3];
         if (!(r > 0)) continue;
         const c = [0, 1, 2].map((d) => ctr[d] + lay.sys[5 * q + d] * k), act = lay.sys[5 * q + 4];
-        sys.set([c[0], c[1], c[2], r * k, Math.min(GAL_RINGS, lay.count[q]), 0.11, 0.06 + 0.16 * act], GAL_UNIT * nSys++);
+        sys.set([c[0], c[1], c[2], r * k, Math.min(GAL_RINGS, lay.count[q]), 0.11, 0.06 + 0.16 * act, 0, lay.tilt[2 * q], lay.tilt[2 * q + 1]], GAL_UNIT * nSys++);
         suns.set([c[0], c[1], c[2], SUN_PX[0] + (SUN_PX[1] - SUN_PX[0]) * Math.min(1, Math.sqrt(lay.count[q] / 400))], GAL_UNIT * nSuns++);
         sunOf.set(q, lay.sun[q]);
         cls[lay.sun[q]] = 1;
