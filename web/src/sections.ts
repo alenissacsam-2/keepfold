@@ -1,13 +1,13 @@
 import { t } from './i18n';
 import {
   Activity, Building2, Cpu, FolderOpen, Globe, Inbox, MessageSquare, Plug, ScrollText,
-  SlidersHorizontal, Sunset, UserRound,
+  Palette, SlidersHorizontal, Sunset, UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
-// The twelve page bodies the app draws, in the boot's order (tests/test_web_shell.py pins them). Titles and ledes are the
-// words of the page. Chat, Needs you and Wrap-up are places of their own; the other nine are the sub-pages of Vault & Settings.
-export const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business'] as const;
+// The thirteen page bodies the app draws, in the boot's order (tests/test_web_shell.py pins them). Titles and ledes are the
+// words of the page. Chat, Needs you and Wrap-up are places of their own; the other ten are the sub-pages of Vault & Settings.
+export const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business', 'appearance'] as const;
 export type SectionId = (typeof SECTIONS)[number];
 export const isSection = (s: string): s is SectionId => (SECTIONS as readonly string[]).includes(s);
 
@@ -24,12 +24,13 @@ export const META: Record<SectionId, Meta> = {
   browse: { title: t('Browsing'), icon: Globe, lede: t('Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.') },
   vault: { title: t('Dashboard and notes folder'), icon: FolderOpen, lede: t('Your notes folder, its dashboard, backups and health checks.') },
   about: { title: t('About you'), icon: UserRound, lede: t('What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.') },
+  appearance: { title: t('Appearance & sound'), icon: Palette, lede: t('How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.') },
   business: { title: t('Business'), icon: Building2, lede: t('Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.') },
 };
 
 // A page of the app is a section body, or the Vault & Settings index. Sub-pages live at #settings/<id>; the bare ids
 // (#setup, #xray, #status ...) of the old rail still open the same page.
-export const SUBS: SectionId[] = ['setup', 'connect', 'llm', 'browse', 'about', 'business', 'status', 'xray', 'vault'];
+export const SUBS: SectionId[] = ['setup', 'connect', 'llm', 'browse', 'about', 'business', 'status', 'xray', 'vault', 'appearance'];
 export type PageId = SectionId | 'settings';
 export const SETTINGS = { title: t('Vault & Settings'), lede: t('Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.') };
 export const isSub = (id: PageId | null): id is SectionId => !!id && (SUBS as string[]).includes(id);

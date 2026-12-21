@@ -1,17 +1,13 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Seg, State, Row as SettingsRow } from '../kit';
+import { useEffect, useRef, useState } from 'react';
+import { State, Row as SettingsRow } from '../kit';
 import { Banner, Panel, Button } from '../settings/ui';
 import { job, post } from '../actions';
 import { download } from '../api';
-import { setFidget, useFidget } from '../eyes';
 import { savePulse, toast } from '../feedback';
 import { useReduced } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { LastAction } from '../lastaction';
 import { onJobEnd, poll } from '../job';
-import { SOUND_MODES, getSoundMode, play, setSoundMode, watchSoundMode, type SoundMode } from '../sound';
-
-const useSoundMode = () => useSyncExternalStore(watchSoundMode, getSoundMode);
 import { loadSection } from '../lifecycle';
 import { route, show } from '../route';
 import { createStore, useStore } from '../store';
@@ -106,25 +102,6 @@ function backupsLine(d: V) {
 
 const noteCount = (n: number) => tn(Number(n), '{n} note', '{n} notes');
 
-const soundName = (m: SoundMode) => (m === 'off' ? t('Off') : m === 'tactile' ? t('Tactile') : t('Subtle'));
-// Sound and the mascot's fidget: two UI preferences kept in this browser (sound.ts, eyes.ts), not in the notes folder
-function Feel() {
-  const mode = useSoundMode();
-  const fidget = useFidget();
-  return (
-    <>
-      <SettingsRow id="row-sound" label={t('Sound')}
-        detail={t('Short sounds when you keep, skip or switch something. They are made on this computer; nothing is downloaded. Tactile is louder and adds a click.')}
-        actions={
-          <Seg label={t('Sound')} value={mode} items={SOUND_MODES.map((m) => ({ id: m, label: soundName(m) }))} onChange={(m) => { setSoundMode(m as SoundMode); play('keep'); }} />
-        } />
-      <SettingsRow id="row-fidget" label={t('Let the mascot fidget')}
-        detail={t('On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.')}
-        check={{ checked: fidget, onChange: (v) => setFidget(v), quiet: true }} />
-    </>
-  );
-}
-
 function Folder({ d }: { d: V }) {
   const { open, reconnect } = useStore(vc);
   // at most one primary on the board: the first warning's fix
@@ -170,7 +147,6 @@ function Folder({ d }: { d: V }) {
         </>} />
       <SettingsRow id="row-health" label={t('Health')} detail={t('Checks that Keepfold and your notes folder are working, and finds common problems.')}
         actions={<Button onClick={() => job('/api/vault/doctor', {})}>{t('Check for problems')}</Button>} />
-      <Feel />
     </Panel>
   );
 }

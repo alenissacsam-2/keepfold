@@ -75,8 +75,8 @@ function Business({ d }: { d: Data }) {
   return (
     <Panel title={t('Your team')} id="biz-team" note={d.choice ? BIZ_WORDS[d.choice] : t('Not set up')}>
       {off && (
-        <SettingsRow id="biz-need" state={<State s="warn" word={t('Check')} />} label={t('The team server is a separate package')}
-          detail={<span id="biz-need-d">{t('The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.')}</span>} />
+        <SettingsRow id="biz-need" state={<State s="warn" word={t('Check')} />} label={t('The keepfold-business package is missing')}
+          detail={<span id="biz-need-d">{t('The team server comes from a separate package, keepfold-business, and it is not on this computer. Keepfold never installs it by itself. Next: install keepfold-business yourself (docs/TEAM.md has the steps), then open this screen again. “Just me for now” below works without it.')}</span>} />
       )}
       <SettingsRow id="biz-server" label={t('Run the team server on this computer')} value={mark('server')}
         detail={t('Makes the team folder {root}, starts the server and shows the link for the first admin. Other people join with its address.', { root: d.root })}

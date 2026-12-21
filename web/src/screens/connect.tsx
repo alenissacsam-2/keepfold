@@ -461,11 +461,41 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
   );
 }
 
+/* ---- The summary at the top: the three things to know before ticking an app. Words only; every line restates what the page below
+   already does, and changes nothing. ---- */
+function Summary() {
+  return (
+    <Panel title={t('Before you connect an app')} id="connect-summary">
+      <dl className="cn-sum">
+        <div><dt>{t('What a connected app can read')}</dt><dd>{t('Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.')}</dd></div>
+        <div><dt>{t('What it cannot read')}</dt><dd>{t('Private pages, never, under any profile. Cloud apps also never get your ID numbers unless you turn that off below.')}</dd></div>
+        <div><dt>{t('What Apply changes')}</dt><dd>{t('Only the settings files of the apps you tick: it adds or removes Keepfold there, after listing each file, and backs each one up first. Your notes are not touched.')}</dd></div>
+      </dl>
+    </Panel>
+  );
+}
+
+/* ---- Advanced: the agent profiles and the history of what each app borrowed. Folded, but kept in the page (keepMounted). ---- */
+function Advanced({ d, seen }: { d: Data; seen: Seen[] | null }) {
+  return (
+    <Collapsible.Root className="cn-adv" id="connect-advanced">
+      <Collapsible.Trigger className="st-more">
+        <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        {t('Advanced: profiles and history')}
+      </Collapsible.Trigger>
+      <Collapsible.Panel keepMounted>
+        {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
+        <Ledger d={d} seen={seen} />
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
 function Connect({ d }: { d: Data }) {
   const seen = useCalls();
   return (
     <>
-      <Ledger d={d} seen={seen} />
+      <Summary />
       <Apps d={d} />
       <PasteCard d={d} seen={seen} />
       <Seen d={d} />
@@ -475,7 +505,7 @@ function Connect({ d }: { d: Data }) {
           {d.packs.map((p) => <PackRow key={p.id} p={p} />)}
         </Panel>
       )}
-      {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
+      <Advanced d={d} seen={seen} />
       <LastApply />
     </>
   );

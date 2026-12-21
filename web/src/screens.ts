@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { chatScreen } from './screens/chat';
 import { connectScreen } from './screens/connect';
 import { llmScreen } from './screens/llm';
+import { appearanceScreen } from './screens/appearance';
 import { aboutScreen } from './screens/about';
 import { setupScreen } from './screens/setup';
 import { browseScreen } from './screens/browse';
@@ -32,4 +33,5 @@ export const SCREENS: Record<SectionId, Screen> = {
   browse: browseScreen,
   about: aboutScreen,
   business: businessScreen,
+  appearance: appearanceScreen,
 };

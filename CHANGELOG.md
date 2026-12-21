@@ -16,6 +16,11 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- Vault & Settings has an Appearance & sound page. Theme, Language, Sound, the mascot's fidget and the quick capture key are together there, and moved off the Settings home, Status and the notes folder page. The old settings behave as before.
+- Connect AI apps starts with a short summary: what a connected app can read, what it cannot, and what Apply changes. The agent profiles and the history of what each app borrowed fold under Advanced.
+- On Status, the checks that need you come first, and the ones that work fold under one line.
+- The Settings home has no group of a single row, and each row keeps room for two lines, so the summaries do not push the page down as they load.
+- Business names the missing package, keepfold-business, and the next step.
 - The privacy pill is the same on Home and on every other page: a lock and "Kept on this computer", with no coral ring. What can leave this PC stays one click away on the pill, and the Private lock now sits beside it on every page, not only on Home. On a phone the pill is a lock and "Local", with a search button next to it.
 - On a phone the last tab, "You", is now "More" with a grid icon.
 - At night the ground is darker and the cards and tiles lift off it, and the stone tile is warm charcoal instead of purple.

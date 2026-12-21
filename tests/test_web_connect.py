@@ -202,6 +202,9 @@ def cpage(
     )
 
 
+ADV = click("#connect-advanced .st-more")  # the agent profiles sit under the folded Advanced line
+
+
 def cb(id) -> str:
     return f"#connect-apps .cn-t[data-id={id}] > .kr-row [role=checkbox]"
 
@@ -351,11 +354,12 @@ def test_what_this_changes_lists_the_files_and_the_snippet_or_the_commands_and_a
     clean(out)
     assert out["v"][0] == "Set up a notes folder first (Setup); each entry points at it."
     assert out["v"][1] == [
-        "Borrowed this week",
+        "Before you connect an app",
         "AI apps",
         "Paste this into your agent",
         "What cloud AI apps see",
         "Claude Desktop skill",
+        "Borrowed this week",
     ]
 
 
@@ -948,6 +952,8 @@ def test_agent_profiles_are_a_table_with_row_and_column_headers_and_every_box_po
         url,
         connect_payload(),
         [
+            ADV,
+            wait(300),
             ev(
                 "(() => { const t = document.querySelector('#connect-profiles table'); return [[...t.querySelectorAll('thead th[scope=col]')].map((h) => h.textContent), [...t.querySelectorAll('tbody th[scope=row]')].map((h) => h.firstChild.textContent), [...t.querySelectorAll('tbody th[scope=row]')].map((h) => h.querySelector('.soft').textContent), t.closest('[role=region]').getAttribute('aria-label'), document.querySelectorAll('#connect-profiles fieldset').length]; })()"
             ),
@@ -1025,6 +1031,8 @@ def test_a_failed_profile_save_puts_the_box_back_and_under_720_px_each_rule_is_a
         url,
         connect_payload(),
         [
+            ADV,
+            wait(300),
             {
                 "op": "eval",
                 "js": "window.__stub['/api/profiles'] = " + json.dumps(boom) + "; 0",
@@ -1201,6 +1209,7 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
         [click(UNDO_BTN), until(DIALOG_OPEN)],
         [key("Escape", "Escape", 27), wait(500)],
     )
+    steps += [ADV, wait(300)]
     steps += axe_both(
         [click("#connect-profiles [role=checkbox]"), until("!!document.querySelector('.saved')")]
     )
@@ -1321,7 +1330,7 @@ def test_the_page_against_the_real_server(tmp_path, url, live):
     assert (
         boards[:5]
         == [
-            "Borrowed this week",
+            "Before you connect an app",
             "AI apps",
             "Paste this into your agent",
             "What cloud AI apps see",
@@ -1469,3 +1478,56 @@ def test_debug_eval(tmp_path, url):
     )
     out = cpage(tmp_path, url, connect_payload(), steps)
     print("RESULT", json.dumps(out["v"], indent=1), out["errors"], out["csp"])
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_short_summary_leads_and_the_profiles_and_history_are_folded_under_advanced(
+    tmp_path, url
+):
+    """Before the apps: what a connected app can read, what it cannot, and what Apply changes. The agent profiles and the borrowed-this-week
+    history sit under one folded Advanced line, still in the page for a screen reader."""
+    out = cpage(
+        tmp_path,
+        url,
+        connect_payload(),
+        [
+            ev("[...document.querySelectorAll('#connect-summary dt')].map((d) => d.textContent)"),
+            ev(
+                "(() => { const h = [...document.querySelectorAll('main .st-panel h2')].map((x) => x.textContent); return [h[0], h.indexOf('AI apps') > 0]; })()"
+            ),
+            ev(
+                "(() => { const a = document.querySelector('#connect-advanced'); const tr = a.querySelector('.st-more'); return [tr.textContent, tr.getAttribute('aria-expanded'), !!a.querySelector('#connect-profiles'), !!a.querySelector('#connect-ledger'), a.querySelector('#connect-profiles').offsetParent === null]; })()"
+            ),
+            click("#connect-advanced .st-more"),
+            wait(300),
+            ev("document.querySelector('#connect-profiles').offsetParent !== null"),
+        ],
+    )
+    clean(out)
+    terms, lead, fold, opened = out["v"]
+    assert terms == ["What a connected app can read", "What it cannot read", "What Apply changes"]
+    assert lead == ["Before you connect an app", True]
+    assert fold == ["Advanced: profiles and history", "false", True, True, True]
+    assert opened is True
+
+
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshot_of_connect_desktop_light(tmp_path, url):
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    out = cpage(
+        tmp_path,
+        url,
+        connect_payload(),
+        [
+            {"op": "media", "features": [{"name": "prefers-color-scheme", "value": "light"}]},
+            {"op": "viewport", "w": 1440, "h": 1400},
+            wait(500),
+            {"op": "shot", "path": str(SHOTS / "connect-light-1440.png")},
+        ],
+    )
+    clean(out)

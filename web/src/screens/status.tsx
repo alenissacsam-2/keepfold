@@ -2,10 +2,10 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { State, Row as SettingsRow } from '../kit';
-import { Panel, Empty, LifeChip, type Life, Button, Pick, CopyButton, ExtLink, Alert } from '../settings/ui';
+import { Panel, Empty, LifeChip, type Life, Button, CopyButton, ExtLink } from '../settings/ui';
 import { job, post } from '../actions';
 import { api } from '../api';
-import { SavedMark, toast, useSaved } from '../feedback';
+import { toast } from '../feedback';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import DateLabel from '../DateLabel';
@@ -40,15 +40,15 @@ onJobEnd.push((j) => {
   if (j.name === 'Start at login' && !j.error) toast.ok(t('The receiver now starts at login.'));
 });
 
+const needs = (r: Row) => r.state === 'warn' || r.state === 'bad';
+
+/* Rows that need you come first and stay open; the ones that are working fold under one line, still in the page (keepMounted) so a
+   screen reader and a find-in-page reach them. */
 function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
-  const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
-  return (
-    <Panel title={t('This computer')} id="computer"
-      note={tr('Checked {when}', { when: <DateLabel ts={at} words={hm} /> })}
-      action={<Button variant="quiet" onClick={() => loadSection('status', true)}>{t('Check again')}</Button>}>
-      {rows.length === 0 && <p className="pad soft">{t('Nothing to check yet. Check again in a moment.')}</p>}
-      {rows.map((r, i) => {
+  const lead = rows.findIndex((r) => needs(r) && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
+  const todo = rows.flatMap((r, i) => (needs(r) ? [{ r, i }] : [])), fine = rows.flatMap((r, i) => (needs(r) ? [] : [{ r, i }]));
+  const draw = ({ r, i }: { r: Row; i: number }) => {
         let first = i === lead;
         const v = () => (first ? ((first = false), 'primary' as const) : 'secondary' as const);
         const fill = (t?: string) => (r.at ? String(t ?? '').replace('{ago}', daysAgo(r.at)) : (t ?? ''));
@@ -78,7 +78,22 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
               {r.action && <Button onClick={() => show(r.action!.go, true)}>{r.action.label}</Button>}
             </>} />
         );
-      })}
+  };
+  return (
+    <Panel title={t('This computer')} id="computer"
+      note={tr('Checked {when}', { when: <DateLabel ts={at} words={hm} /> })}
+      action={<Button variant="quiet" onClick={() => loadSection('status', true)}>{t('Check again')}</Button>}>
+      {rows.length === 0 && <p className="pad soft">{t('Nothing to check yet. Check again in a moment.')}</p>}
+      {todo.map(draw)}
+      {fine.length > 0 && (
+        <Collapsible.Root className="st-fine">
+          <Collapsible.Trigger className="st-more">
+            <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+            {tn(fine.length, '{n} check is working', '{n} checks are working')}
+          </Collapsible.Trigger>
+          <Collapsible.Panel keepMounted>{fine.map(draw)}</Collapsible.Panel>
+        </Collapsible.Root>
+      )}
     </Panel>
   );
 }
@@ -144,75 +159,6 @@ function ChatImport({ on }: { on: boolean }) {
       <SettingsRow id="chat-import" label={t('Save new AI chats to your notes automatically')}
         detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
         check={{ checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
-    </Panel>
-  );
-}
-
-/* The interface language (G19): "Same as this computer" clears the choice; a pick is stored and the page reloads in it.
-   Each option is read in its own language (lang), so a screen reader says the name right. */
-type Lang = { code: string; name: string; english: string; status?: string | null };
-type Langs = { language: string; chosen: boolean; languages: Lang[] };
-const AUTO = '';
-function Language() {
-  const [d, setD] = useState<Langs | null>(null);
-  useEffect(() => {
-    let live = true;
-    api<Langs>('/api/app/language').then((x) => live && setD(x), () => {});
-    return () => { live = false; };
-  }, []);
-  if (!d) return null;
-  const auto = (navigator.platform || '').startsWith('Win') ? t('Same as Windows') : t('Same as this computer');
-  const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(', ');
-  const opts = [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))];
-  return (
-    <Panel title={t('Language')} id="language-board">
-      <SettingsRow id="language-field" label={t('Language')}
-        detail={t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.')}
-        actions={
-          <Pick id="language" name={t('Language')} value={d.chosen ? d.language : AUTO} groups={[{ items: opts.map((o) => ({ value: o.value, label: o.label, lang: o.code })) }]}
-            onChange={async (v) => { if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload(); }} />
-        } />
-    </Panel>
-  );
-}
-
-/* app.hotkey: quick capture's key, desktop app only; `taken`: another app holds it */
-type Hotkey = { desktop: boolean; key: string; choices: { key: string; label: string }[]; taken?: boolean; note?: string | null };
-function QuickCapture() {
-  const [hk, setHk] = useState<Hotkey | null>(null);
-  const [saved, save] = useSaved();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let live = true;
-    api<Hotkey>('/api/app/hotkey').then((d) => live && setHk(d), () => {}); // api() said why
-    return () => { live = false; };
-  }, []);
-  const taken = (s: Hotkey) => {
-    const c = s.choices.find((x) => x.key === s.key);
-    return s.taken && c ? t('{key} is taken by another app. Pick another.', { key: c.label }) : '';
-  };
-  let ctl: ReactNode = null;
-  if (hk && !hk.desktop) ctl = <span className="soft">{hk.note || t('Only in the desktop app.')}</span>;
-  else if (hk) {
-    ctl = (
-      <div className="hk" ref={box}>
-        <Pick id="hotkey" name={t('Quick capture key')} value={hk.key} groups={[{ items: hk.choices.map((c) => ({ value: c.key, label: c.label })) }]} onChange={async (k) => {
-          const before = hk;
-          setHk({ ...hk, key: k });
-          const s = await post<Hotkey>('/api/app/hotkey', { hotkey: k });
-          if (!s) return setHk(before); // the error toast said why
-          setHk(s);
-          save(box.current);
-        }} />
-        <SavedMark on={saved} />
-      </div>
-    );
-  }
-  const note = hk?.desktop ? taken(hk) : '';
-  return (
-    <Panel title={t('Quick capture')} id="quick-capture">
-      <SettingsRow id="hotkey-field" label={t('Quick capture key')} actions={ctl}
-        detail={hk?.desktop ? <p id="hotkey-taken" className="taken" role="status">{note && <><Alert />{note}</>}</p> : undefined} />
     </Panel>
   );
 }
@@ -294,8 +240,6 @@ function Status({ d }: { d: Data }) {
       <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}
-      {!d.first_run && <Language />}
-      {!d.first_run && <QuickCapture />}
       {d.update && <Updates u={d.update} current={wn.current ?? null} onNews={() => { if (document.getElementById('whats-new-h')) document.getElementById('whats-new-h')!.focus(); else openNews(); }} />}
       {d.connects && d.connects.length > 0 && <Connects lines={d.connects} />}
       {d.issue_url && <Report url={d.issue_url} />}

@@ -14,7 +14,11 @@ from keepfold import i18n
 from keepfold.app import desktop
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
-HI = {"This computer": "यह कंप्यूटर", "Language": "भाषा", "machine draft": "मशीनी मसौदा"}
+HI = {
+    "Look, language and sound": "रूप, भाषा और आवाज़",
+    "Language": "भाषा",
+    "machine draft": "मशीनी मसौदा",
+}
 
 
 @pytest.fixture
@@ -47,7 +51,7 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
     init = [STUB, f"window.__stub['/api/status'] = {json.dumps(status)}; 0"]
     out = run_page(
         tmp_path,
-        url + "#status",
+        url + "#settings/appearance",
         [
             READY,
             until("!!document.querySelector('#language')", 8000),
@@ -58,11 +62,11 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             ),
             click(".st-item[lang=hi]"),
             until(
-                "document.documentElement.lang === 'hi' && !!document.querySelector('#computer')?.textContent.includes('यह कंप्यूटर')",
+                "document.documentElement.lang === 'hi' && !!document.querySelector('#appearance')?.textContent.includes('रूप, भाषा और आवाज़')",
                 20000,
             ),
             ev(
-                "[document.documentElement.lang, !!document.querySelector('#computer')?.textContent.includes('यह कंप्यूटर')]"
+                "[document.documentElement.lang, !!document.querySelector('#appearance')?.textContent.includes('रूप, भाषा और आवाज़')]"
             ),
         ],
         init=init,
@@ -77,7 +81,7 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
     assert desktop._app_cfg().get("language") == "hi"
     run_page(
         tmp_path,
-        url + "#status",
+        url + "#settings/appearance",
         [
             READY,
             until("!!document.querySelector('#language')", 8000),
@@ -120,7 +124,7 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
     face = "[...document.fonts].filter((f) => f.family.replace(/\"/g, '') === 'Anek Devanagari').map((f) => f.status)"
     out = run_page(
         tmp_path,
-        url + "#status",
+        url + "#settings/appearance",
         [
             READY,
             until("!!document.querySelector('#language')", 8000),
@@ -155,7 +159,7 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
         s for s in NAV_TITLES if hi[s] not in rail
     ]  # the sidebar reads from the table
     assert (
-        h1 == hi["Status"] and "loaded" in faces
+        h1 == hi["Appearance & sound"] and "loaded" in faces
     )  # a heading from the table; Anek Devanagari is in use
     dlang, dscript, labels, dfaces = out["vals"][8]
     assert (dlang, dscript) == ("hi", "indic") and "loaded" in dfaces
@@ -165,7 +169,7 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
     assert desktop._app_cfg().get("language") == "hi"
     run_page(
         tmp_path,
-        url + "#status",
+        url + "#settings/appearance",
         [
             READY,
             until("!!document.querySelector('#language')", 8000),
