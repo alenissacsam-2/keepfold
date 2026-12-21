@@ -7,6 +7,12 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 ### Added
 
 - Study is organised by learning path. Placement prep, each study plan (a syllabus, a course, a new subject) and your coursework each get their own path, with phases, progress, the concepts it covers and, for placement, its companies. Finished phases stay on the page. Start a path from the Study page or ask your AI app to start one.
+- Each path has its own page: where you are, the phases, the companies for placement prep and the concepts it covers, by topic, still to learn or due. Home's Studying now card lists your paths and opens the one you pick.
+- `keepfold paths` lists your learning paths in the terminal and `keepfold paths <id>` shows one in detail. In AI apps, plan lists name the path and phase, `keepfold_find` rows for plans carry their path, and the /keepfold skill has a plan mode to start or extend a path.
+
+### Changed
+
+- The Study page shows one card per learning path in place of the scenario chips and the Your subjects row. Explaining back, mistakes to retry and this week stay below the cards, for all your paths at once.
 
 ## [0.12.0] - 2026-12-21
 
