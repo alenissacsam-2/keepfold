@@ -244,6 +244,18 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
         "[document.querySelector('.chat-missing > p').textContent, [...document.querySelectorAll('.chat-missing .chat-miss')].map((x) => [x.querySelector('strong').textContent, x.querySelector('.soft').textContent, x.querySelector('button').textContent])]",
     )
     r.ev(
+        "variants",
+        "[...document.querySelectorAll('.chat-missing .chat-miss button')].map((b) => b.dataset.variant)",
+    )
+    r.ev(
+        "works",
+        "[...document.querySelectorAll('.chat-missing .chat-miss .soft.small')].map((p) => p.textContent)",
+    )
+    r.ev(
+        "nocard",
+        "[!!document.querySelector('.chat-past.k-tile'), !!document.querySelector('.chat-empty .chat-starters .examples')]",
+    )
+    r.ev(
         "data",
         "[document.querySelectorAll('.chat-empty p')[1].textContent, [...document.querySelectorAll('.examples .k-btn')].map((b) => b.textContent)]",
     )
@@ -260,15 +272,40 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
     assert g["none"] == "No chats yet. Ask something to start one."
     assert g["miss"][0] == "The local model is not used: No runner is up."
     assert g["miss"][1] == [
-        ["Search model", "not downloaded", "Set up the search model"],
-        ["Local model", "not running", "Set up a local model"],
+        ["Find matching notes", "search model not downloaded", "Set up the search model"],
+        ["Write answers", "local model not running", "Set up a local model"],
     ]
+    assert g["variants"] == ["primary", "secondary"]  # the first missing step is the one lit button
+    assert (
+        "Without it" in g["works"][0] and "Without it" in g["works"][1]
+    )  # what still works without each
+    assert g["nocard"] == [
+        False,
+        True,
+    ]  # no chats: a quiet line, not an empty card; the starters sit in a card
     assert (
         g["data"][0]
         == "Until then, Chat can still answer questions like these from what Keepfold already has:"
     )
     assert g["data"][1] == DATA_EXAMPLES
     assert g["setup"] == ["#settings/setup", "Setup"]
+
+
+@SLOW
+@GROUP
+def test_the_fact_pills_are_soft_and_the_note_button_starts_a_hash_at_the_caret(tmp_path, url):
+    r = Run()
+    r.ev(
+        "pill",
+        "(() => { const s = getComputedStyle(document.getElementById('chat-model-pill')); return [s.boxShadow, s.cursor]; })()",
+    )  # a fact, not a button: no ring, no pointer
+    r.ev("label", "document.getElementById('chat-ref').getAttribute('aria-label')")
+    r.js("window.__type('look at'); 0")
+    r.do(click("#chat-ref"), wait(300))
+    r.ev("hash", "[document.getElementById('chat-input').value, document.activeElement.id]")
+    g = r.go(tmp_path, url)
+    assert g["pill"] == ["none", "auto"] and g["label"] == "Reference a note"
+    assert g["hash"] == ["look at #", "chat-input"]  # a space first, the box keeps the cursor
 
 
 @SLOW
@@ -311,6 +348,9 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
         + INPUT
         + ".value]",
     )
+    r.ev(
+        "sound_busy", "document.getElementById('chat-send').dataset.sound"
+    )  # Stop is a skip, not a keep
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'step', s: 'Searching your pages'})")
     r.until("document.querySelector('.thinking').textContent.startsWith('Searching your pages')")
     r.ev("step", "document.querySelector('.thinking').textContent")
@@ -337,7 +377,9 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
         "[document.getElementById('chat-log').getAttribute('aria-busy'), document.querySelector('.msg.bot .who').textContent, window.__send(), !!document.querySelector('.msg-acts button'), document.querySelectorAll('.msg.bot .src-pill').length, "
         + "document.activeElement.id]",
     )
+    r.ev("sound_done", "document.getElementById('chat-send').dataset.sound")
     g = r.go(tmp_path, url)
+    assert g["sound_busy"] == "skip" and g["sound_done"] == "keep"
     assert g["sending"][0].startswith("Sending your question… ") and g["sending"][0].endswith(" s")
     assert g["sending"][1:] == [
         "true",
@@ -471,8 +513,13 @@ def test_a_failed_answer_is_the_no_answer_board_and_the_question_goes_back_in_th
         True,
     ]  # the question went back
     assert g["net"][:5] == ["No answer", "The app is not answering.", 0, "second", "Send"]
-    assert g["setup"] == ["The search model is not downloaded.", ["Search model"], 0, "third"]
-    assert g["llm"] == [["Local model"], "fourth"]
+    assert g["setup"] == [
+        "The search model is not downloaded.",
+        ["Find matching notes"],
+        0,
+        "third",
+    ]
+    assert g["llm"] == [["Write answers"], "fourth"]
     assert g["other"][:3] == ["The answer broke off.", 1, ""] and g["other"][3].endswith(
         "fifth"
     )  # kept: the server has it
@@ -803,6 +850,7 @@ def test_chat_attaches_a_file_shows_its_line_saves_removes_and_names_it_in_sourc
     g = r.go(tmp_path, url)
     assert g["crow"] == [
         "BUTTON:Attach a file",
+        "BUTTON:chat-ref",
         "TEXTAREA:chat-input",
         "SPAN:null",
         "BUTTON:chat-send",
@@ -1216,7 +1264,7 @@ def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path
         "Delete this chat?",
         "“Heaps” is deleted from this computer. This cannot be undone.",
     ]
-    assert g["dialog"][2:] == ["Delete", "Press and hold", "confirm-no"]
+    assert g["dialog"][2:] == ["Delete", "Press and hold, or press Enter", "confirm-no"]
     assert g["cancelled"] == []
     assert g["early"] == [[], True]  # a short press does nothing
     assert g["deleted"] == [[{"id": "c1"}], False, 2]  # posted once, the section asked again

@@ -54,20 +54,17 @@ export async function capture() {
 
 const go = (id: PageId | 'home' | 'brain' | 'study') => () => (id === 'home' ? location.assign('/') : id === 'brain' || id === 'study' ? location.assign('/#' + id) : show(id, true));
 // the group names the palette shows; the English is the key the rows are grouped by (verb, Recent, Ask)
-const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capture: t('Capture'), Review: t('Review'), Test: t('Test'), Open: t('Open'), Export: t('Export'), 'Go to': t('Go to'), Chat: t('Chat'), 'Switch space': t('Switch space') };
+const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capture: t('Capture'), Open: t('Open'), 'Go to': t('Go to'), Chat: t('Chat'), 'Switch space': t('Switch space') };
 export const headText = (h: string) => HEADS[h] ?? h;
 
+// Every place is one row, under the one verb "Go to"; the words the old verb rows used (review, wrap up, test recall, export, connect) are keywords of that row.
+const WORDS: Partial<Record<string, string>> = { review: 'start review cards approve', tonight: 'wrap up close the day', xray: 'test recall ask told apps', vault: 'export back up notes folder dashboard', connect: 'connect claude chatgpt cursor' };
 registerAction({ id: 'add-note', verb: 'Capture', title: t('Add a note'), keywords: 'quick capture write save', run: () => void capture() });
-registerAction({ id: 'start-review', verb: 'Review', title: t('Start review'), keywords: 'needs you cards approve', run: go('review') });
-registerAction({ id: 'wrap-up', verb: 'Review', title: t('Open today’s wrap-up'), keywords: 'today tonight close the day', run: go('tonight') });
-registerAction({ id: 'test-recall', verb: 'Test', title: t('Test recall'), keywords: 'ask x-ray told apps', run: go('xray') });
-registerAction({ id: 'open-connect', verb: 'Open', title: t('Open Settings, Connect AI apps'), keywords: 'connect claude chatgpt cursor', run: go('connect') });
-registerAction({ id: 'export', verb: 'Export', title: t('Export or back up notes'), keywords: 'backup folder dashboard', run: go('vault') });
 // "Go to" a place: Home, Brain and Study are the dashboard's (a plain page change), the rest are this app's pages
 registerAction({ id: 'go-home', verb: 'Go to', title: t('Home'), keywords: 'home today', run: go('home') });
 registerAction({ id: 'go-brain', verb: 'Go to', title: t('Brain'), keywords: 'brain map memories', run: go('brain') });
 registerAction({ id: 'go-study', verb: 'Go to', title: t('Study'), keywords: 'study exams', run: go('study'), when: () => app.get().edition === 'student' });
 registerAction({ id: 'go-settings', verb: 'Go to', title: SETTINGS.title, keywords: 'settings vault', run: go('settings') });
 for (const id of SECTIONS) {
-  registerAction({ id: 'go-' + id, verb: 'Go to', title: META[id].title, keywords: id, run: go(id), when: id === 'business' ? () => app.get().edition === 'business' : undefined });
+  registerAction({ id: 'go-' + id, verb: 'Go to', title: META[id].title, keywords: WORDS[id] ?? id, run: go(id), when: id === 'business' ? () => app.get().edition === 'business' : undefined });
 }

@@ -195,7 +195,8 @@ export function SavedMark({ on }: { on: boolean }) {
 }
 
 /* ---- confirm (R14): one alert dialog for the page. Hold to confirm (600 ms) only where a caller
-   says so: delete chats, uninstall, Forget and Remove actions. cancelFirst: Cancel takes focus first without a hold ---- */
+   says so: delete chats, uninstall, Forget and Remove actions. The hold is for a pointer: Enter or Space on the focused button, and a
+   bare click from a switch or a screen reader, confirm at once. cancelFirst: Cancel takes focus first without a hold ---- */
 export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; hold?: boolean; cancelFirst?: boolean };
 const cf = createStore({ spec: null as ConfirmSpec | null });
 export const confirmDialog = (spec: ConfirmSpec) => cf.set({ spec });
@@ -205,7 +206,7 @@ export const HOLD_MS = 600;
 function HoldButton({ label, done }: { label: string; done: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const run = useRef({ raf: 0, fire: 0, t0: 0 });
-  const touched = useRef(false); // a pointer or key went down on this button: its click is not a bare activation
+  const touched = useRef(false); // a pointer went down on this button: its click is not a bare activation
   const stop = () => {
     const r = run.current;
     cancelAnimationFrame(r.raf);
@@ -247,14 +248,16 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
       onPointerCancel={stop}
       onKeyDown={(e) => {
         if (!key(e)) return;
-        touched.current = true;
         e.preventDefault();
-        if (!e.repeat) start();
+        // the plain way for a keyboard: Enter or Space acts at once (Cancel has the focus first, so a stray key never gets here)
+        if (!e.repeat) {
+          stop();
+          done();
+        }
       }}
       onKeyUp={(e) => {
         if (!key(e)) return;
         e.preventDefault(); // Space would click on release
-        stop();
       }}
       onBlur={() => {
         stop();
@@ -263,8 +266,8 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
       onClick={(e) => {
         e.preventDefault();
         // a bare activation (a screen reader or a switch sends a click with no pointer or key before
-        // it, detail 0): the dialog is already the confirmation, so it acts at once. Pointer and
-        // keyboard keep the 600 ms hold.
+        // it, detail 0): the dialog is already the confirmation, so it acts at once. The pointer
+        // keeps the 600 ms hold; a key acts at once (onKeyDown).
         if (e.detail === 0 && !touched.current) {
           stop();
           done();
@@ -303,7 +306,7 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                 {s.body}
               </AlertDialog.Description>
               <div className="dialog-actions">
-                {s.hold && <span id="hold-hint" className="hold-hint">{t('Press and hold')}</span>}
+                {s.hold && <span id="hold-hint" className="hold-hint">{t('Press and hold, or press Enter')}</span>}
                 <AlertDialog.Close id="confirm-no" className="k-btn" data-variant="secondary">
                   {t('Cancel')}
                 </AlertDialog.Close>

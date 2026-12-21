@@ -3428,24 +3428,6 @@
     ],
     "plural": false
   },
-  "Export": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/palette.ts"
-    ],
-    "plural": false
-  },
-  "Export or back up notes": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/palette.ts"
-    ],
-    "plural": false
-  },
   "Export snapshot": {
     "where": [
       "app"
@@ -3660,6 +3642,15 @@
     ],
     "plural": false
   },
+  "Find matching notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Find notes by meaning. A download of {size}, once.": {
     "where": [
       "app"
@@ -3669,7 +3660,7 @@
     ],
     "plural": false
   },
-  "Finds the notes and pages that answer your question. A one-time download.": {
+  "Finds the notes and pages that answer your question. A one-time download. Without it, Chat still answers from your lists: sites visited, what is due, where you are weak.": {
     "where": [
       "app"
     ],
@@ -6269,7 +6260,6 @@
       "dash"
     ],
     "files": [
-      "src/chat/Message.tsx",
       "src/dash/home/HomeDock.tsx",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx",
@@ -8259,15 +8249,6 @@
     ],
     "plural": false
   },
-  "Open Settings, Connect AI apps": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/palette.ts"
-    ],
-    "plural": false
-  },
   "Open Setup": {
     "where": [
       "app"
@@ -8433,7 +8414,6 @@
       "app"
     ],
     "files": [
-      "src/palette.ts",
       "src/screens/review.tsx"
     ],
     "plural": false
@@ -8858,7 +8838,7 @@
     ],
     "plural": false
   },
-  "Press and hold": {
+  "Press and hold, or press Enter": {
     "where": [
       "app",
       "dash"
@@ -9291,6 +9271,15 @@
     ],
     "plural": false
   },
+  "Reference a note": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Refresh": {
     "where": [
       "app",
@@ -9717,7 +9706,6 @@
       "app"
     ],
     "files": [
-      "src/palette.ts",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -10262,7 +10250,6 @@
       "app"
     ],
     "files": [
-      "src/chat/Message.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -11131,15 +11118,6 @@
     ],
     "plural": false
   },
-  "Start review": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/palette.ts"
-    ],
-    "plural": false
-  },
   "Start this project from your chats?": {
     "where": [
       "app"
@@ -11636,7 +11614,6 @@
       "app"
     ],
     "files": [
-      "src/palette.ts",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx"
     ],
@@ -11647,7 +11624,6 @@
       "app"
     ],
     "files": [
-      "src/palette.ts",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -13706,6 +13682,15 @@
     ],
     "plural": false
   },
+  "Write answers": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Write it, paste it, or say it.": {
     "where": [
       "app",
@@ -13716,7 +13701,7 @@
     ],
     "plural": false
   },
-  "Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).": {
+  "Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB). Without it, Chat still lists the notes that match.": {
     "where": [
       "app"
     ],
@@ -14709,6 +14694,15 @@
     ],
     "plural": false
   },
+  "local model not running": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "macOS: add this line to ~/.zshrc, then open a new terminal.": {
     "where": [
       "app"
@@ -14973,15 +14967,6 @@
     ],
     "plural": false
   },
-  "not downloaded": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
   "not found": {
     "where": [
       "app"
@@ -14999,15 +14984,6 @@
       "src/screens/llm.tsx",
       "src/screens/setup.tsx",
       "src/setup/common.tsx"
-    ],
-    "plural": false
-  },
-  "not running": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -15267,6 +15243,15 @@
     ],
     "files": [
       "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
+  "search model not downloaded": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },

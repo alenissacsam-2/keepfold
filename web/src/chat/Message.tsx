@@ -14,9 +14,10 @@ import { type Conflict, type Facts, type Fail, type Msg, type Off, type Src } fr
    string is a text node. */
 const KIND: Record<string, string> = { note: t('note'), chat: t('chat'), browse: t('browsing'), file: t('file') };
 const MISSING: Record<string, [string, string, string, string]> = {
-  embed: [t('Search model'), t('not downloaded'), t('Finds the notes and pages that answer your question. A one-time download.'), t('Set up the search model')],
-  llm: [t('Local model'), t('not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).'), t('Set up a local model')],
+  embed: [t('Find matching notes'), t('search model not downloaded'), t('Finds the notes and pages that answer your question. A one-time download. Without it, Chat still answers from your lists: sites visited, what is due, where you are weak.'), t('Set up the search model')],
+  llm: [t('Write answers'), t('local model not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB). Without it, Chat still lists the notes that match.'), t('Set up a local model')],
 };
+const STEP_VARIANT = ['primary', 'secondary'] as const; // the first missing step is the one lit action
 const AV = 'K'; // the initial of the Keepfold wordmark, not a word to translate
 const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
@@ -26,12 +27,12 @@ export function Missing({ keys, why }: { keys: string[]; why?: string | null }) 
   return (
     <Tile className="chat-missing">
       <p className="soft">{why || t('Chat needs two things on this computer. Still missing:')}</p>
-      {keys.map((k) => {
+      {keys.map((k, i) => {
         const [title, value, help, label] = MISSING[k];
         return (
           <div key={k} className="chat-miss">
             <div><strong>{title}</strong> <span className="soft">{value}</span><p className="soft small">{help}</p></div>
-            <Btn onClick={() => show('setup', true)}>{label}</Btn>
+            <Btn variant={STEP_VARIANT[Math.min(i, 1)]} onClick={() => show('setup', true)}>{label}</Btn>
           </div>
         );
       })}

@@ -238,6 +238,17 @@ export function pkInput(ta: HTMLTextAreaElement) {
     pk.set({ rows: rows.slice(0, 8), at: 0, start: at.start });
   }, 120);
 }
+/** The composer's "#" button: put a "#" at the caret (after a space) and list pages, as typing it does. */
+export function pkStart(ta: HTMLTextAreaElement) {
+  const at = ta.selectionStart ?? ta.value.length, pre = ta.value.slice(0, at);
+  const ins = (pre && !/\s$/.test(pre) ? ' ' : '') + '#';
+  ta.value = pre + ins + ta.value.slice(at);
+  cs.set({ draft: ta.value });
+  ta.focus();
+  ta.setSelectionRange(at + ins.length, at + ins.length);
+  pk.set({ shut: -1 });
+  pkInput(ta);
+}
 export function pkPick(ta: HTMLTextAreaElement, i: number) {
   const r = pk.get().rows[i], at = hashAt(ta);
   pkClose();
