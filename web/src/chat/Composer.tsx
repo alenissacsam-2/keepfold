@@ -1,15 +1,16 @@
-import { ArrowDown, ArrowUp, Paperclip, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, Hash, Paperclip, Square } from 'lucide-react';
 import { useRef } from 'react';
 import { post } from '../actions';
 import { Btn, Icon } from '../kit';
 import { t, tn } from '../i18n';
 import { useStore } from '../store';
 import {
-  attachFile, cs, fileAction, jumpToEnd, pk, pkClose, pkInput, pkKey, pkPick, send, sendOrStop, type FileLine,
+  attachFile, cs, fileAction, jumpToEnd, pk, pkClose, pkInput, pkKey, pkPick, pkStart, send, sendOrStop, type FileLine,
 } from './state';
 
 /* The composer (INVENTORY R3): page and file lines as chips above the box, the box (Enter sends,
    Shift+Enter breaks the line, "#" lists pages), Attach, Send that becomes Stop, and the hint. */
+const SOUND = { send: 'keep', stop: 'skip' }; // Stop is a refusal of the answer, not a keep
 function FileChip({ f }: { f: FileLine }) {
   const n = f.count.toLocaleString(); // the same grouping as before in English
   const cnt = f.unit === 'page' ? tn(f.count, '{n} page', '{n} pages', { n }) : f.unit === 'part' ? tn(f.count, '{n} part', '{n} parts', { n }) : `${n} ${f.unit}${f.count === 1 ? '' : 's'}`;
@@ -61,6 +62,9 @@ export function Composer() {
         <button type="button" className="ks-plus" aria-label={t('Attach a file')} onClick={() => pick.current?.click()}>
           <Icon icon={Paperclip} size={20} />
         </button>
+        <button type="button" id="chat-ref" className="ks-plus" aria-label={t('Reference a note')} aria-controls="chat-pk" onClick={() => ta.current && pkStart(ta.current)}>
+          <Icon icon={Hash} size={20} />
+        </button>
         <textarea
           ref={ta}
           id="chat-input"
@@ -89,7 +93,7 @@ export function Composer() {
           }}
         />
         <span className="ks-hint">{t('Enter sends, Shift Enter breaks the line')}</span>
-        <button type="button" id="chat-send" className="ks-send" aria-label={busy ? t('Stop the answer') : t('Send')} data-sound="keep" onClick={sendOrStop}>
+        <button type="button" id="chat-send" className="ks-send" aria-label={busy ? t('Stop the answer') : t('Send')} data-sound={busy ? SOUND.stop : SOUND.send} onClick={sendOrStop}>
           {busy ? <Icon icon={Square} size={16} className="chat-stop" /> : <Icon icon={ArrowUp} size={20} />}
         </button>
         <input

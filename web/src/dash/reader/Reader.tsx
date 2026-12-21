@@ -146,7 +146,8 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
   const opts: MdOptions = useMemo(() => ({ resolve: (id) => m.pages.get(id) ?? null, onOpen: open, self: p.id }), [m, p.id]);
   const back = useMemo(() => backlinks(home, p.id), [home, p.id]);
   const info = useMemo(() => blobInfo(m, p.id), [m, p.id]);
-  const props = Object.entries((p.props ?? {}) as Record<string, any>);
+  // a property with nothing in it (an empty value or list) is not a row
+const props = Object.entries((p.props ?? {}) as Record<string, any>).filter(([, v]) => ([] as any[]).concat(v).some((x) => x != null && String(x).trim() !== ''));
   const links = (p.links ?? []) as string[], tags = (p.tags ?? []) as string[];
   const beacons = info.beacons.filter((l) => m.clusters.has(l));
   return (
@@ -165,16 +166,18 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
       )}
       <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
       {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
-      <Section title={t('Backlinks')}>
-        {!back.length ? <p className="muted">{t('No backlinks: no other page links here yet.')}</p> : (
+      {!back.length ? ( // nothing links here: one folded line, not a heading over an empty box
+        <details className="rd-fold"><summary>{t('Backlinks')}</summary><p className="muted">{t('No backlinks: no other page links here yet.')}</p></details>
+      ) : (
+        <Section title={t('Backlinks')}>
           <ul className="rd-back">{back.map(({ p: from, line }) => (
             <li key={from.id}>
               <Chip onClick={() => open(from.id)}>{from.title}</Chip>
               {line && <span className="muted">{mdInline(line, opts)}</span>}
             </li>
           ))}</ul>
-        )}
-      </Section>
+        </Section>
+      )}
       {info.similar.length > 0 && (
         <Section title={t('Similar meaning')}><ul id="rd-similar">{info.similar.map((id) => <li key={id}><button type="button" className="linkbtn" onClick={() => open(id)}>{titleOf(m, id)}</button></li>)}</ul></Section>
       )}

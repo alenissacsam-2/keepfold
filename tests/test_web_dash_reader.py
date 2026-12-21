@@ -4,6 +4,8 @@ element and no href, a relock or a live removal closes an open page at once, and
 carry the checks of the old Library and reader tests, whose page left the dashboard (the data is test_web_dash_library's)."""
 
 import json
+import os
+from pathlib import Path
 
 import pytest
 from a11y_harness import check_a11y
@@ -18,6 +20,7 @@ from test_web_dash_library import (
     P,
     app,
     lib_home,
+    page,
     snap,
 )
 from test_web_shell import click, until, wait
@@ -246,3 +249,69 @@ def test_the_snapshot_reader_passes_the_accessibility_helper(tmp_path):
         setup=OPEN,
     )
     assert rep["problems"] == [], rep["problems"]
+
+
+def test_the_reader_keeps_its_title_and_close_in_a_fixed_header_and_folds_what_is_empty(
+    tmp_path, url
+):
+    """W5: the head stays at the top while the text scrolls under it; a property with no value is not a row, and a page nothing
+    links to shows one folded Backlinks line, not a heading over an empty box."""
+    solo = page(
+        "notes/solo",
+        "Solo note",
+        date="2026-12-12",
+        updated="2026-12-12",
+        props={"empty": [""], "blank": " "},
+        body="A line of the body.\n\n" * 120,
+    )
+    out = run(
+        tmp_path,
+        url,
+        [
+            HOME,
+            click(FIRST),
+            U("open", RDR),
+            E(
+                "head",
+                "(async () => { const r = document.getElementById('reader'); r.scrollTop = 600; await new Promise((f) => setTimeout(f, 200)); const h = r.querySelector('.rd-head'); const hb = h.getBoundingClientRect(), rb = r.getBoundingClientRect(); const x = r.querySelector('.dbtn').getBoundingClientRect(); return [getComputedStyle(h).position, r.scrollTop > 0, Math.round(hb.top - rb.top), x.top >= rb.top && x.bottom <= rb.top + hb.height, h.querySelector('h2').textContent]; })()",
+            ),
+            E("props", "document.querySelectorAll('.rd-props').length"),
+            E(
+                "fold",
+                "[...document.querySelectorAll('#reader details.rd-fold')].map((d) => [d.querySelector('summary').textContent, d.open])",
+            ),
+            E("h3", "[...document.querySelectorAll('#reader h3')].map((h) => h.textContent)"),
+        ],
+        init=app(lib_home([solo])),
+    )
+    v = out["by"]
+    assert v["head"] == ["sticky", True, 0, True, "Solo note"], v["head"]
+    assert v["props"] == 0  # both values are empty: no Properties heading, no rows
+    assert (
+        v["fold"] == [["Backlinks", False]]
+        and "Backlinks" not in v["h3"]
+        and "Properties" not in v["h3"]
+    )
+    clean(out)
+
+
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+def test_screenshots(tmp_path, url):
+    """The reader scrolled, with its head fixed, in light and dark at 1440 and 320 (KEEPFOLD_SHOTS=<folder>)."""
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    steps = [HOME, click(FIRST), U("open", RDR), wait(400)]
+    for scheme in ("light", "dark"):
+        for w, h in ((1440, 900), (320, 700)):
+            steps += [
+                {"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]},
+                {"op": "viewport", "w": w, "h": h},
+                wait(500),
+                {"op": "eval", "js": "document.getElementById('reader').scrollTop = 400; 1"},
+                wait(300),
+                {"op": "shot", "path": str(d / f"reader-{scheme}-{w}.png")},
+            ]
+    out = run(tmp_path, url, steps, init=app(lib_home()))
+    assert out["errors"] == [], out["errors"]

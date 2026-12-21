@@ -124,11 +124,13 @@ function Chat({ d }: { d: ChatData }) {
               <div className="chat-empty">
                 <p>{t("Ask about anything you've saved or browsed.")}</p>
                 {missing.length > 0 && <p>{t('Until then, Chat can still answer questions like these from what Keepfold already has:')}</p>}
-                <div className="examples">
-                  {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
-                    <Btn key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Btn>
-                  ))}
-                </div>
+                <Tile className="chat-starters">
+                  <div className="examples">
+                    {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
+                      <Btn key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Btn>
+                    ))}
+                  </div>
+                </Tile>
               </div>
             )}
           </div>
@@ -153,9 +155,9 @@ function Chat({ d }: { d: ChatData }) {
             <span className="soft">{t('The model runs here; your notes stay here.')}</span>
           </Tile>
         )}
-        <Tile as="section" className="chat-past" aria-label={t('Past chats')}>
-          <p className="label">{t('Past chats')}</p>
-          {chats.length ? (
+        {chats.length ? (
+          <Tile as="section" className="chat-past" aria-label={t('Past chats')}>
+            <p className="label">{t('Past chats')}</p>
             <ul className="chat-list" aria-label={t('Past chats')}>
               {chats.map((c) => (
                 <li key={c.id} className={'chat-item' + (c.id === s.id ? ' on' : '')}>
@@ -169,8 +171,8 @@ function Chat({ d }: { d: ChatData }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="soft small">{t('No chats yet. Ask something to start one.')}</p>}
-        </Tile>
+          </Tile>
+        ) : <section className="chat-past chat-past-none" aria-label={t('Past chats')}><p className="soft small">{t('No chats yet. Ask something to start one.')}</p></section>}
       </aside>
       <Composer />
     </div>

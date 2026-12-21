@@ -27,8 +27,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The Brain's due chip reads "N due in all": it counts every concept due today or earlier, which is more than Home's "Due today" plan.
 - Galaxy names keep off each other and off the box at the middle. At the overview the eight biggest clusters are named, and the rest show as you zoom in or point at one.
 - In the Brain, topic hues are pulled less toward white, so a topic still reads by colour. Topic names sit on a soft dark scrim, and a long name stops at a word, never in the middle of one.
+<<<<<<< HEAD
 - "Not now" on a card is "Dismiss", so it no longer looks like "Later". Chat cards read "File 1 chat under ..." and "File 3 chats under ...".
 - Today's wrap-up says "Done for today" only when nothing in About you waits; otherwise it says how many things need you. The Saves list reads "1 chat imported from Claude", with the chat's title, not "imported saved 1 record". The hour bars are taller.
+=======
+- Chat names its two models by the job they do: "Find matching notes" (the search model) and "Write answers" (the local model). Each says what Chat still does without it.
+- In Chat the first missing setup step is the one lit button. The facts at the top (the model, what is searched) are plain badges, not buttons. The starter questions sit in a card, and Past chats shows one quiet line until you have a chat.
+- Stop the answer plays the skip sound instead of the keep sound.
+- The command palette lists each place once, under Go to. Start review, Open today’s wrap-up, Test recall, Export and Open Settings, Connect AI apps are gone as separate rows; Needs you, Today’s wrap-up, What AI apps were told, Dashboard and notes folder and Connect AI apps still find them by those words.
+- Hold to confirm also works from the keyboard: Enter or Space on the focused button confirms at once, and the dialog says so.
+- The reader keeps its title and close button at the top while you scroll. A property with no value is not shown, and a page nothing links to shows a folded Backlinks line.
+>>>>>>> lead/rcs
 
 ### Fixed
 

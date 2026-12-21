@@ -791,16 +791,12 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
             FOCUSED,
             key("Tab", "Tab", 9),
             ev("document.activeElement.id"),
+            # a plain keyboard way: one Enter on the focused button confirms at once, with no hold
             {"op": "keydown", "key": "Enter", "code": "Enter", "vk": 13},
-            wait(100),
-            {"op": "keyup", "key": "Enter", "code": "Enter", "vk": 13},
-            wait(200),
-            ev("[!!document.querySelector('.dialog'), " + GOT + "]"),
-            {"op": "keydown", "key": "Enter", "code": "Enter", "vk": 13},
-            wait(900),
             {"op": "keyup", "key": "Enter", "code": "Enter", "vk": 13},
             until_skip("document.querySelector('.dialog') === null && " + GOT),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
+            ev("document.querySelector('.dialog') === null"),
             # Esc cancels a hold dialog too
             click("#st-hold"),
             until("!!document.querySelector('.dialog')"),
@@ -825,7 +821,7 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
     assert v[7] is True and v[8] == []  # Esc cancels: closed, nothing ran
     assert v[10] is True and v[11] == ["Applied."]  # OK closes it, then the action runs
     assert v[13] == ["Forget this chat?", "confirm-no"]  # on hold dialogs Cancel takes focus first
-    assert v[14] == ["Press and hold", True]
+    assert v[14] == ["Press and hold, or press Enter", True]
     assert v[15] == [True, False]  # a click is not a hold
     assert 0 < float(v[16]) < 1, v[16]  # the fill sweeps while held
     assert v[17] == [
@@ -835,8 +831,8 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
     ]  # released early: nothing ran, the dialog stays, the fill resets
     assert v[18] == [True, True]  # held past 600 ms: the dialog closed, the action ran
     assert v[20] == "confirm-ok"  # the keyboard reaches the action
-    assert v[21] == [True, False]  # Enter released early
-    assert v[22] == [True, True]
+    assert v[21] == [True, True]  # Enter confirms at once: the dialog closed, the action ran
+    assert v[22] is True
     assert v[24] is True  # Esc cancels a hold dialog too
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -1964,16 +1960,22 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
     )
     v = out["vals"]
     groups = [g[0] for g in v[2]]
-    assert groups == ["Capture", "Review", "Test", "Open", "Export", "Go to", "Chat"], (
+    assert groups == ["Capture", "Go to", "Chat", "Open"], (
         groups
     )  # grouped by verb, no Recent yet, no Switch space
-    assert ["Add a note"] in [g[1] for g in v[2]] and [
-        "Start review",
-        "Open today\u2019s wrap-up",
-    ] in [g[1] for g in v[2]]
-    assert [g[0] for g in v[4]] == ["Review", "Go to", "Ask"] and v[4][-1][1] == [
-        "Ask Chat: review"
-    ]  # filtered; the Ask row on any text
+    rows = [r for g in v[2] for r in g[1]]
+    assert len(rows) == len(set(rows)), rows  # no destination twice
+    assert ["Add a note"] in [g[1] for g in v[2]]
+    goto = dict(v[2])["Go to"]
+    assert "Connect AI apps" in goto and "Needs you" in goto and "Today\u2019s wrap-up" in goto
+    assert not any(
+        r.startswith("Open Settings") or r == "Start review" for r in rows
+    )  # one verb, one row
+    assert (
+        [g[0] for g in v[4]] == ["Go to", "Ask"]
+        and v[4][-1][1] == ["Ask Chat: review"]
+        and "Needs you" in v[4][0][1]
+    )  # filtered (the old words stay keywords); the Ask row on any text
     assert [g[0] for g in v[8]][0] == "Recent" and v[8][0][1][0] in (
         "Start review",
         "Go to Needs you",
