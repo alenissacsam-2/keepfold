@@ -229,7 +229,7 @@
   --bevel-b: rgb(255 255 255 / 0.05);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --scroll-thumb: rgb(170 178 198 / 0.30);
-  --tile-bg: rgb(26 30 44 / 0.58); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12); /* night tiles: lit glass over the sky, a hairline, a faint inner top rim (kit.css) */
+  --tile-bg: rgb(26 30 44 / 0.72); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12); /* night tiles: lit glass over the sky, a hairline, a faint inner top rim (kit.css). 72%: soft text stays 4.5:1 even at the instant the sky turns from dusk to night */
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
   color-scheme: dark;
 }
@@ -270,7 +270,7 @@
     --bevel-b: rgb(255 255 255 / 0.05);
     --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
     --scroll-thumb: rgb(170 178 198 / 0.30);
-    --tile-bg: rgb(26 30 44 / 0.58); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --tile-bg: rgb(26 30 44 / 0.72); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
     --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
     color-scheme: dark;
   }
