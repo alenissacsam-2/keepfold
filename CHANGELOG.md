@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 
 - The first run shows what each edition gives you: Studying (a teacher and friend that grows with you), My own life and work (one brain every AI app plugs into) and My team or company (after 1.0). Studying now has everything My own life and work has, plus study.
@@ -12,6 +14,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - `keepfold_log` kind `stuck` records where you are confused and opens a mistake page. `taught` takes `parent` and `track`, so a lesson files its concept under the right area and adds a step to the track.
 - Each app can get its own prime size with `prime_chars` in `.keepfold/profiles.json` (500 to 8000). The local-model profile gets 1500.
 - Home reminds you once when there is still no backup three days after the notes folder was made.
+- Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.
+- Timed paper: the placement path page has a timed paper like an online test (quantitative 20 minutes, logical 15, verbal 15, coding 30). It counts down each section and speaks only when a section starts or ends. Afterwards you type the marks per section, and the paper is kept as an assessment of kind mock with its score. Each section shows a score and pace trend (percent right and seconds a question) over your last sittings. In a snapshot it copies a prompt instead. `keepfold_log` takes `sections` on an `assessment_result`.
 
 ### Changed
 
@@ -27,23 +31,12 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A learning path's concepts no longer include unrelated concepts from the "From chats" drawer, and a subject matches a topic area only when one area clearly wins.
 - A new concept name that holds every word of an existing one ("sql left join" next to "left join") is suggested as a duplicate.
 - X-ray's warning about an app that read many pages says "on 10 Dec" for a read more than a week old.
-
-### Fixed
-
 - The window's sky now changes through the day: a warm morning, blue midday, and a lavender afternoon and evening. In Light mode the night is lavender, not the midday blue.
 - Brain: the zoom buttons and the stage options (Memory lens, Full view, Look quality) sit above the ask bar instead of under it on a large window, and the key's last line (Drag to turn, scroll to zoom) is no longer blurred at the window edge.
 - Brain: the ask bar answers right on the Brain page, naming the picked cluster, instead of jumping to Home. It is centred like Home's and no longer covers the Memory lens button or the key. In light mode the window's title bar turns dark over the dark stage.
 - Brain List: a cluster row's Kept column shows when the cluster last kept something, and its size moves to the Kind column, so the column holds one thing.
 - Chat: the composer centres on the thread and no longer covers the Past chats column; Past chats dates older than a week read "3 Dec" instead of 2026-12-03; the missing-setup note says one thing when one thing is missing.
 - Ctrl+K on the dashboard now lists Chat, Needs you, Wrap-up and Vault & Settings, and "chat" finds Chat. The palette search line is a quiet hairline, the page scrollbar is thin, rounded and themed in light and dark, the sidebar theme control is the same in both modes, and the page head has one lock, not two.
-
-### Added
-
-- Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.
-- Timed paper: the placement path page has a timed paper like an online test (quantitative 20 minutes, logical 15, verbal 15, coding 30). It counts down each section and speaks only when a section starts or ends. Afterwards you type the marks per section, and the paper is kept as an assessment of kind mock with its score. Each section shows a score and pace trend (percent right and seconds a question) over your last sittings. In a snapshot it copies a prompt instead. `keepfold_log` takes `sections` on an `assessment_result`.
-
-### Fixed
-
 - Vault & Settings: row icons sit centred beside the text, the browsing line says "last import today 20:47" in your own time instead of a raw UTC stamp, the Help title matches the other cards, and the status line has no stray full stop.
 - Needs you: the "Up next" list names the kind of cards once in its heading, and "File all suggested" says it counts chats, not the suggestions the tab counts.
 - The restored desktop window is kept inside the screen's work area, not spilling below the taskbar.
