@@ -39,6 +39,7 @@ export function makers(cx: Cx) {
   const pending = (p: X, skip?: string): CardSpec => ({
     id: `pending:${p.key}`, skip, kind: t('Waiting for your approval'), where: where(p), title: p.text, guess: !!p.guess,
     sub: p.since ? t('Suggested {since}', { since: p.since }) : null, since: p.since, related: rel(p),
+    why: t('A line about you is waiting for your say-so.'), change: t('Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.'),
     acts: [approve(p.text, '/api/review/approve', { key: p.key }, t('Approved.'), true), dismiss(p.text, '/api/review/dismiss', { key: p.key }, undefined, true)],
   });
   const conflict = (c: X, skip?: string): CardSpec => {
@@ -50,6 +51,7 @@ export function makers(cx: Cx) {
     return {
       id: `conflict:${c.key}`, skip, kind: t('Lines that may conflict'), where: where(c.left), title: c.left.text, guess: !!c.left.guess,
       sub: <>{t('or: {line} ({where})', { line: c.right.text, where: where(c.right) })}{c.right.guess && <> <GuessChip /></>}</>, related: rel(c.left),
+      why: t('Two lines on your pages say different things.'), change: t('Keeping one retires the other. Keep both changes nothing.'),
       acts: [{ ...both, key: 'n' }, left, pairKeys ? right : { ...right, key: 'y' }],
     };
   };
@@ -58,6 +60,7 @@ export function makers(cx: Cx) {
     const at = (s: X) => [s.title, s.date, s.origin].filter(Boolean).join(', ');
     return {
       id: `contra:${c.key}`, skip, kind: t('Lines that may disagree'), where: at(c.a), title: c.a.text, sub: `${t('or: {line} ({where})', { line: c.b.text, where: at(c.b) })}, ${c.by}`,
+      why: t('Two lines may disagree. Keepfold cannot tell which one is right.'), change: t('Nothing is rewritten. Not a clash stops the flag; Both hold records that both are true.'),
       acts: [
         a(t('Not a clash'), t('Not a clash: {a} and {b}', { a: c.a.text, b: c.b.text }), 'n', go('dismiss', '/api/review/contra', { key: c.key, answer: 'dismiss' }, t('Dismissed. It will not be flagged again.'))),
         a(t('Both hold'), t('Both hold: {a} and {b}', { a: c.a.text, b: c.b.text }), undefined, go('keep', '/api/review/contra', { key: c.key, answer: 'both' }, t('Kept both.'))),
@@ -67,6 +70,7 @@ export function makers(cx: Cx) {
   };
   const rule = (x: X, skip?: string): CardSpec => ({
     id: `rule:${x.key}`, skip, kind: t('Corrections you repeat'), where: x.page === 'core' ? t('Core') : t('Preferences'), title: t('You told {count} chats: {text}', { count: String(x.chats), text: x.text }), guess: !!x.guess, related: rel(x),
+    why: t('You made this correction in more than one chat.'), change: t('Yes adds it to your lines, so AI apps follow it from now on.'),
     acts: [approve(x.text, '/api/review/rule/approve', { key: x.key }, x.page === 'core' ? t('Added to your core lines.') : t('Added to your preferences.'), true),
       dismiss(x.text, '/api/review/rule/dismiss', { key: x.key }, undefined, true)],
   });
@@ -76,6 +80,7 @@ export function makers(cx: Cx) {
     sub: x.command ? t("An AI app wrote this line in me/{page}, and it holds a command to run: {what}. AI apps don't get it until you keep it.", { page: x.page, what: x.what })
       : x.invisible ? t('This line in me/{page} holds invisible characters: {what}. Keep it out, or Keep it.', { page: x.page, what: x.what })
       : t('This line in me/{page} looks like an instruction to an AI: {what}. Keep it out, or Keep it.', { page: x.page, what: x.what }),
+    why: t('This line reads like an instruction to an AI app, so AI apps are not given it yet.'), change: t('Keep it out moves it to Past. Keep it lets AI apps have it.'),
     // the safe choice is the primary (keys stay R and Y)
     acts: [{ ...a(t('Keep it out'), t('Keep it out: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Kept out: the line moved to Past.'))), variant: 'primary' },
       { ...a(t('Keep it'), t('Keep it: {text}', { text: x.text }), 'y', go('keep', '/api/review/unsafe/keep', { key: x.key }, t('Kept. AI apps get the line again.'))), variant: 'secondary' }],
@@ -84,23 +89,29 @@ export function makers(cx: Cx) {
   const outside = (x: X, skip?: string): CardSpec => ({
     id: `outside:${x.key}`, skip, where: t('Changed outside Keepfold: keep? me/{page}', { page: x.page }) + (x.section ? `, ${x.section}` : ''), title: x.text, guess: !!x.guess, related: rel(x),
     sub: t('AI apps do not get this line until you keep it.'),
+    why: t('This line was added to a core page outside Keepfold.'), change: t('Keep lets AI apps have it. Remove takes it off the page.'),
     acts: [a(t('Keep'), t('Keep: {text}', { text: x.text }), 'y', go('keep', '/api/review/outside/keep', { key: x.key }, t('Kept. AI apps get the line from now on.'))),
       a(t('Remove'), t('Remove: {text}', { text: x.text }), 'r', go('retire', '/api/review/outside/remove', { key: x.key }, t('Removed. AI apps do not get it.')))],
   });
   // PLAN 13.2 1b: a goal unchanged for a month, asked in Today's 5 with the Still true? board's buttons
   const stillActs = (x: X): Act[] => [a(t('Still true'), t('Still true: {text}', { text: x.text }), 'y', go('keep', '/api/review/still', { id: x.id }, t('Kept.'))), retire(x)];
   const sinceText = (x: X) => (x.guess ? t('Saved {since}', { since: x.since }) : t('Last confirmed {since}', { since: x.since }));
-  const goal = (x: X, skip?: string): CardSpec => ({ id: `goal:${x.key ?? x.id}`, skip, kind: t('Still your goal?'), where: where(x), title: x.text, guess: !!x.guess, sub: sinceText(x), related: rel(x), acts: stillActs(x) });
-  const stale = (x: X): CardSpec => (x.ask ? goal(x) : { id: `stale:${x.id}`, kind: t('Still true?'), where: where(x), title: x.text, guess: !!x.guess, sub: sinceText(x), related: rel(x), acts: stillActs(x) });
-  const expired = (x: X): CardSpec => ({ id: `expired:${x.id}`, kind: t('Past their end date'), where: where(x), title: x.text, guess: !!x.guess, sub: t('Ended {until}', { until: x.until }), related: rel(x), acts: [retire(x)] });
+  const goal = (x: X, skip?: string): CardSpec => ({ id: `goal:${x.key ?? x.id}`, skip, kind: t('Still your goal?'), where: where(x), title: x.text, guess: !!x.guess, sub: sinceText(x), related: rel(x), acts: stillActs(x),
+    why: t('You have not confirmed this goal for a month.'), change: t('Still true confirms it again. Retire moves it to Past.') });
+  const stale = (x: X): CardSpec => (x.ask ? goal(x) : { id: `stale:${x.id}`, kind: t('Still true?'), where: where(x), title: x.text, guess: !!x.guess, sub: sinceText(x), related: rel(x), acts: stillActs(x),
+    why: t('This line has not been confirmed in a while.'), change: t('Still true confirms it again. Retire moves it to Past.') });
+  const expired = (x: X): CardSpec => ({ id: `expired:${x.id}`, kind: t('Past their end date'), where: where(x), title: x.text, guess: !!x.guess, sub: t('Ended {until}', { until: x.until }), related: rel(x), acts: [retire(x)],
+    why: t('The end date on this line has passed.'), change: t('Retire moves it to Past.') });
   const crowded = (x: X): CardSpec => ({
     id: `crowded:${x.id}`, skip: `crowded:${x.id}`, kind: t('Rarely reach your apps: still worth keeping?'), where: where(x), title: x.text, guess: !!x.guess, related: rel(x),
     sub: t('Cut for space in {cut} of the {seen} primes that offered it, in the last {window} primes', { cut: String(x.cut), seen: String(x.seen), window: String(x.window) }),
+    why: t('AI apps rarely get this line because other lines took its space.'), change: t('Keep pins it, so AI apps get it first. Retire moves it to Past.'),
     acts: [a(t('Keep'), t('Keep and pin: {text}', { text: x.text }), 'y', go('keep', '/api/review/crowded/keep', { id: x.id }, t('Kept and pinned: AI apps get it first.'))), retire(x)],
   });
   // R82 L4: a playbook Keepfold stopped serving
   const unhealthy = (x: X): CardSpec => ({
     id: `unhealthy:${x.id}`, skip: `unhealthy:${x.id}`, kind: t('Stopped serving this playbook'), where: t('Playbook'), title: x.title, sub: t('Not served: {text}', { text: x.reason }),
+    why: t('Results from using this playbook were poor, so Keepfold stopped serving it.'), change: t('Keep serves it again. Retire stops it for good.'),
     acts: [...(x.keepable ? [a(t('Keep'), t('Keep: {text}', { text: x.title }), 'y', go('keep', '/api/review/lesson/keep', { id: x.id }, t('Kept. Earlier results no longer count.')))] : []),
       a(t('Retire'), t('Retire: {text}', { text: x.title }), 'r', go('retire', '/api/review/lesson/retire', { id: x.id }, t('Retired. The page stays; tag it playbook again to bring it back.'))),
       open(x.title, x.path)],
@@ -109,29 +120,35 @@ export function makers(cx: Cx) {
     id: `unused:${x.id}`, skip: `unused:${x.id}`, kind: t('Still how you do this?'), where: t('Playbook'), title: x.title,
     sub: x.since ? t('No AI app was served it in the last {calls} calls Keepfold keeps (since {since}); last changed {changed}', { calls: String(x.calls), since: x.since, changed: x.changed })
       : t('No AI app was served it in the last {calls} calls Keepfold keeps; last changed {changed}', { calls: String(x.calls), changed: x.changed }),
+    why: t('No AI app has been given this playbook in a long while.'), change: t('Keep asks again in 60 days. Nothing else changes.'),
     acts: [a(t('Keep'), t('Keep: {text}', { text: x.title }), 'y', go('keep', '/api/review/playbook/keep', { id: x.id }, t('Kept. Asked again in 60 days.'))), open(x.title, x.path)],
   });
   // R28a: a preferences line that keeps coming back, offered for Core (one a month at most)
   const promote = (x: X): CardSpec => ({
     id: `promote:${x.id}`, skip: `promote:${x.id}`, where: where(x), title: x.text, guess: !!x.guess, related: rel(x),
+    why: t('You keep coming back to this line.'), change: t('Pin to Core makes it one of your core lines, which AI apps get first. Dismiss asks again in 6 months.'),
     acts: [a(t('Pin to Core'), t('Pin to Core: {text}', { text: x.text }), 'y', go('keep', '/api/review/promote/pin', { id: x.id }, t('Added to your core lines.'))),
-      a(t('Not now'), t('Not now: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/promote/later', { id: x.id }, t('Not asked again for 6 months.')))],
+      a(t('Dismiss'), t('Dismiss: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/promote/later', { id: x.id }, t('Not asked again for 6 months.')))],
   });
   const decision = (x: X): CardSpec => ({
     id: `decision:${x.key}`, where: `${x.project}, ${x.date}`, title: x.subject, sub: t('Matched "{word}"', { word: x.word }) + (x.private ? `, ${t('private')}` : ''),
+    why: t('A commit message in an imported repository reads like a decision.'), change: t('Approve saves it as a decision page. Dismiss drops it.'),
     acts: [approve(x.subject, '/api/review/decision/approve', { key: x.key }, t('Saved as a decision.')), dismiss(x.subject, '/api/review/decision/dismiss', { key: x.key })],
   });
   const forget = (x: X): CardSpec[] => [
     { id: `forget:${x.key}`, title: `//forget: ${x.text}`, where: x.candidates.length ? t('Retire the line you meant') : t('No line matched'),
+      why: t('You wrote a //forget line that matched no line, or several.'), change: t('Dismiss changes nothing.'),
       acts: [dismiss(x.text, '/api/review/forget/dismiss', { key: x.key }, t('Dismissed. Nothing was changed.'))] },
     // R10: retiring a //forget card's line sweeps it from every store; the receipt shows above Today's 5
     ...x.candidates.map((c: X): CardSpec => ({
       id: `forgetc:${c.id}`, where: where(c), title: c.text, guess: !!c.guess,
+      why: t('This line matched what you asked to forget.'), change: t('Forget it removes the line everywhere Keepfold keeps it.'),
       acts: [a(t('Forget it'), t('Forget it: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.')))],
     })),
   ];
   const imported = (x: X): CardSpec => ({
     id: `import:${x.key}`, where: t('Your edited page {page} is kept; the changed file came in as {new}', { page: x.page, new: x.new }), title: x.title, sub: x.private ? t('private') : null, related: rel(x),
+    why: t('A page you edited changed at its source, so the re-import came in beside yours.'), change: t('Dismiss keeps both pages as they are.'),
     acts: [dismiss(x.title, '/api/review/import/dismiss', { key: x.key }, t('Dismissed. Both pages stay as they are.'))],
   });
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
@@ -143,10 +160,10 @@ export function makers(cx: Cx) {
     const say = (answer: string) => ({ pid: p.pid, answer });
     return {
       id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: syl ? t('from your syllabus') : t('from {chats}', { chats: chats(p.sources.length) }),
-      diff: { before: p.before, after: p.after },
+      diff: { before: p.before, after: p.after }, change: t('Create writes the page. Dismiss drops the suggestion.'),
       lines: [...(p.why ? [syl ? t('Why: {why}.', { why: p.why }) : t('Why: you wrote “{why}” in a chat.', { why: p.why })] : []), t('Sources: {text}', { text: p.sources.join(', ') })],
       acts: [a(t('Create'), t('Create: {text}', { text: p.after }), 'y', go('keep', '/api/review/night', say('create'), t('Created.'))),
-        a(t('Not now'), t('Not now: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
+        a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
   };
   return { pending, conflict, contra, rule, unsafe, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, imported, night, cx };
@@ -169,12 +186,20 @@ const MADE = t('Created and filed.');
 export function chatTitle(c: X): string {
   const n = chats(c.n), area = c.area ? c.area.title : '';
   if (c.type === 'choose') return t('Choose a topic for {n} in {area}', { n, area });
-  if (c.type === 'projects') return t('Create a Projects topic for your {count} coding sessions?', { count: String(c.n) });
+  if (c.type === 'projects') return tn(c.n, 'Create a Projects topic for your {count} coding session?', 'Create a Projects topic for your {count} coding sessions?', { count: String(c.n) });
   if (c.type === 'aside') return tn(c.n, 'Set aside {count} tiny or repeated chat?', 'Set aside {count} tiny or repeated chats?', { count: String(c.n) });
-  if (c.type === 'area') return t('File all {count} under {area}?', { count: String(c.n), area });
-  if (c.type === 'batch') return t('File these {count} under {hub}?', { count: String(c.n), hub: c.hub ? c.hub.title : '' });
+  if (c.type === 'area') return tn(c.n, 'File {n} chat under {area}?', 'File {n} chats under {area}?', { area });
+  if (c.type === 'batch') return tn(c.n, 'File {n} chat under {hub}?', 'File {n} chats under {hub}?', { hub: c.hub ? c.hub.title : '' });
   return c.provisional ? t('New topic: {name} (provisional name) ({n}), under {area}', { name: c.name, n, area }) : t('New topic: {name} ({n}), under {area}', { name: c.name, n, area });
 }
+/** Why an Unsorted-chats card is asked and what its yes changes. */
+const CHAT_WHY = (c: X): { why: string; change: string } => {
+  if (c.type === 'projects') return { why: t('You have coding sessions that sit under no topic.'), change: t('Create makes a Projects topic and files them under it.') };
+  if (c.type === 'aside') return { why: t('These chats are tiny, or copies of another chat.'), change: t('Set aside hides them from the night filing. Nothing is deleted.') };
+  if (c.type === 'area') return { why: t('These chats are closest to topics in one area.'), change: t('File puts them under {area}.', { area: c.area ? c.area.title : '' }) };
+  if (c.type === 'batch') return { why: t('These chats all match one topic closely.'), change: t('File puts them under {hub}.', { hub: c.hub ? c.hub.title : '' }) };
+  return { why: t('These chats share a theme that has no topic yet.'), change: t('Approve creates the topic and files them under it.') };
+};
 export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   const n = chats(c.n);
   const [picks, setPicks] = useState<Record<string, string>>({});
@@ -188,13 +213,14 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   const say = (kind: 'keep' | 'dismiss', body: object, said: string) => (el: HTMLElement | null) => act(cx, el, kind, '/api/review/chats', { pid: c.pid, ...body }, said);
   const skip = `chats:${c.pid}`;
   const id = skip;
-  const no: Act = { text: t('Not now'), aria: t('Not now: {text}', { text: n }), key: 'n', run: say('dismiss', { answer: 'no' }, t('Left as they are. Keepfold will not suggest these again.')) };
+  const no: Act = { text: t('Dismiss'), aria: t('Dismiss: {text}', { text: n }), key: 'n', run: say('dismiss', { answer: 'no' }, t('Left as they are. Keepfold will not suggest these again.')) };
   if (c.type === 'choose') {
     const title = chatTitle(c);
     return (
       <ReviewCard
         c={{
           id, skip, title, sub: n,
+          why: t('These chats could go under more than one topic.'), change: t('Save files each chat under the topic you picked. A chat left on None stays as it is.'),
           body: (
             <div className="rc-picks">
               {c.rows.map((r: X, i: number) => (
@@ -218,7 +244,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
     );
   }
   const title = chatTitle(c);
-  const label = ({ projects: t('Create'), aside: t('Set aside'), area: t('File all'), batch: t('File all'), new_topic: t('Approve') } as Record<string, string>)[c.type];
+  const label = ({ projects: t('Create'), aside: t('Set aside'), area: t('File'), batch: t('File'), new_topic: t('Approve') } as Record<string, string>)[c.type];
   const yes: Act = {
     text: label, aria: t('{label}: {title}', { label, title }), key: 'y', variant: 'primary',
     run: say(c.type === 'aside' ? 'dismiss' : 'keep', { answer: 'yes' }, c.type === 'aside' ? t('Set aside. Nothing was deleted.') : c.type === 'projects' || c.type === 'new_topic' ? MADE : t('Filed.')),
@@ -227,7 +253,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   return (
     <ReviewCard
       c={{
-        id, skip, title, sub: n,
+        id, skip, title, sub: n, ...CHAT_WHY(c),
         body: (
           <>
             {rename && naming && (

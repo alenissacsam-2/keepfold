@@ -104,6 +104,24 @@ def pages(vault, e: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def _chat_title(vault, p: dict) -> str | None:
+    """The title of a chat an import saved, as plain text; None for a private page (counted,
+    never named) or one without a title."""
+    from keepfold import topics
+    from keepfold.vault import is_private
+
+    pid = next((x for x in p.get("pages") or () if isinstance(x, str)), None)
+    title = p.get("title")
+    if not pid or not isinstance(title, str) or not title.strip() or p.get("category"):
+        return None
+    try:
+        if is_private(vault.read(topics.page_kind(vault, pid), pid)):
+            return None
+    except VaultError, ValueError:
+        return None
+    return plain(title, 80)
+
+
 def _what(parts: dict) -> str:
     """ "2 lines to your profile", "1 page", "3 records", joined."""
 
@@ -126,10 +144,60 @@ def _what(parts: dict) -> str:
     return " and ".join(out) if len(out) < 3 else ", ".join(out[:-1]) + " and " + out[-1]
 
 
+def _groups(mine: list[dict], apps: dict) -> list[dict]:
+    """The write events in time order as receipts: one client's writes within WINDOW of the
+    receipt's first, each {at, client, evs}."""
+    groups: list[dict] = []
+    open_: dict[str, dict] = {}  # client -> its receipt still taking writes
+    for e in sorted(mine, key=lambda x: (x["ts"], x["id"])):
+        who, at = client(e, apps), parse_ts(e["ts"])
+        g = open_.get(who)
+        if g is None or at - g["at"] >= WINDOW:
+            g = open_[who] = {"at": at, "client": who, "evs": []}
+            groups.append(g)
+        g["evs"].append(e)
+    return groups
+
+
+def _tally(vault, evs: list[dict], shown_with: tuple) -> tuple[dict, list[str]]:
+    """(counts, shown lines) of one receipt's events; `shown_with` is `tonight._shown`'s
+    (hidden subjects, private me pages, claim lines)."""
+    from keepfold import tonight
+
+    hide, me_private, lines = shown_with
+    parts = {"lines": 0, "where": [], "chats": 0, "pages": 0, "records": 0}
+    shown: list[str] = []
+    for e in evs:
+        p, c = _payload(e), undo._change(e)
+        if undo._claimed(e) or undo._retire(e):
+            parts["lines"] += len(undo._claims(c))
+            if c.get("id") not in parts["where"]:
+                parts["where"].append(c.get("id"))
+        elif p.get("kind") == "chat_saved":
+            parts["chats"] += 1
+            if title := _chat_title(vault, p):
+                shown.append(title)
+        elif undo._added(e):
+            parts["pages"] += 1
+        elif not c:
+            parts["records"] += 1
+        s = (
+            tonight._shown(vault, c, hide, me_private, lines)
+            if c and c.get("tool") != "propose"
+            else None
+        )
+        if s is not None:
+            text = s[0] + (" (ask)" if undo._guess(e) and not s[0].endswith("(ask)") else "")
+            if c.get("op") == "retire":
+                text = "Retired: " + text
+            shown.append(text)
+    return parts, shown
+
+
 def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[dict]:
     """The receipts of the writes at or after `since`, newest first: {id (its first event's),
-    client, time (HH:MM), ts, day, night, toast, text, lines, events, pages, undone}. Shown
-    text only; ids of events and vault-relative paths."""
+    client, time (HH:MM), ts, day, night, imported, toast, text, parts, lines, events, pages,
+    undone}. Shown text only; ids of events and vault-relative paths."""
     from keepfold import claims, planner, tonight
     from keepfold.catalog import Catalog
     from keepfold.review import _private
@@ -147,45 +215,18 @@ def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[
     hide = planner.hidden(vault, Catalog.load(vault))
     me_private = _private(vault)
     lines = {(r["page"], r["id"]): r["text"] for r in claims.rows(vault)}
-    groups: list[dict] = []
-    open_: dict[str, dict] = {}  # client -> its receipt still taking writes
-    for e in sorted(mine, key=lambda x: (x["ts"], x["id"])):
-        who, at = client(e, apps), parse_ts(e["ts"])
-        g = open_.get(who)
-        if g is None or at - g["at"] >= WINDOW:
-            g = open_[who] = {"at": at, "client": who, "evs": []}
-            groups.append(g)
-        g["evs"].append(e)
     out = []
-    for g in reversed(groups):
+    for g in reversed(_groups(mine, apps)):
         evs = g["evs"]
-        parts = {"lines": 0, "where": [], "chats": 0, "pages": 0, "records": 0}
-        shown: list[str] = []
-        for e in evs:
-            p, c = _payload(e), undo._change(e)
-            if undo._claimed(e) or undo._retire(e):
-                parts["lines"] += len(undo._claims(c))
-                if c.get("id") not in parts["where"]:
-                    parts["where"].append(c.get("id"))
-            elif p.get("kind") == "chat_saved":
-                parts["chats"] += 1
-            elif undo._added(e):
-                parts["pages"] += 1
-            elif not c:
-                parts["records"] += 1
-            s = (
-                tonight._shown(vault, c, hide, me_private, lines)
-                if c and c.get("tool") != "propose"
-                else None
-            )
-            if s is not None:
-                text = s[0] + (" (ask)" if undo._guess(e) and not s[0].endswith("(ask)") else "")
-                if c.get("op") == "retire":
-                    text = "Retired: " + text
-                shown.append(text)
+        parts, shown = _tally(vault, evs, (hide, me_private, lines))
         if not any(v for k, v in parts.items() if k != "where"):
             parts["records"] = len(evs)  # edits of existing pages, say: one record each
         night = g["client"] == tonight.NIGHT
+        # the app's own imports (a chat import, the safety net): the app words these as imported
+        imported = not night and all(
+            e.get("session") == "import" or e.get("source") in ("imported", "safety_net")
+            for e in evs
+        )
         out.append(
             {
                 "id": evs[0]["id"],
@@ -194,8 +235,10 @@ def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[
                 "time": g["at"].astimezone(tz).strftime("%H:%M"),
                 "day": local_day(g["at"], tz),
                 "night": night,
+                "imported": imported,
                 "toast": not night and any(e.get("kind") == "change" for e in evs),
                 "text": f"{g['client']} saved {_what(parts)}.",
+                "parts": parts,  # the app words the line itself, in the learner's language
                 "lines": list(dict.fromkeys(shown))[:LINES_MAX],
                 "events": [e["id"] for e in evs],
                 "pages": list(dict.fromkeys(x for e in evs for x in pages(vault, e))),

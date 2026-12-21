@@ -329,3 +329,50 @@ def test_a_rename_needs_a_letter(app, vault):
         )[0]
         == 400
     )
+
+
+# ---- "File all suggested" ------------------------------------------------------------------
+
+
+def test_file_all_files_the_topic_cards_like_single_clicks_and_one_undo_takes_them_back(app, vault):
+    files = snap(vault)
+    _, js, _, _ = call(app, "GET", "/api/review")
+    assert {c["group"] for c in js["chats"]} == {
+        "tidy"
+    }  # the filing suggestions are the tidy group
+    assert js["groups"]["tidy"] == len(js["chats"]) and js["groups"]["about_you"] == js[
+        "more"
+    ] - len(js["chats"])
+    status, js, _, _ = call(app, "POST", "/api/review/chats/file-all", {})
+    assert status == 200, js
+    # area and batch (a topic that exists) are filed; the cards that need a name, a choice or a
+    # set-aside stay for their own click
+    assert hubs(vault, "area-1") == hubs(vault, "area-2") == ["area-a"]
+    assert all(hubs(vault, p) == ["a-x-1"] for p in BATCHES)
+    assert all(hubs(vault, p) == [] for p in (*KAFKAS, "choose-1", "tiny-1", "code-1"))
+    assert {c["type"] for c in js["chats"]} == {"projects", "aside", "new_topic", "choose"}
+    e = [x for x in events(vault) if (x.get("payload") or {}).get("kind") == "filed"]
+    assert {it["how"] for x in e for it in x["payload"]["items"]} == {"proposal"}  # as a single Yes
+    assert all(undo._approved(x) for x in e)
+    assert review.ledger(events(vault))[cards.PRODUCER]["accept"] == 1  # one click, one verdict
+    assert call(app, "POST", "/api/review/chats/file-all", {})[0] == 404  # nothing left to batch
+    # one Undo (the toast's, the Saves list's) takes the whole batch back, cards included
+    d = app.receipts()
+    (r,) = [x for x in d["receipts"] if x["toast"]]
+    assert call(app, "POST", "/api/receipts/undo", {"events": r["events"]})[0] == 200
+    assert snap(vault) == files
+    assert {("area", "area-a"), ("batch", "a-x-1")} <= set(waiting(vault))
+
+
+def test_file_all_files_nothing_while_the_producer_is_paused(app, vault, monkeypatch):
+    real = review.ledger
+
+    def paused(*a, **k):
+        out = real(*a, **k)
+        out[cards.PRODUCER] = {**out[cards.PRODUCER], "paused": True}
+        return out
+
+    monkeypatch.setattr(review, "ledger", paused)
+    files = snap(vault)
+    assert call(app, "POST", "/api/review/chats/file-all", {})[0] == 404
+    assert snap(vault) == files

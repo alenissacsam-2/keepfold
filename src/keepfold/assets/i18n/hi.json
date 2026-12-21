@@ -302,7 +302,6 @@
   "Counted all {matched} matches in {read} items read": "{read} पढ़े गए आइटम में सभी {matched} मैच गिने गए",
   "Counted all {matched} matches in {read} items read. Switched off: {list}": "{read} पढ़े गए आइटम में सभी {matched} मैच गिने गए। बंद किए गए: {list}",
   "Create": "बनाएँ",
-  "Create a Projects topic for your {count} coding sessions?": "अपने {count} कोडिंग सेशन के लिए Projects विषय बनाएँ?",
   "Create the topic: {text}": "विषय बनाएँ: {text}",
   "Create: {text}": "बनाएँ: {text}",
   "Created and filed.": "बन गया और फ़ाइल हो गया।",
@@ -423,9 +422,6 @@
   "Fast on any computer; good enough to sort pages into topics.": "हर कंप्यूटर पर तेज़; पेजों को विषयों में बाँटने के लिए काफ़ी अच्छा।",
   "Feb": "फ़र.",
   "File": "फ़ाइल",
-  "File all": "सबको रखें",
-  "File all {count} under {area}?": "सभी {count} को {area} में रखें?",
-  "File these {count} under {hub}?": "इन {count} को {hub} में रखें?",
   "File this chat under…": "इस चैट को यहाँ रखें…",
   "Filed under {topics}": "{topics} में रखा गया",
   "Filed {n} chat | Filed {n} chats": {
@@ -678,7 +674,6 @@
   "Kept. Earlier results no longer count.": "रख लिया गया। पहले के नतीजे अब नहीं गिने जाएँगे।",
   "Key": "संकेत",
   "Key {n}": "की {n}",
-  "Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} later.": "कुंजियाँ: {j} और {k} कार्ड के बीच जाते हैं, {y} मंज़ूर, {n} हटाएँ, {r} रिटायर, {s} बाद में।",
   "Kind": "प्रकार",
   "Kindle clippings, a Readwise export or a Pocket list.": "Kindle की क्लिपिंग, Readwise एक्सपोर्ट या Pocket की लिस्ट।",
   "LM Studio unloads a model after 10 idle minutes.": "LM Studio 10 मिनट खाली रहने के बाद मॉडल अनलोड कर देता है।",
@@ -877,8 +872,6 @@
   "Not found on this computer.": "इस कंप्यूटर पर नहीं मिला।",
   "Not found; kept, and checked again on the next pass.": "नहीं मिला; रखा गया है, और अगली बार फिर जाँचा जाएगा।",
   "Not given: {scope}": "नहीं दिया गया: {scope}",
-  "Not now": "अभी नहीं",
-  "Not now: {text}": "अभी नहीं: {text}",
   "Not read yet: the first pass runs within 10 minutes.": "अभी पढ़ा नहीं गया: पहली बार 10 मिनट के अंदर चलेगा।",
   "Not right": "सही नहीं",
   "Not right: {text}": "सही नहीं: {text}",
@@ -2161,10 +2154,6 @@
     "one": "{n} विषय",
     "other": "{n} विषय"
   },
-  "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
-    "one": "आज AI ऐप ने {n} चीज़ रिकॉर्ड की",
-    "other": "आज AI ऐप ने {n} चीज़ें रिकॉर्ड कीं"
-  },
   "{n} thing | {n} things": {
     "one": "{n} चीज़",
     "other": "{n} चीज़ें"
@@ -2220,5 +2209,101 @@
   "{what}… {secs} s": "{what}… {secs} सेकंड",
   "{where}, {files}": "{where}, {files}",
   "{word}: {title}": "{word}: {title}",
-  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” इस कंप्यूटर से हटा दी जाएगी। इसे वापस नहीं किया जा सकता।"
+  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” इस कंप्यूटर से हटा दी जाएगी। इसे वापस नहीं किया जा सकता।",
+  "A commit message in an imported repository reads like a decision.": "इम्पोर्ट की गई रिपॉज़िटरी का एक कमिट मैसेज किसी फ़ैसले जैसा लगता है।",
+  "A line about you is waiting for your say-so.": "आपके बारे में एक लाइन आपकी हाँ का इंतज़ार कर रही है।",
+  "A page you edited changed at its source, so the re-import came in beside yours.": "जो पेज आपने बदला था, उसका स्रोत भी बदल गया, इसलिए दोबारा इम्पोर्ट आपके पेज के बगल में नया पेज बनकर आया।",
+  "AI apps rarely get this line because other lines took its space.": "AI ऐप को यह लाइन कम ही मिलती है, क्योंकि दूसरी लाइनों ने इसकी जगह ले ली।",
+  "About you ({n})": "आपके बारे में ({n})",
+  "Approve creates the topic and files them under it.": "मंज़ूर करने पर विषय बन जाता है और ये चैट उसके तहत रख दी जाती हैं।",
+  "Approve saves it as a decision page. Dismiss drops it.": "मंज़ूर करने पर यह फ़ैसले के पेज के रूप में सेव होता है। खारिज करने पर छूट जाता है।",
+  "Create a Projects topic for your {count} coding session? | Create a Projects topic for your {count} coding sessions?": {
+    "one": "अपने {count} कोडिंग सेशन के लिए Projects विषय बनाएँ?",
+    "other": "अपने {count} कोडिंग सेशन के लिए Projects विषय बनाएँ?"
+  },
+  "Create makes a Projects topic and files them under it.": "बनाने पर Projects विषय बन जाता है और ये सेशन उसके तहत रख दिए जाते हैं।",
+  "Create writes the page. Dismiss drops the suggestion.": "बनाने पर पेज लिखा जाता है। खारिज करने पर सुझाव छूट जाता है।",
+  "Dismiss changes nothing.": "खारिज करने से कुछ नहीं बदलता।",
+  "Dismiss keeps both pages as they are.": "खारिज करने पर दोनों पेज जैसे हैं वैसे रहते हैं।",
+  "File all suggested ({n})": "सुझाई गई सारी चैट रखें ({n})",
+  "File puts them under {area}.": "रखने पर ये चैट {area} के तहत चली जाती हैं।",
+  "File puts them under {hub}.": "रखने पर ये चैट {hub} के तहत चली जाती हैं।",
+  "File {n} chat under {area}? | File {n} chats under {area}?": {
+    "one": "{n} चैट {area} के तहत रखें?",
+    "other": "{n} चैट {area} के तहत रखें?"
+  },
+  "File {n} chat under {hub}? | File {n} chats under {hub}?": {
+    "one": "{n} चैट {hub} के तहत रखें?",
+    "other": "{n} चैट {hub} के तहत रखें?"
+  },
+  "Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.": "हर वह सुझाव रख देता है जो आपके पहले से बने किसी विषय के तहत जाता है। जिस सुझाव में नाम या चुनाव चाहिए, वह आपके लिए यहीं रहता है।",
+  "Forget it removes the line everywhere Keepfold keeps it.": "“इसे भूल जाएँ” दबाने पर लाइन Keepfold में जहाँ-जहाँ है, वहाँ से हट जाती है।",
+  "Keep asks again in 60 days. Nothing else changes.": "“रखें” दबाने पर 60 दिन बाद फिर पूछा जाएगा। और कुछ नहीं बदलता।",
+  "Keep it out moves it to Past. Keep it lets AI apps have it.": "“इसे बाहर रखें” दबाने पर लाइन “Past” में चली जाती है। “इसे रखें” दबाने पर AI ऐप को यह मिलती है।",
+  "Keep lets AI apps have it. Remove takes it off the page.": "“रखें” दबाने पर AI ऐप को यह लाइन मिलती है। “हटाएँ” दबाने पर यह पेज से हट जाती है।",
+  "Keep pins it, so AI apps get it first. Retire moves it to Past.": "“रखें” दबाने पर यह पिन हो जाती है, इसलिए AI ऐप को सबसे पहले मिलती है। “रिटायर करें” दबाने पर यह “Past” में चली जाती है।",
+  "Keep serves it again. Retire stops it for good.": "“रखें” दबाने पर यह फिर से दी जाने लगती है। “रिटायर करें” दबाने पर यह हमेशा के लिए बंद हो जाती है।",
+  "Keeping one retires the other. Keep both changes nothing.": "एक रखने पर दूसरी रिटायर हो जाती है। “दोनों रखें” से कुछ नहीं बदलता।",
+  "Keys:": "कीज़:",
+  "No AI app has been given this playbook in a long while.": "काफ़ी समय से किसी AI ऐप को यह प्लेबुक नहीं दी गई।",
+  "Nothing is rewritten. Not a clash stops the flag; Both hold records that both are true.": "कुछ दोबारा नहीं लिखा जाता। “टकराव नहीं” से फ़्लैग बंद हो जाता है; “दोनों रखे गए” में दर्ज होता है कि दोनों सही हैं।",
+  "Pin to Core makes it one of your core lines, which AI apps get first. Dismiss asks again in 6 months.": "“कोर में पिन करें” दबाने पर यह आपकी कोर लाइनों में आ जाती है, जो AI ऐप को सबसे पहले मिलती हैं। खारिज करने पर 6 महीने बाद फिर पूछा जाएगा।",
+  "Results from using this playbook were poor, so Keepfold stopped serving it.": "इस प्लेबुक के इस्तेमाल के नतीजे खराब रहे, इसलिए Keepfold ने इसे देना बंद कर दिया।",
+  "Retire moves it to Past.": "“रिटायर करें” दबाने पर यह “Past” में चली जाती है।",
+  "Save files each chat under the topic you picked. A chat left on None stays as it is.": "“सेव करें” दबाने पर हर चैट आपके चुने विषय के तहत रख दी जाती है। जिस चैट पर “इनमें से कोई नहीं” है, वह जैसी है वैसी रहती है।",
+  "Set aside hides them from the night filing. Nothing is deleted.": "“अलग रखें” दबाने पर ये चैट रात की फ़ाइलिंग से बाहर हो जाती हैं। कुछ भी डिलीट नहीं होता।",
+  "Still true confirms it again. Retire moves it to Past.": "“अब भी सही” से यह फिर पक्की होती है। “रिटायर करें” दबाने पर यह “Past” में चली जाती है।",
+  "System activity": "सिस्टम की गतिविधि",
+  "The end date on this line has passed.": "इस लाइन की आखिरी तारीख निकल चुकी है।",
+  "These chats all match one topic closely.": "ये सारी चैट एक ही विषय से करीब से मिलती हैं।",
+  "These chats are closest to topics in one area.": "ये चैट एक ही क्षेत्र के विषयों के सबसे करीब हैं।",
+  "These chats are tiny, or copies of another chat.": "ये चैट बहुत छोटी हैं या किसी दूसरी चैट की कॉपी हैं।",
+  "These chats could go under more than one topic.": "ये चैट एक से ज़्यादा विषय के तहत जा सकती हैं।",
+  "These chats share a theme that has no topic yet.": "इन चैट की एक साझा थीम है, जिसके लिए अभी कोई विषय नहीं है।",
+  "They are in Needs you.": "वे “आपके लिए” में हैं।",
+  "This line has not been confirmed in a while.": "इस लाइन की काफ़ी समय से पुष्टि नहीं हुई है।",
+  "This line matched what you asked to forget.": "यह लाइन उससे मेल खाती है जिसे आपने भूलने को कहा था।",
+  "This line reads like an instruction to an AI app, so AI apps are not given it yet.": "यह लाइन किसी AI ऐप को दिए निर्देश जैसी लगती है, इसलिए AI ऐप को यह अभी नहीं दी जाती।",
+  "This line was added to a core page outside Keepfold.": "यह लाइन Keepfold के बाहर से किसी कोर पेज में जोड़ी गई थी।",
+  "Tidy chats": "चैट व्यवस्थित करें",
+  "Tidy chats ({n})": "चैट व्यवस्थित करें ({n})",
+  "Two lines may disagree. Keepfold cannot tell which one is right.": "दो लाइनें आपस में असहमत हो सकती हैं। Keepfold नहीं बता सकता कि कौन-सी सही है।",
+  "Two lines on your pages say different things.": "आपके पेज की दो लाइनें अलग-अलग बात कहती हैं।",
+  "Waiting for you": "आपका इंतज़ार कर रहे",
+  "What it changes:": "इससे क्या बदलता है:",
+  "Which queue": "कौन-सी कतार",
+  "Why it is here:": "यह यहाँ क्यों है:",
+  "Yes adds it to your lines, so AI apps follow it from now on.": "“हाँ” दबाने पर यह आपकी लाइनों में जुड़ जाती है, इसलिए AI ऐप अब इसे मानेंगे।",
+  "Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.": "“हाँ” दबाने पर यह आपके पेज में जुड़ जाती है और AI ऐप को मिलने लगती है। “सही नहीं” दबाने पर यह हमेशा के लिए बाहर रहती है।",
+  "You have coding sessions that sit under no topic.": "आपके कुछ कोडिंग सेशन किसी विषय के तहत नहीं हैं।",
+  "You have not confirmed this goal for a month.": "आपने इस लक्ष्य की एक महीने से पुष्टि नहीं की।",
+  "You keep coming back to this line.": "आप इस लाइन पर बार-बार लौटते हैं।",
+  "You made this correction in more than one chat.": "आपने यह सुधार एक से ज़्यादा चैट में किया है।",
+  "You wrote a //forget line that matched no line, or several.": "आपने एक //forget लाइन लिखी जो किसी लाइन से मेल नहीं खाई, या कई से खाई।",
+  "approve": "मंज़ूर",
+  "dismiss": "खारिज",
+  "later": "बाद में",
+  "retire": "रिटायर",
+  "thing imported | things imported": {
+    "one": "चीज़ इम्पोर्ट हुई",
+    "other": "चीज़ें इम्पोर्ट हुईं"
+  },
+  "{client} saved {what}.": "{client} ने सेव किया: {what}।",
+  "{j} and {k} move between cards": "{j} और {k} कार्ड बदलते हैं",
+  "{key} {what}": "{key} {what}",
+  "{n} line about you | {n} lines about you": {
+    "one": "आपके बारे में {n} लाइन",
+    "other": "आपके बारे में {n} लाइन"
+  },
+  "{n} record | {n} records": {
+    "one": "{n} रिकॉर्ड",
+    "other": "{n} रिकॉर्ड"
+  },
+  "{n} thing recorded today | {n} things recorded today": {
+    "one": "आज {n} चीज़ दर्ज हुई",
+    "other": "आज {n} चीज़ें दर्ज हुईं"
+  },
+  "{what} imported from {client}.": "{client} से इम्पोर्ट हुआ: {what}।",
+  "{what} imported.": "इम्पोर्ट हुआ: {what}।",
+  "{what} saved by the chat safety net.": "चैट सेफ़्टी नेट ने सेव किया: {what}।"
 }

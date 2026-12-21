@@ -1,8 +1,9 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { Btn, Tile } from '../kit';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { Btn, Seg, Tile } from '../kit';
 import Mascot from '../Mascot';
-import { setReview } from '../actions';
-import { act, type CardSpec } from '../cards';
+import { post, receiptsTick, setReview } from '../actions';
+import { act, rs, type CardSpec } from '../cards';
 import { putSection } from '../lifecycle';
 import { ChatCard, chatTitle, makers, todayCards } from '../makers';
 import { t, tn, tr } from '../i18n';
@@ -39,6 +40,32 @@ export const Clear = () => (
     </div>
   </Tile>
 );
+
+/** The chat cards "File all suggested" answers: the server's night.cards.BATCH (a topic that already exists). */
+const BATCHED = ['area', 'batch'];
+
+/** The Tidy chats header: what the batch does and its button (one session on the server, so one Undo takes it all back). */
+function FileAll({ n, cx }: { n: number; cx: { commit: (v: unknown) => void } }) {
+  const run = async () => {
+    if (rs.busy) return;
+    rs.busy = true;
+    try {
+      const r = await post('/api/review/chats/file-all', {}); // the same answer as one card's yes, for each card, in one session
+      if (!r) return;
+      rs.focus = true;
+      flushSync(() => cx.commit(r));
+      void receiptsTick(); // the receipt's toast carries Undo
+    } finally {
+      rs.busy = false;
+    }
+  };
+  return (
+    <div className="rq-batch">
+      <p className="t-raw">{t('Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.')}</p>
+      <Btn variant="primary" sm data-sound="keep" onClick={() => void run()}>{t('File all suggested ({n})', { n })}</Btn>
+    </div>
+  );
+}
 
 /* Needs you: the whole line of questions, Today's 5 first, then every other board in its old order. One card at a time, the rest in a list
    beside it. The server's view is the one source: a POST answers with the new view, which replaces the cached answer. */
@@ -78,8 +105,13 @@ function Needs({ d }: { d: any }) {
     ...rest('unsafe', d.unsafe).map((x) => m.unsafe(x)),
     ...rest('outside', d.outside).map((x) => m.outside(x)),
   ];
-  const chats: QItem[] = (d.chats || []).map((c: any) => ({ id: `chats:${c.pid}`, kind: t('Unsorted chats'), title: chatTitle(c), later: `chats:${c.pid}`, node: <ChatCard c={c} cx={cx} /> }));
-  const items = [...specs.map(item), ...chats, ...later.map(item)];
+  // two queues over one API: what is about you (the badge and the box count these), and the chat-filing suggestions
+  const chats: QItem[] = (d.chats || []).map((c: any) => ({ id: `chats:${c.pid}`, kind: t('Unsorted chats'), title: chatTitle(c), later: `chats:${c.pid}`, keys: c.type === 'choose' ? ['y'] : ['y', 'n'], node: <ChatCard c={c} cx={cx} /> }));
+  const about = [...specs.map(item), ...later.map(item)];
+  const batch = (d.chats || []).filter((c: any) => BATCHED.includes(c.type)).reduce((k: number, c: any) => k + c.n, 0);
+  const [pick, setPick] = useState<'about' | 'tidy'>('about');
+  const tab = !chats.length ? 'about' : !about.length ? 'tidy' : pick;
+  const items = tab === 'tidy' ? chats : about;
   const lines: string[] = d.receipt_lines || [];
   const chips = [...specs, ...later].some((c) => vocabOf(c));
   return (
@@ -91,8 +123,15 @@ function Needs({ d }: { d: any }) {
           <Receipt lines={lines} />
         </Tile>
       )}
-      <QueueView items={items} heading={t('Needs you')} empty={<Clear />} />
-      {chips && items.length > 0 && <VocabLegend />}
+      {chats.length > 0 && (
+        <div className="rq-tabs">
+          <Seg label={t('Which queue')} value={tab} onChange={(v) => setPick(v as 'about' | 'tidy')}
+            items={[{ id: 'about', label: t('About you ({n})', { n: about.length }) }, { id: 'tidy', label: t('Tidy chats ({n})', { n: chats.length }) }]} />
+        </div>
+      )}
+      {tab === 'tidy' && batch > 0 && <FileAll n={batch} cx={cx} />}
+      <QueueView key={tab} items={items} heading={tab === 'tidy' ? t('Tidy chats') : t('Needs you')} empty={<Clear />} />
+      {chips && tab === 'about' && items.length > 0 && <VocabLegend />}
     </div>
   );
 }

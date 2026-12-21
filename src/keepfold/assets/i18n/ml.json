@@ -301,7 +301,6 @@
   "Counted all {matched} matches in {read} items read": "വായിച്ച {read} ഇനങ്ങളിലെ {matched} പൊരുത്തങ്ങളും എണ്ണി",
   "Counted all {matched} matches in {read} items read. Switched off: {list}": "വായിച്ച {read} ഇനങ്ങളിലെ {matched} പൊരുത്തങ്ങളും എണ്ണി. ഓഫ് ചെയ്തത്: {list}",
   "Create": "സൃഷ്ടിക്കുക",
-  "Create a Projects topic for your {count} coding sessions?": "നിങ്ങളുടെ {count} കോഡിങ് സെഷനുകൾക്കായി “പ്രോജക്ടുകൾ” എന്ന വിഷയം സൃഷ്ടിക്കട്ടേ?",
   "Create the topic: {text}": "വിഷയം സൃഷ്ടിക്കുക: {text}",
   "Create: {text}": "സൃഷ്ടിക്കുക: {text}",
   "Created and filed.": "സൃഷ്ടിച്ച് ഫയൽ ചെയ്തു.",
@@ -422,9 +421,6 @@
   "Fast on any computer; good enough to sort pages into topics.": "ഏത് കമ്പ്യൂട്ടറിലും വേഗത്തിൽ; പേജുകളെ വിഷയങ്ങളായി തിരിക്കാൻ മതിയായത്.",
   "Feb": "ഫെബ്രു",
   "File": "ഫയൽ",
-  "File all": "എല്ലാം ഫയൽ ചെയ്യുക",
-  "File all {count} under {area}?": "{count} എണ്ണവും {area}-ൽ ഫയൽ ചെയ്യട്ടേ?",
-  "File these {count} under {hub}?": "ഈ {count} എണ്ണം {hub}-ൽ ഫയൽ ചെയ്യട്ടേ?",
   "File this chat under…": "ഈ ചാറ്റ് ഫയൽ ചെയ്യുക…",
   "Filed under {topics}": "{topics}-ൽ ഫയൽ ചെയ്തു",
   "Filed {n} chat | Filed {n} chats": {
@@ -677,7 +673,6 @@
   "Kept. Earlier results no longer count.": "സൂക്ഷിച്ചു. മുൻപത്തെ ഫലങ്ങൾ ഇനി കണക്കാക്കില്ല.",
   "Key": "കീ",
   "Key {n}": "കീ {n}",
-  "Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} later.": "കീകൾ: {j}, {k} കാർഡുകൾക്കിടയിൽ നീങ്ങും, {y} അംഗീകരിക്കും, {n} തള്ളും, {r} അവസാനിപ്പിക്കും, {s} പിന്നീട്.",
   "Kind": "തരം",
   "Kindle clippings, a Readwise export or a Pocket list.": "Kindle ക്ലിപ്പിങ്ങുകൾ, Readwise എക്സ്പോർട്ട് അല്ലെങ്കിൽ Pocket ലിസ്റ്റ്.",
   "LM Studio unloads a model after 10 idle minutes.": "10 മിനിറ്റ് ഉപയോഗിക്കാതിരുന്നാൽ LM Studio മോഡൽ അൺലോഡ് ചെയ്യും.",
@@ -876,8 +871,6 @@
   "Not found on this computer.": "ഈ കമ്പ്യൂട്ടറിൽ കണ്ടെത്തിയില്ല.",
   "Not found; kept, and checked again on the next pass.": "കണ്ടെത്തിയില്ല; സൂക്ഷിച്ചു, അടുത്ത റൗണ്ടിൽ വീണ്ടും പരിശോധിക്കും.",
   "Not given: {scope}": "നൽകിയില്ല: {scope}",
-  "Not now": "ഇപ്പോൾ വേണ്ട",
-  "Not now: {text}": "ഇപ്പോൾ വേണ്ട: {text}",
   "Not read yet: the first pass runs within 10 minutes.": "ഇതുവരെ വായിച്ചിട്ടില്ല: ആദ്യ റൗണ്ട് 10 മിനിറ്റിനുള്ളിൽ നടക്കും.",
   "Not right": "ശരിയല്ല",
   "Not right: {text}": "ശരിയല്ല: {text}",
@@ -2160,10 +2153,6 @@
     "one": "{n} വിഷയം",
     "other": "{n} വിഷയങ്ങൾ"
   },
-  "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
-    "one": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യം",
-    "other": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യങ്ങൾ"
-  },
   "{n} thing | {n} things": {
     "one": "{n} കാര്യം",
     "other": "{n} കാര്യങ്ങൾ"
@@ -2219,5 +2208,101 @@
   "{what}… {secs} s": "{what}… {secs} സെ.",
   "{where}, {files}": "{where}, {files}",
   "{word}: {title}": "{word}: {title}",
-  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” ഈ കമ്പ്യൂട്ടറിൽ നിന്ന് ഡിലീറ്റ് ചെയ്യും. ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല."
+  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” ഈ കമ്പ്യൂട്ടറിൽ നിന്ന് ഡിലീറ്റ് ചെയ്യും. ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല.",
+  "A commit message in an imported repository reads like a decision.": "ഇംപോർട്ട് ചെയ്ത റിപ്പോസിറ്ററിയിലെ ഒരു കമ്മിറ്റ് സന്ദേശം ഒരു തീരുമാനം പോലെ തോന്നുന്നു.",
+  "A line about you is waiting for your say-so.": "നിങ്ങളെക്കുറിച്ചുള്ള ഒരു വരി നിങ്ങളുടെ സമ്മതത്തിനായി കാത്തിരിക്കുന്നു.",
+  "A page you edited changed at its source, so the re-import came in beside yours.": "നിങ്ങൾ തിരുത്തിയ പേജിന്റെ ഉറവിടവും മാറി, അതുകൊണ്ട് വീണ്ടും ഇംപോർട്ട് ചെയ്തത് നിങ്ങളുടെ പേജിന്റെ അടുത്ത് പുതിയ പേജായി വന്നു.",
+  "AI apps rarely get this line because other lines took its space.": "മറ്റ് വരികൾ സ്ഥലം എടുത്തതിനാൽ AI ആപ്പുകൾക്ക് ഈ വരി അപൂർവമായേ കിട്ടാറുള്ളൂ.",
+  "About you ({n})": "നിങ്ങളെക്കുറിച്ച് ({n})",
+  "Approve creates the topic and files them under it.": "അംഗീകരിച്ചാൽ വിഷയം ഉണ്ടാകും, ഈ ചാറ്റുകൾ അതിന് കീഴിൽ വയ്ക്കും.",
+  "Approve saves it as a decision page. Dismiss drops it.": "അംഗീകരിച്ചാൽ ഇത് തീരുമാനത്തിന്റെ പേജായി സേവ് ആകും. ഒഴിവാക്കിയാൽ ഇത് ഒഴിവാകും.",
+  "Create a Projects topic for your {count} coding session? | Create a Projects topic for your {count} coding sessions?": {
+    "one": "നിങ്ങളുടെ {count} കോഡിങ് സെഷനായി “പ്രോജക്ടുകൾ” എന്ന വിഷയം സൃഷ്ടിക്കട്ടേ?",
+    "other": "നിങ്ങളുടെ {count} കോഡിങ് സെഷനുകൾക്കായി “പ്രോജക്ടുകൾ” എന്ന വിഷയം സൃഷ്ടിക്കട്ടേ?"
+  },
+  "Create makes a Projects topic and files them under it.": "സൃഷ്ടിച്ചാൽ “പ്രോജക്ടുകൾ” വിഷയം ഉണ്ടാകും, ഈ സെഷനുകൾ അതിന് കീഴിൽ വയ്ക്കും.",
+  "Create writes the page. Dismiss drops the suggestion.": "സൃഷ്ടിച്ചാൽ പേജ് എഴുതും. ഒഴിവാക്കിയാൽ നിർദ്ദേശം ഒഴിവാകും.",
+  "Dismiss changes nothing.": "ഒഴിവാക്കിയാൽ ഒന്നും മാറില്ല.",
+  "Dismiss keeps both pages as they are.": "ഒഴിവാക്കിയാൽ രണ്ട് പേജും അതുപോലെ തന്നെ നിൽക്കും.",
+  "File all suggested ({n})": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n})",
+  "File puts them under {area}.": "ഫയൽ ചെയ്താൽ ഈ ചാറ്റുകൾ {area}-ന് കീഴിൽ പോകും.",
+  "File puts them under {hub}.": "ഫയൽ ചെയ്താൽ ഈ ചാറ്റുകൾ {hub}-ന് കീഴിൽ പോകും.",
+  "File {n} chat under {area}? | File {n} chats under {area}?": {
+    "one": "{n} ചാറ്റ് {area}-ന് കീഴിൽ ഫയൽ ചെയ്യട്ടേ?",
+    "other": "{n} ചാറ്റുകൾ {area}-ന് കീഴിൽ ഫയൽ ചെയ്യട്ടേ?"
+  },
+  "File {n} chat under {hub}? | File {n} chats under {hub}?": {
+    "one": "{n} ചാറ്റ് {hub}-ന് കീഴിൽ ഫയൽ ചെയ്യട്ടേ?",
+    "other": "{n} ചാറ്റുകൾ {hub}-ന് കീഴിൽ ഫയൽ ചെയ്യട്ടേ?"
+  },
+  "Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.": "നിങ്ങൾക്ക് ഇതിനകം ഉള്ള ഒരു വിഷയത്തിന് കീഴിൽ പോകുന്ന എല്ലാ നിർദ്ദേശങ്ങളും ഫയൽ ചെയ്യും. പേരോ തിരഞ്ഞെടുപ്പോ വേണ്ട നിർദ്ദേശം നിങ്ങൾക്കായി ഇവിടെ തന്നെ നിൽക്കും.",
+  "Forget it removes the line everywhere Keepfold keeps it.": "“മറക്കൂ” അമർത്തിയാൽ Keepfold ആ വരി സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും അത് നീക്കും.",
+  "Keep asks again in 60 days. Nothing else changes.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ 60 ദിവസം കഴിഞ്ഞ് വീണ്ടും ചോദിക്കും. മറ്റൊന്നും മാറില്ല.",
+  "Keep it out moves it to Past. Keep it lets AI apps have it.": "“പുറത്ത് നിർത്തൂ” അമർത്തിയാൽ വരി “Past”-ലേക്ക് പോകും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ AI ആപ്പുകൾക്ക് ഇത് കിട്ടും.",
+  "Keep lets AI apps have it. Remove takes it off the page.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ AI ആപ്പുകൾക്ക് ഈ വരി കിട്ടും. “നീക്കം ചെയ്യുക” അമർത്തിയാൽ ഇത് പേജിൽനിന്ന് പോകും.",
+  "Keep pins it, so AI apps get it first. Retire moves it to Past.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ ഇത് പിൻ ആകും, അതുകൊണ്ട് AI ആപ്പുകൾക്ക് ആദ്യം കിട്ടും. “അവസാനിപ്പിക്കുക” അമർത്തിയാൽ ഇത് “Past”-ലേക്ക് പോകും.",
+  "Keep serves it again. Retire stops it for good.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ ഇത് വീണ്ടും നൽകിത്തുടങ്ങും. “അവസാനിപ്പിക്കുക” അമർത്തിയാൽ ഇത് എന്നെന്നേക്കുമായി നിൽക്കും.",
+  "Keeping one retires the other. Keep both changes nothing.": "ഒന്ന് സൂക്ഷിച്ചാൽ മറ്റേത് അവസാനിക്കും. “രണ്ടും സൂക്ഷിക്കുക” ഒന്നും മാറ്റില്ല.",
+  "Keys:": "കീകൾ:",
+  "No AI app has been given this playbook in a long while.": "കുറേ നാളായി ഒരു AI ആപ്പിനും ഈ പ്ലേബുക്ക് നൽകിയിട്ടില്ല.",
+  "Nothing is rewritten. Not a clash stops the flag; Both hold records that both are true.": "ഒന്നും മാറ്റി എഴുതില്ല. “ഏറ്റുമുട്ടൽ അല്ല” ഫ്ലാഗ് നിർത്തും; “രണ്ടും ശരിയാണ്” രണ്ടും ശരിയാണെന്ന് രേഖപ്പെടുത്തും.",
+  "Pin to Core makes it one of your core lines, which AI apps get first. Dismiss asks again in 6 months.": "“കോറിൽ പിൻ ചെയ്യുക” അമർത്തിയാൽ ഇത് നിങ്ങളുടെ കോർ വരികളിൽ ഒന്നാകും, അവ AI ആപ്പുകൾക്ക് ആദ്യം കിട്ടും. ഒഴിവാക്കിയാൽ 6 മാസം കഴിഞ്ഞ് വീണ്ടും ചോദിക്കും.",
+  "Results from using this playbook were poor, so Keepfold stopped serving it.": "ഈ പ്ലേബുക്ക് ഉപയോഗിച്ചതിന്റെ ഫലങ്ങൾ മോശമായിരുന്നു, അതുകൊണ്ട് Keepfold ഇത് നൽകുന്നത് നിർത്തി.",
+  "Retire moves it to Past.": "“അവസാനിപ്പിക്കുക” അമർത്തിയാൽ ഇത് “Past”-ലേക്ക് പോകും.",
+  "Save files each chat under the topic you picked. A chat left on None stays as it is.": "“സേവ് ചെയ്യുക” അമർത്തിയാൽ ഓരോ ചാറ്റും നിങ്ങൾ തിരഞ്ഞെടുത്ത വിഷയത്തിന് കീഴിൽ പോകും. “ഇവയൊന്നുമല്ല” എന്നുള്ള ചാറ്റ് അതുപോലെ തന്നെ നിൽക്കും.",
+  "Set aside hides them from the night filing. Nothing is deleted.": "“മാറ്റിവയ്ക്കുക” അമർത്തിയാൽ ഈ ചാറ്റുകൾ രാത്രിയിലെ ഫയലിങ്ങിൽ നിന്ന് മാറും. ഒന്നും ഡിലീറ്റ് ആകില്ല.",
+  "Still true confirms it again. Retire moves it to Past.": "“ഇപ്പോഴും ശരി” ഇത് വീണ്ടും ഉറപ്പിക്കും. “അവസാനിപ്പിക്കുക” അമർത്തിയാൽ ഇത് “Past”-ലേക്ക് പോകും.",
+  "System activity": "സിസ്റ്റം പ്രവർത്തനം",
+  "The end date on this line has passed.": "ഈ വരിയുടെ അവസാന തീയതി കഴിഞ്ഞു.",
+  "These chats all match one topic closely.": "ഈ ചാറ്റുകളെല്ലാം ഒരു വിഷയവുമായി അടുത്ത് യോജിക്കുന്നു.",
+  "These chats are closest to topics in one area.": "ഈ ചാറ്റുകൾ ഒരേ മേഖലയിലെ വിഷയങ്ങളോട് ഏറ്റവും അടുത്താണ്.",
+  "These chats are tiny, or copies of another chat.": "ഈ ചാറ്റുകൾ വളരെ ചെറുതാണ്, അല്ലെങ്കിൽ മറ്റൊരു ചാറ്റിന്റെ പകർപ്പാണ്.",
+  "These chats could go under more than one topic.": "ഈ ചാറ്റുകൾ ഒന്നിലധികം വിഷയങ്ങൾക്ക് കീഴിൽ പോകാം.",
+  "These chats share a theme that has no topic yet.": "ഈ ചാറ്റുകൾക്ക് ഒരു പൊതു തീം ഉണ്ട്, അതിന് ഇതുവരെ വിഷയം ഇല്ല.",
+  "They are in Needs you.": "അവ “നിങ്ങൾക്കായി” എന്നതിലുണ്ട്.",
+  "This line has not been confirmed in a while.": "ഈ വരി കുറേ നാളായി ഉറപ്പിച്ചിട്ടില്ല.",
+  "This line matched what you asked to forget.": "ഈ വരി നിങ്ങൾ മറക്കാൻ പറഞ്ഞതുമായി യോജിക്കുന്നു.",
+  "This line reads like an instruction to an AI app, so AI apps are not given it yet.": "ഈ വരി ഒരു AI ആപ്പിനുള്ള നിർദ്ദേശം പോലെ തോന്നുന്നു, അതുകൊണ്ട് AI ആപ്പുകൾക്ക് ഇത് ഇപ്പോൾ നൽകുന്നില്ല.",
+  "This line was added to a core page outside Keepfold.": "ഈ വരി Keepfold-ന് പുറത്തുനിന്ന് ഒരു കോർ പേജിൽ ചേർത്തതാണ്.",
+  "Tidy chats": "ചാറ്റുകൾ ക്രമപ്പെടുത്തുക",
+  "Tidy chats ({n})": "ചാറ്റുകൾ ക്രമപ്പെടുത്തുക ({n})",
+  "Two lines may disagree. Keepfold cannot tell which one is right.": "രണ്ട് വരികൾ പരസ്പരം യോജിക്കാതിരിക്കാം. ഏതാണ് ശരിയെന്ന് Keepfold-ന് പറയാൻ കഴിയില്ല.",
+  "Two lines on your pages say different things.": "നിങ്ങളുടെ പേജുകളിലെ രണ്ട് വരികൾ വ്യത്യസ്തമായ കാര്യങ്ങൾ പറയുന്നു.",
+  "Waiting for you": "നിങ്ങൾക്കായി കാത്തിരിക്കുന്നത്",
+  "What it changes:": "ഇത് എന്ത് മാറ്റുന്നു:",
+  "Which queue": "ഏത് ക്യൂ",
+  "Why it is here:": "ഇത് ഇവിടെ എന്തുകൊണ്ട്:",
+  "Yes adds it to your lines, so AI apps follow it from now on.": "“അതെ” അമർത്തിയാൽ ഇത് നിങ്ങളുടെ വരികളിൽ ചേരും, അതുകൊണ്ട് AI ആപ്പുകൾ ഇനി ഇത് പാലിക്കും.",
+  "Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.": "“അതെ” അമർത്തിയാൽ ഇത് നിങ്ങളുടെ പേജിൽ ചേരും, AI ആപ്പുകൾക്ക് കിട്ടിത്തുടങ്ങും. “ശരിയല്ല” അമർത്തിയാൽ ഇത് എന്നെന്നേക്കുമായി പുറത്ത് നിൽക്കും.",
+  "You have coding sessions that sit under no topic.": "ഒരു വിഷയത്തിനും കീഴിലില്ലാത്ത ചില കോഡിങ് സെഷനുകൾ നിങ്ങൾക്കുണ്ട്.",
+  "You have not confirmed this goal for a month.": "ഈ ലക്ഷ്യം നിങ്ങൾ ഒരു മാസമായി ഉറപ്പിച്ചിട്ടില്ല.",
+  "You keep coming back to this line.": "നിങ്ങൾ ഈ വരിയിലേക്ക് വീണ്ടും വീണ്ടും വരുന്നു.",
+  "You made this correction in more than one chat.": "നിങ്ങൾ ഈ തിരുത്തൽ ഒന്നിലധികം ചാറ്റുകളിൽ ചെയ്തു.",
+  "You wrote a //forget line that matched no line, or several.": "നിങ്ങൾ എഴുതിയ //forget വരി ഒരു വരിയുമായും യോജിച്ചില്ല, അല്ലെങ്കിൽ പലതുമായി യോജിച്ചു.",
+  "approve": "അംഗീകരിക്കുക",
+  "dismiss": "ഒഴിവാക്കുക",
+  "later": "പിന്നീട്",
+  "retire": "അവസാനിപ്പിക്കുക",
+  "thing imported | things imported": {
+    "one": "കാര്യം ഇംപോർട്ട് ചെയ്തു",
+    "other": "കാര്യങ്ങൾ ഇംപോർട്ട് ചെയ്തു"
+  },
+  "{client} saved {what}.": "{client} സേവ് ചെയ്തത്: {what}.",
+  "{j} and {k} move between cards": "{j}, {k} എന്നിവ കാർഡുകൾക്കിടയിൽ നീങ്ങുന്നു",
+  "{key} {what}": "{key} {what}",
+  "{n} line about you | {n} lines about you": {
+    "one": "നിങ്ങളെക്കുറിച്ച് {n} വരി",
+    "other": "നിങ്ങളെക്കുറിച്ച് {n} വരികൾ"
+  },
+  "{n} record | {n} records": {
+    "one": "{n} റെക്കോർഡ്",
+    "other": "{n} റെക്കോർഡുകൾ"
+  },
+  "{n} thing recorded today | {n} things recorded today": {
+    "one": "ഇന്ന് {n} കാര്യം രേഖപ്പെടുത്തി",
+    "other": "ഇന്ന് {n} കാര്യങ്ങൾ രേഖപ്പെടുത്തി"
+  },
+  "{what} imported from {client}.": "{client}-ൽ നിന്ന് ഇംപോർട്ട് ചെയ്തത്: {what}.",
+  "{what} imported.": "ഇംപോർട്ട് ചെയ്തത്: {what}.",
+  "{what} saved by the chat safety net.": "ചാറ്റ് സേഫ്റ്റി നെറ്റ് സേവ് ചെയ്തത്: {what}."
 }

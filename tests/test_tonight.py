@@ -106,7 +106,13 @@ def test_the_view_on_a_synthetic_vault(root, monkeypatch):
     n = [x["n"] for x in v["pulse"]]
     # 04:00 is hour 0, the next day's 03:59 hour 23; DAY's 03:59 and the next 04:00 are not today
     assert n[0] == 1 and n[5] == 1 and n[16] == 3 and n[17] == 1 and sum(n) == 7
-    assert v["counts"] == {"added": 1, "changed": 4, "chat_turns": 0, "recorded": 3}
+    assert v["counts"] == {
+        "added": 1,
+        "changed": 4,
+        "chat_turns": 0,
+        "recorded": 3,
+        "imported": 0,
+    }
     assert {s["source"]: s["n"] for s in v["sources"]} == {
         "Claude Code": 3,
         "Keepfold CLI": 3,
@@ -236,3 +242,31 @@ def test_the_apps_own_check_is_not_an_ai_app():
         {"session": "s_c", "kind": "open", "payload": {"client": "claude-ai"}},
     ]
     assert tonight.clients(events) == {"s_c": "claude-ai"}
+
+
+def test_imports_count_in_the_headline_numbers(root):
+    log = EventLog(Vault(root))
+    for chat_id in ("a", "b"):
+        log.append(
+            session="import",
+            kind="log",
+            source="imported",
+            now=at(22),
+            fields={
+                "payload": {
+                    "kind": "chat_saved",
+                    "source": "Claude",
+                    "chat_id": chat_id,
+                    "pages": [chat_id],
+                }
+            },
+        )
+    log.append(
+        session="import",
+        kind="log",
+        source="imported",
+        now=at(22, 5),
+        fields={"payload": {"kind": "note"}},
+    )
+    c = tonight.view(Vault(root), list(log.iter_events()), at(23))["counts"]
+    assert (c["imported"], c["added"], c["recorded"]) == (3, 2, 0)  # two chats and one record

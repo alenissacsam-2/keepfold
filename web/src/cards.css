@@ -91,3 +91,5 @@ html[data-input="key"] .rc-panel { transition: none; }
 .rc-acts .k-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 /* no keyboard on a phone or a small window: no keycaps, no keys line */
 @media (max-width: 899.98px) { .rc-acts .k-btn[data-key]::after, .rc-help { display: none; } }
+.rc-why { margin: 6px 0 0; color: var(--tx2); overflow-wrap: anywhere; text-wrap: pretty; }
+.rc-why-k { color: var(--tx); font-weight: 600; }

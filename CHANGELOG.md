@@ -6,14 +6,6 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- The Brain has a full view. Press E, or use the Full view button, and the brain or galaxy fills the whole window. Press Esc to leave.
-- The Brain has a Memory lens. Press R, or use the Memory lens button, and each concept glows by how well you remember it today. A concept with no review yet shows a hollow ring.
-- A Look quality choice (Low, Balanced or High) sits beside them. Your choice is kept. Where there is no 3D, or you turned animations off, these three do not show.
-- The Brain filter says how many memories match, inside the filter pill, and the camera flies to show the matches together. The rest dims. Clearing the filter flies back out.
-- The Brain page has the private lock beside the view switch, the same lock Home has.
-- A folded list of the eight biggest clusters sits in the Brain key. Each name picks its cluster.
-- The Clusters tab of the Brain List shows what a cluster has: Memories, Due and Last kept. Sorted columns show a chevron, and the sort order is said to a screen reader.
-
 ### Changed
 
 - The privacy pill is the same on Home and on every other page: a lock and "Kept on this computer", with no coral ring. What can leave this PC stays one click away on the pill, and the Private lock now sits beside it on every page, not only on Home. On a phone the pill is a lock and "Local", with a search button next to it.
@@ -35,11 +27,14 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The Brain's due chip reads "N due in all": it counts every concept due today or earlier, which is more than Home's "Due today" plan.
 - Galaxy names keep off each other and off the box at the middle. At the overview the eight biggest clusters are named, and the rest show as you zoom in or point at one.
 - In the Brain, topic hues are pulled less toward white, so a topic still reads by colour. Topic names sit on a soft dark scrim, and a long name stops at a word, never in the middle of one.
+- "Not now" on a card is "Dismiss", so it no longer looks like "Later". Chat cards read "File 1 chat under ..." and "File 3 chats under ...".
+- Today's wrap-up says "Done for today" only when nothing in About you waits; otherwise it says how many things need you. The Saves list reads "1 chat imported from Claude", with the chat's title, not "imported saved 1 record". The hour bars are taller.
 
 ### Fixed
 
 - The greeting and the date line follow your clock (morning to 11:59, afternoon to 16:59, evening to 21:59), not the colour of the sky, and the time shows AM/PM in English.
 - A subject summary cut short on Home no longer ends with a bracket that never closes.
+- Undo on a chat you filed from a Needs you card (the toast or the Saves list) now moves the chats back and brings the card back. It used to leave the chats filed.
 
 ## [0.11.1] - 2026-12-21
 

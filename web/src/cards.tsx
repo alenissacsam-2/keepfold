@@ -32,6 +32,8 @@ export type CardSpec = {
   label?: string; // aria-label when it is not the title
   guess?: boolean;
   sub?: ReactNode;
+  why?: string; // why this card is in the queue
+  change?: string; // what answering the primary button changes
   command?: boolean; // the sub line says "holds a command to run": a TerminalSquare, no colour
   diff?: { before?: string | null; after: string };
   lines?: string[];
@@ -96,11 +98,18 @@ export const GuessChip = () => <Pill className="rc-guess" role="img" title={GUES
 
 // a button's keycap is drawn by CSS (data-key), so it is not part of the button's text: axe and
 // speech control (WCAG 2.5.3) read the label alone; the keys line keeps its words and draws each key as a keycap
-export function KeysHelp() {
+const KEY_WORD = { y: t('approve'), n: t('dismiss'), r: t('retire'), s: t('later') } as const;
+/** The keys line: only the keys the focused card answers to (`keys`), and J and K when the queue has a card to move to. */
+export function KeysHelp({ keys, moves }: { keys: readonly string[]; moves: boolean }) {
   const K = ({ k }: { k: string }) => <kbd className="keycap">{k}</kbd>;
+  const parts = [
+    ...(moves ? [tr('{j} and {k} move between cards', { j: <K k="J" />, k: <K k="K" /> })] : []),
+    ...(['y', 'n', 'r', 's'] as const).filter((k) => keys.includes(k)).map((k) => tr('{key} {what}', { key: <K k={k.toUpperCase()} />, what: KEY_WORD[k] })),
+  ];
+  if (!parts.length) return null;
   return (
     <p className="rc-help t-raw">
-      {tr('Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} later.', { j: <K k="J" />, k: <K k="K" />, y: <K k="Y" />, n: <K k="N" />, r: <K k="R" />, s: <K k="S" /> })}
+      {t('Keys:')} {parts.map((p, i) => <span key={i}>{i > 0 && ', '}{p}</span>)}.
     </p>
   );
 }
@@ -140,6 +149,8 @@ export function ReviewCard({ c }: { c: CardSpec }) {
           {c.sub}
         </p>
       )}
+      {c.why && <p className="rc-why"><span className="rc-why-k">{t('Why it is here:')}</span> {c.why}</p>}
+      {c.change && <p className="rc-why"><span className="rc-why-k">{t('What it changes:')}</span> {c.change}</p>}
       {c.diff && (
         <div className="rc-diff">
           {c.diff.before && (

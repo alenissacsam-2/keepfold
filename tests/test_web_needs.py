@@ -334,18 +334,25 @@ def test_unsorted_chat_cards_show_titles_as_text_post_the_answers_and_keep_a_car
                 "options",
                 "[...document.querySelectorAll('.rc-pick:first-child .rc-radio')].map((x) => x.textContent)",
             ),
-            N("picked", "document.querySelectorAll('[role=radio][aria-checked=true]').length"),
+            N(
+                "picked",
+                "document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]').length",
+            ),
             N(
                 "rowh",
                 "Math.round(document.querySelector('.rc-radio').getBoundingClientRect().height)",
             ),
             click(".rc-pick:nth-child(1) .rc-radio:nth-child(2)"),
-            until("document.querySelectorAll('[role=radio][aria-checked=true]').length === 1"),
+            until(
+                "document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]').length === 1"
+            ),
             click(".rc-pick:nth-child(2) .rc-radio:nth-child(4)"),
-            until("document.querySelectorAll('[role=radio][aria-checked=true]').length === 2"),
+            until(
+                "document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]').length === 2"
+            ),
             N(
                 "checked",
-                "[...document.querySelectorAll('[role=radio][aria-checked=true]')].length",
+                "[...document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]')].length",
             ),
             click("button[aria-label^='Save:']"),
             until(POSTS + ".length === 1"),
@@ -379,12 +386,12 @@ def test_unsorted_chat_cards_show_titles_as_text_post_the_answers_and_keep_a_car
     assert n["cards"][0][3:6] == [
         "Create a Projects topic for your 2 coding sessions?",
         "2 chats",
-        ["Create", "Rename", "Not now", "Later"],
+        ["Create", "Rename", "Dismiss", "Later"],
     ]
     assert (
         n["cards"][1][3] == "New topic: Kafka <u> (provisional name) (1 chat), under Area <i>X</i>"
     )
-    assert n["cards"][1][5] == ["Approve", "Rename", "Not now", "Later"]
+    assert n["cards"][1][5] == ["Approve", "Rename", "Dismiss", "Later"]
     assert n["cards"][2][3:5] == ["Choose a topic for 2 chats in Area X", "2 chats"] and n["cards"][
         2
     ][5] == ["Save", "Later"]
@@ -646,7 +653,7 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
     assert first[:2] == ["Save this decision from your chats?", "from 2 chats"]
     assert first[2] == ["Why: you wrote “decided” in a chat.", f"Sources: {HOSTILE}, Cache talk"]
     assert (
-        first[3] == ["Create", "Not now", "Later"]
+        first[3] == ["Create", "Dismiss", "Later"]
         and first[4] == f"Save this decision from your chats? {HOSTILE}"
     )
     assert first[5] == [["rc-ins", f"After: +{HOSTILE}"]]  # no before: one line, the added one
@@ -1000,7 +1007,7 @@ def test_the_other_card_boards_make_their_cards_with_today_s_words_and_calls(tmp
     assert by["Idle playbook"][4].startswith(
         "No AI app was served it in the last 80 calls Keepfold keeps (since 2026-10-01); last changed 2026-09-01"
     )
-    assert by["Keeps coming back"][5] == ["Pin to Core", "Not now", "Later"]
+    assert by["Keeps coming back"][5] == ["Pin to Core", "Dismiss", "Later"]
     assert by["Use SQLite"][2:5] == [
         "kf, 2026-12-01",
         "Use SQLite",
@@ -1160,7 +1167,7 @@ ALL_KINDS = {
         ("Keep: Idle", "/api/review/playbook/keep", {"id": "u1"}, "Kept. Asked again in 60 days."),
         ("Pin to Core:", "/api/review/promote/pin", {"id": "m1"}, "Added to your core lines."),
         (
-            "Not now: Keeps",
+            "Dismiss: Keeps",
             "/api/review/promote/later",
             {"id": "m1"},
             "Not asked again for 6 months.",
@@ -1629,7 +1636,7 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
     assert (
         n["chips"] == [["claude: 5", "17px"], ["chatgpt: 2", "17px"]] and n["note"] == "2026-12-06"
     )
-    assert n["new"] == "3 things recorded by AI apps today"
+    assert n["new"] == "3 things recorded today"
     clean(out)
 
 
@@ -1996,7 +2003,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
         and n["tomorrow"][2:] == [True, True]
     )
     assert n["five"] == [
-        "Today’s 51 of 1",
+        "Waiting for you1 of 1",
         1,
         0,
     ]  # the question is answerable here; the list and the keys line are Needs you's
@@ -2717,3 +2724,175 @@ def test_screenshots(tmp_path, url):
             {"op": "shot", "path": str(d / f"queue-{feature}-1440.png")},
         ]
         clean(play(tmp_path, url + "&sky=day#review", steps))
+
+
+def _w4_receipts():
+    chat = {"lines": 0, "chats": 1, "pages": 0, "records": 0}
+    record = {"lines": 0, "chats": 0, "pages": 0, "records": 1}
+    return [
+        {"id": "r1", "client": "Claude", "imported": True, "parts": chat, "text": "Claude saved 1 chat.", "time": "09:12", "lines": ["Trip plan <b>x</b>"], "undone": False, "events": ["e1"]},
+        {"id": "r2", "client": "imported", "imported": True, "parts": record, "text": "imported saved 1 record.", "time": "09:10", "lines": [], "undone": False, "events": ["e2"]},
+        {"id": "r3", "client": "Claude Code", "imported": False, "parts": {**chat, "chats": 0, "lines": 2}, "text": "Claude Code saved 2 lines.", "time": "08:00", "lines": [], "undone": False, "events": ["e3"]},
+    ]  # fmt: skip
+
+
+def _w4_passes():
+    ok = {
+        "fails": 0,
+        "first_fail": None,
+        "last_error": None,
+        "waiting": None,
+        "state": "ok",
+        "last_ok": NIGHT_PASSES,
+    }
+    bad = {
+        **ok,
+        "fails": 3,
+        "first_fail": NIGHT_PASSES,
+        "last_error": "PermissionError",
+        "last_ok": None,
+        "state": "bad",
+    }
+    return [
+        {**ok, "name": "file", "label": "File into topics"},
+        {**bad, "name": "extract", "label": "Read chats"},
+        {**ok, "name": "live_import", "label": "Live import"},
+        {**ok, "name": "forget", "label": "Forgetting"},
+        {**ok, "name": "rollups", "label": "Rollup pages"},
+    ]
+
+
+def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_plain_text(
+    tmp_path, url
+):
+    """W4 4: imports join the headline numbers; a chat import reads "1 chat imported from Claude" with its title;
+    with something waiting in About you the card says how many need you (not "Done for today"), with its heading and
+    its Open Needs you button inside; routine steps sit under a collapsed System activity; the steps are tinted."""
+    rv = view(pending=[pending(1), pending(2), pending(3)], today=[], count=0, more=3)
+    counts = {"added": 4, "changed": 1, "chat_turns": 7, "recorded": 3, "imported": 2}
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight(counts=counts, review=rv)),
+            stub("/api/night", {"passes": _w4_passes()}),
+            stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
+            stub("/api/receipts", {"receipts": _w4_receipts(), "undo_for": 3600}),
+            {"op": "reload"},
+            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .wu-state')", 8000),
+            wait(300),
+            N("headline", "document.querySelector('.wu-new').textContent"),
+            N("figs", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
+            N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),
+            N("five", "(() => { const c = document.querySelector('.wu-wait'); return [c.querySelector('h2').textContent, c.querySelector('.wu-clear').textContent, c.querySelector('.wu-acts .k-btn').textContent, c.querySelector('.wu-acts .k-btn').dataset.variant]; })()"),
+            N("outside", "[...document.querySelectorAll('#night .wu-row .wu-t')].map((x) => x.textContent)"),
+            N("fold", "(() => { const t = document.querySelector('#night .rc-shown button'); return [t.textContent, t.getAttribute('aria-expanded')]; })()"),
+            click("#night .rc-shown button"),
+            until("!!document.querySelector('#night .rc-panel .wu-row')"),
+            N("routine", "[...document.querySelectorAll('#night .rc-panel .wu-t')].map((x) => x.textContent)"),
+            N("tints", "(() => { const bg = (w) => getComputedStyle([...document.querySelectorAll('#night .wu-state')].find((s) => s.textContent === w)).backgroundColor; return [bg('Done'), bg('Failed'), getComputedStyle(document.querySelector('#today .wu-pulse')).height]; })()"),
+        ],
+    )  # fmt: skip
+    n = out["n"]
+    assert n["headline"] == "5 things recorded today"  # 3 by AI apps and 2 by imports
+    assert n["figs"][-1] == "2things imported"
+    assert n["saves"] == [
+        ["1 chat imported from Claude.", ["Trip plan <b>x</b>"], 0],
+        ["1 record imported.", [], 0],
+        ["Claude Code saved 2 lines about you.", [], 0],
+    ]
+    assert n["five"] == [
+        "Today’s 5",
+        "3 things need you. They are in Needs you.",
+        "Open Needs you",
+        "primary",
+    ]
+    assert n["outside"] == ["File into topics", "Read chats"]  # the failed step stays in view
+    assert n["fold"] == ["System activity", "false"]
+    assert n["routine"] == ["Live import", "Forgetting", "Rollup pages"]
+    done, failed, bars = n["tints"]
+    assert done != failed and "0, 0, 0, 0" not in (done + failed) and float(bars[:-2]) >= 90
+    clean(out)
+
+
+def test_the_wrap_up_says_done_for_today_only_when_nothing_in_about_you_waits(tmp_path, url):
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight(review=view())),
+            *QUIET,
+            {"op": "reload"},
+            until("!!document.querySelector('.wu-wait .wu-clear')", 8000),
+            N("five", "document.querySelector('.wu-wait .wu-clear').textContent"),
+            N("btn", "document.querySelector('.wu-wait .wu-acts .k-btn').dataset.variant"),
+        ],
+    )
+    assert (
+        out["n"]["five"]
+        == "Done for today. Nothing else needs you. Keepfold saves and tidies the rest itself."
+    )
+    assert out["n"]["btn"] == "ghost"
+    clean(out)
+
+
+def _chat(pid, kind, n, **kw):
+    return {"pid": pid, "type": kind, "n": n, "area": None, "hub": None, "chats": [{"id": f"{pid}{i}", "title": f"Chat {i}"} for i in range(n)], **kw}  # fmt: skip
+
+
+def test_needs_you_has_two_queues_a_batch_with_one_call_and_a_keys_line_for_the_card_on_screen(
+    tmp_path, url
+):
+    """W4 1-3: About you and Tidy chats are two queues over one view; File all suggested (N) posts one call and the
+    answer draws again; the plural title reads "File 1 chat" and "File 3 chats"; a card says why it is here and what it
+    changes; the keys line names only the keys the card answers to (no J K or S for a queue of one)."""
+    area = {"id": "x", "title": "Area X"}
+    chats = [
+        _chat("p1", "area", 3, area=area),
+        _chat("p2", "batch", 1, hub={"id": "h", "title": "Hub H"}),
+        _chat("p3", "projects", 1),
+    ]
+    v = view(
+        pending=[pending(1), pending(2)], today=today("p1", "p2"), chats=chats, count=2, more=5
+    )
+    after = view(
+        pending=[pending(1), pending(2)], today=today("p1", "p2"), chats=chats[2:], count=2, more=3
+    )
+    keys = "document.querySelector('.rc-help').textContent"
+    out = play(
+        tmp_path,
+        url + "#review",
+        [
+            stub("/api/review", v),
+            rec("/api/review/chats/file-all", after),
+            {"op": "reload"},
+            READY_CARDS,
+            N("tabs", "[...document.querySelectorAll('.rq-tabs [role=radio]')].map((r) => [r.textContent, r.getAttribute('aria-checked')])"),
+            N("keys_about", keys),
+            N("why", "[...document.querySelectorAll('.rcard .rc-why')].map((p) => p.textContent)"),
+            N("batch_on_about", "!!document.querySelector('.rq-batch')"),
+            click("[role=radio][data-id=tidy]"),
+            until("!!document.querySelector('.rq-batch')"),
+            N("batch", "document.querySelector('.rq-batch .k-btn').textContent"),
+            N("titles", walk("c.querySelector('.rc-title').textContent")),
+            N("tidy_why", walk("[...c.querySelectorAll('.rc-why')].map((p) => p.textContent)")),
+            click(".rq-batch .k-btn"),
+            until(POSTS + ".length === 1"),
+            until("!document.querySelector('.rq-batch')"),
+            N("posted", POSTS),
+            N("left", "[document.querySelector('.rq-tabs [role=radio][aria-checked=true]').textContent, document.querySelectorAll('.rcard').length, document.querySelector('.rcard .rc-title').textContent]"),
+            N("keys_one", keys),
+        ],
+    )  # fmt: skip
+    n = out["n"]
+    assert n["tabs"] == [["About you (2)", "true"], ["Tidy chats (3)", "false"]]
+    assert n["keys_about"] == "Keys: J and K move between cards, Y approve, N dismiss, S later."
+    assert n["why"][:2] == ["Why it is here: A line about you is waiting for your say-so.", "What it changes: Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good."]  # fmt: skip
+    assert n["batch_on_about"] is False
+    assert n["batch"] == "File all suggested (4)"
+    assert n["titles"] == ["File 3 chats under Area X?", "File 1 chat under Hub H?", "Create a Projects topic for your 1 coding session?"]  # fmt: skip
+    assert n["tidy_why"][0][1] == "What it changes: File puts them under Area X."
+    assert n["posted"] == [["/api/review/chats/file-all", {}]]
+    assert n["left"] == ["Tidy chats (1)", 1, "Create a Projects topic for your 1 coding session?"]
+    assert n["keys_one"] == "Keys: Y approve, N dismiss."
+    clean(out)

@@ -175,8 +175,12 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
             continue
         counts[w] += 1
         p = _payload(e)
-        if w == "import" and p.get("kind") == "chat_saved":  # each saved chat is a page added
-            counts["added"] += sum(isinstance(i, str) for i in p.get("pages") or [])
+        if w == "import":
+            # a saved chat is a page added and a chat imported; any other import write, a record
+            saved = p.get("kind") == "chat_saved"
+            n = sum(isinstance(i, str) for i in p.get("pages") or []) if saved else 1
+            counts["added"] += n if saved else 0
+            counts["imported"] += n
         hours[hour_of(parse_ts(e["ts"]), tz)] += 1
         sources[_source(e, apps)] += 1
     for t in turns:
@@ -253,6 +257,7 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
             "changed": counts["changed"],
             "chat_turns": len(turns),
             "recorded": counts["recorded"],
+            "imported": counts["imported"],  # chats and records the app's imports saved today
         },
         "sources": [{"source": s, "n": n} for s, n in sources.most_common(SOURCES_MAX)],
         "learned": list(groups.values()),

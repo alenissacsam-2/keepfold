@@ -60,6 +60,7 @@ PASS = "sort"  # the proposed events' key namespace
 PRODUCER = "night_filing"  # a name in review.PRODUCERS
 CHANGE_ID = "chats"  # the answer's change id, as proposals' is "night"
 TYPES = ("projects", "aside", "area", "batch", "new_topic", "choose")
+BATCH = ("area", "batch")  # the cards "File all suggested" answers: chats under a topic that exists
 REVIEW = 0.74  # a best hub scoring under this stays unsorted (no area or choose card)
 TINY, SAME = 50, 0.97  # words; same-title copies' cosine to the kept copy
 STOP, MIN_TOPIC, TIGHT = 0.719, 8, 0.72  # the existing hubs' 25th-percentile cohesion

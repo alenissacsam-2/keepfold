@@ -5,6 +5,7 @@ import { confirmDialog, toast } from './feedback';
 import { poll } from './job';
 import { loadSection } from './lifecycle';
 import { route } from './route';
+import { receiptText, type Said } from './receiptText';
 
 // POST helper (app.js's post): an error shows as a toast and the answer is null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,7 +49,7 @@ export const setEdition = (e?: string) => app.set({ edition: ['student', 'person
 
 /* ---- Memory receipts (X3): a new receipt that holds a change toasts with Undo for the server's
    undo_for (an hour); the first answer after the page opens is only remembered ---- */
-export type Receipt = { id: string; text: string; toast?: boolean; undone?: boolean; events: unknown };
+export type Receipt = Said & { id: string; toast?: boolean; undone?: boolean; events: unknown };
 const seen = new Set<string>();
 let ready = false;
 const isoAgo = (s: number) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
@@ -68,7 +69,7 @@ export function receiptsTick() {
     const r = fresh.find((x) => x.toast && !x.undone);
     if (first || !r) return; // the page just opened: only what is saved from now on
     const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
-    toast(r.text, { long: true, action: [t('Undo'), () => (Date.now() < until ? undoReceipt(r)
+    toast(receiptText(r), { long: true, action: [t('Undo'), () => (Date.now() < until ? undoReceipt(r)
       : toast(t('Too late to undo here; the Saves list in Today’s wrap-up still can.')))] });
   }, () => {});
 }
