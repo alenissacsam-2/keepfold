@@ -109,7 +109,11 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
         init=app(study(), STUB_JS),
     )
     v = out["by"]
-    assert v["button"] == "Review 2 due with a question" and v["n"] == "Card 1 of 2" and v["title"] == "Deadlocks"
+    assert (
+        v["button"] == "Review 2 due with a question"
+        and v["n"] == "Card 1 of 2"
+        and v["title"] == "Deadlocks"
+    )
     assert v["q"] == "What are the four Coffman conditions?"
     assert v["focus0"] == "Show answer" and v["a0"] == 0 and v["posted0"] == []
     assert v["a1"].startswith("Mutual exclusion") and v["focus1"].startswith("Good")

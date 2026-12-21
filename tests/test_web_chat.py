@@ -1562,7 +1562,9 @@ def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_t
     assert (
         d["zone"] == tz and d["localOld"] != d["utcOld"]
     )  # the zone took, and the UTC date is the wrong one
-    old = datetime.strptime(d["localOld"], "%Y-%m-%d")  # past a week the date reads "11 Dec" (the year only when it is not this one)
+    old = datetime.strptime(
+        d["localOld"], "%Y-%m-%d"
+    )  # past a week the date reads "11 Dec" (the year only when it is not this one)
     said = f"{old.day} {old:%b}" + ("" if old.year == datetime.now().year else f" {old.year}")
     assert g["side"] == [["Old", said], ["Yday", "yesterday"]]
     assert g["pick"] == ["New chat", f"Old, {said}", "Yday, yesterday"]

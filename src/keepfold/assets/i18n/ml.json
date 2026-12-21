@@ -182,7 +182,6 @@
   "Chat": "ചാറ്റ്",
   "Chat archive": "ചാറ്റ് ആർക്കൈവ്",
   "Chat import": "ചാറ്റ് ഇമ്പോർട്ട്",
-  "Chat needs two things on this computer. Still missing:": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ രണ്ട് കാര്യങ്ങൾ വേണം. ഇനിയും ഇല്ലാത്തത്:",
   "Chat needs one thing on this computer. Still missing: | Chat needs two things on this computer. Still missing:": {
     "one": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ ഒരു കാര്യം വേണം. ഇനിയും ഇല്ലാത്തത്:",
     "other": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ രണ്ട് കാര്യങ്ങൾ വേണം. ഇനിയും ഇല്ലാത്തത്:"
@@ -1545,7 +1544,6 @@
   "Usually answers in about {n} s": "സാധാരണ ഏകദേശം {n} സെക്കൻഡിൽ ഉത്തരം തരും",
   "Vault & Settings": "വോൾട്ടും സെറ്റിങ്ങുകളും",
   "View": "കാഴ്ച",
-  "View all {n}": "എല്ലാ {n} കാണുക",
   "Voice": "ശൈലി",
   "Waiting": "കാത്തിരിക്കുന്നു",
   "Waiting for its next chance to run.": "റൺ ചെയ്യാനുള്ള അടുത്ത അവസരത്തിനായി കാത്തിരിക്കുന്നു.",
@@ -2084,10 +2082,6 @@
   "{n} days ago": "{n} ദിവസം മുൻപ്",
   "{n} due in all": "ആകെ {n} ബാക്കി",
   "{n} due today": "ഇന്ന് {n} ചെയ്യാനുള്ളത്",
-  "{n} due | {n} due": {
-    "one": "{n} ഡ്യൂ",
-    "other": "{n} ഡ്യൂ"
-  },
   "{n} event | {n} events": {
     "one": "{n} ഇവന്റ്",
     "other": "{n} ഇവന്റുകൾ"
@@ -2398,7 +2392,6 @@
     "one": "നിങ്ങൾ {n} കാർഡ് റിവ്യൂ ചെയ്തു.",
     "other": "നിങ്ങൾ {n} കാർഡുകൾ റിവ്യൂ ചെയ്തു."
   },
-  "Review {n} due": "{n} റിവിഷൻ ബാക്കി",
   "Something to learn": "പുതുതായി പഠിക്കാനുള്ളത്",
   "Give the path a name.": "പാതയ്ക്ക് ഒരു പേര് നൽകൂ.",
   "Goal date": "ലക്ഷ്യ തീയതി",

@@ -2811,7 +2811,9 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
     assert n["fold"] == ["System activity", "false"]
     assert n["routine"] == ["Live import", "Forgetting", "Rollup pages"]
     done, failed, bars = n["tints"]
-    assert done != failed and float(bars[:-2]) >= 90  # the word is quiet text; a failure is inked and bolder
+    assert (
+        done != failed and float(bars[:-2]) >= 90
+    )  # the word is quiet text; a failure is inked and bolder
     clean(out)
 
 

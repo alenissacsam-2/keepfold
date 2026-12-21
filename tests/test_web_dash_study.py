@@ -977,7 +977,8 @@ def test_a_placement_path_with_no_tracks_says_no_sprint_yet_and_every_action_cop
         "Where you are No sprint yet Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due today"
     ]
     assert (
-        v["lead"] == "1 company · 4 concepts · 1 due today." and v["mock"] == "Copy mock prompt for Acme"
+        v["lead"] == "1 company · 4 concepts · 1 due today."
+        and v["mock"] == "Copy mock prompt for Acme"
     )
     assert v["copied"] == [
         "/keepfold plan placement",

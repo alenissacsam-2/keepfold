@@ -183,7 +183,6 @@
   "Chat": "चैट",
   "Chat archive": "चैट आर्काइव",
   "Chat import": "चैट इम्पोर्ट",
-  "Chat needs two things on this computer. Still missing:": "चैट के लिए इस कंप्यूटर पर दो चीज़ें चाहिए। अभी ये नहीं हैं:",
   "Chat needs one thing on this computer. Still missing: | Chat needs two things on this computer. Still missing:": {
     "one": "चैट के लिए इस कंप्यूटर पर एक चीज़ चाहिए। अभी यह नहीं है:",
     "other": "चैट के लिए इस कंप्यूटर पर दो चीज़ें चाहिए। अभी ये नहीं हैं:"
@@ -1546,7 +1545,6 @@
   "Usually answers in about {n} s": "आमतौर पर लगभग {n} सेकंड में जवाब देता है",
   "Vault & Settings": "वॉल्ट और सेटिंग्स",
   "View": "व्यू",
-  "View all {n}": "सभी {n} देखें",
   "Voice": "लहजा",
   "Waiting": "इंतज़ार में",
   "Waiting for its next chance to run.": "चलने के अगले मौके का इंतज़ार।",
@@ -2085,10 +2083,6 @@
   "{n} days ago": "{n} दिन पहले",
   "{n} due in all": "कुल {n} देय",
   "{n} due today": "आज {n} देय",
-  "{n} due | {n} due": {
-    "one": "{n} ड्यू",
-    "other": "{n} ड्यू"
-  },
   "{n} event | {n} events": {
     "one": "{n} इवेंट",
     "other": "{n} इवेंट"
@@ -2399,7 +2393,6 @@
     "one": "आपने {n} कार्ड दोहराया।",
     "other": "आपने {n} कार्ड दोहराए।"
   },
-  "Review {n} due": "{n} रिवीज़न बाकी",
   "Something to learn": "कुछ नया सीखना",
   "Give the path a name.": "रास्ते को एक नाम दें।",
   "Goal date": "लक्ष्य की तारीख",

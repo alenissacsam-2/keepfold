@@ -98,6 +98,7 @@ def _clamp(geom: dict, areas: list[tuple[int, int, int, int]]) -> dict:
     if not areas:
         return geom
     x, y = geom.get("x"), geom.get("y")
+
     def holds(a) -> bool:
         return x is not None and a[0] <= x < a[0] + a[2] and a[1] <= y < a[1] + a[3]
 

@@ -1465,7 +1465,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # W4 merged (form + coursework + study time): 1,021,084 code, 1,227,147 snapshot (caps +2 KB).
 # G4 (timed paper, 21 Dec): +7,833 B, 1,028,917 code, 1,234,980 snapshot (caps +2 KB);
 # its Hindi snapshot 1,623,613.
-# audit fixes merged (21 Dec: au1-au6 plus the scrollbar rules): code 1,032,954, snapshot 1,239,017 measured, caps +2 KB.
+# audit fixes merged (21 Dec, au1-au6 + scrollbar rules): code 1,032,954,
+# snapshot 1,239,017 measured, caps +2 KB.
 CODE_CAP = 1_035_000
 SNAPSHOT_CAP = 1_241_100
 
