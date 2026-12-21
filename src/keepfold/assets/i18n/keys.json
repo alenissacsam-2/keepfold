@@ -4673,11 +4673,9 @@
   },
   "Go to": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/Palette.tsx",
       "src/palette.ts"
     ],
     "plural": false
