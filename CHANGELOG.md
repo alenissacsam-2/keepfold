@@ -6,6 +6,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- The Study page says "Studying for:" before its three chips (Exam, Interview, Explain it back), with no made-up dates. The Interview and review buttons copy a prompt and say where to paste it.
+- Study readiness shows "4 / 20 solid" when there is a real total. Applications get stage pills (Interview, OA, Applied) and a View all button; Retry on a mistake is a bordered button; two subject cards share the row evenly and a cut summary no longer ends in an open bracket.
 - The Brain has a full view. Press E, or use the Full view button, and the brain or galaxy fills the whole window. Press Esc to leave.
 - The Brain has a Memory lens. Press R, or use the Memory lens button, and each concept glows by how well you remember it today. A concept with no review yet shows a hollow ring.
 - A Look quality choice (Low, Balanced or High) sits beside them. Your choice is kept. Where there is no 3D, or you turned animations off, these three do not show.

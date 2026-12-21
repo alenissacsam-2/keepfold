@@ -238,8 +238,8 @@ def test_the_page_opens_on_the_exam_with_the_gauge_topics_week_and_mistakes(tmp_
     v = out["by"]
     assert v["h1"] == "Operating systems" and v["lead"].startswith("In 3 days")
     assert v["chips"] == [
-        ["Exam on Friday", "true", None],
-        ["Interview next week", "false", None],
+        ["Exam", "true", None],
+        ["Interview", "false", None],
         ["Explain it back", "false", None],
     ]
     assert v["tiles"] == ["gauge", "topics", "week", "mistakes"]
@@ -247,7 +247,7 @@ def test_the_page_opens_on_the_exam_with_the_gauge_topics_week_and_mistakes(tmp_
     assert (
         "Up from 64% a week ago." in v["trend"]
         and "+13" in v["trend"]
-        and "Start a review" in v["trend"]
+        and "Copy review prompt" in v["trend"]
     )
     assert v["topics"] == ["Networks 70%", "Systems Needs you most Due today 47%"] and v["hot"] == [
         False,
@@ -277,13 +277,13 @@ def test_a_chip_changes_what_comes_first_and_a_chip_without_data_says_why(tmp_pa
         url + SKY,
         [
             *STUDY,
-            click("#view-study .st4-chiprow button:nth-child(3)"),
+            click("#view-study .st4-chiprow button:nth-child(4)"),
             wait(150),
             E(
                 "explain",
                 f"[document.querySelector('#view-study h1').textContent, {TILES}, {CHIPS}]",
             ),
-            click("#view-study .st4-chiprow button:nth-child(2)"),
+            click("#view-study .st4-chiprow button:nth-child(3)"),
             wait(150),
             E("interview", f"[document.querySelector('#view-study h1').textContent, {TILES}]"),
         ],
@@ -302,7 +302,7 @@ def test_a_chip_changes_what_comes_first_and_a_chip_without_data_says_why(tmp_pa
         [
             *STUDY,
             E("chips", CHIPS),
-            click("#view-study .st4-chiprow button:nth-child(1)"),
+            click("#view-study .st4-chiprow button:nth-child(2)"),
             wait(150),
             E("why", "document.querySelector('#st4-why').textContent"),
             E("h1", "document.querySelector('#view-study h1').textContent"),
@@ -318,7 +318,7 @@ def test_a_chip_changes_what_comes_first_and_a_chip_without_data_says_why(tmp_pa
         v["why"].startswith("No test with a date yet")
         and v["h1"] == "Study"
         and v["gauge"]
-        == "3 concepts solid"  # no test: the count of concepts solid, not a small percent
+        == "3 of 8 solid"  # no test: the count of concepts solid out of all, not a small percent
     )
     clean(out)
 
@@ -362,7 +362,7 @@ def test_hostile_text_in_titles_domains_and_mistakes_renders_as_text(tmp_path, u
             ),
             E("topic", "document.querySelector('.st4-name [data-user-content]').textContent"),
             E("miss", "document.querySelector('.st4-miss [data-user-content]').textContent"),
-            click("#view-study .st4-chiprow button:nth-child(3)"),
+            click("#view-study .st4-chiprow button:nth-child(4)"),
             wait(150),
             E(
                 "explain",
@@ -392,9 +392,9 @@ def test_a_chip_press_paints_within_the_200_ms_interaction_budget(tmp_path, url)
             *STUDY,
             until_skip(steady, 10000),
             {"op": "eval", "js": watch},
-            click("#view-study .st4-chiprow button:nth-child(3)"),
+            click("#view-study .st4-chiprow button:nth-child(4)"),
             wait(300),
-            click("#view-study .st4-chiprow button:nth-child(1)"),
+            click("#view-study .st4-chiprow button:nth-child(2)"),
             wait(300),
             E("inp", "window.__inp"),
         ],
@@ -459,12 +459,12 @@ CASES = [
     (
         "explain",
         {},
-        "document.querySelector('#view-study .st4-chiprow button:nth-child(3)').click()",
+        "document.querySelector('#view-study .st4-chiprow button:nth-child(4)').click()",
     ),
     (
         "interview",
         {},
-        "document.querySelector('#view-study .st4-chiprow button:nth-child(2)').click()",
+        "document.querySelector('#view-study .st4-chiprow button:nth-child(3)').click()",
     ),
     (
         "nothing-to-study",
@@ -514,7 +514,7 @@ def test_screenshots(tmp_path, url):
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)
     for name, (sky, w, h, feats) in PASSES.items():
-        for scenario, nth in (("exam", 1), ("explain", 3), ("interview", 2)):
+        for scenario, nth in (("exam", 2), ("explain", 4), ("interview", 3)):
             if scenario != "exam" and name not in ("day-1440", "night-390"):
                 continue
             steps = [
@@ -556,7 +556,7 @@ def test_a_live_delta_redraws_in_place_keeping_the_focused_chip(tmp_path, url):
             *STUDY,
             E(
                 "focus",
-                "window.__chip = document.querySelector('#view-study .st4-chiprow button:nth-child(2)'); window.__chip.focus(); 1",
+                "window.__chip = document.querySelector('#view-study .st4-chiprow button:nth-child(3)'); window.__chip.focus(); 1",
             ),
             E(
                 "flip",
@@ -738,7 +738,7 @@ def test_applications_never_show_a_raw_slug_and_an_untested_study_page_counts_wh
             *STUDY,
             E(
                 "apps",
-                "[...document.querySelectorAll('.st4-apps li .st4-mname span')].map((s) => s.textContent)",
+                "[...document.querySelectorAll('.st4-apps li .st4-mname')].map((s) => s.textContent)",
             ),
             E("gauge", "document.querySelector('.st4-dial').getAttribute('aria-label')"),
             E("big", "document.querySelector('.st4-num b').textContent"),
@@ -751,7 +751,7 @@ def test_applications_never_show_a_raw_slug_and_an_untested_study_page_counts_wh
     )
     v = out["by"]
     assert v["apps"] == ["Accenture 2026", "IDFC First"]
-    assert v["gauge"] == "3 concepts solid" and v["big"] == "3"
+    assert v["gauge"] == "3 of 8 solid" and v["big"] == "3 / 8"
     assert v["week"] == [
         "This weekNo answers yet this week. Start a review to put the first bar up.",
         0,
@@ -767,3 +767,43 @@ def test_the_subject_cards_pass_the_accessibility_harness_day_and_night_contrast
         _serve(live, monkeypatch, study(subjects=SUBJECTS)), tmp_path, ready_js=R_STUDY
     )
     assert report["problems"] == [], report["problems"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_applications_show_stage_pills_view_all_and_the_interview_chip_copies_a_mock_prompt(
+    tmp_path, url
+):
+    apps = [
+        {"id": f"a{i}", "title": f"Firm {i}", "stage": st, "stage_word": w, "why": None, "eligibility": None}
+        for i, (st, w) in enumerate(
+            [("interview", "2 rounds"), ("oa", "OA"), ("applied", "Applied")] + [("applied", "Applied")] * 5
+        )
+    ]
+    sub = [
+        {**SUBJECTS[0], "step": None, "summary": "Unit drills (week 1, part"},
+        SUBJECTS[1],
+    ]
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *STUDY,
+            click("#view-study .st4-chiprow button:nth-child(3)"),
+            E("for", "document.querySelector('.st4-for').textContent"),
+            E("btn", "document.querySelector('.st4-start').innerText.replace(/\\s+/g, ' ')"),
+            E("pills", "[...document.querySelectorAll('.st4-pill')].map((p) => p.dataset.stage)"),
+            E("n", "document.querySelectorAll('.st4-alist li').length"),
+            E("all", "document.querySelector('.st4-all').textContent"),
+            E("cols", "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length"),
+            E("steps", "[...document.querySelectorAll('.st4-subj-step')].map((e) => e.textContent)"),
+        ],
+        init=app(study(applications=apps, subjects=sub)),
+    )
+    v = out["by"]
+    assert v["for"] == "Studying for:"
+    assert v["btn"] == "Copy mock prompt /keepfold mock · paste in Claude"
+    assert v["pills"][:3] == ["interview", "oa", "applied"] and v["n"] == 6
+    assert v["all"] == "View all 8" and v["cols"] == 2
+    assert all("(" not in x for x in v["steps"] if x)
+    clean(out)

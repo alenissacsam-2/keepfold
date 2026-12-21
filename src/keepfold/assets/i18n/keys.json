@@ -130,6 +130,24 @@
     ],
     "plural": false
   },
+  "/keepfold mock · paste in Claude": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "/keepfold review · paste in Claude": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "/keepfold review · paste in Claude ({time})": {
     "where": [
       "dash"
@@ -2386,7 +2404,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx"
+      "src/dash/home/Due.tsx",
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -3364,7 +3383,7 @@
     ],
     "plural": false
   },
-  "Exam on Friday": {
+  "Exam": {
     "where": [
       "dash"
     ],
@@ -4819,19 +4838,12 @@
   },
   "Interview": {
     "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Interview next week": {
-    "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Study.tsx",
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -10770,6 +10782,15 @@
     ],
     "plural": false
   },
+  "Show fewer": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Show in brain": {
     "where": [
       "dash"
@@ -11091,15 +11112,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Start a review": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -11445,6 +11457,15 @@
     "files": [
       "src/ShellStory.tsx",
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Studying for:": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -12985,6 +13006,15 @@
     ],
     "plural": false
   },
+  "View all {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "Voice": {
     "where": [
       "app"
@@ -13213,15 +13243,6 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "What are you studying for?": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -16172,15 +16193,6 @@
     ],
     "plural": true
   },
-  "{n} concept solid | {n} concepts solid": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": true
-  },
   "{n} concept taught and not checked yet | {n} concepts taught and not checked yet": {
     "where": [
       "dash"
@@ -16576,8 +16588,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/reader/Reader.tsx",
-      "src/dash/study/Study.tsx"
+      "src/dash/reader/Reader.tsx"
     ],
     "plural": true
   },
@@ -16725,7 +16736,16 @@
     ],
     "plural": false
   },
-  "{solid} of {topics} solid": {
+  "{solid} / {total} solid": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "{solid} of {total} solid": {
     "where": [
       "dash"
     ],

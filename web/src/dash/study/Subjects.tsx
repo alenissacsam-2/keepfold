@@ -1,5 +1,6 @@
 import { Ring, Tile } from '../../kit';
 import { fmt, t, tn } from '../../i18n';
+import { closeBrackets } from '../home/words';
 import { firstClause, type Subject } from './model';
 
 // "Your subjects": the study plans going at once, one card each. Shared by the Study page (a row of cards) and Home (a short list).
@@ -7,7 +8,7 @@ import { firstClause, type Subject } from './model';
 const day = (iso: string) => fmt.date(iso.slice(0, 10) + 'T12:00', { day: 'numeric', month: 'short' });
 
 /** "Module 2 of 5"; a plan with no modules (a real-world track) says the first clause of its summary instead, or nothing. */
-export const stepLine = (s: Subject) => (s.step ? t('Module {n} of {of}', { n: s.step.n, of: s.step.of }) : firstClause(s.summary));
+export const stepLine = (s: Subject) => (s.step ? t('Module {n} of {of}', { n: s.step.n, of: s.step.of }) : closeBrackets(firstClause(s.summary)));
 
 /** When the plan was last studied, or when it was started. */
 export function whenLine(s: Subject, today: string): string {
