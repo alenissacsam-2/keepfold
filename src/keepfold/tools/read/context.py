@@ -267,9 +267,10 @@ class ContextTools:
         dead = {d["id"]: d["date"] for d in planner.deadlines(self.vault, today)}
         self._refresh_index()
         asks = self._cascade()
-        where = self._phase_paths()
+        rows = sorted(planner.plans(self.vault, self.catalog), key=lambda p: p["id"] in asks)
+        where = self._phase_paths() if rows else {}  # the paths fold only when there are plans
         by_path: dict[str, list[str]] = {}
-        for p in sorted(planner.plans(self.vault, self.catalog), key=lambda p: p["id"] in asks):
+        for p in rows:
             path = where[p["id"]][0].title if p["id"] in where else p["title"]
             by_path.setdefault(path, []).append(
                 f"[[{p['id']}]]"

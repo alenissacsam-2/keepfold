@@ -286,12 +286,12 @@ class LogTools:
         """After a result: ask for one plan line (what changes before the next test), saved as a
         step on a track (append_to_section) so it is tied to a plan, never a loose note. The
         active plans are named so the AI app picks one; none: it asks, and never invents one."""
-        where = self._phase_paths()
         ids = [
             t.id
             for t in self.vault.iter_notes("track")
             if not is_private(t) and not planner.ended(t)
         ][:3]
+        where = self._phase_paths() if ids else {}
         named = [
             f"[[{i}]]"
             + (f" ({render.esc(where[i][0].title)}, phase {where[i][1]})" if i in where else "")
