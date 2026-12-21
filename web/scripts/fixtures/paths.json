@@ -20,7 +20,7 @@
       "id": "placement", "kind": "placement", "title": "Placement prep", "summary": null, "status": "active", "deadline": "2027-01-01", "days_left": 11,
       "phases": [
         { "id": "sprint-one", "title": "Sprint one", "status": "done", "started": "2026-10-01", "ended": "2026-11-10", "done": 21, "left": 0, "section": null, "next": null },
-        { "id": "sprint-two", "title": "Sprint two", "status": "active", "started": "2026-11-11", "ended": null, "done": 4, "left": 9, "section": "Day 5", "next": "Heaps drill" }
+        { "id": "sprint-two", "title": "Sprint two", "status": "active", "started": "2026-11-11", "ended": null, "done": 4, "left": 9, "section": "Day 5", "next": "Heaps drill", "sheet": { "done": 3, "total": 8, "topics": [{ "topic": "Arrays", "done": 3, "total": 5 }, { "topic": "Graphs", "done": 0, "total": 3 }] } }
       ],
       "current": { "phase": "sprint-two", "section": "Day 5", "step": "Heaps drill" },
       "concepts": ["c/two-pointers", "c/heaps", "c/missing"],

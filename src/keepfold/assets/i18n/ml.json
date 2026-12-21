@@ -596,6 +596,7 @@
   "Now": "ഇപ്പോൾ",
   "Past companies ({n})": "പഴയ കമ്പനികൾ ({n})",
   "Phases": "ഘട്ടങ്ങൾ",
+  "Problems by topic": "വിഷയം അനുസരിച്ച് ചോദ്യങ്ങൾ",
   "Placement prep": "പ്ലേസ്മെന്റ് തയ്യാറെടുപ്പ്",
   "It did not finish. What was already saved is safe; try it again.": "ഇത് പൂർത്തിയായില്ല. ഇതിനകം സേവ് ചെയ്തത് സുരക്ഷിതമാണ്; വീണ്ടും ശ്രമിക്കൂ.",
   "It needs the search model first. Download it and run the import again.": "ഇതിന് ആദ്യം സെർച്ച് മോഡൽ വേണം. അത് ഡൗൺലോഡ് ചെയ്ത് ഇംപോർട്ട് വീണ്ടും റൺ ചെയ്യൂ.",
@@ -1918,6 +1919,10 @@
   "{done} of {n} step ticked | {done} of {n} steps ticked": {
     "one": "{n}-ൽ {done} സ്റ്റെപ്പ് പൂർത്തിയായി",
     "other": "{n}-ൽ {done} സ്റ്റെപ്പ് പൂർത്തിയായി"
+  },
+  "{done} of {n} problem | {done} of {n} problems": {
+    "one": "{n}-ൽ {done} ചോദ്യം പൂർത്തിയായി",
+    "other": "{n}-ൽ {done} ചോദ്യങ്ങൾ പൂർത്തിയായി"
   },
   "{done} of {n} still in place": "{n}-ൽ {done} ഇപ്പോഴും അതേപടി",
   "{files} starts another keepfold than the installed app, so its updates do not reach Claude Desktop. Apply under Connect points it at the installed one (backup beside the file); then quit Claude Desktop from the tray and open it again.": "{files} ഇൻസ്റ്റാൾ ചെയ്ത ആപ്പിൽ നിന്ന് വ്യത്യസ്തമായ keepfold തുടങ്ങുന്നു, അതിനാൽ അതിന്റെ അപ്ഡേറ്റുകൾ Claude Desktop-ൽ എത്തുന്നില്ല. ബന്ധിപ്പിക്കുക എന്നതിന് കീഴിലെ പ്രയോഗിക്കുക അതിനെ ഇൻസ്റ്റാൾ ചെയ്തതിലേക്ക് തിരിക്കും (ഫയലിന് അരികെ ബാക്കപ്പ്); എന്നിട്ട് ട്രേയിൽ നിന്ന് Claude Desktop അടച്ച് വീണ്ടും തുറക്കൂ.",

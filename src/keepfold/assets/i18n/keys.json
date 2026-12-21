@@ -9416,6 +9416,15 @@
     ],
     "plural": false
   },
+  "Problems by topic": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Process now": {
     "where": [
       "app"
@@ -16536,6 +16545,15 @@
       "src/dash/home/Week.tsx"
     ],
     "plural": false
+  },
+  "{done} of {n} problem | {done} of {n} problems": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": true
   },
   "{done} of {n} step ticked | {done} of {n} steps ticked": {
     "where": [

@@ -65,3 +65,13 @@ export function topicsOfPath(h: Home, p: PathRow): Topic[] {
   const nodes = ((h.graph?.nodes || []) as any[]).filter((n) => n.kind === 'domain' && domains.has(n.id));
   return topicsOf({ ...h, graph: { nodes: [...nodes, ...mine] } }, undefined);
 }
+
+export type SheetBars = { done: number; total: number; pct: number; topics: { topic: string; done: number; total: number; pct: number }[] };
+const share = (done: number, total: number) => (total ? Math.round((100 * done) / total) : 0);
+
+/** A phase's problem sheet with each share worked out, or null when its steps are not problem links. */
+export function sheetBars(phase: PathRow['phases'][number]): SheetBars | null {
+  const s = phase.sheet;
+  if (!s || !s.total) return null;
+  return { done: s.done, total: s.total, pct: share(s.done, s.total), topics: (s.topics ?? []).filter((x) => x.total).map((x) => ({ ...x, pct: share(x.done, x.total) })) };
+}

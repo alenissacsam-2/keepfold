@@ -39,6 +39,7 @@ from keepfold.cli import (
     search,  # noqa: F401
     serve,  # noqa: F401
     session,
+    sheet,
     study,  # noqa: F401
     topics,
     vault_tools,  # noqa: F401
@@ -120,6 +121,7 @@ for _name, _sub in (
     ("model", model.model_app),
     ("eval", evaluate.eval_app),
     ("topics", topics.topics_app),
+    ("sheet", sheet.sheet_app),
     ("index", catalog.index_app),
     ("sample", scaffold.sample_app),
     ("chats", chats.chats_app),

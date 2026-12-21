@@ -45,7 +45,7 @@ PANELS = {
         "export",
     ),
     "History and backups": ("history", "undo", "void", "replay", "restore", "backup", "sync"),
-    "Learning": ("log", "lessons", "concept", "catalog", "topics", "paths", "session"),
+    "Learning": ("log", "lessons", "concept", "catalog", "topics", "paths", "sheet", "session"),
     "Search and models": ("model", "index", "llm", "chats", "night", "harvest", "sample"),
     "For AI apps": ("mcp", "brain", "agent-text", "business", "vault"),
     "Checks": ("lint", "relink", "rollups", "eval", "chat"),
