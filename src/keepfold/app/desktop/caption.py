@@ -16,7 +16,7 @@ __all__ = ("PHASES", "colorref", "phase_now", "saved_phase", "ground", "bare", "
 log = logging.getLogger(__name__)
 
 DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR = 35, 36
-WTA_NONCLIENT, WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON = 1, 0x1, 0x2
+WTA_NONCLIENT, WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON, WTNCA_NOSYSMENU = 1, 0x1, 0x2, 0x4
 INK, STAR = "#17151C", "#F4F2F7"
 # phase -> (caption = the sky's top stop, caption text); DESIGN.md
 PHASES = {
@@ -55,8 +55,8 @@ def ground(phase: str | None = None) -> str:
 
 
 def bare(window) -> bool:
-    """Draw no icon and no title in the caption bar; the taskbar and Alt+Tab keep both, and the
-    system menu (Alt+Space) stays. True when the theme accepted it."""
+    """Draw no icon and no title in the caption bar; the taskbar and Alt+Tab keep both, and a
+    right-click on the bar still opens the window menu. True when the theme accepted it."""
     try:
         if sys.platform != "win32":
             return False
@@ -65,7 +65,9 @@ def bare(window) -> bool:
         class WtaOptions(ctypes.Structure):
             _fields_ = (("flags", ctypes.c_uint32), ("mask", ctypes.c_uint32))
 
-        hide = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON
+        # Windows 11 still draws the icon unless NOSYSMENU is set too; it only drops the icon's
+        # click menu (Alt+Space never reached it: WebView2 holds the keyboard)
+        hide = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON | WTNCA_NOSYSMENU
         opts = WtaOptions(hide, hide)
         hwnd = window.native.Handle.ToInt32()
         hr = ctypes.windll.uxtheme.SetWindowThemeAttribute(

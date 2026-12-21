@@ -88,8 +88,8 @@ def test_bare_hides_the_caption_icon_and_title(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(uxtheme=theme), raising=False)
     assert caption.bare(window()) is True
-    # WTA_NONCLIENT with NODRAWCAPTION | NODRAWICON, and no NOSYSMENU: Alt+Space still works
-    assert theme.calls == [(42, 1, 0x3, 0x3, 8)]
+    # WTA_NONCLIENT with NODRAWCAPTION | NODRAWICON | NOSYSMENU: Windows 11 drew the icon without it
+    assert theme.calls == [(42, 1, 0x7, 0x7, 8)]
 
 
 def test_bare_never_raises(monkeypatch):
