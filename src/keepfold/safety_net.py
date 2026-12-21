@@ -56,11 +56,11 @@ import logging
 import re
 from collections import Counter
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
-from keepfold import chat_import, localllm, planner, tags, topics
+from keepfold import chat_import, filing, localllm, planner, tags, topics
 from keepfold.catalog import Catalog, page_slug, slugify
 from keepfold.events import EventLog, live, local_day, parse_ts, void_event
 from keepfold.index import STOPWORDS, Index
@@ -82,7 +82,11 @@ BEFORE, AFTER = timedelta(minutes=2), timedelta(minutes=30)  # around the chat's
 MATCH_COS = 0.85
 EMBED_CHARS, MODEL_CHARS = 1500, 3000
 NAME_CHARS, NAME_WORDS, MIN_NAME = 60, 6, 4
-DOMAIN, AREA = "From chats", "Unsorted"  # where a new concept goes when the chat has no area
+DOMAIN, AREA = "From chats", "Unsorted"  # where a new concept goes when nothing else fits
+# cosine of a new name to an area's concept centroid that counts as "close" (a guess: not yet
+# tuned on a real vault)
+AREA_COS = 0.70
+_SLUG = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)+")
 LEARNING = ("ask", "grade", "taught")  # event kinds
 LEARNING_LOGS = ("touch", "taught", "self_report")  # log payload kinds
 KEPT_KEYS = ("touched", "taught")  # what a chat's ledger row keeps when its text changed
@@ -113,6 +117,7 @@ class Chat:
     start: datetime | None  # UTC, from the turn headings
     end: datetime | None
     day: str
+    at: list[datetime] = field(default_factory=list)  # each turn's time, when every turn has one
 
     @property
     def text(self) -> str:
@@ -154,7 +159,8 @@ def chat_of(note) -> Chat | None:
     if not day and times:
         day = local_day(min(times))
     title = str(note.fields.get("title") or note.id)
-    return Chat(note.id, title, turns, min(times, default=None), max(times, default=None), day)
+    at = times if len(times) == len(turns) else []
+    return Chat(note.id, title, turns, min(times, default=None), max(times, default=None), day, at)
 
 
 def _during(event: dict, chat: Chat) -> bool:
@@ -232,13 +238,21 @@ def _pattern(names) -> re.Pattern | None:
     return re.compile(r"(?<!\w)(?:" + "|".join(alts) + r")(?!\w)", re.IGNORECASE) if alts else None
 
 
+def _unslug(name: str) -> str:
+    """A slug-shaped name ("tree-dp-height" or "binary_search") as title-case words; any other
+    name as it is. One dash is left alone: "two-pointer" and "e-commerce" are words."""
+    if _SLUG.fullmatch(name) and ("_" in name or name.count("-") >= 2):
+        return " ".join(w.capitalize() for w in re.split(r"[-_]", name))
+    return name
+
+
 def clean_name(raw, text: str | None = None) -> str | None:
     """A model's concept name, tidied, or None when it is junk: too short or long, generic,
     markup or a link, a secret, or none of its longer words occurs in the chat `text`. With no
     `text` (a chat model named it in a tool call) there is no chat check and 2 letters do."""
     if not isinstance(raw, str):
         return None
-    name = " ".join(raw.split()).strip(" .,;:-'\"")
+    name = _unslug(" ".join(raw.split()).strip(" .,;:-'\""))
     if (
         not name
         or len(name) > NAME_CHARS
@@ -366,27 +380,49 @@ class Linker:
                 return "match", ids[k]
         return "new", None
 
-    def area(self, matched: list[str], hub: str | None = None) -> str:
-        """The area most `matched` concepts share, else the one most concepts filed under `hub`
-        share, else DOMAIN > AREA (made once)."""
-
-        def common(ids):
-            areas = Counter(
-                e.parent
-                for c in ids
-                if (e := self.catalog.entries.get(c))
-                and e.kind == "concept"
-                and c not in self.hide
-                and e.parent
-                and e.parent not in self.hide
+    def area(
+        self, matched: list[str], hub: str | None = None, *, name: str = "", hours=None
+    ) -> str:
+        """The area to file a new concept `name` under, the first that fits: the one most
+        `matched` concepts share (weighed by `hours`, see filing.weighted_area), taken only when
+        `name` is close to it; the one most concepts under `hub` share; the fullest area of the
+        domain `name` clearly belongs to; else DOMAIN > AREA (made once)."""
+        cat, hide = self.catalog, self.hide
+        aid = filing.weighted_area(cat, hide, matched, hours or {})
+        if aid and name and not self._close(name, aid):
+            aid = None
+        aid = (
+            aid
+            or (
+                hub
+                and filing.weighted_area(
+                    cat, hide, sorted(topics.members(self.index, self.tree).get(hub, ())), {}
+                )
             )
-            return areas.most_common(1)[0][0] if areas else None
-
-        aid = common(matched) or (
-            hub and common(sorted(topics.members(self.index, self.tree).get(hub, ())))
+            or (name and filing.fullest_area(cat, hide, name))
         )
-        if aid:
-            return aid
+        return aid or self._drawer()
+
+    def _close(self, name: str, aid: str) -> bool:
+        """Is `name` close to area `aid`: shared words, or (an embedder in memory) the cosine to
+        the centroid of the area's concept pages."""
+        if filing.close_to_area(self.catalog, name, aid):
+            return True
+        v = self.vectors()
+        if v is None or v[1] is None:
+            return False
+        import numpy as np
+
+        ids, vs = v[1]
+        rows = [k for k, c in enumerate(ids) if self.catalog.entries[c].parent == aid]
+        if not rows:
+            return False
+        centre, mine = np.asarray(vs)[rows].mean(axis=0), np.asarray(self.vec(name))
+        norm = float(np.linalg.norm(centre) * np.linalg.norm(mine))
+        return norm > 0 and float(centre @ mine) / norm >= AREA_COS
+
+    def _drawer(self) -> str:
+        """The catch-all area, DOMAIN > AREA, made when it is not there yet."""
         cat = self.catalog
         did = slugify(DOMAIN)
         if getattr(cat.entries.get(did), "kind", None) != "domain":
@@ -397,14 +433,23 @@ class Linker:
         return aid
 
     def create(
-        self, name: str, matched: list[str], text: str = "", parent: str | None = None
+        self,
+        name: str,
+        matched: list[str],
+        text: str = "",
+        parent: str | None = None,
+        *,
+        hours=None,
     ) -> tuple[str | None, bool]:
         """(concept id, created) for a name no concept matched; (None, False) when refused.
         `text`: more words to place it by (a summary), embedded with the name. `parent`: the
-        area to file it under, instead of the one the session's concepts share."""
+        area to file it under, instead of the one the session's concepts share. `hours`: as
+        `area`'s."""
         hub = self.hub(f"{name}\n{text}".strip())
         try:
-            cid = self.catalog.add("concept", name, parent or self.area(matched, hub))
+            cid = self.catalog.add(
+                "concept", name, parent or self.area(matched, hub, name=name, hours=hours)
+            )
         except VaultError as e:
             dups = e.did_you_mean or []
             if e.code == "duplicate_suggested":  # keepfold_add's "did you mean": the first one
@@ -419,12 +464,18 @@ class Linker:
         return cid, True
 
     def link(
-        self, name: str, matched: list[str], text: str = "", parent: str | None = None
+        self,
+        name: str,
+        matched: list[str],
+        text: str = "",
+        parent: str | None = None,
+        *,
+        hours=None,
     ) -> tuple[str | None, bool]:
         """(concept id, created), or (None, False) for a name refused or hidden."""
         what, cid = self.resolve(name)
         if what == "new":
-            return self.create(name, matched, text, parent)
+            return self.create(name, matched, text, parent, hours=hours)
         return cid, False
 
 
@@ -529,12 +580,12 @@ class _Pass:
         for name in ask_model(self.runner, chat):
             if self.taught_today >= TAUGHT_PER_DAY:
                 break
-            cid = self._concept_to_teach(name, matched, rec, done)
+            cid = self._concept_to_teach(name, matched, rec, done, chat)
             if cid is not None:
                 self._record_taught(chat, cid, matched, rec)
 
     def _concept_to_teach(
-        self, name: str, matched: list[str], rec: dict, done: set[str]
+        self, name: str, matched: list[str], rec: dict, done: set[str], chat: Chat
     ) -> str | None:
         """The concept id a model's `name` stands for, made when it is new; None when nothing
         is to be recorded: a hidden concept, a refused or (dry run) not yet made name, or one the
@@ -548,7 +599,7 @@ class _Pass:
                 self.counts["new"] += 1
                 self.new_ids.append(page_slug(name))
                 return None
-            cid, made = self.link.create(name, matched)
+            cid, made = self.link.create(name, matched, hours=self._hours(chat, name, matched))
             if cid is None:
                 return None
         if made:
@@ -557,6 +608,11 @@ class _Pass:
         elif cid in rec["taught"] or cid in done:  # the chat model logged it already
             return None
         return cid
+
+    def _hours(self, chat: Chat, name: str, matched: list[str]) -> dict[str, float]:
+        """Hours between the chat turn that names `name` and each matched concept's turn."""
+        names_of = {c: [e.title, *e.aliases] for c in matched if (e := self.catalog.entries.get(c))}
+        return filing.turn_hours(chat.turns, chat.at, name, names_of)
 
     def _record_taught(self, chat: Chat, cid: str, matched: list[str], rec: dict) -> None:
         """Log one `taught` event for concept `cid` and count it."""

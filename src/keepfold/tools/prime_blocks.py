@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from itertools import zip_longest
 from typing import Any
 
-from keepfold import lesson_health, loops, origin, poison, prime, profiles, render, xray
+from keepfold import lesson_health, loops, origin, pending, poison, prime, profiles, render, xray
 from keepfold.events import local_day
 from keepfold.index import STOPWORDS, _wrap
 from keepfold.prime import (
@@ -198,6 +198,7 @@ def search(core, p: Pick, semantic, topics) -> None:
             keep=lambda i: p.notes.get(i, {}).get("kind") in TYPED_KINDS,
         )[0]
         p.hits = merge_hits(typed, p.hits)
+    p.hits = pending.drop_pending(p.hits, p.notes, p.evs)  # bare, unlearned: not served
     p.said = {h["id"]: h.get("summary") or h["title"] for h in p.hits}
     p.og = core._origin()  # a tag on each page line, from stored provenance
 

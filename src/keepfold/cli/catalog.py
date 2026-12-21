@@ -114,6 +114,101 @@ def concept_merge(src: str, dst: str, vault: VaultOpt = None) -> None:
     typer.echo(f"merged {src} into {dst}; remap logged")
 
 
+def _log_change(v, id: str, op: str, **extra) -> None:
+    """One `change` event for a repair command: what was done to concept `id`, source external."""
+    from keepfold.events import EventLog
+
+    change = {"tool": "concept", "id": id, "kind": "concept", "op": op, **extra}
+    EventLog(v).append(
+        session="cli",
+        kind="change",
+        source="external",
+        fields={"payload": {"note": op, "concept": id, "change": change}},
+    )
+
+
+DryRun = Annotated[bool, typer.Option("--dry-run", help="Say what would change; change nothing.")]
+
+
+@concept_app.command("move")
+@cli_command
+def concept_move(id: str, area: str, dry_run: DryRun = False, vault: VaultOpt = None) -> None:
+    """Move concept ID under AREA (catalog, parent, domain); its levels stay."""
+    from keepfold.catalog import Catalog
+
+    v = open_vault(vault)
+    cat = Catalog.load(v)
+    id, area = cat.resolve(id), cat.resolve(area, ("area",))
+    if dry_run:
+        typer.echo(f"would move {id} from {cat.entries[id].parent} to {area}")
+        return
+    old = cat.move(id, area)
+    _log_change(v, id, "move", target=area, **{"from": old})
+    typer.echo(f"moved {id} from {old} to {area}; change logged")
+
+
+@concept_app.command("retitle")
+@cli_command
+def concept_retitle(id: str, title: str, dry_run: DryRun = False, vault: VaultOpt = None) -> None:
+    """Give a domain, area or concept a new title; the old one stays as an alias."""
+    from keepfold.catalog import KINDS, Catalog
+
+    v = open_vault(vault)
+    cat = Catalog.load(v)
+    id = cat.resolve(id, KINDS)
+    if dry_run:
+        typer.echo(f"would retitle {id}: '{cat.entries[id].title}' -> '{title}'")
+        return
+    old = cat.retitle(id, title)
+    if cat.entries[id].kind == "concept":
+        _log_change(v, id, "retitle", target=title, **{"from": old})
+    typer.echo(f"retitled {id}: '{old}' -> '{title}'")
+
+
+@concept_app.command("retire")
+@cli_command
+def concept_retire(id: str, dry_run: DryRun = False, vault: VaultOpt = None) -> None:
+    """Retire concept ID: out of paths and the catalog; its page is kept."""
+    from keepfold.catalog import Catalog
+
+    v = open_vault(vault)
+    cat = Catalog.load(v)
+    id = cat.resolve(id)
+    if dry_run:
+        typer.echo(f"would retire {id} ({cat.entries[id].title})")
+        return
+    cat.retire(id)
+    _log_change(v, id, "retire")
+    typer.echo(f"retired {id}; its page is kept")
+
+
+@concept_app.command("remap-inbox")
+@cli_command
+def concept_remap_inbox(
+    slug: str, concept: str, dry_run: DryRun = False, vault: VaultOpt = None
+) -> None:
+    """Point the inbox name SLUG at CONCEPT (a remap event)."""
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog
+    from keepfold.vault import VaultError
+
+    v = open_vault(vault)
+    dst = Catalog.load(v).resolve(concept)
+    ref = f"inbox:{slug.removeprefix('inbox:')}"
+    if not any(e.get("object") == ref for e in EventLog(v).iter_events()):
+        raise VaultError("unknown_id", f"No event is filed under '{ref}'; check inbox.md.")
+    if dry_run:
+        typer.echo(f"would remap {ref} to {dst}")
+        return
+    EventLog(v).append(
+        session="cli",
+        kind="remap",
+        source="external",
+        fields={"object": f"concept:{dst}", "ref": ref},
+    )
+    typer.echo(f"remapped {ref} to {dst}")
+
+
 @concept_app.command("duplicates")
 @cli_command
 def concept_duplicates(

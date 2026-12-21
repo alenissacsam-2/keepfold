@@ -42,22 +42,25 @@ def test_taught_unknown_name_is_created_under_the_session_area_and_reused(root, 
                     "keepfold_log",
                     {
                         "kind": "taught",
-                        "payload": {"concept": "Sliding window", "summary": "a window that slides"},
+                        "payload": {
+                            "concept": "Sliding window over arrays",
+                            "summary": "a window that slides",
+                        },
                     },
                 )
             )
 
     run(root, body)
     assert outs[0]["display_line"].startswith(
-        "Created Sliding window under Data structures and algorithms › Arrays."
+        "Created Sliding window over arrays under Data structures and algorithms › Arrays."
     )
-    assert outs[0]["id"] == "sliding-window" and "id" not in outs[1]
-    assert outs[1]["display_line"] == "Taught, not yet checked: Sliding window"
-    e = Catalog.load(Vault(root)).entries["sliding-window"]
+    assert outs[0]["id"] == "sliding-window-over-arrays" and "id" not in outs[1]
+    assert outs[1]["display_line"] == "Taught, not yet checked: Sliding window over arrays"
+    e = Catalog.load(Vault(root)).entries["sliding-window-over-arrays"]
     assert e.parent == "dsa.arrays"  # the area the session's graded concept is in
-    page = (root / "concepts" / "sliding-window.md").read_text(encoding="utf-8")
+    page = (root / "concepts" / "sliding-window-over-arrays.md").read_text(encoding="utf-8")
     assert "[[topic-windows]]" in page  # related: the hub topics.attach picked
-    assert taught(root) == ["concept:sliding-window"] * 2
+    assert taught(root) == ["concept:sliding-window-over-arrays"] * 2
     assert not (root.parent / "home" / ".keepfold" / "models").exists()  # nothing downloaded
 
 

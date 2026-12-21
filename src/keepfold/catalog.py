@@ -34,6 +34,7 @@ PARENT_KIND = {"area": "domain", "concept": "area"}
 KINDS = ("domain", "area", "concept")
 SYNC_KEYS = ("adopted", "updated", "materialised", "skipped")
 SYNC_STAMP = ".keepfold/catalog-sync"
+RETIRED = "retired"  # a concept note's `status` once `retire` took it out of the catalog
 # path -> ((mtime_ns, size), data): in-process only. Readers share the data; every writer
 # starts from a deep copy (_reload), so the cached tree is never mutated.
 _LOADED: dict[Path, tuple[tuple[int, int], CommentedMap]] = {}
@@ -395,7 +396,8 @@ class Catalog:
         notes = {}
         for kind in KINDS:
             for note in read_notes(self.vault, kind):
-                if "merged_into" not in note.fields:  # merge took it out of the catalog
+                if "merged_into" not in note.fields and note.fields.get("status") != RETIRED:
+                    # merge and retire took it out of the catalog
                     notes[note.id] = (kind, note.fields)
         changed, adopted = False, {}
         for kind in KINDS:  # parents first, so a hand-made area can hold a hand-made concept
@@ -501,6 +503,24 @@ class Catalog:
         if "aliases" in note.fields:
             self.vault._edit_fields(kind, id, {"aliases": aliases})
 
+    def _repoint_requires(self, src: str, dst: str | None) -> None:
+        """Make every `requires` that names `src` name `dst` instead (`None`: drop it)."""
+        for e in self.entries.values():
+            if src in e.requires and e.id != src:
+                new = []
+                for r in (dst if r == src else r for r in e.requires):
+                    if r and r != e.id and r not in new:
+                        new.append(r)
+                self._node(e.id)[1]["requires"] = _to_yaml(new)
+
+    def _edit_note(self, kind: str, id: str, values: dict) -> None:
+        """Set front matter fields on the note of `id`; a catalog-only entry has none."""
+        try:
+            self.vault.read(kind, id)
+        except VaultError:
+            return
+        self.vault._edit_fields(kind, id, values)
+
     def merge(self, src: str, dst: str) -> None:
         """Fold concept `src` into `dst`. The caller appends the remap event."""
         with self.vault.lock():
@@ -518,20 +538,72 @@ class Catalog:
             self._node(dst)[1]["aliases"] = _to_yaml(aliases)
             seq, node = self._node(src)
             seq.remove(node)
-            for e in self.entries.values():  # keep requires pointing at live ids
-                if src in e.requires and e.id != src:
-                    new = []
-                    for r in (dst if r == src else r for r in e.requires):
-                        if r != e.id and r not in new:
-                            new.append(r)
-                    self._node(e.id)[1]["requires"] = _to_yaml(new)
+            self._repoint_requires(src, dst)
             self._save()
             self._note_aliases("concept", dst, aliases)
-            try:
-                self.vault.read("concept", src)
-            except VaultError:
-                return
-            self.vault._edit_fields("concept", src, {"merged_into": f"[[{dst}]]"})
+            self._edit_note("concept", src, {"merged_into": f"[[{dst}]]"})
+
+    def move(self, id: str, area: str) -> str:
+        """Move concept `id` under `area`: its catalog entry, and its note's `parent`, `domain`
+        and `areas` in step. Returns the area it left. Levels fold by id, so they do not change."""
+        with self.vault.lock():
+            self._reload()
+            id, area = self.resolve(id), self.resolve(area, ("area",))
+            e, a = self.entries[id], self.entries[area]
+            if e.parent == area:
+                raise VaultError("invalid_argument", f"'{id}' is already under '{area}'.")
+            seq, node = self._node(id)
+            seq.remove(node)
+            self._attach(node, area)
+            extra = [x for x in e.areas if x != area]
+            if "areas" in node or extra != e.areas:
+                node["areas"] = _to_yaml(extra)
+            self._save()
+            values = {"parent": f"[[{area}]]", "domain": a.domain, "areas": None}
+            if extra:
+                values["areas"] = [f"[[{x}]]" for x in extra]
+            self._edit_note("concept", id, values)
+            return e.parent or ""
+
+    def retitle(self, id: str, title: str) -> str:
+        """Give entry `id` a new title; the old one stays as an alias, so it still resolves.
+        Returns the old title."""
+        title = " ".join(str(title).split())
+        if not page_slug(title):
+            raise VaultError("invalid_argument", "The title needs at least one letter or digit.")
+        with self.vault.lock():
+            self._reload()
+            id = self.resolve(id, KINDS)
+            e = self.entries[id]
+            owner = next((i for n, i in self._names(KINDS) if n == title.casefold()), None)
+            if owner not in (None, id):
+                raise VaultError(
+                    "invalid_argument", f"'{title}' already names '{owner}'; merge them instead."
+                )
+            node = self._node(id)[1]
+            node["title"] = _to_yaml(title)
+            aliases = list(e.aliases)
+            known = {id, title.casefold(), *(a.casefold() for a in aliases)}  # the id names it too
+            if e.title.casefold() not in known:
+                aliases.append(e.title)
+                node["aliases"] = _to_yaml(aliases)
+            self._save()
+            self._edit_note(
+                e.kind, id, {"title": title, "aliases": aliases} if aliases else {"title": title}
+            )
+            return e.title
+
+    def retire(self, id: str) -> None:
+        """Take concept `id` out of the catalog (paths, views) and mark its page `status:
+        retired`. The page, its events and its levels stay; `sync` leaves it out."""
+        with self.vault.lock():
+            self._reload()
+            id = self.resolve(id)
+            seq, node = self._node(id)
+            seq.remove(node)
+            self._repoint_requires(id, None)
+            self._save()
+            self._edit_note("concept", id, {"status": RETIRED})
 
 
 def _node_of(e: Entry) -> CommentedMap:

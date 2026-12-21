@@ -23,8 +23,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import NamedTuple
 
-from keepfold import levels, loops
+from keepfold import levels, loops, pending
 from keepfold.catalog import page_slug
+from keepfold.events import EventLog
 from keepfold.index_cols import EDGE_KEYS, edge_targets, link_targets
 from keepfold.planner import coursework, path_concepts, sheet
 from keepfold.planner.assessments import _day
@@ -148,11 +149,17 @@ def paths(
         n.id: n.fields.get("status") for n in read_notes(vault, "problem") if not is_private(n)
     }
     by_id = {p["id"]: p for p in shown}
-    ctx = _Ctx(catalog, pcs, hide, today, created, activity(), by_id, pool, problems)
+    held = hide | _pending(vault)  # a bare, unlearned concept is on no path
+    ctx = _Ctx(catalog, pcs, held, today, created, activity(), by_id, pool, problems)
     found = [_path(key, group, ctx) for key, group in groups.items()]
     return sorted(
         found, key=lambda p: (p.status != "active", -_ordinal(p.last_day), p.title.casefold())
     )
+
+
+def _pending(vault) -> set[str]:
+    """The pending concepts (keepfold.pending): filed with no body or source, never learned."""
+    return pending.pending_ids(read_notes(vault, "concept"), EventLog(vault).iter_events())
 
 
 def _ordinal(day: str | None) -> int:
