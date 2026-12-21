@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react';
 
 // Keepfold's sounds, made in code (Web Audio): no audio files, nothing to fetch, so the static dashboard's
 // default-src 'none' is no obstacle. Five short sounds, one DynamicsCompressor on the master bus, an
@@ -144,13 +143,13 @@ export function setSoundMode(next: SoundMode) {
   }
   subs.forEach((f) => f());
 }
-const watch = (f: () => void) => {
+/** Call f whenever the sound mode changes (a React screen reads it with useSyncExternalStore; this module stays free of React, so node tests import it bare). */
+export const watchSoundMode = (f: () => void) => {
   subs.add(f);
   return () => {
     subs.delete(f);
   };
 };
-export const useSoundMode = () => useSyncExternalStore(watch, getSoundMode);
 
 // ---- the app's engine ----
 
