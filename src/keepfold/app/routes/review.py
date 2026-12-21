@@ -29,6 +29,12 @@ class ReviewRoutes:
         with self.reviewing:  # never beside a Review click (Review writes pages, tidy moves them)
             return Keepfold(Vault(root), build=False).tidy()  # tidy reads me/ pages only
 
+    def review_view(self) -> dict:
+        """`review()` for the GETs (the Review tab, Tonight), kept while nothing it reads changed
+        (`kept`): it costs seconds on a big vault and every visit asks again. The Review's own
+        clicks use `review()`, which is always fresh. Shared: read it, never change it."""
+        return self.kept("review", self.review)
+
     def review(self) -> dict:
         """The Review view and its badge count (keepfold.review); shown text only. UX-B: each
         card about a page carries `related` (`_related`)."""
@@ -1055,8 +1061,8 @@ class ReviewRoutes:
 
         v = self._vault()
         return {
-            **tonight.view(v, list(EventLog(v).iter_events()), datetime.now(UTC)),
-            "review": self.review(),
+            **tonight.view(v, list(EventLog(v).iter_events()), datetime.now(UTC), whole_log=True),
+            "review": self.review_view(),
         }
 
     def tonight_undo(self, body: dict) -> dict:

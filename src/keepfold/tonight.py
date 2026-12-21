@@ -158,9 +158,12 @@ def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) ->
     return {"title": NIGHT, "undo": UNDO_NIGHT, "day": last, "events": rows}
 
 
-def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> dict:
+def view(
+    vault, events: list[dict], now: datetime, tz: tzinfo | None = None, whole_log: bool = False
+) -> dict:
     """Everything the Tonight tab shows for the Keepfold day of `now` (`tz`: the local zone,
-    the system's by default)."""
+    the system's by default). `whole_log`: `events` is the vault's whole log, so tomorrow's due
+    list reads the cached fold of it, not a fold of `events` again."""
     from keepfold import claims, dashboard
 
     day = local_day(now, tz)
@@ -232,7 +235,7 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
         rows += 1
 
     tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
-    states, _ = planner.current_states(vault, day, cat, events)
+    states, _ = planner.current_states(vault, day, cat, None if whole_log else events)
     due = [
         c
         for c, st in states.items()

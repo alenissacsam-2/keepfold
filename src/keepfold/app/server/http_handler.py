@@ -239,6 +239,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._chat(body)
             return
         status.forget()  # an action: Status asks its slow probes again
+        self.app.memo.clear()
         self._run(self.app.post[path], body)
 
     def _json_body(self, path: str, ctype: str) -> dict | None:

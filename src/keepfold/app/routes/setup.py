@@ -401,33 +401,12 @@ class SetupRoutes:
         """Connect: the AI apps, plus (with a vault) the context packs for web chats and the
         per-agent profiles."""
         from keepfold import access, doctor, idmask, packs, profiles
-        from keepfold.events import EventLog
 
         extra = {}
         if self.entry() is not None:
             v = self._vault()
-            events = list(EventLog(v).iter_events())  # read once for every pack
-            last = packs.copied(events)
-
-            def size(n, s, text):  # changed only when copied before and now different
-                h = packs.digest(text)
-                return {
-                    "chars": s,
-                    "text": text,
-                    "hash": h,
-                    "changed": (n, s) in last and last[(n, s)] != h,
-                }
-
             extra = {
-                "packs": [
-                    {
-                        "id": n,
-                        "sizes": [
-                            size(n, s, t) for s, t in packs.sized(v, n, events=events).items()
-                        ],
-                    }
-                    for n in packs.PACKS
-                ],
+                "packs": self.kept("packs", lambda: self._packs(v), idmask.active()),
                 "profiles": profiles.load(v),
                 "scopes": list(access.SCOPES),
             }
@@ -443,6 +422,29 @@ class SetupRoutes:
             "skill_stale": doctor.stale_skills(),
             **extra,
         }
+
+    def _packs(self, v) -> list[dict]:
+        """Every context pack at each size, with its hash and whether it changed since it was
+        last copied; the log is read once for all of them."""
+        from keepfold import packs
+        from keepfold.events import EventLog
+
+        events = list(EventLog(v).iter_events())
+        last = packs.copied(events)
+
+        def size(n, s, text):  # changed only when copied before and now different
+            h = packs.digest(text)
+            return {
+                "chars": s,
+                "text": text,
+                "hash": h,
+                "changed": (n, s) in last and last[(n, s)] != h,
+            }
+
+        return [
+            {"id": n, "sizes": [size(n, s, t) for s, t in packs.sized(v, n, events=events).items()]}
+            for n in packs.PACKS
+        ]
 
     def pack_copied(self, body: dict) -> dict:
         """The owner pressed Copy on a context pack; one log event, so Connect can say
