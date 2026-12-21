@@ -61,14 +61,12 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 
 .hm-big { margin: 10px 0 0; font-size: 52px; }
 /* the one filled action of the page: ember fill, 44 px, at the top of the tile (the tag inside is the tile's own) */
-.hm-start.k-btn { height: 44px; min-height: 44px; margin-top: 12px; padding-block: 0; font-weight: 600; }
+.hm-start.k-btn { margin-top: 12px; font-weight: 600; }  /* height stays auto (.hm-wide): a longer label wraps inside the button, never past it */
 .hm-due .k-bars { margin-top: 12px; }
 .hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
 .hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
 .hm-due-rows li span { overflow-wrap: anywhere; }
 .hm-due-rows .hm-dot { align-self: center; }
-/* the kit's count tag is white on a 20% wash of the primary: 3.4:1. On this button it is a shade darker instead. */
-.hm-due .k-btn .k-t { background: rgb(0 0 0 / 0.2); }
 .hm-due-rows .hm-soft { margin: 0; font-weight: 450; }
 
 /* Just kept */

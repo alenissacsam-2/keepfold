@@ -1409,7 +1409,9 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
                 "document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"
             ),
             ev(RO("#step-llm")),
-            ev("[...document.querySelectorAll('#step-llm .st-code pre')].map((x) => x.textContent)"),
+            ev(
+                "[...document.querySelectorAll('#step-llm .st-code pre')].map((x) => x.textContent)"
+            ),
             ev(
                 "[...document.querySelectorAll('#step-llm [role=radio]')].map((r) => [r.dataset.id, r.getAttribute('aria-checked')])"
             ),
@@ -1590,7 +1592,9 @@ def test_setup_every_control_sends_once_shows_busy_and_a_failure_is_an_error_toa
             click("#step-vault .k-btn[data-variant=primary]"),
             wait(60),
             click("#step-vault .k-btn[data-variant=primary]"),
-            ev("document.querySelector('#step-vault .k-btn[data-variant=primary]').getAttribute('aria-busy')"),
+            ev(
+                "document.querySelector('#step-vault .k-btn[data-variant=primary]').getAttribute('aria-busy')"
+            ),
             wait(3000),
             ev(
                 "[window.__posts, document.querySelector('#step-vault .k-btn[data-variant=primary]').getAttribute('aria-busy'), document.querySelector('#step-vault .k-btn[data-variant=primary]').disabled]"

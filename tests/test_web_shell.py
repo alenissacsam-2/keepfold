@@ -311,7 +311,9 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_
         init=[STUB, BUSINESS + NEEDS],
     )
     r = out["results"]
-    assert "Business" in r[2] and r[2][0] == "Dashboard and notes folder"  # the first row of the settings list
+    assert (
+        "Business" in r[2] and r[2][0] == "Dashboard and notes folder"
+    )  # the first row of the settings list
     # the count is a badge in the row; the name is "Needs you, 3 waiting" and the row says it once
     assert r[4] == ["Needs you3, 3 waiting", "3", False]
     # folded: icon only, a plain 8 px ember dot on the icon's corner, the same name

@@ -233,7 +233,11 @@ def test_no_html_sink_and_no_fetch_in_the_brain_list_and_the_reader_source():
     sinks = re.compile(
         r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|eval\s*\(|new Function"
     )
-    files = [*sorted((SRC / "reader").glob("*.ts*")), SRC / "reader.css", SRC / "brain" / "List.tsx"]
+    files = [
+        *sorted((SRC / "reader").glob("*.ts*")),
+        SRC / "reader.css",
+        SRC / "brain" / "List.tsx",
+    ]
     assert len(files) >= 6
     for p in files:
         text = p.read_text(encoding="utf-8")

@@ -304,7 +304,9 @@ def test_the_import_status_card_goes_from_first_use_to_a_last_import_date(tmp_pa
     )
     last = bpage(tmp_path, url, bsetup(), [ev(LIFE)])
     clean(last)
-    assert last["v"][-1].startswith("DoneLast importNew visits come in on their own while Keepfold runs.2026-12-10T08:00:00Z")
+    assert last["v"][-1].startswith(
+        "DoneLast importNew visits come in on their own while Keepfold runs.2026-12-10T08:00:00Z"
+    )
     none = bpage(
         tmp_path,
         url,
@@ -437,7 +439,11 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
         "window.__stub['/api/" + hash_ + "'] = () => new Promise(() => {}); 0"
     )  # an answer that never comes
     # the four settings pages draw the settings skeleton (three panels of rows); the review and wrap-up pages keep the card skeleton
-    SK = (".st-skel .st-panel", ".st-sk", ".st-skel .st-panel") if hash_ in ("setup", "connect", "llm", "browse") else (".sk-card", ".sk-bar", ".icard-notch")
+    SK = (
+        (".st-skel .st-panel", ".st-sk", ".st-skel .st-panel")
+        if hash_ in ("setup", "connect", "llm", "browse")
+        else (".sk-card", ".sk-bar", ".icard-notch")
+    )
     out = run_page(
         tmp_path,
         url + "#" + hash_,
@@ -447,7 +453,13 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
             ev(
                 "(() => { const b = document.querySelector('#s-"
                 + hash_
-                + " .body'); return [b.getAttribute('data-state'), b.querySelectorAll('" + SK[0] + "').length, b.querySelectorAll('" + SK[1] + "').length > 6, b.querySelectorAll('" + SK[2] + "').length, !!document.querySelector('.sheet.ph')]; })()"
+                + " .body'); return [b.getAttribute('data-state'), b.querySelectorAll('"
+                + SK[0]
+                + "').length, b.querySelectorAll('"
+                + SK[1]
+                + "').length > 6, b.querySelectorAll('"
+                + SK[2]
+                + "').length, !!document.querySelector('.sheet.ph')]; })()"
             ),
         ],
         init=[

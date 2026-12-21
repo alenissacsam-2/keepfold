@@ -1009,7 +1009,9 @@ def test_chips_fields_and_compare_columns_lay_out_as_the_spec_says(tmp_path, url
     )  # stacked under 600
     assert g320["hscroll"] is False and g599["hscroll"] is False
     chip = g1440["chip"]
-    assert chip[0] == 40 and float(chip[1][:-2]) >= 16  # 40 px tall (the hit-area minimum), fully round
+    assert (
+        chip[0] == 40 and float(chip[1][:-2]) >= 16
+    )  # 40 px tall (the hit-area minimum), fully round
     assert chip[2] != chip[4]  # pressed and not pressed differ by fill
     assert chip[5] == "dashed" and chip[7] == "none"
 

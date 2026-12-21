@@ -28,6 +28,16 @@ def _step(done: int, left: int) -> dict | None:
     return {"n": done + 1, "of": total} if total else None
 
 
+def _due_by_subject(states: dict, catalog, today: date) -> dict[str, int]:
+    """How many concepts of each subject are due today."""
+    due: dict[str, int] = {}
+    for cid, st in states.items():
+        if planner.is_due(st, today.isoformat()):
+            subject = planner._subject(catalog, cid)
+            due[subject] = due.get(subject, 0) + 1
+    return due
+
+
 def subject_rows(
     tracks: list[dict],
     notes: dict,
@@ -43,11 +53,7 @@ def subject_rows(
     `tracks` is planner.plans() (non-private, not ended, unchecked steps); `notes` maps a track
     id to its parsed note; `active` is planner.last_active() (subject -> {ts, day}); `states`
     the concept states; `created` loops.created. `due` counts the subject's concepts due today."""
-    due: dict[str, int] = {}
-    for cid, st in states.items():
-        if planner.is_due(st, today.isoformat()):
-            subject = planner._subject(catalog, cid)
-            due[subject] = due.get(subject, 0) + 1
+    due = _due_by_subject(states, catalog, today)
     cutoff = today - timedelta(days=ACTIVE_DAYS)
     rows = []
     for t in tracks:

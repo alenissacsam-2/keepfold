@@ -18,15 +18,24 @@ from test_web_dash_home import TODAY, app, rich, snap
 from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
-pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow, pytest.mark.xdist_group("browser")]
+pytestmark = [
+    pytest.mark.usefixtures("home", "fakes"),
+    pytest.mark.slow,
+    pytest.mark.xdist_group("browser"),
+]
 
 TOAST = "(document.querySelector('.toast-msg') || {}).textContent || ''"
 HOSTILE = "Paging exam is on 14 Jan. [Still right?](http://evil.example/x) ![i](http://evil.example/i.png) <img src=x onerror=alert(1)>"
 VIEW = {
     "count": 4,
-    "today": [{"type": t, "key": k} for t, k in [("pending", "p1"), ("goal", "g1"), ("rule", "r1"), ("conflict", "c1")]],
+    "today": [
+        {"type": t, "key": k}
+        for t, k in [("pending", "p1"), ("goal", "g1"), ("rule", "r1"), ("conflict", "c1")]
+    ],
     "pending": [{"key": "p1", "text": HOSTILE, "page": "profile"}],
-    "stale": [{"key": "g1", "id": "g1", "text": "You prefer morning study. Still true?", "page": "goals"}],
+    "stale": [
+        {"key": "g1", "id": "g1", "text": "You prefer morning study. Still true?", "page": "goals"}
+    ],
     "rules": [{"key": "r1", "text": "Use short sentences", "chats": 3, "page": "preferences"}],
     "conflicts": [{"key": "c1", "left": {"text": "a"}, "right": {"text": "b"}}],
     "contra": [],
@@ -63,17 +72,70 @@ def student(**over) -> dict:
     d = rich(day=TODAY)
     ids = [p["id"] for p in d["pages"]]
     d["pages"] = [{**p, "links": [i for i in ids if i != p["id"]][:2]} for p in d["pages"]]
-    d["brain"] = {"nodes": {"ids": ids, "added": {ids[0]: _ago(0.03), ids[1]: _ago(2), ids[2]: _ago(30), ids[3]: _ago(100), ids[5]: _ago(24 * 40)}}}
+    d["brain"] = {
+        "nodes": {
+            "ids": ids,
+            "added": {
+                ids[0]: _ago(0.03),
+                ids[1]: _ago(2),
+                ids[2]: _ago(30),
+                ids[3]: _ago(100),
+                ids[5]: _ago(24 * 40),
+            },
+        }
+    }
     d["today"] = [
-        {"kind": "refresh", "id": "notes/limits", "title": "Limits and continuity", "state": "needs_refresh", "why": "Due for review"},
-        {"kind": "unchecked", "id": "notes/series", "title": "Series", "state": "learning", "why": "Taught, not yet checked"},
-        {"kind": "new", "id": "notes/rust", "title": "Rust ownership", "state": "not_started", "why": "Ready to learn"},
+        {
+            "kind": "refresh",
+            "id": "notes/limits",
+            "title": "Limits and continuity",
+            "state": "needs_refresh",
+            "why": "Due for review",
+        },
+        {
+            "kind": "unchecked",
+            "id": "notes/series",
+            "title": "Series",
+            "state": "learning",
+            "why": "Taught, not yet checked",
+        },
+        {
+            "kind": "new",
+            "id": "notes/rust",
+            "title": "Rust ownership",
+            "state": "not_started",
+            "why": "Ready to learn",
+        },
     ]
     d["brain"]["lobes"] = [{"id": "c1", "slot": 1}, {"id": "c2", "slot": 3}]
     d["subjects"] = [
-        {"id": "history", "title": "History", "step": {"n": 1, "of": 6}, "summary": None, "last_day": None, "started": TODAY, "due": 0},
-        {"id": "economics", "title": "Economics", "step": {"n": 2, "of": 5}, "summary": None, "last_day": TODAY, "started": "2026-12-01", "due": 3},
-        {"id": "prep", "title": "Placement prep", "step": None, "summary": "Daily drills, then mocks.", "last_day": "2026-12-10", "started": "2026-11-20", "due": 0},
+        {
+            "id": "history",
+            "title": "History",
+            "step": {"n": 1, "of": 6},
+            "summary": None,
+            "last_day": None,
+            "started": TODAY,
+            "due": 0,
+        },
+        {
+            "id": "economics",
+            "title": "Economics",
+            "step": {"n": 2, "of": 5},
+            "summary": None,
+            "last_day": TODAY,
+            "started": "2026-12-01",
+            "due": 3,
+        },
+        {
+            "id": "prep",
+            "title": "Placement prep",
+            "step": None,
+            "summary": "Daily drills, then mocks.",
+            "last_day": "2026-12-10",
+            "started": "2026-11-20",
+            "due": 0,
+        },
     ]
     return {**d, **over}
 
@@ -82,9 +144,38 @@ def memory(**over) -> dict:
     """The memory edition's home: people, a week of things kept, a page from this day last year, an idea that came back."""
     d = student(edition="personal", studies=False, today=[], first_run=False, subjects=[])
     day = lambda n: (datetime.fromisoformat(TODAY) - timedelta(days=n)).strftime("%Y-%m-%d")  # noqa: E731
-    item = lambda n, kind, i: {"ts": f"{day(n)}T09:30:00+05:30", "day": day(n), "kind": kind, "id": f"x{i}", "title": "t", "detail": "d", "subject": None}  # noqa: E731
-    d["feed"] = {"today": [item(0, "note", 1), item(0, "chat", 2), item(0, "note", 3)], "week": [item(2, "journal", 4), item(3, "note", 5), item(3, "chat", 6), item(5, "note", 7)]}
-    d["pages"] = [*d["pages"], {"id": "notes/flat", "title": "First week in the flat", "kind": "note", "cluster": None, "summary": None, "date": "2025-12-12", "body": "", "tags": [], "props": {}, "links": []}]
+
+    def item(n, kind, i):
+        when = day(n)
+        return {
+            "ts": f"{when}T09:30:00+05:30",
+            "day": when,
+            "kind": kind,
+            "id": f"x{i}",
+            "title": "t",
+            "detail": "d",
+            "subject": None,
+        }
+
+    d["feed"] = {
+        "today": [item(0, "note", 1), item(0, "chat", 2), item(0, "note", 3)],
+        "week": [item(2, "journal", 4), item(3, "note", 5), item(3, "chat", 6), item(5, "note", 7)],
+    }
+    d["pages"] = [
+        *d["pages"],
+        {
+            "id": "notes/flat",
+            "title": "First week in the flat",
+            "kind": "note",
+            "cluster": None,
+            "summary": None,
+            "date": "2025-12-12",
+            "body": "",
+            "tags": [],
+            "props": {},
+            "links": [],
+        },
+    ]
     return {**d, **over}
 
 
@@ -95,8 +186,14 @@ def phone(steps: list, **cfg) -> dict:
 # ---- the screenshots (KEEPFOLD_SHOTS=<folder>) ----
 
 SHOTS = [  # name, home, live, sky, width, height
-    *[(f"desk-home-{sky}", student, True, sky, 1440, 900) for sky in ("dawn", "day", "dusk", "night")],
-    *[(f"desk-mhome-{sky}", memory, True, sky, 1440, 900) for sky in ("dawn", "day", "dusk", "night")],
+    *[
+        (f"desk-home-{sky}", student, True, sky, 1440, 900)
+        for sky in ("dawn", "day", "dusk", "night")
+    ],
+    *[
+        (f"desk-mhome-{sky}", memory, True, sky, 1440, 900)
+        for sky in ("dawn", "day", "dusk", "night")
+    ],
     ("phone-home-day", student, True, "day", 390, 844),
     ("phone-home-night", student, True, "night", 390, 844),
     ("phone-mhome-day", memory, True, "day", 390, 844),
@@ -106,7 +203,9 @@ SHOTS = [  # name, home, live, sky, width, height
 ]
 
 
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
 @pytest.mark.parametrize("name,make,is_live,sky,w,h", SHOTS, ids=[s[0] for s in SHOTS])
 def test_screenshots(tmp_path, url, name, make, is_live, sky, w, h):
     from test_web_shell import run_page
@@ -116,7 +215,11 @@ def test_screenshots(tmp_path, url, name, make, is_live, sky, w, h):
     if is_live:
         target, init = url + f"&sky={sky}", app(make(), NEEDS + ASKED)
     else:
-        target, init = snap(tmp_path, make(as_of=_now_iso(), day=_now_iso()[:10]), name + ".html") + f"?sky={sky}", [STUB]
+        target, init = (
+            snap(tmp_path, make(as_of=_now_iso(), day=_now_iso()[:10]), name + ".html")
+            + f"?sky={sky}",
+            [STUB],
+        )
     steps = [until(HOME), wait(900), {"op": "shot", "path": str(d / f"{name}-built.png")}]
     out = run_page(tmp_path, target, steps, width=w, height=h, dpr=1, init=init)
     assert out["errors"] == [] and out["csp"] == []
@@ -132,8 +235,14 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
         [
             until(f"!!{CARD}"),
             E("head", "document.querySelector('#needs-h').textContent"),
-            E("first", f"[{TEXT}, document.querySelector('.hm-qkind').textContent, document.querySelectorAll('.hm-needs a, .hm-needs img').length]"),
-            E("btns", "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => [b.textContent, b.dataset.sound, b.dataset.variant, b.getBoundingClientRect().height >= 40])"),
+            E(
+                "first",
+                f"[{TEXT}, document.querySelector('.hm-qkind').textContent, document.querySelectorAll('.hm-needs a, .hm-needs img').length]",
+            ),
+            E(
+                "btns",
+                "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => [b.textContent, b.dataset.sound, b.dataset.variant, b.getBoundingClientRect().height >= 40])",
+            ),
             E("badge", "document.querySelector('.ks-side .k-badge').textContent"),
             click(".hm-later"),
             U("second", f"{TEXT} === 'You prefer morning study. Still true?'"),
@@ -155,11 +264,21 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
     )
     v = out["by"]
     assert v["head"] == "Needs you · 1 of 3"  # the conflict is answered in Needs you itself
-    assert v["first"] == ["Paging exam is on 14 Jan. Still right?  <img src=x onerror=alert(1)>", "Waiting for your approval", 0]  # the link keeps its words, the image is gone, the markup stays text
-    assert v["btns"] == [["Later", "tap", "ghost", True], ["Not right", "skip", "ghost", True], ["Yes, right", "keep", "primary", True]]
+    assert v["first"] == [
+        "Paging exam is on 14 Jan. Still right?  <img src=x onerror=alert(1)>",
+        "Waiting for your approval",
+        0,
+    ]  # the link keeps its words, the image is gone, the markup stays text
+    assert v["btns"] == [
+        ["Later", "tap", "ghost", True],
+        ["Not right", "skip", "ghost", True],
+        ["Yes, right", "keep", "primary", True],
+    ]
     assert v["badge"] == "4"  # the sidebar counts every line, the card asks three
     assert v["head2"] == "Needs you · 1 of 3" and v["toast"] == "Retired."
-    assert v["slid"] == "true" and "hm-q" in v["focus2"]  # the next one slides in and holds the focus
+    assert (
+        v["slid"] == "true" and "hm-q" in v["focus2"]
+    )  # the next one slides in and holds the focus
     assert v["later"] is None  # the last question has no Later
     assert v["focus"] == "h-home"  # none left: the page title
     assert v["posts"] == [
@@ -176,7 +295,10 @@ def test_a_failed_answer_keeps_the_question_and_says_why(tmp_path, url):
         url,
         [
             until(f"!!{CARD}"),
-            E("fail", "window.__stub['/api/review/approve'] = () => ({ status: 400, json: { error: 'No such line.' } }); 1"),
+            E(
+                "fail",
+                "window.__stub['/api/review/approve'] = () => ({ status: 400, json: { error: 'No such line.' } }); 1",
+            ),
             click(".hm-yes"),
             U("toast", f"({TOAST}) === 'No such line.'"),
             E("still", f"{TEXT}.startsWith('Paging exam')"),
@@ -188,7 +310,17 @@ def test_a_failed_answer_keeps_the_question_and_says_why(tmp_path, url):
 
 def test_a_review_with_nothing_to_answer_has_no_card_and_the_line_says_so(tmp_path, url):
     quiet = "window.__stub['/api/review'] = { count: 0, today: [], pending: [], stale: [], rules: [], conflicts: [], contra: [], unsafe: [], outside: [] };"
-    out = run(tmp_path, url, [until(HOME), wait(400), E("card", f"!!{CARD}"), E("lead", "document.querySelector('.ks-lead').textContent")], init=app(student(), quiet))
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            E("card", f"!!{CARD}"),
+            E("lead", "document.querySelector('.ks-lead').textContent"),
+        ],
+        init=app(student(), quiet),
+    )
     assert out["by"]["card"] is False and "wait for your click" not in out["by"]["lead"]
 
 
@@ -200,7 +332,16 @@ def test_the_snapshot_has_no_needs_card_no_dock_no_ai_tile_and_makes_no_call(tmp
         out = run(
             tmp_path,
             snap(tmp_path, make(as_of=_now_iso(), day=_now_iso()[:10]), f"{make.__name__}.html"),
-            [until(HOME), wait(400), E("gone", "['.hm-needs', '.ks-dock', '[data-dock]', '.hm-asked', '.hm-answer'].map((s) => document.querySelectorAll(s).length)"), E("tiles", "document.querySelectorAll('.hm-bento > *').length"), E("calls", "window.__calls")],
+            [
+                until(HOME),
+                wait(400),
+                E(
+                    "gone",
+                    "['.hm-needs', '.ks-dock', '[data-dock]', '.hm-asked', '.hm-answer'].map((s) => document.querySelectorAll(s).length)",
+                ),
+                E("tiles", "document.querySelectorAll('.hm-bento > *').length"),
+                E("calls", "window.__calls"),
+            ],
             init=[STUB],
         )
         v = out["by"]
@@ -212,10 +353,22 @@ def test_the_snapshot_has_no_needs_card_no_dock_no_ai_tile_and_makes_no_call(tmp
 
 
 def test_the_greeting_follows_the_sky_phase(tmp_path, url):
-    words = {"dawn": "Good morning", "day": "Good afternoon", "dusk": "Good evening", "night": "Good evening"}
+    words = {
+        "dawn": "Good morning",
+        "day": "Good afternoon",
+        "dusk": "Good evening",
+        "night": "Good evening",
+    }
     steps: list = []
     for sky in words:
-        steps += [{"op": "goto", "url": url + f"&sky={sky}"}, until(HOME), E(sky, "[document.documentElement.dataset.sky, document.querySelector('#view-home h1').textContent]")]
+        steps += [
+            {"op": "goto", "url": url + f"&sky={sky}"},
+            until(HOME),
+            E(
+                sky,
+                "[document.documentElement.dataset.sky, document.querySelector('#view-home h1').textContent]",
+            ),
+        ]
     out = run(tmp_path, url, steps, init=app(student(), ""))
     for sky, word in words.items():
         assert out["by"][sky] == [sky, f"{word}, Asha"]
@@ -225,25 +378,63 @@ def test_the_greeting_follows_the_sky_phase(tmp_path, url):
 # ---- the line under the greeting, the editions ----
 
 
-def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_what_was_kept(tmp_path, url):
+def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_what_was_kept(
+    tmp_path, url
+):
     s = run(
         tmp_path,
         url,
-        [until(HOME), wait(500), E("lead", "[...document.querySelectorAll('.ks-lead b')].map((b) => b.textContent)"), E("h2", "[...document.querySelectorAll('#home h2')].map((h) => h.textContent)"), E("due", "document.querySelector('.hm-due .hm-big').textContent")],
+        [
+            until(HOME),
+            wait(500),
+            E("lead", "[...document.querySelectorAll('.ks-lead b')].map((b) => b.textContent)"),
+            E("h2", "[...document.querySelectorAll('#home h2')].map((h) => h.textContent)"),
+            E("due", "document.querySelector('.hm-due .hm-big').textContent"),
+        ],
         init=app(student(), NEEDS + ASKED),
     )
     v = s["by"]
-    assert v["lead"] == ["5 reviews", "4 lines"] and v["due"] == "5"  # 3 in the plan, a loop due today, a decision already late
-    assert v["h2"] == ["Needs you · 1 of 3", "Due today", "Just kept", "Your brain grew", "Studying now", "People", "AI asked", "This week", "Ideas you came back to"]  # the tail follows the bento; a tile with nothing to say is not drawn
+    assert (
+        v["lead"] == ["5 reviews", "4 lines"] and v["due"] == "5"
+    )  # 3 in the plan, a loop due today, a decision already late
+    assert v["h2"] == [
+        "Needs you · 1 of 3",
+        "Due today",
+        "Just kept",
+        "Your brain grew",
+        "Studying now",
+        "People",
+        "AI asked",
+        "This week",
+        "Ideas you came back to",
+    ]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
         tmp_path,
         url,
-        [until(HOME), wait(500), E("lead", "[...document.querySelectorAll('.ks-lead b')].map((b) => b.textContent)"), E("h2", "[...document.querySelectorAll('#home h2')].map((h) => h.textContent)"), E("ph", "document.querySelector('.ks-dock-input').placeholder"), E("nav", "[...document.querySelectorAll('.ks-side .ks-item')].map((a) => a.textContent.trim())")],
+        [
+            until(HOME),
+            wait(500),
+            E("lead", "[...document.querySelectorAll('.ks-lead b')].map((b) => b.textContent)"),
+            E("h2", "[...document.querySelectorAll('#home h2')].map((h) => h.textContent)"),
+            E("ph", "document.querySelector('.ks-dock-input').placeholder"),
+            E(
+                "nav",
+                "[...document.querySelectorAll('.ks-side .ks-item')].map((a) => a.textContent.trim())",
+            ),
+        ],
         init=app(memory(), NEEDS),
     )
     v = m["by"]
     assert v["lead"] == ["7 things", "4 lines"]
-    assert v["h2"] == ["Needs you · 1 of 3", "Just kept", "Your brain grew", "People", "This week", "On this day, a year ago", "Ideas you came back to"]
+    assert v["h2"] == [
+        "Needs you · 1 of 3",
+        "Just kept",
+        "Your brain grew",
+        "People",
+        "This week",
+        "On this day, a year ago",
+        "Ideas you came back to",
+    ]
     assert v["ph"] == "Keep a thought, or ask about anything" and "Study" not in v["nav"]
     assert s["errors"] == [] and m["errors"] == []
 
@@ -255,21 +446,50 @@ def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, u
         [
             until(HOME),
             wait(400),
-            E("kept", "[document.querySelector('.hm-kept-head').textContent, document.querySelectorAll('.hm-kept .hm-dot, .hm-kept [class*=dot]').length, document.querySelector('.hm-kept-item[data-main]').textContent]"),
-            E("grew", "[document.querySelector('.hm-grew-n').textContent, document.querySelector('.hm-grew-s').textContent, document.querySelectorAll('.hm-star').length, document.querySelectorAll('.hm-star[data-fresh]').length]"),
+            E(
+                "kept",
+                "[document.querySelector('.hm-kept-head').textContent, document.querySelectorAll('.hm-kept .hm-dot, .hm-kept [class*=dot]').length, document.querySelector('.hm-kept-item[data-main]').textContent]",
+            ),
+            E(
+                "grew",
+                "[document.querySelector('.hm-grew-n').textContent, document.querySelector('.hm-grew-s').textContent, document.querySelectorAll('.hm-star').length, document.querySelectorAll('.hm-star[data-fresh]').length]",
+            ),
             E("stone", "getComputedStyle(document.querySelector('.hm-grew')).backgroundColor"),
-            E("bars", "[...document.querySelectorAll('.hm-due .k-bars-row b')].length + ':' + document.querySelectorAll('.hm-due .k-bars-row b[data-lit]').length"),
+            E(
+                "bars",
+                "[...document.querySelectorAll('.hm-due .k-bars-row b')].length + ':' + document.querySelectorAll('.hm-due .k-bars-row b[data-lit]').length",
+            ),
         ],
         init=app(student(), ""),
     )
     v = out["by"]
-    assert v["kept"][0] == "Just keptToday" and v["kept"][1] == 0 and v["kept"][2].startswith("Limits and continuityConcept, ")
-    assert v["grew"][0] == "+4" and v["grew"][1] == "memories this week, most in Maths" and v["grew"][2] == 4 and v["grew"][3] == 1
-    assert v["stone"] == "rgb(237, 228, 216)" and v["bars"] == "7:1"  # stone #EDE4D8 by day: today is the one lit bar
+    assert (
+        v["kept"][0] == "Just keptToday"
+        and v["kept"][1] == 0
+        and v["kept"][2].startswith("Limits and continuityConcept, ")
+    )
+    assert (
+        v["grew"][0] == "+4"
+        and v["grew"][1] == "memories this week, most in Maths"
+        and v["grew"][2] == 4
+        and v["grew"][3] == 1
+    )
+    assert (
+        v["stone"] == "rgb(237, 228, 216)" and v["bars"] == "7:1"
+    )  # stone #EDE4D8 by day: today is the one lit bar
 
 
 def test_the_night_brain_tile_is_charcoal(tmp_path, url):
-    out = run(tmp_path, url + "&sky=night", [until(HOME), wait(300), E("stone", "getComputedStyle(document.querySelector('.hm-grew')).backgroundColor")], init=app(student(), ""))
+    out = run(
+        tmp_path,
+        url + "&sky=night",
+        [
+            until(HOME),
+            wait(300),
+            E("stone", "getComputedStyle(document.querySelector('.hm-grew')).backgroundColor"),
+        ],
+        init=app(student(), ""),
+    )
     assert out["by"]["stone"] == "rgb(42, 40, 51)"  # #2A2833
 
 
@@ -284,7 +504,19 @@ def test_page_titles_and_ai_names_are_text_on_every_tile(tmp_path, url):
     ids = [p["id"] for p in d["pages"]]
     d["brain"]["nodes"]["added"] = {ids[0]: _ago(0.01)}
     asked = ASKED.replace("'Claude'", "'<b>Claude</b>'")
-    out = run(tmp_path, url, [until(HOME), wait(500), E("x", "[document.querySelectorAll('#home img, #home .hm-asked b').length, window.__x || null, document.querySelector('.hm-kept-item[data-main]').textContent.includes('<img')]")], init=app(d, asked))
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E(
+                "x",
+                "[document.querySelectorAll('#home img, #home .hm-asked b').length, window.__x || null, document.querySelector('.hm-kept-item[data-main]').textContent.includes('<img')]",
+            ),
+        ],
+        init=app(d, asked),
+    )
     assert out["by"]["x"] == [0, None, True] and out["errors"] == [] and out["csp"] == []
 
 
@@ -295,12 +527,28 @@ def test_hostile_loops_follow_ups_and_ideas_are_text_on_the_due_and_back_tiles(t
     d = student()
     day = d["day"]
     d["today"] = []
-    d["loops"] = [{"id": "loops/x", "title": bad, "loop_type": "idea", "created": "2026-12-01", "due": day, "summary": bad}]
+    d["loops"] = [
+        {
+            "id": "loops/x",
+            "title": bad,
+            "loop_type": "idea",
+            "created": "2026-12-01",
+            "due": day,
+            "summary": bad,
+        }
+    ]
     d["follow_ups"] = [{"id": "fu/x", "title": bad, "review_on": day}]
     out = run(
         tmp_path,
         url,
-        [until(HOME), wait(400), E("x", "[document.querySelectorAll('.hm-due img, .hm-due script, .hm-due a').length, window.__x || null, [...document.querySelectorAll('.hm-due-rows li span')].map((e) => e.textContent)]")],
+        [
+            until(HOME),
+            wait(400),
+            E(
+                "x",
+                "[document.querySelectorAll('.hm-due img, .hm-due script, .hm-due a').length, window.__x || null, [...document.querySelectorAll('.hm-due-rows li span')].map((e) => e.textContent)]",
+            ),
+        ],
         init=app(d, ""),
     )
     n, fired, due = out["by"]["x"]
@@ -311,7 +559,14 @@ def test_hostile_loops_follow_ups_and_ideas_are_text_on_the_due_and_back_tiles(t
     out = run(
         tmp_path,
         url,
-        [until(HOME), wait(400), E("x", "[document.querySelectorAll('.hm-back img, .hm-back script, .hm-back a').length, window.__x || null, [...document.querySelectorAll('.hm-ideas .hm-open, .hm-ideas .hm-when')].map((e) => e.textContent)]")],
+        [
+            until(HOME),
+            wait(400),
+            E(
+                "x",
+                "[document.querySelectorAll('.hm-back img, .hm-back script, .hm-back a').length, window.__x || null, [...document.querySelectorAll('.hm-ideas .hm-open, .hm-ideas .hm-when')].map((e) => e.textContent)]",
+            ),
+        ],
         init=app(m, ""),
     )
     n, fired, ideas = out["by"]["x"]
@@ -319,19 +574,27 @@ def test_hostile_loops_follow_ups_and_ideas_are_text_on_the_due_and_back_tiles(t
     assert out["errors"] == [] and out["csp"] == []
 
 
-def test_study_is_absent_for_a_personal_edition_its_hash_falls_back_to_home_and_its_digit_key_does_nothing(tmp_path, url):
+def test_study_is_absent_for_a_personal_edition_its_hash_falls_back_to_home_and_its_digit_key_does_nothing(
+    tmp_path, url
+):
     """Ported from the old Study-absence test: no Study place, no panel, #study lands on Home and the key for a third place is skipped."""
     out = run(
         tmp_path,
         url + "#study",
         [
             until(HOME),
-            E("tabs", "[...document.querySelectorAll('.ks-nav .ks-item-label')].map((t) => t.textContent)"),
+            E(
+                "tabs",
+                "[...document.querySelectorAll('.ks-nav .ks-item-label')].map((t) => t.textContent)",
+            ),
             E("panel", "!!document.querySelector('#view-study')"),
             E("hash", "location.hash"),
             key("3", "Digit3", 51),
             wait(300),
-            E("after", "[location.hash, document.querySelector('.ks-item[aria-current=page]').textContent]"),
+            E(
+                "after",
+                "[location.hash, document.querySelector('.ks-item[aria-current=page]').textContent]",
+            ),
         ],
         init=app(memory(), ""),
     )
@@ -357,17 +620,32 @@ def test_the_dock_asks_with_enter_keeps_with_ctrl_enter_and_closes_with_escape(t
         [
             until(HOME),
             E("setv", SET),
-            E("dock", "[!!document.querySelector('.ks-dock[data-dock]'), document.querySelector('.ks-hint').textContent, document.querySelector('.ks-dock-input').placeholder]"),
+            E(
+                "dock",
+                "[!!document.querySelector('.ks-dock[data-dock]'), document.querySelector('.ks-hint').textContent, document.querySelector('.ks-dock-input').placeholder]",
+            ),
             E("typed", "window.__setv('Buy milk')"),
-            E("ctrl", "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })); 1"),
+            E(
+                "ctrl",
+                "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })); 1",
+            ),
             U("kept", f"({TOAST}) === 'Added to today’s journal.'"),
             E("cleared", "document.querySelector('.ks-dock-input').value"),
             E("typed2", "window.__setv('What is a limit?')"),
-            E("enter", "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); 1"),
+            E(
+                "enter",
+                "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); 1",
+            ),
             U("answer", "!!document.querySelector('.hm-answer .md')"),
-            E("src", "[...document.querySelectorAll('.hm-answer .hm-chips li')].map((l) => [l.textContent, !!l.querySelector('button')])"),
+            E(
+                "src",
+                "[...document.querySelectorAll('.hm-answer .hm-chips li')].map((l) => [l.textContent, !!l.querySelector('button')])",
+            ),
             E("sent", "window.__chatBodies"),
-            E("esc", "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); 1"),
+            E(
+                "esc",
+                "document.querySelector('.ks-dock-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); 1",
+            ),
             U("closed", "!document.querySelector('.hm-answer')"),
             E("posts", "window.__posts"),
             E("cleared2", "document.querySelector('.ks-dock-input').value"),
@@ -376,8 +654,15 @@ def test_the_dock_asks_with_enter_keeps_with_ctrl_enter_and_closes_with_escape(t
     )
     v = out["by"]
     assert v["dock"] == [True, "Enter asks · Ctrl Enter keeps", "Ask or keep anything"]
-    assert v["cleared"] == "" and v["cleared2"] == "" and v["posts"] == [["/api/capture", {"text": "Buy milk"}]]
-    assert v["src"] == [["1 Limits and continuity", True], ["2 Gone", False]]  # a source the vault does not have is a label, not a button
+    assert (
+        v["cleared"] == ""
+        and v["cleared2"] == ""
+        and v["posts"] == [["/api/capture", {"text": "Buy milk"}]]
+    )
+    assert v["src"] == [
+        ["1 Limits and continuity", True],
+        ["2 Gone", False],
+    ]  # a source the vault does not have is a label, not a button
     assert v["sent"] == [{"id": None, "text": "What is a limit?"}]
     assert out["errors"] == [] and out["csp"] == []
 
@@ -387,11 +672,42 @@ def test_the_dock_asks_with_enter_keeps_with_ctrl_enter_and_closes_with_escape(t
 
 def test_on_a_phone_the_first_card_starts_above_the_fold_and_the_dock_is_gone(tmp_path, url):
     probe = "(() => { const top = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }; return [top('.hm-needs'), top('.hm-bento > *'), (document.querySelector('.ks-dock') ? getComputedStyle(document.querySelector('.ks-dock')).display : 'none'), document.documentElement.scrollWidth <= 390]; })()"
-    out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("fold", probe), E("cols", "getComputedStyle(document.querySelector('.hm-bento')).gridTemplateColumns.split(' ').length"), E("mascot", "Math.round(document.querySelector('.ks-mascot').getBoundingClientRect().width)")], init=app(student(), NEEDS + ASKED), width=390, height=844)
+    out = run(
+        tmp_path,
+        url + "&sky=day",
+        [
+            until(HOME),
+            wait(400),
+            E("fold", probe),
+            E(
+                "cols",
+                "getComputedStyle(document.querySelector('.hm-bento')).gridTemplateColumns.split(' ').length",
+            ),
+            E(
+                "mascot",
+                "Math.round(document.querySelector('.ks-mascot').getBoundingClientRect().width)",
+            ),
+        ],
+        init=app(student(), NEEDS + ASKED),
+        width=390,
+        height=844,
+    )
     v = out["by"]
-    assert v["fold"][0] < 844 and v["fold"][1] < 844 and v["fold"][2] == "none" and v["fold"][3] is True
+    assert (
+        v["fold"][0] < 844
+        and v["fold"][1] < 844
+        and v["fold"][2] == "none"
+        and v["fold"][3] is True
+    )
     assert v["cols"] == 1 and v["mascot"] <= 56  # the student's tiles are one column
-    snapshot = run(tmp_path, snap(tmp_path, student(as_of=_now_iso(), day=_now_iso()[:10]), "ph.html"), [until(HOME), wait(300), E("fold", probe)], init=[STUB], width=390, height=844)
+    snapshot = run(
+        tmp_path,
+        snap(tmp_path, student(as_of=_now_iso(), day=_now_iso()[:10]), "ph.html"),
+        [until(HOME), wait(300), E("fold", probe)],
+        init=[STUB],
+        width=390,
+        height=844,
+    )
     assert snapshot["by"]["fold"][1] < 844 and snapshot["by"]["fold"][3] is True
 
 
@@ -415,8 +731,14 @@ def test_hostile_titles_summaries_and_names_stay_text_on_every_tile(tmp_path, ur
         [
             until(HOME),
             wait(500),
-            E("n", "[document.querySelectorAll('#home img, #home script, #home a[href^=javascript], #home .hm-bento a').length, window.__x || null]"),
-            E("text", "[...document.querySelectorAll('.hm-kept .hm-open, .hm-people .hm-open, .hm-back .hm-open')].map((e) => e.textContent.startsWith('<img'))"),
+            E(
+                "n",
+                "[document.querySelectorAll('#home img, #home script, #home a[href^=javascript], #home .hm-bento a').length, window.__x || null]",
+            ),
+            E(
+                "text",
+                "[...document.querySelectorAll('.hm-kept .hm-open, .hm-people .hm-open, .hm-back .hm-open')].map((e) => e.textContent.startsWith('<img'))",
+            ),
         ],
         init=app(d, NEEDS + ASKED.replace("'Claude'", "'<i>Claude</i>'")),
     )
@@ -427,16 +749,28 @@ def test_hostile_titles_summaries_and_names_stay_text_on_every_tile(tmp_path, ur
 
 def test_the_home_sources_have_no_html_sink_no_fetch_and_one_markdown_path():
     src = Path(__file__).resolve().parents[1] / "web" / "src" / "dash" / "home"
-    sinks = re.compile(r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|eval\s*\(|new Function")
+    sinks = re.compile(
+        r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|eval\s*\(|new Function"
+    )
     files = sorted(src.glob("*.ts*"))
     assert len(files) >= 15
     for p in files:
         text = p.read_text(encoding="utf-8")
         assert not sinks.search(text), p.name
-        assert "<style" not in text and 'style="' not in text and not re.search(r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket", text), p.name
-    assert [p.name for p in files if "from '../md'" in p.read_text(encoding="utf-8")] == ["HomeDock.tsx"]  # the one Markdown path
+        assert (
+            "<style" not in text
+            and 'style="' not in text
+            and not re.search(r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket", text)
+        ), p.name
+    assert [p.name for p in files if "from '../md'" in p.read_text(encoding="utf-8")] == [
+        "HomeDock.tsx"
+    ]  # the one Markdown path
     # every call to the app goes through the dashboard's one api file
-    assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == ["Asked.tsx", "HomeDock.tsx", "Needs.tsx"]
+    assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == [
+        "Asked.tsx",
+        "HomeDock.tsx",
+        "Needs.tsx",
+    ]
 
 
 # ---- the same data again redraws nothing; a new page lands in place ----
@@ -446,7 +780,11 @@ def test_a_new_page_lands_in_place_and_keeps_the_text_in_the_dock_and_its_focus(
     d = student()
     ids = [p["id"] for p in d["pages"]]
     added = {**d["brain"]["nodes"]["added"], ids[4]: _ago(0.001)}
-    delta = {"v": "v2", "full": False, "sections": {"brain": {"nodes": {"ids": ids, "added": added}}}}
+    delta = {
+        "v": "v2",
+        "full": False,
+        "sections": {"brain": {"nodes": {"ids": ids, "added": added}}},
+    }
     out = run(
         tmp_path,
         url,
@@ -455,10 +793,19 @@ def test_a_new_page_lands_in_place_and_keeps_the_text_in_the_dock_and_its_focus(
             wait(300),
             click(".ks-dock-input"),
             *[key(c, "Key" + c.upper(), ord(c.upper())) for c in "abc"],
-            E("mark", "window.__q = document.querySelector('.ks-dock-input'); window.__tile = document.querySelector('.hm-due'); [window.__q.value, document.querySelector('.hm-grew-n').textContent]"),
-            E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1"),
+            E(
+                "mark",
+                "window.__q = document.querySelector('.ks-dock-input'); window.__tile = document.querySelector('.hm-due'); [window.__q.value, document.querySelector('.hm-grew-n').textContent]",
+            ),
+            E(
+                "flip",
+                f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1",
+            ),
             U("grew", "document.querySelector('.hm-grew-n').textContent === '+5'", 8000),
-            E("same", "[document.activeElement === window.__q, window.__q.value, window.__tile.isConnected]"),
+            E(
+                "same",
+                "[document.activeElement === window.__q, window.__q.value, window.__tile.isConnected]",
+            ),
         ],
         init=app(d, NEEDS),
     )
@@ -478,13 +825,18 @@ def test_under_reduced_motion_the_next_question_only_fades_and_the_answer_is_qui
         [
             until(f"!!{CARD}"),
             E("observe", observe),
-            click(".hm-later"),  # the first sound of a page makes its audio context: a one-time cost that is not Home's
+            click(
+                ".hm-later"
+            ),  # the first sound of a page makes its audio context: a one-time cost that is not Home's
             U("warm", f"{TEXT}.startsWith('You prefer morning study')"),
             wait(800),
             E("reset", "window.__inp = 0; window.__ev.length = 0; 1"),
             click(".hm-no"),
             U("next", f"{TEXT}.startsWith('You told 3 chats')"),
-            E("anim", "(() => { const s = getComputedStyle(document.querySelector('.hm-need')); return [s.animationName, s.animationDuration, s.transform]; })()"),
+            E(
+                "anim",
+                "(() => { const s = getComputedStyle(document.querySelector('.hm-need')); return [s.animationName, s.animationDuration, s.transform]; })()",
+            ),
             wait(300),
             E("inp", "window.__inp"),
             E("ev", "window.__ev.sort((a, b) => b[1] - a[1]).slice(0, 4)"),
@@ -493,7 +845,11 @@ def test_under_reduced_motion_the_next_question_only_fades_and_the_answer_is_qui
         reduced=True,
     )
     v = out["by"]
-    assert v["anim"][0] == "hm-fade" and v["anim"][1] == "0.12s" and v["anim"][2] in ("none", "matrix(1, 0, 0, 1, 0, 0)")  # opacity only, the token's 120 ms
+    assert (
+        v["anim"][0] == "hm-fade"
+        and v["anim"][1] == "0.12s"
+        and v["anim"][2] in ("none", "matrix(1, 0, 0, 1, 0, 0)")
+    )  # opacity only, the token's 120 ms
     assert v["inp"] < 200, v["ev"]  # the answer paints within 200 ms (INP)
 
 
@@ -501,7 +857,16 @@ def test_the_next_question_slides_in_by_16_px_in_220_ms(tmp_path, url):
     out = run(
         tmp_path,
         url,
-        [until(f"!!{CARD}"), E("first", "getComputedStyle(document.querySelector('.hm-need')).animationName"), click(".hm-no"), U("next", f"{TEXT}.startsWith('You prefer morning study')"), E("anim", "(() => { const s = getComputedStyle(document.querySelector('.hm-need')); return [s.animationName, s.animationDuration, s.animationTimingFunction]; })()")],
+        [
+            until(f"!!{CARD}"),
+            E("first", "getComputedStyle(document.querySelector('.hm-need')).animationName"),
+            click(".hm-no"),
+            U("next", f"{TEXT}.startsWith('You prefer morning study')"),
+            E(
+                "anim",
+                "(() => { const s = getComputedStyle(document.querySelector('.hm-need')); return [s.animationName, s.animationDuration, s.animationTimingFunction]; })()",
+            ),
+        ],
         init=app(student(), NEEDS),
     )
     assert out["by"]["first"] == "none"  # the first question is simply there
@@ -522,11 +887,34 @@ def test_the_live_home_passes_the_accessibility_harness(tmp_path, url, name, mak
 def test_an_empty_home_and_the_snapshots_pass_the_accessibility_harness(tmp_path, url):
     from a11y_harness import check_a11y
 
-    empty = {"pages": [], "exams": [], "next_up": [], "today": [], "loops": [], "follow_ups": [], "resurface": [], "feed": {"today": [], "week": []}, "brain": {"nodes": {"ids": [], "added": {}}}, "first_run": True}
-    report = check_a11y(url, tmp_path, ready_js=HOME, init=app(student(**empty), "window.__stub['/api/review'] = { count: 0, today: [] }; window.__stub['/api/xray'] = { clients: [] };"))
+    empty = {
+        "pages": [],
+        "exams": [],
+        "next_up": [],
+        "today": [],
+        "loops": [],
+        "follow_ups": [],
+        "resurface": [],
+        "feed": {"today": [], "week": []},
+        "brain": {"nodes": {"ids": [], "added": {}}},
+        "first_run": True,
+    }
+    report = check_a11y(
+        url,
+        tmp_path,
+        ready_js=HOME,
+        init=app(
+            student(**empty),
+            "window.__stub['/api/review'] = { count: 0, today: [] }; window.__stub['/api/xray'] = { clients: [] };",
+        ),
+    )
     assert report["problems"] == [], ("empty", report["problems"])
     for name, make in (("student", student), ("memory", memory)):
-        report = check_a11y(snap(tmp_path, make(as_of=_now_iso(), day=_now_iso()[:10]), f"a11y-{name}.html"), tmp_path, ready_js=HOME)
+        report = check_a11y(
+            snap(tmp_path, make(as_of=_now_iso(), day=_now_iso()[:10]), f"a11y-{name}.html"),
+            tmp_path,
+            ready_js=HOME,
+        )
         assert report["problems"] == [], (name, report["problems"])
 
 
@@ -536,15 +924,30 @@ MODES = {
 }
 
 
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots")
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
 @pytest.mark.parametrize("mode", list(MODES))
 def test_screenshots_of_the_system_modes(tmp_path, url, mode):
     from test_web_shell import run_page
 
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)
-    steps = [until(HOME), {"op": "media", "features": MODES[mode]}, wait(900), {"op": "shot", "path": str(d / f"desk-home-day-{mode}-built.png")}]
-    out = run_page(tmp_path, url + "&sky=day", steps, width=1440, height=900, dpr=1, init=app(student(), NEEDS + ASKED))
+    steps = [
+        until(HOME),
+        {"op": "media", "features": MODES[mode]},
+        wait(900),
+        {"op": "shot", "path": str(d / f"desk-home-day-{mode}-built.png")},
+    ]
+    out = run_page(
+        tmp_path,
+        url + "&sky=day",
+        steps,
+        width=1440,
+        height=900,
+        dpr=1,
+        init=app(student(), NEEDS + ASKED),
+    )
     assert out["errors"] == [] and out["csp"] == []
 
 
@@ -558,13 +961,18 @@ def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_col
             click(".hm-due .hm-start"),
             U("toast", f"({TOAST}).startsWith('Copied /keepfold review')"),
             E("copied", "window.__copied"),
-            E("dots", "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)"),
+            E(
+                "dots",
+                "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)",
+            ),
         ],
         init=app(student(), ""),
     )
     v = out["by"]
     assert v["copied"] == ["/keepfold review"]  # a command, never a note's title or text
-    assert "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]  # the lobe's own slot, as the Brain draws it
+    assert (
+        "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]
+    )  # the lobe's own slot, as the Brain draws it
     assert out["errors"] == [] and out["csp"] == []
 
 
@@ -573,38 +981,105 @@ def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_col
 BOXES = "[...document.querySelectorAll('.hm-bento > *, .hm-tail > *')].map((e) => [e.className.split(' ').find((c) => c.startsWith('hm-')), e.innerText.trim().length > 0])"
 
 
-def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_say_is_not_drawn(tmp_path, url):
-    more = [*student()["subjects"], *({"id": f"s{i}", "title": f"Subject {i}", "step": {"n": 1, "of": 3}, "summary": None, "last_day": None, "started": TODAY, "due": 0} for i in range(3))]
-    bare = student(subjects=[], resurface=[], feed={"today": [], "week": []}, pages=[p for p in student()["pages"] if p["kind"] != "person"])
+def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_say_is_not_drawn(
+    tmp_path, url
+):
+    more = [
+        *student()["subjects"],
+        *(
+            {
+                "id": f"s{i}",
+                "title": f"Subject {i}",
+                "step": {"n": 1, "of": 3},
+                "summary": None,
+                "last_day": None,
+                "started": TODAY,
+                "due": 0,
+            }
+            for i in range(3)
+        ),
+    ]
+    bare = student(
+        subjects=[],
+        resurface=[],
+        feed={"today": [], "week": []},
+        pages=[p for p in student()["pages"] if p["kind"] != "person"],
+    )
     probe = "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText.replace(/\\s+/g, ' ').trim())"
-    out = run(tmp_path, url, [until(HOME), wait(300), E("rows", probe), E("more", "(document.querySelector('.hm-studying .hm-more') || {}).textContent"), E("boxes", BOXES)], init=app(student(subjects=more), NEEDS))
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(300),
+            E("rows", probe),
+            E("more", "(document.querySelector('.hm-studying .hm-more') || {}).textContent"),
+            E("boxes", BOXES),
+        ],
+        init=app(student(subjects=more), NEEDS),
+    )
     v = out["by"]
-    assert v["rows"][:3] == ["History Module 1 of 6 · Started today", "Economics Module 2 of 5 · Studied today", "Placement prep Daily drills · Last studied 10 Dec"]
+    assert v["rows"][:3] == [
+        "History Module 1 of 6 · Started today",
+        "Economics Module 2 of 5 · Studied today",
+        "Placement prep Daily drills · Last studied 10 Dec",
+    ]
     assert len(v["rows"]) == 4 and v["more"] == "+2 more"
     assert all(filled for _, filled in v["boxes"])
     out = run(tmp_path, url, [until(HOME), wait(300), E("boxes", BOXES)], init=app(bare, NEEDS))
     names = [n for n, _ in out["by"]["boxes"]]
-    assert names == ["hm-due", "hm-kept", "hm-grew"] and "hm-studying" not in names  # no plan, no person, no idea, no week: no box for them
+    assert (
+        names == ["hm-due", "hm-kept", "hm-grew"] and "hm-studying" not in names
+    )  # no plan, no person, no idea, no week: no box for them
 
 
-def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_in_view_on_a_phone_and_a_desk(tmp_path, url):
+def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_in_view_on_a_phone_and_a_desk(
+    tmp_path, url
+):
     probe = "(() => { const b = document.querySelector('.hm-due .hm-start'), r = b.getBoundingClientRect(), s = getComputedStyle(b); return [Math.round(r.height), s.fontWeight, Math.round(r.bottom), b.previousElementSibling.classList.contains('hm-big'), s.backgroundColor]; })()"
     for w, h in ((390, 844), (1440, 900)):
-        out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("b", probe)], init=app(student(), NEEDS + ASKED), width=w, height=h)
+        out = run(
+            tmp_path,
+            url + "&sky=day",
+            [until(HOME), wait(400), E("b", probe)],
+            init=app(student(), NEEDS + ASKED),
+            width=w,
+            height=h,
+        )
         height, weight, bottom, after_count, fill = out["by"]["b"]
-        assert height == 44 and int(weight) == 600 and bottom < h and after_count is True and fill != "rgba(0, 0, 0, 0)", (w, out["by"]["b"])
+        assert (
+            height == 44
+            and int(weight) == 600
+            and bottom < h
+            and after_count is True
+            and fill != "rgba(0, 0, 0, 0)"
+        ), (w, out["by"]["b"])
 
 
-def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_title_never_widens_a_phone(tmp_path, url):
+def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_title_never_widens_a_phone(
+    tmp_path, url
+):
     d = student()
     pages = list(d["pages"])
-    pages[0] = {**pages[0], "title": "Week 50 of 2026 (7 Dec to 13 Dec 2026)"}  # the week of TODAY (12 Dec)
+    pages[0] = {
+        **pages[0],
+        "title": "Week 50 of 2026 (7 Dec to 13 Dec 2026)",
+    }  # the week of TODAY (12 Dec)
     pages[1] = {**pages[1], "title": "x" * 90}  # one word with no break, kept lately too
     pages[2] = {**pages[2], "kind": "person", "title": "p" * 90, "updated": TODAY}
     d["pages"] = pages
     d["subjects"] = [{**d["subjects"][0], "title": "S" * 90}, *d["subjects"][1:]]
-    d["resurface"] = [{"id": pages[3]["id"], "title": "r" * 90, "kind": "note", "summary": "m" * 90}]
+    d["resurface"] = [
+        {"id": pages[3]["id"], "title": "r" * 90, "kind": "note", "summary": "m" * 90}
+    ]
     probe = "[document.querySelector('.hm-kept-item[data-main] .hm-open').textContent, document.querySelector('.hm-kept-item[data-main] .hm-dates').textContent, document.documentElement.scrollWidth, [...document.querySelectorAll('#home *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).slice(0, 8).map((e) => e.tagName + '.' + e.className + ':' + e.scrollWidth + '>' + e.clientWidth)]"
-    out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("p", probe)], init=app(d, NEEDS + ASKED), width=390, height=844)
+    out = run(
+        tmp_path,
+        url + "&sky=day",
+        [until(HOME), wait(400), E("p", probe)],
+        init=app(d, NEEDS + ASKED),
+        width=390,
+        height=844,
+    )
     title, dates, width, wide = out["by"]["p"]
     assert title == "This week" and dates == "7 Dec to 13 Dec 2026" and width <= 390, wide

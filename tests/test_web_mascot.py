@@ -432,7 +432,9 @@ def until(cond: str, value: str | None = None, ms: int = 5000) -> dict:
     }
 
 
-SOUND_BUILT = until("window.__ac >= 1", "window.__ac")  # a sound is made after the press paints, not inside the click
+SOUND_BUILT = until(
+    "window.__ac >= 1", "window.__ac"
+)  # a sound is made after the press paints, not inside the click
 
 
 # built with the DOM and CSSOM: the app CSP refuses a style attribute written as markup

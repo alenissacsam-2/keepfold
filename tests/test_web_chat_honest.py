@@ -37,7 +37,10 @@ def pills(tmp_path, url, *init):
 
 
 def test_the_pills_say_a_local_model_and_the_sources_that_are_on(tmp_path, url):
-    assert pills(tmp_path, url, egress()) == ["Local model, on this computer", "Notes and saved chats"]
+    assert pills(tmp_path, url, egress()) == [
+        "Local model, on this computer",
+        "Notes and saved chats",
+    ]
 
 
 def test_the_model_pill_says_so_when_cloud_processing_is_on(tmp_path, url):

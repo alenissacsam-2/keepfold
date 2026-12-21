@@ -267,9 +267,7 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
         g["data"][0]
         == "Until then, Chat can still answer questions like these from what Keepfold already has:"
     )
-    assert (
-        g["data"][1] == DATA_EXAMPLES
-    )
+    assert g["data"][1] == DATA_EXAMPLES
     assert g["setup"] == ["#settings/setup", "Setup"]
 
 
@@ -302,9 +300,7 @@ def test_chat_without_a_notes_folder_says_so_with_open_setup(tmp_path, url):
 
 @SLOW
 @GROUP
-def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(
-    tmp_path, url
-):
+def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(tmp_path, url):
     r = Run()
     r.js("window.__type('why is the sky blue?'); document.getElementById('chat-send').click(); 0")
     r.until("!!window.__stream")
@@ -1051,11 +1047,7 @@ def test_send_double_clicked_is_not_a_stop_a_stop_later_is(tmp_path, url):
     r.do(wait(100))
     r.ev(
         "double",
-        "[window.__send(), "
-        + stopped
-        + ", "
-        + LOGCALLS % "/api/chat"
-        + ".length]",
+        "[window.__send(), " + stopped + ", " + LOGCALLS % "/api/chat" + ".length]",
     )
     r.do(wait(450), click("#chat-send"), wait(300))
     r.ev("later", "[window.__send(), " + stopped + "]")
@@ -1081,9 +1073,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     )
     r.ev(
         "streaming",
-        "[window.__send(), "
-        + y
-        + ", !!document.querySelector('.new-text')]",
+        "[window.__send(), " + y + ", !!document.querySelector('.new-text')]",
     )
     r.js("window.scrollTo(0, 400)")  # the reader scrolls up
     # two frames: the page has seen the scroll event before the next token comes

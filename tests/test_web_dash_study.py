@@ -317,7 +317,8 @@ def test_a_chip_changes_what_comes_first_and_a_chip_without_data_says_why(tmp_pa
     assert (
         v["why"].startswith("No test with a date yet")
         and v["h1"] == "Study"
-        and v["gauge"] == "3 concepts solid"  # no test: the count of concepts solid, not a small percent
+        and v["gauge"]
+        == "3 concepts solid"  # no test: the count of concepts solid, not a small percent
     )
     clean(out)
 
@@ -578,30 +579,102 @@ def test_a_live_delta_redraws_in_place_keeping_the_focused_chip(tmp_path, url):
 # ---- your subjects: the plans going at once ----
 
 SUBJECTS = [
-    {"id": "history", "title": "History", "step": {"n": 1, "of": 6}, "summary": None, "last_day": None, "started": TODAY, "due": 0},
-    {"id": "economics", "title": "Economics", "step": {"n": 2, "of": 5}, "summary": None, "last_day": TODAY, "started": "2026-12-01", "due": 3},
-    {"id": "prep", "title": HOSTILE, "step": None, "summary": "Daily drills, then mocks.", "last_day": "2026-12-10", "started": "2026-11-20", "due": 0},
-    {"id": "bare", "title": "Bare plan", "step": None, "summary": None, "last_day": None, "started": "2026-12-05", "due": 0},
+    {
+        "id": "history",
+        "title": "History",
+        "step": {"n": 1, "of": 6},
+        "summary": None,
+        "last_day": None,
+        "started": TODAY,
+        "due": 0,
+    },
+    {
+        "id": "economics",
+        "title": "Economics",
+        "step": {"n": 2, "of": 5},
+        "summary": None,
+        "last_day": TODAY,
+        "started": "2026-12-01",
+        "due": 3,
+    },
+    {
+        "id": "prep",
+        "title": HOSTILE,
+        "step": None,
+        "summary": "Daily drills, then mocks.",
+        "last_day": "2026-12-10",
+        "started": "2026-11-20",
+        "due": 0,
+    },
+    {
+        "id": "bare",
+        "title": "Bare plan",
+        "step": None,
+        "summary": None,
+        "last_day": None,
+        "started": "2026-12-05",
+        "due": 0,
+    },
 ]
 CARDS = "[...document.querySelectorAll('#view-study .st4-subj')].map((c) => [c.querySelector('.st4-subj-t').textContent, (c.querySelector('.st4-subj-step') || {}).textContent || null, c.querySelector('.st4-subj-meta').textContent, !!c.querySelector('.k-ring')])"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_study_page_shows_every_plan_as_a_card_side_by_side_with_a_ring_only_when_it_has_modules(tmp_path, url):
-    out = run(tmp_path, url + SKY, [*STUDY, E("cards", CARDS), E("label", "document.querySelector('#st4-subj-h').textContent"), E("row", "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length"), E("tops", "new Set([...document.querySelectorAll('.st4-subj')].slice(0, 3).map((c) => Math.round(c.getBoundingClientRect().top))).size")], init=app(study(subjects=SUBJECTS)))
+def test_the_study_page_shows_every_plan_as_a_card_side_by_side_with_a_ring_only_when_it_has_modules(
+    tmp_path, url
+):
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *STUDY,
+            E("cards", CARDS),
+            E("label", "document.querySelector('#st4-subj-h').textContent"),
+            E(
+                "row",
+                "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length",
+            ),
+            E(
+                "tops",
+                "new Set([...document.querySelectorAll('.st4-subj')].slice(0, 3).map((c) => Math.round(c.getBoundingClientRect().top))).size",
+            ),
+        ],
+        init=app(study(subjects=SUBJECTS)),
+    )
     v = out["by"]
     assert v["cards"] == [
         ["History", "Module 1 of 6", "Started today", True],
         ["Economics", "Module 2 of 5", "Studied today · 3 due", True],
-        [HOSTILE, "Daily drills", "Last studied 10 Dec", False],  # no modules: the summary's first clause stands in, and no ring
+        [
+            HOSTILE,
+            "Daily drills",
+            "Last studied 10 Dec",
+            False,
+        ],  # no modules: the summary's first clause stands in, and no ring
         ["Bare plan", None, "Started 5 Dec", False],  # no modules and no summary: never "0 of 0"
     ]
-    assert v["label"] == "Your subjects, studied side by side" and v["tops"] == 1  # the first three stand on one row
+    assert (
+        v["label"] == "Your subjects, studied side by side" and v["tops"] == 1
+    )  # the first three stand on one row
     assert out["errors"] == [] and out["csp"] == []
-    one = run(tmp_path, url + SKY, [*STUDY, E("label", "document.querySelector('#st4-subj-h').textContent"), E("n", "document.querySelectorAll('.st4-subj').length")], init=app(study(subjects=SUBJECTS[:1])))
+    one = run(
+        tmp_path,
+        url + SKY,
+        [
+            *STUDY,
+            E("label", "document.querySelector('#st4-subj-h').textContent"),
+            E("n", "document.querySelectorAll('.st4-subj').length"),
+        ],
+        init=app(study(subjects=SUBJECTS[:1])),
+    )
     assert one["by"]["label"] == "Your subject" and one["by"]["n"] == 1
-    none = run(tmp_path, url + SKY, [*STUDY, E("n", "document.querySelectorAll('.st4-subjects').length")], init=app(study()))
+    none = run(
+        tmp_path,
+        url + SKY,
+        [*STUDY, E("n", "document.querySelectorAll('.st4-subjects').length")],
+        init=app(study()),
+    )
     assert none["by"]["n"] == 0
 
 
@@ -609,29 +682,88 @@ def test_the_study_page_shows_every_plan_as_a_card_side_by_side_with_a_ring_only
 @pytest.mark.xdist_group("browser")
 def test_on_a_phone_the_subject_cards_wrap_two_across_and_nothing_widens_the_page(tmp_path, url):
     long = [{**SUBJECTS[0], "title": "H" * 80}, *SUBJECTS[1:]]
-    out = run(tmp_path, url + SKY, [*STUDY, E("cols", "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length"), E("w", "document.documentElement.scrollWidth")], init=app(study(subjects=long)), width=390, height=844)
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *STUDY,
+            E(
+                "cols",
+                "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length",
+            ),
+            E("w", "document.documentElement.scrollWidth"),
+        ],
+        init=app(study(subjects=long)),
+        width=390,
+        height=844,
+    )
     assert out["by"]["cols"] == 2 and out["by"]["w"] <= 390
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_applications_never_show_a_raw_slug_and_an_untested_study_page_counts_what_is_solid_and_an_empty_week_names_the_next_step(tmp_path, url):
-    apps = [{"id": "accenture-2026", "title": "accenture-2026", "stage_word": "Applied", "why": None, "eligibility": None}, {"id": "a2", "title": "IDFC First", "stage_word": "Interview", "why": None, "eligibility": None}]
-    quiet = study(assessments=[], applications=apps, history={"weeks": [], "assessments": [], "mistakes": {"opened": 0, "resolved": 0}, "days": [{"day": f"2026-12-{d:02d}", "answers": 0} for d in range(7, 14)]})
+def test_applications_never_show_a_raw_slug_and_an_untested_study_page_counts_what_is_solid_and_an_empty_week_names_the_next_step(
+    tmp_path, url
+):
+    apps = [
+        {
+            "id": "accenture-2026",
+            "title": "accenture-2026",
+            "stage_word": "Applied",
+            "why": None,
+            "eligibility": None,
+        },
+        {
+            "id": "a2",
+            "title": "IDFC First",
+            "stage_word": "Interview",
+            "why": None,
+            "eligibility": None,
+        },
+    ]
+    quiet = study(
+        assessments=[],
+        applications=apps,
+        history={
+            "weeks": [],
+            "assessments": [],
+            "mistakes": {"opened": 0, "resolved": 0},
+            "days": [{"day": f"2026-12-{d:02d}", "answers": 0} for d in range(7, 14)],
+        },
+    )
     out = run(
         tmp_path,
         url + SKY,
-        [*STUDY, E("apps", "[...document.querySelectorAll('.st4-apps li .st4-mname span')].map((s) => s.textContent)"), E("gauge", "document.querySelector('.st4-dial').getAttribute('aria-label')"), E("big", "document.querySelector('.st4-num b').textContent"), E("week", "[document.querySelector('.st4-week').textContent, document.querySelectorAll('.st4-week .k-bars-row').length]")],
+        [
+            *STUDY,
+            E(
+                "apps",
+                "[...document.querySelectorAll('.st4-apps li .st4-mname span')].map((s) => s.textContent)",
+            ),
+            E("gauge", "document.querySelector('.st4-dial').getAttribute('aria-label')"),
+            E("big", "document.querySelector('.st4-num b').textContent"),
+            E(
+                "week",
+                "[document.querySelector('.st4-week').textContent, document.querySelectorAll('.st4-week .k-bars-row').length]",
+            ),
+        ],
         init=app(quiet),
     )
     v = out["by"]
     assert v["apps"] == ["Accenture 2026", "IDFC First"]
     assert v["gauge"] == "3 concepts solid" and v["big"] == "3"
-    assert v["week"] == ["This weekNo answers yet this week. Start a review to put the first bar up.", 0]  # one line, no empty axes
+    assert v["week"] == [
+        "This weekNo answers yet this week. Start a review to put the first bar up.",
+        0,
+    ]  # one line, no empty axes
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_subject_cards_pass_the_accessibility_harness_day_and_night_contrast_included(tmp_path, live, monkeypatch):
-    report = check_a11y(_serve(live, monkeypatch, study(subjects=SUBJECTS)), tmp_path, ready_js=R_STUDY)
+def test_the_subject_cards_pass_the_accessibility_harness_day_and_night_contrast_included(
+    tmp_path, live, monkeypatch
+):
+    report = check_a11y(
+        _serve(live, monkeypatch, study(subjects=SUBJECTS)), tmp_path, ready_js=R_STUDY
+    )
     assert report["problems"] == [], report["problems"]

@@ -14,7 +14,8 @@
     "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
     "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose.",
     "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text.",
-    "Vault and Settings pieces (settings/ui.tsx, setup/common.tsx): class names built from a template (k-tile st-panel{}, k-btn{}, {}-help), the kit button variant ghost, and the palette group key Go to are codes, not shown text. The Reader topic dot (rdot, rdot rdot-none) is a class name."
+    "Vault and Settings pieces (settings/ui.tsx, setup/common.tsx): class names built from a template (k-tile st-panel{}, k-btn{}, {}-help), the kit button variant ghost, and the palette group key Go to are codes, not shown text. The Reader topic dot (rdot, rdot rdot-none) is a class name.",
+    "Brain: data-look on the 3D stage (brain, galaxy) is a styling hook, not shown text."
   ],
   "*": [
     "page",
@@ -289,5 +290,9 @@
     "k-btn{}",
     "ghost",
     "{}-help"
+  ],
+  "src/dash/brain/Stage3D.tsx": [
+    "brain",
+    "galaxy"
   ]
 }

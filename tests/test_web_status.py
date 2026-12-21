@@ -1377,9 +1377,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
     )
     clean(out)
     row, _, dialog, esc, _, _, after = out["v"]
-    assert (
-        row[:3] == ["Go back to Keepfold 0.6.3", BACK_SUB, "Go back…"] and row[3] == "secondary"
-    )
+    assert row[:3] == ["Go back to Keepfold 0.6.3", BACK_SUB, "Go back…"] and row[3] == "secondary"
     assert dialog == [
         "Go back to Keepfold 0.6.3?",
         BACK_SUB,
@@ -1814,14 +1812,25 @@ def test_help_shows_a_cell_with_an_escaped_pipe_as_one_pipe_and_every_cell_as_te
             ev("window.__stub['/api/home'] = " + json.dumps(home) + "; 0"),
             click("#settings-help .st-foldtrigger"),
             until("!!document.querySelector('#settings-help dt code')", 6000),
-            ev("[...document.querySelectorAll('#settings-help dt code')].map((c) => c.textContent)"),
+            ev(
+                "[...document.querySelectorAll('#settings-help dt code')].map((c) => c.textContent)"
+            ),
             ev("[...document.querySelectorAll('#settings-help dd')].map((d) => d.textContent)"),
-            ev("[document.querySelectorAll('#settings-help img, #settings-help script, #settings-help a').length, typeof window.__pwn]"),
+            ev(
+                "[document.querySelectorAll('#settings-help img, #settings-help script, #settings-help a').length, typeof window.__pwn]"
+            ),
         ],
         init=[STUB],
     )
     clean(out)
     cmds, texts, bad = out["vals"][-3:]
-    assert cmds == ["/keepfold review", "/keepfold log assessment|result"]  # the plain row is no command
-    assert texts == ["Review what is due", "Records a result", "A saved page <img src=x onerror=window.__pwn=1> [[notes/series]]"]
+    assert cmds == [
+        "/keepfold review",
+        "/keepfold log assessment|result",
+    ]  # the plain row is no command
+    assert texts == [
+        "Review what is due",
+        "Records a result",
+        "A saved page <img src=x onerror=window.__pwn=1> [[notes/series]]",
+    ]
     assert bad == [0, "undefined"]

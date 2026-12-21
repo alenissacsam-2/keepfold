@@ -20,6 +20,9 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - A digit in any script finds the same number in another: 5 finds ५ ৫ ௫ ٥ ۵, and 1403 finds ۱۴۰۳.
 - Burmese notes written in Zawgyi are stored as Unicode, and a Zawgyi query is converted, so both find each other.
 - Indonesian words meet their roots in a search, so "belajar mesin" finds "pembelajaran mesin".
+- The Brain page opens on a 3D brain you can turn, with Brain, Galaxy and List in one row. The galaxy has depth: topic systems sit at different heights, their orbits tilt, and the sites you visit circle it as a ring, grouped by kind. Without WebGL2, or when your device asks for less motion, the flat map stands in.
+- Study has a Your subjects row: each subject you are studying with its module (Module 2 of 6) or its last lesson, when you last studied it and what is due. Studying now on Home shows the same.
+- Home is fuller for a student: Due, Just kept, Brain grew and Studying now come first, then People, This week, On this day and Ideas when they have something to show. A tile with nothing in it is not drawn.
 
 ### Changed
 
@@ -27,6 +30,7 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - Copied Study prompts hold only ids, fixed text or your own words.
 - Chat's Nothing left this computer line follows the record of what was sent out.
 - Zawgyi conversion is 4 to 8 times faster, with the same output.
+- The Brain legend chips (Kept in the last hour, Due, Sites) switch their layer on and off, the zoom buttons are 44 px, and labels fade instead of snapping.
 
 ### Fixed
 
@@ -35,6 +39,9 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - A blank Brain name shows Your Keepfold.
 - Persian and Arabic pages keep to their own keys, so an Urdu-only letter in a query never meets them.
 - A Bhojpuri word no longer changes how Hindi, Marathi or Nepali text is read.
+- The first tap on a Study chip answers at once: its sound is made after the press shows, not during it.
+- The Start review button grows to fit a longer label, so its minutes stay readable in Hindi and Malayalam.
+- This week on Home names Other once.
 
 ## [0.10.1] - 2026-12-21
 

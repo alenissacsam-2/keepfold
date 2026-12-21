@@ -142,15 +142,22 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_tiles_and_study_b
             E("tiles", TILES),
             E("text", "document.body.innerText"),
             E("calls", "window.__calls"),
-            E("people", "(document.querySelector('#people-h') || {parentElement: {}}).parentElement.innerText"),
+            E(
+                "people",
+                "(document.querySelector('#people-h') || {parentElement: {}}).parentElement.innerText",
+            ),
             E("links", "document.querySelectorAll('#view-home a[href]').length"),
         ],
         init=[STUB],
     )
     v = out["by"]
     assert v["tabs"][0] == "Home" and ("Study" in v["tabs"]) is (edition == "student"), v["tabs"]
-    assert {"Just kept", "People"} <= set(v["tiles"]), v["tiles"]  # the tiles of the vault (a student's Home has the people tile too)
-    assert ("Due today" in v["tiles"]) is (edition == "student"), v["tiles"]  # a personal Home has no study tile
+    assert {"Just kept", "People"} <= set(v["tiles"]), v[
+        "tiles"
+    ]  # the tiles of the vault (a student's Home has the people tile too)
+    assert ("Due today" in v["tiles"]) is (edition == "student"), v[
+        "tiles"
+    ]  # a personal Home has no study tile
     # a snapshot's brain has no stamps: the student's Home draws no empty "Your brain grew" box, the personal one keeps its own
     assert ("Your brain grew" in v["tiles"]) is (edition == "personal"), v["tiles"]
     assert v["calls"] == [] and v["links"] == 0  # no request, and no link from a note's text
@@ -333,7 +340,10 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
         [
             READY,
             until("!!document.querySelector('.hm-due')"),
-            E("rows", "[...document.querySelectorAll('.hm-due-rows li')].map((r) => r.textContent)"),
+            E(
+                "rows",
+                "[...document.querySelectorAll('.hm-due-rows li')].map((r) => r.textContent)",
+            ),
             E("count", "document.querySelector('.hm-due .hm-big').dataset.count"),
             E("now", "new Date().getDate()"),
         ],
@@ -342,7 +352,9 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
     )
     v = out["by"]
     assert v["now"] == 13  # the fake clock holds
-    assert v["rows"] == ["Due on the Keepfold day"] and v["count"] == "1"  # due 12 Dec is today; due 13 Dec is not yet
+    assert (
+        v["rows"] == ["Due on the Keepfold day"] and v["count"] == "1"
+    )  # due 12 Dec is today; due 13 Dec is not yet
 
 
 def full(**over) -> dict:
@@ -442,9 +454,7 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                 found.append((p.name, lit))
                 for expr in re.findall(r"\$\{([^}]*)\}", lit):
                     assert ID_EXPR.fullmatch(expr), (p.name, lit)
-    assert len(found) >= 8, (
-        found
-    )  # the scan sees the prompts of Home, Study and the reader
+    assert len(found) >= 8, found  # the scan sees the prompts of Home, Study and the reader
     for p in sorted(DASH_SRC.rglob("*.ts*")):  # and nothing else is handed to the clipboard
         for arg in re.findall(r"(?<!function )copyText\(([^)]*)\)", p.read_text(encoding="utf-8")):
             assert (

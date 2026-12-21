@@ -655,7 +655,9 @@ def test_step_bar_segments_fill_in_order_with_the_words_as_value_text_and_the_wo
         and a["gap"] == "4px"
         and a["fills"] == [1, 0, 0, 0, 0]
     )
-    assert mid.startswith("rgb") and "st-in-fade" in cls  # the second segment is on its way; the words fade in
+    assert (
+        mid.startswith("rgb") and "st-in-fade" in cls
+    )  # the second segment is on its way; the words fade in
     assert (b["now"], b["text"], b["words"], b["done"], b["fills"]) == (
         "2",
         "2 of 5 done",
@@ -713,7 +715,9 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
     ]
     assert v[2] == ["false", "false", "true"]  # pick-any: each press toggles on its own
     assert v[4] == ["false", "false", "true"]  # arrow keys move and choose in the radio group
-    assert float(v[5][0][:-2]) >= 16 and v[5][1] >= 32 and v[5][2] and v[5][3]  # round, 32 px or more, the chosen chip is filled and reads differently
+    assert (
+        float(v[5][0][:-2]) >= 16 and v[5][1] >= 32 and v[5][2] and v[5][3]
+    )  # round, 32 px or more, the chosen chip is filled and reads differently
 
 
 @pytest.mark.slow
@@ -891,11 +895,14 @@ def test_no_animation_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_unde
     clean(out)
     lists = [x for x in out["v"] if isinstance(x, list)]
     assert len(lists) == 8 and all(x == [] for x in lists), lists
-    assert out["v"][-1] == {
-        "words": "st-steptext",
-        "sheet": False,
-        "egress": False,
-    }  # the fade class may stay (its animation is off, the lists above are empty); both sheets closed at once
+    assert (
+        out["v"][-1]
+        == {
+            "words": "st-steptext",
+            "sheet": False,
+            "egress": False,
+        }
+    )  # the fade class may stay (its animation is off, the lists above are empty); both sheets closed at once
 
 
 # ---- accessibility: the P2-2 harness on every state ----

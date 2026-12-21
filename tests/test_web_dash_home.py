@@ -270,8 +270,6 @@ SCHEMES = {
 }
 
 
-
-
 # ---- helpers ----
 
 HEADS = "[...document.querySelectorAll('#view-home .board h2')].map((h) => h.textContent)"
@@ -307,16 +305,10 @@ def tab_to_help() -> list:
 # ---- 1. every control on Home (test_dashboard_js.py :547) ----
 
 
-
-
 # ---- 2. an empty vault says how to fill each list (:750) ----
 
 
-
-
 # ---- 3. a live update lands in place (:988) ----
-
-
 
 
 # ---- 4. the 90-second check, by keyboard only (:1084) ----
@@ -336,12 +328,6 @@ CHECK_JS = f"window.__stub['/api/home/check'] = {json.dumps(CHECK)};"
 FAST = "const si = window.setInterval; window.setInterval = (f, ms) => si(f, ms === 1000 ? 20 : ms);"  # 90 s in a moment
 
 
-
-
-
-
-
-
 # ---- 5. the pickup card (:1168) ----
 
 FOUND = {
@@ -355,10 +341,6 @@ FOUND = {
     },
     "remind": False,
 }
-
-
-
-
 
 
 # ---- 6. the morning card (:1740) ----
@@ -377,8 +359,6 @@ LETTER = {
 }
 
 
-
-
 # ---- 7. Add a date, settle, the calendar's suggestions (:1432) ----
 
 BODIES = "window.__bodies.slice()"
@@ -386,26 +366,12 @@ EXAMS = "#b-exams"
 FORM_FOCUS = "document.activeElement.id"
 
 
-
-
-
-
-
-
 # ---- 8. no study features for someone who does not study (:955) ----
-
-
 
 
 # ---- 9. Help ----
 
 HELP_MD = "Read this first.\nIt is for Claude.\n---\n| Command | What it does |\n|---|---|\n| `/keepfold review` | Review what is due |\n| `/keepfold log assessment\\|result` | Records a result |\n| `keepfold doctor` | Check the setup |\n| `plain` | Not a command |\n"
-
-
-
-
-
-
 
 
 # ---- 10. the layout follows the vault, Pin layout, Get started (test_home_layout.py, test_home_picks.py) ----
@@ -425,14 +391,6 @@ def builder(**over) -> dict:
     )
 
 
-
-
-
-
-
-
-
-
 START = {
     "get_started": {"fact": False, "imported": False},
     "connected": False,
@@ -440,8 +398,6 @@ START = {
     "first_run_hidden": False,
 }
 GS = ["Tell Keepfold one thing about you", "Connect an AI app", "Bring in what you already have"]
-
-
 
 
 # ---- 11. Quick chat ----
@@ -471,19 +427,7 @@ window.__ask = async (cuts, text) => { window.__cuts = cuts; window.__setv('#qc-
   return document.querySelector('.qc-out').innerHTML; };"""
 
 
-
-
-
-
-
-
-
-
 # ---- 12. untrusted text is text ----
-
-
-
-
 
 
 # ---- 13. the accessibility harness (the P2-2 helper: axe, forced colours, 320 px, 200 % zoom, text spacing) ----
@@ -500,15 +444,3 @@ def _serve_home(live, monkeypatch, **over):
     monkeypatch.setitem(live.get, "/api/import/pickup", lambda *_: {"found": None, "remind": False})
     monkeypatch.setitem(live.get, "/api/night/letter", lambda *_: {"morning": False, "lines": []})
     return f"http://127.0.0.1:{live.port}/?t={live.token}"
-
-
-
-
-
-
-
-
-
-
-
-

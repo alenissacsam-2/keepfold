@@ -208,7 +208,9 @@ def test_no_d3_and_no_html_sink_in_the_dash_bundle_and_source():
     sinks = re.compile(
         r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\s*\(|new Function"
     )
-    files = sorted(SRC.rglob("*.ts*"))  # every file of the dashboard's source, not only the chart helpers that left
+    files = sorted(
+        SRC.rglob("*.ts*")
+    )  # every file of the dashboard's source, not only the chart helpers that left
     assert len(files) > 40
     for p in files:
         text = p.read_text(encoding="utf-8")

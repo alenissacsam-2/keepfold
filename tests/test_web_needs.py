@@ -625,7 +625,10 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
                 ),
             ),
             goto("[data-key='night:p2']"),
-            N("style", "getComputedStyle(document.querySelector('.rc-del del')).textDecorationLine"),
+            N(
+                "style",
+                "getComputedStyle(document.querySelector('.rc-del del')).textDecorationLine",
+            ),
             goto("[data-key='night:p1']"),
             click("button[aria-label^='Create: ']"),
             until("window.__posts.length === 1", 5000),
@@ -717,7 +720,7 @@ def test_syllabus_proposals_are_asked_and_explained_as_a_syllabus_not_a_chat(tmp
 
 
 def test_nothing_waiting_is_a_calm_page_with_the_receipt_and_one_way_on(tmp_path, url):
-    """"Done for today" with the sleeping mascot, its sentence and one next action; the Forgotten receipt
+    """ "Done for today" with the sleeping mascot, its sentence and one next action; the Forgotten receipt
     above it as text (a list where the server sent one, no raw "- " and no repeated "Forgotten:")."""
     v = view(count=0, more=0, expired=[], receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=0)
     out = play(
@@ -736,7 +739,10 @@ def test_nothing_waiting_is_a_calm_page_with_the_receipt_and_one_way_on(tmp_path
                 "receipt",
                 "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, [...b.querySelectorAll('.rc-receipt, .rc-receipt-list li')].map((p) => p.textContent), b.querySelectorAll('ul').length]; })()",
             ),
-            N("none", "[document.querySelectorAll('.rcard, .rq-next, .rq-lead, .rc-help').length, !!document.querySelector('.rq-pos')]"),
+            N(
+                "none",
+                "[document.querySelectorAll('.rcard, .rq-next, .rq-lead, .rc-help').length, !!document.querySelector('.rq-pos')]",
+            ),
             click(".rq-clear button"),
             wait(300),
             N("nav", "location.hash"),
@@ -819,7 +825,13 @@ def test_the_queue_shows_one_card_with_the_rest_in_a_list_and_later_sends_a_card
     assert n["list"] == ["Line 2", "Line 3", "Line 4", "Line 5", "Old goal"]
     assert n["kinds"][0] == "Waiting for your approval" and n["kinds"][-1] == "Past their end date"
     assert n["pos2"] == "5 of 6"
-    assert n["list2"] == ["Old goal", "Line 1", "Line 2", "Line 3", "Line 4"]  # after the focused card, wrapping round
+    assert n["list2"] == [
+        "Old goal",
+        "Line 1",
+        "Line 2",
+        "Line 3",
+        "Line 4",
+    ]  # after the focused card, wrapping round
     assert n["focus"] == "pending:p5"
     # Later: no call; the next card is in its place and Line 5 went to the back of the line
     assert n["posts"] == [] and n["pos3"] == "5 of 6"
@@ -1052,8 +1064,12 @@ ALL_KINDS = {
     ],
     "unsafe": [{"key": "u1", "id": "u-id", "page": "core", "what": "x", "text": "Unsafe text"}],
     "outside": [{"key": "o1", "page": "core", "text": "Outside line"}],
-    "crowded": [{"id": "w1", "text": "Crowded line", "page": "core", "cut": 4, "seen": 5, "window": 10}],
-    "unhealthy": [{"id": "h1", "title": "Bad playbook", "reason": "r", "path": "p.md", "keepable": True}],
+    "crowded": [
+        {"id": "w1", "text": "Crowded line", "page": "core", "cut": 4, "seen": 5, "window": 10}
+    ],
+    "unhealthy": [
+        {"id": "h1", "title": "Bad playbook", "reason": "r", "path": "p.md", "keepable": True}
+    ],
     "unused": [
         {"id": "u1", "title": "Idle playbook", "calls": 8, "changed": "2026-09-01", "path": "i.md"}
     ],
@@ -1299,7 +1315,10 @@ def test_keys_move_between_cards_act_on_the_focused_one_send_it_later_and_focus_
     assert n["s_focus"] == ["pending:p4", "2 of 3"] and n["s_list"] == ["Line 2", "Line 1"]
     assert n["n_posts"] == [["/api/review/dismiss", {"key": "p4"}]]
     assert n["n_focus"] == "pending:p2"
-    assert n["again"] == ["pending:p1", "pending:p3", "pending:p4", "pending:p2"] or n["again"][-1] == "pending:p2"
+    assert (
+        n["again"] == ["pending:p1", "pending:p3", "pending:p4", "pending:p2"]
+        or n["again"][-1] == "pending:p2"
+    )
     assert n["reloaded"] == ["pending:p1", "pending:p2", "pending:p3", "pending:p4"]
     clean(out)
 
@@ -1371,7 +1390,10 @@ def test_no_key_acts_while_a_dialog_is_open_or_when_focus_is_outside_the_card(tm
             N("focus", FOCUSED_KEY),
             {"op": "keydown", "key": "k", "code": "KeyK", "vk": 75, "mod": 2},
             {"op": "keyup", "key": "k", "code": "KeyK", "vk": 75, "mod": 2},
-            until("!!document.querySelector('.dialog[data-open], dialog[open], [aria-modal=true]')", 4000),
+            until(
+                "!!document.querySelector('.dialog[data-open], dialog[open], [aria-modal=true]')",
+                4000,
+            ),
             key("y", "KeyY", 89),
             wait(300),
             N("dialog", POSTS),
@@ -1421,9 +1443,7 @@ def test_a_failed_action_toasts_the_error_keeps_the_card_and_leaves_the_keys_fre
 # ---- the card's motion ----
 
 
-def test_an_approved_card_fades_a_dismissed_one_drops_and_the_next_one_slides_in(
-    tmp_path, url
-):
+def test_an_approved_card_fades_a_dismissed_one_drops_and_the_next_one_slides_in(tmp_path, url):
     cards = [pending(n) for n in (1, 2, 3)]
     tod = today("p1", "p2", "p3")
     one = view(pending=cards[1:], today=tod[1:], count=2, more=2)
@@ -1498,7 +1518,9 @@ def test_under_reduced_motion_a_card_leaves_at_once_and_nothing_is_left_animatin
         reduced=True,
     )
     n = out["n"]
-    assert n["a"][0] == 1 and n["a"][3] == "pending:p2", n["a"]  # instant removal, focus rule unchanged
+    assert n["a"][0] == 1 and n["a"][3] == "pending:p2", n[
+        "a"
+    ]  # instant removal, focus rule unchanged
     assert n["a"][1] == 0 and n["a"][2] == 0, n["a"]
     clean(out)
 
@@ -1536,7 +1558,9 @@ QUIET = [
 ]
 
 
-def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_chips(tmp_path, url):
+def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_chips(
+    tmp_path, url
+):
     out = play(
         tmp_path,
         url + "#tonight",
@@ -1565,7 +1589,10 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
                 "geo",
                 "(() => { const c = [...document.querySelectorAll('.wu-pulse b')].map((x) => x.getBoundingClientRect()); return [c.length, new Set(c.map((r) => Math.round(r.bottom))).size]; })()",
             ),
-            N("ticks", "[...document.querySelectorAll('.wu-ticks span')].map((s) => s.textContent)"),
+            N(
+                "ticks",
+                "[...document.querySelectorAll('.wu-ticks span')].map((s) => s.textContent)",
+            ),
             N(
                 "figs",
                 "[...document.querySelectorAll('.wu-figs li')].map((li) => [li.querySelector('.wu-n').textContent, li.querySelector('.wu-l').textContent])",
@@ -1586,7 +1613,11 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         and n["cells"][0][1] == "00:00–01:00: 0 events"
     )
     assert n["now"] == [9] and n["lit"] == [9]
-    assert n["heights"] == [True, True, True]  # the level is the bar's height, so it reads without hue
+    assert n["heights"] == [
+        True,
+        True,
+        True,
+    ]  # the level is the bar's height, so it reads without hue
     assert n["geo"] == [24, 1]  # one baseline
     assert n["ticks"] == ["00", "06", "12", "18"]
     assert n["figs"] == [
@@ -1595,7 +1626,9 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         ["7", "chat turns"],
         ["3", "things recorded by AI apps"],
     ]
-    assert n["chips"] == [["claude: 5", "17px"], ["chatgpt: 2", "17px"]] and n["note"] == "2026-12-06"
+    assert (
+        n["chips"] == [["claude: 5", "17px"], ["chatgpt: 2", "17px"]] and n["note"] == "2026-12-06"
+    )
     assert n["new"] == "3 things recorded by AI apps today"
     clean(out)
 
@@ -1827,7 +1860,10 @@ def test_tonight_kept_today_is_one_log_in_time_order_grouped_by_the_hour(tmp_pat
                 "[...document.querySelectorAll('#kept-today .wu-hour')].map((h) => [h.querySelector('h3').textContent, [...h.querySelectorAll('li')].map((li) => [li.querySelector('.wu-time').textContent, li.querySelector('.wu-what').textContent, li.querySelector('.wu-by').textContent])])",
             ),
             N("note", "document.querySelector('#kept-today .wu-note').textContent"),
-            N("els", "document.querySelectorAll('#kept-today b, #kept-today img, #kept-today a').length"),
+            N(
+                "els",
+                "document.querySelectorAll('#kept-today b, #kept-today img, #kept-today a').length",
+            ),
             N(
                 "groups",
                 "[...document.querySelectorAll('#kept-today [role=group]')].map((g) => [g.getAttribute('aria-label'), g.querySelector('button').getAttribute('aria-label')])",
@@ -1906,7 +1942,10 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
                 8000,
             ),
             wait(300),
-            N("h2s", "[...document.querySelectorAll('#s-tonight .wu-panel h2')].map((h) => h.textContent)"),
+            N(
+                "h2s",
+                "[...document.querySelectorAll('#s-tonight .wu-panel h2')].map((h) => h.textContent)",
+            ),
             N(
                 "saves",
                 "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, r.querySelector('.wu-v').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), [...r.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])",
@@ -1956,7 +1995,11 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
         and n["tomorrow"][1] == ["HeapsDSA"]
         and n["tomorrow"][2:] == [True, True]
     )
-    assert n["five"] == ["Today’s 51 of 1", 1, 0]  # the question is answerable here; the list and the keys line are Needs you's
+    assert n["five"] == [
+        "Today’s 51 of 1",
+        1,
+        0,
+    ]  # the question is answerable here; the list and the keys line are Needs you's
     assert (
         n["paused"]
         == "Open Needs youNeeds you stopped offering Waiting for your approval, Lines that may conflict; Status has Resume."
@@ -2053,7 +2096,10 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_tile_is_empty
                 8000,
             ),
             wait(300),
-            N("h2s", "[...document.querySelectorAll('#s-tonight .wu-panel h2')].map((h) => h.textContent)"),
+            N(
+                "h2s",
+                "[...document.querySelectorAll('#s-tonight .wu-panel h2')].map((h) => h.textContent)",
+            ),
             N(
                 "texts",
                 "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-quiet, .wu-state')].map((p) => p.textContent)]).filter((x) => x[1].length)",
@@ -2109,7 +2155,9 @@ def test_night_shift_and_saves_show_loading_and_failure_with_the_same_state_pill
                 "[...document.querySelectorAll('#s-tonight .wu-state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .wu-state')].some((x) => x.textContent.startsWith('Loading'))",
                 8000,
             ),
-            N("failed", STATES),  # the loading states count too: wait until they have turned into the failures
+            N(
+                "failed", STATES
+            ),  # the loading states count too: wait until they have turned into the failures
         ],
     )
     assert out["n"]["failed"] == [
@@ -2127,7 +2175,10 @@ def test_saves_with_no_receipt_says_nothing_saved_today(tmp_path, url):
             stub("/api/tonight", tonight()),
             *QUIET,
             {"op": "reload"},
-            until("document.querySelector('#saves') && document.querySelector('#saves').textContent.includes('Nothing saved today.')", 8000),
+            until(
+                "document.querySelector('#saves') && document.querySelector('#saves').textContent.includes('Nothing saved today.')",
+                8000,
+            ),
             N("t", "document.querySelector('#saves').textContent"),
         ],
     )
@@ -2175,7 +2226,9 @@ def test_the_sidebar_badge_follows_the_count_the_screen_draws(tmp_path, url):
             N("after", badge),
         ],
     )
-    assert out["n"]["badge"] == "Needs you, 2 waiting" and out["n"]["after"] == "Needs you, 1 waiting"
+    assert (
+        out["n"]["badge"] == "Needs you, 2 waiting" and out["n"]["after"] == "Needs you, 1 waiting"
+    )
     clean(out)
 
 
@@ -2478,7 +2531,9 @@ def test_tonight_with_nothing_recorded_passes_the_accessibility_harness(
         root_committed,
         "#tonight",
         ready,
-        tonight=tonight(pulse=pulse(), sources=[], tomorrow=[], learned=[], review=view(count=0, more=0)),
+        tonight=tonight(
+            pulse=pulse(), sources=[], tomorrow=[], learned=[], review=view(count=0, more=0)
+        ),
         night={"passes": []},
         night_letter={"lines": [], "morning": False, "week": None},
         receipts={"receipts": [], "undo_for": 3600},
@@ -2548,7 +2603,14 @@ def test_screenshots(tmp_path, url):
             pending(3, text="CV draft v4 is the latest."),
         ],
         today=today("p1", "p2", "p3"),
-        expired=[{"page": "goals", "id": "e1", "text": "Finish the DBMS lab record", "until": "2026-12-01"}],
+        expired=[
+            {
+                "page": "goals",
+                "id": "e1",
+                "text": "Finish the DBMS lab record",
+                "until": "2026-12-01",
+            }
+        ],
         rules=[{"key": "r1", "chats": 3, "text": "Keep answers short", "page": "preferences"}],
         guesses=1,
     )
@@ -2571,27 +2633,64 @@ def test_screenshots(tmp_path, url):
     tn = tonight(
         review=view(count=2, more=2, pending=[pending(1), pending(2)], today=today("p1", "p2")),
         learned=learned,
-        night={"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05", "events": events},
+        night={
+            "title": "Night shift",
+            "undo": "Undo last night",
+            "day": "2026-12-05",
+            "events": events,
+        },
     )
     full = [
         stub("/api/tonight", tn),
         stub("/api/night", {"passes": night_passes()}),
         stub(
             "/api/night/letter",
-            {"lines": [], "morning": False, "week": {"text": "This week in your brain: 12 chats read.", "page": "2026-W49"}},
+            {
+                "lines": [],
+                "morning": False,
+                "week": {"text": "This week in your brain: 12 chats read.", "page": "2026-W49"},
+            },
         ),
         stub("/api/receipts", {"receipts": receipts, "undo_for": 3600}),
     ]
-    empty_tn = tonight(pulse=pulse(), sources=[], tomorrow=[], learned=[], review=view(count=0, more=0))
+    empty_tn = tonight(
+        pulse=pulse(), sources=[], tomorrow=[], learned=[], review=view(count=0, more=0)
+    )
     states = [
         ("queue", "#review", [stub("/api/review", queue)], READY_CARDS),
-        ("queue-empty", "#review", [stub("/api/review", view(count=0, more=0, receipt_lines=["Forgotten: tabs", "- 2 pages"]))], READY_CARDS),
-        ("wrapup", "#tonight", full, until("!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .wu-state').length >= 2", 8000)),
+        (
+            "queue-empty",
+            "#review",
+            [
+                stub(
+                    "/api/review",
+                    view(count=0, more=0, receipt_lines=["Forgotten: tabs", "- 2 pages"]),
+                )
+            ],
+            READY_CARDS,
+        ),
+        (
+            "wrapup",
+            "#tonight",
+            full,
+            until(
+                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .wu-state').length >= 2",
+                8000,
+            ),
+        ),
         (
             "wrapup-empty",
             "#tonight",
-            [stub("/api/tonight", empty_tn), stub("/api/night", {"passes": []}), stub("/api/night/letter", {"lines": [], "morning": False, "week": None}), stub("/api/receipts", {"receipts": [], "undo_for": 3600})],
-            until("!!document.querySelector('#saves') && document.querySelector('#saves').textContent.includes('Nothing saved')", 8000),
+            [
+                stub("/api/tonight", empty_tn),
+                stub("/api/night", {"passes": []}),
+                stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
+                stub("/api/receipts", {"receipts": [], "undo_for": 3600}),
+            ],
+            until(
+                "!!document.querySelector('#saves') && document.querySelector('#saves').textContent.includes('Nothing saved')",
+                8000,
+            ),
         ),
     ]
     for name, hash_, pre, ready in states:

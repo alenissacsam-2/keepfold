@@ -21,7 +21,8 @@ pytestmark = pytest.mark.usefixtures("home")
 HERE = Path(__file__).resolve().parent
 NOW = datetime(2026, 12, 11, 6, 0, tzinfo=UTC)
 NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local day in every zone
-BLOB_SHA256 = "1513606f63d84bdf00441a33df855694c93571ffd8bb51b432e507f66f61f202"
+# st5 (21 Dec) added `subjects` (empty for this vault); without it the blob hashes as before.
+BLOB_SHA256 = "5ca8b048794753078e24b6a8387bd9bcd3dc4d6cbfd1b2cbc8534ee378b8e0f3"
 
 
 def test_dashboard_blob_unchanged(tmp_path):
