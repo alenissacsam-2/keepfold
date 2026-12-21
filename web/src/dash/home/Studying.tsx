@@ -24,7 +24,7 @@ export default function Studying() {
       <ul className="hm-subj">
         {rows.slice(0, SHOWN).map((p) => {
           const c = countsLine(p), w = whereYouAre(p);
-          const line = w.finished ? '' : [w.phase?.title, w.step ?? w.phase?.next].filter(Boolean).join(' · ');
+          const line = w.finished ? '' : [w.phase?.title, w.step ?? w.phase?.next].filter((x) => x && x !== p.title).join(' · '); // a one-phase plan's phase is named like the path: not said twice
           return (
             <li key={p.id}>
               <span className="hm-pct"><Ring value={c.solidPct} hot={c.solidPct > 0} size={36} /><b>{c.total ? `${c.solidPct}%` : '–'}</b></span>

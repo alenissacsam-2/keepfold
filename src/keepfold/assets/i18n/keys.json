@@ -3498,6 +3498,24 @@
     ],
     "plural": false
   },
+  "Ended": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Ended {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Ended {until}": {
     "where": [
       "app"
@@ -10509,21 +10527,21 @@
     ],
     "plural": false
   },
-  "Review {n} due": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Review.tsx"
-    ],
-    "plural": false
-  },
   "Review {n} due now": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/Drawer.tsx"
+    ],
+    "plural": false
+  },
+  "Review {n} due with a question": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -11608,6 +11626,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show all ({n})": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -14100,15 +14127,6 @@
     ],
     "files": [
       "src/dash/brain/Bar.tsx"
-    ],
-    "plural": false
-  },
-  "View all {n}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -17706,19 +17724,11 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Drawer.tsx"
-    ],
-    "plural": false
-  },
-  "{n} due | {n} due": {
-    "where": [
-      "dash"
-    ],
-    "files": [
+      "src/dash/brain/Drawer.tsx",
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
     ],
-    "plural": true
+    "plural": false
   },
   "{n} event | {n} events": {
     "where": [

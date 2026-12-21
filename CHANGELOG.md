@@ -9,6 +9,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.
 - Timed paper: the placement path page has a timed paper like an online test (quantitative 20 minutes, logical 15, verbal 15, coding 30). It counts down each section and speaks only when a section starts or ends. Afterwards you type the marks per section, and the paper is kept as an assessment of kind mock with its score. Each section shows a score and pace trend (percent right and seconds a question) over your last sittings. In a snapshot it copies a prompt instead. `keepfold_log` takes `sections` on an `assessment_result`.
 
+### Fixed
+
+- Study paths: the topic rows of a phase no longer run past the card edge (Buffer and 0/10 were cut off). A path with no phase and no concepts, like an empty Coursework path, is no longer marked Finished. A phase marked done with steps left says Ended, and past phases are listed before the going one. Due counts say "due today" on the path page and cards, and the Review button says what it counts (due concepts that have a question). The topic bars have a legend, and a long concept list shows 12 rows with a Show all button. Home's Studying now no longer repeats the title as its subtitle.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

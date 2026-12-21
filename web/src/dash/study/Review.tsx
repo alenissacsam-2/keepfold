@@ -121,7 +121,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
   );
 }
 
-/** The overview's button ("Review 5 due") and the review it opens. Drawn only in the live app and only while a card is due. */
+/** The overview's button ("Review 5 due with a question") and the review it opens. Drawn only in the live app and only while a card is due. */
 export function ReviewEntry() {
   const [q, setQ] = useState<Queue>({ cards: [], due: 0 }), [open, setOpen] = useState(false);
   const load = useCallback(() => { if (LIVE) dapi<Queue>('/api/study/review').then(setQ, () => {}); }, []);
@@ -129,7 +129,7 @@ export function ReviewEntry() {
   if (!LIVE || !q.cards.length) return null;
   return (
     <>
-      <Btn variant="secondary" className="st4-review" onClick={() => setOpen(true)}>{t('Review {n} due', { n: q.due })}</Btn>
+      <Btn variant="secondary" className="st4-review" onClick={() => setOpen(true)}>{t('Review {n} due with a question', { n: q.due })}</Btn>
       <Dialog.Root open={open} onOpenChange={(o) => { if (!o) { setOpen(false); load(); } }}>
         <Dialog.Portal>
           <Dialog.Backdrop className="scrim st4-rv-scrim" />

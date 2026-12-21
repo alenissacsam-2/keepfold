@@ -59,7 +59,7 @@ function WhereTile({ p, today }: { p: PathRow; today: string }) {
       )}
       <p className="t-soft">
         {p.last_day ? t('Last studied {day}', { day: dayWord(p.last_day, today) }) : t('Not studied yet')}
-        {!!p.due && <> · <b className="st4-due">{tn(p.due, '{n} due', '{n} due')}</b></>}
+        {!!p.due && <> · <b className="st4-due">{t('{n} due today', { n: p.due })}</b></>}
       </p>
       {bare && <Btn variant="secondary" className="st4-add" onClick={() => void copyText(`/keepfold plan ${bare.id}`)} data-sound="keep">{t('Copy a prompt to add the steps')}</Btn>}
     </Tile>
@@ -79,7 +79,8 @@ function Line({ label, detail, value, actions }: { label: ReactNode; detail?: Re
 
 function Phases({ p }: { p: PathRow }) {
   const now = p.current?.phase;
-  const word = (x: PathRow['phases'][number]) => (x.status === 'done' ? (x.ended ? t('Done {day}', { day: shortDay(x.ended) }) : t('Done')) : x.status === 'dropped' ? (x.ended ? t('Dropped {day}', { day: shortDay(x.ended) }) : t('Dropped')) : x.id === now ? t('Now') : t('Active'));
+  // done with steps still open: it ended, it was not completed
+  const word = (x: PathRow['phases'][number]) => (x.status === 'done' ? (x.left > 0 ? (x.ended ? t('Ended {day}', { day: shortDay(x.ended) }) : t('Ended')) : x.ended ? t('Done {day}', { day: shortDay(x.ended) }) : t('Done')) : x.status === 'dropped' ? (x.ended ? t('Dropped {day}', { day: shortDay(x.ended) }) : t('Dropped')) : x.id === now ? t('Now') : t('Active'));
   return (
     <Tile as="section" className="st4-tile st4-flush st4-phases" data-k="phases" aria-labelledby="st4-p-h">
       <div className="st4-pad"><h2 id="st4-p-h" className="t-label">{t('Phases')}</h2></div>
@@ -208,7 +209,7 @@ function Courses({ p }: { p: PathRow }) {
 // ---- concepts ----
 
 type View = 'topic' | 'left' | 'due';
-const SHOWN = 60;
+const SHOWN = 12; // rows a list shows before its "Show all"
 const stateCounts = (nodes: any[]) => STATES.map((state) => ({ state, n: nodes.filter((c) => c.state === state).length })).filter((x) => x.n > 0);
 
 /** The path's concepts stacked by state in one bar; the words under it are its text equivalent. */
@@ -239,13 +240,16 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
   if (!nodes.length) return <Tile as="section" className="st4-tile st4-empty" data-k="concepts"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
   const row = (c: any) => <ConceptRow key={c.id} c={c} today={today} known={known.has(c.id)} />;
   const weak = (a: any, b: any) => (a.r ?? 0) - (b.r ?? 0) || String(a.title).localeCompare(String(b.title));
-  let body: ReactNode;
+  const showAll = (n: number) => <Btn variant="ghost" sm className="st4-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : t('Show all ({n})', { n })}</Btn>;
+  let body: ReactNode, legendNode: ReactNode = null;
   if (view === 'topic') {
     const names = new Map(((h.graph?.nodes || []) as any[]).filter((n) => n.kind === 'domain').map((n) => [n.id, n.title as string]));
     const by = new Map<string, any[]>();
     for (const c of nodes) by.set(c.domain ?? '', [...(by.get(c.domain ?? '') ?? []), c]);
     const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length || String(names.get(a[0])).localeCompare(String(names.get(b[0]))));
-    body = groups.map(([id, list], i) => {
+    const legend = stateCounts(nodes);
+    const more = groups.some(([, list]) => list.length > SHOWN);
+    body = <>{groups.map(([id, list], i) => {
       const solid = list.filter((c) => c.state === 'solid').length;
       return (
         <details key={id} className="st4-group" open={i === 0 || undefined}>
@@ -254,14 +258,19 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
             <Stack nodes={list} />
             <span className="t-data t-soft st4-gsolid">{t('{solid} of {total} solid', { solid, total: list.length })}</span>
           </summary>
-          <ul>{[...list].sort(weak).map(row)}</ul>
+          <ul>{[...list].sort(weak).slice(0, all ? undefined : SHOWN).map(row)}</ul>
         </details>
       );
-    });
+    })}{more && showAll(nodes.length)}</>;
+    legendNode = (
+      <ul className="st4-legend" aria-hidden="true">
+        {legend.map((x) => <li key={x.state}><i data-s={x.state} />{STATE_WORD[x.state] ?? x.state}</li>)}
+      </ul>
+    );
   } else {
     const list = (view === 'left' ? nodes.filter((c) => c.state !== 'solid').sort(weak) : nodes.filter((c) => c.next_due && String(c.next_due).slice(0, 10) <= today).sort((a, b) => String(a.next_due).localeCompare(String(b.next_due)) || weak(a, b)));
     body = list.length
-      ? <><ul className="st4-clist">{(all ? list : list.slice(0, SHOWN)).map(row)}</ul>{list.length > SHOWN && <Btn variant="ghost" sm className="st4-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : t('View all {n}', { n: list.length })}</Btn>}</>
+      ? <><ul className="st4-clist">{(all ? list : list.slice(0, SHOWN)).map(row)}</ul>{list.length > SHOWN && showAll(list.length)}</>
       : <p className="t-soft st4-pad">{view === 'left' ? t('Every concept here is solid.') : t('Nothing is due.')}</p>;
   }
   return (
@@ -270,6 +279,7 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
         <h2 id="st4-k-h" className="t-label">{t('Concepts')}</h2>
         <Seg label={t('Show concepts')} value={view} onChange={(v) => { setView(v as View); setAll(false); }} items={[{ id: 'topic', label: t('By topic') }, { id: 'left', label: t('Left') }, { id: 'due', label: t('Due') }]} />
       </div>
+      {legendNode}
       {body}
     </Tile>
   );

@@ -235,7 +235,12 @@ def _test_keys(test, pool: _Pool, groups: dict, placement_tests: set[str]) -> li
 
 
 def _path(key: str, group: _Group, ctx: _Ctx) -> LearningPath:
-    phases = sorted((_phase(t, ctx) for t in group.tracks), key=lambda p: (p.started, p.id))
+    # past phases first, by the day they ended (an edited done track's file time moves, so `started`
+    # can lie), then the going ones
+    phases = sorted(
+        (_phase(t, ctx) for t in group.tracks),
+        key=lambda p: (p.status == "active", p.ended or p.started, p.id),
+    )
     concepts = _concepts(group, phases, ctx)
     titled = next((p for p in phases if p.id == key), phases[0] if phases else None)
     plan = key not in TITLES and titled is not None
@@ -245,7 +250,7 @@ def _path(key: str, group: _Group, ctx: _Ctx) -> LearningPath:
         kind=key if key in TITLES else "plan",
         title=titled.title if plan else TITLES[key],
         summary=_summary(group, titled) if plan else None,
-        status=_status(group, phases),
+        status=_status(group, phases, bool(concepts)),
         deadline=_deadline_of(key, group, phases, ctx.today),
         phases=phases,
         tests=[t.id for t in group.tests],
@@ -288,13 +293,14 @@ def _is_pending(test) -> bool:
     return str(test.fields.get("outcome") or "pending") == "pending"
 
 
-def _status(group: _Group, phases: list[Phase]) -> str:
+def _status(group: _Group, phases: list[Phase], has_concepts: bool) -> str:
     """Active while a phase, an open application or a pending test is; else done, or dropped
-    when every phase was dropped."""
+    when every phase was dropped. A path with no phase and no concept has nothing to finish: it
+    stays active (an empty Coursework path holding only resulted exams)."""
     open_work = any(a.fields.get("status") not in CLOSED_STAGES for a in group.apps) or any(
         map(_is_pending, group.tests)
     )
-    if open_work or any(p.status == "active" for p in phases):
+    if open_work or any(p.status == "active" for p in phases) or not (phases or has_concepts):
         return "active"
     return "dropped" if phases and all(p.status == "dropped" for p in phases) else "done"
 

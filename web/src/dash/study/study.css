@@ -128,12 +128,15 @@
 .st4-gsolid { font-size: 13px; }
 .st4-stack { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--bar); }
 .st4-stack i { display: block; flex-basis: 0; min-width: 4px; }
-.st4-stack i[data-s="solid"] { background: var(--color-data-2); }
-.st4-stack i[data-s="learning"] { background: var(--color-data-6); }
-.st4-stack i[data-s="needs_refresh"] { background: var(--ember-bar); }
-.st4-stack i[data-s="unverified"] { background: var(--color-data-8); }
-.st4-stack i[data-s="not_started"] { background: var(--bar); }
+:is(.st4-stack, .st4-legend) i[data-s="solid"] { background: var(--color-data-2); }
+:is(.st4-stack, .st4-legend) i[data-s="learning"] { background: var(--color-data-6); }
+:is(.st4-stack, .st4-legend) i[data-s="needs_refresh"] { background: var(--ember-bar); }
+:is(.st4-stack, .st4-legend) i[data-s="unverified"] { background: var(--color-data-8); }
+:is(.st4-stack, .st4-legend) i[data-s="not_started"] { background: var(--bar); }
 .st4-group ul, .st4-clist { padding-bottom: 8px; }
+.st4-flush .st4-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 24px 12px; font-size: 13px; color: var(--tx2); }
+.st4-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.st4-legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
 .st4-crow { display: grid; grid-template-columns: minmax(0, 1fr) 132px 96px; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 24px; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
 button.st4-crow { cursor: pointer; }
 button.st4-crow:hover { background: var(--fill); }
@@ -195,10 +198,11 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 }
 
 /* a problem sheet under its phase: one line per topic, a small bar of its ticked problems */
-.st4-sheet { display: grid; gap: 8px; padding: 0 24px 14px 58px; }
+/* under .st4-flush, whose ul reset (more specific than a lone class) would drop the padding and push the rows against the card edge */
+.st4-flush .st4-sheet { display: grid; gap: 8px; padding: 0 24px 14px 58px; }
 .st4-sheet li { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; align-items: center; gap: 12px; font-size: 14px; }
 .st4-sheet-n { font-variant-numeric: tabular-nums; }
-@media (max-width: 559px) { .st4-sheet { padding-inline: 16px; } }
+@media (max-width: 559px) { .st4-flush .st4-sheet { padding-inline: 16px; } }
 .st4-course-d > span { display: block; }
 .st4-pad .st4-sgpa { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 
