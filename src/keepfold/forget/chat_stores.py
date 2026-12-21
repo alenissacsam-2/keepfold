@@ -11,7 +11,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from keepfold.vault import ID_RE, Vault
+from keepfold.vault import ID_RE, Vault, VaultError
 
 from . import scrub
 
@@ -21,6 +21,7 @@ __all__ = (
     "_ledger_pages",
     "_transcripts",
     "_chat_lock",
+    "_sweep_transcript",
     "_sweep_transcripts",
     "_drop_chats",
     "_drop_night",
@@ -73,24 +74,33 @@ def _chat_lock(vault: Vault):
     )
 
 
+def _sweep_transcript(vault: Vault, p: Path, fix, needles) -> bool:
+    """One transcript through `fix`, replaced. A live log is appended to meanwhile (the chat-log
+    writer takes no lock): the replace is refused when the file grew since it was read, and the
+    file is read and scrubbed again, so no turn is lost. True when it held a copy.
+    shortcut: a turn appended between that check and os.replace is lost; the gap is the replace
+    itself, and on Windows the writer's open handle makes os.replace wait."""
+    for _ in range(5):
+        try:
+            st = p.stat()
+        except OSError:
+            return False
+        got = scrub._lines(p, fix, needles)
+        if not (got and got[1]):
+            return False
+        if vault._atomic_write(p, got[0], expect=st):
+            return True
+    raise VaultError("vault_locked", f"{p.name} keeps changing; try the forget again.")
+
+
 def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:
     """Each copy of a text in the transcripts Keepfold keeps, replaced; their state keys."""
-    swept = []
+
+    def fix(o):
+        return scrub._scrub(o, pat) if not isinstance(o, str) else pat.sub(scrub.MARK, o)
+
     with _chat_lock(vault):
-        for key, p in _transcripts():
-            got = scrub._lines(
-                p,
-                lambda o: (
-                    scrub._scrub(o, pat) if not isinstance(o, str) else pat.sub(scrub.MARK, o)
-                ),
-                needles,
-            )
-            if got and got[1]:
-                # shortcut: a live log appended to during this rewrite loses that turn; a forget
-                # is rare and the next turn logs again
-                scrub._write(vault, p, got[0])
-                swept.append(key)
-    return swept
+        return [k for k, p in _transcripts() if _sweep_transcript(vault, p, fix, needles)]
 
 
 def _drop_chats(vault: Vault, chats_: list[dict]) -> int:

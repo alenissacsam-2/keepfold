@@ -18,7 +18,6 @@ __all__ = (
     "CALENDAR",
     "TITLES",
     "EDGE",
-    "MAX_PHRASES",
     "_known",
     "_seen",
     "_phrases",
@@ -64,7 +63,6 @@ CALENDAR = frozenset(
 )
 TITLES = frozenset({"dr", "mr", "mrs", "ms", "prof", "st"})  # "Dr. Farah": no sentence end
 EDGE = "\"'“”‘’()[]{}<>,;:.!?*_`"
-MAX_PHRASES = 400
 
 
 def _known(vault: Vault) -> set[str]:
@@ -157,15 +155,14 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
     Siddiqui", "Hunter 350"), three or four when two of them are not stopwords ("key Ramesh
     bhaiya"). A lone word never ("Ramesh", "Pune": another chat's Ramesh is someone else), nor
     a run of small words around one ("in the US"), so a chat keeps what does not carry the
-    forgotten thing.
-    shortcut: the first MAX_PHRASES (a long page's body); a later name is left in chats."""
+    forgotten thing. Every phrase of a long page is kept: a name late in it is swept too."""
     from keepfold.index import STOPWORDS
 
     out: list[str] = []
     for line in text.splitlines():
         for ws in _clauses(line, STOPWORDS):
             out += [" ".join(w for w, _, _ in r) for r in _name_runs(ws, pairs) if _is_phrase(r)]
-    return set(out[:MAX_PHRASES])
+    return set(out)
 
 
 # a word character: \w, the hyphen and the combining marks of Indic scripts (Devanagari to

@@ -932,3 +932,49 @@ def test_redact_drops_graph_key(root):
     graph.fill(index_store.IndexStore.open(v))
     assert _graph_bytes(root, name) == 0
     assert _graph_bytes(root, "quillanerith") == 0
+
+
+def _live_chat(cid: str, *turns: str):
+    from keepfold import chats
+
+    d = chats.export_root() / chats.LIVE
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"{cid}.jsonl"
+    p.write_text(
+        "".join(json.dumps({"type": "user", "message": {"content": t}}) + "\n" for t in turns),
+        encoding="utf-8",
+    )
+    return p
+
+
+def test_a_long_page_keeps_every_name_phrase_and_the_chats_lose_the_last(root):
+    body = "\n".join(f"I met Kira {i}." for i in range(1000))
+    assert {"Kira 0", "Kira 900", "Kira 999"} <= forget._phrases(body)
+    _, chat_texts = forget._texts([body])
+    p = _live_chat("01HZ0000000000000000000000", "Kira 999 came by", "Kira 5 left")
+    swept = forget.chat_stores._sweep_transcripts(
+        Vault(root), forget._pattern(chat_texts, exact=False), forget._needles(chat_texts)
+    )
+    assert swept
+    assert "Kira" not in p.read_text("utf-8")
+
+
+def test_a_turn_appended_during_the_chat_rewrite_survives_scrubbed(root, monkeypatch):
+    p = _live_chat("01HZ0000000000000000001111", "Farah Siddiqui called")
+    pat = forget._pattern(["Farah Siddiqui"], exact=False)
+    real, late = forget.scrub._lines, []
+
+    def lines_then_append(path, fix, needles=None):
+        got = real(path, fix, needles)
+        if not late:  # a live chat turn lands after the read, before the replace
+            late.append(1)
+            turn = {"type": "user", "message": {"content": "Farah Siddiqui, again"}}
+            with p.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(turn) + "\n")
+        return got
+
+    monkeypatch.setattr(forget.scrub, "_lines", lines_then_append)
+    forget.chat_stores._sweep_transcripts(Vault(root), pat, ["farah siddiqui"])
+    text = p.read_text("utf-8")
+    assert "Siddiqui" not in text
+    assert text.count("\n") == 2 and ", again" in text
