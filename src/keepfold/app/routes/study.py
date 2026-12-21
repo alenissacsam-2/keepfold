@@ -114,11 +114,9 @@ class StudyRoutes:
         event for the trend). The server names the page and sets the date; answers `{"id"}`."""
         if set(body) != {"sections"}:
             raise ValueError('send {"sections": {"quant": {"correct", "total", "seconds"}}}')
-        try:
+        try:  # the boundary check speaks VaultError; the route answers ValueError
             sections = planner.check_sections(body["sections"])
-        except (
-            VaultError
-        ) as e:  # the boundary check speaks VaultError; the route answers ValueError
+        except VaultError as e:
             raise ValueError(str(e)) from None
         if sections is None:
             raise ValueError("sections must be an object with at least one section.")
