@@ -1472,7 +1472,8 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     assert (
         v["legacy_read"][0] == "light"
         and v["legacy_read"][1] is None
-        and v["legacy_read"][2] == light_bg
+        # the reload drops ?sky=day (the app cleans its address bar), so the sun picks the light ground: dawn, day or dusk
+        and v["legacy_read"][2] in ("rgb(250, 229, 217)", light_bg, "rgb(207, 198, 218)")
     )
     assert v["legacy_write"] == ["dark", "night", "day"]
     clean(out)
