@@ -62,6 +62,12 @@ def slugify(title: str) -> str:
     return s[:81].rstrip("-")
 
 
+def _contains_all(name: str, other: str) -> bool:
+    """Whether `name` holds every token of `other` (two or more): "sql left join", "left join"."""
+    have, want = set(slugify(name).split("-")), set(slugify(other).split("-"))
+    return len(want) >= 2 and want <= have
+
+
 def page_slug(title: str) -> str:
     """slugify for a title that becomes a page id. A title whose slug has no ASCII letter but
     which has a non-ASCII letter or digit ('गणित', '日本語', 'Лекция 3') gets a stable
@@ -252,6 +258,7 @@ class Catalog:
                     difflib.SequenceMatcher(None, mine.casefold(), o.casefold()).ratio()
                     >= DUP_RATIO
                     or page_slug(mine) == page_slug(o)
+                    or _contains_all(mine, o)
                     for o in (e.title, *e.aliases)
                 ):
                     out.append(e.id)

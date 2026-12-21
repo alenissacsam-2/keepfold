@@ -353,7 +353,7 @@ def _concepts(group: _Group, phases: list[Phase], ctx: _Ctx) -> set[str]:
         found |= path_concepts.subject_concepts(cat, track)
     found = _shown(cat, found, ctx.hide)
     spans = [(p.started, _span_end(p)) for p in phases]
-    domains = {cat.entries[c].domain for c in found}
+    domains = {cat.entries[c].domain for c in found} - {path_concepts.junk_domain()}
     return found | _shown(cat, path_concepts.learned(cat, ctx.activity, domains, spans), ctx.hide)
 
 

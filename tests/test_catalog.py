@@ -126,6 +126,13 @@ def test_add_unchanged_catalog_round_trips(vault, cat):
     assert after.startswith(before)
 
 
+def test_a_name_holding_every_token_of_an_existing_one_is_a_duplicate(cat):
+    with pytest.raises(VaultError) as ei:
+        cat.add("concept", "Two pointers on sorted arrays", parent="dsa.arrays")
+    assert ei.value.code == "duplicate_suggested"
+    assert ei.value.did_you_mean == ["two-pointers"]
+
+
 def test_duplicate_and_force(vault, cat):
     with pytest.raises(VaultError) as ei:
         cat.add("concept", "Two-Pointers technique!", parent="dsa.arrays")
