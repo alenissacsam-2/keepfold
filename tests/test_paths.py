@@ -22,6 +22,7 @@ DOMAINS = {  # domain id -> (title, concept ids)
     "politics": ("Politics", ["political-theory", "elections"]),
     "web3": ("Blockchain and Web3", ["consensus"]),
     "corrosion": ("Corrosion", ["galvanic-cell", "pitting"]),
+    "from-chats": ("From chats", ["sql-left-join"]),  # the junk drawer
     "hidden-d": ("Diary", ["secret-diary"]),
 }
 
@@ -92,7 +93,7 @@ def root(tmp_path):
         status="active",
         date="2026-11-01",
         summary="Seventy lessons in an outside document.",
-        subject="A long sentence about how political minds are formed",
+        subject="History, politics and economics from zero, to become a sharp observer",
     )
     # applications at two companies, one closed; tests of both and an end-semester exam
     make(r, "applications/acme-sde.md", title="Acme SDE", company="Acme", status="oa")
@@ -274,6 +275,21 @@ def test_a_sentence_subject_matches_a_domain_by_word_stem_and_an_explicit_one_wi
         date="2026-11-01",
     )
     assert found(root)["political-syllabus"].concepts == ["consensus"]
+
+
+def test_the_junk_drawer_and_a_tie_give_no_subject_concepts(root):
+    # "from" no longer pulls in the From chats drawer, nor does it expand through `learned`
+    grade(root, "sql-left-join", days_ago=1)
+    assert "sql-left-join" not in found(root)["political-syllabus"].concepts
+    # two domains tie on one whole word each: no guess
+    make(
+        root,
+        "tracks/political-syllabus.md",
+        title="Political mind master syllabus",
+        subject="politics and corrosion",
+        date="2026-11-01",
+    )
+    assert found(root)["political-syllabus"].concepts == []
 
 
 def test_the_coursework_exam_a_track_links_goes_to_that_tracks_path(root):
