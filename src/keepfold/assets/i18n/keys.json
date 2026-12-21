@@ -1640,14 +1640,14 @@
     ],
     "plural": false
   },
-  "Chat needs two things on this computer. Still missing:": {
+  "Chat needs one thing on this computer. Still missing: | Chat needs two things on this computer. Still missing:": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Message.tsx"
     ],
-    "plural": false
+    "plural": true
   },
   "Chat safety net": {
     "where": [
@@ -2048,6 +2048,15 @@
       "src/dash/brain/List.tsx"
     ],
     "plural": false
+  },
+  "Cluster, {n} memory | Cluster, {n} memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": true
   },
   "Clusters": {
     "where": [
@@ -17808,7 +17817,6 @@
     "files": [
       "src/dash/brain/Bar.tsx",
       "src/dash/brain/Drawer.tsx",
-      "src/dash/brain/List.tsx",
       "src/dash/brain/Map2D.tsx"
     ],
     "plural": true

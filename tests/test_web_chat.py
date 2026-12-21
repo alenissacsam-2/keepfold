@@ -10,6 +10,7 @@ Skipped without node 22+ or a Chromium browser."""
 import json
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -1222,7 +1223,7 @@ def test_opening_a_past_chat_shows_it_marks_where_the_model_remembers_and_the_na
     assert g["open"][1:] == ["true", "chat-input", "c2"]
     assert g["open"][0] == ["msg you", "msg bot", "msg you", "msg bot"]
     assert g["mem"] == ["The model remembers from here", True]
-    assert g["opts"] == ["New chat", "Heaps, today", "Graphs <b>x</b>, 2020-01-02"]
+    assert g["opts"] == ["New chat", "Heaps, today", "Graphs <b>x</b>, 2 Jan 2020"]
     assert g["narrow"] == ["none", "block"]
     assert g["viaSelect"] == ["c1", None] and g["fresh"] == ["", True]
 
@@ -1544,7 +1545,7 @@ def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_t
     tmp_path, url, tz, hour
 ):
     """(test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): under America/Los_Angeles and Pacific/Auckland a chat from 10 UTC days
-    ago, whose UTC date is not its local date, shows the local date; one from local yesterday says "yesterday"."""
+    ago, whose UTC date is not its local date, shows the local date in words; one from local yesterday says "yesterday"."""
     patch = (
         "window.__r['/api/chat'].chats = window.__r['/api/chat/list'].chats = [{id: 'c1', title: 'Old', updated: window.__days.old, count: 2}, "
         "{id: 'c2', title: 'Yday', updated: window.__days.yday, count: 2}]; 0"
@@ -1561,8 +1562,10 @@ def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_t
     assert (
         d["zone"] == tz and d["localOld"] != d["utcOld"]
     )  # the zone took, and the UTC date is the wrong one
-    assert g["side"] == [["Old", d["localOld"]], ["Yday", "yesterday"]]
-    assert g["pick"] == ["New chat", f"Old, {d['localOld']}", "Yday, yesterday"]
+    old = datetime.strptime(d["localOld"], "%Y-%m-%d")  # past a week the date reads "11 Dec" (the year only when it is not this one)
+    said = f"{old.day} {old:%b}" + ("" if old.year == datetime.now().year else f" {old.year}")
+    assert g["side"] == [["Old", said], ["Yday", "yesterday"]]
+    assert g["pick"] == ["New chat", f"Old, {said}", "Yday, yesterday"]
 
 
 # ---- the narrow layout and the shape of the page ----

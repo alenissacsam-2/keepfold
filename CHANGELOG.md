@@ -4,6 +4,12 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- Brain: the zoom buttons and the stage options (Memory lens, Full view, Look quality) sit above the ask bar instead of under it on a large window, and the key's last line (Drag to turn, scroll to zoom) is no longer blurred at the window edge.
+- Brain List: a cluster row's Kept column shows when the cluster last kept something, and its size moves to the Kind column, so the column holds one thing.
+- Chat: the composer centres on the thread and no longer covers the Past chats column; Past chats dates older than a week read "3 Dec" instead of 2026-12-03; the missing-setup note says one thing when one thing is missing.
+
 ### Added
 
 - Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.

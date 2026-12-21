@@ -133,6 +133,10 @@ button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
 
 /* ---- the composer: the shell dock's frame, taller when it carries chips; it stays on a phone, above the tab bar ---- */
 .ks .composer.chat-dock { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; height: auto; min-height: 62px; padding: 0 9px 0 11px; }
+/* with the Past chats column showing (1000 px up) the composer centres on the thread column: the 300 px column and its 28 px gap come off the page width */
+@media (min-width: 1000px) {
+  .ks .composer.chat-dock { left: calc(var(--ks-left) + var(--ks-pad) + (100% - var(--ks-left) - 2 * var(--ks-pad) - 328px) / 2); width: min(700px, 100% - var(--ks-left) - 2 * var(--ks-pad) - 328px); }
+}
 .chips:empty { display: none; }
 .chips { padding: 10px 6px 0; }
 .chip-line, .help { margin: 0; font-size: var(--text-xs); color: var(--tx2); }
