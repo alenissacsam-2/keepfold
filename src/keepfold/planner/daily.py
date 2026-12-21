@@ -2,7 +2,8 @@
 
 Order of Today: unchecked (newest taught first, 7 days at most), asked, confident miss, warm-up,
 then refreshes and plan steps grouped by subject (a named topic's subject, then the most recently
-studied subject first), new. Warm-up + refresh + new share the cap; the others are uncapped. A
+studied subject first), then re-solves of solved problems whose concept is due (at most 3, inside
+the cap), new. Warm-up + refresh + new share the cap; the others are uncapped. A
 plan (a track note) is an ordered list of steps with no dates: its next STEPS_SHOWN undone steps
 show, then a pointer to the track. Switching subjects only pauses a plan: nothing is "behind".
 `short` mode takes 5: confident misses, then concepts an exam within 2 days tests, then the
@@ -47,6 +48,7 @@ from keepfold.planner.visibility import hidden, hidden_mistakes
 from keepfold.vault import is_private, read_notes
 
 CAP, SHORT_CAP = 15, 5
+RESOLVE_MAX = 3  # solved problems come back to re-solve, at most this many a day
 SHORT_EXAM_DAYS = 2  # short mode pulls concepts an exam this close tests to the front
 WARMUP_GAP, WARMUP_MAX, NEW_MAX = 2, 5, 2
 STEPS_SHOWN = 3  # next undone steps per plan, in the learner's order; then a "more" item
@@ -187,7 +189,15 @@ def today(
         plan, ranked, ready, new_slots, _RefreshCtx(due, taken, exam_clock, pcs, room - new_slots)
     )
     by_subject = _by_subject(catalog, refresh + steps, active, topic_ids)
-    out += warm + first + by_subject + new
+    left = max(cap - len(warm) - len(first) - len(refresh) - len(new), 0)
+    resolves = (
+        []
+        if review
+        else _resolve_lane(
+            plan, due=due, boost=boost, pcs=pcs, events=events, slots=min(RESOLVE_MAX, left)
+        )
+    )
+    out += warm + first + by_subject + resolves + new
     _mark_leeches(out, states)
     return _tired_evening(out, upcoming, catalog) if mode == "short" else out
 
@@ -405,6 +415,72 @@ def _refresh_why(plan: _Plan, exam_clock: dict, concept: str) -> str:
         return "One more check after a break"
     next_due = getattr(plan.states.get(concept), "next_due", None)
     return f"due {next_due}" if next_due else "Needs refresh"
+
+
+def _resolve_lane(
+    plan: _Plan, *, due: set[str], boost: dict, pcs: dict, events, slots: int
+) -> list[dict]:
+    """Solved problems whose linked concept is due come back as `Re-solve` refreshes, riskiest
+    concept first, after the concept reviews. A problem attempted since its concept's last review
+    is not due again yet. Private problems and concepts never show."""
+    picks = _resolve_picks(plan, due, pcs)
+    if slots <= 0 or not picks:
+        return []
+    attempted = _attempt_days(events, pcs)
+    picks.sort(key=lambda p: (-_risk(plan, p[1], boost), p[0]))
+    fresh = [p for p in picks if not _attempted_since(attempted, p[0], plan.states[p[1]])]
+    return [_resolve_item(plan, *p) for p in fresh[:slots]]
+
+
+def _resolve_picks(plan: _Plan, due: set[str], pcs: dict) -> list[tuple[str, str, str]]:
+    """(problem id, its first due concept, its title) for each shown solved problem."""
+    out = []
+    for n in read_notes(plan.vault, "problem"):
+        if n.fields.get("status") != "solved" or n.id in plan.private or is_private(n):
+            continue
+        concepts = [c for c in pcs.get(n.id, []) if c in due and c not in plan.private]
+        if concepts:
+            out.append((n.id, concepts[0], str(n.fields.get("title") or n.id)))
+    return out
+
+
+def _attempted_since(attempted: dict[str, str], pid: str, st) -> bool:
+    """True when an answer or solve on `pid` is on or after its concept's last review day."""
+    if pid not in attempted:
+        return False
+    review = st.last_review
+    return attempted[pid] >= (review.date().isoformat() if review else "")
+
+
+def _resolve_item(plan: _Plan, pid: str, concept: str, title: str) -> dict:
+    entry = plan.catalog.entries.get(concept)
+    why = f"{entry.title if entry else concept} is due"
+    return {
+        **plan.item("refresh", pid, why, title=f"Re-solve {title}"),
+        "subject": _subject(plan.catalog, concept),
+    }
+
+
+def _attempt_days(events, pcs: dict) -> dict[str, str]:
+    """problem id -> the latest local day an answer or a solve was logged on it."""
+    out: dict[str, str] = {}
+    for it in levels._items(events, pcs):
+        pid = _problem_of(it.ev) if it.verdict is not None else None
+        day = it.ev.get("day") or ""
+        if pid and day > out.get(pid, ""):
+            out[pid] = day
+    return out
+
+
+def _problem_of(ev: dict) -> str | None:
+    """The problem an event lands on: its `object`, else its `problem` field.
+    shortcut: a remap of a problem id is not followed here, upgrade if remaps grow past rare use."""
+    payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    obj = ev.get("object")
+    if isinstance(obj, str) and obj.startswith("problem:"):
+        return obj.removeprefix("problem:")
+    pid = ev.get("problem", payload.get("problem"))
+    return pid.removeprefix("problem:") if isinstance(pid, str) and pid else None
 
 
 def _solved_models(plan: _Plan, pcs: dict) -> dict[str, tuple[str, str]]:
