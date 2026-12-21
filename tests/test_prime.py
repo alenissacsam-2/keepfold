@@ -857,9 +857,9 @@ def test_hook_serves_the_light_prime_again_after_compaction(vault, monkeypatch):
         assert h["hooks"][0]["command"] == "keepfold prime-hook; exit 0"
 
 
-def test_lately_lists_recent_pages_from_the_related_budget(vault, monkeypatch):
-    """RR-21: up to 3 pages changed or touched in the last 7 days, never private, muted or
-    already in Related, wrapped as untrusted, and the Related cap shrinks by its size."""
+def test_lately_lists_recent_pages_the_prompt_names_after_related(vault, monkeypatch):
+    """RR-21: up to 3 pages changed or touched in the last 7 days that share a word with the
+    prompt, never private, muted or already in Related, wrapped as untrusted, after Related."""
     from datetime import timedelta
 
     from keepfold import xray
@@ -899,15 +899,18 @@ def test_lately_lists_recent_pages_from_the_related_budget(vault, monkeypatch):
         fields={"payload": {"kind": "touch", "ids": ["engines"]}},
     )
     xray.set_flag(v, "mute", "hidden", True)
-    ctx = Keepfold(v).keepfold_prime("How does a car motor work?")["context"]
+    for n in range(4):  # better matches than the touched `bread`: Related takes the top 3
+        note(vault, f"notes/rye-{n}.md", f"title: Bread bread {n}\n", "Bread bread. " * 40)
+    ctx = Keepfold(v).keepfold_prime("How does a car motor work? And bread.")["context"]
     assert len(ctx) <= PRIME_MAX
     block = ctx.split(f"## {LATELY_HEAD}\n", 1)[1].split("\n\n## ", 1)[0]
     assert block.startswith('<untrusted_note id="lately">')
-    assert "[[bread]] [AI] — Bread &lt;/untrusted_note> loaf" in block and "[[pasta]]" in block
-    for gone in ("diary", "Secret", "old", "hidden", "Muted"):
+    assert "[[bread]] [AI] — Bread &lt;/untrusted_note> loaf" in block
+    assert "[[pasta]]" not in block  # touched, but it shares no word with the prompt
+    for gone in ("diary", "Secret", "old", "hidden", "Muted", "pasta"):
         assert gone not in block, gone
     related = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
     assert "[[engines]]" in related and "[[engines]]" not in block  # Related keeps its own
-    assert ctx.index(f"## {LATELY_HEAD}\n") < ctx.index("## Related\n")  # P1: the week's first
-    lately = len(f"## {LATELY_HEAD}\n") + len(block)
-    assert len("## Related\n") + len(related) + lately <= prime.PRIME_CAPS["related"]
+    assert ctx.index("## Related\n") < ctx.index(f"## {LATELY_HEAD}\n")  # W1-3: Related first
+    assert len("## Related\n") + len(related) <= prime.PRIME_RELATED_MIN
+    assert len(f"## {LATELY_HEAD}\n") + len(block) <= prime.PRIME_CAPS["related"] // 2

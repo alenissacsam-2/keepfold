@@ -74,7 +74,11 @@ def zebra(root):
 
 
 @pytest.mark.parametrize("related_only", [True, False])
-def test_a_hit_is_what_a_miss_gives_byte_for_byte(zebra, cache, computes, related_only):
+def test_a_hit_is_what_a_miss_gives_byte_for_byte(
+    zebra, cache, computes, related_only, monkeypatch
+):
+    # a test asked about is not asked about again for 3 days: leave that out, the cache is the point
+    monkeypatch.setattr(PrimeTools, "_asked_lately", lambda self: set())
     plain = json.dumps(prime(core(zebra), related_only=related_only), sort_keys=True)
     c = core(zebra, cache)
     miss = json.dumps(prime(c, related_only=related_only), sort_keys=True)

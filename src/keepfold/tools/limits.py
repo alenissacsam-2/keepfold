@@ -141,7 +141,7 @@ CHECK_MIN = 0.5  # a weaker or keyword-only hit ("I like hiking" -> SQL LIKE) is
 EVIDENCE = 3  # the top recall hits that carry `at` and their best passage
 
 # Prime's coverage line: at most this many sources, most pages first, then "+N more"
-COVERAGE_MAX = 6
+COVERAGE_MAX = 3
 
 COVERAGE_KINDS = ("note", "resource", "decision", "project", "loop", "journal", "browse")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")

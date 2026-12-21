@@ -16,6 +16,8 @@ __all__ = [
     "PRIME_MAX",
     "PRIME_PROMPT",
     "PRIME_CAPS",
+    "PRIME_RELATED_MIN",
+    "PRIME_COVERAGE_KEEP",
     "putter",
     "fit",
     "fit_tails",
@@ -26,8 +28,10 @@ __all__ = [
 CONTEXT_MAX = 2400  # characters, about 600 tokens
 # keepfold_prime: one cheap first call per chat, about 500 tokens
 PRIME_MAX, PRIME_PROMPT = 2000, 2000
+PRIME_RELATED_MIN = 500  # characters kept for Related from the start, and its cap
+PRIME_COVERAGE_KEEP = 200  # kept for the Coverage block until its size is known
 PRIME_CAPS = {
-    "profile": 250,
+    "profile": 300,
     "preferences": 800,
     "contract": 400,
     "related": 450,

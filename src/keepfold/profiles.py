@@ -3,7 +3,8 @@ client may get. Owner settings in `.keepfold/profiles.json`, written only by the
 (`/api/profiles`), never from MCP input; tools.keepfold.Keepfold._scopes reads them and the gate in
 keepfold.access enforces them. A client matches the first profile whose `match` is in its name
 (letters and digits only, any case); a client no profile matches gets `unknown`. A profile's
-optional `tools` (TOOLS) picks the MCP tools that client lists, over the `mcp.tools` config.
+optional `tools` (TOOLS) picks the MCP tools that client lists, over the `mcp.tools` config, and
+its optional `prime_chars` the character budget of its keepfold_prime.
 """
 
 from __future__ import annotations
@@ -25,7 +26,8 @@ DEFAULT = {
         # the Claude desktop app's agent mode names its MCP client after the config's server key
         # (local-agent-mode-keepfold), with no "claude" in it
         {"match": "local-agent-mode", "scopes": ["all"]},
-        {"match": "lmstudio", "scopes": ["all"]},  # a local model may see everything
+        # a local model may see everything; its small context gets a smaller prime
+        {"match": "lmstudio", "scopes": ["all"], "prime_chars": 1500},
         {"match": "cursor", "scopes": CODING},
         {"match": "visualstudiocode", "scopes": CODING},  # VS Code (Copilot)'s client name
         {"match": "copilot", "scopes": CODING},
@@ -46,6 +48,7 @@ DEFAULT = {
 # MCP clients that run a model on this PC (normed names): all that local-model-only mode serves
 LOCAL_CLIENTS = ("lmstudio", "ollama", "openwebui", "anythingllm")  # one with a profile keeps it
 MAX_PROFILES = 30
+PRIME_CHARS = (500, 8000)  # the range a profile's `prime_chars` may take
 TOOLS = ("all", "five")  # every tool, or keepfold_prime, _recall, _read, _write, _log
 
 
@@ -59,9 +62,16 @@ def _scopes(v, where: str) -> list[str]:
     return [s for s in SCOPES if s in v]  # SCOPES order, no duplicates
 
 
+def _prime_chars(n, where: str) -> int:
+    low, high = PRIME_CHARS
+    if type(n) is not int or not low <= n <= high:
+        raise ValueError(f"{where}: prime_chars must be a whole number from {low} to {high}")
+    return n
+
+
 def check(data) -> dict:
-    """`data` as stored: {"profiles": [{"match", "scopes", "tools"?}], "unknown": scopes};
-    ValueError when it is not that shape."""
+    """`data` as stored: {"profiles": [{"match", "scopes", "tools"?, "prime_chars"?}], "unknown":
+    scopes}; ValueError when it is not that shape."""
     if (
         not isinstance(data, dict)
         or not isinstance(data.get("profiles"), list)
@@ -78,6 +88,8 @@ def check(data) -> dict:
             if p["tools"] not in TOOLS:
                 raise ValueError(f"{m}: tools must be one of {', '.join(TOOLS)}")
             out[-1]["tools"] = p["tools"]
+        if "prime_chars" in p:
+            out[-1]["prime_chars"] = _prime_chars(p["prime_chars"], m)
     return {"profiles": out, "unknown": _scopes(data.get("unknown"), "unknown")}
 
 
@@ -139,6 +151,16 @@ def tools_of(data: dict, client: str) -> str | None:
     """The `tools` of the first profile matching `client`; None when it sets none."""
     i = match(data, client)
     return None if i is None else data["profiles"][i].get("tools")
+
+
+def prime_chars(vault: Vault, client: str) -> int:
+    """The character budget of keepfold_prime for `client`: its first matching profile's
+    `prime_chars`, else PRIME_MAX."""
+    from keepfold.prime import PRIME_MAX
+
+    data = load(vault)
+    i = match(data, client)
+    return PRIME_MAX if i is None else data["profiles"][i].get("prime_chars", PRIME_MAX)
 
 
 def tools(vault: Vault, client: str) -> str:
