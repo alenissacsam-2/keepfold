@@ -1,6 +1,6 @@
 image:
   repository: keepfold-business  # build it yourself (docs/HELM.md); there is no public image
-  tag: "0.12.0"
+  tag: "0.13.0"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 

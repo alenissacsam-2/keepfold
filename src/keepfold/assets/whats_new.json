@@ -1,4 +1,14 @@
 {
+  "0.13.0": {
+    "items": [
+      "Study is organised by learning path: placement prep, each study plan and your coursework get their own page with phases, progress and the concepts they cover. Start a path right on the Study page.",
+      "Coursework keeps your credits, grades and attendance: the page shows your SGPA and, for each course, how many classes you can still miss or need in a row to reach 75%.",
+      "Each path shows the minutes you studied each day this week and your streak of study days.",
+      "Review the questions that are due inside the app: Space shows the answer, keys 1 to 4 rate it, and Question :: Answer lines in your concept pages become cards there too. Solved problems come back for a re-solve when their concept is due, and keepfold sheet import reads a problem sheet into a path.",
+      "On Windows 11 the small icon at the top left of the title bar is gone."
+    ],
+    "do": []
+  },
   "0.12.0": {
     "items": [
       "The Brain has a full view (press E), a Memory lens that lights each concept by how well you remember it today (press R), and a Look quality choice. The filter counts the matching memories and flies the camera to them.",

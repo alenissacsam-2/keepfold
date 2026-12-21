@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Added
 
 - Study is organised by learning path. Placement prep, each study plan (a syllabus, a course, a new subject) and your coursework each get their own path, with phases, progress, the concepts it covers and, for placement, its companies. Finished phases stay on the page. Start a path from the Study page or ask your AI app to start one.
@@ -12,6 +14,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Problem sheets: `keepfold sheet import FILE --track ID` reads a CSV or Markdown list of problems (titles, links, topics) into a track with one step and one problem page per problem, under its topic headings. Running it again adds only what is new. The path page shows how many problems are done, overall and per topic.
 - Problems you solved come back for a re-solve when a concept they practise is due: up to 3 a day in Today's plan, titled "Re-solve", before new work. A problem you tried again since the concept's last review is left out.
 - Review in the app: the Review button on Study opens the questions that are due. Space shows the answer, keys 1 to 4 rate it (Again, Hard, Good, Easy), and the rating is saved like a grade from an AI app.
+- Flashcards in your notes: on a concept page, a line `Question :: Answer` (`Question ::: Answer` asks it both ways) or a cloze `{{c1::text}}` becomes a card in the app's review, in the syntax of Obsidian's spaced-repetition plugin. Cards are read from the page each time; nothing is written into it.
 - Start a path in the app: "Start a new path" on Study opens a short form (a name; Placement prep, Coursework or Something to learn; an optional goal date) and opens the new path's page. Copying a prompt for your AI app is still there.
 - Coursework bookkeeping: a course (a track on the coursework path) can hold its credits, your grade (a letter such as A+ or grade points) and the classes held and attended. The Coursework page shows your SGPA, each course's attendance with how many classes you can still miss or how many you need in a row to reach 75%, and the marks of the tests linked to the course (an assessment's new `course` field).
 - Study time and streaks: a path's week shows the minutes you studied each day (from the time between your study events), the minutes this week and your streak of study days. A path card shows a streak of 2 days or more.
