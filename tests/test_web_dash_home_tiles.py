@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """The dashboard's Home in both editions (web/src/dash/home): the greeting and its line, Needs you one question at a
-time, the bento (Due today, Just kept, Your brain grew, AI asked; People, This week, On this day, Ideas), the dock,
+time, the bento (Due today, Just kept, Your brain grew, AI activity; People, This week, On this day, Ideas), the dock,
 live under the app's CSP and as a snapshot under the hash-only CSP, in a real headless Chrome or Edge driven by
 tests/shell_driver.cjs. The app's answers are stubbed in the page (window.__stub), so nothing real runs.
 Screenshots: KEEPFOLD_SHOTS=<folder> pytest tests/test_web_dash_home_tiles.py -k screenshots."""
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import PAGES, STUB, E, U, _now_iso, run, url  # noqa: F401  (url: a fixture)
+from test_web_dash import PAGES, STUB, E, U, _now_iso, clock_at, run, url  # noqa: F401  (url: a fixture)
 from test_web_dash_home import TODAY, app, rich, snap
 from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
@@ -270,9 +270,9 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
         0,
     ]  # the link keeps its words, the image is gone, the markup stays text
     assert v["btns"] == [
-        ["Later", "tap", "ghost", True],
-        ["Not right", "skip", "ghost", True],
-        ["Yes, right", "keep", "primary", True],
+        ["Later S", "tap", "ghost", True],
+        ["Not right N", "skip", "ghost", True],
+        ["Yes, right Y", "keep", "primary", True],
     ]
     assert v["badge"] == "4"  # the sidebar counts every line, the card asks three
     assert v["head2"] == "Needs you · 1 of 3" and v["toast"] == "Retired."
@@ -349,30 +349,29 @@ def test_the_snapshot_has_no_needs_card_no_dock_no_ai_tile_and_makes_no_call(tmp
         assert out["errors"] == [] and out["csp"] == []
 
 
-# ---- the greeting follows the sky ----
+# ---- the greeting follows the clock, never the sky ----
 
 
-def test_the_greeting_follows_the_sky_phase(tmp_path, url):
-    words = {
-        "dawn": "Good morning",
-        "day": "Good afternoon",
-        "dusk": "Good evening",
-        "night": "Good evening",
-    }
-    steps: list = []
-    for sky in words:
-        steps += [
-            {"op": "goto", "url": url + f"&sky={sky}"},
-            until(HOME),
-            E(
-                sky,
-                "[document.documentElement.dataset.sky, document.querySelector('#view-home h1').textContent]",
-            ),
-        ]
-    out = run(tmp_path, url, steps, init=app(student(), ""))
-    for sky, word in words.items():
-        assert out["by"][sky] == [sky, f"{word}, Asha"]
-    assert out["errors"] == []
+def test_the_greeting_follows_the_local_clock_not_the_sky_phase(tmp_path, url):
+    cases = [
+        (4, 59, "day", "Good evening"),
+        (5, 0, "night", "Good morning"),
+        (11, 21, "dusk", "Good morning"),
+        (11, 26, "night", "Good morning"),
+        (12, 0, "dawn", "Good afternoon"),
+        (16, 59, "dusk", "Good afternoon"),
+        (17, 0, "dawn", "Good evening"),
+        (22, 30, "day", "Good evening"),
+    ]
+    for h, m, sky, word in cases:
+        out = run(
+            tmp_path,
+            url + f"&sky={sky}",
+            [until(HOME), E("g", "document.querySelector('#view-home h1').textContent")],
+            init=app(student(), clock_at(h, m)),
+        )
+        assert out["by"]["g"] == f"{word}, Asha", (h, m, sky)
+        assert out["errors"] == []
 
 
 # ---- the line under the greeting, the editions ----
@@ -395,7 +394,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
     )
     v = s["by"]
     assert (
-        v["lead"] == ["5 reviews", "4 lines"] and v["due"] == "5"
+        v["lead"] == ["5 reviews"] and v["due"] == "5"
     )  # 3 in the plan, a loop due today, a decision already late
     assert v["h2"] == [
         "Needs you · 1 of 3",
@@ -404,7 +403,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "Your brain grew",
         "Studying now",
         "People",
-        "AI asked",
+        "AI activity",
         "This week",
         "Ideas you came back to",
     ]  # the tail follows the bento; a tile with nothing to say is not drawn
@@ -470,7 +469,7 @@ def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, u
     )
     assert (
         v["grew"][0] == "+4"
-        and v["grew"][1] == "memories this week, most in Maths"
+        and v["grew"][1] == "new memories kept this week, most in Maths"
         and v["grew"][2] == 4
         and v["grew"][3] == 1
     )
@@ -1020,9 +1019,9 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
     )
     v = out["by"]
     assert v["rows"][:3] == [
-        "History Module 1 of 6 · Started today",
-        "Economics Module 2 of 5 · Studied today",
-        "Placement prep Daily drills · Last studied 10 Dec",
+        "0% History Module 1 of 6 · Started today",
+        "20% Economics Module 2 of 5 · Studied today",
+        "– Placement prep Daily drills · Last studied 10 Dec",
     ]
     assert len(v["rows"]) == 4 and v["more"] == "+2 more"
     assert all(filled for _, filled in v["boxes"])
@@ -1048,7 +1047,7 @@ def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_i
         )
         height, weight, bottom, after_count, fill = out["by"]["b"]
         assert (
-            height == 44
+            height >= 44
             and int(weight) == 600
             and bottom < h
             and after_count is True
@@ -1083,3 +1082,118 @@ def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_titl
     )
     title, dates, width, wide = out["by"]["p"]
     assert title == "This week" and dates == "7 Dec to 13 Dec 2026" and width <= 390, wide
+
+
+# ---- review fixes (W1): one duration, an honest button, AI activity, initials, rings, the Needs keys ----
+
+
+def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_says_it_copies(
+    tmp_path, url
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E("lead", "document.querySelector('.ks-lead').textContent"),
+            E("btn", "document.querySelector('.hm-due .hm-start').innerText.replace(/\\s+/g, ' ').trim()"),
+            E("icon", "!!document.querySelector('.hm-due .hm-start svg')"),
+        ],
+        init=app(student(), NEEDS),
+    )
+    v = out["by"]
+    mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
+    assert v["btn"] == f"Copy review prompt /keepfold review · paste in Claude ({mins} min)"
+    assert v["lead"].endswith("in all. 4 items need your approval.") and v["icon"] is True
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_ai_activity_names_apps_in_plain_words_with_two_letter_monograms_and_the_last_handoff(
+    tmp_path, url
+):
+    xray = """
+    const call = (ts) => ({ ts, tool: 'keepfold_recall', served: [{ block: 'pages', items: [{ id: 'notes/limits', kind: 'page', title: 'Limits and continuity' }] }] });
+    window.__stub['/api/xray'] = { clients: [
+      { client: 'local-agent-mode-keepfold', calls: [call('2026-12-12T11:20:00')] },
+      { client: 'Claude Code', calls: [call('2026-12-12T09:05:00')] },
+    ] };
+    """
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E("h", "document.querySelector('#asked-h').textContent"),
+            E("who", "[...document.querySelectorAll('.hm-ask .t-label')].map((e) => e.textContent)"),
+            E("mono", "[...document.querySelectorAll('.hm-ai')].map((e) => e.textContent)"),
+            E("health", "[...document.querySelectorAll('.hm-health li')].map((e) => e.textContent.split(' · ')[0])"),
+            E("link", "document.querySelector('.hm-asked a').getAttribute('href')"),
+        ],
+        init=app(student(), NEEDS + xray),
+    )
+    v = out["by"]
+    assert v["h"] == "AI activity" and v["link"] == "/manage#xray"
+    assert v["who"][0].startswith("Keepfold local agent asked") and v["who"][1].startswith("Claude Code asked")
+    assert v["mono"] == ["KL", "CC"] and v["health"] == ["Keepfold local agent", "Claude Code"]
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tmp_path, url):
+    d = student()
+    pages = [dict(p) for p in d["pages"]]
+    for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
+        p.update(kind="person", title=name, updated=TODAY)
+    d["pages"] = pages
+    d["subjects"] = [
+        {**d["subjects"][0], "step": None, "summary": "Maths (Unit 1, with a very long aside that never closes the bracket at all"},
+        *d["subjects"][1:],
+    ]
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            E("faces", "[...document.querySelectorAll('.hm-face')].map((e) => e.textContent)"),
+            E("rings", "[...document.querySelectorAll('.hm-pct b')].map((e) => e.textContent)"),
+            E("rows", "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText)"),
+        ],
+        init=app(d, NEEDS),
+    )
+    v = out["by"]
+    assert v["faces"][:3] == ["AD", "AN", "AR"] and len(set(v["faces"])) == len(v["faces"])
+    assert all(r.endswith("%") or r == "–" for r in v["rings"]) and v["rings"]
+    for row in v["rows"]:
+        assert row.count("(") == row.count(")"), row
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_y_n_and_s_answer_the_needs_you_card_unless_a_field_has_the_key(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            E("keys", "[...document.querySelectorAll('.hm-acts .hm-kbd')].map((e) => e.textContent)"),
+            E("guess", "document.querySelector('.hm-guess').textContent"),
+            key("s", "KeyS", 83),
+            wait(500),
+            E("after_s", "document.querySelector('.hm-needs-h').textContent"),
+            click(".ks-dock-input"),
+            key("y", "KeyY", 89),
+            wait(300),
+            E("typed", "window.__posts.length"),
+            {"op": "eval", "js": "document.activeElement.blur(); 1"},
+            key("y", "KeyY", 89),
+            wait(500),
+            E("posted", "window.__posts.map((p) => p[0])"),
+        ],
+        init=app(student(), NEEDS),
+    )
+    v = out["by"]
+    assert v["keys"] == ["S", "N", "Y"] and "not confirmed by you" in v["guess"]
+    assert v["typed"] == 0 and len(v["posted"]) == 1
+    assert out["errors"] == [] and out["csp"] == []

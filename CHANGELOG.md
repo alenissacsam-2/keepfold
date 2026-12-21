@@ -13,6 +13,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Selects and text boxes share one solid field colour, and a button that is working shows a small turning ring.
 - The command palette's search box keeps the soft divider line under it when it is focused, instead of a black box and rule.
 - The closed Keepfold box shows a sliver of its vermilion tab at the lid, so it reads as a box even at 40 px.
+- The Home review button now says what it does: "Copy review prompt", with "/keepfold review · paste in Claude" and the minutes under it. The Brain card's button reads "Review N due now" and says it copies the command.
+- The line under the greeting and the review button show the same minutes, and the line says how many items need your approval.
+- On Home, Needs you shows its keys (Y, N, S) and works from them, and says when a question is only a guess Keepfold made.
+- "AI asked" is now "AI activity": apps have plain names (for example "Keepfold local agent"), their own two-letter badge, the time of the last handoff to each, and a link to What AI apps were told.
+- People on Home wear two-letter initials. Studying now puts the percent inside each ring, so an empty ring reads 0%.
+- "Your brain grew" says what it counts: new memories kept this week.
+
+### Fixed
+
+- The greeting and the date line follow your clock (morning to 11:59, afternoon to 16:59, evening to 21:59), not the colour of the sky, and the time shows AM/PM in English.
+- A subject summary cut short on Home no longer ends with a bracket that never closes.
 
 ## [0.11.1] - 2026-12-21
 

@@ -5,6 +5,7 @@ import { subjectsOf } from '../study/model';
 import { stepLine, whenLine } from '../study/Subjects';
 import { show } from '../route';
 import { useCtx } from './ctx';
+import { closeBrackets } from './words';
 
 const SHOWN = 4;
 
@@ -22,10 +23,10 @@ export default function Studying() {
       <ul className="hm-subj">
         {rows.slice(0, SHOWN).map((s) => (
           <li key={s.id}>
-            {s.pct != null ? <Ring value={s.pct} hot size={32} /> : <i className="hm-dot hm-subj-dot" aria-hidden="true" />}
+            <span className="hm-pct"><Ring value={s.pct ?? 0} hot={s.pct != null && s.pct > 0} size={36} /><b>{s.pct != null ? `${s.pct}%` : '–'}</b></span>
             <div>
               <button type="button" className="hm-open" data-user-content onClick={() => show('study')}>{s.title}</button>
-              <p className="hm-when" data-user-content>{[stepLine(s), whenLine(s, today)].filter(Boolean).join(' · ')}</p>
+              <p className="hm-when" data-user-content>{[closeBrackets(stepLine(s)), whenLine(s, today)].filter(Boolean).join(' · ')}</p>
             </div>
           </li>
         ))}

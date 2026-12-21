@@ -114,6 +114,15 @@ def serve(home=None, version=None, **extra) -> str:
     )
 
 
+def clock_at(hour: int, minute: int = 0) -> str:
+    """A script that sets the page's clock to today at hour:minute (local), still ticking, so the greeting can be checked by the hour."""
+    return (
+        f"(() => {{ const R = Date, off = new R(2026, 11, 21, {hour}, {minute}).getTime() - R.now();"
+        " class D extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off); } static now() { return R.now() + off; } }"
+        " window.Date = D; })();"
+    )
+
+
 def page(init: str = "", **kw) -> list:
     return [STUB, serve() + init]
 
@@ -296,7 +305,7 @@ def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land
     assert (
         v[11] == ["#brain", "Brain"] and v[12] == ["#home", "Home"] and v[13] == ["#home", "Home"]
     )
-    assert v[14] == ["Good afternoon, Asha"]  # Home's h1 is the greeting
+    assert re.fullmatch(r"Good (morning|afternoon|evening), Asha", v[14][0])  # Home's h1 is the greeting (by the clock)
     clean(out)
     # You, Timeline and Help moved to the app: the live page follows them there
     route = (DASH_SRC / "route.ts").read_text(encoding="utf-8")
@@ -1231,20 +1240,37 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
         until("!!document.querySelector('#h-home')"),
         E("greet", "document.querySelector('#h-home').textContent"),
     ]
+    # the greeting follows the local clock (05-11:59 morning, 12-16:59 afternoon, 17 on evening, a late night too), never the sky
     greets = {}
-    for phase in ("dawn", "day", "dusk", "night"):
-        out = run(tmp_path, url + "&sky=" + phase, steps, init=page())
-        greets[phase] = out["by"]["greet"]
-    # the greeting follows the sky phase: dawn is the morning, day the afternoon, dusk and night the evening
+    for hour, minute, sky in (
+        (4, 59, "day"),
+        (5, 0, "night"),
+        (11, 21, "night"),
+        (11, 59, "dusk"),
+        (12, 0, "dawn"),
+        (11, 26, "dusk"),
+        (16, 59, "night"),
+        (17, 0, "dawn"),
+        (21, 59, "day"),
+        (22, 0, "day"),
+    ):
+        out = run(tmp_path, url + "&sky=" + sky, steps, init=page(clock_at(hour, minute)))
+        greets[(hour, minute, sky)] = out["by"]["greet"]
     assert greets == {
-        "dawn": "Good morning, Asha",
-        "day": "Good afternoon, Asha",
-        "dusk": "Good evening, Asha",
-        "night": "Good evening, Asha",
+        (4, 59, "day"): "Good evening, Asha",
+        (5, 0, "night"): "Good morning, Asha",
+        (11, 21, "night"): "Good morning, Asha",
+        (11, 59, "dusk"): "Good morning, Asha",
+        (12, 0, "dawn"): "Good afternoon, Asha",
+        (11, 26, "dusk"): "Good morning, Asha",
+        (16, 59, "night"): "Good afternoon, Asha",
+        (17, 0, "dawn"): "Good evening, Asha",
+        (21, 59, "day"): "Good evening, Asha",
+        (22, 0, "day"): "Good evening, Asha",
     }
     out = run(
         tmp_path,
-        url + "&sky=day",
+        url + "&sky=night",
         [
             READY,
             E("date", "document.querySelector('#view-home .ks-date').textContent"),
@@ -1279,10 +1305,10 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
                 "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth",
             ),
         ],
-        init=page(),
+        init=page(clock_at(11, 21)),
     )
     v = out["by"]
-    assert re.fullmatch(r"\w+ afternoon, \d\d:\d\d", v["date"]), v["date"]
+    assert re.fullmatch(r"\w+, 11:21 AM", v["date"]), v["date"]  # the weekday and the clock, AM/PM, whatever the sky
     assert v["pill"].endswith("Kept on this computer")  # the privacy pill sits beside the date
     assert v["brand"] == ["Keepfold", True]
     assert v["eyes"][0] == "true" and 80 <= v["eyes"][1] <= 140 and v["eyes"][2] is True
@@ -1291,7 +1317,7 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
     assert v["side"][0] != "none"
     # under 768 px the sidebar gives way to the tab bar, and the date line drops its clock
     assert v["narrow"][0] == "none" and v["narrow"][1] is True
-    assert re.fullmatch(r"\w+ afternoon", v["narrow"][2]), v["narrow"][2]
+    assert re.fullmatch(r"\w+", v["narrow"][2]), v["narrow"][2]
     assert v["flow"] is True
     clean(out)
 

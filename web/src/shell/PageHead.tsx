@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import { Icon, SearchGlyph } from '../kit';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
-import { dateLine, useNow, useSkyPhase } from './phase';
+import { dateLine, useNow } from './phase';
 import { PrivacyPill } from './Privacy';
 import { SearchContext } from './search';
 
@@ -13,7 +13,7 @@ type Props = {
   lead?: ReactNode;
   /** the h1's id (the skip link and the tab panel point at it) */
   id?: string;
-  /** "Saturday evening, 18:42" above the title; false hides it */
+  /** "Monday, 11:21 AM" above the title; false hides it */
   date?: boolean;
   /** the privacy pill at the top right; the default is the shared PrivacyPill; null hides it */
   pill?: ReactNode;
@@ -30,7 +30,6 @@ type Props = {
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
 export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display }: Props) {
   const now = useNow();
-  const phase = useSkyPhase();
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
   const showPill = pill === undefined ? <PrivacyPill /> : pill;
@@ -38,7 +37,7 @@ export default function PageHead({ title, lead, id, date = true, pill, lock, mas
     <header className="ks-head">
       {(date || showPill || lock) && (
         <div className="ks-top">
-          {date ? <span className="t-label t-raw ks-date">{dateLine(now, phase, !phone)}</span> : <span />}
+          {date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}
           <div className="ks-pills">
             {phone && onSearch && (
               <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" data-sound="tap" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>

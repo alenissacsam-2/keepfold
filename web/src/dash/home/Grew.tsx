@@ -19,7 +19,7 @@ export default function Grew() {
       <h2 id="grew-h" className="t-label hm-grew-l">{t('Your brain grew')}</h2>
       <p className="t-display hm-grew-n" data-count={n}>+{n}</p>
       <p className="hm-grew-s">{g && n > 0
-        ? (g.topic ? tr('{pages}, most in {topic}', { pages: tn(n, 'memory this week', 'memories this week'), topic: <b data-user-content>{g.topic}</b> }) : tn(n, 'memory this week', 'memories this week'))
+        ? (g.topic ? tr('{pages}, most in {topic}', { pages: tn(n, 'new memory kept this week', 'new memories kept this week'), topic: <b data-user-content>{g.topic}</b> }) : tn(n, 'new memory kept this week', 'new memories kept this week'))
         : t('Nothing new this week yet.')}</p>
       {g && g.dots.length > 0 && (
         <svg className="hm-sky" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">

@@ -26,6 +26,9 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-q:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 6px; }
 .hm-qtext { margin: 0; font-size: 16px; font-weight: 540; overflow-wrap: anywhere; text-wrap: pretty; }
 .hm-qkind { margin: 2px 0 0; font-size: 12.5px; }
+.hm-guess { color: var(--tx2); }
+.hm-kbd { margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--fill); font: inherit; font-size: 11px; font-weight: 600; opacity: 0.8; }
+@media (pointer: coarse) { .hm-kbd { display: none; } }  /* no keyboard on a phone */
 .hm-acts { display: flex; flex: none; align-items: center; gap: 6px; }
 /* Yes is the one filled pill (ink, paper text); Not right is ghost; Later is quiet text */
 .hm-yes.k-btn { min-width: 96px; background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
@@ -62,6 +65,9 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-big { margin: 10px 0 0; font-size: 52px; }
 /* the one filled action of the page: ember fill, 44 px, at the top of the tile (the tag inside is the tile's own) */
 .hm-start.k-btn { margin-top: 12px; font-weight: 600; }  /* height stays auto (.hm-wide): a longer label wraps inside the button, never past it */
+.hm-start.k-btn { flex-direction: column; gap: 2px; }
+.hm-start-l { display: inline-flex; align-items: center; gap: 8px; }
+.hm-start-s { font-size: 12.5px; font-weight: 500; }
 .hm-due .k-bars { margin-top: 12px; }
 .hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
 .hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
@@ -72,7 +78,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 /* Just kept */
 .hm-kept { display: flex; flex-direction: column; }
 .hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hm-kept-head h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
+.hm-kept-head h2, .hm-asked h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
 .hm-kept-item { margin-top: 10px; }
 /* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
 .hm-kept-item[data-main] .hm-open { font-size: 17px; font-weight: 600; font-stretch: var(--w-title); }
@@ -91,6 +97,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-kind[data-hue="2"], .hm-face[data-hue="2"] { --hm-hue: var(--cat-3); }
 .hm-kind[data-hue="3"], .hm-face[data-hue="3"] { --hm-hue: var(--cat-4); }
 .hm-kind[data-hue="4"], .hm-face[data-hue="4"] { --hm-hue: var(--cat-5); }
+.hm-face[data-hue] { color: var(--tx); }  /* initials in the page ink: the hue tints the disc only (AA on every tint) */
 
 /* Studying now: a ring (the share of modules done) or a dot, the plan, and its module and when it was last studied */
 .hm-studying { display: flex; flex-direction: column; }
@@ -101,7 +108,8 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-subj .hm-open { font-size: 15px; font-weight: 600; }
 /* progress rings are 3 px: the kit's ring draws 4 in its 36-unit box, which is 3.56 px at 32 px; 3.375 units is 3 px */
 .hm-subj .k-ring circle { stroke-width: 3.375; }
-.hm-subj .hm-subj-dot { width: 32px; height: 32px; background: none; box-shadow: inset 0 0 0 3px var(--bar); }
+.hm-pct { position: relative; display: grid; place-items: center; flex: none; }
+.hm-pct b { position: absolute; font-size: 9.5px; font-weight: 650; }  /* the percent sits inside its ring: an empty ring reads 0%, never an empty radio */
 .hm-more { margin-top: auto; padding-top: 8px; }
 
 /* Your brain grew: stone by day, charcoal at night (the kit's brain tone), the picture at the right */
@@ -125,6 +133,10 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-ask > div { min-width: 0; }
 .hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--color-ink); color: var(--color-eye); font-size: 12px; font-weight: 700; font-stretch: var(--w-wide); }
 .hm-ai[data-i="1"] { background: var(--cat-3); color: var(--on-primary); }
+.hm-ai[data-i="2"] { background: var(--cat-5); color: var(--on-primary); }
+.hm-ai[data-i="3"] { background: var(--fill); color: var(--tx); box-shadow: inset 0 0 0 1px var(--hair); }
+.hm-health { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--tx2); }
+.hm-health li::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--cat-4); }  /* a dot: this app was served lately */
 .hm-ask .t-label, .hm-ask-t { margin: 0; }
 .hm-ask-t { margin-top: 3px; font-size: 17px; line-height: 1.3; text-wrap: balance; }
 .hm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }

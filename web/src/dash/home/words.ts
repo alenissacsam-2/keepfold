@@ -25,6 +25,12 @@ export function since(ts: string | null, now = Date.now()): string {
 /** True when the stamp is from the same calendar day as `now`. */
 export const isToday = (ts: string | null, now = Date.now()) => !!ts && new Date(/Z$|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts + 'Z').toDateString() === new Date(now).toDateString();
 
+/** Two letters for a name: the first letters of its first two words ("Asha Devi" is AD), else its first two letters ("Gemini" is GE). */
+export function initials(name: string): string {
+  const w = name.split(/\s+/).filter(Boolean).map((x) => Array.from(x));
+  return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? ['?']).slice(0, 2).join('')).toUpperCase();
+}
+
 /** "11:20": the clock of a stamp. */
 export const clock = (ts: string) => { const d = new Date(ts); return isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -38,3 +44,12 @@ export const KIND_WORDS: Record<string, string> = {
   track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'), chat: t('Chat'),
 };
 export const kindWord = (k: string) => KIND_WORDS[k] ?? t('Other');
+
+/** A line cut short must not leave a "(" open: it ends before the bracket that was never closed ("Maths (Unit 1…" is "Maths…"). */
+export function closeBrackets(line: string | null): string | null {
+  if (!line) return line;
+  const open = line.lastIndexOf('(');
+  if (open < 0 || line.indexOf(')', open) >= 0) return line;
+  const kept = line.slice(0, open).trimEnd();
+  return kept ? kept + '…' : null;
+}
