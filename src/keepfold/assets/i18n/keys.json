@@ -130,6 +130,15 @@
     ],
     "plural": false
   },
+  "/keepfold review · paste in Claude ({time})": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "1 to {n}": {
     "where": [
       "dash"
@@ -195,10 +204,12 @@
   },
   "A guess Keepfold made: not confirmed by you": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/cards.tsx"
+      "src/cards.tsx",
+      "src/dash/home/Needs.tsx"
     ],
     "plural": false
   },
@@ -274,6 +285,15 @@
     ],
     "plural": false
   },
+  "AI activity": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Asked.tsx"
+    ],
+    "plural": false
+  },
   "AI apps": {
     "where": [
       "app"
@@ -291,15 +311,6 @@
     ],
     "files": [
       "src/makers.tsx"
-    ],
-    "plural": false
-  },
-  "AI asked": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Asked.tsx"
     ],
     "plural": false
   },
@@ -563,6 +574,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "An AI app": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Asked.tsx"
     ],
     "plural": false
   },
@@ -2139,7 +2159,7 @@
     ],
     "plural": false
   },
-  "Copied /keepfold review. Paste it into your AI app to start.": {
+  "Copied /keepfold review. Paste it into Claude or another AI app to start.": {
     "where": [
       "dash"
     ],
@@ -2175,7 +2195,7 @@
     ],
     "plural": false
   },
-  "Copies /keepfold review. Paste it into your AI app to start.": {
+  "Copies /keepfold review": {
     "where": [
       "dash"
     ],
@@ -2349,6 +2369,15 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Copy review prompt": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -5273,6 +5302,15 @@
     ],
     "plural": false
   },
+  "Keepfold local agent": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Asked.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold looked in {path} and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.": {
     "where": [
       "app"
@@ -5700,6 +5738,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Last handoff per app": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Asked.tsx"
     ],
     "plural": false
   },
@@ -6693,7 +6740,7 @@
     ],
     "plural": false
   },
-  "No AI app has asked Keepfold anything yet. Connect one in the app.": {
+  "No AI app has asked Keepfold anything yet.": {
     "where": [
       "dash"
     ],
@@ -9511,7 +9558,7 @@
     ],
     "plural": false
   },
-  "Review {n} now": {
+  "Review {n} due now": {
     "where": [
       "dash"
     ],
@@ -10911,11 +10958,9 @@
   },
   "Start review": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/Due.tsx",
       "src/palette.ts"
     ],
     "plural": false
@@ -12941,9 +12986,11 @@
   },
   "What AI apps were told": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Asked.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
     ],
@@ -14506,15 +14553,6 @@
     ],
     "plural": false
   },
-  "memory this week | memories this week": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Grew.tsx"
-    ],
-    "plural": true
-  },
   "mentions": {
     "where": [
       "app"
@@ -14686,6 +14724,15 @@
       "src/screens/browse.tsx"
     ],
     "plural": false
+  },
+  "new memory kept this week | new memories kept this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Grew.tsx"
+    ],
+    "plural": true
   },
   "newest first": {
     "where": [
@@ -15290,6 +15337,15 @@
       "src/capture.ts",
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts"
+    ],
+    "plural": false
+  },
+  "{app} · {ago}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Asked.tsx"
     ],
     "plural": false
   },
@@ -16052,6 +16108,15 @@
     ],
     "plural": true
   },
+  "{n} item needs your approval | {n} items need your approval": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Lead.tsx"
+    ],
+    "plural": true
+  },
   "{n} line | {n} lines": {
     "where": [
       "dash"
@@ -16423,15 +16488,6 @@
     ],
     "plural": false
   },
-  "{reviews} due and {lines} wait for your click.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
-    ],
-    "plural": false
-  },
   "{reviews} due today.": {
     "where": [
       "dash"
@@ -16558,57 +16614,7 @@
     ],
     "plural": false
   },
-  "{weekday} afternoon": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{weekday} afternoon, {time}": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{weekday} evening": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{weekday} evening, {time}": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{weekday} morning": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/phase.ts"
-    ],
-    "plural": false
-  },
-  "{weekday} morning, {time}": {
+  "{weekday}, {time}": {
     "where": [
       "app",
       "dash"

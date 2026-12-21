@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LockGlyph, Pill } from '../kit';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
-import { dateLine, useNow, useSkyPhase } from './phase';
+import { dateLine, useNow } from './phase';
 
 type Props = {
   /** the h1: a greeting on Home (see `greeting`), the page's name elsewhere */
@@ -11,7 +11,7 @@ type Props = {
   lead?: ReactNode;
   /** the h1's id (the skip link and the tab panel point at it) */
   id?: string;
-  /** "Saturday evening, 18:42" above the title; false hides it */
+  /** "Monday, 11:21 AM" above the title; false hides it */
   date?: boolean;
   /** the pill at the top right; the default is the plain "Kept on this computer"; null hides it */
   pill?: ReactNode;
@@ -26,14 +26,13 @@ type Props = {
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
 export default function PageHead({ title, lead, id, date = true, pill, mascot, aside, display }: Props) {
   const now = useNow();
-  const phase = useSkyPhase();
   const phone = useMedia('(max-width: 767.98px)');
   const showPill = pill === undefined ? <Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill> : pill;
   return (
     <header className="ks-head">
       {(date || showPill) && (
         <div className="ks-top">
-          {date ? <span className="t-label t-raw ks-date">{dateLine(now, phase, !phone)}</span> : <span />}
+          {date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}
           <div className="ks-pills">{showPill}</div>
         </div>
       )}

@@ -65,6 +65,23 @@ export default function Needs() {
   }
 
   const shown = now ?? (closing ? last.current : null);
+  const snoozeNow = () => { if (!shown) return; acted.current = true; setSlid(true); setLater((l) => snooze(l, shown.id)); };
+  // Y, N and S answer the question on show, unless the key is typed into a field or goes with a modifier
+  useEffect(() => {
+    if (!now) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || el?.closest('input, textarea, select, [contenteditable]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'y') void answer(now.yes);
+      else if (k === 'n') void answer(now.no);
+      else if (k === 's' && queue.length > 1) snoozeNow();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }); // every render: the handler must see the question and `busy` of this render
   if (!shown) return null;
   return (
     <Tile as="section" className="hm-needs" aria-labelledby="needs-h" data-closing={!now || undefined}>
@@ -73,11 +90,12 @@ export default function Needs() {
         <div ref={question} tabIndex={-1} className="hm-q">
           <p className="hm-qtext" data-user-content>{shown.text}</p>
           <p className="t-label hm-qkind">{shown.kind}</p>
+          {shown.id.startsWith('pending:') && <p className="t-label hm-qkind hm-guess">{t('A guess Keepfold made: not confirmed by you')}</p>}
         </div>
         <div className="hm-acts">
-          {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" data-sound="tap" onClick={() => { acted.current = true; setSlid(true); setLater((l) => snooze(l, shown.id)); }}>{t('Later')}</Btn>}
-          <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')}</Btn>
-          <Btn variant="primary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')}</Btn>
+          {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" data-sound="tap" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
+          <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
+          <Btn variant="primary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
         </div>
       </div>
     </Tile>

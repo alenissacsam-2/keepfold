@@ -134,3 +134,6 @@ export function onThisDay(h: Home): Anniversary | null {
 
 /** A person's page, newest first. */
 export const peopleOf = (h: Home): Page[] => h.pages.filter((p) => p.kind === 'person').sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+
+/** The minutes shown for today's reviews, in the lead line and on the review button alike: what is due plus the lines waiting for a click. */
+export const dueMinutes = (d: Due, lines: number) => minutesFor(d.count, lines);
