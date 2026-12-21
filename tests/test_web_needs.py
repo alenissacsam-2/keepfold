@@ -2889,7 +2889,7 @@ def test_needs_you_has_two_queues_a_batch_with_one_call_and_a_keys_line_for_the_
     assert n["keys_about"] == "Keys: J and K move between cards, Y approve, N dismiss, S later."
     assert n["why"][:2] == ["Why it is here: A line about you is waiting for your say-so.", "What it changes: Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good."]  # fmt: skip
     assert n["batch_on_about"] is False
-    assert n["batch"] == "File all suggested (4)"
+    assert n["batch"] == "File all suggested (4 chats)"
     assert n["titles"] == ["File 3 chats under Area X?", "File 1 chat under Hub H?", "Create a Projects topic for your 1 coding session?"]  # fmt: skip
     assert n["tidy_why"][0][1] == "What it changes: File puts them under Area X."
     assert n["posted"] == [["/api/review/chats/file-all", {}]]

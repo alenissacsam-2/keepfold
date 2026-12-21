@@ -62,7 +62,7 @@ function FileAll({ n, cx }: { n: number; cx: { commit: (v: unknown) => void } })
   return (
     <div className="rq-batch">
       <p className="t-raw">{t('Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.')}</p>
-      <Btn variant="primary" sm data-sound="keep" onClick={() => void run()}>{t('File all suggested ({n})', { n })}</Btn>
+      <Btn variant="primary" sm data-sound="keep" onClick={() => void run()}>{tn(n, 'File all suggested ({n} chat)', 'File all suggested ({n} chats)')}</Btn>
     </div>
   );
 }

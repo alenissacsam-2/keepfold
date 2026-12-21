@@ -78,6 +78,8 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
 
   if (!n) return <>{empty}</>;
   const next = upNext(n, at);
+  const kinds = new Set(next.slice(0, LIST_MAX).map((i) => items[i].kind));
+  const shared = kinds.size === 1 ? [...kinds][0] : ''; // one kind for the whole list: said once in the heading, not on every row
   return (
     <div ref={root} className="rq" data-compact={compact || undefined}>
       <div className="rq-main">
@@ -89,12 +91,12 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
       </div>
       {!compact && next.length > 0 && (
         <Tile as="section" className="rq-next" aria-labelledby="rq-next-h">
-          <h2 id="rq-next-h" className="t-label">{t('Up next')}</h2>
+          <h2 id="rq-next-h" className="t-label">{shared ? `${t('Up next')} · ${shared}` : t('Up next')}</h2>
           <ol>
             {next.slice(0, LIST_MAX).map((i) => (
               <li key={items[i].id}>
                 <button type="button" className="rq-row" data-sound="tap" onClick={() => go(i)}>
-                  <span className="rq-row-k">{items[i].kind}</span>
+                  {!shared && <span className="rq-row-k">{items[i].kind}</span>}
                   <span className="rq-row-t">{items[i].title}</span>
                 </button>
               </li>

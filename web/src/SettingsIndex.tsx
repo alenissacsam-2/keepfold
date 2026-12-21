@@ -4,6 +4,7 @@ import { Icon, Tile } from './kit';
 import { Button } from './settings/ui';
 import HelpPanel from './settings/Help';
 import { t, tn } from './i18n';
+import { daysAgo } from './ago';
 import { quit } from './actions';
 import { api, embedded } from './api';
 import { confirmDialog } from './feedback';
@@ -13,9 +14,9 @@ import { EDITIONS, app } from './state';
 import { useStore } from './store';
 import './settings/settings.css';
 
-/* The Vault & Settings home: a row for each sub-page, grouped (no group of one row), each with up to two lines from what the app reports
+/* The Vault & Settings home: a row for each sub-page, grouped (no group of one row), each with one line from what the app reports
    now (the same answers the pages read, asked once here and never shown as a failure: a page whose answer is missing just shows no
-   line). The row reserves the two lines, so an answer that comes later moves nothing. Then Help and Quit. */
+   line). The row reserves the line, so an answer that comes later moves nothing. Then Help and Quit. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 const GROUPS: { name: () => string; ids: SectionId[] }[] = [
@@ -23,6 +24,13 @@ const GROUPS: { name: () => string; ids: SectionId[] }[] = [
   { name: () => t('AI apps'), ids: ['connect', 'xray', 'llm'] },
   { name: () => t('This computer'), ids: ['appearance', 'status', 'business'] },
 ];
+
+/** A moment in the owner's own words and clock: "today 20:47", "yesterday", a date; a stamp it cannot read stays as the app sent it. */
+const when = (ts: string) => {
+  const day = daysAgo(ts);
+  if (!day) return ts;
+  return day === t('today') ? t('today {time}', { time: new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : day;
+};
 
 const BIZ: Record<string, () => string> = { server: () => t('Set up'), joined: () => t('Joined'), solo: () => t('Chosen') };
 
@@ -38,14 +46,14 @@ const LINES: Partial<Record<SectionId, (d: Any) => string | undefined>> = {
   about: (d) => EDITIONS.find((x) => x[0] === d.edition)?.[1],
   connect: (d) => t('{found} found, {on} connected', { found: (d.targets ?? []).filter((a: Any) => a.detected).length, on: (d.targets ?? []).filter((a: Any) => a.connected).length }),
   xray: (d) => tn((d.clients ?? []).reduce((n: number, c: Any) => n + (c.total ?? 0), 0), '{n} call', '{n} calls'),
-  llm: (d) => (d.available === false ? t('Not available in this version yet.') : d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')),
-  browse: (d) => (d.available === false ? t('Not available in this version yet.') : d.history?.imported ? t('last import {date}', { date: d.history.imported }) : t('never imported')),
+  llm: (d) => (d.available === false ? t('Not available in this version yet') : d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')),
+  browse: (d) => (d.available === false ? t('Not available in this version yet') : d.history?.imported ? t('last import {date}', { date: when(d.history.imported) }) : t('never imported')),
   appearance: () => t('Theme, language, sound and quick capture key'),
   business: (d) => (d.choice ? BIZ[d.choice]?.() : t('Not set up')),
   status: (d) => {
     const n = (d.rows ?? []).filter((r: Any) => r.state === 'warn' || r.state === 'bad').length;
     if (d.update?.ready) return t('Keepfold {version} is ready', { version: d.update.ready.version });
-    return n ? tn(n, 'One thing needs you.', '{n} things need you.') : (d.rows ?? []).length ? t('Everything on this computer is working.') : undefined;
+    return n ? tn(n, 'One thing needs you', '{n} things need you') : (d.rows ?? []).length ? t('Everything on this computer is working') : undefined;
   },
 };
 
