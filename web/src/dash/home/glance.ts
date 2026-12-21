@@ -1,5 +1,6 @@
 import type { Home, Page } from '../store';
 import { feedItems, feedKey, isDay, regionColor, todayOf } from './model';
+import { pageTitle } from './chatTitle';
 import { KIND_WORDS } from './words';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -42,7 +43,7 @@ export type Kept = { id: string; title: string; kind: string; source: string | n
 
 /** The newest pages: by the stamp the brain first saw them (brain.nodes.added), else the pages saved today, else the most recently dated. */
 export function keptItems(h: Home, byId: Map<string, Page>, limit = 4): Kept[] {
-  const add = (p: Page, ts: string | null): Kept => ({ id: p.id, title: p.title, kind: p.kind, source: p.source ? String(p.source) : null, ts });
+  const add = (p: Page, ts: string | null): Kept => ({ id: p.id, title: pageTitle(p.title, p.body), kind: p.kind, source: p.source ? String(p.source) : null, ts });
   const added = h.brain?.nodes?.added as Record<string, string> | undefined;
   if (added) {
     const out = Object.entries(added).filter(([id]) => byId.has(id)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, limit).map(([id, ts]) => add(byId.get(id)!, ts));

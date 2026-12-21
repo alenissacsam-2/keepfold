@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from keepfold import chats, origin, topics
 from keepfold.catalog import slugify
-from keepfold.chat_import.summary import Chat, _line, _when
+from keepfold.chat_import.summary import Chat, _first, _line, _when
 from keepfold.chat_import.transcripts import _key
 from keepfold.events import local_day
 
@@ -93,6 +93,14 @@ class _Header:
         return f"When: {self.day}" + (f" to {self.last}" if self.last > self.day else "")
 
 
+def _title(text: str) -> str:
+    """`text` as a one-line page title: cut at a word, never mid-word, to TITLE_CHARS."""
+    line = _line(text, 400)
+    if len(line) <= TITLE_CHARS:
+        return line
+    return line[: TITLE_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:.-") + "…"
+
+
 def _n(xs, word: str) -> str:
     return f"{len(xs)} {word}{'s' * (len(xs) != 1)}"
 
@@ -132,7 +140,12 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
 def _talk_page(c: Chat, h: _Header) -> Page:
     """An ordinary chat: the user's kept turns, then the answers kept under their own heading."""
     kept = c.kept
-    title = _line(c.head, TITLE_CHARS) or f"{h.label} chat {h.day}"
+    # the first turn's first line; if it holds no text (a link), the first later turn that does
+    title = (
+        _title(c.head)
+        or next((t for _, x in kept if (t := _title(_first(x)))), "")
+        or f"{h.label} chat {h.day}"
+    )
     timeline = f"Timeline: {h.up}Source: {h.label} · Date: {h.day} · {MINE}"
     out = [
         f"# {title}",
@@ -171,7 +184,7 @@ def _coding_page(source: str, path: Path, c: Chat, ctx: Ctx, h: _Header) -> Page
     never code, diffs or tool output."""
     base = c.cwd.replace("\\", "/").rstrip("/")
     name = _project_name(source, path, base)
-    title = _line(f"{name}: {c.head}" if c.head else f"Coding in {name}", TITLE_CHARS)
+    title = _title(f"{name}: {c.head}" if c.head else f"Coding in {name}")
     files = [f"`{r.replace('`', '')}`" for r in (_rel(p, base) for p in c.files) if r]
     done = list(c.commits)
     pid = ctx.project(name)

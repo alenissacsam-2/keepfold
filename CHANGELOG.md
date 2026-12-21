@@ -14,6 +14,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Vault & Settings: row icons sit centred beside the text, the browsing line says "last import today 20:47" in your own time instead of a raw UTC stamp, the Help title matches the other cards, and the status line has no stray full stop.
 - Needs you: the "Up next" list names the kind of cards once in its heading, and "File all suggested" says it counts chats, not the suggestions the tab counts.
 - The restored desktop window is kept inside the screen's work area, not spilling below the taskbar.
+- A page of the app that answered after you had moved to another page is kept, so coming back shows it at once and refreshes it in place, instead of a skeleton again.
+- Opening Home from another page says "Loading your notes" without "up to a minute after Keepfold starts", which only fits the first load.
+- A chat saved with no usable first line is titled by your first words in it, not "Gemini CLI chat 2026-12-21"; long chat titles are cut at a word, and Home's Just kept shows the same for pages saved earlier.
+- Home's People faces no longer overlap enough to cut off the second initial.
 
 ## [0.13.0] - 2026-12-21
 

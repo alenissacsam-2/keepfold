@@ -154,6 +154,17 @@ def test_an_ordinary_chat_page_holds_my_turns_only_redacted(root_committed, dirs
     assert "chat | 2 chats saved automatically" in (root_committed / "log.md").read_text("utf-8")
 
 
+def test_a_page_title_is_the_first_line_with_words_cut_at_a_word(root_committed, dirs):
+    code, _ = dirs
+    long = "tidy the importer and " + "word " * 20
+    write(code / "p" / "link.jsonl", [u("https://example.com/only-a-link"), u("Fix the login bug")])
+    write(code / "p" / "long.jsonl", [u(long), u("more")])
+    chat_import.run(Vault(root_committed))
+    titles = {x["chat_id"]: x["title"] for x in saved(root_committed)}
+    assert titles["p/link"] == "Fix the login bug"  # not "Claude Code chat <day>"
+    assert titles["p/long"].endswith(" word…") and len(titles["p/long"]) <= chat_import.TITLE_CHARS
+
+
 def test_a_long_chat_is_capped(root_committed, dirs):
     code, _ = dirs
     write(code / "p" / "long.jsonl", [u(f"turn {i} " + "x" * 3000) for i in range(20)])

@@ -148,7 +148,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 /* People */
 .hm-faces { display: flex; margin-top: 10px; }
 .hm-face { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 14px; font-weight: 680; font-stretch: var(--w-title); box-shadow: 0 0 0 3px var(--cardbg); }
-.hm-face + .hm-face { margin-left: -9px; }
+.hm-face + .hm-face { margin-left: -4px; }  /* the next disc and its 3px ring cover 7px of this one: the two initials (about 22px of 40) stay whole */
 .hm-people .t-title { margin-top: 10px; font-size: 17px; }
 .hm-people .hm-when { font-size: 13px; }
 
