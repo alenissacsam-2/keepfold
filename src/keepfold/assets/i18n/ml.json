@@ -2144,9 +2144,9 @@
   },
   "{n} served": "{n} നൽകി",
   "{n} served, {cut} cut for space": "{n} നൽകി, {cut} സ്ഥലം തികയാതെ ഒഴിവാക്കി",
-  "{n} subject | {n} subjects": {
-    "one": "{n} വിഷയം",
-    "other": "{n} വിഷയങ്ങൾ"
+  "{n} plan | {n} plans": {
+    "one": "{n} പദ്ധതി",
+    "other": "{n} പദ്ധതികൾ"
   },
   "{n} thing | {n} things": {
     "one": "{n} കാര്യം",

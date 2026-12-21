@@ -2145,9 +2145,9 @@
   },
   "{n} served": "{n} दिए गए",
   "{n} served, {cut} cut for space": "{n} दिए गए, {cut} जगह की वजह से हटाए",
-  "{n} subject | {n} subjects": {
-    "one": "{n} विषय",
-    "other": "{n} विषय"
+  "{n} plan | {n} plans": {
+    "one": "{n} योजना",
+    "other": "{n} योजनाएँ"
   },
   "{n} thing | {n} things": {
     "one": "{n} चीज़",
