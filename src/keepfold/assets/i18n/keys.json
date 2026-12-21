@@ -16223,14 +16223,14 @@
     ],
     "plural": true
   },
-  "{n} people in your brain": {
+  "{n} person in your brain | {n} people in your brain": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/home/People.tsx"
     ],
-    "plural": false
+    "plural": true
   },
   "{n} result | {n} results": {
     "where": [

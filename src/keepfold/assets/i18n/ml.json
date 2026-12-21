@@ -2099,7 +2099,10 @@
     "one": "{n} ഭാഗം",
     "other": "{n} ഭാഗങ്ങൾ"
   },
-  "{n} people in your brain": "നിങ്ങളുടെ ബ്രെയിനിൽ {n} ആളുകൾ",
+  "{n} person in your brain | {n} people in your brain": {
+    "one": "നിങ്ങളുടെ ബ്രെയിനിൽ {n} ആൾ",
+    "other": "നിങ്ങളുടെ ബ്രെയിനിൽ {n} ആളുകൾ"
+  },
   "{n} result | {n} results": {
     "one": "{n} ഫലം",
     "other": "{n} ഫലങ്ങൾ"

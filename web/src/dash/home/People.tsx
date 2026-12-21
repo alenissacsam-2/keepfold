@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Tile } from '../../kit';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { readerBus } from '../reader/bus';
 import { useCtx } from './ctx';
 import { peopleOf } from './glance';
@@ -22,7 +22,7 @@ export default function People() {
         <>
           <div className="hm-faces" aria-hidden="true">{people.slice(0, FACES).map((p, i) => <span key={p.id} className="hm-face" data-hue={i}>{initial(p.title)}</span>)}</div>
           <button type="button" className="hm-open t-title" data-user-content onClick={(e) => readerBus.open(top.id, e.currentTarget)}>{top.title}</button>
-          <p className="hm-when" data-user-content>{top.summary || t('{n} people in your brain', { n: people.length })}</p>
+          <p className="hm-when" data-user-content>{top.summary || tn(people.length, '{n} person in your brain', '{n} people in your brain')}</p>
         </>
       ) : <p className="hm-soft">{t('The people you keep notes about show up here.')}</p>}
     </Tile>

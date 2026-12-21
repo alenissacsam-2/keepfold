@@ -42,6 +42,7 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - The first tap on a Study chip answers at once: its sound is made after the press shows, not during it.
 - The Start review button grows to fit a longer label, so its minutes stay readable in Hindi and Malayalam.
 - This week on Home names Other once.
+- People on Home says 1 person, not 1 people.
 
 ## [0.10.1] - 2026-12-21
 

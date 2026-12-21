@@ -2100,7 +2100,10 @@
     "one": "{n} हिस्सा",
     "other": "{n} हिस्से"
   },
-  "{n} people in your brain": "आपके ब्रेन में {n} लोग",
+  "{n} person in your brain | {n} people in your brain": {
+    "one": "आपके ब्रेन में {n} व्यक्ति",
+    "other": "आपके ब्रेन में {n} लोग"
+  },
   "{n} result | {n} results": {
     "one": "{n} नतीजा",
     "other": "{n} नतीजे"
