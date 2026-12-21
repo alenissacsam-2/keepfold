@@ -338,7 +338,7 @@ def test_an_error_toast_reaches_an_assertive_live_region_and_an_ordinary_one_a_p
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_hold_to_confirm_runs_a_bare_activation_at_once_and_keeps_the_hold_for_pointer_and_keys(
+def test_hold_to_confirm_acts_at_once_for_a_bare_click_and_keys_and_holds_for_a_pointer(
     tmp_path, url
 ):
     def open_hold():
@@ -348,7 +348,7 @@ def test_hold_to_confirm_runs_a_bare_activation_at_once_and_keeps_the_hold_for_p
             FOCUSED,
         ]
 
-    space = {"key": " ", "code": "Space", "vk": 32}
+    dismiss = [click(".toast-x"), wait(600)]
     out = run_page(
         tmp_path,
         url + LAB,
@@ -360,25 +360,22 @@ def test_hold_to_confirm_runs_a_bare_activation_at_once_and_keeps_the_hold_for_p
             ev("document.querySelector('#confirm-ok').click(); 1"),
             wait(700),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
-            click(".toast-x"),
-            wait(600),
-            # Space, tapped: no hold, no action (its click on release is stopped)
+            *dismiss,
+            # Space on the focused button (Cancel has the focus first): it acts at once
             *open_hold(),
             key("Tab", "Tab", 9),
-            {"op": "keydown", **space},
-            wait(100),
-            {"op": "keyup", **space},
+            key(" ", "Space", 32),
             wait(700),
-            ev("[!!document.querySelector('.dialog'), " + GOT + "]"),
-            # a pointer click is not bare either
+            ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
+            *dismiss,
+            # a short pointer click is not enough: the pointer holds
+            *open_hold(),
             click("#confirm-ok"),
             wait(500),
             ev("[!!document.querySelector('.dialog'), " + GOT + "]"),
-            # Space, held 600 ms: it acts
-            {"op": "keydown", **space},
-            wait(900),
-            {"op": "keyup", **space},
-            wait(600),
+            # Enter on the focused button acts at once
+            key("Enter", "Enter", 13),
+            wait(700),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         ],
         init=[STUB],
@@ -386,9 +383,9 @@ def test_hold_to_confirm_runs_a_bare_activation_at_once_and_keeps_the_hold_for_p
     )
     v = out["vals"]
     assert v[2] == [True, True]  # the bare click acted: the dialog closed, the action ran
-    assert v[3] == [True, False]  # Space tapped
-    assert v[4] == [True, False]  # a pointer click
-    assert v[5] == [True, True]  # Space held
+    assert v[3] == [True, True]  # Space acted at once
+    assert v[4] == [True, False]  # a pointer click without the hold did nothing
+    assert v[5] == [True, True]  # Enter acted at once
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

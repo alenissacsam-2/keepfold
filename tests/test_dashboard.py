@@ -1453,10 +1453,12 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # the 3D brain
 # and galaxy back on the Brain page (g7, 21 Dec: the engine is bundled again) +161,421 B (967,056
 # measured, cap 0.5 % above); the student bento, Your subjects and Studying now (st5, 21 Dec)
-# +6,685 B (973,741 measured, cap 0.5 % above).
-# SNAPSHOT_CAP likewise: 1,179,804 measured.
-CODE_CAP = 978_700
-SNAPSHOT_CAP = 1_185_800
+# +6,685 B (973,741 measured, cap 0.5 % above); the 0.12 review fixes (21 Dec: the Brain's
+# full view, Memory lens and Look quality, Home and Needs you keys, the shell's pill and lock,
+# Study's chips, Chat and the palettes) +17,949 B (991,690 measured, cap 0.5 % above).
+# SNAPSHOT_CAP likewise: 1,197,753 measured.
+CODE_CAP = 996_700
+SNAPSHOT_CAP = 1_203_800
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1480,8 +1482,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # Hindi drafts of its new strings: 1,389,313 measured, cap 0.5 % above; the engine back (g7):
 # 1,552,153
 # measured, cap 0.5 % above; the student bento and subjects with their Hindi strings (st5):
-# 1,559,999 measured, cap 0.5 % above.
-HI_SNAPSHOT_CAP = 1_567_900
+# 1,559,999 measured, cap 0.5 % above; the 0.12 review fixes with their Hindi strings: 1,580,045
+# measured, cap 0.5 % above.
+HI_SNAPSHOT_CAP = 1_588_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

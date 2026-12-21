@@ -489,7 +489,7 @@ def test_the_night_brain_tile_is_charcoal(tmp_path, url):
         ],
         init=app(student(), ""),
     )
-    assert out["by"]["stone"] == "rgb(42, 40, 51)"  # #2A2833
+    assert out["by"]["stone"] == "rgb(43, 39, 36)"  # #2B2724, warm charcoal (W2 night elevation)
 
 
 # ---- untrusted text stays text ----

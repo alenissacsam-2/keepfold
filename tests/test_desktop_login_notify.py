@@ -814,7 +814,7 @@ def test_log_rotates_to_dot_1_masks_secrets_and_stamps_lines(tmp_path, monkeypat
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d hi", launch.stamp("hi"))
 
 
-@pytest.mark.parametrize(("light", "want"), [(0, "#1a1920"), (1, "#fae5d9"), (None, "#fae5d9")])
+@pytest.mark.parametrize(("light", "want"), [(0, "#09080c"), (1, "#fae5d9"), (None, "#fae5d9")])
 def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
     """Both windows start on kraft or the dark box, by the OS theme (Windows: AppsUseLightTheme);
     elsewhere kraft. The tray icon keeps its own dark square."""
