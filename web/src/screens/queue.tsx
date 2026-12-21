@@ -14,6 +14,7 @@ export type QItem = {
   kind: string; // the small line over the title in the list
   title: string;
   later: string; // the id Later puts in `skipped`
+  keys: readonly string[]; // the answer keys the card has (y n r), so the keys line names only those
   node: ReactNode; // the card
 };
 
@@ -84,7 +85,7 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
         <QueueCtx.Provider value={n > 1}>
           <div key={items[at].id} className="rq-stage">{items[at].node}</div>
         </QueueCtx.Provider>
-        {!compact && <KeysHelp />}
+        {!compact && <KeysHelp keys={[...items[at].keys, ...(n > 1 ? ['s'] : [])]} moves={n > 1} />}
       </div>
       {!compact && next.length > 0 && (
         <Tile as="section" className="rq-next" aria-labelledby="rq-next-h">
@@ -107,4 +108,4 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
 }
 
 /** A review card as a line in the queue. */
-export const item = (c: CardSpec): QItem => ({ id: c.id, kind: c.kind ?? c.where ?? '', title: c.title, later: c.skip ?? c.id, node: <ReviewCard c={c} /> });
+export const item = (c: CardSpec): QItem => ({ id: c.id, kind: c.kind ?? c.where ?? '', title: c.title, later: c.skip ?? c.id, keys: c.acts.flatMap((a) => (a.key ? [a.key] : [])), node: <ReviewCard c={c} /> });

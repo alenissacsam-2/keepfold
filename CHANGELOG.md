@@ -2,6 +2,23 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Needs you has two queues: About you (lines, rules and clashes) and Tidy chats (suggestions for filing your chats). Tidy chats has File all suggested, which files every suggestion that goes under a topic you already have, in one go. One Undo takes the whole batch back.
+- Each card in Needs you says why it is there and what its main button changes. The keys line names only the keys the card on screen answers to.
+- Today's wrap-up counts what imports saved in its headline numbers, and its Today's 5 card holds the Open Needs you button. The Night shift's steps are tinted by status, and the routine ones (Live import, Forgetting, Rollup pages) sit under a collapsed System activity.
+
+### Changed
+
+- "Not now" on a card is "Dismiss", so it no longer looks like "Later". Chat cards read "File 1 chat under ..." and "File 3 chats under ...".
+- Today's wrap-up says "Done for today" only when nothing in About you waits; otherwise it says how many things need you. The Saves list reads "1 chat imported from Claude", with the chat's title, not "imported saved 1 record". The hour bars are taller.
+
+### Fixed
+
+- Undo on a chat you filed from a Needs you card (the toast or the Saves list) now moves the chats back and brings the card back. It used to leave the chats filed.
+
 ## [0.11.1] - 2026-12-21
 
 ### Changed

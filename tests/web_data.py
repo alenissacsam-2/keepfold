@@ -28,7 +28,12 @@ def _review_view(**more):
             "night",
         )
     }
-    return {**view, "count": 0, "more": 0, **more}
+    out = {**view, "count": 0, "more": 0, **more}
+    # the server's per-group counts (review.tag_groups): chat filing is tidy, the rest about you
+    boards = ("pending", "expired", "stale", "conflicts", "contra", "rules", "decisions", "forget")
+    boards += ("imports", "unsafe", "outside", "crowded", "unhealthy", "unused", "promote", "night")
+    about = sum(len(out.get(k) or ()) for k in boards)
+    return {**out, "groups": {"about_you": about, "tidy": len(out["chats"])}, **more}
 
 
 def _tonight(events):
@@ -42,7 +47,7 @@ def _tonight(events):
             "day": "2026-12-05",
             "events": events,
         },
-        "counts": {"added": 0, "changed": 0, "chat_turns": 0, "recorded": 0},
+        "counts": {"added": 0, "changed": 0, "chat_turns": 0, "recorded": 0, "imported": 0},
         "sources": [],
         "learned": [],
         "tomorrow": [],

@@ -43,3 +43,8 @@
 .rq-sk-bar { display: block; max-width: 100%; border-radius: 7px; background: var(--fill); animation: rq-pulse 1.6s ease-in-out infinite alternate; }
 @keyframes rq-pulse { from { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .rq-sk-bar { animation: none; } }
+
+/* the two queues: a switch under the lead, and the batch line over the Tidy chats queue */
+.rq-tabs { margin: 0 0 16px; }
+.rq-batch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; max-width: 62ch; margin: 0 0 16px; }
+.rq-batch p { flex: 1 1 24ch; margin: 0; color: var(--tx2); text-wrap: pretty; }

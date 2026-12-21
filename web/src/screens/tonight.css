@@ -10,18 +10,19 @@
 .wu-em { color: var(--tx); font-weight: 600; }
 .wu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
 .wu-wait { display: flex; flex-direction: column; min-width: 0; }
-.wu-clear { padding: 20px 22px; }
-.wu-clear p { margin: 0; color: var(--tx2); }
+.wu-wait > h2 { margin: 0 0 12px; }
+.wu-wait .rcard { box-shadow: none; padding: 0; background: transparent; } /* the heading's tile is the card: the question sits in it */
+.wu-clear { margin: 0; color: var(--tx2); text-wrap: pretty; }
 
 /* the day's pulse: 24 bars, the current hour lit; the level is the bar's height (it reads without hue) */
-.wu-pulse { height: 56px; gap: 3px; }
+.wu .wu-pulse { height: 96px; gap: 3px; } /* over the kit row's 40px */
 .wu-pulse b { min-height: 4px; height: 8%; }
 .wu-pulse b[data-l="1"] { height: 26%; }
 .wu-pulse b[data-l="2"] { height: 48%; }
 .wu-pulse b[data-l="3"] { height: 72%; }
 .wu-pulse b[data-l="4"] { height: 100%; }
 .wu-ticks { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; margin-top: 6px; font-size: 12px; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
-.wu-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+.wu-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
 .wu-n { display: block; font-size: 32px; font-weight: var(--display-wt); line-height: 1.1; }
 .wu-l { display: block; margin-top: 2px; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
 .wu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
@@ -36,6 +37,10 @@
 .wu-line { display: block; }
 .wu-state { height: 28px; font-size: 12.5px; }
 .wu-state[data-s="bad"], .wu-state[data-s="warn"] { color: var(--tx); font-weight: 650; }
+/* the Night shift's statuses: done, attention, failed. The word says it; the tint backs it up */
+.wu-state[data-s="ok"] { background: color-mix(in srgb, var(--color-data-2) 16%, var(--cardbg)); }
+.wu-state[data-s="warn"] { background: color-mix(in srgb, var(--color-data-6) 20%, var(--cardbg)); }
+.wu-state[data-s="bad"] { background: color-mix(in srgb, var(--color-vermilion) 18%, var(--cardbg)); }
 
 /* kept today: the hours of the day, each with its items in time order */
 .wu-hour { margin: 0 0 12px; }

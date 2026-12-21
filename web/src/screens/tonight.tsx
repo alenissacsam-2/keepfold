@@ -5,9 +5,11 @@ import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
 import { t, tn, tr } from '../i18n';
 import { loadSection, peekSection, putSection } from '../lifecycle';
+import { Fold } from '../cards';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
 import type { Screen } from '../screens';
+import { receiptText } from '../receiptText';
 import { byHour } from './hours';
 import { item, QueueView } from './queue';
 import { chipped } from './vocab';
@@ -68,6 +70,7 @@ function Today({ d }: { d: any }) {
   const figs: [number, string][] = [
     [c.added, tn(c.added, 'page added', 'pages added')], [c.changed, tn(c.changed, 'page changed', 'pages changed')],
     [c.chat_turns, tn(c.chat_turns, 'chat turn', 'chat turns')], [c.recorded, tn(c.recorded, 'thing recorded by AI apps', 'things recorded by AI apps')],
+    ...(c.imported ? [[c.imported, tn(c.imported, 'thing imported', 'things imported')] as [number, string]] : []),
   ];
   return (
     <Panel id="today" title={t('Today')} note={d.day} wide>
@@ -151,6 +154,10 @@ const PASS_LABEL: Record<string, string> = {
   updates: t('Update check'), piggyback: t('Facts after a Chat turn'),
 };
 
+// the routine steps: while they are fine they sit under "System activity"; a failure or a wait stays in the list
+const ROUTINE = ['live_import', 'forget', 'rollups'];
+const routine = (p: any) => ROUTINE.includes(p.name) && !p.fails && !p.waiting;
+
 function passRow(p: any) {
   const [s, word, sub]: [Mood, string, string] = p.fails
     ? [p.state === 'ok' ? 'warn' : p.state, t('Failed'), tn(p.fails, 'Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass.', 'Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.', { when: hhmm(p.first_fail), error: p.last_error })]
@@ -202,7 +209,12 @@ function Night({ d }: { d: any }) {
             <Btn sm aria-label={t('Undo last night ({day})', { day: n.day })} aria-disabled={!live} onClick={undo}>{t('Undo last night')}</Btn>
           </div>
         )}
-        {c.health && c.health.passes ? c.health.passes.map(passRow) : <State s="bad" word={t('Step health is not available right now.')} />}
+        {c.health && c.health.passes ? (
+          <>
+            {c.health.passes.filter((p: any) => !routine(p)).map(passRow)}
+            {c.health.passes.some(routine) && <Fold label={t('System activity')}>{c.health.passes.filter(routine).map(passRow)}</Fold>}
+          </>
+        ) : <State s="bad" word={t('Step health is not available right now.')} />}
       </Panel>
     </>
   );
@@ -228,9 +240,9 @@ function Saves({ dep }: { dep: unknown }) {
   else if (!s.rs.length) body = <Quiet>{t('Nothing saved today.')}</Quiet>;
   else {
     body = s.rs.map((r) => (
-      <Row key={r.id} title={r.text} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
+      <Row key={r.id} title={receiptText(r)} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
         sub={r.lines.length ? r.lines.map((l, i) => <span key={i} className="wu-line">{l}</span>) : null}
-        actions={r.undone ? null : <Btn sm aria-label={t('Undo: {text}', { text: r.text })} onClick={() => undoReceipt(r)}>{t('Undo')}</Btn>} />
+        actions={r.undone ? null : <Btn sm aria-label={t('Undo: {text}', { text: receiptText(r) })} onClick={() => undoReceipt(r)}>{t('Undo')}</Btn>} />
     ));
   }
   return <Panel id="saves" title={t('Saves')}>{body}</Panel>;
@@ -242,21 +254,24 @@ function Tonight({ d }: { d: any }) {
   // a review answer replaces the view's `review` and draws again
   const cx = useMemo(() => ({ commit: (r: unknown) => putSection('tonight', { ...(peekSection('tonight') as object), review: r }) }), []);
   const paused: { label: string }[] = rv.paused || [];
-  const recorded = Number(d.counts?.recorded) || 0;
+  const recorded = (Number(d.counts?.recorded) || 0) + (Number(d.counts?.imported) || 0); // AI apps' writes and the imports'
   const items = todayCards(rv, makers(cx)).map(chipped).map(item);
+  const about = Number(rv.groups?.about_you) || 0; // the same count Needs you's About you queue holds
+  const toNeeds: 'primary' | 'ghost' = about > 0 ? 'primary' : 'ghost'; // the button leads when something waits
   return (
     <div className="wu">
-      {recorded > 0 && <Pill as="p" className="wu-new">{tn(recorded, '{n} thing recorded by AI apps today', '{n} things recorded by AI apps today')}</Pill>}
+      {recorded > 0 && <Pill as="p" className="wu-new">{tn(recorded, '{n} thing recorded today', '{n} things recorded today')}</Pill>}
       <Today d={d} />
-      <section className="wu-wait" aria-label={t('Today’s 5')}>
-        <QueueView items={items} compact heading={t('Today’s 5')} empty={(
-          <Tile as="div" className="wu-clear"><p>{t('Done for today')}. {t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p></Tile>
-        )} />
+      <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">
+        <h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2>
+        <QueueView items={items} compact heading={t('Waiting for you')} empty={about > 0
+          ? <p className="wu-clear">{tn(about, 'One thing needs you.', '{n} things need you.')} {t('They are in Needs you.')}</p>
+          : <p className="wu-clear"><span className="wu-em">{t('Done for today')}.</span> {t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>} />
         <div className="wu-acts">
-          <Btn sm variant="ghost" onClick={() => show('review', true)}>{t('Open Needs you')}</Btn>
+          <Btn sm variant={toNeeds} onClick={() => show('review', true)}>{t('Open Needs you')}</Btn>
           {paused.length > 0 && <p className="wu-quiet t-raw">{t('Needs you stopped offering {list}; Status has Resume.', { list: paused.map((p) => p.label).join(', ') })}</p>}
         </div>
-      </section>
+      </Tile>
       <Kept d={d} />
       <Saves dep={d} />
       <Night d={d} />
