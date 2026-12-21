@@ -72,6 +72,8 @@ Type these in a Claude chat. The word after `/keepfold` is the mode; anything af
 
 A concept's page in the reader shows how long your answers to it usually take; timing is only shown, never used to grade or schedule.
 
+Flashcards live in your notes too: on a concept page, a line `Question :: Answer` (or `Question ::: Answer` to ask it both ways) or a cloze `{{c1::hidden text}}` (`{{c1::text::hint}}` shows a hint) becomes a card in the Study review. Lines in code blocks or inline code are skipped, and nothing is stored in the page.
+
 #### Learning paths
 
 Study is organised by learning path. A path is one goal with its own progress. You can have as many paths as you need.

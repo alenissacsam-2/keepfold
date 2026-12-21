@@ -44,7 +44,7 @@ LEECHES = 10  # leeches listed on a page
 DAY_MS = 86_400_000
 EXPORT_AGAIN = 'in Anki, choose File > Export, tick "Support older Anki versions" and export again'
 _SOUND = re.compile(r"\[sound:[^\]]*\]")
-_CLOZE = re.compile(r"\{\{c\d+::(.*?)(?:::[^{}]*?)?\}\}", re.DOTALL)
+CLOZE = re.compile(r"\{\{c(\d+)::(.*?)(?:::([^{}]*?))?\}\}", re.DOTALL)  # number, text, hint
 _STUB = sources.Source("anki", LABEL, "file", tuple)  # `source_pages`' labels only
 
 
@@ -216,9 +216,7 @@ def card_text(field: str) -> str:
     """A card's first field as one safe line: sounds dropped, clozes as their answers, HTML
     tags (scripts and styles with their content) stripped, entities decoded, links, images and
     URLs dropped, at most 80 characters."""
-    return (
-        render.plain(html_text(_CLOZE.sub(r"\1", _SOUND.sub("", field))), limit=80) or "(no text)"
-    )
+    return render.plain(html_text(CLOZE.sub(r"\2", _SOUND.sub("", field))), limit=80) or "(no text)"
 
 
 def _tree(all_decks: list[dict]) -> list[dict]:

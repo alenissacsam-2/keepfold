@@ -14,6 +14,7 @@ from keepfold import planner
 from keepfold.access import Audience, audience_of_study
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, live, local_day
+from keepfold.inline_cards import Card, parse
 from keepfold.render import plain
 from keepfold.vault import Vault, VaultError
 
@@ -33,12 +34,33 @@ RATINGS = {
 
 
 def asks(vault: Vault) -> dict[str, dict]:
-    """Concept id -> its latest ask that has a question."""
+    """Concept id -> what the review asks on it: the page's inline card (inline_cards) graded
+    longest ago, else the latest ask that has a question. {"question", "answer_key", ...}."""
     out: dict[str, dict] = {}
+    graded: dict[tuple[str, str], str] = {}  # (concept, question) -> when it was last graded
     for e in live(EventLog(vault).iter_events()):  # oldest first, so the last one wins
         kind, _, cid = str(e.get("object", "")).partition(":")
-        if e.get("kind") == "ask" and kind == "concept" and plain(str(e.get("question") or "")):
+        if kind != "concept":
+            continue
+        if e.get("kind") == "ask" and plain(str(e.get("question") or "")):
             out[cid] = e
+        elif e.get("kind") == "grade":
+            graded[cid, str(e.get("question") or "")] = str(e.get("ts") or "")
+    for cid, card in _inline(vault, graded).items():
+        out[cid] = {"question": card.question, "answer_key": card.answer, "card": card.id}
+    return out
+
+
+def _inline(vault: Vault, graded: dict[tuple[str, str], str]) -> dict[str, Card]:
+    """Concept id -> its inline card graded longest ago (never graded first, then page order)."""
+    out: dict[str, Card] = {}
+    for cid in Catalog.load(vault).entries:
+        try:
+            cards = parse(cid, vault.read("concept", cid).body)
+        except VaultError:
+            continue
+        if cards:
+            out[cid] = min(cards, key=lambda c: graded.get((cid, c.question), ""))
     return out
 
 
@@ -84,6 +106,7 @@ def queue(vault: Vault, now: datetime) -> dict:
                 "title": plain(catalog.entries[cid].title) or cid,
                 "question": plain(str(asked[cid]["question"]), QUESTION_MAX),
                 "answer": key or _page_lines(vault, cid),
+                **({"card": asked[cid]["card"]} if "card" in asked[cid] else {}),
             }
         )
     return {"cards": cards, "due": len(ids)}
