@@ -4974,7 +4974,7 @@ void main() {
       else if (k === '+' || k === '=') zoomBy(0.85);
       else if (k === '-' || k === '_') zoomBy(1 / 0.85);
       else if (k === '0') overview();
-      else if (k === 'Escape') { if (e.defaultPrevented) return; if (peeled >= 0) peel(-1); else if (!back()) return; }  // the page closed a layer with it (the full view, a card): not a level back too; a peeled lobe goes back first
+      else if (k === 'Escape') { if (peeled >= 0) peel(-1); else if (e.defaultPrevented || !back()) return; }  // a peeled lobe goes back first; an Esc the page used (the full view, a card) is not also a level back
       else if (k === 'Backspace') historyBack();
       else if (k === '[') { if (!todayStep(-1)) step(-1); }
       else if (k === ']') { if (!todayStep(1)) step(1); }
