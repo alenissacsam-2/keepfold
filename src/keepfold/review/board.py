@@ -25,6 +25,7 @@ __all__ = (
     "_BOARD_ORDER",
     "_Context",
     "view",
+    "tag_groups",
     "_today",
 )
 
@@ -47,6 +48,23 @@ _BOARD_ORDER = (
     "unused",
     "promote",
 )
+
+
+# the boards that are housekeeping (filing suggestions); every other card is about you
+TIDY = ("chats",)
+
+
+def tag_groups(view: dict) -> dict:
+    """Mark each card of `view`'s boards `group` ("tidy" or "about_you") and set `groups` to the
+    cards per group. The app calls it again once it has added the night cards."""
+    n = {"about_you": 0, "tidy": 0}
+    for k in (*_BOARD_ORDER, "night"):
+        g = "tidy" if k in TIDY else "about_you"
+        for x in view.get(k) or ():
+            x["group"] = g
+            n[g] += 1
+    view["groups"] = n
+    return view
 
 
 class _Context:
@@ -320,15 +338,17 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     boards["chats"] = [] if cards.PRODUCER in off else cards.view(vault, events)
     today_, left = _today_cards(ctx, boards)
     paused = [{"producer": p, "label": limits.PRODUCERS[p], **led[p]} for p in sorted(off)]
-    return {
-        **{k: boards[k] for k in _BOARD_ORDER},
-        "today": today_,
-        "today_left": left,
-        "paused": paused,
-        "count": len(today_),  # the badge counts only Today's 5 still unanswered
-        "guesses": len(boards["pending"]) + len(_guess_ids(boards)),  # cards about a guess
-        "more": sum(len(cards_) for cards_ in boards.values()),
-    }
+    return tag_groups(
+        {
+            **{k: boards[k] for k in _BOARD_ORDER},
+            "today": today_,
+            "today_left": left,
+            "paused": paused,
+            "count": len(today_),  # the badge counts only Today's 5 still unanswered
+            "guesses": len(boards["pending"]) + len(_guess_ids(boards)),  # cards about a guess
+            "more": sum(len(cards_) for cards_ in boards.values()),
+        }
+    )
 
 
 def _today(

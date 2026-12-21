@@ -110,6 +110,12 @@ def _learning(e: dict) -> bool:
     )
 
 
+def _chat_card_answer(e: dict) -> bool:
+    """The owner's click on an unsorted-chats card (night.cards.answer's `decide` or `dismiss`)."""
+    c = _change(e)
+    return c.get("id") == "chats" and c.get("tool") in ("decide", "dismiss")
+
+
 def _only_undo_items(e: dict) -> bool:
     """The event has items and every one is an undo entry (nothing of the night's own left)."""
     its = items(e)
@@ -757,7 +763,7 @@ class _ReceiptUndo:
             self._dispatch(e)
 
     def _dispatch(self, e: dict) -> None:
-        if _night(e):
+        if _night(e) or items(e):  # a filing or linking (the night's, or an approved card's)
             self.out += undo_event(self.vault, e["id"], now=self.now)
         elif _claimed(e) or _retire(e):
             self.out += _undo_claim(
@@ -777,6 +783,8 @@ class _ReceiptUndo:
             self.keep_or_void(e, removed)
         elif _chat_saved(e):
             self.keep_or_void(e, _drop_chat(self.vault, self.fold, e))
+        elif _chat_card_answer(e):
+            self.void(e)  # the answer goes, so the card (its chats unfiled again) asks again
         elif e.get("kind") == "change":
             self.later.append(e)  # an edit: undone only with the page this receipt added
         else:

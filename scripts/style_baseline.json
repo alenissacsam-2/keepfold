@@ -327,7 +327,7 @@
   },
   "src/keepfold/receipts.py": {
    "cognitive": 2,
-   "cyclomatic": 2
+   "cyclomatic": 1
   },
   "src/keepfold/redteam.py": {
    "long_functions": 2,

@@ -41,7 +41,7 @@ class ReviewRoutes:
         view = review.view(v, evs, self._today(), legacy(v), private=True)  # the app only
         view["night"] = self._night_cards(v, evs, view)
         view["more"] += len(view["night"])
-        return self._related(v, view, evs)
+        return self._related(v, review.tag_groups(view), evs)
 
     def _night_cards(self, v, evs: list, view: dict) -> list[dict]:
         """Review's "From your chats" the night proposals that wait
@@ -821,6 +821,7 @@ class ReviewRoutes:
     POST = {
         "/api/review/night": "review_night",
         "/api/review/chats": "review_chats",
+        "/api/review/chats/file-all": "review_chats_file_all",
         "/api/review/contra": "review_contra",
     }
 
@@ -829,7 +830,6 @@ class ReviewRoutes:
         the Review shows (night.cards.view): Yes files, creates the topic (`name`: a rename) or
         sets aside; No leaves the chats alone; a choose card's `picks` {chat: hub | "none"}.
         One session `keepfold undo` can take back."""
-        from keepfold.events import EventLog
         from keepfold.night import cards
 
         yes = {"yes": True, "no": False}.get(body.get("answer"))
@@ -849,16 +849,7 @@ class ReviewRoutes:
             raise ValueError("answer must be yes or no; name a string; picks {chat: hub}")
         if name is not None:
             name = cards.check_name(name)
-        v = self._vault()
-        shown = {c["pid"] for c in self.review().get("chats") or ()}  # none while paused
-        item = next(
-            (
-                c
-                for c in cards.pending(EventLog(v).iter_events())
-                if c["pid"] == body.get("pid") and c["pid"] in shown
-            ),
-            None,
-        )
+        item = next((c for c in self._chat_cards() if c["pid"] == body.get("pid")), None)
         if item is None:
             raise NotFound
         out = self._with_core(
@@ -867,6 +858,42 @@ class ReviewRoutes:
             ),
             "Needs you in the Keepfold app",
         )
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self.review()
+
+    def _chat_cards(self) -> list[dict]:
+        """The unsorted-chat cards the Review shows now (night.cards.pending): none while the
+        filing producer is paused."""
+        from keepfold.events import EventLog
+        from keepfold.night import cards
+
+        shown = {c["pid"] for c in self.review().get("chats") or ()}
+        return [
+            c for c in cards.pending(EventLog(self._vault()).iter_events()) if c["pid"] in shown
+        ]
+
+    def review_chats_file_all(self, body: dict) -> dict:
+        """{} files every suggested chat card that goes under a topic that already exists
+        (night.cards.BATCH: area and batch), each through `cards.answer` as a single card's Yes
+        does, all in one session so one Undo takes the whole batch back. A card that needs a
+        name, a choice or a set-aside stays for its own click. 404 when none is waiting."""
+        from keepfold.night import cards
+
+        items = [c for c in self._chat_cards() if c["type"] in cards.BATCH]
+        if not items:
+            raise NotFound
+
+        def run(core) -> dict:
+            for item in items:
+                out = core._call(
+                    "keepfold_patch", lambda item=item: cards.answer(core, item, True), {}
+                )
+                if "error" in out:
+                    return out
+            return {}
+
+        out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return self.review()

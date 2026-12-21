@@ -366,6 +366,8 @@ def test_g20_import(root, source, tmp_path, monkeypatch):
 
     r = check(root, act, monkeypatch)
     assert not r["toast"] and r["text"].endswith(("chat.", "chats."))
+    # the app words the line from the counts: "N chats imported from <app>", each chat by its title
+    assert r["imported"] and r["parts"]["chats"] >= 1 and r["lines"]
     # KEEP: an undone chat is never imported again
     before = everything(root)
     chat_import.run(Vault(root))
