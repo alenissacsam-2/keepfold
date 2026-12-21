@@ -19,7 +19,7 @@ export default function Lead() {
     const d = dueWeek(home, byId), due = d.count;
     const reviews = due > 0 ? b(tn(due, '{n} review', '{n} reviews')) : null;
     const first = reviews ? tr('{reviews} due today.', { reviews }) : t('Nothing is due today.');
-    const approve = lines > 0 ? ' · ' + tn(lines, '{n} item needs your approval', '{n} items need your approval') : '';
+    const approve = lines > 0 ? ' ' + tn(lines, '{n} item needs your approval.', '{n} items need your approval.') : '';
     return <>{first}{due > 0 && ' ' + t('About {min} in all.', { min: tn(dueMinutes(d, lines), '{n} minute', '{n} minutes') })}{approve}</>;
   }
   const week = new Set<string>(), today = todayOf(home), from = isDay(today) ? Date.parse(today + 'T00:00:00Z') - 6 * 864e5 : 0;

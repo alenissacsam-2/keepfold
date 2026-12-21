@@ -1105,7 +1105,7 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
     v = out["by"]
     mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
     assert v["btn"] == f"Copy review prompt /keepfold review · paste in Claude ({mins} min)"
-    assert v["lead"].endswith("· 4 items need your approval") and v["icon"] is True
+    assert v["lead"].endswith("in all. 4 items need your approval.") and v["icon"] is True
     assert out["errors"] == [] and out["csp"] == []
 
 

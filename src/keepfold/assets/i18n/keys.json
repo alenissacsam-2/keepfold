@@ -16108,7 +16108,7 @@
     ],
     "plural": true
   },
-  "{n} item needs your approval | {n} items need your approval": {
+  "{n} item needs your approval. | {n} items need your approval.": {
     "where": [
       "dash"
     ],

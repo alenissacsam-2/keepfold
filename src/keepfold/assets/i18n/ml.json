@@ -2035,9 +2035,9 @@
     "one": "{n} ഒരു ഊഹമാണ്",
     "other": "{n} എണ്ണം ഊഹങ്ങളാണ്"
   },
-  "{n} item needs your approval | {n} items need your approval": {
-    "one": "{n} കാര്യത്തിന് നിങ്ങളുടെ അനുമതി വേണം",
-    "other": "{n} കാര്യങ്ങൾക്ക് നിങ്ങളുടെ അനുമതി വേണം"
+  "{n} item needs your approval. | {n} items need your approval.": {
+    "one": "{n} കാര്യത്തിന് നിങ്ങളുടെ അനുമതി വേണം.",
+    "other": "{n} കാര്യങ്ങൾക്ക് നിങ്ങളുടെ അനുമതി വേണം."
   },
   "{n} line learned | {n} lines learned": {
     "one": "{n} വരി പഠിച്ചു",

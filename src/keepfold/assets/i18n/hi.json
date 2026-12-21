@@ -2036,9 +2036,9 @@
     "one": "{n} अंदाज़ा है",
     "other": "{n} अंदाज़े हैं"
   },
-  "{n} item needs your approval | {n} items need your approval": {
-    "one": "{n} चीज़ को आपकी मंज़ूरी चाहिए",
-    "other": "{n} चीज़ों को आपकी मंज़ूरी चाहिए"
+  "{n} item needs your approval. | {n} items need your approval.": {
+    "one": "{n} चीज़ को आपकी मंज़ूरी चाहिए।",
+    "other": "{n} चीज़ों को आपकी मंज़ूरी चाहिए।"
   },
   "{n} line learned | {n} lines learned": {
     "one": "{n} लाइन सीखी गई",
