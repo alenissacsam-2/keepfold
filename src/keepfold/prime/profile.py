@@ -107,7 +107,8 @@ def profile_summary(
         is_template = bool(text) or summary == PROFILE_TEMPLATE
         text = text or _first_paragraph(profile.body)
     else:
-        text = summary[:SUMMARY_MAX].rstrip()
+        cut = len(summary) > SUMMARY_MAX  # a cut summary ends in an ellipsis, like every cut
+        text = summary[: SUMMARY_MAX - 1].rstrip() + "…" if cut else summary
     # template claim lines are held (`held_ids`) until Keep; free text has no Keep
     return "\n".join(
         _labelled(ln, labels)

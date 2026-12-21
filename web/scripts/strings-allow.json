@@ -16,7 +16,8 @@
     "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text.",
     "Vault and Settings pieces (settings/ui.tsx, setup/common.tsx): class names built from a template (k-tile st-panel{}, k-btn{}, {}-help), the kit button variant ghost, and the palette group key Go to are codes, not shown text. The Reader topic dot (rdot, rdot rdot-none) is a class name.",
     "Brain: data-look on the 3D stage (brain, galaxy) is a styling hook, not shown text.",
-    "Study paths: element ids for aria-labelledby built from useId ({}-t, {}-d), the path card's line classes (st4-path-m, st4-path-l) and the State shape fallback 'off'."
+    "Study paths: element ids for aria-labelledby built from useId ({}-t, {}-d), the path card's line classes (st4-path-m, st4-path-l) and the State shape fallback 'off'.",
+    "Setup editions (W1-6): wg-ed-{}-n and wg-ed-{}-d are element ids for aria-labelledby and aria-describedby, not shown text. Receipt sources: Gemini CLI, Claude Code, Claude Desktop and GitHub Copilot CLI are brand names, never translated."
   ],
   "*": [
     "page",
@@ -310,5 +311,15 @@
   ],
   "src/dash/study/PathDetail.tsx": [
     "off"
+  ],
+  "src/setup/editions.tsx": [
+    "wg-ed-{}-n",
+    "wg-ed-{}-d"
+  ],
+  "src/receiptText.ts": [
+    "Gemini CLI",
+    "Claude Code",
+    "Claude Desktop",
+    "GitHub Copilot CLI"
   ]
 }
