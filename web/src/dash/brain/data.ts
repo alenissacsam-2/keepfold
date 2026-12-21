@@ -63,13 +63,12 @@ export const dataOf = (home: Home): BrainData => brainData(modelOf(home));
 
 /** The List's rows: every cluster, then every memory, with the day it was kept (the layout's stamp, else the page's date) and its next review day. */
 export function rowsOf(d: BrainData): Row[] {
-  const { m, L } = d, rows: Row[] = L.clusters.map((c) => ({ id: c.id, kind: 'cluster', title: c.title, cluster: c.id, kept: '', due: '', n: c.n }));
+  const { m, L } = d, rows: Row[] = L.clusters.map((c, k) => ({ id: c.id, kind: 'cluster', title: c.title, cluster: c.id, kept: '', due: '', n: c.n, dn: d.due[k] }));
   d.pages.forEach((p, i) => {
     if (!p) return;
-    rows.push({
-      id: p.id, kind: kindGroup(p), title: String(p.title), cluster: L.cl[i] >= 0 ? L.clusters[L.cl[i]].id : '',
-      kept: isNaN(L.kept[i]) ? String(p.updated || p.date || '') : new Date(L.kept[i]).toISOString(), due: p.kind === 'concept' ? String(m.gn.get(p.id)?.next_due ?? '') : '', n: 1,
-    });
+    const kept = isNaN(L.kept[i]) ? String(p.updated || p.date || '') : new Date(L.kept[i]).toISOString(), k = L.cl[i];
+    rows.push({ id: p.id, kind: kindGroup(p), title: String(p.title), cluster: k >= 0 ? L.clusters[k].id : '', kept, due: p.kind === 'concept' ? String(m.gn.get(p.id)?.next_due ?? '') : '', n: 1 });
+    if (k >= 0 && kept > rows[k].kept) rows[k].kept = kept; // a cluster was last kept when its newest memory was
   });
   return rows;
 }

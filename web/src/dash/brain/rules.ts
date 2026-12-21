@@ -42,8 +42,9 @@ export function filterMask(q: string, hays: string[]): Uint8Array | null {
   return out;
 }
 
-export type Sort = 'kept' | 'title' | 'due';
-export type Row = { id: string; kind: string; title: string; cluster: string; kept: string; due: string; n: number };
+export type Sort = 'kept' | 'title' | 'due' | 'size';
+/** `dn`: for a cluster, how many of its concepts are due. */
+export type Row = { id: string; kind: string; title: string; cluster: string; kept: string; due: string; n: number; dn?: number };
 /** The List's presets (the old Library's, cut to the kinds a brain holds); 'cluster' is the clusters themselves. */
 export const PRESETS = ['all', 'cluster', 'concept', 'note', 'project', 'decision', 'chat', 'person'] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -52,8 +53,13 @@ export const inPreset = (r: { kind: string }, p: Preset): boolean => p === 'all'
 const collator = new Intl.Collator(); // far quicker than String.localeCompare over a few thousand rows
 const byTitle = (a: Row, b: Row) => collator.compare(a.title, b.title);
 const later = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
-/** Clusters first (biggest first), then the rest in the chosen order: newest kept first, by title, or soonest due first (those with no due day last). */
-export function sortRows(rows: Row[], by: Sort): Row[] {
+/** Clusters first (biggest first), then the rest in the chosen order: newest kept first, by title, or soonest due first (those with no due day last).
+ *  On the Clusters tab (`clusters`) the clusters themselves take the order: biggest first, by title, most due first or last kept first. */
+export function sortRows(rows: Row[], by: Sort, clusters = false): Row[] {
+  if (clusters) {
+    const c = by === 'title' ? byTitle : by === 'due' ? (a: Row, b: Row) => (b.dn ?? 0) - (a.dn ?? 0) : by === 'kept' ? (a: Row, b: Row) => later(a.kept, b.kept) : (a: Row, b: Row) => b.n - a.n;
+    return [...rows].sort((a, b) => c(a, b) || b.n - a.n || byTitle(a, b));
+  }
   const cmp = by === 'title' ? byTitle
     : by === 'due' ? (a: Row, b: Row) => -later(a.due || '9999', b.due || '9999') || byTitle(a, b)
       : (a: Row, b: Row) => later(a.kept, b.kept) || byTitle(a, b);

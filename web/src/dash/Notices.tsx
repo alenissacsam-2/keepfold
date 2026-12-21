@@ -45,7 +45,7 @@ export default function Notices() {
     <div className="ks-notice" id="notices">
       {text && <p className="k-pill ks-state" role="status" title={text}><Icon icon={CircleAlert} size={15} /><span>{text}</span></p>}
       {retry && <Btn sm onClick={() => void pollNow()}>{t('Try again')}</Btn>}
-      {home && !LIVE && hm && <Pill title={t('Built {day} {year}, {time}', { day, year: (home.as_of ?? '').slice(0, 4), time: hm })}>{t('As of')} {hm}</Pill>}
+      {home && !LIVE && hm && <Pill className="ks-asof" title={t('Built {day} {year}, {time}', { day, year: (home.as_of ?? '').slice(0, 4), time: hm })}>{t('As of')} {hm}</Pill>}
       <UpdateChip />
     </div>
   );

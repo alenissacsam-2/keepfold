@@ -1062,6 +1062,15 @@
     ],
     "plural": false
   },
+  "Balanced": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Base URL (https only)": {
     "where": [
       "app"
@@ -3018,7 +3027,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Legend.tsx"
+      "src/dash/brain/Legend.tsx",
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -3047,6 +3057,15 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -3250,6 +3269,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Every concept due today or earlier, in all clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -3596,6 +3624,24 @@
     ],
     "plural": false
   },
+  "Filter memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Filter memories…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
   "Filter the map": {
     "where": [
       "dash"
@@ -3939,6 +3985,33 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Full view (E), Esc leaves": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Full view. Esc leaves.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -4346,6 +4419,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "High": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -5775,6 +5857,15 @@
     ],
     "plural": false
   },
+  "Last kept": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Last restore test: {result}": {
     "where": [
       "app"
@@ -5856,6 +5947,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Left the full view.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -6249,6 +6349,15 @@
     ],
     "plural": false
   },
+  "Look quality": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Loop": {
     "where": [
       "dash"
@@ -6256,6 +6365,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Low": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -6340,12 +6458,39 @@
     ],
     "plural": false
   },
+  "Memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Memory": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Memory lens": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Memory lens (R)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -10912,6 +11057,15 @@
     ],
     "plural": false
   },
+  "Stage options": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Start": {
     "where": [
       "app"
@@ -12120,6 +12274,15 @@
     ],
     "files": [
       "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "Top clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -16074,7 +16237,7 @@
     ],
     "plural": false
   },
-  "{n} due": {
+  "{n} due in all": {
     "where": [
       "dash"
     ],
@@ -16152,6 +16315,15 @@
     ],
     "files": [
       "src/dash/brain/HoverCard.tsx"
+    ],
+    "plural": true
+  },
+  "{n} match | {n} matches": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": true
   },

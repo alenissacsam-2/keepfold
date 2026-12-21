@@ -4,6 +4,10 @@ brain, the view switch offers Brain, Galaxy and List, the galaxy is the same eng
 are switches, a pick on the stage opens the card, the zoom buttons are 44 px, and the snapshot runs under the hash CSP with no request.
 Skipped without node 22+ or a Chromium browser; under reduced motion the map shows instead (tests/test_brain_peel.py)."""
 
+import json
+import os
+from pathlib import Path
+
 import pytest
 from test_web_dash import run
 from test_web_dash_brain import A, big, demo, snap  # noqa: F401  (fixtures)
@@ -88,3 +92,337 @@ def test_the_brain_opens_on_the_3d_stage_and_the_switch_the_chips_and_the_zoom_b
     assert (
         out["errors"] == [] and out["csp"] == [] and out["styles"] == 1
     )  # the one <style> is the snapshot's own
+
+
+# ---- the stage's options: the full view (E, Esc), the Memory lens (R) and the look quality ----
+
+SHOTS = os.environ.get(
+    "KEEPFOLD_SHOTS"
+)  # a folder: the test then saves the two pictures of the options on
+
+
+def _shot(name: str) -> list:
+    return [{"op": "shot", "path": str(Path(SHOTS) / name)}] if SHOTS else []
+
+
+def _keydown(k: str) -> dict:
+    """A key as the page sees it, from the body (a real press with focus on nothing in particular)."""
+    return {
+        "op": "eval",
+        "js": f"(() => {{ document.body.focus(); const e = new KeyboardEvent('keydown', {{ key: {k!r}, bubbles: true, cancelable: true }}); document.body.dispatchEvent(e); return e.defaultPrevented; }})()",
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_quality_is_kept(
+    tmp_path, big
+):
+    brain = "document.querySelector('.brain-host').kfBrain"
+    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-stagebar .k-chip')];
+      return {{ full: document.querySelector('#brain-stage').hasAttribute('data-full'), w: Math.round(r.width), left: Math.round(r.left), top: Math.round(r.top), win: innerWidth,
+        chips: b.map((e) => [e.textContent, e.getAttribute('aria-pressed')]), inert: document.querySelector('.ks-chrome').inert, mode: {brain}.mode, tier: {brain}.quality.tier,
+        title: !!document.querySelector('.bk-top') && getComputedStyle(document.querySelector('.bk-top')).display }}; }})()"""
+    out = run(
+        tmp_path,
+        snap(tmp_path, big),
+        [
+            {
+                "op": "until",
+                "js": "!!document.querySelector('.brain-host [role=application]')",
+                "ms": 20000,
+            },
+            {"op": "wait", "ms": 500},
+            {"op": "eval", "as": "start", "js": state},
+            {
+                "op": "eval",
+                "as": "sizes",
+                "js": "[...document.querySelectorAll('.bk-stagebar .k-chip, .bk-stagebar [role=radio]')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.height), Math.round(r.width)]; })",
+            },
+            {
+                "op": "eval",
+                "as": "seg",
+                "js": "[...document.querySelectorAll('.bk-stagebar [role=radio]')].map((e) => e.textContent + ':' + e.getAttribute('aria-checked'))",
+            },
+            # E, from the body: the stage fills the window
+            _keydown("e"),
+            {"op": "wait", "ms": 500},
+            {"op": "eval", "as": "full", "js": state},
+            *_shot("brx-full-view.png"),
+            # Esc leaves
+            {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
+            {"op": "wait", "ms": 300},
+            {"op": "eval", "as": "left", "js": state},
+            # the chip does the same, and E from the chip's own focus leaves it
+            {"op": "click", "sel": ".bk-stagebar .k-chip:nth-child(2)"},
+            {"op": "wait", "ms": 300},
+            {"op": "eval", "as": "chip_full", "js": state},
+            _keydown("E"),
+            {"op": "wait", "ms": 300},
+            {"op": "eval", "as": "chip_left", "js": state},
+            # R: the Memory lens on, then off
+            _keydown("r"),
+            {"op": "wait", "ms": 400},
+            {"op": "eval", "as": "lens", "js": state},
+            {
+                "op": "eval",
+                "as": "legend",
+                "js": "document.querySelector('.bk-key-note').textContent",
+            },
+            *_shot("brx-memory-lens.png"),
+            _keydown("r"),
+            {"op": "wait", "ms": 300},
+            {"op": "eval", "as": "lens_off", "js": state},
+            # typing in the filter: E and R are letters there
+            {
+                "op": "eval",
+                "as": "typing",
+                "js": "(() => { const i = document.querySelector('#bk-filter'); i.focus(); const e = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }); i.dispatchEvent(e); const r = new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }); i.dispatchEvent(r); return [e.defaultPrevented, r.defaultPrevented, document.querySelector('#brain-stage').hasAttribute('data-full')]; })()",
+            },
+            # the look quality: High, kept under the old Look panel's key; Balanced removes it
+            {"op": "click", "sel": ".bk-stagebar [data-id=high]"},
+            {"op": "wait", "ms": 500},
+            {
+                "op": "eval",
+                "as": "high",
+                "js": f"[{brain}.quality.tier, localStorage.getItem('keepfold.brain.style')]",
+            },
+            {"op": "click", "sel": ".bk-stagebar [data-id=balanced]"},
+            {"op": "wait", "ms": 300},
+            {
+                "op": "eval",
+                "as": "balanced",
+                "js": f"[{brain}.quality.tier, localStorage.getItem('keepfold.brain.style')]",
+            },
+            # the List has no stage: the keys do nothing there, and a full view is left when the view changes
+            {"op": "click", "sel": ".bk-stagebar .k-chip:nth-child(2)"},
+            {"op": "wait", "ms": 200},
+            {"op": "click", "sel": ".bk-seg [data-id=list]"},
+            {"op": "wait", "ms": 300},
+            _keydown("e"),
+            {"op": "wait", "ms": 200},
+            {
+                "op": "eval",
+                "as": "list",
+                "js": "[document.querySelector('#brain-stage').hasAttribute('data-full'), document.querySelector('.ks-chrome').inert]",
+            },
+        ],
+    )
+    v = out["by"]
+    assert (
+        v["start"]["full"] is False
+        and v["start"]["mode"] == "activity"
+        and v["start"]["tier"] == "balanced"
+    )
+    assert v["start"]["chips"] == [["Memory lens", "false"], ["Full view", "false"]]
+    assert all(h >= 44 and w >= 44 for _, h, w in v["sizes"]), v["sizes"]
+    assert v["seg"] == ["Low:false", "Balanced:true", "High:false"]
+    f = v["full"]
+    assert f["full"] is True and f["inert"] is True and f["top"] == 0 and f["left"] == 0
+    assert (
+        f["w"] == f["win"] and f["title"] == "none"
+    )  # the stage is the whole window, the title and filter step away
+    assert f["chips"][1] == ["Full view", "true"]
+    lf = v["left"]
+    assert lf["full"] is False and lf["inert"] is False and lf["left"] > 0 and lf["w"] < lf["win"]
+    assert v["chip_full"]["full"] is True and v["chip_left"]["full"] is False
+    assert v["lens"]["mode"] == "memory" and v["lens"]["chips"][0] == ["Memory lens", "true"]
+    assert v["legend"].startswith("A concept glows by how well it is remembered today")
+    assert v["lens_off"]["mode"] == "activity" and v["lens_off"]["chips"][0][1] == "false"
+    assert v["typing"] == [False, False, False]  # a letter typed in a field is a letter
+    assert v["high"] == ["high", '{"quality":"high"}'] and v["balanced"] == ["balanced", None]
+    assert v["list"] == [False, False]
+    assert out["errors"] == [] and out["csp"] == []
+
+
+# ---- the review's fixes (W3): the List on the day, the galaxy's names, the 3D hues ----
+
+BRAIN_UP = {
+    "op": "until",
+    "js": "!!document.querySelector('.brain-host [role=application]')",
+    "ms": 20000,
+}
+
+
+SPOTS = [
+    (0.05, -0.10),
+    (0.30, -0.28),
+    (0.34, 0.06),
+    (-0.20, 0.20),
+    (0.0, 0.34),
+    (0.44, -0.48),
+]  # made_up's cluster middles
+
+
+def named(home: dict, long: bool = False) -> dict:
+    """The fixture's home with a middle (`centre`) on every region, as a real brain has: the made-up one has none, so no region name shows.
+    With `long`, the regions carry long names, as a real vault's do."""
+    d = json.loads(json.dumps(home))
+    words = [
+        "Distributed systems and consensus protocols",
+        "Placements",
+        "Operating systems internals",
+        "DBMS",
+        "Reading list",
+        "Health",
+    ]
+    for k, lobe in enumerate(d["brain"]["lobes"]):
+        lobe["centre"] = [SPOTS[k][0], 0.0, SPOTS[k][1]]
+        if long:
+            lobe["title"] = words[k]
+    return d
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_shots_of_the_dark_galaxy_and_the_dark_brain(tmp_path, big):
+    out = run(
+        tmp_path,
+        snap(tmp_path, named(big, long=True)),
+        [
+            BRAIN_UP,
+            {"op": "wait", "ms": 1500},
+            *_shot("brx-3d-dark-desktop.png"),
+            {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
+            {"op": "wait", "ms": 2500},
+            *_shot("brx-galaxy-dark-desktop.png"),
+        ],
+        scheme="dark",
+    )
+    assert out["errors"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_list_sits_on_the_day_sky_in_light_and_the_night_in_dark_and_the_clusters_tab_has_its_own_columns(
+    tmp_path, big
+):
+    probe = """(() => { const st = getComputedStyle(document.querySelector('#brain-stage')), tb = document.querySelector('.bk-table'), rgb = (s) => (s.match(/[\\d.]+/g) || []).map(Number);
+      const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      return { view: document.querySelector('#brain-stage').dataset.view, bg: st.backgroundImage, tx: st.getPropertyValue('--tx').trim(), table: lum(getComputedStyle(tb).backgroundColor),
+        heads: [...document.querySelectorAll('.bk-table thead th')].map((e) => e.textContent), sorts: [...document.querySelectorAll('.bk-table thead th')].map((e) => e.getAttribute('aria-sort')),
+        chev: document.querySelectorAll('.bk-table thead th .bk-sort svg').length, ph: document.querySelector('#bk-filter').placeholder,
+        dock: getComputedStyle(document.querySelector('.ks-dock') || document.body).getPropertyValue('--tx').trim() }; })()"""
+    steps = [
+        BRAIN_UP,
+        {"op": "click", "sel": ".bk-seg [data-id=list]"},
+        {"op": "until", "js": "!!document.querySelector('.bk-table tbody tr')", "ms": 5000},
+        {"op": "wait", "ms": 400},
+        {"op": "eval", "as": "all", "js": probe},
+        {"op": "click", "sel": ".bk-presets button:nth-child(2)"},
+        {"op": "wait", "ms": 200},
+        {"op": "eval", "as": "clusters", "js": probe},
+        {
+            "op": "eval",
+            "as": "cells",
+            "js": "[...document.querySelectorAll('.bk-table tbody tr:nth-child(1) td')].map((e) => [e.textContent, getComputedStyle(e).whiteSpace])",
+        },
+        {"op": "click", "sel": ".bk-presets button:nth-child(1)"},
+        {"op": "wait", "ms": 200},
+    ]
+    light = run(tmp_path, snap(tmp_path, big), [*steps, *_shot("brx-list-light-desktop.png")])
+    dark = run(tmp_path, snap(tmp_path, big), steps, scheme="dark")
+    a, c = light["by"]["all"], light["by"]["clusters"]
+    assert a["view"] == "list" and a["bg"] == "none"  # the stage's night is not under the List
+    assert a["table"] > 0.7  # the porcelain table, not the night's charcoal
+    assert dark["by"]["all"]["table"] < 0.1  # in the user's dark theme the List is dark too
+    assert (
+        a["heads"] == ["Name", "Cluster", "Kind", "Kept", "Next review"]
+        and a["ph"] == "Filter memories…"
+    )
+    assert c["heads"] == ["Name", "Memories", "Due", "Last kept"]  # no empty Cluster or Next review
+    assert (
+        c["sorts"][3] == "descending" and a["sorts"][3] == "descending"
+    )  # newest kept first, said by aria-sort
+    assert c["chev"] == 4 and a["chev"] == 3
+    assert all(ws == "nowrap" for _, ws in light["by"]["cells"][1:])  # a count stays on one line
+    assert light["errors"] == [] and dark["errors"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_names_end_at_a_word_the_due_chip_says_its_scope_the_filter_frames_its_matches_and_the_key_folds_out_the_top_clusters(
+    tmp_path, big
+):
+    brain = "document.querySelector('.brain-host').kfBrain"
+    shown = "[...document.querySelectorAll('.brain-host svg text')].filter((e) => e.parentNode.style.display !== 'none').map((e) => e.textContent)"
+    out = run(
+        tmp_path,
+        snap(tmp_path, named(big, long=True)),
+        [
+            BRAIN_UP,
+            {"op": "wait", "ms": 1200},
+            {"op": "eval", "as": "brain_names", "js": shown},
+            {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
+            {"op": "wait", "ms": 2000},
+            {"op": "eval", "as": "galaxy_names", "js": shown},
+            {"op": "click", "sel": ".bk-seg [data-id=brain]"},
+            {"op": "wait", "ms": 1500},
+            {
+                "op": "eval",
+                "as": "due",
+                "js": "[document.querySelector('.bk-due').textContent, document.querySelector('.bk-due').title, !!document.querySelector('.bk-row .k-chip-icon')]",
+            },
+            # the filter: the matches are counted inside the pill, the rest dims and the camera flies to the matches
+            {"op": "eval", "as": "cam0", "js": f"JSON.stringify({brain}.camera)"},
+            {"op": "eval", "js": A("setv('#bk-filter', 'Memory 1064'); return 1;")},
+            {"op": "wait", "ms": 1500},
+            {
+                "op": "eval",
+                "as": "found",
+                "js": f"[document.querySelector('.bk-filter .bk-matches')?.textContent, JSON.stringify({brain}.camera)]",
+            },
+            {"op": "eval", "js": A("setv('#bk-filter', ''); return 1;")},
+            {"op": "wait", "ms": 1500},
+            {
+                "op": "eval",
+                "as": "cleared",
+                "js": f"[!!document.querySelector('.bk-matches'), JSON.stringify({brain}.camera)]",
+            },
+            # the key: the top clusters fold out, a name picks its cluster
+            {
+                "op": "eval",
+                "as": "fold0",
+                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), document.querySelectorAll('.bk-top-clusters li').length]",
+            },
+            {"op": "click", "sel": ".bk-fold"},
+            {"op": "wait", "ms": 200},
+            {
+                "op": "eval",
+                "as": "fold1",
+                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), [...document.querySelectorAll('.bk-top-clusters .bk-link')].map((e) => e.textContent)]",
+            },
+            {"op": "click", "sel": ".bk-top-clusters li:nth-child(1) .bk-link"},
+            {"op": "until", "js": "!!document.querySelector('#bk-drawer')", "ms": 5000},
+            {
+                "op": "eval",
+                "as": "card",
+                "js": "document.querySelector('#bk-drawer h2').textContent",
+            },
+        ],
+        scheme="dark",
+    )
+    v = out["by"]
+    longest = "Distributed systems and consensus protocols"
+
+    def at_a_word(text: str) -> bool:
+        """Every name with an ellipsis stops where the full name has a space."""
+        stem = text.split("…")[0].rstrip()
+        return "…" not in text or (longest.startswith(stem) and longest[len(stem)] == " ")
+
+    names = v["brain_names"] + v["galaxy_names"]
+    assert any("Distributed" in n for n in names)  # the long name shows, and
+    assert all(at_a_word(n.split(" · ")[0].split(", ")[0]) for n in names), (
+        names
+    )  # is never cut mid-word
+    assert (
+        len([n for n in v["galaxy_names"] if " · " in n]) <= 8
+    )  # at most the eight largest at the overview
+    assert v["due"][0] == "21 due in all" and "today or earlier" in v["due"][1]
+    assert v["found"][0] == "1 match" and v["found"][1] != v["cam0"]  # the camera flew to the match
+    assert (
+        v["cleared"][0] is False and v["cleared"][1] != v["found"][1]
+    )  # and back to the whole brain
+    assert v["fold0"] == ["false", 0] and v["fold1"][0] == "true" and len(v["fold1"][1]) == 6
+    assert v["card"] == longest  # the biggest cluster first (made_up's first, renamed here)
+    assert out["errors"] == [] and out["csp"] == []
