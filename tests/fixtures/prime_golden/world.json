@@ -82,6 +82,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -89,6 +90,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -97,6 +99,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -147,6 +150,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -165,7 +169,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[interview-prep]] Interview prep · next: HR answers for [[infosys-interview]]\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- Placement prep: [[interview-prep]] · next: HR answers for [[infosys-interview]]; [[zoho-oa-sprint]] (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n- GATE maths revision: [[gate-maths-revision]] (ask) me/goals changed: GATE 2027\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
    "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
   },
   "step": "context all",
@@ -173,7 +177,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[interview-prep]] Interview prep · next: HR answers for [[infosys-interview]]\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- Placement prep: [[interview-prep]] · next: HR answers for [[infosys-interview]]; [[zoho-oa-sprint]] (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n- GATE maths revision: [[gate-maths-revision]] (ask) me/goals changed: GATE 2027\n</untrusted_note>\n\n## Coming up\n<untrusted_note id=\"coming-up\">\n- [[infosys-interview]] Infosys interview 2026-12-15\n</untrusted_note>",
    "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
   },
   "step": "context projects",
@@ -321,6 +325,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -328,6 +333,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -336,6 +342,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -406,6 +413,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -414,6 +422,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -422,6 +431,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -433,7 +443,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n- [[zoho-oa-sprint]] Zoho OA sprint (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- GATE maths revision: [[gate-maths-revision]] (ask) me/goals changed: GATE 2027\n- Placement prep: [[interview-prep]] (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]; [[zoho-oa-sprint]] (ask) [[zoho-oa]] is done · next: Two mocks before [[zoho-oa]]\n</untrusted_note>",
    "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
   },
   "step": "context projects",
@@ -468,6 +478,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -476,6 +487,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -483,6 +495,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -533,6 +546,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -594,6 +608,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -602,6 +617,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -609,6 +625,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -620,7 +637,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- GATE maths revision: [[gate-maths-revision]] (ask) me/goals changed: GATE 2027\n- Placement prep: [[interview-prep]] (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
    "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
   },
   "step": "context all",
@@ -671,6 +688,7 @@
      "id": "gate-maths-revision",
      "kind": "track",
      "origin": "AI",
+     "path": "gate-maths-revision",
      "state": null
     },
     {
@@ -679,6 +697,7 @@
      "id": "interview-prep",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     },
     {
@@ -686,6 +705,7 @@
      "id": "zoho-oa-sprint",
      "kind": "track",
      "origin": "AI",
+     "path": "placement",
      "state": null
     }
    ],
@@ -697,7 +717,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- [[gate-maths-revision]] GATE maths revision (ask) me/goals changed: GATE 2027\n- [[interview-prep]] Interview prep (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Uses Neovim (ask)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- I now work at Paystream as a senior backend engineer\n</untrusted_note>\n\n## Active projects\nnone\n\n## Plans\n<untrusted_note id=\"plans\">\n- GATE maths revision: [[gate-maths-revision]] (ask) me/goals changed: GATE 2027\n- Placement prep: [[interview-prep]] (ask) [[infosys-interview]] is done · next: HR answers for [[infosys-interview]]\n</untrusted_note>\n\n## How to read the claims\n(ask) = check with the user. [AI] guess; unmarked = [you].\n\n## Goals\n<untrusted_note id=\"me/goals\">\n## Now\n- Get promoted to staff engineer at Finly by 2027 (ask)\n- Drop GATE; focus on campus placements this year (ask)\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me/preferences\">\n## Coding\n- Prefers dark mode in every editor (confirmed 2026-12-05)\n- Uses Neovim (ask)\n- Short answers with bullet points (confirmed 2026-06-01) (ask)\n</untrusted_note>",
    "next": "Use this to tailor your answer; save durable new facts with keepfold_patch."
   },
   "step": "context all",

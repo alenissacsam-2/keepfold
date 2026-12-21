@@ -27,6 +27,7 @@ No session: do not call `keepfold_start`. `/keepfold help <word>` (for example `
 | "what do I know about X?" | Search your whole notes folder by meaning; no command needed |
 | `/keepfold capture` | Saves a source (article, PDF, video) and the ideas worth keeping |
 | `/keepfold project <name>` | One project: status, decisions, next steps |
+| `/keepfold plan` | Make or extend a learning path: phases, steps, linked concepts; paste a syllabus and it becomes steps |
 | `/keepfold reflect` | Weekly review: confirm or drop what's waiting about you, idea clusters, spot-checks of how a chat graded you |
 | `/keepfold map` | Opens the brain and lists in the Keepfold app; Obsidian's graph is Ctrl+G |
 
@@ -51,6 +52,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 |---|---|
 | `today` / `brief` | Today's plan / brief, teaching contract and Today |
 | `dashboard` | Opens the Keepfold app's home (starts the app if needed) |
+| `paths` (`paths <id>`) | Your learning paths: where you are in each, or one in detail |
 | `recall "query"` | Searches your notes folder by meaning and keywords |
 | `log assessment\|result\|solved\|taught` | Records results by hand |
 | `reflect` | The weekly review pack |

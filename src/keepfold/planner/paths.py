@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import NamedTuple
 
-from keepfold import loops
+from keepfold import levels, loops
 from keepfold.catalog import page_slug
 from keepfold.index_cols import EDGE_KEYS, edge_targets, link_targets
 from keepfold.planner import path_concepts
@@ -380,3 +380,15 @@ def _company(name: str, apps: list, tests: list, group: _Group, ctx: _Ctx) -> Co
         plans=sorted(t.id for t in group.tracks if ctx.pool.near.get(t.id, set()) & mine),
         closed=bool(refs) and all(r["closed"] for r in refs),
     )
+
+
+def phase_paths(vault, catalog, today: date) -> dict[str, tuple[LearningPath, int]]:
+    """Track id -> (its path, its 1-based phase number): what plan lists in the tools name. The
+    event fold is skipped (an empty Activity), so a path's `last_day` is not meaningful here."""
+    from keepfold.planner.visibility import hidden
+
+    pcs, empty = levels.problem_concepts(vault), Activity({}, {}, {}, {})
+    found = paths(
+        vault, catalog, hide=hidden(vault, catalog), pcs=pcs, today=today, activity=lambda: empty
+    )
+    return {ph.id: (p, n) for p in found for n, ph in enumerate(p.phases, 1)}

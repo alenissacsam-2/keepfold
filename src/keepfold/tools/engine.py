@@ -7,7 +7,7 @@ import functools
 import itertools
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime
 
 from keepfold import (
     access,
@@ -623,6 +623,12 @@ class Engine:
 
     def _fold(self, events: list[dict]) -> dict:
         return levels.fold(events, local_day(self._now()), self._pc, self._exam)[0]
+
+    def _phase_paths(self) -> dict:
+        """Track id -> (path, phase number) for the plan lists (planner.phase_paths)."""
+        return planner.phase_paths(
+            self.vault, self.catalog, date.fromisoformat(local_day(self._now()))
+        )
 
     def _events(self) -> list[dict]:
         self._pc = levels.problem_concepts(self.vault)

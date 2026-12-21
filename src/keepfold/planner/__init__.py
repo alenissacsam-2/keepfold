@@ -48,7 +48,7 @@ from keepfold.planner.daily import (
     week_summary,
 )
 from keepfold.planner.path_activity import Activity, study_activity
-from keepfold.planner.paths import LearningPath, paths
+from keepfold.planner.paths import LearningPath, paths, phase_paths
 from keepfold.planner.placement import (
     _BACKLOGS_RE,
     _BRANCH_RE,
@@ -189,6 +189,7 @@ __all__ = [
     "oa_errors",
     "overdue_plans",
     "paths",
+    "phase_paths",
     "plans",
     "readiness",
     "readiness_parts",

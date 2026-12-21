@@ -143,6 +143,18 @@ class FindTools:
         found = self._find_hits(query, kind, keep, limit, listing=listing)
         return self._find_result(query, kind, found, listing=listing)
 
+    def _with_paths(self, hits: list[dict]) -> list[dict]:
+        """Track rows carry `path`: the id of the learning path the track is a phase of."""
+        if not any(h.get("kind") == "track" for h in hits):
+            return hits
+        where = self._phase_paths()
+        return [
+            {**h, "path": where[h["id"]][0].id}
+            if h.get("kind") == "track" and h["id"] in where
+            else h
+            for h in hits
+        ]
+
     def _find_loops(self, query: str, kind: str, keep, limit: int) -> dict[str, Any]:
         """Open loops past `keep`, the ones `query` finds if it has words."""
         rows = [r for r in loops.loops(self.vault, None) if keep is None or keep(r["id"])]
@@ -190,6 +202,7 @@ class FindTools:
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
+            hits = self._with_paths(hits)
             evs = list(self.log.iter_events())
             if found.anchoring:
                 hits = self._anchored(hits, q.topic if q else query, keep, evs)

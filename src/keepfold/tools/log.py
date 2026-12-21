@@ -291,15 +291,17 @@ class LogTools:
             for t in self.vault.iter_notes("track")
             if not is_private(t) and not planner.ended(t)
         ][:3]
+        where = self._phase_paths() if ids else {}
+        named = [
+            f"[[{i}]]"
+            + (f" ({render.esc(where[i][0].title)}, phase {where[i][1]})" if i in where else "")
+            for i in ids
+        ]
         return (
             " Ask them in one line what they will change before the next test, then save "
             "it as a plan step: keepfold_patch(id=<plan>, op='append_to_section', "
             "target='Steps', text='- [ ] <their line>'). "
-            + (
-                f"Plans: {', '.join(f'[[{i}]]' for i in ids)}. If none fits, ask"
-                if ids
-                else "No plan yet: ask"
-            )
+            + (f"Plans: {', '.join(named)}. If none fits, ask" if ids else "No plan yet: ask")
             + " which plan it belongs to, or make one with keepfold_add kind track. "
             "Never invent a plan."
         )
