@@ -2271,7 +2271,6 @@
   "Create writes the page. Dismiss drops the suggestion.": "സൃഷ്ടിച്ചാൽ പേജ് എഴുതും. ഒഴിവാക്കിയാൽ നിർദ്ദേശം ഒഴിവാകും.",
   "Dismiss changes nothing.": "ഒഴിവാക്കിയാൽ ഒന്നും മാറില്ല.",
   "Dismiss keeps both pages as they are.": "ഒഴിവാക്കിയാൽ രണ്ട് പേജും അതുപോലെ തന്നെ നിൽക്കും.",
-  "File all suggested ({n})": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n})",
   "File puts them under {area}.": "ഫയൽ ചെയ്താൽ ഈ ചാറ്റുകൾ {area}-ന് കീഴിൽ പോകും.",
   "File puts them under {hub}.": "ഫയൽ ചെയ്താൽ ഈ ചാറ്റുകൾ {hub}-ന് കീഴിൽ പോകും.",
   "File {n} chat under {area}? | File {n} chats under {area}?": {
@@ -2437,5 +2436,16 @@
   "{name}: use whole numbers, with at least 1 question and correct up to the questions.": "{name}: പൂർണ്ണസംഖ്യകൾ നൽകൂ, കുറഞ്ഞത് 1 ചോദ്യം, ശരിയുത്തരങ്ങൾ ചോദ്യങ്ങളേക്കാൾ കൂടരുത്.",
   "{n} min in all": "ആകെ {n} മിനിറ്റ്",
   "{pct}% · {sec} s a question": "{pct}% · ഒരു ചോദ്യത്തിന് {sec} സെക്കൻഡ്",
-  "{time} used": "{time} എടുത്തു"
+  "{time} used": "{time} എടുത്തു",
+  "Everything on this computer is working": "ഈ കമ്പ്യൂട്ടറിലെ എല്ലാം ശരിയായി പ്രവർത്തിക്കുന്നു",
+  "Not available in this version yet": "ഈ പതിപ്പിൽ ഇതുവരെ ലഭ്യമല്ല",
+  "today {time}": "ഇന്ന് {time}",
+  "One thing needs you | {n} things need you": {
+    "one": "{n} കാര്യത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്.",
+    "other": "{n} കാര്യങ്ങൾക്ക് നിങ്ങളെ ആവശ്യമുണ്ട്."
+  },
+  "File all suggested ({n} chat) | File all suggested ({n} chats)": {
+    "one": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n} ചാറ്റ്)",
+    "other": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n} ചാറ്റ്)"
+  }
 }

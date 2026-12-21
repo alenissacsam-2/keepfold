@@ -108,6 +108,18 @@ def test_hidden_start_and_the_remembered_place(gui, vault, monkeypatch):
     assert desktop._geometry(wv) == {"width": desktop.SIZE[0], "height": desktop.SIZE[1]}
 
 
+def test_a_restored_window_is_clamped_to_the_work_area():
+    """A saved size or place that would spill past the work area (the taskbar strip, a smaller
+    screen) is pulled inside it; no window is needed."""
+    area = [(0, 0, 1920, 1040)]
+    low = {"width": 1200, "height": 800, "x": 100, "y": 500}
+    assert desktop._clamp(low, area) == {**low, "y": 240}
+    assert desktop._clamp({"width": 3000, "height": 2000}, area) == {"width": 1920, "height": 1040}
+    fits = {"width": 900, "height": 650, "x": 100, "y": 80}
+    assert desktop._clamp(fits, area) == fits
+    assert desktop._clamp({"width": 900, "height": 650}, []) == {"width": 900, "height": 650}
+
+
 def test_a_hidden_start_opens_on_the_page_for_the_time_it_is_shown(gui, vault, monkeypatch):
     """Started hidden at 09:00 (Start with Windows), opened from the tray at 21:00: Tonight.
     Only that first show loads the page; later ones keep where the owner is."""

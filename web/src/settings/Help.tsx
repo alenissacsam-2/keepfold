@@ -64,7 +64,7 @@ export default function HelpPanel() {
     <Collapsible.Root className="k-tile st-panel" data-tone="card" id="settings-help" open={open} onOpenChange={(o) => ui.set({ open: o })}>
       <Collapsible.Trigger className="st-foldtrigger">
         <ChevronRight className="st-chev" size={16} strokeWidth={1.8} aria-hidden="true" />
-        <span className="t-title">{t('Help')}</span>
+        <span className="t-label">{t('Help')}</span>
         <span className="st-note">{t('Commands, and what the names mean')}</span>
       </Collapsible.Trigger>
       <Collapsible.Panel>

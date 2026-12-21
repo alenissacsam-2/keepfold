@@ -2272,7 +2272,6 @@
   "Create writes the page. Dismiss drops the suggestion.": "बनाने पर पेज लिखा जाता है। खारिज करने पर सुझाव छूट जाता है।",
   "Dismiss changes nothing.": "खारिज करने से कुछ नहीं बदलता।",
   "Dismiss keeps both pages as they are.": "खारिज करने पर दोनों पेज जैसे हैं वैसे रहते हैं।",
-  "File all suggested ({n})": "सुझाई गई सारी चैट रखें ({n})",
   "File puts them under {area}.": "रखने पर ये चैट {area} के तहत चली जाती हैं।",
   "File puts them under {hub}.": "रखने पर ये चैट {hub} के तहत चली जाती हैं।",
   "File {n} chat under {area}? | File {n} chats under {area}?": {
@@ -2438,5 +2437,16 @@
   "{name}: use whole numbers, with at least 1 question and correct up to the questions.": "{name}: पूरी संख्याएँ लिखें, कम से कम 1 प्रश्न, और सही उत्तर प्रश्नों से ज़्यादा न हों।",
   "{n} min in all": "कुल {n} मिनट",
   "{pct}% · {sec} s a question": "{pct}% · प्रति प्रश्न {sec} सेकंड",
-  "{time} used": "{time} लगा"
+  "{time} used": "{time} लगा",
+  "Everything on this computer is working": "इस कंप्यूटर पर सब कुछ ठीक चल रहा है",
+  "Not available in this version yet": "इस वर्शन में अभी उपलब्ध नहीं",
+  "One thing needs you | {n} things need you": {
+    "one": "आपको {n} चीज़ देखनी है",
+    "other": "आपको {n} चीज़ें देखनी हैं"
+  },
+  "today {time}": "आज {time}",
+  "File all suggested ({n} chat) | File all suggested ({n} chats)": {
+    "one": "सुझाई गई सारी चैट रखें ({n} चैट)",
+    "other": "सुझाई गई सारी चैट रखें ({n} चैट)"
+  }
 }

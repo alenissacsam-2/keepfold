@@ -29,6 +29,7 @@ __all__ = (
     "_webview",
     "window_ground",
     "_geometry",
+    "_clamp",
     "run",
     "_smoke_deadline",
 )
@@ -75,6 +76,39 @@ def window_ground() -> str:
     return LIGHT_GROUND
 
 
+def _work_areas(webview) -> list[tuple[int, int, int, int]]:
+    """Each screen's (x, y, width, height); on Windows the main screen is its work area
+    (the taskbar left out)."""
+    areas = [(s.x, s.y, s.width, s.height) for s in webview.screens]
+    if sys.platform == "win32" and areas:
+        import ctypes
+        from ctypes import wintypes
+
+        r = wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(r), 0):  # SPI_GETWORKAREA
+            i = next((i for i, a in enumerate(areas) if a[:2] == (0, 0)), 0)
+            areas[i] = (r.left, r.top, r.right - r.left, r.bottom - r.top)
+    return areas
+
+
+def _clamp(geom: dict, areas: list[tuple[int, int, int, int]]) -> dict:
+    """The size no bigger than the screen's work area and the place inside it, so a restored
+    window never spills past the screen's bottom or edge (a saved place on a smaller or
+    rearranged screen, or the taskbar's strip)."""
+    if not areas:
+        return geom
+    x, y = geom.get("x"), geom.get("y")
+    def holds(a) -> bool:
+        return x is not None and a[0] <= x < a[0] + a[2] and a[1] <= y < a[1] + a[3]
+
+    ax, ay, aw, ah = next((a for a in areas if holds(a)), areas[0])
+    out = {**geom, "width": min(geom["width"], aw), "height": min(geom["height"], ah)}
+    if x is not None:
+        out["x"] = max(ax, min(x, ax + aw - out["width"]))
+        out["y"] = max(ay, min(y, ay + ah - out["height"]))
+    return out
+
+
 def _geometry(webview) -> dict:
     """The remembered size, and place while it is still on a screen (a monitor may be gone)."""
     w = load_state().get("window")
@@ -82,14 +116,14 @@ def _geometry(webview) -> dict:
     try:
         width, height, x, y = (int(w[k]) for k in ("width", "height", "x", "y"))
     except KeyError, TypeError, ValueError:
-        return out
+        return _clamp(out, _work_areas(webview))
     if width >= MIN_SIZE[0] and height >= MIN_SIZE[1]:
         out.update(width=width, height=height)
     if any(
         s.x <= x < s.x + s.width - 100 and s.y <= y < s.y + s.height - 100 for s in webview.screens
     ):
         out.update(x=x, y=y)
-    return out
+    return _clamp(out, _work_areas(webview))
 
 
 def _no_window_fallback(root, error, *, hidden: bool, port: int, echo, smoke: bool) -> None:

@@ -3700,12 +3700,20 @@
     ],
     "plural": false
   },
+  "Everything on this computer is working": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": false
+  },
   "Everything on this computer is working.": {
     "where": [
       "app"
     ],
     "files": [
-      "src/SettingsIndex.tsx",
       "src/screens/status.tsx"
     ],
     "plural": false
@@ -3881,14 +3889,14 @@
     ],
     "plural": false
   },
-  "File all suggested ({n})": {
+  "File all suggested ({n} chat) | File all suggested ({n} chats)": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/review.tsx"
     ],
-    "plural": false
+    "plural": true
   },
   "File puts them under {area}.": {
     "where": [
@@ -8032,13 +8040,21 @@
     ],
     "plural": false
   },
+  "Not available in this version yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": false
+  },
   "Not available in this version yet.": {
     "where": [
       "app"
     ],
     "files": [
       "src/HistoryRows.tsx",
-      "src/SettingsIndex.tsx",
       "src/screens/browse.tsx",
       "src/screens/llm.tsx",
       "src/settings/Help.tsx"
@@ -8819,12 +8835,20 @@
     ],
     "plural": false
   },
+  "One thing needs you | {n} things need you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": true
+  },
   "One thing needs you. | {n} things need you.": {
     "where": [
       "app"
     ],
     "files": [
-      "src/SettingsIndex.tsx",
       "src/screens/status.tsx",
       "src/screens/tonight.tsx"
     ],
@@ -16755,11 +16779,21 @@
       "capture"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/ago.ts",
       "src/capture.ts",
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "today {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
     ],
     "plural": false
   },
