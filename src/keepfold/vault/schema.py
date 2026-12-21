@@ -37,6 +37,7 @@ SET_FIELD_WHITELIST = {
         "status",
         "deadline",
         "summary",
+        "subject",
         "path",
         "credits",
         "grade",

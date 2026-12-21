@@ -622,7 +622,7 @@ class PatchTool:
 
     def _write_field(self, call: _Patch) -> None:
         """Set a frontmatter field: current_day is a whole number, an application's rule field
-        is checked."""
+        and a track's subject are checked."""
         value: Any = call.text
         if call.target == "current_day":
             if not call.text.strip().isdigit():
@@ -631,6 +631,10 @@ class PatchTool:
         elif call.kind == "application" and call.target in planner.RULE_FIELDS:
             value = planner.check_rules({call.target: call.text})[call.target]
             value = ", ".join(value) if isinstance(value, list) else value  # one string
+        elif call.kind == "track" and call.target == "subject":
+            value = self.catalog.resolve(
+                call.text.strip(), ("domain", "area", "concept"), skip=self._hidden()
+            )  # the id: a prose subject made the Study view match unrelated domains
         elif call.kind == "track" and call.target in planner.COURSE_FIELDS:
             stored = self.vault.read("track", call.nid).fields
             value = planner.check_course({call.target: call.text}, stored)[call.target]

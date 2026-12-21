@@ -10,6 +10,8 @@ from keepfold import session as session_mod
 
 QUIZ_MAX = 20
 WHY_MAX = 200
+QUESTION_MAX = 500  # a self_report's `question`
+STUCK_TITLE = 60  # the title of the mistake a `stuck` log opens
 
 # Note formats: the frontmatter keepfold_add accepts per note kind
 ADD_FIELDS = {
@@ -171,7 +173,8 @@ HARVEST_CAP, HARVEST_WAIT = 4, 12  # a session's waiting about-me proposals; all
 HARVEST_NO_LOG = frozenset(levels.EVIDENCE_LOG_KINDS) | {
     "assessment_result",
     "spot_check",
-}  # evidence kinds
+    "stuck",
+}  # evidence kinds, and the confusion record, which a harvest has no student to make
 
 HUB_GENERATED = (
     "## Sub-topics",

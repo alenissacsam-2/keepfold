@@ -343,6 +343,7 @@ class AddTools:
         left += (
             kind_hint(kind, title)
             + _track_path_hint(kind, fields)
+            + self._track_subject_hint(kind, fields)
             + (NO_DATE if kind == "assessment" and not fields.get("date") else "")
         )
         if kind == "application" and access.scope_page(self._scopes(), "profile"):
@@ -356,6 +357,27 @@ class AddTools:
         if adopted:
             out["adopted"] = True  # the hand-made note was registered in the catalog as is
         return out
+
+    def _track_subject_hint(self, kind: str, fields: dict) -> str:
+        """The `next` text for a track whose `subject` names nothing in the catalog: the Study
+        view lists a track's concepts by that name, so a sentence there matches the wrong ones."""
+        if kind != "track":
+            return ""
+        hide = self._hidden()
+        bad = []
+        for name in _names_in(fields.get("subject")):
+            try:
+                self.catalog.resolve(str(name).strip(), ("domain", "area", "concept"), skip=hide)
+            except VaultError:
+                bad.append(str(name))
+        if not bad:
+            return ""
+        return (
+            f"subject {', '.join(repr(b) for b in bad)} names no domain, area or concept, so "
+            "the Study view cannot list this plan's concepts: add the domain with "
+            "keepfold_add kind domain, then keepfold_patch(op='set_field', target='subject', "
+            "text='<domain id>'). "
+        )
 
     def _add_handoff(self, text: str, parent, raw_text, fields: dict) -> dict[str, Any]:
         """HANDOFF: a short note for the user's next AI app (title is its text; fields.scope,

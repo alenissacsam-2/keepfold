@@ -44,7 +44,8 @@
   "keepfold://pack/review",
   "keepfold://pack/review/5000",
   "keepfold://pack/writing",
-  "keepfold://pack/writing/5000"
+  "keepfold://pack/writing/5000",
+  "ui://keepfold/recall.html"
  ],
  "servers": {
   "five": {
@@ -63,6 +64,7 @@
         "assessment_result",
         "self_report",
         "taught",
+        "stuck",
         "problem_status",
         "capture",
         "journal",
@@ -522,6 +524,7 @@
         "assessment_result",
         "self_report",
         "taught",
+        "stuck",
         "problem_status",
         "capture",
         "journal",
@@ -1234,6 +1237,7 @@
         "assessment_result",
         "self_report",
         "taught",
+        "stuck",
         "problem_status",
         "capture",
         "journal",
@@ -1902,6 +1906,7 @@
         "assessment_result",
         "self_report",
         "taught",
+        "stuck",
         "problem_status",
         "capture",
         "journal",
@@ -2549,6 +2554,7 @@
         "assessment_result",
         "self_report",
         "taught",
+        "stuck",
         "problem_status",
         "capture",
         "journal",
