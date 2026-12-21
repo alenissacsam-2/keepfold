@@ -10,7 +10,7 @@ const LINES: Record<string, string[]> = {
     t('Every AI app you connect can teach: ask it to teach you or to clarify, or just talk'),
     t('Picks your next question from what is due'),
     t('Reviews, quizzes and study plans that follow your exams'),
-    t('Everything in Personal is here too'),
+    t('Plus everything in My own life and work'),
   ],
   personal: [
     t('One memory that every AI app reads and adds to'),

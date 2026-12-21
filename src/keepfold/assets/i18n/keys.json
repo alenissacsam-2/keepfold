@@ -3763,15 +3763,6 @@
     ],
     "plural": false
   },
-  "Everything in Personal is here too": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/editions.tsx"
-    ],
-    "plural": false
-  },
   "Everything in Personal, plus a team server your firm’s AI apps share.": {
     "where": [
       "app",
@@ -9774,6 +9765,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Plus everything in My own life and work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },

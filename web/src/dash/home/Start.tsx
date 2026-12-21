@@ -8,6 +8,7 @@ export default function Start() {
   const steps: [string, string][] = studies ? [
     [t('Add a test date'), t('Tell any Claude chat about a test and its date, or add one in assessments/.')],
     [t('Run /keepfold in Claude'), t('Your home card, what is due and what is waiting for you.')],
+    [t('Connect an AI app'), t('In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.')],
     [t('Import your notes or chats'), t('In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.')]] : [
     [t('Add your chats'), t('In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.')],
     [t('Connect an AI app'), t('In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.')],
