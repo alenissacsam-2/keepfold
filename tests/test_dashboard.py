@@ -1489,7 +1489,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # measured, cap 0.5 % above.
 # P5 (21 Dec, Study by learning path) with its Hindi strings: 1,595,096 measured, cap +2 KB.
 # G5 (the in-app review) with its Hindi strings: +8,077 B, 1,603,173 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_605_300
+# P8 (21 Dec, study time and streak), Hindi strings too: +1,287 B, 1,605,868 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_607_900
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

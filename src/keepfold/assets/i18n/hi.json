@@ -526,6 +526,7 @@
   "Good morning": "सुप्रभात",
   "Got it": "ठीक है",
   "Got it: {client} read {n} pages": "ठीक है: {client} ने {n} पेज पढ़े",
+  "Active minutes each day this week: {list}": "इस हफ़्ते हर दिन सक्रिय मिनट: {list}",
   "Graded answers each day this week: {list}": "इस हफ़्ते हर दिन जाँचे गए जवाब: {list}",
   "Guess": "अंदाज़ा",
   "Health": "सेहत",
@@ -2054,6 +2055,15 @@
   "{n} day to its deadline | {n} days to its deadline": {
     "one": "आख़िरी तारीख़ में {n} दिन बाकी",
     "other": "आख़िरी तारीख़ में {n} दिन बाकी"
+  },
+  "{n} min this week": "इस हफ़्ते {n} मिनट",
+  "{n} min | {n} min": {
+    "one": "{n} मिनट",
+    "other": "{n} मिनट"
+  },
+  "{n}-day streak | {n}-day streak": {
+    "one": "{n} दिन की लगातार पढ़ाई",
+    "other": "{n} दिन की लगातार पढ़ाई"
   },
   "{n} day | {n} days": {
     "one": "{n} दिन",

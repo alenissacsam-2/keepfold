@@ -441,8 +441,10 @@ def test_dashboard_rows_carry_the_contract(root):
     assert len(p["week"]) == 7 and p["week"][-2] == {
         "day": (NOW - timedelta(days=1)).date().isoformat(),
         "answers": 1,
+        "minutes": 2,  # one lone event
     }
     assert p["last_day"] == (NOW - timedelta(days=1)).date().isoformat()
+    assert (p["streak"], p["minutes_week"]) == (1, 2)  # yesterday only: the streak runs through it
 
 
 def test_dashboard_rows_strip_note_text(root):

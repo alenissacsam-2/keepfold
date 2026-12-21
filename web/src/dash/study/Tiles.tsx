@@ -5,6 +5,7 @@ import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import type { Home } from '../store';
 import { explainItems, openMistakes, weekBars } from './model';
+import { hasMinutes } from './paths';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The tiles about the learner, not one path: what to explain back, the mistakes to retry, answers this week. The overview shows
@@ -14,16 +15,25 @@ export const Label = ({ children, right }: { children: ReactNode; right?: ReactN
   <div className="st4-lab"><h2 className="t-label">{children}</h2>{right && <span className="t-data t-soft st4-right">{right}</span>}</div>
 );
 
-/** The days of a week as bars, today lit; a week with no answer says what to do instead of drawing empty axes. */
-export function WeekTile({ days, today, title }: { days: { day: string; answers: number }[] | undefined; today: string; title: string }) {
-  const bars = weekBars(days, today);
+/** The days of a week as bars, today lit; a week with no answer says what to do instead of drawing empty axes. A path's week
+ *  (it carries active minutes) draws the minutes and, with a `streak`, says it; the overview's week draws answers. */
+export function WeekTile({ days, today, title, streak = 0 }: { days: { day: string; answers: number; minutes?: number }[] | undefined; today: string; title: string; streak?: number }) {
+  const timed = hasMinutes(days), bars = weekBars(days, today, timed ? 'minutes' : 'answers');
   if (!bars) return null;
   if (!bars.total) return <Tile as="section" className="st4-tile st4-week" data-k="week"><Label>{title}</Label><p className="t-soft st4-none">{t('No answers yet this week. Start a review to put the first bar up.')}</p></Tile>;
   const labels = days!.map((d) => fmt.date(d.day.slice(0, 10) + 'T12:00', { weekday: 'short' }));
+  const unit = (d: { answers: number; minutes?: number }) => (timed ? tn(d.minutes ?? 0, '{n} min', '{n} min') : tn(d.answers, '{n} answer', '{n} answers'));
   return (
     <Tile as="section" className="st4-tile st4-week" data-k="week">
-      <Label right={tn(bars.total, '{n} answer', '{n} answers')}>{title}</Label>
-      <Bars values={bars.values} lit={bars.lit} labels={labels} label={t('Graded answers each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].answers}`).join(', ') })} />
+      <Label right={timed ? t('{n} min this week', { n: bars.total }) : tn(bars.total, '{n} answer', '{n} answers')}>{title}</Label>
+      {timed && streak > 0 && <p className="t-data t-soft st4-streak">{tn(streak, '{n}-day streak', '{n}-day streak')}</p>}
+      <Bars
+        values={bars.values} lit={bars.lit} labels={labels}
+        tips={days!.map((d, i) => `${labels[i]}: ${unit(d)}`)}
+        label={timed
+          ? t('Active minutes each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].minutes ?? 0}`).join(', ') })
+          : t('Graded answers each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].answers}`).join(', ') })}
+      />
     </Tile>
   );
 }

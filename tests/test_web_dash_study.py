@@ -92,6 +92,10 @@ WEEK = [
     {"day": f"2026-12-{d:02d}", "answers": a}
     for d, a in zip(range(7, 14), [4, 8, 6, 3, 5, 2, 0], strict=True)
 ]
+PATH_WEEK = [  # the placement path's week: minutes beside the answers, as dashboard.paths sends it
+    {"day": w["day"], "answers": w["answers"], "minutes": m}
+    for w, m in zip(WEEK, [10, 25, 18, 7, 12, 5, 0], strict=True)
+]
 ACME_OA = {
     "id": "assess/acme-oa",
     "title": "Acme online test",
@@ -169,7 +173,9 @@ def placement(**over) -> dict:
                 "closed": True,
             },
         ],
-        "week": WEEK,
+        "week": PATH_WEEK,
+        "streak": 3,
+        "minutes_week": 77,
     }
     return _path("placement", "placement", **{"title": "Placement prep", **base, **over})
 
@@ -425,6 +431,7 @@ def test_the_overview_lists_the_paths_as_links_active_first_and_dims_the_finishe
             "Phase 2 sprint · No steps yet",
             "Next: Acme online test in 3 days",
             "1 company · 4 concepts · 1 due",
+            "3-day streak",
         ],
         "#study/placement",
         None,
@@ -578,7 +585,8 @@ def test_on_a_phone_the_paths_are_full_width_rows_with_a_chevron_and_the_learner
     assert v["cols"] == 1 and len(set(v["rows"])) == 1 and v["rows"][0] > 330
     assert v["chev"] == ["block"] * 3 and v["hidden"] == ["none", "none"]
     assert (
-        v["sub"] == "Phase 2 sprint · No steps yet · Next: Acme online test in 3 days"
+        v["sub"]
+        == "Phase 2 sprint · No steps yet · Next: Acme online test in 3 days · 3-day streak"
     )  # where and next on one line, the counts left to the page
     assert v["folds"] == [
         ["To explain back (1)", False],
@@ -680,7 +688,8 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         "Scheduling Solid Due 20 Dec",
     ]  # weakest first
     assert (
-        v["week"] == ["This week on this path 28 answers Mon Tue Wed Thu Fri Sat Sun"]
+        v["week"]
+        == ["This week on this path 77 min this week 3-day streak Mon Tue Wed Thu Fri Sat Sun"]
         and v["back"] == "Study"
     )
     assert v["sections"] == ["gauge", "where", "phases", "companies", "concepts", "week"]
