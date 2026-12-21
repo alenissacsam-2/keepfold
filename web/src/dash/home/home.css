@@ -2,8 +2,8 @@
    Tile; the type roles are tokens.css's (t-label, t-title, t-display). Only transform and opacity animate; reduced motion shortens every
    animation and turns the transitions off (tokens.css). Every class here starts with hm- so none can meet another page's. */
 
-.hm { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 38px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
-.hm > * { min-width: 0; } /* room for the mascot standing at the foot of the head */
+.hm { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 20px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
+.hm > * { min-width: 0; } /* the mascot has its own spot beside the greeting (shell.css), so the head needs no extra room under it */
 .hm :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hm-soft { margin: 10px 0 0; font-size: 14px; color: var(--tx2); }
 .hm-muted { color: var(--tx2); }

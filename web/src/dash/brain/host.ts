@@ -8,10 +8,10 @@ import type { BrainData } from './data';
 // whether it can run here and what colours it is given.
 export const engine = (): any => (window as any).KeepfoldBrain;
 
-/** What the engine draws with: the stage is true black (the night look), the page text is the app's cream, the states are steps of lightness.
+/** What the engine draws with: the stage is the night look's deep-blue ground (its edge colour here; the engine fades a lighter blue in at the middle), the page text is the app's cream, the states are steps of lightness.
  *  The topics' own colours come from the layout (each on one of the eight data slots). */
 export const COLORS = {
-  stage: '#050505', node: '#f6f2ea', label: '#f6f2ea', grow: '#ff7a57', read: '#ff7a57', grey: '#5e584e',
+  stage: '#070B16', node: '#f6f2ea', label: '#f6f2ea', grow: '#ff7a57', read: '#ff7a57', grey: '#5e584e',
   state: { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676' },
 };
 

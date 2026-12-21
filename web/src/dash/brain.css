@@ -175,8 +175,8 @@
   .bk-table tbody tr:hover td { background: var(--fill); }
 }
 
-/* ---- the 3D stage: the engine's own night (true black, its dust and stars) fills the page under the sidebar; the chrome is the same glass as the map's ---- */
-.bk[data-view="brain"], .bk[data-view="galaxy"] { background: #050505; }
+/* ---- the 3D stage: the engine's own night (a deep-blue ground, its dust and stars) fills the page under the sidebar; the chrome is the same glass as the map's ---- */
+.bk[data-view="brain"], .bk[data-view="galaxy"] { background: radial-gradient(ellipse at 50% 50%, #111A30 0%, #070B16 90%); } /* the engine's own ground: deep blue at the middle, darker at the edges */
 .bk-stage3d.bk-view { left: var(--ks-left); cursor: default; --brain-crumbs-left: 40px; --brain-crumbs-top: 128px; }
 .bk-stage3d .brain-host { position: absolute; inset: 0; }
 .bk-stage3d [role="application"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }

@@ -14,8 +14,9 @@
     stage: '#0b0b0a', body: '#12110e', rim: '#6b4a12', grey: '#958870',
     state: { solid: '#1D9E75', learning: '#BA7517', needs_refresh: '#d0607f' },
   };
-  // v3: a black stage, a cool glass shell, and a neutral for Mastery fibres and lobes without a colour.
-  const V3C = { stage: '#050505', glass: '#9aa4b2', neutral: '#8b93a1' };
+  // v3: a deep-blue night ground (`centre` fading to `stage` at the edges), a cool glass shell, and a neutral for Mastery fibres and
+  // lobes without a colour.
+  const V3C = { stage: '#070B16', centre: '#111A30', glass: '#9aa4b2', neutral: '#8b93a1' };
   // The night look's colours (bytes): INK the warm white of dust, stars and pages (the mascot's eye colour); HOT the
   // vermilion of the brain's hover rays and the hovered square; RAY_CREAM the galaxy's rays; GLINT the few warm stars;
   // HAZES the galaxy haze (crease grey, violet). DUST_CAP_*: the most alpha one dust point may reach; SOFT_DENS: the
@@ -428,14 +429,16 @@ void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy) & 3;
   o = vec4(c + (BAYER[ip.y * 4 + ip.x] / 15.0 - 0.5) / 255.0, 1.0);
 }`;
-  // v4 deep background: a near-black radial vignette and faint static star dust, one pixel a star
+  // v4 deep background: a near-black radial vignette and faint static star dust, one pixel a star; in the night look
+  // (uNight 1) the ground is the radial blue gradient from uCentre to uStage instead
   const BG_FS = `#version 300 es
 precision highp float;
-in vec2 vT; uniform vec3 uStage; uniform float uDeep; uniform vec2 uRes; out vec4 o;
+in vec2 vT; uniform vec3 uStage, uCentre; uniform float uDeep, uNight; uniform vec2 uRes; out vec4 o;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 q = (vT - 0.5) * vec2(uRes.x / uRes.y, 1.0);
   vec3 c = uStage + uDeep * vec3(0.022, 0.026, 0.046) * (1.0 - smoothstep(0.0, 0.9, length(q)));
+  c = mix(c, mix(uCentre, uStage, smoothstep(0.0, 0.9, length(q))), uNight);
   vec2 cell = floor(gl_FragCoord.xy / 3.0), f = mod(gl_FragCoord.xy, 3.0);
   float star = step(0.9965, h(cell)) * step(f.x, 1.0) * step(f.y, 1.0) * (0.05 + 0.17 * h(cell + 7.31));
   o = vec4(c + star * uDeep, 1.0);
@@ -1136,9 +1139,11 @@ void main() {
       gl.viewport(0, 0, Wd, Hd);
       gl.clearColor(C.stage[0], C.stage[1], C.stage[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (bgP && F.deep > 0.003) {  // 0. the deep background
+      if (bgP && (F.deep > 0.003 || F.night > 0.5)) {  // 0. the deep background, or the night look's blue ground
         gl.useProgram(bgP.p);
         gl.uniform3fv(bgP.u.uStage, C.stage);
+        gl.uniform3fv(bgP.u.uCentre, C.centre || C.stage);
+        gl.uniform1f(bgP.u.uNight, F.night > 0.5 ? 1 : 0);
         gl.uniform1f(bgP.u.uDeep, F.deep);
         gl.uniform2f(bgP.u.uRes, Wd, Hd);
         gl.bindVertexArray(quadVao);
@@ -1625,6 +1630,13 @@ void main() {
       ctx.globalAlpha = 1;
       ctx.fillStyle = css(C.stage, 1);
       ctx.fillRect(0, 0, W, H);
+      if (F.night > 0.5 && C.centre) {  // the night look's blue ground
+        const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) * 0.5);
+        bg.addColorStop(0, css(C.centre, 1));
+        bg.addColorStop(1, css(C.stage, 1));
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+      }
       if (F.deep > 0.003) {  // v4 deep background: the vignette only (no star dust here)
         const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) * 0.5);
         bg.addColorStop(0, `rgba(13,16,26,${F.deep})`);
@@ -2892,7 +2904,8 @@ void main() {
       pal = [rgb(colors.node), rgb(colors.grey), rgb(st.solid), rgb(st.learning), rgb(st.needs_refresh)]
         .concat(V3 ? LC : [], V3 ? SCATS.map((c) => rgb(STEM.colors[c], V3C.neutral)) : []);
       palCore = V3 ? pal.map((p) => p.map((v) => Math.round(v + (255 - v) * 0.15))) : pal;
-      C3 = { stage: f3(rgb(crisp(style) ? V3C.stage : colors.stage)),  // the night look's stage is true black in both themes
+      C3 = { stage: f3(rgb(crisp(style) ? V3C.stage : colors.stage)),  // the night look's ground is the same deep blue in both themes
+        centre: f3(rgb(crisp(style) ? V3C.centre : colors.stage)),
         body: f3(rgb(colors.body)), rim: f3(rgb(colors.rim)),
         node: f3(rgb(colors.node)), label: f3(rgb(colors.label)), glow: colors.glow !== false };
       for (const l of leads) l.lk = -1;
@@ -3690,17 +3703,18 @@ void main() {
       R.setMotes(all.slice(0, k), M);
       R.setBox(boxLines(boxHalf));
     }
-    // an open box in crease grey: the cube's twelve edges but the top face, whose back edge is the hinge of a flap swung open
-    // BOX_FLAP degrees; its centre at the origin (the draw moves and turns it)
+    // the Keepfold box, open, at the galaxy's centre (the core marker, the mascot's box: cream edges, a vermilion flap): the cube's
+    // twelve edges but the top face, whose back edge is the hinge of a flap swung open BOX_FLAP degrees; its centre at the origin
+    // (the draw moves and turns it)
     function boxLines(h) {
-      const c = HAZES.warm, f = BOX_FLAP * Math.PI / 180, e = [];
-      const add = (a, b) => e.push({ p: new Float32Array([a[0], a[1], a[2], b[0], b[1], b[2]]), n: 2, c, a: 0.5, w: 0, far: 1, dash: false });
+      const f = BOX_FLAP * Math.PI / 180, e = [];
+      const add = (a, b, c = INK, al = 0.6) => e.push({ p: new Float32Array([a[0], a[1], a[2], b[0], b[1], b[2]]), n: 2, c, a: al, w: 0, far: 1, dash: false });
       const v = (x, y, z) => [x * h, y * h, z * h];
       for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(v(x, -1, z), v(x, 1, z));  // the posts
       for (const [[x0, z0], [x1, z1]] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) add(v(x0, -1, z0), v(x1, -1, z1));  // the floor
       add(v(-1, 1, -1), v(1, 1, -1));  // the hinge
       const tip = (x) => [x * h, h + 2 * h * Math.sin(f), -h + 2 * h * Math.cos(f)];  // the flap's free corners
-      add(v(-1, 1, -1), tip(-1)); add(v(1, 1, -1), tip(1)); add(tip(-1), tip(1));
+      add(v(-1, 1, -1), tip(-1), HOT, 0.9); add(v(1, 1, -1), tip(1), HOT, 0.9); add(tip(-1), tip(1), HOT, 0.9);
       return e;
     }
     function orbits(still) {

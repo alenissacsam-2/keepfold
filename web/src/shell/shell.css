@@ -70,10 +70,10 @@ html:has(.ks-dock) { --ks-bottom: 100px; }
 .ks-hero-text h1[data-display] { font-size: 56px; font-stretch: var(--w-display); line-height: 1; font-variant-numeric: tabular-nums; }
 .ks-hero[data-aside] { grid-template-columns: minmax(0, 1fr) auto; align-items: end; min-height: 0; }
 .ks-aside { min-width: 0; }
-/* the mascot stands on the sky: a soft ground shadow, no disc behind it. Night: the ink body gets the crease outline so it reads. */
-.ks-mascot { position: relative; display: grid; place-items: end center; width: 140px; height: 120px; }
-.ks-mascot .mascot { position: relative; z-index: 1; margin-bottom: -22px; overflow: visible; }
-.ks-mascot::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 84px; height: 14px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(40 30 70 / 0.26), transparent); }
+/* the mascot stands on the sky in a spot of its own beside the greeting: its feet and its ground shadow stay inside this box, so it never reaches the tile below. A soft ground shadow, no disc behind it. Night: the ink body gets the crease outline so it reads. */
+.ks-mascot { position: relative; display: grid; place-items: end center; width: 140px; }
+.ks-mascot .mascot { position: relative; z-index: 1; margin-bottom: 8px; overflow: visible; }
+.ks-mascot::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 84px; height: 14px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(40 30 70 / 0.26), transparent); }
 html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) { stroke: var(--mk-crease); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 html[data-sky="night"] .ks-mascot::after { background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent); }
 
@@ -159,9 +159,9 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
   .ks-main { padding-top: 18px; }
   .ks-hero { min-height: 0; }
   .ks-hero[data-mascot] { grid-template-columns: minmax(0, 1fr) auto; }
-  .ks-mascot { width: 44px; height: 56px; }
-  .ks-mascot .mascot { margin-bottom: -4px; }
-  .ks-mascot::after { width: 34px; height: 8px; bottom: -2px; }
+  .ks-mascot { width: 44px; height: auto; }
+  .ks-mascot .mascot { margin-bottom: 4px; }
+  .ks-mascot::after { width: 34px; height: 8px; bottom: 0; }
   .ks-lead { font-size: 16px; }
   /* a phone text field is at least 16 px, so iOS does not zoom the page on focus */
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, select { font-size: 16px !important; }

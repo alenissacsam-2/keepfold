@@ -12,6 +12,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The lit bar in Due today now comes from the same ember colour family as the Start review button.
 - The rings in Studying now are a little thinner.
 - In Just kept each row shows a small dot and the time, not the word "Concept" again and again. A screen reader still says what kind it is.
+- The Brain and Galaxy views sit on a deep blue night sky, lighter in the middle, instead of flat black. The box at the middle of the Galaxy is the open Keepfold box, now drawn in cream with a vermilion lid so it reads as a marker.
+- On Home the Keepfold mascot has a spot of its own beside the greeting and no longer rests on the edge of the first card.
 
 ## [0.11.0] - 2026-12-21
 
