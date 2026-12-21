@@ -32,7 +32,7 @@ SET_FIELD_WHITELIST = {
     "problem": {"status", "solved_on"},
     "assessment": {"date", "outcome", "score", "summary"},
     "application": {"status", "min_cgpa", "branches", "max_backlogs"},
-    "track": {"current_day", "status", "deadline", "summary"},
+    "track": {"current_day", "status", "deadline", "summary", "path"},
     "resource": {"status", "summary", "url"},
     "note": {"summary"},
     "project": {"status", "summary"},

@@ -88,7 +88,7 @@ ADD_FIELDS = {
         "evidence",
     },  # a pending intention's cues
     # a study plan or sprint: steps are `- [ ] ` lines under ## Steps (planner.plans)
-    "track": {"subject", "deadline", "status", "summary"},
+    "track": {"subject", "deadline", "status", "summary", "path"},
 }
 
 # Durable statements whose relative dates are pinned on write (dates.pin): keepfold_add's
