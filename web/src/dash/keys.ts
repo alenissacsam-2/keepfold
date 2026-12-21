@@ -1,7 +1,7 @@
 import { BRAIN_KEYS } from './brain/keys';
 import { t } from '../i18n';
 import { bk, cycleView, is3d, toggleFull, toggleLens } from './brain/store';
-import { escapeLayer, openPalette, palette } from './layers';
+import { escapeLayer, keyHold, openPalette, palette } from './layers';
 import { route, show } from './route';
 import type { Section } from './sections';
 
@@ -26,7 +26,7 @@ export function installKeys(sections: () => Section[]): () => void {
       if (escapeLayer()) e.preventDefault(); // a later listener (the Focus Lens) sees `defaultPrevented`
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open || keyHold.get().held) return;
     if (route.get().current === 'brain') { // V switches the views; / goes to the filter; E and R (the 3D views only) are the full view and the Memory lens
       if (e.key === 'v' || e.key === 'V') { e.preventDefault(); cycleView(); return; }
       if (e.key === '/') { e.preventDefault(); document.getElementById('bk-filter')?.focus(); return; }

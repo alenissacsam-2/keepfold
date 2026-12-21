@@ -604,6 +604,15 @@
     ],
     "plural": false
   },
+  "Again": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
   "Agent profiles": {
     "where": [
       "app"
@@ -1460,6 +1469,15 @@
     ],
     "plural": false
   },
+  "Card {i} of {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
   "Cards": {
     "where": [
       "app"
@@ -1898,6 +1916,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Close review": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -3040,6 +3067,7 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx",
+      "src/dash/study/Review.tsx",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
@@ -3325,6 +3353,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Easy": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -4566,6 +4603,15 @@
     ],
     "plural": false
   },
+  "Good": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
   "Good afternoon": {
     "where": [
       "app",
@@ -4630,6 +4676,15 @@
     ],
     "files": [
       "src/cards.tsx"
+    ],
+    "plural": false
+  },
+  "Hard": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -4745,6 +4800,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "How well did you remember it?": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -7600,6 +7664,15 @@
     ],
     "plural": false
   },
+  "No saved answer for this one. Think it through, then rate it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
   "No sources on": {
     "where": [
       "app"
@@ -10201,10 +10274,21 @@
   },
   "Review": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/study/Review.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Review {n} due": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -11265,6 +11349,15 @@
     ],
     "plural": false
   },
+  "Show answer": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
   "Show concepts": {
     "where": [
       "dash"
@@ -11558,6 +11651,15 @@
     ],
     "files": [
       "src/SpaceSlot.tsx"
+    ],
+    "plural": false
+  },
+  "Space shows the answer. Keys 1 to 4 rate it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -12196,6 +12298,15 @@
     ],
     "files": [
       "src/dash/store.ts"
+    ],
+    "plural": false
+  },
+  "That did not save. Try again.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -14597,6 +14708,15 @@
       "src/makers.tsx"
     ],
     "plural": false
+  },
+  "You reviewed {n} card. | You reviewed {n} cards.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Review.tsx"
+    ],
+    "plural": true
   },
   "You told {count} chats: {text}": {
     "where": [

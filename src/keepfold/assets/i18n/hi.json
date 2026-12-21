@@ -2361,5 +2361,21 @@
   "{n} check is working | {n} checks are working": {
     "one": "{n} जाँच ठीक चल रही है",
     "other": "{n} जाँचें ठीक चल रही हैं"
-  }
+  },
+  "Again": "फिर से",
+  "Hard": "मुश्किल",
+  "Good": "ठीक",
+  "Easy": "आसान",
+  "Card {i} of {n}": "कार्ड {i} / {n}",
+  "Show answer": "जवाब दिखाएँ",
+  "Space shows the answer. Keys 1 to 4 rate it.": "स्पेस जवाब दिखाता है। 1 से 4 कुंजियाँ रेटिंग देती हैं।",
+  "Close review": "रिवीज़न बंद करें",
+  "How well did you remember it?": "आपको यह कितना याद था?",
+  "No saved answer for this one. Think it through, then rate it.": "इसका कोई सहेजा हुआ जवाब नहीं है। खुद सोचिए, फिर रेटिंग दीजिए।",
+  "That did not save. Try again.": "यह सहेजा नहीं गया। फिर कोशिश करें।",
+  "You reviewed {n} card. | You reviewed {n} cards.": {
+    "one": "आपने {n} कार्ड दोहराया।",
+    "other": "आपने {n} कार्ड दोहराए।"
+  },
+  "Review {n} due": "{n} रिवीज़न बाकी"
 }

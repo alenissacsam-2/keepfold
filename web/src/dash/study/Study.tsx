@@ -16,12 +16,13 @@ import PathCard from './PathCard';
 import PathDetail from './PathDetail';
 import { pathsOf } from './paths';
 import { detailLead, overviewLead, pathTitle } from './pathwords';
+import { ReviewEntry } from './Review';
 import { ExplainTile, MistakesTile, WeekTile } from './Tiles';
 import './study.css';
 
 // The Study page (students only), organised by learning path. The overview lists the paths as cards (each a link to #study/<id>)
 // and, under them, the tiles about the learner as a whole; a path's own page is PathDetail. Every number is a fold of the dashboard
-// data. The page calls no API of its own: its actions copy a prompt for Claude (the learner's chat), or keep a thought through the dock.
+// data. Its actions copy a prompt for Claude (the learner's chat), or keep a thought through the dock; the one call of its own is the review (Review.tsx, live only).
 
 /** The home data, the path the address names (null on the overview or when no path has that id) and the paths. */
 function useStudy() {
@@ -71,6 +72,7 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
   const explain = explainItems(h).length, today = todayOf(h);
   return (
     <>
+      <ReviewEntry />
       <section className="st4-paths" aria-labelledby="st4-paths-h">
         <h2 id="st4-paths-h" className="t-label">{t('Your paths')}</h2>
         {paths.length

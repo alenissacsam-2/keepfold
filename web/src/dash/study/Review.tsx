@@ -1,0 +1,143 @@
+import { Dialog } from '@base-ui/react/dialog';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { Btn } from '../../kit';
+import { t, tn } from '../../i18n';
+import { ApiError, dapi } from '../api';
+import { keyHold } from '../layers';
+import { LIVE } from '../mode';
+
+// The in-app review: the due concepts one card at a time, no chat. The server (GET /api/study/review) lists the cards, each with a
+// question taken from a past ask on that concept and the answer recorded with it (else the page's first lines), all plain text;
+// POST /api/study/review records one self-rating as a grade, and the server stamps every field but the concept and the rating.
+// Live only: a snapshot has no app to ask, so there the button is not drawn.
+type Card = { id: string; title: string; question: string; answer: string };
+type Queue = { cards: Card[]; due: number };
+
+// the rating is the number sent (1 to 4) and the key that gives it
+const RATES: [number, string][] = [[1, t('Again')], [2, t('Hard')], [3, t('Good')], [4, t('Easy')]];
+
+/** One run through the cards. Mounted fresh on each open, so it starts at the first card with nothing shown. */
+function Session({ cards, close }: { cards: Card[]; close: () => void }) {
+  const [at, setAt] = useState(0), [shown, setShown] = useState(false), [rated, setRated] = useState(0), [failed, setFailed] = useState(false);
+  const busy = useRef(false), swallow = useRef(false);
+  const card = cards[at];
+
+  useEffect(() => {
+    keyHold.set({ held: true }); // the digits rate a card here; they do not switch sections
+    return () => keyHold.set({ held: false });
+  }, []);
+  // focus follows the one action that is next: Show answer, then Good, then (at the end) Done
+  useEffect(() => {
+    const go = () => { const el = document.querySelector<HTMLElement>('.st4-rv [data-st4-next]'); if (el && document.activeElement !== el) el.focus(); };
+    go();
+    const id = setTimeout(go, 40); // the dialog gives focus to its popup when the button that had it goes; take it back
+    return () => clearTimeout(id);
+  }, [at, shown]);
+
+  const rate = async (rating: number) => {
+    if (!card || !shown || busy.current) return;
+    busy.current = true;
+    try {
+      await dapi('/api/study/review', { id: card.id, rating });
+      setRated((n) => n + 1);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) { // 404: it is no longer due (rated elsewhere): move on without counting it
+        setFailed(true);
+        busy.current = false;
+        return;
+      }
+    }
+    busy.current = false;
+    setFailed(false);
+    setShown(false);
+    setAt((i) => i + 1);
+  };
+
+  const onKeyDown = (e: globalThis.KeyboardEvent) => {
+    if (!card || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.key === ' ' && !shown) {
+      e.preventDefault();
+      swallow.current = true; // the key's release must not press the button focus moves to
+      setShown(true);
+    } else if (shown && /^[1-4]$/.test(e.key)) {
+      e.preventDefault();
+      void rate(+e.key);
+    }
+  };
+  const onKeyUp = (e: globalThis.KeyboardEvent) => {
+    if (e.key !== ' ' || !swallow.current) return;
+    swallow.current = false;
+    e.preventDefault();
+  };
+  // on the document, not the card: while the dialog gives focus to its popup the keys must still reach the card
+  useEffect(() => {
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+    };
+  });
+
+  return (
+    <div className="st4-rv-in">
+      <div className="st4-rv-top">
+        <Dialog.Title render={<h2 />} className="t-label st4-rv-t">{t('Review')}</Dialog.Title>
+        {card && <span className="t-data st4-rv-n">{t('Card {i} of {n}', { i: at + 1, n: cards.length })}</span>}
+        <Dialog.Close className="st4-rv-x" aria-label={t('Close review')}><X size={20} aria-hidden="true" /></Dialog.Close>
+      </div>
+      <span className="st4-rv-bar" aria-hidden="true"><i style={{ width: `${(at / cards.length) * 100}%` }} /></span>
+      {card
+        ? (
+          <div className="st4-rv-card" key={card.id}>
+            <p className="t-label st4-rv-c" data-user-content>{card.title}</p>
+            <p className="st4-rv-q" data-user-content>{card.question}</p>
+            <div className="st4-rv-a" aria-live="polite">
+              {shown && <p data-user-content={card.answer ? "" : undefined}>{card.answer || t('No saved answer for this one. Think it through, then rate it.')}</p>}
+            </div>
+            {shown
+              ? (
+                <div className="st4-rv-rates" role="group" aria-label={t('How well did you remember it?')}>
+                  {RATES.map(([n, word]) => (
+                    <button key={n} type="button" className="st4-rate" data-st4-next={n === 3 ? '' : undefined} onClick={() => void rate(n)}>
+                      <span>{word}</span><kbd className="t-data" aria-hidden="true">{n}</kbd>
+                    </button>
+                  ))}
+                </div>
+              )
+              : <Btn variant="primary" className="st4-rv-show" data-st4-next="" onClick={() => setShown(true)}>{t('Show answer')}</Btn>}
+            {failed && <p className="st4-rv-err" role="alert">{t('That did not save. Try again.')}</p>}
+            <p className="t-soft st4-rv-keys">{t('Space shows the answer. Keys 1 to 4 rate it.')}</p>
+          </div>
+        )
+        : (
+          <div className="st4-rv-card st4-rv-end">
+            <p className="st4-rv-q">{tn(rated, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
+            <Btn variant="primary" data-st4-next="" onClick={close}>{t('Done')}</Btn>
+          </div>
+        )}
+    </div>
+  );
+}
+
+/** The overview's button ("Review 5 due") and the review it opens. Drawn only in the live app and only while a card is due. */
+export function ReviewEntry() {
+  const [q, setQ] = useState<Queue>({ cards: [], due: 0 }), [open, setOpen] = useState(false);
+  const load = useCallback(() => { if (LIVE) dapi<Queue>('/api/study/review').then(setQ, () => {}); }, []);
+  useEffect(load, [load]);
+  if (!LIVE || !q.cards.length) return null;
+  return (
+    <>
+      <Btn variant="secondary" className="st4-review" onClick={() => setOpen(true)}>{t('Review {n} due', { n: q.due })}</Btn>
+      <Dialog.Root open={open} onOpenChange={(o) => { if (!o) { setOpen(false); load(); } }}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="scrim st4-rv-scrim" />
+          <Dialog.Popup className="st4-rv" aria-modal="true" initialFocus={() => document.querySelector<HTMLElement>('.st4-rv [data-st4-next]')}>
+            <Session cards={q.cards} close={() => { setOpen(false); load(); }} />
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
+  );
+}

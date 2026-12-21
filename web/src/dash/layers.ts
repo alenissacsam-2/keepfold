@@ -36,3 +36,6 @@ export function openPalette() {
   palette.set({ open: true, from: a instanceof HTMLElement && a !== document.body ? a : null });
 }
 export const closePalette = () => palette.set({ open: false });
+
+// A view that answers to the digit keys itself (the Study review's 1 to 4) holds the section keys while it is open.
+export const keyHold = createStore({ held: false });
