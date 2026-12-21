@@ -276,3 +276,4 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-np-btns .k-btn { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .st4-np-btns .k-btn { transition: none; } .st4-np-btns .k-btn:active { transform: none; } }
+.st4-np-x { margin-inline-start: auto; }
