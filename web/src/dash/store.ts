@@ -10,7 +10,7 @@ export type Page = { id: string; title: string; kind: string; cluster?: string |
 /** One learning path of dashboard.paths; concepts are ids, joined with graph.nodes by study/paths.ts. */
 export type PathRow = {
   id: string; kind: 'placement' | 'plan' | 'coursework'; title: string; summary?: string | null; status: string; deadline?: string | null; days_left?: number | null;
-  phases: { id: string; title: string; status: string; started?: string | null; ended?: string | null; done: number; left: number; section?: string | null; next?: string | null }[];
+  phases: { id: string; title: string; status: string; started?: string | null; ended?: string | null; done: number; left: number; section?: string | null; next?: string | null; sheet?: { done: number; total: number; topics?: { topic: string; done: number; total: number }[] } | null }[];
   current?: { phase: string | null; section?: string | null; step?: string | null } | null;
   concepts: string[]; counts?: Partial<Record<'not_started' | 'unverified' | 'learning' | 'needs_refresh' | 'solid', number>>; due?: number; last_day?: string | null;
   tests?: { id: string; title: string; company?: string | null; kind?: string; date?: string; days_left?: number | null; outcome?: string; readiness?: { solid: number; total: number; share: number | null } }[];

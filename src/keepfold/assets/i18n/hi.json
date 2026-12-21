@@ -597,6 +597,7 @@
   "Now": "अभी",
   "Past companies ({n})": "पुरानी कंपनियाँ ({n})",
   "Phases": "चरण",
+  "Problems by topic": "विषय के अनुसार सवाल",
   "Placement prep": "प्लेसमेंट की तैयारी",
   "It did not finish. What was already saved is safe; try it again.": "यह पूरा नहीं हुआ। जो पहले सेव हो चुका है वह सुरक्षित है; फिर से चलाएँ।",
   "It needs the search model first. Download it and run the import again.": "इसके लिए पहले सर्च मॉडल चाहिए। उसे डाउनलोड करें और इम्पोर्ट दोबारा चलाएँ।",
@@ -1919,6 +1920,10 @@
   "{done} of {n} step ticked | {done} of {n} steps ticked": {
     "one": "{n} में से {done} स्टेप पूरे",
     "other": "{n} में से {done} स्टेप पूरे"
+  },
+  "{done} of {n} problem | {done} of {n} problems": {
+    "one": "{n} में से {done} सवाल हल",
+    "other": "{n} में से {done} सवाल हल"
   },
   "{done} of {n} still in place": "{n} में से {done} अब भी वैसे ही",
   "{files} starts another keepfold than the installed app, so its updates do not reach Claude Desktop. Apply under Connect points it at the installed one (backup beside the file); then quit Claude Desktop from the tray and open it again.": "{files} इंस्टॉल किए गए ऐप से अलग keepfold चलाता है, इसलिए उसके अपडेट Claude Desktop तक नहीं पहुँचते। कनेक्ट के अंतर्गत लागू करें उसे इंस्टॉल वाले की ओर मोड़ता है (फ़ाइल के पास बैकअप); फिर ट्रे से Claude Desktop बंद करें और दोबारा खोलें।",

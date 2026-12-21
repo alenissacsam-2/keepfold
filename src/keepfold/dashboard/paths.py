@@ -75,7 +75,16 @@ def _phase_row(phase: Phase) -> dict:
         "left": phase.left,
         "section": _text(phase.section),
         "next": _text(phase.step),
+        "sheet": _sheet(phase.sheet),
     }
+
+
+def _sheet(sheet: dict | None) -> dict | None:
+    """A problem sheet's progress, its topic names as plain text."""
+    if sheet is None:
+        return None
+    topics = [{**t, "topic": plain(t["topic"], TITLE_CUT)} for t in sheet["topics"]]
+    return {**sheet, "topics": topics}
 
 
 def _current(phase: Phase | None) -> dict | None:

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { companiesOf, countsLine, pathConcepts, pathsOf, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
+import { companiesOf, countsLine, pathConcepts, pathsOf, sheetBars, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
 import { appTitle, topicsOf, weekBars } from '../src/dash/study/model.ts';
 
 const exam = { id: 'a/os', kind: 'exam', company: 'Operating systems', days_left: 3, domains: ['Systems'], readiness: { solid: 3, total: 6, share: 0.77, before: 0.64, forecast: null, calibrating: null } };
@@ -103,4 +103,11 @@ test('topics of a path count only the path concepts; none when the path has no c
   assert.deepEqual(t.map((x) => [x.title, x.pct]).sort(), [['Algorithms', 50], ['Civics', 30]]);
   assert.deepEqual(topicsOfPath(pathsHome, byId('placement')).map((x) => [x.title, x.pct]), [['Algorithms', 70]]);
   assert.deepEqual(topicsOfPath(pathsHome, byId('empty')), []);
+});
+
+test('a problem sheet: shares of the whole and of each topic; a phase with no sheet, or an empty one, gives none', () => {
+  const phase = byId('placement').phases[1];
+  assert.deepEqual(sheetBars(phase), { done: 3, total: 8, pct: 38, topics: [{ topic: 'Arrays', done: 3, total: 5, pct: 60 }, { topic: 'Graphs', done: 0, total: 3, pct: 0 }] });
+  assert.equal(sheetBars(byId('placement').phases[0]), null);
+  assert.equal(sheetBars({ ...phase, sheet: { done: 0, total: 0, topics: [] } }), null);
 });

@@ -8,7 +8,7 @@ import { readerBus } from '../reader/bus';
 import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
 import { SEGMENTS } from './model';
-import { STATES, companiesOf, countsLine, pathConcepts, whereYouAre } from './paths';
+import { STATES, companiesOf, countsLine, pathConcepts, sheetBars, whereYouAre } from './paths';
 import { dayWord, inDays, isEnded, nextTest, shortDay, stepsTicked, testName, whereLine } from './pathwords';
 import { Label, WeekTile } from './Tiles';
 
@@ -86,14 +86,25 @@ function Phases({ p }: { p: PathRow }) {
         ? (
           <ol>
             {p.phases.map((x, i) => {
-              const total = x.done + x.left;
+              const total = x.done + x.left, sheet = sheetBars(x);
               return (
                 <li key={x.id}>
                   <Line
                     label={<><span className="st4-n" aria-hidden="true">{i + 1}</span><span data-user-content>{x.title}</span></>}
-                    detail={<span data-user-content>{[x.section, total ? stepsTicked(x.done, total) : t('No steps yet')].filter(Boolean).join(' · ')}</span>}
+                    detail={<span data-user-content>{[x.section, sheet ? tn(sheet.total, '{done} of {n} problem', '{done} of {n} problems', { done: sheet.done }) : total ? stepsTicked(x.done, total) : t('No steps yet')].filter(Boolean).join(' · ')}</span>}
                     value={word(x)}
                   />
+                  {sheet && !!sheet.topics.length && (
+                    <ul className="st4-sheet" aria-label={t('Problems by topic')}>
+                      {sheet.topics.map((s) => (
+                        <li key={s.topic}>
+                          <span data-user-content>{s.topic}</span>
+                          <span className="st4-steps" role="img" aria-label={tn(s.total, '{done} of {n} problem', '{done} of {n} problems', { done: s.done })}><i style={{ width: `${s.pct}%` }} /></span>
+                          <span className="t-soft st4-sheet-n">{`${s.done}/${s.total}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               );
             })}

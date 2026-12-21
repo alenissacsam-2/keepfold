@@ -24,12 +24,12 @@ from typing import NamedTuple
 from keepfold import levels, loops
 from keepfold.catalog import page_slug
 from keepfold.index_cols import EDGE_KEYS, edge_targets, link_targets
-from keepfold.planner import path_concepts
+from keepfold.planner import path_concepts, sheet
 from keepfold.planner.assessments import _day
 from keepfold.planner.path_activity import Activity
 from keepfold.planner.placement import CLOSED_STAGES
 from keepfold.planner.plans import _deadline, plans, section_of
-from keepfold.vault import is_private
+from keepfold.vault import is_private, read_notes
 
 PLACEMENT, COURSEWORK = "placement", "coursework"
 TITLES = {PLACEMENT: "Placement prep", COURSEWORK: "Coursework"}
@@ -53,6 +53,7 @@ class Phase:
     section: str | None  # the heading above the next step ("Day 14")
     step: str | None  # the next step's title
     deadline: str | None
+    sheet: dict | None = None  # planner.sheet.fold: set when the steps are problem links
 
 
 @dataclass
@@ -113,6 +114,7 @@ class _Ctx:
     activity: Activity
     plans: dict[str, dict]
     pool: _Pool
+    problems: dict[str, str | None]  # problem id -> status
 
 
 def paths(
@@ -135,7 +137,11 @@ def paths(
     if not groups:
         return []
     shown = plans(vault, catalog, hide, pcs, include_ended=True) if pool.tracks else []
-    ctx = _Ctx(catalog, pcs, hide, today, created, activity(), {p["id"]: p for p in shown}, pool)
+    problems = {  # a private problem counts nowhere, not even as a number
+        n.id: n.fields.get("status") for n in read_notes(vault, "problem") if not is_private(n)
+    }
+    by_id = {p["id"]: p for p in shown}
+    ctx = _Ctx(catalog, pcs, hide, today, created, activity(), by_id, pool, problems)
     found = [_path(key, group, ctx) for key, group in groups.items()]
     return sorted(
         found, key=lambda p: (p.status != "active", -_ordinal(p.last_day), p.title.casefold())
@@ -264,6 +270,7 @@ def _phase(track, ctx: _Ctx) -> Phase:
         section=section_of(track.body, step) if step else None,
         step=step["title"] if step else None,
         deadline=deadline.isoformat() if deadline else None,
+        sheet=sheet.fold(track.body, ctx.problems),
     )
 
 
