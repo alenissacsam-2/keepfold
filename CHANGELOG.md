@@ -2,6 +2,17 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Scrollbars are thin everywhere, with a quiet thumb that suits day and night.
+- On a phone the last card on Home clears the tab bar, and the tab you are on is marked by a soft ember pill behind its icon and name, not a dot under it.
+- At night the cards are lit glass: see-through, with a fine edge and a faint light along the top. By day they stay porcelain, with a white light along the top.
+- The lit bar in Due today now comes from the same ember colour family as the Start review button.
+- The rings in Studying now are a little thinner.
+- In Just kept each row shows a small dot and the time, not the word "Concept" again and again. A screen reader still says what kind it is.
+
 ## [0.11.0] - 2026-12-21
 
 Everything since 0.10.0 (released 18 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.11.0)
