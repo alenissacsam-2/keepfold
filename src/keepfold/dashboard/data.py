@@ -263,6 +263,7 @@ def _paths(b: _Build, p: _Parts, applications: list[dict]) -> list[dict]:
         tests={r["id"]: r for r in p.rows},
         applications={r["id"]: r for r in applications},
         activity=activity(),
+        trend=b.once("mock_trend", (b.gen,), lambda: planner.section_trend(b.events)),
         today=b.today,
     )
     return path_rows(found, inputs)

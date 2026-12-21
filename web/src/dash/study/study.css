@@ -283,3 +283,24 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 }
 @media (prefers-reduced-motion: reduce) { .st4-np-btns .k-btn { transition: none; } .st4-np-btns .k-btn:active { transform: none; } }
 .st4-np-x { margin-inline-start: auto; }
+
+/* ---- the timed paper: a countdown per section, then the marks; nothing here moves, so reduced motion needs no override ---- */
+.st4-mock { display: grid; align-content: start; gap: 12px; padding: 26px; }
+.st4-mock p, .st4-mock h2, .st4-mock h3 { margin: 0; }
+.st4-mock-go { justify-self: start; }
+.st4-mock-run, .st4-mock-score { display: grid; gap: 12px; }
+.st4-clock { font-size: 56px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.st4-mock-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.st4-mock-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.st4-mock-f legend { grid-column: 1 / -1; margin-bottom: 8px; }
+.st4-mock-f label { display: grid; gap: 6px; font-weight: 400; }
+.st4-mock-trend { display: grid; gap: 10px; }
+.st4-mock-trend li { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; align-items: center; gap: 12px; }
+.st4-mock-bars .k-bars-row { height: 28px; }
+.st4-mock-n { font-variant-numeric: tabular-nums; }
+@media (max-width: 559.98px) {
+  .st4-mock { padding: 18px 16px 20px; }
+  .st4-mock-trend li { grid-template-columns: minmax(0, 1fr) 96px; }
+  .st4-mock-n { grid-column: 1 / -1; }
+  .st4-mock-btns .k-btn { flex: 1 1 100%; justify-content: center; }
+}

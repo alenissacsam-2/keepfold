@@ -6,20 +6,28 @@ grader.client; the body names only the concept and the rating, and the question 
 concept's latest past ask, read here, never taken from the request.
 
 POST /api/study/path starts a learning path: a `track` page written by keepfold_add's own code
-path (`_ambient_call`), its `path` field set from the kind the learner picked."""
+path (`_ambient_call`), its `path` field set from the kind the learner picked.
+
+POST /api/study/mock logs a timed section paper (quant, logical, verbal, coding) as an
+assessment_result of kind `mock` through keepfold_log, the sections kept in the event."""
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from keepfold import study_review
+from keepfold import planner, study_review
 from keepfold.app.routes._common import NotFound
 from keepfold.catalog import page_slug
+from keepfold.vault import VaultError
 
 
 class StudyRoutes:
     GET = {"/api/study/review": "study_review"}
-    POST = {"/api/study/review": "study_review_grade", "/api/study/path": "study_path_new"}
+    POST = {
+        "/api/study/review": "study_review_grade",
+        "/api/study/path": "study_path_new",
+        "/api/study/mock": "study_mock",
+    }
     PATH_KINDS = ("placement", "coursework", "plan")
     TITLE_MAX = 120
 
@@ -98,3 +106,35 @@ class StudyRoutes:
         except ValueError:
             pass
         raise ValueError("The goal date must be a real day, as YYYY-MM-DD.")
+
+    def study_mock(self, body: dict) -> dict:
+        """`{"sections": {quant|logical|verbal|coding: {correct, total, seconds}}}`: a timed
+        paper's result, logged as an assessment of kind `mock` by keepfold_log's own code path
+        (outcome taken, `score` the marks as `correct/total`, the per-section rows kept in the
+        event for the trend). The server names the page and sets the date; answers `{"id"}`."""
+        if set(body) != {"sections"}:
+            raise ValueError('send {"sections": {"quant": {"correct", "total", "seconds"}}}')
+        try:  # the boundary check speaks VaultError; the route answers ValueError
+            sections = planner.check_sections(body["sections"])
+        except VaultError as e:
+            raise ValueError(str(e)) from None
+        if sections is None:
+            raise ValueError("sections must be an object with at least one section.")
+        root = self.need_root()
+        with self.reviewing:
+            aid = f"mock-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')[:-3]}"
+            payload = {
+                "assessment": aid,
+                "assessment_kind": "mock",
+                "outcome": "taken",
+                "score": planner.sections_score(sections),
+                "date": self._today(),
+                "sections": sections,
+            }
+            self._ambient_call(
+                root,
+                "keepfold_log",
+                {"kind": "assessment_result", "payload": payload},
+                "Timed paper logged in the Keepfold app",
+            )
+        return {"id": aid}

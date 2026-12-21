@@ -1941,6 +1941,7 @@
       "src/chat/Message.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/HomeDock.tsx",
+      "src/dash/study/MockTimer.tsx",
       "src/dash/study/NewPath.tsx",
       "src/screens/news.tsx",
       "src/setup/history.tsx"
@@ -2077,10 +2078,12 @@
   },
   "Coding": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ShellStory.tsx",
+      "src/dash/study/MockTimer.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -2563,6 +2566,15 @@
     ],
     "plural": false
   },
+  "Copy mock paper prompt": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Copy mock prompt": {
     "where": [
       "dash"
@@ -2633,6 +2645,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Correct": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -2992,6 +3013,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Discard": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -4046,6 +4076,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Finish paper": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -6829,6 +6868,15 @@
     ],
     "plural": false
   },
+  "Logical reasoning": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Long": {
     "where": [
       "app"
@@ -7376,6 +7424,15 @@
     ],
     "plural": false
   },
+  "Next section": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Next step: {step}": {
     "where": [
       "dash"
@@ -7791,6 +7848,15 @@
     ],
     "files": [
       "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
+  "No section was sat.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -9224,6 +9290,15 @@
     ],
     "plural": false
   },
+  "Paper saved.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Passage": {
     "where": [
       "app"
@@ -9699,12 +9774,30 @@
     ],
     "plural": false
   },
+  "Quantitative": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Question": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Questions": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -10700,6 +10793,15 @@
     ],
     "plural": false
   },
+  "Save paper": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Save picks": {
     "where": [
       "app"
@@ -10942,6 +11044,15 @@
     ],
     "plural": false
   },
+  "Score trend by section": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Search": {
     "where": [
       "dash"
@@ -11061,6 +11172,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Section {n} of {m}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -11925,6 +12045,15 @@
     ],
     "plural": false
   },
+  "Start the paper": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "Start this project from your chats?": {
     "where": [
       "app"
@@ -11941,6 +12070,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Started. {name}, {n} minutes.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -12087,6 +12225,15 @@
     "files": [
       "src/dash/home/needsView.ts",
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Stop": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -12467,6 +12614,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/MockTimer.tsx",
       "src/dash/study/NewPath.tsx",
       "src/dash/study/Review.tsx"
     ],
@@ -13137,6 +13285,25 @@
     ],
     "plural": false
   },
+  "Time is over. Type your marks.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "Timed paper": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx",
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Timeline": {
     "where": [
       "dash"
@@ -13385,6 +13552,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Type the marks for at least one section.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -13898,6 +14074,15 @@
     "files": [
       "src/sections.ts",
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "Verbal": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -15194,6 +15379,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Your timed papers show here as a trend for each section.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -16828,6 +17022,15 @@
     ],
     "plural": false
   },
+  "{done} is over. Next: {name}, {n} minutes.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "{done} of {n} problem | {done} of {n} problems": {
     "where": [
       "dash"
@@ -17232,6 +17435,24 @@
     ],
     "plural": false
   },
+  "{name}: time left": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "{name}: use whole numbers, with at least 1 question and correct up to the questions.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "{name}: who may read it": {
     "where": [
       "app"
@@ -17589,7 +17810,17 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx"
+      "src/dash/home/Due.tsx",
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "{n} min in all": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -17946,6 +18177,15 @@
     ],
     "plural": false
   },
+  "{pct}% · {sec} s a question": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "{results} for “{asked}” as {who}, in {ms} ms": {
     "where": [
       "app"
@@ -18051,6 +18291,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{time} used": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },

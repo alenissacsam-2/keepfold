@@ -19,6 +19,8 @@ export type PathRow = {
   /** Coursework only (dashboard.paths): each course's credits, grade, attendance and marks, and the credit-weighted SGPA. */
   courses?: { id: string; title: string; credits: number | null; grade: string | number | null; points: number | null; attendance: { held: number; attended: number; share: number | null; can_miss: number; need: number } | null; marks: { id: string; title: string; score: number; max: number | null; share: number | null }[] }[];
   sgpa?: number | null;
+  /** Placement only: the timed paper's sections with their minutes, and per section the last sittings (day, marks, seconds). */
+  mock?: { sections: { id: string; minutes: number }[]; trend?: Record<string, { day: string; correct: number; total: number; seconds: number }[]> };
 };
 export type Home = {
   v?: unknown; as_of?: string; day?: string; owner?: { name?: string }; edition?: string; studies?: boolean;

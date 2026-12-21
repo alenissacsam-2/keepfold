@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from keepfold import levels, planner
 from keepfold.planner import Activity
-from keepfold.planner.paths import COURSEWORK, Company, LearningPath, Phase
+from keepfold.planner.paths import COURSEWORK, PLACEMENT, Company, LearningPath, Phase
 from keepfold.render import plain
 
 WEEK_DAYS = 7
@@ -28,6 +28,7 @@ class PathInputs:
     tests: dict[str, dict]  # assessment id -> the blob's assessment row
     applications: dict[str, dict]  # open application id -> the blob's application row
     activity: Activity
+    trend: dict[str, list[dict]]  # timed paper section -> its last sittings (planner.section_trend)
     today: date
 
 
@@ -42,6 +43,7 @@ def _row(path: LearningPath, inputs: PathInputs) -> dict:
     week = _week(path.concepts, inputs.activity, today)
     return {
         **(_coursework(path) if path.kind == COURSEWORK else {}),
+        **({"mock": _mock(inputs.trend)} if path.kind == PLACEMENT else {}),
         "id": path.id,
         "kind": path.kind,
         "title": plain(path.title, TITLE_CUT) or path.id,
@@ -187,3 +189,9 @@ def _company_row(company: Company, inputs: PathInputs) -> dict:
         "plans": company.plans,
         "closed": company.closed,
     }
+
+
+def _mock(trend: dict[str, list[dict]]) -> dict:
+    """The placement path's timed paper: the sections with their minutes, and the score and time
+    trend per section (a fold of the events; only sections that have been sat appear)."""
+    return {"sections": planner.timed_sections(), "trend": trend}
