@@ -1,9 +1,9 @@
 import { Fragment, useId } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Ring, Tile } from '../../kit';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import type { PathRow } from '../store';
-import { countsLine } from './paths';
+import { cardStreak, countsLine } from './paths';
 import { isEnded, metaLine, nextLine, pathTitle, stepsOf, stepsTicked, whereLine } from './pathwords';
 
 // One learning path on the overview: a link to its page (#study/<id>), so a keyboard and a screen reader get a list of links. The
@@ -13,7 +13,7 @@ import { isEnded, metaLine, nextLine, pathTitle, stepsOf, stepsTicked, whereLine
 export const pathHref = (id: string) => `#study/${encodeURIComponent(id)}`;
 
 export default function PathCard({ p, today }: { p: PathRow; today: string }) {
-  const uid = useId(), c = countsLine(p), s = stepsOf(p), ended = isEnded(p);
+  const uid = useId(), c = countsLine(p), s = stepsOf(p), ended = isEnded(p), streak = cardStreak(p);
   const lines = [whereLine(p), nextLine(p, today), metaLine(p)].filter((x): x is string => !!x);
   return (
     <Tile as="li" className="st4-path" data-ended={ended || undefined} data-kind={p.kind}>
@@ -28,6 +28,7 @@ export default function PathCard({ p, today }: { p: PathRow; today: string }) {
         )}
         <span id={`${uid}-d`} className="st4-path-d">
           {lines.map((l, i) => <Fragment key={i}>{i > 0 && ' '}<span className={i === lines.length - 1 ? 'st4-path-m' : 'st4-path-l'} data-user-content>{l}</span></Fragment>)}
+          {streak > 0 && <>{' '}<span className="st4-path-s">{tn(streak, '{n}-day streak', '{n}-day streak')}</span></>}
         </span>
       </a>
     </Tile>

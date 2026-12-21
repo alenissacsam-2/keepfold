@@ -39,6 +39,7 @@ def path_rows(found: list[LearningPath], inputs: PathInputs) -> list[dict]:
 def _row(path: LearningPath, inputs: PathInputs) -> dict:
     today = inputs.today
     deadline = date.fromisoformat(path.deadline) if path.deadline else None
+    week = _week(path.concepts, inputs.activity, today)
     return {
         "id": path.id,
         "kind": path.kind,
@@ -55,7 +56,9 @@ def _row(path: LearningPath, inputs: PathInputs) -> dict:
         "last_day": path.last_day,
         "tests": [_test_row(inputs.tests[i]) for i in path.tests if i in inputs.tests],
         "companies": [_company_row(c, inputs) for c in path.companies],
-        "week": _week(path.concepts, inputs.activity, today),
+        "week": week,
+        "minutes_week": sum(w["minutes"] for w in week),
+        "streak": planner.path_streak(path.concepts, inputs.activity, today),
     }
 
 
@@ -99,10 +102,15 @@ def _counts(concepts: list[str], states: dict) -> dict[str, int]:
 
 
 def _week(concepts: list[str], activity: Activity, today: date) -> list[dict]:
-    """Graded answers per day on the path's concepts, the last WEEK_DAYS days, oldest first."""
+    """Graded answers and active minutes per day on the path's concepts, the last WEEK_DAYS days,
+    oldest first."""
     days = [(today - timedelta(days=n)).isoformat() for n in range(WEEK_DAYS - 1, -1, -1)]
     return [
-        {"day": d, "answers": sum(activity.answers.get(c, {}).get(d, 0) for c in concepts)}
+        {
+            "day": d,
+            "answers": sum(activity.answers.get(c, {}).get(d, 0) for c in concepts),
+            "minutes": planner.path_minutes(concepts, activity, d),
+        }
         for d in days
     ]
 

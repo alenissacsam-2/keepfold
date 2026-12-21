@@ -15,12 +15,13 @@ const pctOf = (x: number) => Math.round(100 * x);
 // ---- This week ----
 
 export type Bars = { values: number[]; lit: number | undefined; total: number };
-/** Answers per day of this week as bar heights (0 to 100 of the busiest day); today is the lit bar. */
-export function weekBars(days: { day: string; answers: number }[] | undefined, today: string): Bars | null {
+/** Answers (or active minutes) per day of this week as bar heights (0 to 100 of the busiest day); today is the lit bar. */
+export function weekBars(days: { day: string; answers: number; minutes?: number }[] | undefined, today: string, by: 'answers' | 'minutes' = 'answers'): Bars | null {
   if (!days?.length) return null;
-  const max = Math.max(1, ...days.map((d) => d.answers));
+  const n = (d: { answers: number; minutes?: number }) => (by === 'minutes' ? d.minutes ?? 0 : d.answers);
+  const max = Math.max(1, ...days.map(n));
   const lit = days.findIndex((d) => d.day === today);
-  return { values: days.map((d) => Math.round((100 * d.answers) / max)), lit: lit < 0 ? undefined : lit, total: days.reduce((n, d) => n + d.answers, 0) };
+  return { values: days.map((d) => Math.round((100 * n(d)) / max)), lit: lit < 0 ? undefined : lit, total: days.reduce((sum, d) => sum + n(d), 0) };
 }
 
 // ---- Topics ----

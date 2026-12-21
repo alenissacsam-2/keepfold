@@ -525,6 +525,7 @@
   "Good morning": "ഗുഡ് മോണിങ്",
   "Got it": "മനസ്സിലായി",
   "Got it: {client} read {n} pages": "മനസ്സിലായി: {client} {n} പേജുകൾ വായിച്ചു",
+  "Active minutes each day this week: {list}": "ഈ ആഴ്ച ഓരോ ദിവസവും സജീവ മിനിറ്റുകൾ: {list}",
   "Graded answers each day this week: {list}": "ഈ ആഴ്ച ഓരോ ദിവസവും ഗ്രേഡ് ചെയ്ത ഉത്തരങ്ങൾ: {list}",
   "Guess": "ഊഹം",
   "Health": "ഹെൽത്ത്",
@@ -2053,6 +2054,15 @@
   "{n} day to its deadline | {n} days to its deadline": {
     "one": "അവസാന തീയതിക്ക് {n} ദിവസം",
     "other": "അവസാന തീയതിക്ക് {n} ദിവസം"
+  },
+  "{n} min this week": "ഈ ആഴ്ച {n} മിനിറ്റ്",
+  "{n} min | {n} min": {
+    "one": "{n} മിനിറ്റ്",
+    "other": "{n} മിനിറ്റ്"
+  },
+  "{n}-day streak | {n}-day streak": {
+    "one": "തുടർച്ചയായി {n} ദിവസം പഠനം",
+    "other": "തുടർച്ചയായി {n} ദിവസം പഠനം"
   },
   "{n} day | {n} days": {
     "one": "{n} ദിവസം",

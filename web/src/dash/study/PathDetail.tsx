@@ -240,7 +240,7 @@ export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
       {on('phases') && <Phases p={p} />}
       {on('companies') && <Companies p={p} />}
       {on('concepts') && <Concepts h={h} p={p} today={today} />}
-      {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} />}
+      {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} streak={p.streak} />}
     </div>
   );
 }

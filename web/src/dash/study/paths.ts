@@ -75,3 +75,8 @@ export function sheetBars(phase: PathRow['phases'][number]): SheetBars | null {
   if (!s || !s.total) return null;
   return { done: s.done, total: s.total, pct: share(s.done, s.total), topics: (s.topics ?? []).filter((x) => x.total).map((x) => ({ ...x, pct: share(x.done, x.total) })) };
 }
+
+/** Does a path's week carry active minutes? Older dashboards have none, and a week with no timed study draws answers instead. */
+export const hasMinutes = (week: { minutes?: number }[] | undefined): boolean => !!week?.some((d) => (d.minutes ?? 0) > 0);
+/** The streak a path card shows: two days or more, a single day is not a streak yet. */
+export const cardStreak = (p: PathRow): number => ((p.streak ?? 0) >= 2 ? p.streak! : 0);

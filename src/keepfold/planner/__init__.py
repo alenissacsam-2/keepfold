@@ -47,7 +47,7 @@ from keepfold.planner.daily import (
     today,
     week_summary,
 )
-from keepfold.planner.path_activity import Activity, study_activity
+from keepfold.planner.path_activity import Activity, path_minutes, path_streak, study_activity
 from keepfold.planner.paths import LearningPath, paths, phase_paths
 from keepfold.planner.placement import (
     _BACKLOGS_RE,
@@ -195,6 +195,8 @@ __all__ = [
     "readiness_parts",
     "recall_on_day",
     "student",
+    "path_minutes",
+    "path_streak",
     "study_activity",
     "sweep",
     "today",

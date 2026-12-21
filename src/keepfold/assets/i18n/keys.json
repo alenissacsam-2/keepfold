@@ -426,6 +426,15 @@
     ],
     "plural": false
   },
+  "Active minutes each day this week: {list}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
   "Add": {
     "where": [
       "app"
@@ -17395,6 +17404,24 @@
     ],
     "plural": false
   },
+  "{n} min this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "{n} min | {n} min": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": true
+  },
   "{n} minute | {n} minutes": {
     "where": [
       "dash"
@@ -17688,6 +17715,16 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
+  "{n}-day streak | {n}-day streak": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathCard.tsx",
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": true
   },

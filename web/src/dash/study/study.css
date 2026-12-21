@@ -24,6 +24,7 @@
 .st4-path-d { display: grid; gap: 2px; font-size: 14px; color: var(--tx2); }
 .st4-path-l, .st4-path-m { overflow-wrap: anywhere; }
 .st4-path-l:first-child { font-weight: 560; color: var(--tx); }
+.st4-path-s { font-weight: 560; color: var(--em); }
 /* a finished or dropped path comes after the going ones and reads softer */
 .st4-path[data-ended] .st4-path-t, .st4-path[data-ended] .st4-path-l:first-child { color: var(--tx2); }
 .st4-path[data-ended] .k-ring { opacity: 0.6; }
@@ -74,6 +75,7 @@
 /* this week */
 .st4-week .k-bars { margin-top: 14px; }
 .st4-week .k-bars-row { height: 70px; gap: 8px; }
+.st4-streak { margin: 2px 0 0; }
 
 /* mistakes and the things to explain back: a name with its note under it, and the quiet action at the right */
 .st4-mlist { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
@@ -162,6 +164,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-path-d { grid-area: lines; display: block; }
   .st4-path-l { display: inline; }
   .st4-path-l + .st4-path-l::before { content: " · "; }
+  .st4-path-d > .st4-path-s::before { content: " · "; font-weight: 400; color: var(--tx2); }
   .st4-new { width: 100%; margin-top: 12px; }
   .st4-start-btns .k-btn { width: 100%; }
   .st4-cross { grid-template-columns: minmax(0, 1fr); gap: 10px; }

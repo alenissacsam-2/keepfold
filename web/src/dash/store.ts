@@ -15,7 +15,7 @@ export type PathRow = {
   concepts: string[]; counts?: Partial<Record<'not_started' | 'unverified' | 'learning' | 'needs_refresh' | 'solid', number>>; due?: number; last_day?: string | null;
   tests?: { id: string; title: string; company?: string | null; kind?: string; date?: string; days_left?: number | null; outcome?: string; readiness?: { solid: number; total: number; share: number | null } }[];
   companies?: { company: string; applications: { id: string; title: string; stage?: string; stage_word?: string; why?: string | null }[]; tests: string[]; concepts: string[]; plans: string[]; closed: boolean }[];
-  week?: { day: string; answers: number }[];
+  week?: { day: string; answers: number; minutes?: number }[]; streak?: number; minutes_week?: number;
 };
 export type Home = {
   v?: unknown; as_of?: string; day?: string; owner?: { name?: string }; edition?: string; studies?: boolean;
