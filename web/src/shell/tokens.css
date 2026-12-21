@@ -175,6 +175,7 @@
   --tx: var(--color-ink); --tx2: var(--color-ink-soft); --em: var(--color-vermilion-ink);
   --cardbg: var(--color-sheet); --cardsh: var(--shadow-card);
   --hair: rgb(23 21 28 / 0.08); --hair2: rgb(23 21 28 / 0.12); --fill: rgb(23 21 28 / 0.06); --bar: rgb(23 21 28 / 0.14);
+  --scroll-thumb: rgb(128 136 154 / 0.28); /* the thin scrollbar thumb everywhere (the base rule below) */
   --onbg: rgb(255 255 255 / 0.92); --gc: 255 255 255; --drop: rgb(50 40 80 / 0.22);
   --star: #f4f2f7; --star-soft: #a9a5b6; --stone: #ede4d8; /* the brain tile: warm stone by day, charcoal at night */
   color-scheme: light;
@@ -225,6 +226,7 @@
   --bevel-a: rgb(255 255 255 / 0.30);
   --bevel-b: rgb(255 255 255 / 0.05);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
+  --scroll-thumb: rgb(170 178 198 / 0.30);
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
   color-scheme: dark;
 }
@@ -264,6 +266,7 @@
     --bevel-a: rgb(255 255 255 / 0.30);
     --bevel-b: rgb(255 255 255 / 0.05);
     --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
+    --scroll-thumb: rgb(170 178 198 / 0.30);
     --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
     color-scheme: dark;
   }
@@ -328,6 +331,7 @@
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
   }
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; } /* thin scrollbars app-wide; the brain's lists keep their own on the stage */
   /* a full-window view (the brain's) is fixed to the viewport, which stops at the gutter: it takes the gutter back to cover the window edge to edge */
   html:has([data-full]) { scrollbar-gutter: auto; }
   body {
