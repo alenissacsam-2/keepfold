@@ -56,7 +56,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-bars { display: block; }
 .k-bars-row { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
 .k-bars-row b { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
-.k-bars-row b[data-lit] { background: var(--color-vermilion); box-shadow: var(--ember-glow); }
+.k-bars-row b[data-lit] { background: var(--ember-bar); box-shadow: var(--ember-glow); }
 .k-bars-days { display: flex; gap: 6px; margin-top: 6px; }
 .k-bars-days span { flex: 1; text-align: center; font-size: 11px; font-weight: 520; color: var(--tx2); }
 .k-bars-days span[data-lit] { color: var(--em); font-weight: 700; }

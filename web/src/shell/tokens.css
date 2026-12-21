@@ -149,6 +149,7 @@
   --ember-glow: 0 0 12px rgb(255 91 54 / 0.6);
   --primary: #ba4e36;          /* the primary button fill, with --on-primary (white, 4.96:1) */
   --on-primary: #ffffff;
+  --ember-bar: color-mix(in srgb, var(--color-vermilion) 50%, var(--primary)); /* the lit bar: halfway from ember light to the button fill, one ramp (3.8:1 on the day tile, 4.4:1 on the night one) */
   --brain-card: #1c1917;       /* the "your brain grew" tile */
   --cat-1: #00879e; --cat-2: #a07a10; --cat-3: #5a5fb8; --cat-4: #4f8a3c; --cat-5: #9a4c8c; /* teal, ochre, indigo, sage, heather */
   --brain-1: #6e9bf2; --brain-2: #c49428; --brain-3: #39b3a2; --brain-4: #a08bee; --brain-5: #68ad4a; --brain-6: #d27aa1; /* the six cluster lights on the brain stage, in the mockup's order */
