@@ -91,10 +91,10 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
       {card
         ? (
           <div className="st4-rv-card" key={card.id}>
-            <p className="t-label st4-rv-c">{card.title}</p>
-            <p className="st4-rv-q">{card.question}</p>
+            <p className="t-label st4-rv-c" data-user-content>{card.title}</p>
+            <p className="st4-rv-q" data-user-content>{card.question}</p>
             <div className="st4-rv-a" aria-live="polite">
-              {shown && <p>{card.answer || t('No saved answer for this one. Think it through, then rate it.')}</p>}
+              {shown && <p data-user-content={card.answer ? "" : undefined}>{card.answer || t('No saved answer for this one. Think it through, then rate it.')}</p>}
             </div>
             {shown
               ? (
