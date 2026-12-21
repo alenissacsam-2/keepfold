@@ -725,6 +725,10 @@ The app's **Dashboard and notes folder** page has two settings under **History**
 
 **One catch:** the Claude desktop **Chat tab** uses a separately uploaded copy of the skill, which predates `harvest`, `sweep` and `mock`. To get them there, download `keepfold-skill.zip` from the latest release (github.com/alenissacsam-2/keepfold/releases) and upload it again in Chat's skill settings (from a source checkout: `uv run python scripts/build_skills.py` builds it into `dist/`). Claude Code already has them after a restart. `keepfold doctor` says when the Chat skill or the Claude Code plugin's skill is older than your Keepfold, and how to update it.
 
+### Rooms
+
+Your pages sort into nine rooms, so you can see at a glance what each part of your brain is for: **Me** (who you are), **Wants** (goals, plans, loops and applications), **Projects** (what you are building, and your decisions), **Knowledge** (concepts, problems, mistakes and assessments), **Ways** (how you do things, and your preferences), **Toolbox** (your tools and skills), **People**, **Episodes** (journal, sources, chats and other notes) and **Machine** (generated pages Keepfold keeps for itself). `index.md` lists your pages under these room headings. No files move: each page stays in the folder it always had, and the room is only a grouping that Keepfold works out. Your links and page names do not change. Moving folders into rooms is a later step that will be backed up and reversible.
+
 ## 10. Language
 
 The Keepfold app and its dashboard speak English, Hindi and Malayalam. To change it, open **Status** in the app and pick a language in the **Language** row. **Same as this computer** follows your computer's language again; without a match you get English.
