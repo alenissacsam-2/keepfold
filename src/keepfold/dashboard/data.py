@@ -39,6 +39,7 @@ from keepfold.dashboard.boards import get_started, signals, studies
 from keepfold.dashboard.guide import _help
 from keepfold.dashboard.mirror import changes
 from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _title, _today_ids
+from keepfold.dashboard.subjects import subject_rows
 from keepfold.events import EventLog, local_day
 from keepfold.render import plain
 from keepfold.vault import Vault, is_private, read_notes
@@ -235,8 +236,23 @@ def _today_rows(items: list[dict]) -> list[dict]:
     ]
 
 
-def _plans(vault, catalog, hidden, pc) -> list[dict]:
-    """Each non-private plan without dates: its title, next undone steps and counts."""
+def _subjects(b: _Build, plans: list[dict]) -> list[dict]:
+    """The study plans being worked on now (dashboard.subjects), when the person studies."""
+    if not studies(b.vault, b.events, b.notes):
+        return []
+    return subject_rows(
+        plans,
+        {n.id: n for n in b.notes["track"]},
+        active=planner.last_active(b.vault, b.catalog, b.events, b.pc, plans),
+        states=b.states,
+        catalog=b.catalog,
+        today=b.today,
+        created=_created(b.memo),
+    )
+
+
+def _plans(plans: list[dict]) -> list[dict]:
+    """Each non-private plan without dates (planner.plans): title, next undone steps, counts."""
     return [
         {
             "id": p["id"],
@@ -245,7 +261,7 @@ def _plans(vault, catalog, hidden, pc) -> list[dict]:
             "done": p["done"],
             "left": len(p["steps"]),
         }
-        for p in planner.plans(vault, catalog, hidden, pc)
+        for p in plans
     ]
 
 
@@ -833,11 +849,14 @@ def _brain(b: _Build, page_set: _PageSet) -> dict:
 def _assemble(b: _Build, p: _Parts) -> dict:
     """The blob, key by key (the order is part of the snapshot's bytes)."""
     pages = p.page_set.pages
+    plans = planner.plans(b.vault, b.catalog, b.hidden, b.pc)
     recent_signals: dict = {}
     return {
         "as_of": b.now.astimezone().isoformat(timespec="seconds"),
         "day": b.day,  # the 04:00 Keepfold day, which the calendar date in `as_of` is not
-        "plans": _plans(b.vault, b.catalog, b.hidden, b.pc),
+        "plans": _plans(plans),
+        # what the learner studies at once: one row per active study plan (the Study page, Home)
+        "subjects": _subjects(b, plans),
         "counts": p.counts,
         "today": p.today,
         # an empty plan is "done" only after work today; never graded at all is a first run

@@ -9,9 +9,10 @@ const W = 330, H = 172;
 // Your brain grew: the pages the brain took in this week, as a count and the links between them drawn as a small constellation.
 // The stone tile (charcoal at night): matte, never glass. The one kept in the last hour is lit in ember.
 export default function Grew() {
-  const { home, byId } = useCtx();
+  const { home, byId, studies } = useCtx();
   const g = useMemo(() => weekGrowth(home, byId), [home, byId]);
   const n = g?.n ?? 0;
+  if (studies && !n) return null; // the student's Home shows no empty box
   const at = (i: number) => ({ x: g!.dots[i].x * W, y: g!.dots[i].y * H });
   return (
     <Tile as="section" tone="brain" className="hm-grew" aria-labelledby="grew-h">

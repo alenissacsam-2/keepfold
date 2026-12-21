@@ -1,5 +1,6 @@
 import type { Home, Page } from '../store';
 import { feedItems, feedKey, isDay, regionColor, todayOf } from './model';
+import { KIND_WORDS } from './words';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // What Home's tiles say, as plain functions over the home data: counts, days and ids, never words (the tiles word them).
@@ -99,12 +100,14 @@ export function weekDots(h: Home, personal: boolean): WeekDots | null {
   for (const i of [...feedItems(h, 'today', personal), ...feedItems(h, 'week', personal)]) if (isDay(i.day) && !seen.has(feedKey(i))) { seen.add(feedKey(i)); items.push(i); }
   if (!items.length) return null;
   const count = new Map<string, number>();
-  for (const i of items) count.set(i.kind, (count.get(i.kind) ?? 0) + 1);
+  // kinds with no word of their own share one Other hue, so the key never says Other twice
+  const kindOf = (k: string) => (k in KIND_WORDS ? k : '');
+  for (const i of items) count.set(kindOf(i.kind), (count.get(kindOf(i.kind)) ?? 0) + 1);
   const kinds = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const hueOf = (k: string) => Math.min(kinds.indexOf(k), HUES - 1);
   const end = utc(todayOf(h));
   const days = Array.from({ length: 7 }, (_, n) => ymd(end - (6 - n) * DAY_MS)).map((day) => ({
-    day, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(i.kind)).sort().slice(0, 5),
+    day, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(kindOf(i.kind))).sort().slice(0, 5),
   }));
   const used = [...new Set(days.flatMap((d) => d.hues))].sort();
   return { days, total: days.reduce((a, d) => a + d.hues.length, 0), legend: used.map((hue) => ({ hue, kind: hue < HUES - 1 || kinds.length <= HUES ? kinds[hue] : '' })) };

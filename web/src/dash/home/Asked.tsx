@@ -25,7 +25,7 @@ export function asksOf(x: any, known: (id: string) => boolean): Ask[] {
 
 // AI asked: the latest question an AI app put to Keepfold and the pages it was given. Live only (the X-ray is the app's); read again when the tab shows.
 export default function Asked() {
-  const { byId } = useCtx();
+  const { byId, studies } = useCtx();
   const [asks, setAsks] = useState<Ask[] | null>(null);
   useEffect(() => {
     let dead = false;
@@ -34,6 +34,7 @@ export default function Asked() {
     document.addEventListener('visibilitychange', look);
     return () => { dead = true; document.removeEventListener('visibilitychange', look); };
   }, [byId]);
+  if (studies && !asks?.length) return null; // the student's Home shows no empty box (and none while the answer is on its way)
   return (
     <Tile as="section" className="hm-asked" aria-labelledby="asked-h" aria-busy={!asks || undefined}>
       <h2 id="asked-h" className="visually-hidden">{t('AI asked')}</h2>

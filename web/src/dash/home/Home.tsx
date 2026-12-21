@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Tile } from '../../kit';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import Anniversary from './Anniversary';
@@ -9,8 +10,9 @@ import JustKept from './Kept';
 import Needs from './Needs';
 import People from './People';
 import Start from './Start';
+import Studying from './Studying';
 import Week from './Week';
-import { dueWeek } from './glance';
+import { dueWeek, onThisDay, weekDots } from './glance';
 
 // Nothing planned and nothing ever checked, or (memory edition) nothing imported: the first steps lead the page.
 function useFirstRun() {
@@ -19,17 +21,34 @@ function useFirstRun() {
   return !h.imported;
 }
 
-// The student edition: Needs you, then a bento of what is due, what was just kept, how the brain grew and what AI apps asked.
+// The student edition: Needs you, then a bento of what is due, what was just kept, how the brain grew and the plans going at once; under it
+// the people, what AI apps asked, the week and the ideas that came back. A tile with nothing to say is not drawn.
 function Student() {
   const live = useCtx().live;
   return (
-    <div className="hm-bento" data-edition="student" data-ai={live || undefined}>
-      <Due />
-      <JustKept />
-      <Grew />
-      {live && <Asked />}
-    </div>
+    <>
+      <div className="hm-bento" data-edition="student">
+        <Due />
+        <JustKept />
+        <Grew />
+        <Studying />
+      </div>
+      <div className="hm-tail" data-ai={live || undefined}>
+        <People />
+        {live && <Asked />}
+        <Pair />
+        <Back />
+      </div>
+    </>
   );
+}
+
+// This week beside On this day, one tile; a half with nothing to show leaves the other the whole tile (none at all for the student).
+function Pair() {
+  const { home, personal, studies } = useCtx();
+  const week = useMemo(() => weekDots(home, personal), [home, personal]), day = useMemo(() => onThisDay(home), [home]);
+  if (studies && !week && !day) return null;
+  return <Tile className="hm-pair"><Week /><Anniversary /></Tile>;
 }
 
 // The memory edition: what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back.
@@ -39,7 +58,7 @@ function Memory() {
       <JustKept list />
       <Grew />
       <People />
-      <Tile className="hm-pair"><Week /><Anniversary /></Tile>
+      <Pair />
       <Back />
     </div>
   );

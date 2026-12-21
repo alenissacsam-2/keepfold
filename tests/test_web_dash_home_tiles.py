@@ -70,12 +70,17 @@ def student(**over) -> dict:
         {"kind": "new", "id": "notes/rust", "title": "Rust ownership", "state": "not_started", "why": "Ready to learn"},
     ]
     d["brain"]["lobes"] = [{"id": "c1", "slot": 1}, {"id": "c2", "slot": 3}]
+    d["subjects"] = [
+        {"id": "history", "title": "History", "step": {"n": 1, "of": 6}, "summary": None, "last_day": None, "started": TODAY, "due": 0},
+        {"id": "economics", "title": "Economics", "step": {"n": 2, "of": 5}, "summary": None, "last_day": TODAY, "started": "2026-12-01", "due": 3},
+        {"id": "prep", "title": "Placement prep", "step": None, "summary": "Daily drills, then mocks.", "last_day": "2026-12-10", "started": "2026-11-20", "due": 0},
+    ]
     return {**d, **over}
 
 
 def memory(**over) -> dict:
     """The memory edition's home: people, a week of things kept, a page from this day last year, an idea that came back."""
-    d = student(edition="personal", studies=False, today=[], first_run=False)
+    d = student(edition="personal", studies=False, today=[], first_run=False, subjects=[])
     day = lambda n: (datetime.fromisoformat(TODAY) - timedelta(days=n)).strftime("%Y-%m-%d")  # noqa: E731
     item = lambda n, kind, i: {"ts": f"{day(n)}T09:30:00+05:30", "day": day(n), "kind": kind, "id": f"x{i}", "title": "t", "detail": "d", "subject": None}  # noqa: E731
     d["feed"] = {"today": [item(0, "note", 1), item(0, "chat", 2), item(0, "note", 3)], "week": [item(2, "journal", 4), item(3, "note", 5), item(3, "chat", 6), item(5, "note", 7)]}
@@ -229,7 +234,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
     )
     v = s["by"]
     assert v["lead"] == ["5 reviews", "4 lines"] and v["due"] == "5"  # 3 in the plan, a loop due today, a decision already late
-    assert v["h2"] == ["Needs you · 1 of 3", "Due today", "Just kept", "Your brain grew", "AI asked"]
+    assert v["h2"] == ["Needs you · 1 of 3", "Due today", "Just kept", "Your brain grew", "Studying now", "People", "AI asked", "This week", "Ideas you came back to"]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
         tmp_path,
         url,
@@ -385,7 +390,7 @@ def test_on_a_phone_the_first_card_starts_above_the_fold_and_the_dock_is_gone(tm
     out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("fold", probe), E("cols", "getComputedStyle(document.querySelector('.hm-bento')).gridTemplateColumns.split(' ').length"), E("mascot", "Math.round(document.querySelector('.ks-mascot').getBoundingClientRect().width)")], init=app(student(), NEEDS + ASKED), width=390, height=844)
     v = out["by"]
     assert v["fold"][0] < 844 and v["fold"][1] < 844 and v["fold"][2] == "none" and v["fold"][3] is True
-    assert v["cols"] == 2 and v["mascot"] <= 56
+    assert v["cols"] == 1 and v["mascot"] <= 56  # the student's tiles are one column
     snapshot = run(tmp_path, snap(tmp_path, student(as_of=_now_iso(), day=_now_iso()[:10]), "ph.html"), [until(HOME), wait(300), E("fold", probe)], init=[STUB], width=390, height=844)
     assert snapshot["by"]["fold"][1] < 844 and snapshot["by"]["fold"][3] is True
 
@@ -550,7 +555,7 @@ def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_col
         [
             until(HOME),
             wait(300),
-            click(".hm-due .hm-foot .k-btn"),
+            click(".hm-due .hm-start"),
             U("toast", f"({TOAST}).startsWith('Copied /keepfold review')"),
             E("copied", "window.__copied"),
             E("dots", "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)"),
@@ -561,3 +566,45 @@ def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_col
     assert v["copied"] == ["/keepfold review"]  # a command, never a note's title or text
     assert "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]  # the lobe's own slot, as the Brain draws it
     assert out["errors"] == [] and out["csp"] == []
+
+
+# ---- the student's bento: Studying now, the start button, no empty box, a long title ----
+
+BOXES = "[...document.querySelectorAll('.hm-bento > *, .hm-tail > *')].map((e) => [e.className.split(' ').find((c) => c.startsWith('hm-')), e.innerText.trim().length > 0])"
+
+
+def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_say_is_not_drawn(tmp_path, url):
+    more = [*student()["subjects"], *({"id": f"s{i}", "title": f"Subject {i}", "step": {"n": 1, "of": 3}, "summary": None, "last_day": None, "started": TODAY, "due": 0} for i in range(3))]
+    bare = student(subjects=[], resurface=[], feed={"today": [], "week": []}, pages=[p for p in student()["pages"] if p["kind"] != "person"])
+    probe = "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText.replace(/\\s+/g, ' ').trim())"
+    out = run(tmp_path, url, [until(HOME), wait(300), E("rows", probe), E("more", "(document.querySelector('.hm-studying .hm-more') || {}).textContent"), E("boxes", BOXES)], init=app(student(subjects=more), NEEDS))
+    v = out["by"]
+    assert v["rows"][:3] == ["History Module 1 of 6 · Started today", "Economics Module 2 of 5 · Studied today", "Placement prep Daily drills · Last studied 10 Dec"]
+    assert len(v["rows"]) == 4 and v["more"] == "+2 more"
+    assert all(filled for _, filled in v["boxes"])
+    out = run(tmp_path, url, [until(HOME), wait(300), E("boxes", BOXES)], init=app(bare, NEEDS))
+    names = [n for n, _ in out["by"]["boxes"]]
+    assert names == ["hm-due", "hm-kept", "hm-grew"] and "hm-studying" not in names  # no plan, no person, no idea, no week: no box for them
+
+
+def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_in_view_on_a_phone_and_a_desk(tmp_path, url):
+    probe = "(() => { const b = document.querySelector('.hm-due .hm-start'), r = b.getBoundingClientRect(), s = getComputedStyle(b); return [Math.round(r.height), s.fontWeight, Math.round(r.bottom), b.previousElementSibling.classList.contains('hm-big'), s.backgroundColor]; })()"
+    for w, h in ((390, 844), (1440, 900)):
+        out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("b", probe)], init=app(student(), NEEDS + ASKED), width=w, height=h)
+        height, weight, bottom, after_count, fill = out["by"]["b"]
+        assert height == 44 and int(weight) == 600 and bottom < h and after_count is True and fill != "rgba(0, 0, 0, 0)", (w, out["by"]["b"])
+
+
+def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_title_never_widens_a_phone(tmp_path, url):
+    d = student()
+    pages = list(d["pages"])
+    pages[0] = {**pages[0], "title": "Week 50 of 2026 (7 Dec to 13 Dec 2026)"}  # the week of TODAY (12 Dec)
+    pages[1] = {**pages[1], "title": "x" * 90}  # one word with no break, kept lately too
+    pages[2] = {**pages[2], "kind": "person", "title": "p" * 90, "updated": TODAY}
+    d["pages"] = pages
+    d["subjects"] = [{**d["subjects"][0], "title": "S" * 90}, *d["subjects"][1:]]
+    d["resurface"] = [{"id": pages[3]["id"], "title": "r" * 90, "kind": "note", "summary": "m" * 90}]
+    probe = "[document.querySelector('.hm-kept-item[data-main] .hm-open').textContent, document.querySelector('.hm-kept-item[data-main] .hm-dates').textContent, document.documentElement.scrollWidth, [...document.querySelectorAll('#home *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).slice(0, 8).map((e) => e.tagName + '.' + e.className + ':' + e.scrollWidth + '>' + e.clientWidth)]"
+    out = run(tmp_path, url + "&sky=day", [until(HOME), wait(400), E("p", probe)], init=app(d, NEEDS + ASKED), width=390, height=844)
+    title, dates, width, wide = out["by"]["p"]
+    assert title == "This week" and dates == "7 Dec to 13 Dec 2026" and width <= 390, wide

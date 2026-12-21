@@ -22,6 +22,7 @@
   "(the first {cut} are searched)": "(पहले {cut} में खोजा जाता है)",
   "(this part of the page is empty now)": "(पेज का यह हिस्सा अब खाली है)",
   "+{n}": "+{n}",
+  "+{n} more": "+{n} और",
   ", about {n} h left": ", लगभग {n} घंटे बाकी",
   ", about {n} min left": ", लगभग {n} मिनट बाकी",
   ", less than a minute left": ", एक मिनट से कम बाकी",
@@ -683,6 +684,7 @@
   "Last restore test: {result}": "आखिरी रीस्टोर टेस्ट: {result}",
   "Last run: never.": "आखिरी बार चला: कभी नहीं।",
   "Last run: {ts}.": "आखिरी बार चला: {ts}।",
+  "Last studied {day}": "आख़िरी बार {day} को पढ़ा",
   "Later": "बाद में",
   "Later: {label}": "बाद में: {label}",
   "Learning": "सीखना",
@@ -760,6 +762,7 @@
   "Model size": "मॉडल का साइज़",
   "Models run in {name}, which is not running.": "मॉडल {name} में चलते हैं, जो अभी चालू नहीं है।",
   "Models run in {name}, which is running.": "मॉडल {name} में चलते हैं, जो चालू है।",
+  "Module {n} of {of}": "मॉड्यूल {n}/{of}",
   "Money and banking": "पैसा और बैंकिंग",
   "More sizes": "और साइज़",
   "Move": "ले जाएँ",
@@ -800,6 +803,7 @@
   "No Cortex folders here.": "यहाँ कोई Cortex फ़ोल्डर नहीं।",
   "No answer": "कोई जवाब नहीं",
   "No answer.": "कोई जवाब नहीं।",
+  "No answers yet this week. Start a review to put the first bar up.": "इस हफ़्ते अभी कोई जवाब नहीं। रिव्यू शुरू करें, पहला बार यहाँ दिखेगा।",
   "No app has borrowed a card yet. Ask a connected app anything and its first call shows here.": "अभी किसी ऐप ने कार्ड उधार नहीं लिया। किसी कनेक्टेड ऐप से कुछ भी पूछें, उसकी पहली कॉल यहाँ दिखेगी।",
   "No applications yet.": "अभी कोई आवेदन नहीं।",
   "No backlinks: no other page links here yet.": "कोई बैकलिंक नहीं: अभी कोई और पेज यहाँ लिंक नहीं करता।",
@@ -905,7 +909,6 @@
   "Nov": "नव.",
   "Obsidian is not installed, so it opened with this computer’s own app.": "Obsidian इंस्टॉल नहीं है, इसलिए यह इस कंप्यूटर के अपने ऐप में खुला।",
   "Oct": "अक्टू.",
-  "Of all your concepts": "आपके सभी कॉन्सेप्ट में से",
   "Off": "बंद",
   "Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.": "बंद (डिफ़ॉल्ट)। चालू: AI ऐप कनेक्ट करें LM Studio को आपकी सारी ब्राउज़िंग पर निजी सर्च देता है, निजी पेज समेत। यह सिर्फ़ इसी कंप्यूटर के मॉडल के साथ चलता है; किसी और ऐप को यह कभी नहीं दिया जाता।",
   "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.": "बंद (डिफ़ॉल्ट)। चालू: जब Keepfold ब्राउज़िंग प्रोसेस करता है, तब जिन कैटेगरी को क्लाउड AI ऐप पढ़ सकते हैं पर सेट किया है (उस स्विच के चालू होने पर) उनके पेज छोटे विवरण के लिए इस क्लाउड मॉडल को जाते हैं। सिर्फ़ लोकल AI वाले पेज कभी इस कंप्यूटर से बाहर नहीं जाते और कभी क्लाउड पर नहीं भेजे जाते। जिस रिक्वेस्ट में कोई की या टोकन लगे, वह नहीं भेजी जाती, और हर रन में ज़्यादा से ज़्यादा 500 रिक्वेस्ट जाती हैं, जब तक कॉन्फ़िग में cloudllm.max_items कुछ और न कहे।",
@@ -1287,6 +1290,8 @@
   "Start this project from your chats?": "अपनी चैट से यह प्रोजेक्ट शुरू करें?",
   "Start with Windows": "Windows के साथ शुरू करें",
   "Start: {name}": "शुरू करें: {name}",
+  "Started today": "आज शुरू किया",
+  "Started {day}": "{day} को शुरू किया",
   "Starter playbooks": "शुरुआती प्लेबुक",
   "Starting the download": "डाउनलोड शुरू हो रहा है",
   "Starts by itself when a model loads.": "मॉडल लोड होने पर अपने आप शुरू हो जाता है।",
@@ -1310,11 +1315,13 @@
   "Stopped serving this playbook": "इस प्लेबुक को देना बंद कर दिया",
   "Stopped. What was read is saved, and the next import goes on from there.": "रुक गया। जो पढ़ा जा चुका है वह सेव है, और अगला इम्पोर्ट वहीं से आगे बढ़ेगा।",
   "Story progress": "स्टोरी की प्रोग्रेस",
+  "Studied today": "आज पढ़ा",
   "Study": "पढ़ाई",
   "Study and placement screens are off; your notes are unchanged.": "पढ़ाई और प्लेसमेंट वाली स्क्रीन बंद हैं; आपके नोट्स जैसे थे वैसे हैं।",
   "Study sessions": "पढ़ाई के सेशन",
   "Study subjects": "पढ़ाई के सब्जेक्ट",
   "Studying": "पढ़ाई करना",
+  "Studying now": "अभी पढ़ रहे हैं",
   "Subtle": "हल्की",
   "Suggested {since}": "सुझाया गया {since}",
   "Sunday": "रविवार",
@@ -1509,6 +1516,7 @@
   "Watching it: the first pass runs within 10 minutes.": "निगरानी चालू: पहली बार 10 मिनट के अंदर चलेगा।",
   "We will watch your Downloads folder and offer it on Home when it lands. You can close this.": "हम आपके डाउनलोड फ़ोल्डर पर नज़र रखेंगे और फ़ाइल आते ही उसे होम पर दिखाएँगे। आप इसे बंद कर सकते हैं।",
   "Website": "वेबसाइट",
+  "Week {n}": "हफ़्ता {n}",
   "Welcome guide progress": "वेलकम गाइड की प्रोग्रेस",
   "What": "क्या",
   "What AI apps were told": "AI ऐप को क्या बताया गया",
@@ -1622,6 +1630,8 @@
   "Your picks only choose the order of Home. AI apps never see them.": "आपकी पसंद सिर्फ़ होम का क्रम तय करती है। AI ऐप उन्हें कभी नहीं देखते।",
   "Your pinned core, then your {what}. Paste it at the start of a chat. Private pages are never in it.": "आपका पिन किया कोर, फिर आपके {what}। इसे चैट की शुरुआत में पेस्ट करें। निजी पेज इसमें कभी नहीं होते।",
   "Your recordings, transcribed on this computer; the audio never leaves it.": "आपकी रिकॉर्डिंग, इसी कंप्यूटर पर ट्रांसक्राइब की गई; ऑडियो कभी बाहर नहीं जाता।",
+  "Your subject": "आपका विषय",
+  "Your subjects, studied side by side": "आपके विषय, साथ-साथ",
   "Your team": "आपकी टीम",
   "Zoom": "ज़ूम",
   "Zoom in": "ज़ूम इन",
@@ -1793,6 +1803,7 @@
     "one": "{n} बार दिया गया",
     "other": "{n} बार दिया गया"
   },
+  "solid": "पक्के",
   "stopped": "रुका",
   "stopped early": "बीच में रुका",
   "stopped: needs its passphrase": "रुका: पासफ़्रेज़ चाहिए",
@@ -1972,6 +1983,14 @@
     "one": "{n} क्लस्टर",
     "other": "{n} क्लस्टर"
   },
+  "{n} concept is solid so far | {n} concepts are solid so far": {
+    "one": "अब तक {n} कॉन्सेप्ट पक्का है",
+    "other": "अब तक {n} कॉन्सेप्ट पक्के हैं"
+  },
+  "{n} concept solid | {n} concepts solid": {
+    "one": "{n} कॉन्सेप्ट पक्का",
+    "other": "{n} कॉन्सेप्ट पक्के"
+  },
   "{n} concept taught and not checked yet | {n} concepts taught and not checked yet": {
     "one": "{n} कॉन्सेप्ट सिखाया गया और अभी जाँचा नहीं गया",
     "other": "{n} कॉन्सेप्ट सिखाए गए और अभी जाँचे नहीं गए"
@@ -1995,6 +2014,10 @@
   "{n} days ago": "{n} दिन पहले",
   "{n} due": "{n} देय",
   "{n} due today": "आज {n} देय",
+  "{n} due | {n} due": {
+    "one": "{n} ड्यू",
+    "other": "{n} ड्यू"
+  },
   "{n} event | {n} events": {
     "one": "{n} इवेंट",
     "other": "{n} इवेंट"
@@ -2097,6 +2120,10 @@
   },
   "{n} served": "{n} दिए गए",
   "{n} served, {cut} cut for space": "{n} दिए गए, {cut} जगह की वजह से हटाए",
+  "{n} subject | {n} subjects": {
+    "one": "{n} विषय",
+    "other": "{n} विषय"
+  },
   "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
     "one": "आज AI ऐप ने {n} चीज़ रिकॉर्ड की",
     "other": "आज AI ऐप ने {n} चीज़ें रिकॉर्ड कीं"
@@ -2131,7 +2158,7 @@
   },
   "{on} of the last {total} on time (p95 {p95} s)": "पिछले {total} में से {on} समय पर (p95 {p95} सेकंड)",
   "{pages}, most in {topic}": "{pages}, ज़्यादातर {topic} में",
-  "{pct}% of your concepts are solid": "आपके {pct}% कॉन्सेप्ट पक्के हैं",
+  "{pct}% of the modules done": "{pct}% मॉड्यूल पूरे",
   "{pct}% ready": "{pct}% तैयार",
   "{pct}% solid": "{pct}% पक्का",
   "{results} for “{asked}” as {who}, in {ms} ms": "“{asked}” के लिए {results}, {who} के रूप में, {ms} ms में",

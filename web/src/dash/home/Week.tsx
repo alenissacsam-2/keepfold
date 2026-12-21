@@ -7,8 +7,9 @@ import { dayLetter, dayLong, kindWord } from './words';
 // This week: one column a day, one dot for each thing kept, one of five mineral hues for each kind. Every hue has its word in the key
 // under the dots, so the colour is never the only cue. A column's name carries its count.
 export default function Week() {
-  const { home, personal, today } = useCtx();
+  const { home, personal, today, studies } = useCtx();
   const w = useMemo(() => weekDots(home, personal), [home, personal]);
+  if (studies && !w) return null; // the student's Home shows no empty box
   return (
     <section className="hm-week" aria-labelledby="week-h">
       <h2 id="week-h" className="t-label">{t('This week')}</h2>

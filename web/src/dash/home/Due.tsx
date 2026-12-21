@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Bars, Btn, Tile } from '../../kit';
 import { toast } from '../../feedback';
-import { t, tn } from '../../i18n';
+import { t } from '../../i18n';
 import { copyText } from '../copy';
 import { useCtx } from './ctx';
 import { dueWeek, minutesFor } from './glance';
@@ -9,7 +9,7 @@ import { dayLetter, dayLong } from './words';
 
 const SHOWN = 4;
 
-// Due today: how many, the week as bars (today lit), the few that are due, and the way in. The dashboard only reads, so the button
+// Due today: how many, the way in (the one filled button, at the top), the week as bars (today lit) and the few that are due. The dashboard only reads, so the button
 // copies the command that starts the review in an AI app.
 export default function Due() {
   const { home, byId } = useCtx();
@@ -23,6 +23,7 @@ export default function Due() {
     <Tile as="section" className="hm-due" aria-labelledby="due-h">
       <h2 id="due-h" className="t-label">{t('Due today')}</h2>
       <p className="t-display hm-big" data-count={d.count}>{d.count}</p>
+      {d.reviews > 0 && <Btn variant="primary" className="hm-wide hm-start" data-sound="keep" onClick={() => void start()}>{t('Start review')} <span className="k-t">{t('{n} min', { n: minutesFor(d.reviews, 0) })}</span></Btn>}
       <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))}
         label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
       {d.rows.length === 0 ? <p className="hm-soft">{t('Nothing is due today.')}</p> : (
@@ -32,12 +33,6 @@ export default function Due() {
           ))}
           {d.rows.length > SHOWN && <li className="hm-soft">{t('{n} more', { n: d.rows.length - SHOWN })}</li>}
         </ul>
-      )}
-      {d.reviews > 0 && <p className="hm-soft hm-min">{t('About {min} in all.', { min: tn(minutesFor(d.reviews, 0), '{n} minute', '{n} minutes') })}</p>}
-      {d.reviews > 0 && (
-        <div className="hm-foot">
-          <Btn variant="primary" className="hm-wide" data-sound="keep" onClick={() => void start()}>{t('Start review')} <span className="k-t">{t('{n} min', { n: minutesFor(d.reviews, 0) })}</span></Btn>
-        </div>
       )}
     </Tile>
   );

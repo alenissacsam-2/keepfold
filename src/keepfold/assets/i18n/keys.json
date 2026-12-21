@@ -71,6 +71,15 @@
     ],
     "plural": false
   },
+  "+{n} more": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
+    ],
+    "plural": false
+  },
   ", about {n} h left": {
     "where": [
       "app"
@@ -320,7 +329,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx",
       "src/dash/home/Lead.tsx"
     ],
     "plural": false
@@ -5749,6 +5757,15 @@
     ],
     "plural": false
   },
+  "Last studied {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
   "Later": {
     "where": [
       "app",
@@ -6387,6 +6404,15 @@
     ],
     "plural": false
   },
+  "Module {n} of {of}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
   "Money and banking": {
     "where": [
       "app"
@@ -6727,6 +6753,15 @@
     ],
     "files": [
       "src/dash/home/HomeDock.tsx"
+    ],
+    "plural": false
+  },
+  "No answers yet this week. Start a review to put the first bar up.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -7692,15 +7727,6 @@
     ],
     "files": [
       "src/dash/home/model.ts"
-    ],
-    "plural": false
-  },
-  "Of all your concepts": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },
@@ -10913,6 +10939,24 @@
     ],
     "plural": false
   },
+  "Started today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
+  "Started {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
   "Starter playbooks": {
     "where": [
       "app"
@@ -11124,6 +11168,15 @@
     ],
     "plural": false
   },
+  "Studied today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
   "Study": {
     "where": [
       "app",
@@ -11172,6 +11225,15 @@
     "files": [
       "src/ShellStory.tsx",
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Studying now": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
     ],
     "plural": false
   },
@@ -11902,6 +11964,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/Kept.tsx",
       "src/dash/home/Week.tsx",
       "src/dash/study/Study.tsx",
       "src/screens/tonight.tsx"
@@ -12846,6 +12909,15 @@
     ],
     "files": [
       "src/dash/brain/model.ts"
+    ],
+    "plural": false
+  },
+  "Week {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Kept.tsx"
     ],
     "plural": false
   },
@@ -13796,6 +13868,24 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your subject": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": false
+  },
+  "Your subjects, studied side by side": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
     ],
     "plural": false
   },
@@ -14977,6 +15067,15 @@
     ],
     "plural": true
   },
+  "solid": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
   "stopped": {
     "where": [
       "app"
@@ -15377,10 +15476,12 @@
   },
   "{from} to {to}": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/chat/Message.tsx",
+      "src/dash/home/Kept.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -15823,6 +15924,24 @@
     ],
     "plural": true
   },
+  "{n} concept is solid so far | {n} concepts are solid so far": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": true
+  },
+  "{n} concept solid | {n} concepts solid": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
+    ],
+    "plural": true
+  },
   "{n} concept taught and not checked yet | {n} concepts taught and not checked yet": {
     "where": [
       "dash"
@@ -15896,6 +16015,15 @@
       "src/dash/brain/Drawer.tsx"
     ],
     "plural": false
+  },
+  "{n} due | {n} due": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Subjects.tsx"
+    ],
+    "plural": true
   },
   "{n} event | {n} events": {
     "where": [
@@ -15977,7 +16105,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx",
       "src/dash/home/Lead.tsx"
     ],
     "plural": true
@@ -16160,6 +16287,15 @@
     ],
     "plural": false
   },
+  "{n} subject | {n} subjects": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
+    ],
+    "plural": true
+  },
   "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
     "where": [
       "app"
@@ -16242,12 +16378,12 @@
     ],
     "plural": false
   },
-  "{pct}% of your concepts are solid": {
+  "{pct}% of the modules done": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/Study.tsx"
+      "src/dash/study/Subjects.tsx"
     ],
     "plural": false
   },

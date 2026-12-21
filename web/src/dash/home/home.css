@@ -2,7 +2,8 @@
    Tile; the type roles are tokens.css's (t-label, t-title, t-display). Only transform and opacity animate; reduced motion shortens every
    animation and turns the transitions off (tokens.css). Every class here starts with hm- so none can meet another page's. */
 
-.hm { display: flex; flex-direction: column; gap: 16px; margin-top: 38px; } /* room for the mascot standing at the foot of the head */
+.hm { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 38px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
+.hm > * { min-width: 0; } /* room for the mascot standing at the foot of the head */
 .hm :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hm-soft { margin: 10px 0 0; font-size: 14px; color: var(--tx2); }
 .hm-muted { color: var(--tx2); }
@@ -39,12 +40,28 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-bento > * { min-width: 0; }
 .hm-due { display: flex; flex-direction: column; grid-row: span 2; }
 .hm-grew { grid-column: span 2; }
+.hm-studying { grid-column: span 2; }
 .hm-asked { grid-column: span 3; }
-.hm-bento[data-edition="memory"] .hm-kept { grid-row: span 2; }
-.hm-bento[data-edition="student"]:not([data-ai]) :is(.hm-kept, .hm-grew) { grid-row: span 2; }
+.hm-bento[data-edition="memory"] .hm-kept, .hm-bento[data-edition="student"] .hm-kept { grid-row: span 2; }
+/* a tile that is not there leaves its neighbours the room (the student's tiles hide when they have nothing to say) */
+.hm-bento:not(:has(.hm-studying)) .hm-grew, .hm-bento:not(:has(.hm-grew)) .hm-studying { grid-row: span 2; }
+.hm-bento:not(:has(.hm-grew, .hm-studying)) .hm-kept { grid-column: span 3; }
+.hm-bento:not(:has(.hm-kept)) .hm-due { grid-column: span 2; }
 .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; grid-column: span 2; }
+.hm-pair > :only-child { grid-column: 1 / -1; }
+.hm-pair > .hm-otd:only-child { padding-left: 0; border-left: 0; }
+
+/* under the bento: what is left, filling each row to its end whatever is missing (the memory edition keeps its grid) */
+.hm-tail { display: flex; flex-wrap: wrap; gap: 16px; }
+.hm-tail:empty { display: none; }
+.hm-tail > * { flex: 1 1 200px; min-width: 0; min-height: 172px; }
+.hm-tail > .hm-asked { flex: 3 1 560px; }
+.hm-tail > .hm-pair { flex: 2 1 380px; }
+.hm-tail > .hm-back { flex: 2 1 300px; }
 
 .hm-big { margin: 10px 0 0; font-size: 52px; }
+/* the one filled action of the page: ember fill, 44 px, at the top of the tile (the tag inside is the tile's own) */
+.hm-start.k-btn { height: 44px; min-height: 44px; margin-top: 12px; padding-block: 0; font-weight: 600; }
 .hm-due .k-bars { margin-top: 12px; }
 .hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
 .hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
@@ -53,21 +70,22 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 /* the kit's count tag is white on a 20% wash of the primary: 3.4:1. On this button it is a shade darker instead. */
 .hm-due .k-btn .k-t { background: rgb(0 0 0 / 0.2); }
 .hm-due-rows .hm-soft { margin: 0; font-weight: 450; }
-.hm-min { display: none; }
 
 /* Just kept */
 .hm-kept { display: flex; flex-direction: column; }
 .hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hm-kept-head h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
 .hm-kept-item { margin-top: 10px; }
-.hm-kept-item[data-main] .hm-open { font-size: 21px; font-weight: 650; font-stretch: var(--w-title); letter-spacing: -0.01em; }
-.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 14px; }
+/* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
+.hm-kept-item[data-main] .hm-open { font-size: 17px; font-weight: 600; font-stretch: var(--w-title); }
+.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 13.5px; }
 .hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
-.hm-kept-item:not([data-main]) .hm-open { font-size: 14.5px; font-weight: 580; }
+.hm-kept-item:not([data-main]) .hm-open { font-size: 14.5px; font-weight: 600; }
+.hm-dates { margin-top: 0; }
 .hm-kept-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-kept-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
 .hm-kept-list li + li { border-top: 1px solid var(--hair); }
-.hm-kept-list .hm-open { font-size: 14.5px; font-weight: 580; line-height: 1.25; }
+.hm-kept-list .hm-open { font-size: 14.5px; font-weight: 600; }
 .hm-kind { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; }
 /* a mineral hue (the --cat tokens): a tint of it behind the icon, the hue itself on the icon */
 .hm-kind[data-hue], .hm-face[data-hue] { --hm-hue: var(--cat-1); background: color-mix(in srgb, var(--hm-hue) 16%, var(--cardbg)); color: var(--hm-hue); }
@@ -75,6 +93,16 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-kind[data-hue="2"], .hm-face[data-hue="2"] { --hm-hue: var(--cat-3); }
 .hm-kind[data-hue="3"], .hm-face[data-hue="3"] { --hm-hue: var(--cat-4); }
 .hm-kind[data-hue="4"], .hm-face[data-hue="4"] { --hm-hue: var(--cat-5); }
+
+/* Studying now: a ring (the share of modules done) or a dot, the plan, and its module and when it was last studied */
+.hm-studying { display: flex; flex-direction: column; }
+.hm-subj { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+.hm-subj li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.hm-subj li + li { border-top: 1px solid var(--hair); }
+.hm-subj li > div { min-width: 0; }
+.hm-subj .hm-open { font-size: 15px; font-weight: 600; }
+.hm-subj .hm-subj-dot { width: 32px; height: 32px; background: none; box-shadow: inset 0 0 0 4px var(--bar); }
+.hm-more { margin-top: auto; padding-top: 8px; }
 
 /* Your brain grew: stone by day, charcoal at night (the kit's brain tone), the picture at the right */
 .hm-grew { display: flex; flex-direction: column; }
@@ -158,7 +186,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-need-line { margin: 0; font-size: 14px; color: var(--tx2); }
 .hm-need-line a { color: var(--em); }
 
-/* ---- a phone: two columns, the first card above the fold ---- */
+/* ---- a phone: the student's tiles in one column (the start button is in the first card, above the fold); the memory edition keeps two ---- */
 @media (max-width: 767.98px) {
   .hm { gap: 12px; margin-top: 8px; }
   .hm-needs { padding: 14px 16px 12px; }
@@ -166,14 +194,13 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
   .hm-acts { justify-content: flex-end; }
   .hm-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 12px; }
   .hm-due, .hm-bento[data-edition="memory"] .hm-kept { grid-row: auto; }
-  .hm-bento[data-edition="student"] .hm-due { grid-row: span 2; }
-  .hm-bento[data-edition="student"]:not([data-ai]) :is(.hm-kept, .hm-grew) { grid-row: auto; }
   .hm-grew, .hm-asked, .hm-pair, .hm-bento[data-edition="memory"] .hm-kept { grid-column: 1 / -1; }
-  .hm-bento[data-edition="student"] .hm-grew { grid-column: 2; }
-  .hm-bento[data-edition="student"]:not([data-ai]) .hm-grew { grid-column: 2; }
+  .hm-bento[data-edition="student"] { grid-template-columns: minmax(0, 1fr); }
+  .hm-bento[data-edition="student"] > * { grid-column: 1; grid-row: auto !important; }
+  .hm-tail { gap: 12px; }
+  .hm-tail > * { flex-basis: 100%; min-height: 0; }
   .hm-big { font-size: 40px; }
-  .hm-due-rows, .hm-due .hm-foot, .hm-kept-item:not([data-main]) { display: none; }
-  .hm-min { display: block; margin: 12px 0 0; font-size: 13px; }
+  .hm-bento[data-edition="memory"] :is(.hm-due-rows, .hm-kept-item:not([data-main])) { display: none; }
   .hm-grew { min-height: 160px; }
   .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
   .hm-grew-n { font-size: 64px; }

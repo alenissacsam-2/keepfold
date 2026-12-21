@@ -9,8 +9,9 @@ const SHOWN = 2;
 
 // Ideas you came back to: what the vault brings back to mind (home.resurface), each with the month it is from.
 export default function Back() {
-  const { home, byId } = useCtx();
+  const { home, byId, studies } = useCtx();
   const rows = ((home.resurface || []) as any[]).slice(0, SHOWN);
+  if (studies && !rows.length) return null; // the student's Home shows no empty box
   const when = (id: string) => { const p = byId.get(id), d = p && (p.date || p.updated); return isDay(d) ? t('From {month}', { month: fmtMonth(d) }) : ''; };
   return (
     <Tile as="section" className="hm-back" aria-labelledby="back-h">

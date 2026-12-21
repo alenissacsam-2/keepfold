@@ -36,6 +36,7 @@ KEYS = {
     "as_of",
     "day",
     "plans",
+    "subjects",
     "counts",
     "today",
     "plan_cleared",
@@ -1451,10 +1452,11 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # CSS: down to 805,635 measured, cap 0.5 % above (the new Brain, Study and Home pages are in);
 # the 3D brain
 # and galaxy back on the Brain page (g7, 21 Dec: the engine is bundled again) +161,421 B (967,056
-# measured, cap 0.5 % above).
-# SNAPSHOT_CAP likewise: 1,173,119 measured.
-CODE_CAP = 971_900
-SNAPSHOT_CAP = 1_179_000
+# measured, cap 0.5 % above); the student bento, Your subjects and Studying now (st5, 21 Dec)
+# +6,685 B (973,741 measured, cap 0.5 % above).
+# SNAPSHOT_CAP likewise: 1,179,804 measured.
+CODE_CAP = 978_700
+SNAPSHOT_CAP = 1_185_800
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1477,8 +1479,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # measured); the lively mascot (1,723,416 measured, cap 0.5 % above); the v4 sweep (21 Dec) and the
 # Hindi drafts of its new strings: 1,389,313 measured, cap 0.5 % above; the engine back (g7):
 # 1,552,153
-# measured, cap 0.5 % above.
-HI_SNAPSHOT_CAP = 1_560_000
+# measured, cap 0.5 % above; the student bento and subjects with their Hindi strings (st5):
+# 1,559,999 measured, cap 0.5 % above.
+HI_SNAPSHOT_CAP = 1_567_900
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

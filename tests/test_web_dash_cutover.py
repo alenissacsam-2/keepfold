@@ -149,10 +149,10 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_tiles_and_study_b
     )
     v = out["by"]
     assert v["tabs"][0] == "Home" and ("Study" in v["tabs"]) is (edition == "student"), v["tabs"]
-    assert {"Just kept", "Your brain grew"} <= set(v["tiles"]), v["tiles"]  # the tiles of the vault
-    assert ("Due today" in v["tiles"]) is (edition == "student") and ("People" in v["tiles"]) is (
-        edition == "personal"
-    ), v["tiles"]  # a personal Home has no study tile; a student's has no people tile
+    assert {"Just kept", "People"} <= set(v["tiles"]), v["tiles"]  # the tiles of the vault (a student's Home has the people tile too)
+    assert ("Due today" in v["tiles"]) is (edition == "student"), v["tiles"]  # a personal Home has no study tile
+    # a snapshot's brain has no stamps: the student's Home draws no empty "Your brain grew" box, the personal one keeps its own
+    assert ("Your brain grew" in v["tiles"]) is (edition == "personal"), v["tiles"]
     assert v["calls"] == [] and v["links"] == 0  # no request, and no link from a note's text
     assert (
         "<b>" not in v["text"]
