@@ -994,3 +994,89 @@ def test_a_shaky_prerequisite_leads_with_one_reason(v):
     # a solid ancestor gives no line
     calm = {**states, "arrays-basics": ConceptState("arrays-basics", "solid")}
     assert not any("builds on it" in w for _, w in refresh(calm))
+
+
+# ---- re-solve: a solved problem whose concept is due comes back -------------------------
+
+
+def _solved(v, pid, concept, *, title=None, private=False):
+    """A solved problem note linked to one concept (written into the test's own vault)."""
+    head = f'id: "{pid}"\ntitle: "{title or pid}"\nconcepts: ["[[{concept}]]"]\nstatus: "solved"\n'
+    private_line = "private: true\n" if private else ""
+    (v.root / "problems" / f"{pid}.md").write_text(
+        f"---\n{head}{private_line}---\n# {pid}\n", encoding="utf-8"
+    )
+
+
+def _resolves(items):
+    return [i for i in items if i["title"].startswith("Re-solve ")]
+
+
+def test_due_concept_brings_its_solved_problem_back(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers", title="Two Sum Ten")
+    items = plan(v, {"two-pointers": due("two-pointers", 0.2)})
+    (item,) = _resolves(items)
+    assert item["kind"] == "refresh" and item["id"] == "lc-9"
+    assert item["title"] == "Re-solve Two Sum Ten"
+    assert item["state"] == "needs_refresh"  # the concept's level, not the problem's
+    assert item["why"].endswith(" is due")
+
+
+def test_problem_whose_concept_is_not_due_stays_away(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers")
+    states = {"two-pointers": ConceptState("two-pointers", "solid", next_due="2026-12-01")}
+    assert not _resolves(plan(v, states))
+
+
+def test_overdue_next_due_counts_as_due_today(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers")
+    states = {"two-pointers": ConceptState("two-pointers", "solid", next_due="2026-11-15")}
+    assert [i["id"] for i in _resolves(plan(v, states))] == ["lc-9"]
+
+
+def test_at_most_three_re_solves_a_day(v):
+    no_exam(v)
+    for n in range(1, 6):
+        _solved(v, f"lc-{100 + n}", "two-pointers")
+    states = {"two-pointers": due("two-pointers", 0.2)}
+    assert len(_resolves(plan(v, states))) == 3
+
+
+def test_private_problem_never_re_solves(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers", private=True)
+    assert not _resolves(plan(v, {"two-pointers": due("two-pointers", 0.2)}))
+
+
+def test_re_solve_comes_after_the_concept_reviews(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers")
+    states = {"two-pointers": due("two-pointers", 0.2), "arrays-basics": due("arrays-basics", 0.3)}
+    items = plan(v, states)
+    ids = [(i["kind"], i["id"]) for i in items]
+    re_solve = ids.index(("refresh", "lc-9"))
+    reviews = [n for n, (k, i) in enumerate(ids) if k == "refresh" and i in states]
+    assert reviews and max(reviews) < re_solve
+    assert all(k != "new" for k, _ in ids[:re_solve])
+
+
+def test_attempt_since_the_last_review_skips_the_problem(v):
+    no_exam(v)
+    _solved(v, "lc-9", "two-pointers")
+    review = datetime(2026, 11, 10, 12, tzinfo=UTC)
+    states = {"two-pointers": due("two-pointers", 0.2, last_review=review)}
+    evs = [
+        {
+            "id": "e1",
+            "ts": "2026-11-12T09:00:00+00:00",
+            "day": "2026-11-12",
+            "kind": "grade",
+            "object": "problem:lc-9",
+            "verdict": "correct",
+        }
+    ]
+    assert not _resolves(plan(v, states, events=evs))
+    assert [i["id"] for i in _resolves(plan(v, states, events=[]))] == ["lc-9"]
