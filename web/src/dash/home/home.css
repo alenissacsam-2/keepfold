@@ -99,7 +99,9 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-subj li + li { border-top: 1px solid var(--hair); }
 .hm-subj li > div { min-width: 0; }
 .hm-subj .hm-open { font-size: 15px; font-weight: 600; }
-.hm-subj .hm-subj-dot { width: 32px; height: 32px; background: none; box-shadow: inset 0 0 0 4px var(--bar); }
+/* progress rings are 3 px: the kit's ring draws 4 in its 36-unit box, which is 3.56 px at 32 px; 3.375 units is 3 px */
+.hm-subj .k-ring circle { stroke-width: 3.375; }
+.hm-subj .hm-subj-dot { width: 32px; height: 32px; background: none; box-shadow: inset 0 0 0 3px var(--bar); }
 .hm-more { margin-top: auto; padding-top: 8px; }
 
 /* Your brain grew: stone by day, charcoal at night (the kit's brain tone), the picture at the right */
@@ -144,11 +146,12 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-wk-dots { display: flex; flex-direction: column-reverse; align-items: center; gap: 5px; }
 .hm-wk-d { margin-top: 3px; font-size: 11px; font-weight: 520; color: var(--tx2); }
 .hm-wk li[aria-current="date"] .hm-wk-d { color: var(--em); font-weight: 700; }
+.hm-kmark { --hm-hue: var(--cat-1); display: inline-block; flex: none; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--hm-hue); vertical-align: 1px; forced-color-adjust: none; } /* a kept row's kind, as a dot beside the time */
 .hm-pip { --hm-hue: var(--cat-1); display: block; flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--hm-hue); forced-color-adjust: none; }
-.hm-pip[data-hue="1"] { --hm-hue: var(--cat-2); }
-.hm-pip[data-hue="2"] { --hm-hue: var(--cat-3); }
-.hm-pip[data-hue="3"] { --hm-hue: var(--cat-4); }
-.hm-pip[data-hue="4"] { --hm-hue: var(--cat-5); }
+.hm-pip[data-hue="1"], .hm-kmark[data-hue="1"] { --hm-hue: var(--cat-2); }
+.hm-pip[data-hue="2"], .hm-kmark[data-hue="2"] { --hm-hue: var(--cat-3); }
+.hm-pip[data-hue="3"], .hm-kmark[data-hue="3"] { --hm-hue: var(--cat-4); }
+.hm-pip[data-hue="4"], .hm-kmark[data-hue="4"] { --hm-hue: var(--cat-5); }
 .hm-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--tx2); }
 .hm-key li { display: inline-flex; align-items: center; gap: 5px; }
 .hm-key .hm-pip { width: 8px; height: 8px; }

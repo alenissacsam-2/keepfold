@@ -9,7 +9,13 @@ import { fmtDay } from './model';
 import { isToday, kindOf, kindWord, since } from './words';
 import { splitWeekTitle } from './weekTitle';
 
-const sub = (k: Kept) => [k.source || kindWord(k.kind), since(k.ts)].filter(Boolean).join(', ');
+// What and when: a page's source (or, with none, a small dot in the kind's hue) and the time. The kind word the dot stands for stays as text for a screen reader,
+// so "Concept" is not said, or drawn, under every row. With no time the word is drawn: a lone dot says nothing.
+function When({ k }: { k: Kept }) {
+  const ago = since(k.ts);
+  if (k.source || !ago) return <p className="hm-when">{[k.source || kindWord(k.kind), ago].filter(Boolean).join(', ')}</p>;
+  return <p className="hm-when"><i className="hm-kmark" data-hue={kindOf(k.kind).hue} aria-hidden="true" /><span className="visually-hidden">{kindWord(k.kind)}, </span>{ago}</p>;
+}
 
 // A weekly digest's long title ("Week 51 of 2026 (14 Dec to 20 Dec 2026)") reads "This week" (or "Week 51") with its dates as a muted line under it.
 function Open({ k, today }: { k: Kept; today: string }) {
@@ -40,7 +46,7 @@ export default function JustKept({ list }: { list?: boolean }) {
             return (
               <li key={k.id}>
                 <span className="hm-kind" data-hue={kd.hue} aria-hidden="true"><Icon icon={kd.icon} size={18} /></span>
-                <div><Open k={k} today={today} /><p className="hm-when">{sub(k)}</p></div>
+                <div><Open k={k} today={today} /><When k={k} /></div>
               </li>
             );
           })}
@@ -48,7 +54,7 @@ export default function JustKept({ list }: { list?: boolean }) {
       ) : items.map((k, i) => (
         <div key={k.id} className="hm-kept-item" data-main={i === 0 || undefined}>
           <Open k={k} today={today} />
-          <p className="hm-when">{sub(k)}</p>
+          <When k={k} />
         </div>
       ))}
       {list && items.length > 0 && <div className="hm-foot"><Btn variant="secondary" className="hm-wide" onClick={() => show('brain')}>{t('See all you kept')}</Btn></div>}
