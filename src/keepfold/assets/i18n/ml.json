@@ -21,6 +21,7 @@
   "(the first {cut} are searched)": "(ആദ്യത്തെ {cut} എണ്ണം തിരയും)",
   "(this part of the page is empty now)": "(പേജിന്റെ ഈ ഭാഗം ഇപ്പോൾ ശൂന്യമാണ്)",
   "+{n}": "+{n}",
+  "+{n} more": "+{n} കൂടി",
   ", about {n} h left": ", ഏകദേശം {n} മണിക്കൂർ ബാക്കി",
   ", about {n} min left": ", ഏകദേശം {n} മിനിറ്റ് ബാക്കി",
   ", less than a minute left": ", ഒരു മിനിറ്റിൽ താഴെ ബാക്കി",
@@ -677,6 +678,7 @@
   "Last restore test: {result}": "അവസാന റീസ്റ്റോർ ടെസ്റ്റ്: {result}",
   "Last run: never.": "അവസാന റൺ: ഇതുവരെ ഇല്ല.",
   "Last run: {ts}.": "അവസാന റൺ: {ts}.",
+  "Last studied {day}": "അവസാനം പഠിച്ചത് {day}",
   "Later": "പിന്നീട്",
   "Later: {label}": "പിന്നീട്: {label}",
   "Learning": "പഠിക്കുന്നത്",
@@ -754,6 +756,7 @@
   "Model size": "മോഡലിന്റെ വലുപ്പം",
   "Models run in {name}, which is not running.": "മോഡലുകൾ പ്രവർത്തിക്കുന്നത് {name}-ൽ ആണ്, അത് ഇപ്പോൾ പ്രവർത്തിക്കുന്നില്ല.",
   "Models run in {name}, which is running.": "മോഡലുകൾ പ്രവർത്തിക്കുന്നത് {name}-ൽ ആണ്, അത് ഇപ്പോൾ പ്രവർത്തിക്കുന്നു.",
+  "Module {n} of {of}": "മൊഡ്യൂൾ {n}/{of}",
   "Money and banking": "പണവും ബാങ്കിങ്ങും",
   "More sizes": "കൂടുതൽ വലുപ്പങ്ങൾ",
   "Move": "നീക്കുക",
@@ -794,6 +797,7 @@
   "No Cortex folders here.": "ഇവിടെ Cortex ഫോൾഡറുകൾ ഇല്ല.",
   "No answer": "ഉത്തരം ഇല്ല",
   "No answer.": "ഉത്തരം ഇല്ല.",
+  "No answers yet this week. Start a review to put the first bar up.": "ഈ ആഴ്ച ഇതുവരെ ഉത്തരങ്ങളില്ല. ഒരു റിവ്യൂ തുടങ്ങിയാൽ ആദ്യ ബാർ ഇവിടെ കാണും.",
   "No app has borrowed a card yet. Ask a connected app anything and its first call shows here.": "ഒരു ആപ്പും ഇതുവരെ കാർഡ് കടം എടുത്തിട്ടില്ല. ബന്ധിപ്പിച്ച ഒരു ആപ്പിനോട് എന്തെങ്കിലും ചോദിക്കൂ, അതിന്റെ ആദ്യ കോൾ ഇവിടെ കാണിക്കും.",
   "No applications yet.": "ഇതുവരെ അപേക്ഷകളില്ല.",
   "No backlinks: no other page links here yet.": "ബാക്ക്‌ലിങ്കുകൾ ഇല്ല: ഇവിടേക്ക് ലിങ്ക് ചെയ്യുന്ന മറ്റ് പേജ് ഇതുവരെ ഇല്ല.",
@@ -899,7 +903,6 @@
   "Nov": "നവം",
   "Obsidian is not installed, so it opened with this computer’s own app.": "Obsidian ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല, അതിനാൽ ഇത് ഈ കമ്പ്യൂട്ടറിന്റെ സ്വന്തം ആപ്പിൽ തുറന്നു.",
   "Oct": "ഒക്ടോ",
-  "Of all your concepts": "നിങ്ങളുടെ എല്ലാ ആശയങ്ങളിലും",
   "Off": "ഓഫ്",
   "Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.": "ഓഫ് (ഡിഫോൾട്ട്). ഓൺ: AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക, LM Studio-യ്ക്ക് സ്വകാര്യം പേജുകൾ ഉൾപ്പെടെ നിങ്ങളുടെ എല്ലാ ബ്രൗസിങ്ങിലും ഒരു സ്വകാര്യ സെർച്ച് നൽകും. ഇത് ഈ കമ്പ്യൂട്ടറിലെ മോഡലിനൊപ്പം മാത്രമേ പ്രവർത്തിക്കൂ; മറ്റൊരു ആപ്പിനും ഇത് ഒരിക്കലും നൽകില്ല.",
   "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.": "ഓഫ് (ഡിഫോൾട്ട്). ഓൺ: Keepfold ബ്രൗസിങ് പ്രോസസ്സ് ചെയ്യുമ്പോൾ, “ക്ലൗഡ് AI ആപ്പുകൾക്ക് വായിക്കാം” എന്ന് സെറ്റ് ചെയ്ത വിഭാഗങ്ങളിലെ പേജുകൾ (ആ സ്വിച്ച് ഓൺ ആണെങ്കിൽ) ചെറിയ വിവരണങ്ങൾക്കായി ഈ ക്ലൗഡ് മോഡലിലേക്ക് പോകും. ലോക്കൽ AI മാത്രം പേജുകൾ ഈ കമ്പ്യൂട്ടറിന് പുറത്ത് പോകില്ല, ക്ലൗഡിലേക്ക് മാറുകയുമില്ല. കീയോ ടോക്കണോ ഉള്ളതായി തോന്നുന്ന അഭ്യർത്ഥന അയക്കില്ല, കോൺഫിഗിലെ cloudllm.max_items മറ്റൊന്ന് പറയുന്നില്ലെങ്കിൽ ഓരോ റണ്ണും പരമാവധി 500 അഭ്യർത്ഥനകൾ അയക്കും.",
@@ -1280,6 +1283,8 @@
   "Start this project from your chats?": "നിങ്ങളുടെ ചാറ്റുകളിൽ നിന്ന് ഈ പ്രോജക്ട് തുടങ്ങട്ടേ?",
   "Start with Windows": "Windows-നൊപ്പം തുടങ്ങുക",
   "Start: {name}": "തുടങ്ങുക: {name}",
+  "Started today": "ഇന്ന് തുടങ്ങി",
+  "Started {day}": "{day} തുടങ്ങി",
   "Starter playbooks": "തുടക്കക്കാർക്കുള്ള പ്ലേബുക്കുകൾ",
   "Starting the download": "ഡൗൺലോഡ് തുടങ്ങുന്നു",
   "Starts by itself when a model loads.": "ഒരു മോഡൽ ലോഡ് ആകുമ്പോൾ തനിയെ തുടങ്ങും.",
@@ -1303,11 +1308,13 @@
   "Stopped serving this playbook": "ഈ പ്ലേബുക്ക് നൽകുന്നത് നിർത്തി",
   "Stopped. What was read is saved, and the next import goes on from there.": "നിർത്തി. വായിച്ചത് സേവ് ചെയ്തിട്ടുണ്ട്, അടുത്ത ഇംപോർട്ട് അവിടെ നിന്ന് തുടരും.",
   "Story progress": "സ്റ്റോറി പുരോഗതി",
+  "Studied today": "ഇന്ന് പഠിച്ചു",
   "Study": "പഠനം",
   "Study and placement screens are off; your notes are unchanged.": "പഠന, പ്ലേസ്‌മെന്റ് സ്ക്രീനുകൾ ഓഫ് ആണ്; നിങ്ങളുടെ നോട്ടുകൾ മാറിയിട്ടില്ല.",
   "Study sessions": "പഠന സെഷനുകൾ",
   "Study subjects": "പഠന വിഷയങ്ങൾ",
   "Studying": "പഠിക്കുന്നു",
+  "Studying now": "ഇപ്പോൾ പഠിക്കുന്നത്",
   "Subtle": "മൃദുവായത്",
   "Suggested {since}": "നിർദ്ദേശിച്ചത് {since}",
   "Sunday": "ഞായറാഴ്ച",
@@ -1502,6 +1509,7 @@
   "Watching it: the first pass runs within 10 minutes.": "നിരീക്ഷിക്കുന്നു: ആദ്യ റൗണ്ട് 10 മിനിറ്റിനുള്ളിൽ നടക്കും.",
   "We will watch your Downloads folder and offer it on Home when it lands. You can close this.": "ഞങ്ങൾ നിങ്ങളുടെ ഡൗൺലോഡ്സ് ഫോൾഡർ നിരീക്ഷിക്കും, അത് വരുമ്പോൾ ഹോമിൽ കാണിക്കും. നിങ്ങൾക്ക് ഇത് അടയ്ക്കാം.",
   "Website": "വെബ്സൈറ്റ്",
+  "Week {n}": "ആഴ്ച {n}",
   "Welcome guide progress": "സ്വാഗത ഗൈഡ് പുരോഗതി",
   "What": "എന്ത്",
   "What AI apps were told": "AI ആപ്പുകളോട് പറഞ്ഞത്",
@@ -1615,6 +1623,8 @@
   "Your picks only choose the order of Home. AI apps never see them.": "നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകൾ ഹോമിന്റെ ക്രമം മാത്രം തീരുമാനിക്കുന്നു. AI ആപ്പുകൾ ഇവ ഒരിക്കലും കാണില്ല.",
   "Your pinned core, then your {what}. Paste it at the start of a chat. Private pages are never in it.": "നിങ്ങൾ പിൻ ചെയ്ത കോർ, പിന്നെ നിങ്ങളുടെ {what}. ഒരു ചാറ്റിന്റെ തുടക്കത്തിൽ ഇത് പേസ്റ്റ് ചെയ്യൂ. സ്വകാര്യം പേജുകൾ ഒരിക്കലും ഇതിൽ ഉണ്ടാകില്ല.",
   "Your recordings, transcribed on this computer; the audio never leaves it.": "നിങ്ങളുടെ റെക്കോർഡിങ്ങുകൾ, ഈ കമ്പ്യൂട്ടറിൽ തന്നെ ടെക്സ്റ്റാക്കിയത്; ഓഡിയോ ഒരിക്കലും പുറത്ത് പോകില്ല.",
+  "Your subject": "നിങ്ങളുടെ വിഷയം",
+  "Your subjects, studied side by side": "നിങ്ങളുടെ വിഷയങ്ങൾ, ഒരുമിച്ച്",
   "Your team": "നിങ്ങളുടെ ടീം",
   "Zoom": "സൂം",
   "Zoom in": "സൂം ഇൻ",
@@ -1785,6 +1795,7 @@
     "one": "{n} തവണ നൽകി",
     "other": "{n} തവണ നൽകി"
   },
+  "solid": "ഉറച്ചത്",
   "stopped": "നിർത്തി",
   "stopped early": "നേരത്തെ നിർത്തി",
   "stopped: needs its passphrase": "നിർത്തി: പാസ്‌ഫ്രേസ് വേണം",
@@ -1964,6 +1975,14 @@
     "one": "{n} ക്ലസ്റ്റർ",
     "other": "{n} ക്ലസ്റ്ററുകൾ"
   },
+  "{n} concept is solid so far | {n} concepts are solid so far": {
+    "one": "ഇതുവരെ {n} ആശയം ഉറച്ചു",
+    "other": "ഇതുവരെ {n} ആശയങ്ങൾ ഉറച്ചു"
+  },
+  "{n} concept solid | {n} concepts solid": {
+    "one": "{n} ആശയം ഉറച്ചത്",
+    "other": "{n} ആശയങ്ങൾ ഉറച്ചത്"
+  },
   "{n} concept taught and not checked yet | {n} concepts taught and not checked yet": {
     "one": "{n} ആശയം പഠിപ്പിച്ചു, ഇതുവരെ പരിശോധിച്ചിട്ടില്ല",
     "other": "{n} ആശയങ്ങൾ പഠിപ്പിച്ചു, ഇതുവരെ പരിശോധിച്ചിട്ടില്ല"
@@ -1987,6 +2006,10 @@
   "{n} days ago": "{n} ദിവസം മുൻപ്",
   "{n} due": "{n} ചെയ്യാനുള്ളത്",
   "{n} due today": "ഇന്ന് {n} ചെയ്യാനുള്ളത്",
+  "{n} due | {n} due": {
+    "one": "{n} ഡ്യൂ",
+    "other": "{n} ഡ്യൂ"
+  },
   "{n} event | {n} events": {
     "one": "{n} ഇവന്റ്",
     "other": "{n} ഇവന്റുകൾ"
@@ -2089,6 +2112,10 @@
   },
   "{n} served": "{n} നൽകി",
   "{n} served, {cut} cut for space": "{n} നൽകി, {cut} സ്ഥലം തികയാതെ ഒഴിവാക്കി",
+  "{n} subject | {n} subjects": {
+    "one": "{n} വിഷയം",
+    "other": "{n} വിഷയങ്ങൾ"
+  },
   "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
     "one": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യം",
     "other": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യങ്ങൾ"
@@ -2123,7 +2150,7 @@
   },
   "{on} of the last {total} on time (p95 {p95} s)": "അവസാന {total}-ൽ {on} കൃത്യസമയത്ത് (p95 {p95} സെ.)",
   "{pages}, most in {topic}": "{pages}, മിക്കതും {topic}-ൽ",
-  "{pct}% of your concepts are solid": "നിങ്ങളുടെ ആശയങ്ങളിൽ {pct}% ഉറച്ചതാണ്",
+  "{pct}% of the modules done": "{pct}% മൊഡ്യൂളുകൾ തീർന്നു",
   "{pct}% ready": "{pct}% തയ്യാർ",
   "{pct}% solid": "{pct}% ഉറച്ചത്",
   "{results} for “{asked}” as {who}, in {ms} ms": "{who} ആയി “{asked}”-ന് {results}, {ms} ms-ൽ",

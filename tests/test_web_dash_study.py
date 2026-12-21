@@ -628,3 +628,10 @@ def test_applications_never_show_a_raw_slug_and_an_untested_study_page_counts_wh
     assert v["apps"] == ["Accenture 2026", "IDFC First"]
     assert v["gauge"] == "3 concepts solid" and v["big"] == "3"
     assert v["week"] == ["This weekNo answers yet this week. Start a review to put the first bar up.", 0]  # one line, no empty axes
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_subject_cards_pass_the_accessibility_harness_day_and_night_contrast_included(tmp_path, live, monkeypatch):
+    report = check_a11y(_serve(live, monkeypatch, study(subjects=SUBJECTS)), tmp_path, ready_js=R_STUDY)
+    assert report["problems"] == [], report["problems"]
