@@ -175,8 +175,8 @@ def test_template_profile_summary_gives_way_to_claim_lines(vault):
     )
     parts, _ = prime.core(Vault(vault), "hello there", [], datetime.now(UTC))
     profile = parts[0]
-    # A21: ranked by the prompt, newest (lower on the page) first on a tie
-    assert profile.startswith("## Profile\n") and "- Likes Go.\n- CS student." in profile
+    # A21: ranked by the prompt, then course before the rest (W1-4), then newest first
+    assert profile.startswith("## Profile\n") and "- CS student.\n- Likes Go." in profile
     assert "Who I am" not in profile and "chemist" not in profile and "^c-abcde" not in profile
 
 

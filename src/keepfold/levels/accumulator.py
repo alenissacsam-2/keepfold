@@ -119,6 +119,15 @@ def _solid_state(st: ConceptState, rec: dict, asof: _AsOf) -> None:
         st.interval_days = (date.fromisoformat(st.next_due) - date.fromisoformat(rec["last"])).days
 
 
+def real_question(ev: dict) -> str | None:
+    """The question an event asked, or None: empty, or an import's placeholder text
+    ("Imported hand-off score ..."), which names no question."""
+    q = ev.get("question")
+    if not isinstance(q, str) or not q.strip():
+        return None
+    return None if ev.get("source") == "imported" or q.startswith("Imported hand-off") else q
+
+
 class _Acc:
     """The levels fold as a state that takes events one at a time. `feed` takes the log
     in (ts, id) order with `facts` (see _Facts) bound; `apply` takes events already live and
@@ -199,8 +208,7 @@ class _Acc:
         """The concept's cell, its last-seen day and last question brought up to this event."""
         cell = self.cell(c)
         _seen(cell, day)
-        q = ev.get("question")
-        if c and isinstance(q, str) and q.strip():  # ts order: last wins
+        if c and (q := real_question(ev)):  # ts order: last wins
             self.last_q[c] = q
         return cell
 

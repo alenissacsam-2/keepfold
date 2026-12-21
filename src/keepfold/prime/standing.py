@@ -8,8 +8,11 @@ that match the prompt, and the newest unconfirmed guesses that match it. Part of
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 
 from keepfold import claims, needs, origin, poison, xray
+from keepfold.planner.assessments import _upcoming
+from keepfold.planner.plans import ended
 from keepfold.vault import Vault, is_private
 
 from . import claimlines, matching, pages
@@ -157,30 +160,42 @@ def goal_lines(
     """[(labelled line, `^c-…` id)] of me/goals.md's live `## Now` lines (claim_items: muted
     ones out), the ones sharing more prompt words (`matching.terms`, the preference lines' word
     match) first, else claim_items' order, never a guess (`(ask)`) before the user's own line;
-    GOALS_LINES at most. [] for a withheld or private page, or a `## Now` that
-    `allow(page, heading)` (an agent profile) refuses."""
+    GOALS_LINES at most. With no live `## Now` line, one derived line (`_derived_goal`, no id).
+    [] for a withheld, missing or private page, or a `## Now` that `allow(page, heading)` (an agent
+    profile) refuses."""
     if "goals" in withheld or (note := pages.me(vault, "goals")) is None or is_private(note):
+        return []
+    if allow is not None and not allow("goals", "now"):
         return []
     want = matching.terms(prompt)
     items = sorted(
         [
             (line, cid)
             for _, _, got in claimlines.claim_items(
-                vault,
-                "goals",
-                lambda h: h == "now" and (allow is None or allow("goals", h)),
-                served,
-                today,
-                ids,
-                mute,
+                vault, "goals", lambda h: h == "now", served, today, ids, mute
             )
             for _, line, _, cid in got
         ],
         key=lambda x: -sum(t in x[0].removesuffix(" (ask)").lower() for t in want),
     )
-    return matching.owner_first(items, lambda x: "now", lambda x: x[0].endswith(" (ask)"))[
-        :GOALS_LINES
+    items = matching.owner_first(items, lambda x: "now", lambda x: x[0].endswith(" (ask)"))
+    return items[:GOALS_LINES] or _derived_goal(vault, today)
+
+
+def _derived_goal(vault: Vault, today: str) -> list[tuple]:
+    """One computed line (never written): the open tracks' titles and the next dated
+    assessment. [] when there is neither."""
+    tracks = [
+        origin.neutral(str(n.fields.get("title") or n.id))
+        for n in vault.iter_notes("track")
+        if not is_private(n) and not ended(n)
     ]
+    test = next((a for a in _upcoming(vault, date.fromisoformat(today)) if not a["private"]), None)
+    parts = [f"Studying {', '.join(tracks[:3])}"] if tracks else []
+    if test:
+        name = origin.neutral(test["title"] or test["company"] or test["id"])
+        parts.append(f"next: {name} on {test['date'][:10]}")
+    return [("- " + "; ".join(parts), "")] if parts else []
 
 
 def learned(
