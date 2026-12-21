@@ -289,7 +289,7 @@ export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
     <div className="st4-d">
       <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /></div>
       {phone && has.length > 1 && (
-        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : s === 'paper' ? t('Timed paper') : t('Concepts') }))} />
+        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : s === 'paper' ? t('Paper') : t('Concepts') }))} />
       )}
       {on('courses') && <Courses p={p} />}
       {on('phases') && <Phases p={p} />}

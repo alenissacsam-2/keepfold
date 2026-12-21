@@ -56,7 +56,7 @@ function Score({ sit, done }: { sit: Sitting; done: (saved: boolean) => void }) 
   };
   return (
     <form className="st4-mock-score" onSubmit={(e) => void save(e)} noValidate>
-      <p>{rows.length ? t('Time is over. Type your marks.') : t('No section was sat.')}</p>
+      <p>{rows.length ? t('The paper is over. Type your marks.') : t('No section was sat.')}</p>
       {rows.map((r, i) => (
         <fieldset key={r.id} className="st4-np-f st4-mock-f">
           <legend>{word(r.id)} <span className="t-soft">{t('{time} used', { time: clock(r.seconds) })}</span></legend>
@@ -82,7 +82,7 @@ function useStatus(sit: Sitting | null): string {
     if (!sit) return setNote('');
     const at = sit.sections[sit.at], name = word(at.id), prev = sit.at ? word(sit.sections[sit.at - 1].id) : '';
     if (!was) setNote(t('Started. {name}, {n} minutes.', { name, n: at.minutes }));
-    else if (sit.over && !was.over) setNote(t('Time is over. Type your marks.'));
+    else if (sit.over && !was.over) setNote(t('The paper is over. Type your marks.'));
     else if (sit.at !== was.at) setNote(t('{done} is over. Next: {name}, {n} minutes.', { done: prev, name, n: at.minutes }));
   }, [sit?.at, sit?.over]); // eslint-disable-line react-hooks/exhaustive-deps
   return note;

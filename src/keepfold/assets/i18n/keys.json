@@ -9290,6 +9290,15 @@
     ],
     "plural": false
   },
+  "Paper": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Paper saved.": {
     "where": [
       "dash"
@@ -12873,6 +12882,15 @@
     ],
     "plural": false
   },
+  "The paper is over. Type your marks.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "The people you keep notes about show up here.": {
     "where": [
       "dash"
@@ -13285,22 +13303,12 @@
     ],
     "plural": false
   },
-  "Time is over. Type your marks.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/MockTimer.tsx"
-    ],
-    "plural": false
-  },
   "Timed paper": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/study/MockTimer.tsx",
-      "src/dash/study/PathDetail.tsx"
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },

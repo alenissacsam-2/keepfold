@@ -304,3 +304,9 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-mock-n { grid-column: 1 / -1; }
   .st4-mock-btns .k-btn { flex: 1 1 100%; justify-content: center; }
 }
+
+/* a phone's section switcher keeps to one line and scrolls inside itself, never the page */
+@media (max-width: 639.98px) {
+  .st4-d > .k-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .st4-d > .k-seg button { flex: none; white-space: nowrap; padding: 0 12px; }
+}
