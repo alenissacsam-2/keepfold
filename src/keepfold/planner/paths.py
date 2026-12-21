@@ -137,7 +137,9 @@ def paths(
     if not groups:
         return []
     shown = plans(vault, catalog, hide, pcs, include_ended=True) if pool.tracks else []
-    problems = {n.id: n.fields.get("status") for n in read_notes(vault, "problem")}
+    problems = {  # a private problem counts nowhere, not even as a number
+        n.id: n.fields.get("status") for n in read_notes(vault, "problem") if not is_private(n)
+    }
     by_id = {p["id"]: p for p in shown}
     ctx = _Ctx(catalog, pcs, hide, today, created, activity(), by_id, pool, problems)
     found = [_path(key, group, ctx) for key, group in groups.items()]
