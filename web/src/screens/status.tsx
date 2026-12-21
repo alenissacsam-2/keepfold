@@ -143,11 +143,11 @@ function Edition() {
   const ed = useStore(app).edition;
   const choice = useStore(biz).choice;
   const e = EDITIONS.find((x) => x[0] === ed);
-  if (ed === 'student' || !e) return null; // Student is today's app and shows no card
-  const sub = `${e[2]} ${t('Study and placement screens are off; your notes are unchanged.')}` + (ed === 'business' && choice && bizWord(choice) ? ` ${bizWord(choice)}.` : '');
+  if (!e) return null;
+  const sub = e[2] + (ed !== 'student' ? ` ${t('Study and placement screens are off; your notes are unchanged.')}` : '') + (ed === 'business' && choice && bizWord(choice) ? ` ${bizWord(choice)}.` : '');
   return (
     <Panel title={t('Edition')} id="edition">
-      <SettingsRow label={e[1]} value={ed === 'business' ? t('Business') : t('Personal')} detail={sub}
+      <SettingsRow label={e[1]} value={ed === 'business' ? t('Business') : ed === 'student' ? t('Student') : t('Personal')} detail={sub}
         actions={<><Button onClick={() => show('about', true)}>{t('Change')}</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
     </Panel>
   );

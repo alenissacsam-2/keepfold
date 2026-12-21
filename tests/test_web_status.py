@@ -1007,7 +1007,7 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         [wait(500), ev("!!document.querySelector('#edition')")],
     )
     clean(out)
-    assert out["v"][-1] is False  # Student is today's app and shows no card
+    assert out["v"][-1] is True  # Student has its own card now
 
 
 REPORT = "[...document.querySelectorAll('#report button')].map((b) => b.textContent)"

@@ -421,7 +421,6 @@
   "Evidence trail": "सबूत की कड़ी",
   "Exact: counted or quoted from your pages": "सटीक: आपके पेज से गिना या उद्धृत किया गया",
   "Exams": "परीक्षाएँ",
-  "Exams, courses and placements: reviews, tests and your next question.": "परीक्षाएँ, कोर्स और प्लेसमेंट: रिवीज़न, टेस्ट और आपका अगला सवाल।",
   "Expiring": "खत्म होने वाला",
   "Explain": "समझाएँ",
   "Explain back: {title}": "वापस समझाएँ: {title}",
@@ -980,7 +979,6 @@
   "Once a browser is found on this computer, import its history and its progress shows here.": "इस कंप्यूटर पर ब्राउज़र मिलते ही उसकी हिस्ट्री इम्पोर्ट करें, और उसकी प्रोग्रेस यहाँ दिखेगी।",
   "One domain per line; a domain covers its subdomains.": "हर लाइन में एक डोमेन; एक डोमेन अपने सबडोमेन भी कवर करता है।",
   "One goal, with a date if it has one": "एक लक्ष्य, तारीख के साथ अगर हो",
-  "One memory for every AI app: today, open loops, people, chats and your journal.": "हर AI ऐप के लिए एक मेमोरी: आज, खुले लूप, लोग, चैट और आपकी डायरी।",
   "One more check after a break": "छुट्टी के बाद एक और जाँच",
   "One more step": "बस एक और स्टेप",
   "One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.": "आपके नोट्स का एक पेज और 3D ब्रेन, जो Keepfold के बिना भी खुलता है। इसमें निजी आइटम कभी नहीं होते।",
@@ -1638,7 +1636,6 @@
     "one": "आपके पास Keepfold के इस्तेमाल लायक {n} मॉडल पहले से है। एक इस्तेमाल करें, और कुछ और डाउनलोड नहीं होगा।",
     "other": "आपके पास Keepfold के इस्तेमाल लायक {n} मॉडल पहले से हैं। एक इस्तेमाल करें, और कुछ और डाउनलोड नहीं होगा।"
   },
-  "You can change this later in About you.": "आप इसे बाद में “आपके बारे में” में बदल सकते हैं।",
   "You have the latest version": "आपके पास नवीनतम वर्शन है",
   "You joined a team": "आप एक टीम से जुड़ गए",
   "You kept {n} this week.": "आपने इस हफ़्ते {n} रखे।",
@@ -2258,7 +2255,6 @@
   "{title}, open in Obsidian": "{title}, Obsidian में खोलें",
   "{tradeoff} {larger}": "{tradeoff} {larger}",
   "{weekday}, {time}": "{weekday}, {time}",
-  "{what} You can change this later in About you.": "{what} आप इसे बाद में “आपके बारे में” में बदल सकते हैं।",
   "{what} {size} to download and {ram} of memory.": "{what} {size} डाउनलोड और {ram} मेमोरी।",
   "{what}… {secs} s": "{what}… {secs} सेकंड",
   "{where}, {files}": "{where}, {files}",
@@ -2466,5 +2462,22 @@
   "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
     "one": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहा है।",
     "other": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहे हैं।"
-  }
+  },
+  "A teacher and friend that grows with you: it knows what you know, what you don’t, and what is due.": "एक शिक्षक और दोस्त जो आपके साथ बढ़ता है: वह जानता है कि आप क्या जानते हैं, क्या नहीं जानते, और क्या देय है।",
+  "After 1.0": "1.0 के बाद",
+  "Every AI app you connect can teach: ask it to teach you or to clarify, or just talk": "आपका जोड़ा हुआ हर AI ऐप सिखा सकता है: उससे सिखाने या समझाने को कहें, या बस बात करें",
+  "Everything in Personal": "Personal का सब कुछ",
+  "Everything in Personal is here too": "Personal का सब कुछ यहाँ भी है",
+  "Everything stays on this computer": "सब कुछ इसी कंप्यूटर पर रहता है",
+  "Home shows today, open loops, people and your journal": "होम पर आज, खुले काम, लोग और आपकी डायरी दिखती है",
+  "Picks your next question from what is due": "जो देय है, उसी से आपका अगला सवाल चुनता है",
+  "It remembers how you work and which tools you use for each task": "यह याद रखता है कि आप कैसे काम करते हैं और हर काम में कौन से टूल इस्तेमाल करते हैं",
+  "No backup yet.": "अभी तक कोई बैकअप नहीं है।",
+  "One brain every AI app plugs into.": "एक ब्रेन, जिससे हर AI ऐप जुड़ता है।",
+  "One memory that every AI app reads and adds to": "एक याददाश्त, जिसे हर AI ऐप पढ़ता है और जिसमें जोड़ता है",
+  "Reviews, quizzes and study plans that follow your exams": "रिव्यू, क्विज़ और पढ़ाई की योजनाएँ जो आपकी परीक्षाओं के साथ चलती हैं",
+  "Shared spaces for each team": "हर टीम के लिए साझा स्पेस",
+  "Student": "छात्र",
+  "You can switch any time in About you.": "आप कभी भी “आपके बारे में” में जाकर बदल सकते हैं।",
+  "Your AI chats, notes and calendar become pages you can ask about": "आपकी AI चैट, नोट्स और कैलेंडर ऐसे पेज बन जाते हैं जिनके बारे में आप पूछ सकते हैं"
 }

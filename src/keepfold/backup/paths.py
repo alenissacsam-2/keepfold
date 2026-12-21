@@ -34,6 +34,7 @@ __all__ = (
     "last",
     "encrypted",
     "age_days",
+    "unsaved",
     "due",
     "stale",
     "tmp_dir",
@@ -131,6 +132,16 @@ def age_days(root: Path, now: float | None = None) -> int | None:
         return None if p is None else int(((now or time.time()) - p.stat().st_mtime) // 86400)
     except OSError, VaultError:
         return None
+
+
+def unsaved(root: Path, now: float | None = None, grace_days: int = 3) -> bool:
+    """No backup exists and the vault was made `grace_days` or more ago (the stamp's age). Home's
+    one quiet line; false when the stamp is missing or the backup folder is unusable."""
+    try:
+        made = (Path(root) / vault_format.STAMP).stat().st_mtime
+        return last(root) is None and ((now or time.time()) - made) >= grace_days * 86400
+    except OSError, VaultError:
+        return False
 
 
 def due(root: Path, now: float | None = None) -> bool:

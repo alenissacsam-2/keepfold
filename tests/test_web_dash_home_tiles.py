@@ -1228,3 +1228,25 @@ def test_y_n_and_s_answer_the_needs_you_card_unless_a_field_has_the_key(tmp_path
     assert v["keys"] == ["S", "N", "Y"] and "not confirmed by you" in v["guess"]
     assert v["typed"] == 0 and len(v["posted"]) == 1
     assert out["errors"] == [] and out["csp"] == []
+
+
+# ---- the backup line: one quiet line, only when the app says no backup exists ----
+
+
+@pytest.mark.parametrize("edition", ["student", "personal"])
+def test_home_shows_the_no_backup_line_only_when_the_app_sends_it(tmp_path, url, edition):
+    shot = os.environ.get("KEEPFOLD_SHOTS")
+    steps = [until(HOME), wait(300)]
+    if shot:
+        Path(shot).mkdir(parents=True, exist_ok=True)
+        steps.append({"op": "shot", "path": str(Path(shot) / f"home-backup-{edition}.png")})
+    steps.append(
+        E("line", "[...document.querySelectorAll('.hm-backup')].map((p) => p.textContent)")
+    )
+    make = student if edition == "student" else memory
+    out = run(
+        tmp_path, url, steps, init=app(make(no_backup="keepfold backup setup"), NEEDS + ASKED)
+    )
+    assert out["by"]["line"] == ["No backup yet. keepfold backup setup"]
+    out = run(tmp_path, url, steps[:2] + [steps[-1]], init=app(make(), NEEDS + ASKED))
+    assert out["by"]["line"] == []

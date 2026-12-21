@@ -131,3 +131,15 @@ def test_auto_rotation_keeps_newest_four(root):
     new = backup.backup(root, reason="auto")
     kept = backup.zips(backup.folder(root), "auto")
     assert len(kept) == 4 and kept[-1] == new and kept[0].name.startswith("keepfold-20260103")
+
+
+def test_unsaved_only_when_old_and_no_zip(root):
+    stamp = root / ".keepfold" / "format.json"
+    stamp.parent.mkdir(exist_ok=True)
+    stamp.write_text("{}")
+    assert backup.unsaved(root) is False  # made just now
+    old = time.time() - 4 * DAY
+    os.utime(stamp, (old, old))
+    assert backup.unsaved(root) is True  # 4 days, nothing saved
+    _zip(root, days=30)
+    assert backup.unsaved(root) is False  # any backup ends the line

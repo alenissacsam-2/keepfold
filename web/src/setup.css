@@ -140,3 +140,15 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 #welcome .wg-found .kr-detail { padding-inline-start: 32px; }
 #welcome .wg-found .kr-row { padding-block: 10px; }
 .wg-ok .mono { min-width: 0; overflow-wrap: anywhere; }
+/* first run: one card per edition; the cards are the radios */
+.wg-eds { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.wg-ed { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; box-sizing: border-box; padding: 16px 18px; border: 0; border-radius: calc(20px * var(--brm)); background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.wg-ed:active { transform: scale(0.98); transition-duration: 80ms; }
+.wg-ed[data-checked] { box-shadow: 0 0 0 2px var(--tx); }
+.wg-ed[data-disabled] { cursor: not-allowed; box-shadow: 0 0 0 1px var(--hair2); color: var(--tx2); }
+.wg-ed[data-disabled]:active { transform: none; }
+.wg-ed-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.wg-ed-lead { color: var(--tx2); font-size: 13.5px; line-height: 1.4; }
+.wg-ed-line { position: relative; padding-inline-start: 14px; font-size: 13.5px; line-height: 1.4; }
+.wg-ed-line::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
+@media (forced-colors: active) { .wg-ed[data-checked] { forced-color-adjust: none; box-shadow: 0 0 0 3px Highlight; } }
