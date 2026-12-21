@@ -194,7 +194,12 @@ def today(
         []
         if review
         else _resolve_lane(
-            plan, due=due, boost=boost, pcs=pcs, events=events, slots=min(RESOLVE_MAX, left)
+            plan,
+            due=due,
+            boost=boost,
+            pcs=pcs,
+            events=events,
+            slots=min(RESOLVE_MAX, left),
         )
     )
     out += warm + first + by_subject + resolves + new
@@ -457,6 +462,7 @@ def _resolve_item(plan: _Plan, pid: str, concept: str, title: str) -> dict:
     why = f"{entry.title if entry else concept} is due"
     return {
         **plan.item("refresh", pid, why, title=f"Re-solve {title}"),
+        "state": plan.state_of(concept),  # the problem has no level; its concept's shows
         "subject": _subject(plan.catalog, concept),
     }
 

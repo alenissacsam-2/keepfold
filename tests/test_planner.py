@@ -1018,7 +1018,8 @@ def test_due_concept_brings_its_solved_problem_back(v):
     items = plan(v, {"two-pointers": due("two-pointers", 0.2)})
     (item,) = _resolves(items)
     assert item["kind"] == "refresh" and item["id"] == "lc-9"
-    assert item["title"] == "Re-solve Two Sum Ten" and item["state"] is None
+    assert item["title"] == "Re-solve Two Sum Ten"
+    assert item["state"] == "needs_refresh"  # the concept's level, not the problem's
     assert item["why"].endswith(" is due")
 
 
