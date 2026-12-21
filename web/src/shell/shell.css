@@ -4,8 +4,10 @@
    opacity ever animate; reduced motion turns it all off (tokens.css). */
 .ks { --ks-left: 278px; --ks-pad: 40px; min-height: 100dvh; color: var(--tx); }
 .ks[data-folded] { --ks-left: 104px; }
-:root { --ks-bottom: 0px; }
-html:has(.ks-dock) { --ks-bottom: 100px; }
+:root { --ks-bottom: 0px; --ks-clear: 40px; }
+/* --ks-bottom is where the job line and the toasts sit (just above the dock or the tab bar); --ks-clear is how far the page keeps its last line
+   off the bottom: the dock (62 + 26) plus 48 px of air on a desktop with a dock, the tab bar and the home-bar inset plus 48 px on a phone */
+html:has(.ks-dock) { --ks-bottom: 100px; --ks-clear: 136px; }
 [hidden] { display: none !important; }
 
 /* ---- the sidebar ---- */
@@ -54,12 +56,22 @@ html:has(.ks-dock) { --ks-bottom: 100px; }
 .ks-side :focus-visible, .ks-tabs :focus-visible, .ks-dock :focus-visible, .ks-sheet :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ---- the main column: centred, 1080 wide, room under it for the dock ---- */
-.ks-main { box-sizing: border-box; min-width: 0; margin-left: var(--ks-left); padding: 30px var(--ks-pad) calc(var(--ks-bottom) + 40px); --pad: var(--ks-pad); }
+.ks-main { box-sizing: border-box; min-width: 0; margin-left: var(--ks-left); padding: 30px var(--ks-pad) var(--ks-clear); --pad: var(--ks-pad); }
+/* a soft skirt under the floating bar: what scrolls beneath it blurs out instead of showing sharp below the glass (no blur, no skirt, when transparency is off) */
+.ks::after {
+  content: ""; position: fixed; left: var(--ks-left); right: 0; bottom: 0; z-index: 4; height: calc(var(--ks-clear) - 24px); pointer-events: none; display: none;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to top, #000 35%, transparent); mask-image: linear-gradient(to top, #000 35%, transparent);
+}
+html:has(.ks-dock) .ks::after { display: block; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) { .ks::after { display: none !important; } }
+html:has([data-full]) .ks::after { display: none !important; }
 .ks-wrap { position: relative; max-width: 1080px; margin: 0 auto; }
 .ks-main h1:focus { outline: none; }
 .ks-main h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 
 /* ---- the page head ---- */
+/* the head sits straight on the sky, where only ink and ink-2 are safe (tokens.css): a soft text colour inside it reads ink-2 */
+.ks-head { --tx2: var(--color-ink-2); }
 .ks-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
 .ks-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: 10px; min-height: 120px; }
 .ks-hero:not([data-mascot]) { grid-template-columns: minmax(0, 1fr); min-height: 0; margin-bottom: 20px; }
@@ -153,7 +165,8 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 /* ---- under 768 px: no sidebar, a 20 px gutter, the tab bar, a bento of two columns ---- */
 @media (max-width: 767.98px) {
   .ks, .ks[data-folded] { --ks-left: 0px; --ks-pad: 20px; }
-  :root { --ks-bottom: calc(70px + 26px + 16px + env(safe-area-inset-bottom, 0px)); } /* the tab bar's height and lift, 16 px of air, the home-bar inset: the last tile clears the bar */
+  :root { --ks-bottom: calc(70px + 26px + 16px + env(safe-area-inset-bottom, 0px)); --ks-clear: calc(70px + 26px + 48px + env(safe-area-inset-bottom, 0px)); } /* the tab bar's height and lift, the home-bar inset: the job line clears the bar by 16 px, the last tile by 48 */
+  .ks::after { display: block; }
   .ks-side, .ks-dock { display: none; }
   .ks-tabs { display: grid; }
   .ks-main { padding-top: 18px; }
@@ -182,12 +195,20 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 .ks-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .ks-state { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 60ch; }
 .k-chip-icon { padding: 0; width: 40px; justify-content: center; border-radius: 50%; }
+.k-chip-icon[data-compact] { width: 32px; height: 32px; min-height: 32px; } /* the toolbar size of the Private lock (shell/Privacy.tsx) */
 .ks-date { white-space: nowrap; }
 .ks-acts { display: inline-flex; align-items: center; gap: 8px; }
 .ks-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
-@media (max-width: 767.98px) { .ks-hero-text h1, .ks-hero-text h1[data-display] { font-size: 2rem; } .ks-pills .k-chip-icon { display: none; } }
+@media (max-width: 767.98px) {
+  .ks-hero-text h1, .ks-hero-text h1[data-display] { font-size: 2rem; } .ks-pills .k-chip-icon { display: none; }
+  /* the phone's top bar: the date (or nothing) at the left, then search and the compact privacy pill, on one line */
+  .ks-top { flex-wrap: nowrap; } .ks-pills { margin-left: auto; }
+}
 @media (max-width: 899.98px) { .ks-hero[data-aside] { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 /* a long pill (the privacy pill naming two automatic calls) wraps on a narrow screen instead of pushing the page sideways */
 .ks-top { flex-wrap: wrap; }
 .k-pill { max-width: 100%; }
 .k-pill-btn { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; text-align: left; }
+/* the pill's screen-reader words (what automatic call is on, how many AI apps) sit inside it and wrap: anchored to the pill and one word wide, they never push a phone's page sideways */
+.k-pill, .k-pill-btn { position: relative; }
+.k-pill .visually-hidden { white-space: normal; }

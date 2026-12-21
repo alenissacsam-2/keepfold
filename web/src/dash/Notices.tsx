@@ -1,6 +1,6 @@
-import { CircleAlert, Download, LockOpen } from 'lucide-react';
-import { Btn, Icon, LockGlyph, Pill } from '../kit';
-import Tip from '../Tip';
+import { CircleAlert, Download } from 'lucide-react';
+import { Btn, Icon, Pill } from '../kit';
+import { PrivateLock } from '../shell/Privacy';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { MON } from './home/model';
@@ -9,18 +9,12 @@ import { applyUpdate, dash, pollNow, setPrivate } from './store';
 
 const fmtDay = (s: string) => (/^\d{4}-\d\d-\d\d$/.test(s) ? `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}` : s);
 
-/** The dashboard's private switch (live): private items show or hide. An icon chip beside the privacy pill. */
-export function PrivateToggle() {
-  const { priv } = useStore(dash);
+/** The dashboard's private switch (live): private items show or hide. An icon chip beside the privacy pill; `compact` is the
+ *  toolbar size (the Brain's toolbar can place it). */
+export function PrivateToggle({ compact }: { compact?: boolean }) {
+  const { priv, switching } = useStore(dash);
   if (!LIVE) return null;
-  const label = priv ? t('Hide private items') : t('Show private items');
-  return (
-    <Tip label={label} side="bottom">
-      <button type="button" className="k-chip k-chip-icon" aria-label={label} aria-pressed={priv} data-sound="tap" onClick={() => void setPrivate(!priv)}>
-        <Icon icon={priv ? LockOpen : LockGlyph} size={16} />
-      </button>
-    </Tip>
-  );
+  return <PrivateLock on={priv} busy={switching} compact={compact} onToggle={() => void setPrivate(!priv)} />;
 }
 
 // Installer mode: a button that restarts into the prepared update; any other mode: a link to Status, where Updates shows the command.

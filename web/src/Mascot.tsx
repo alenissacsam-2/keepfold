@@ -86,6 +86,8 @@ const Lid = () => (
   </>
 );
 const TAB = 'M175 125L204 118V131L182 147Z';
+// the part of the tab below the lid's seam crease: at rest it shows as a vermilion sliver, so the closed box reads as a box even at 40 px
+const SLIVER = 'M177 131L204 124V131L182 147Z';
 const Flap = () => (
   <>
     <path className="mk-fill-red" d={TAB} />
@@ -135,7 +137,7 @@ function Box({ state, clip }: { state: MascotState; clip: string }) {
           <Faces />
           <Opening />
           <FaceClip id={clip}><BigEyes /><Glad cls="glad" /></FaceClip>
-          <g className="lidg"><Top /></g>
+          <g className="lidg"><Top /><path className="sliver mk-fill-red" d={SLIVER} /></g>
           <path className="tab mk-fill-red" d={TAB} />
           <g className="pop"><Flap /></g>
         </>

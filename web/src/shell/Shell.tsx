@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMedia } from '../hooks';
 import PhoneTabs from './PhoneTabs';
+import { SearchContext } from './search';
 import Sidebar from './Sidebar';
 import type { Edition, Entry, NavId } from './nav';
 
@@ -34,7 +35,7 @@ type Props = {
   dock?: ReactNode;
   /** a slot under the sidebar's search row (the Business space picker) */
   sideSlot?: ReactNode;
-  /** controls the phone's You sheet carries beside the sky toggle (the dashboard's private switch, which a phone's page head has no room for) */
+  /** controls the phone's More sheet carries beside the sky toggle (the dashboard's private switch, which a phone's page head has no room for) */
   sheetExtra?: ReactNode;
   /** keeps a thought for the phone's + (POST /api/capture); absent in the static export */
   capture?: (text: string) => Promise<void>;
@@ -62,6 +63,7 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
     }
   };
   return (
+    <SearchContext.Provider value={onSearch}>
     <div className="ks" data-folded={folded || undefined}>
       <div inert={inert} className="ks-chrome">
         <Sidebar here={here} edition={edition} current={current} folded={folded} onFold={fold} onSearch={onSearch} onNavigate={onNavigate} review={review} live={live} slot={sideSlot} />
@@ -79,5 +81,6 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
       </main>
       {dock && <div inert={inert}>{dock}</div>}
     </div>
+    </SearchContext.Provider>
   );
 }

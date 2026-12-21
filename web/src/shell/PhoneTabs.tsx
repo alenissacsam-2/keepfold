@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { useState, type MouseEvent, type ReactNode } from 'react';
-import { Badge, Icon, PlusGlyph, SearchGlyph, UserGlyph } from '../kit';
+import { Badge, GridGlyph, Icon, PlusGlyph, SearchGlyph } from '../kit';
 import { t } from '../i18n';
 import QuickCapture from './QuickCapture';
 import { SkyToggle } from './Sidebar';
@@ -16,12 +16,12 @@ type Props = {
   live: boolean;
   /** keeps a thought (POST /api/capture); without it the + is not drawn (the static export has no server) */
   capture?: (text: string) => Promise<void>;
-  /** more controls in the You sheet, beside the sky toggle */
+  /** more controls in the More sheet, beside the sky toggle */
   extra?: ReactNode;
 };
 
-/** The phone's glass tab bar (under 768 px): Home, Brain, +, Study (Chat in the memory edition) and You. + opens quick
- *  capture; You opens a sheet with the rest of the sidebar. */
+/** The phone's glass tab bar (under 768 px): Home, Brain, +, Study (Chat in the memory edition) and More. + opens quick
+ *  capture; More opens a sheet with the rest of the sidebar. */
 export default function PhoneTabs({ here, edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
   const [you, setYou] = useState(false);
   const [keep, setKeep] = useState(false);
@@ -51,7 +51,7 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
         )}
         {tabs[2] && tab(tabs[2])}
         <button type="button" className="ks-tab" aria-haspopup="dialog" aria-expanded={you} aria-current={youOn ? 'true' : undefined} onClick={() => setYou(true)}>
-          <Icon icon={UserGlyph} size={24} /><span>{t('You')}</span>
+          <Icon icon={GridGlyph} size={24} /><span>{t('More')}</span>
           {review > 0 && <><Badge className="ks-tab-n" aria-hidden="true">{review}</Badge><span className="visually-hidden">{t(', {n} waiting', { n: review })}</span></>}
         </button>
       </nav>
@@ -61,7 +61,7 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
           <Dialog.Backdrop className="scrim ks-sheet-scrim" />
           <Dialog.Popup className="ks-sheet">
             <span className="ks-grab" aria-hidden="true" />
-            <Dialog.Title render={<h2 />} className="ks-sheet-title">{t('You')}</Dialog.Title>
+            <Dialog.Title render={<h2 />} className="ks-sheet-title">{t('More')}</Dialog.Title>
             <div className="ks-sheet-list">
               {rest.map((it) => (
                 <a key={it.id} className="ks-item" href={hrefOf(it, here)} aria-current={it.id === current ? 'page' : undefined} onClick={(e) => go(e, it)}>

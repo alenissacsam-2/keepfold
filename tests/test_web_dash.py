@@ -1447,7 +1447,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     v = out["by"]
     light_bg, dark_bg = (
         "rgb(214, 230, 255)",
-        "rgb(26, 25, 32)",
+        "rgb(9, 8, 12)",
     )  # the day sky's and the night sky's ground (the run loads at ?sky=day)
     assert v["start"] == [
         None,

@@ -277,7 +277,7 @@ def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_la
     # Home, Brain and Study belong to the dashboard's page; Chat, Needs you, Wrap-up and Settings to this one
     assert hrefs == ["/#home", "/#brain", "#chat", "/#study", "#review", "#tonight", "#settings"]
     assert navs == 1 and navs_phone == 1  # one Sections landmark at a time
-    assert tabs == ["Home", "Brain", "", "Study", "You"]  # the + has a name, not a word
+    assert tabs == ["Home", "Brain", "", "Study", "More"]  # the + has a name, not a word
     assert sheet == ["Chat", "Needs you", "Wrap-up", "Vault & Settings", "Search or do"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -527,9 +527,9 @@ def test_the_tab_bar_replaces_the_sidebar_under_768_with_no_sideways_scroll_and_
     assert v[3] == [False, True, True]  # 320: tab bar, no sideways scroll
     assert v[4] == [
         "What AI apps were told",
-        "You",
-    ]  # Settings is in the You sheet, so You is the current tab
-    assert v[5] == ["Home", "Brain", "Keep a thought", "Chat", "You"]
+        "More",
+    ]  # Settings is in the More sheet, so More is the current tab
+    assert v[5] == ["Home", "Brain", "Keep a thought", "Chat", "More"]
     assert v[6] == ["#chat", "Chat", "Chat", True]
     assert v[-2] == 1 and v[-1] is True  # one capture, and the sheet closed
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
@@ -589,7 +589,7 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chose
     v = out["vals"]
     day_bg, night_bg = (
         "rgb(214, 230, 255)",
-        "rgb(26, 25, 32)",
+        "rgb(9, 8, 12)",
     )  # the sky's ground at day and at night
     assert v[1] == [None, day_bg]  # System: no data-theme, the sky decides
     assert v[2] == [
@@ -1854,7 +1854,7 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
     )
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
     assert (
-        theme.count("--glass-bg: rgb(29 27 34 / 0.8)") == 2
+        theme.count("--glass-bg: rgb(30 28 35 / 0.8)") == 2
         and theme.count("--color-ink-soft: #a9a5b6") == 2
     )
     assert not re.search(
@@ -2069,8 +2069,8 @@ def test_the_sidebar_and_the_tab_bar_mark_the_current_place_and_follow_a_click(t
     assert v[2] == ["Chat"] and v[3] == ["Needs you, 3 waiting"]  # one pill, never two
     assert v[5] == ["Chat"]  # the bar follows a click
     assert v[8] == [
-        "You3, 3 waiting"
-    ]  # a place only the You sheet holds marks You (with the count it carries)
+        "More3, 3 waiting"
+    ]  # a place only the More sheet holds marks More (with the count it carries)
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -2085,10 +2085,51 @@ def test_the_shell_chrome_is_fixed_glass_that_stays_still_while_pages_cross_fade
         tok,
     )
     assert "animation-timeline" not in css  # no scroll-driven rule on the chrome
-    # what the old phone top bar said stays visible: the privacy pill names every automatic call that is on
+    # what the old phone top bar said stays reachable: the one privacy pill names every automatic call that is on (its tooltip and
+    # a screen reader; the visible words are the shared "Kept on this computer", "Local" on a phone)
     badge = (SRC / "LocalBadge.tsx").read_text(encoding="utf-8")
-    assert (
-        "Local, plus {apps}" in badge
-        and "Kept on this computer" in badge
-        and "Connected AI apps: {n}" in badge
+    pill = (SRC / "shell" / "Privacy.tsx").read_text(encoding="utf-8")
+    assert "Local, plus {apps}" in badge and "Connected AI apps: {n}" in badge
+    assert "Kept on this computer" in pill and "t('Local')" in pill and "<PrivacyPill" in badge
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_manage_page_wears_the_same_privacy_pill_and_private_lock_as_home_and_the_phone_says_more_and_has_search(
+    tmp_path, url
+):
+    pills = "[...document.querySelectorAll('.ks-pills > *')].filter((e) => e.offsetParent !== null).map((e) => [e.tagName, e.getAttribute('aria-label') || (e.querySelector('#lb-net') || e).textContent.trim(), !!e.querySelector('svg')])"
+    look = "(() => { const p = document.querySelector('#local-badge'); const s = getComputedStyle(p); return [s.boxShadow, p.className]; })()"
+    out = run_page(
+        tmp_path,
+        url + "#status",
+        [
+            READY,
+            until("!!document.querySelector('#local-badge')"),
+            ev(pills),
+            ev(look),
+            {"op": "viewport", "w": 390, "h": 800},
+            until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
+            wait(200),
+            ev(pills),
+            ev(
+                "[...document.querySelectorAll('.ks-tabs .ks-tab')].map((t) => t.textContent.trim())"
+            ),
+            ev(
+                "(() => { const b = document.querySelector('.ks-pills button[aria-label=\"Search or do\"]'); return !!b && b.offsetWidth >= 40; })()"
+            ),
+        ],
+        init=[STUB],
     )
+    v = out["vals"]
+    # desktop: the Private lock, then the pill with its lock glyph and the same words Home says; neutral, no ember ring
+    assert v[2] == [
+        ["BUTTON", "Show private items", True],
+        ["BUTTON", "Kept on this computer", True],
+    ]
+    assert "255, 91, 54" not in v[3][0] and "k-pill" in v[3][1]
+    # phone: a search button, the compact pill (lock and "Local"), the lock moves into the More sheet; the fourth tab is More
+    assert [x[1] for x in v[5]] == ["Search or do", "Local"]
+    assert v[6][-1] == "More" and "You" not in v[6]
+    assert v[7] is True
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0

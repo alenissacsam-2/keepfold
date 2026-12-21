@@ -5,7 +5,6 @@ import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useEyes } from '../eyes';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { LockGlyph, Pill } from '../kit';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
 import { greeting } from '../shell/phase';
@@ -48,7 +47,7 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
         lead={isHome ? <Lead /> : undefined}
         date={isHome}
-        pill={<><PrivateToggle /><Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill></>}
+        lock={<PrivateToggle />}
         mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
       />}
       <div className="dash"><Screen /></div>

@@ -980,3 +980,19 @@ def test_the_shots_page_shows_every_state_and_reaction_in_both_themes(tmp_path, 
     assert by["press"][7] == "true" and by["yawn"][8] == "true"
     assert by["tap"][2] == "hop" and by["flustered"][2] == "flustered" and by["chomp"][2] == "chomp"
     assert by["night tap"][2] == "stretch" and by["eyes tap"][2] == "glad"
+
+
+def test_the_resting_box_shows_a_sliver_of_the_vermilion_tab_at_the_lid_seam_and_no_other_pose_does():
+    """Review 21 Dec: at 40 px the closed box read as a flat cube. At rest (idle, full box) a sliver of the tab shows below the seam
+    crease, inside the lid group so it lifts with the lid; it is static, so reduced motion needs nothing; wake, sleep, saving and recall
+    draw none, and the tab itself still shows only in the flustered face."""
+    src = (ROOT / "web" / "src" / "Mascot.tsx").read_text(encoding="utf-8")
+    assert src.count('className="sliver mk-fill-red"') == 1
+    idle = src.split("case 'idle':")[1].split("case 'wake':")[0]
+    assert '<g className="lidg"><Top /><path className="sliver mk-fill-red"' in idle
+    assert "sliver" not in src.split("case 'wake':")[1]
+    css = (ROOT / "web" / "src" / "mascot.css").read_text(encoding="utf-8")
+    assert "sliver" not in css  # no animation, no opacity rule: it is just drawn
+    assert (
+        ".mascot[data-state='idle'] :is(.glad, .pop, .tab){opacity:0}" in css
+    )  # the real tab stays hidden at rest

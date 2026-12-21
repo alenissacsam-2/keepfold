@@ -2,6 +2,18 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The privacy pill is the same on Home and on every other page: a lock and "Kept on this computer", with no coral ring. What can leave this PC stays one click away on the pill, and the Private lock now sits beside it on every page, not only on Home. On a phone the pill is a lock and "Local", with a search button next to it.
+- On a phone the last tab, "You", is now "More" with a grid icon.
+- At night the ground is darker and the cards and tiles lift off it, and the stone tile is warm charcoal instead of purple.
+- The bar at the bottom is no longer sharp against what scrolls under it: the page keeps clear of it and a soft blur fades the content out below the dock or the tab bar.
+- Selects and text boxes share one solid field colour, and a button that is working shows a small turning ring.
+- The command palette's search box keeps the soft divider line under it when it is focused, instead of a black box and rule.
+- The closed Keepfold box shows a sliver of its vermilion tab at the lid, so it reads as a box even at 40 px.
+
 ## [0.11.1] - 2026-12-21
 
 ### Changed

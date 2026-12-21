@@ -124,12 +124,12 @@ PAIRS = [
     ("light", "vermilion-ink", "sheet", TEXT, 4.89),
     ("light", "vermilion-ink", "slip", TEXT, 4.69),
     ("light", "rail-text", "rail", TEXT, 16.5),
-    ("dark", "ink", "sheet", TEXT, 15.33),
-    ("dark", "ink-soft", "sheet", TEXT, 7.10),
-    ("dark", "ink-faint", "sheet", TEXT, 6.10),
+    ("dark", "ink", "sheet", TEXT, 15.17),
+    ("dark", "ink-soft", "sheet", TEXT, 7.02),
+    ("dark", "ink-faint", "sheet", TEXT, 6.03),
     ("dark", "edge", "sheet", MARK, None),
     ("dark", "vermilion", "sheet", TEXT, None),
-    ("dark", "vermilion-ink", "sheet", TEXT, 6.63),
+    ("dark", "vermilion-ink", "sheet", TEXT, 6.56),
     ("dark", "eye", "ink", TEXT, 16.28),
     ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
@@ -369,3 +369,39 @@ def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_unto
     # the content-language rule stays on :lang(); the summary no longer inherits the page leading
     lib = (SRC / "dash" / "reader.css").read_text(encoding="utf-8")
     assert ".rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }" in lib
+
+
+def _blend(fg: tuple[int, int, int], alpha: float, bg: str) -> str:
+    b = [int(bg[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(
+        f"{round(alpha * f + (1 - alpha) * g):02x}" for f, g in zip(fg, b, strict=True)
+    )
+
+
+def test_night_has_elevation_the_card_and_the_tile_lift_off_a_darker_ground():
+    """Review 21 Dec: at night the tiles melted into the ground. The matte card and the lit-glass tile are each at least
+    1.15:1 off the ground, the stone tile is warm charcoal (red above blue), and soft text still holds on the tile."""
+    night = _find(NIGHT_SELECTOR)
+    assert ratio(DARK["sheet"], DARK["kraft"]) >= 1.15
+    m = re.fullmatch(r"rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)", night["--tile-bg"].split(";")[0])
+    assert m, night["--tile-bg"]
+    tile = _blend(tuple(int(x) for x in m.groups()[:3]), float(m.group(4)), DARK["kraft"])
+    assert ratio(tile, DARK["kraft"]) >= 1.15
+    assert ratio(DARK["ink-soft"], tile) >= TEXT
+    stone = night["--stone"]
+    assert int(stone[1:3], 16) > int(stone[5:7], 16)  # warm: red over blue
+    assert ratio(DARK["ink"], stone) >= TEXT and ratio(DARK["ink-soft"], stone) >= TEXT
+    sky = _find(":root")
+    assert sky["--sky-night-2"] == DARK["kraft"]  # the sky's middle stop is the ground
+
+
+def test_text_placed_straight_on_the_sky_takes_ink_never_the_soft_inks():
+    """The page head sits on the raw sky, where ink-soft and ink-faint are for cards only (tokens.css). Its secondary text
+    variable is lifted to ink-2, and its own rules never set a soft colour."""
+    css = (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
+    head = [d for _, s, d in _blocks(css) if s.strip() == ".ks-head"]
+    assert head and head[0]["--tx2"] == "var(--color-ink-2)"
+    soft = re.compile(r"var\(--(?:color-ink-soft|color-ink-faint|tx2)\)")
+    for _, s, d in _blocks(css):
+        if re.search(r"\.ks-(?:lead|date|hero-text|top)\b", s):
+            assert not soft.search(d.get("color", "")), (s, d["color"])

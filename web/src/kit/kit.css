@@ -23,6 +23,10 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-btn[data-variant="ghost"] { background: transparent; color: var(--tx2); }
 .k-btn[data-variant="ghost"]:hover { box-shadow: 0 0 0 1px var(--hair2); }
 .k-btn[aria-busy="true"] { cursor: progress; opacity: 0.7; }
+/* a busy button shows a small ring that turns before its label (a still arc for reduced motion) */
+.k-btn[aria-busy="true"]::before { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: k-spin 700ms linear infinite; }
+@keyframes k-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .k-btn[aria-busy="true"]::before { animation: none; } }
 .k-btn[disabled], .k-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 /* a count inside a button ("9 min") */
 .k-btn .k-t { padding: 2px 8px; border-radius: 9px; background: var(--fill); font-size: 13px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
@@ -70,7 +74,6 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
   .k-bars-row b { background: GrayText; } .k-bars-row b[data-lit] { background: Highlight; box-shadow: none; }
 }
 
-/* a Pill that opens something (the privacy pill) */
+/* a Pill that opens something (the privacy pill): the same neutral capsule, never ember, whatever is on */
 .k-pill-btn { border: 0; font: inherit; font-size: 13.5px; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .k-pill-btn:active { transform: scale(0.97); transition-duration: 80ms; }
-.k-pill-btn[data-on="true"] { box-shadow: 0 0 0 1px var(--hair2), 0 0 0 3px rgb(255 91 54 / 0.16); }

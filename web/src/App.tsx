@@ -1,6 +1,7 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect } from 'react';
 import JobLine from './JobLine';
+import AppPrivateLock from './AppPrivateLock';
 import LocalBadge from './LocalBadge';
 import Section from './Section';
 import SettingsIndex from './SettingsIndex';
@@ -96,7 +97,8 @@ export default function App() {
           inert={!!gone}
           capture={embedded() ? undefined : capture}
           sideSlot={<SpaceSlot />}
-          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} pill={<LocalBadge />} />}
+          sheetExtra={<AppPrivateLock />}
+          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<LocalBadge />} />}
           notice={gone && (
             <p id="gone" className="gone" role="alert">
               {gone}

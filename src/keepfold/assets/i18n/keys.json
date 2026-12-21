@@ -4303,10 +4303,11 @@
   },
   "Hide private items": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/Notices.tsx"
+      "src/shell/Privacy.tsx"
     ],
     "plural": false
   },
@@ -5480,10 +5481,7 @@
       "dash"
     ],
     "files": [
-      "src/LocalBadge.tsx",
-      "src/dash/App.tsx",
-      "src/dash/study/Study.tsx",
-      "src/shell/PageHead.tsx"
+      "src/shell/Privacy.tsx"
     ],
     "plural": false
   },
@@ -6089,6 +6087,16 @@
     ],
     "plural": false
   },
+  "Local": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Privacy.tsx"
+    ],
+    "plural": false
+  },
   "Local AI access (LM Studio only)": {
     "where": [
       "app"
@@ -6419,6 +6427,16 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "More": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/PhoneTabs.tsx"
     ],
     "plural": false
   },
@@ -8673,6 +8691,7 @@
       "dash"
     ],
     "files": [
+      "src/AppPrivateLock.tsx",
       "src/chat/Message.tsx",
       "src/dash/store.ts",
       "src/screens/browse.tsx"
@@ -10072,6 +10091,7 @@
       "dash"
     ],
     "files": [
+      "src/shell/PageHead.tsx",
       "src/shell/PhoneTabs.tsx",
       "src/shell/Sidebar.tsx"
     ],
@@ -10596,10 +10616,11 @@
   },
   "Show private items": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/Notices.tsx"
+      "src/shell/Privacy.tsx"
     ],
     "plural": false
   },
@@ -13540,8 +13561,7 @@
     ],
     "files": [
       "src/chat/Message.tsx",
-      "src/dash/sections.ts",
-      "src/shell/PhoneTabs.tsx"
+      "src/dash/sections.ts"
     ],
     "plural": false
   },

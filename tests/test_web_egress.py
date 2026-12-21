@@ -137,7 +137,7 @@ from keepfold import egress as egress_mod  # noqa: E402
 from keepfold.app import wizard  # noqa: E402
 
 LAB = "#shell-story"
-BADGE = "(() => { const b = document.querySelector('#local-badge'); return b && [b.tagName, b.dataset.on, b.querySelector('#lb-net').textContent, b.querySelector('#lb-apps').textContent, b.getAttribute('aria-busy')]; })()"
+BADGE = "(() => { const b = document.querySelector('#local-badge'); return b && [b.tagName, b.dataset.on, b.querySelector('#lb-net').textContent, b.querySelector('#lb-apps').textContent, b.getAttribute('aria-busy'), b.title || null]; })()"
 BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = getComputedStyle(b); return [s.boxShadow, getComputedStyle(b.querySelector('#lb-net')).color, getComputedStyle(document.body).color, b.offsetHeight]; })()"
 ROWS = """[...document.querySelectorAll('#egress .kr-row')].map((r) => ({ id: r.id, label: r.querySelector('.kr-label').textContent,
   state: (r.querySelector('.k-state') || {}).textContent || null, detail: r.querySelector('.kr-detail').textContent,
@@ -196,29 +196,34 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         "Kept on this computer",
         "Connected AI apps: 2",
         None,
+        None,
     ]
+    # one shared pill: the visible words never change; what is on rides in the title (and to a screen reader), never in colour
     assert got["update"][0] == [
         "BUTTON",
         "true",
-        "Local, plus update check",
+        "Kept on this computer",
         "Connected AI apps: 0",
         None,
+        "Local, plus update check",
     ]
     assert got["both"][0] == [
         "BUTTON",
         "true",
-        "Local, plus update check and cloud model",
+        "Kept on this computer",
         "Connected AI apps: 1",
         None,
+        "Local, plus update check and cloud model",
     ]
-    # a 34 px pill with a hairline ring; with something automatic on it gets an ember halo too, and the words stay ink
+    # a 34 px pill with a hairline ring, the same neutral capsule whatever is on (no ember halo), and the words stay ink
     assert got["off"][1][3] >= 34
-    assert got["update"][1][0] != got["off"][1][0] and got["update"][1][1] == got["update"][1][2]
+    assert got["update"][1][0] == got["off"][1][0] and "255, 91, 54" not in got["update"][1][0]
+    assert got["update"][1][1] == got["update"][1][2]
     # an entry the badge has no short word for shows its destination
     odd = registry(True)
     next(r for r in odd if r["module"] == "webfetch.py")["on"] = True
     out = page(tmp_path, url, setup(eg_payload(odd)), [ev(BADGE)])
-    assert out["v"][0][2] == "Local, plus update check and the site you ask for"
+    assert out["v"][0][5] == "Local, plus update check and the site you ask for"
     # no route, an error, or no rows array: no badge
     for answer in ({"status": 404, "json": {"error": "no"}}, {"job": "stub"}, {"rows": "x"}):
         out = page(
@@ -394,17 +399,13 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
             ev(BADGE),
             click("#update-check [role=checkbox]"),
             until("window.__posts.length > 0"),
-            until_skip(
-                "document.querySelector('#lb-net').textContent === 'Kept on this computer'", 10000
-            ),
+            until_skip("!document.querySelector('#local-badge').title", 10000),
             ev(BADGE),
             ev(GETS),
         ],
     )
     clean(out)
-    assert (
-        out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Kept on this computer"
-    )
+    assert out["v"][0][5] == "Local, plus update check" and out["v"][2][5] is None
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
     t = (SRC / "actions.tsx").read_text(encoding="utf-8")
     assert (

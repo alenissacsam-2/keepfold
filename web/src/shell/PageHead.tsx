@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
-import { LockGlyph, Pill } from '../kit';
+import { useContext, type ReactNode } from 'react';
+import { Icon, SearchGlyph } from '../kit';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
 import { dateLine, useNow, useSkyPhase } from './phase';
+import { PrivacyPill } from './Privacy';
+import { SearchContext } from './search';
 
 type Props = {
   /** the h1: a greeting on Home (see `greeting`), the page's name elsewhere */
@@ -13,8 +15,10 @@ type Props = {
   id?: string;
   /** "Saturday evening, 18:42" above the title; false hides it */
   date?: boolean;
-  /** the pill at the top right; the default is the plain "Kept on this computer"; null hides it */
+  /** the privacy pill at the top right; the default is the shared PrivacyPill; null hides it */
   pill?: ReactNode;
+  /** the Private lock, drawn beside the pill (on a phone it lives in the More sheet) */
+  lock?: ReactNode;
   /** the mascot, Home only: called with its size (112 px on a desktop, 40 on a phone) */
   mascot?: (size: number) => ReactNode;
   /** something at the right of the title row (a page's scenario chips); under the title on a narrow screen */
@@ -24,17 +28,24 @@ type Props = {
 };
 
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
-export default function PageHead({ title, lead, id, date = true, pill, mascot, aside, display }: Props) {
+export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display }: Props) {
   const now = useNow();
   const phase = useSkyPhase();
   const phone = useMedia('(max-width: 767.98px)');
-  const showPill = pill === undefined ? <Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill> : pill;
+  const onSearch = useContext(SearchContext);
+  const showPill = pill === undefined ? <PrivacyPill /> : pill;
   return (
     <header className="ks-head">
-      {(date || showPill) && (
+      {(date || showPill || lock) && (
         <div className="ks-top">
           {date ? <span className="t-label t-raw ks-date">{dateLine(now, phase, !phone)}</span> : <span />}
-          <div className="ks-pills">{showPill}</div>
+          <div className="ks-pills">
+            {phone && onSearch && (
+              <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" data-sound="tap" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>
+            )}
+            {lock}
+            {showPill}
+          </div>
         </div>
       )}
       <div className="ks-hero" data-mascot={mascot ? '' : undefined} data-aside={aside ? '' : undefined}>

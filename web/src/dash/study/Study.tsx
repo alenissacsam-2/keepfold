@@ -1,6 +1,5 @@
-import { Lock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Bars, Btn, Chip, Pill, Ring, Tile } from '../../kit';
+import { Bars, Btn, Chip, Ring, Tile } from '../../kit';
 import { fmt, t, tn } from '../../i18n';
 import PageHead from '../../shell/PageHead';
 import Dock from '../../shell/Dock';
@@ -49,7 +48,7 @@ export function StudyHead() {
   return (
     <PageHead
       id="h-study" display title={title} lead={lead} date
-      pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
+      lock={<PrivateToggle />}
       aside={(
         <div className="st4-chips">
           <div className="st4-chiprow" role="group" aria-label={t('What are you studying for?')}>
