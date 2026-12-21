@@ -3,7 +3,7 @@
     "items": [
       "The whole app has a new design. A sidebar on a computer and a tab bar on a phone take you between pages, and a You sheet holds your settings, the private switch and the language. Every page is rebuilt: Home, Needs you, Today's wrap-up, Study, Chat, Brain and Vault & Settings.",
       "The mascot is alive. It breathes, blinks, follows your pointer a little and squishes and hops when you tap it. You can pet it. Small fidgeting moves are on by default and can be turned off, and Sound has an Off choice.",
-      "The Brain has a night look, now its default, with hover rays, hub names and a full view (press E). A new Memory lens (key R) glows each concept by how well you remember it today.",
+      "The Brain has a night look, now its default: a 3D brain of points and a galaxy of your topics, with hover rays and hub names.",
       "Search reads more languages, among them Persian, Sinhala, Indonesian, Vietnamese, Gujarati, Kannada, Odia, Punjabi, Assamese, Bhojpuri, Sanskrit, Manipuri, Santali, Sindhi and Kashmiri, and finds a word inside Thai, Lao, Khmer or Burmese text. The word lists are machine drafts that no native speaker has checked yet. Latin-letter queries find notes in the original script, and a digit in any script finds the same number in another.",
       "In the desktop app you can select text in the main window, and the quick capture box moves only when you drag its header."
     ],
