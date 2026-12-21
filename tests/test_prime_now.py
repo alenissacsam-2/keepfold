@@ -92,4 +92,4 @@ def test_a_profile_summary_is_served_up_to_300_characters(root_committed):
         f"---\nsummary: {'x' * 400}\n---\n# Profile\n", encoding="utf-8"
     )
     text = profile.profile_summary(Vault(root_committed), "2026-11-20")
-    assert text == "x" * 300
+    assert text == "x" * 299 + "…"  # cut to 300 characters, the cut marked
