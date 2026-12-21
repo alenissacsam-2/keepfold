@@ -2,11 +2,13 @@
    transform and opacity only, ease --ease-fold; reduced motion turns every transition off (tokens.css). One lit thing per screen. */
 
 /* ---- Tile: the matte card. Radius 24 (28 on a phone) times --brm, so a squircle reads the same as a round corner ---- */
-.k-tile { position: relative; box-sizing: border-box; padding: 20px 22px; border-radius: calc(24px * var(--brm)); background: var(--cardbg); box-shadow: var(--cardsh); color: var(--tx); }
+.k-tile { position: relative; box-sizing: border-box; padding: 20px 22px; border-radius: calc(24px * var(--brm)); background: var(--tile-bg); box-shadow: var(--tile-ring), var(--tile-rim); color: var(--tx); }
 @supports (corner-shape: squircle) { .k-tile { corner-shape: squircle; } }
 .k-tile[data-tone="brain"] { overflow: hidden; background: var(--stone); color: var(--tx); box-shadow: 0 0 0 1px var(--hair), inset 0 1px 0 rgb(255 255 255 / 0.08); }
 html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-tile[data-tone="brain"] { color: var(--star); }
 @media (max-width: 767.98px) { .k-tile { padding: 16px; border-radius: calc(28px * var(--brm)); } }
+/* a tile that floats over something (the answer above the dock, the cards over the brain stage) or says its tone stays opaque: lit glass is for tiles that only sit on the sky */
+.k-tile[data-tone], .hm-answer, .bk-card, .bk-legend, .bk-table { --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
 
 /* ---- Btn: 44 px pill (sm is 40, the hit-area minimum). Primary is ember text-grade fill with a white label ---- */
 .k-btn {
