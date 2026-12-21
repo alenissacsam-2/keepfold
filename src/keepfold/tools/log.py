@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -43,7 +44,14 @@ from keepfold.events import (
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
-from keepfold.tools.limits import ASSESSMENT_KINDS, TOUCH_MAX, VERDICTS
+from keepfold.tools.limits import (
+    ASSESSMENT_KINDS,
+    QUESTION_MAX,
+    STUCK_TITLE,
+    TOUCH_MAX,
+    VERDICTS,
+    WHY_MAX,
+)
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -121,6 +129,7 @@ class LogTools:
             "assessment_result",
             "self_report",
             "taught",
+            "stuck",
             "problem_status",
             "capture",
             "journal",
@@ -184,6 +193,7 @@ class LogTools:
             "assessment_result": lambda: self._log_assessment(payload, key),
             "self_report": lambda: self._log_self_report(payload, key),
             "taught": lambda: self._log_taught(payload, key),
+            "stuck": lambda: self._log_stuck(payload, key),
             "capture": lambda: self._log_capture(payload),
             "chat_saved": lambda: self._log_chat_saved(payload, key),
             "resurfaced": lambda: self._log_resurfaced(payload, key),
@@ -203,10 +213,13 @@ class LogTools:
         if payload.get("verdict") not in VERDICTS:
             raise invalid("self_report needs verdict: correct, partial or wrong.")
         _check_hints(payload.get("hints"))
+        question = payload.get("question")
+        if question is not None and (not isinstance(question, str) or len(question) > QUESTION_MAX):
+            raise invalid(f"question must be text of {QUESTION_MAX} characters or fewer.")
         obj, made = self._log_concept(payload, "self_report")  # after the checks: it may create
         cid = _concept_id(obj)
         pl = {"kind": "self_report", "concept": obj.split(":", 1)[1], "verdict": payload["verdict"]}
-        for name in ("hints", "note"):
+        for name in ("hints", "note", "question"):
             if payload.get(name) is not None:
                 pl[name] = payload[name]
         predicted = None
@@ -224,15 +237,71 @@ class LogTools:
         summary = str(payload.get("summary") or "")
         if len(summary) > 300:
             raise invalid("summary must be 300 characters or fewer.")
-        obj, made = self._log_concept(payload, "taught")  # after the check: it may create
-        pl = {"kind": "taught", **({"summary": summary} if summary else {})}
-        self._append("taught", {"object": obj, "payload": pl}, key)
+        area = self._parent_area(payload.get("parent"))
+        track = self._open_track(payload.get("track"))
+        obj, made = self._log_concept(payload, "taught", area)  # after the checks: it may create
         cid = _concept_id(obj)
+        pl = {"kind": "taught", **({"summary": summary} if summary else {})}
+        if track and cid:
+            pl["track"] = track
+        self._append("taught", {"object": obj, "payload": pl}, key)
         if cid:
             t = self._title(cid)
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
+            if track:
+                self._add_step(track, cid, t)
         name = self._shown(cid) if cid else render.esc(payload["concept"])
         return self._concept_logged(f"Taught, not yet checked: {name}", cid, made)
+
+    def _log_stuck(self, payload: dict, key: str | None) -> _Logged:
+        """Where the student is confused: an event on the concept and a mistake page linked to
+        it (the page a grade's `new_mistake` makes). The fold does not count it open yet."""
+        why = " ".join(str(payload.get("why") or "").split())
+        if not why:
+            raise invalid("stuck needs payload.why: what the student is stuck on, in one line.")
+        if len(why) > WHY_MAX:
+            raise invalid(f"why is {len(why)} characters; keep it to {WHY_MAX}.")
+        obj, made = self._log_concept(payload, "stuck")  # after the checks: it may create
+        cid = _concept_id(obj)
+        if cid is None:
+            return self._concept_logged("Stuck", cid, made)
+        mid, _ = self._mint_mistake(cid, {"title": why[:STUCK_TITLE].rstrip(), "why": why})
+        pl = {"kind": "stuck", "why": why, "mistake": mid}
+        self._append("log", {"object": obj, "payload": pl}, key)
+        return self._concept_logged(f"Stuck on {self._shown(cid)}, noted as {mid}", cid, made)
+
+    def _parent_area(self, parent: Any) -> str | None:
+        """The area id for a `parent` (None: none given): an area as it is, a domain as its area
+        with most concepts. A hidden or unknown id fails like an unknown one."""
+        if parent is None:
+            return None
+        if not isinstance(parent, str):
+            raise invalid("parent must be an area or domain id.")
+        pid = self.catalog.resolve(parent, ("area", "domain"), skip=self._hidden())
+        if self.catalog.entries[pid].kind == "area":
+            return pid
+        entries = self.catalog.entries.values()
+        areas = Counter({e.id: 0 for e in entries if e.kind == "area" and e.domain == pid})
+        areas.update(e.parent for e in entries if e.kind == "concept" and e.parent in areas)
+        if not areas:
+            raise invalid(f"Domain {pid} has no area; add one with keepfold_add kind area.")
+        return areas.most_common(1)[0][0]
+
+    def _open_track(self, track: Any) -> str | None:
+        """The id of a visible track named by `track` (None: none given); else unknown_id."""
+        if track is None:
+            return None
+        if not isinstance(track, str) or not ID_RE.fullmatch(track):
+            raise invalid("track must be a track page id.")
+        if track in self._hidden() or is_private(self.vault.read("track", track)):
+            raise VaultError("unknown_id", f"No track note '{track}'; check the id with find.")
+        return track
+
+    def _add_step(self, track: str, cid: str, title: str) -> None:
+        """Append `- [ ] [[cid]] title` under the track's ## Steps unless the page links it."""
+        with self.vault.lock():  # two lessons logged at once must not both add the step
+            if f"[[{cid}]]" not in self.vault.read("track", track).body:
+                self.vault.append_to_section("track", track, "Steps", f"- [ ] [[{cid}]] {title}")
 
     def _concept_logged(self, line: str, cid: str | None, made: bool) -> _Logged:
         """`line` for a row about concept `cid` (None: parked in the inbox), saying where a
@@ -245,16 +314,27 @@ class LogTools:
         where = " › ".join(self._shown(i) for i in (entry.domain, entry.parent) if i)
         return _Logged(f"Created {self._shown(cid)} under {where}. " + line, cid, {"id": cid})
 
-    def _log_concept(self, payload: dict, what: str) -> tuple[str, bool]:
-        """(object, created): 'concept:<id>' for a known or newly made concept (_link_names),
-        else 'inbox:<slug>' (a refused or hidden name, parked in inbox.md)."""
+    def _log_concept(self, payload: dict, what: str, parent: str | None = None) -> tuple[str, bool]:
+        """(object, created): 'concept:<id>' for a known or newly made concept (_link_names; a
+        new one goes under area `parent`), else 'inbox:<slug>' (a secret or hidden name, parked
+        in inbox.md). A name too long to be a concept is an error, never parked."""
+        from keepfold.safety_net import NAME_CHARS, NAME_WORDS
+
         if not payload.get("concept"):
             raise invalid(f"{what} needs payload.concept.")
         [(name, cid, made)] = self._link_names(
-            [payload["concept"]], text=str(payload.get("summary") or payload.get("note") or "")
+            [payload["concept"]],
+            text=str(payload.get("summary") or payload.get("note") or ""),
+            parent=parent,
         )
         if cid:
             return f"concept:{cid}", made
+        if len(name) > NAME_CHARS or len(name.split()) > NAME_WORDS:
+            raise invalid(
+                f"A concept name has at most {NAME_CHARS} characters and {NAME_WORDS} words; "
+                f"this one has {len(name)} and {len(name.split())}. Use a short name and put "
+                "the rest in summary."
+            )
         return inbox_add(self.vault, name, f"keepfold_log {what}"), False
 
     def _log_resurfaced(self, payload: dict, key: str | None) -> str:

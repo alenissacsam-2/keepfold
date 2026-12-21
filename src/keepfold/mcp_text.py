@@ -112,7 +112,10 @@ DESCRIPTIONS = {
     "company+assessment_kind+date), "
     "outcome "
     "pending|taken|pass|fail|unknown, score?, felt_weak?, error_type?, sections?}; "
-    "self_report {concept, verdict, hints?}; taught {concept, summary}; "
+    "self_report {concept, verdict, hints?, question? (max 500)}; "
+    "taught {concept (max 6 words), summary? (max 300), parent? (area or domain id "
+    "for a new concept), track? (track id: adds the lesson as a step)}; "
+    "stuck {concept, why (max 200)} opens a mistake; "
     "problem_status {problem, status, hints?, concepts?}; capture {resource, "
     "pages[]}; journal {text}; chat_saved {source: "
     + "|".join(chats.SOURCES)

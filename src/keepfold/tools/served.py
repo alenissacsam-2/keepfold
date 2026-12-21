@@ -272,12 +272,17 @@ class Served:
         )
 
     def _link_names(
-        self, names: list, hide: set[str] | None = None, text: str = ""
+        self,
+        names: list,
+        hide: set[str] | None = None,
+        text: str = "",
+        parent: str | None = None,
     ) -> list[tuple[str, str | None, bool]]:
         """(name, concept id or None, created) per concept name: a known concept, else one made
         under the area this session's concepts share and linked to a hub (safety_net.Linker).
-        None for a junk, secret or hidden name, and for any unknown name in review mode. The
-        embedder is used only when already loaded; nothing is loaded or downloaded."""
+        None for a junk, secret or hidden name, and for any unknown name in review mode. A new
+        concept goes under area `parent` when given. The embedder is used only when already
+        loaded; nothing is loaded or downloaded."""
         from keepfold import safety_net, semantic
 
         hide = self._hidden() if hide is None else hide
@@ -296,7 +301,7 @@ class Served:
                 linker = linker or safety_net.Linker(
                     self.vault, self.catalog, self.index, hide, semantic._embedder
                 )
-                cid, made = linker.link(clean, matched, text)
+                cid, made = linker.link(clean, matched, text, parent)
             if made:
                 self.sessions.note(
                     "added",

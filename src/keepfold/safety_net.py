@@ -396,12 +396,15 @@ class Linker:
             aid = cat.add("area", AREA, did, force=True)
         return aid
 
-    def create(self, name: str, matched: list[str], text: str = "") -> tuple[str | None, bool]:
+    def create(
+        self, name: str, matched: list[str], text: str = "", parent: str | None = None
+    ) -> tuple[str | None, bool]:
         """(concept id, created) for a name no concept matched; (None, False) when refused.
-        `text`: more words to place it by (a summary), embedded with the name."""
+        `text`: more words to place it by (a summary), embedded with the name. `parent`: the
+        area to file it under, instead of the one the session's concepts share."""
         hub = self.hub(f"{name}\n{text}".strip())
         try:
-            cid = self.catalog.add("concept", name, self.area(matched, hub))
+            cid = self.catalog.add("concept", name, parent or self.area(matched, hub))
         except VaultError as e:
             dups = e.did_you_mean or []
             if e.code == "duplicate_suggested":  # keepfold_add's "did you mean": the first one
@@ -415,11 +418,13 @@ class Linker:
         self.index.refresh()
         return cid, True
 
-    def link(self, name: str, matched: list[str], text: str = "") -> tuple[str | None, bool]:
+    def link(
+        self, name: str, matched: list[str], text: str = "", parent: str | None = None
+    ) -> tuple[str | None, bool]:
         """(concept id, created), or (None, False) for a name refused or hidden."""
         what, cid = self.resolve(name)
         if what == "new":
-            return self.create(name, matched, text)
+            return self.create(name, matched, text, parent)
         return cid, False
 
 
