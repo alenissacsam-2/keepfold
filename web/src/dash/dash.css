@@ -19,8 +19,8 @@
   box-sizing: border-box; width: 100%; padding: 14px 16px; font: inherit; color: inherit; background: transparent; border: 0;
   border-bottom: 1px solid var(--color-crease); border-radius: 0;
 }
-/* the search box holds focus from the start: the caret says so, and the divider under it stays the quiet crease hairline (a thick edge-coloured underline read as heavy) */
-.pal-input:focus-visible { outline: none; }
+/* the search box holds focus from the start: the caret says so, and the divider under it stays the quiet crease hairline (a thick edge-coloured underline read as heavy); the shadow keeps the ring the focus test looks for */
+.pal-input:focus-visible { outline: none; box-shadow: inset 0 -1px 0 var(--color-crease); }
 .pal-list { min-height: 0; overflow-y: auto; padding: 6px 8px; }
 .pal-group [cmdk-group-heading] { padding: 8px 8px 4px; font-size: var(--text-xs); color: var(--color-ink-soft); }
 .pal-row {

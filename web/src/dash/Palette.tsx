@@ -26,15 +26,13 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
   const needle = q.toLowerCase();
   const out: Group[] = [];
   const secs = sections.filter((s) => !needle || TITLES[s].toLowerCase().includes(needle) || s.includes(needle));
-  if (secs.length) {
-    out.push({
-      heading: t('Sections'),
-      rows: secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: t('Key {n}', { n: String(sections.indexOf(s) + 1) }), run: () => show(s) })),
-    });
-  }
   // the app's places (Chat, Needs you, Wrap-up, Vault & Settings) are pages of /manage, so a live dashboard links to them; a snapshot has no app
   const apps = LIVE ? APP_PLACES.filter((it) => !needle || it.label.toLowerCase().includes(needle) || it.id.includes(needle)) : [];
-  if (apps.length) out.push({ heading: t('Go to'), rows: apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', run: () => location.assign(hrefOf(it, 'dash')) })) });
+  const rows: Row[] = [
+    ...secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: t('Key {n}', { n: String(sections.indexOf(s) + 1) }), run: () => show(s) })),
+    ...apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', run: () => location.assign(hrefOf(it, 'dash')) })),
+  ];
+  if (rows.length) out.push({ heading: t('Sections'), rows });
   if (!needle) return out; // an empty query shows only the sections
   const cmds = commandRows(home).filter((c) => c.cmd.toLowerCase().includes(needle) || c.desc.toLowerCase().includes(needle)).slice(0, 6);
   if (cmds.length) {

@@ -1497,7 +1497,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P8 (21 Dec, study time and streak), Hindi strings too: +1,287 B, 1,605,868 measured, cap +2 KB.
 # Coursework with its Hindi strings: +4,381 B, 1,607,554 measured, cap +2 KB.
 # W4 merged, Hindi: 1,613,583 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_625_700
+# au2 (21 Dec): the dashboard palette lists the app places, one more scrollbar rule: 1,626,103 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_628_200
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
