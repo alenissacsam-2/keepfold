@@ -183,6 +183,10 @@
   "Chat archive": "ചാറ്റ് ആർക്കൈവ്",
   "Chat import": "ചാറ്റ് ഇമ്പോർട്ട്",
   "Chat needs two things on this computer. Still missing:": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ രണ്ട് കാര്യങ്ങൾ വേണം. ഇനിയും ഇല്ലാത്തത്:",
+  "Chat needs one thing on this computer. Still missing: | Chat needs two things on this computer. Still missing:": {
+    "one": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ ഒരു കാര്യം വേണം. ഇനിയും ഇല്ലാത്തത്:",
+    "other": "ചാറ്റിന് ഈ കമ്പ്യൂട്ടറിൽ രണ്ട് കാര്യങ്ങൾ വേണം. ഇനിയും ഇല്ലാത്തത്:"
+  },
   "Chat safety net": "ചാറ്റ് സേഫ്റ്റി നെറ്റ്",
   "Chat settings": "ചാറ്റ് സെറ്റിങ്ങുകൾ",
   "Chats": "ചാറ്റുകൾ",
@@ -230,6 +234,10 @@
   "Cloud AI apps can read": "ക്ലൗഡ് AI ആപ്പുകൾക്ക് വായിക്കാം",
   "Cloud model": "ക്ലൗഡ് മോഡൽ",
   "Cluster": "ക്ലസ്റ്റർ",
+  "Cluster, {n} memory | Cluster, {n} memories": {
+    "one": "ക്ലസ്റ്റർ, {n} ഓർമ്മ",
+    "other": "ക്ലസ്റ്റർ, {n} ഓർമ്മകൾ"
+  },
   "Clusters": "ക്ലസ്റ്ററുകൾ",
   "Code": "കോഡ്",
   "Code projects": "കോഡ് പ്രോജക്ടുകൾ",

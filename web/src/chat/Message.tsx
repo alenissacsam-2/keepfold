@@ -26,7 +26,7 @@ const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 export function Missing({ keys, why }: { keys: string[]; why?: string | null }) {
   return (
     <Tile className="chat-missing">
-      <p className="soft">{why || t('Chat needs two things on this computer. Still missing:')}</p>
+      <p className="soft">{why || tn(keys.length, 'Chat needs one thing on this computer. Still missing:', 'Chat needs two things on this computer. Still missing:')}</p>
       {keys.map((k, i) => {
         const [title, value, help, label] = MISSING[k];
         return (

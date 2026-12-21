@@ -184,6 +184,10 @@
   "Chat archive": "चैट आर्काइव",
   "Chat import": "चैट इम्पोर्ट",
   "Chat needs two things on this computer. Still missing:": "चैट के लिए इस कंप्यूटर पर दो चीज़ें चाहिए। अभी ये नहीं हैं:",
+  "Chat needs one thing on this computer. Still missing: | Chat needs two things on this computer. Still missing:": {
+    "one": "चैट के लिए इस कंप्यूटर पर एक चीज़ चाहिए। अभी यह नहीं है:",
+    "other": "चैट के लिए इस कंप्यूटर पर दो चीज़ें चाहिए। अभी ये नहीं हैं:"
+  },
   "Chat safety net": "चैट सेफ़्टी नेट",
   "Chat settings": "चैट सेटिंग्स",
   "Chats": "चैट",
@@ -231,6 +235,10 @@
   "Cloud AI apps can read": "क्लाउड AI ऐप ये पढ़ सकते हैं",
   "Cloud model": "क्लाउड मॉडल",
   "Cluster": "क्लस्टर",
+  "Cluster, {n} memory | Cluster, {n} memories": {
+    "one": "क्लस्टर, {n} याद",
+    "other": "क्लस्टर, {n} यादें"
+  },
   "Clusters": "क्लस्टर",
   "Code": "कोड",
   "Code projects": "कोड प्रोजेक्ट",
