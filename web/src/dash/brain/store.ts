@@ -7,9 +7,27 @@ import type { Preset, Sort } from './rules';
 export type Sel = { kind: 'cluster' | 'page'; id: string } | { kind: 'site'; id: string; title: string; words: string[] } | null;
 export type Layer = 'due' | 'recent' | 'sites' | null;
 export type View = 'brain' | 'galaxy' | 'map' | 'list';
+export type Look = 'low' | 'balanced' | 'high';
+export const LOOKS: Look[] = ['low', 'balanced', 'high'];
+// Look quality is kept in the old Look panel's key, which holds only the style keys that differ from the default (the default tier, balanced, is no entry).
+const LOOK_KEY = 'keepfold.brain.style';
+function savedLook(): Look {
+  try { const q = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null')?.quality; if (LOOKS.includes(q)) return q; } catch { /* storage blocked or bad JSON: the default */ }
+  return 'balanced';
+}
+function keepLook(look: Look) {
+  try {
+    const o = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null') ?? {};
+    if (look === 'balanced') delete o.quality; else o.quality = look;
+    if (Object.keys(o).length) localStorage.setItem(LOOK_KEY, JSON.stringify(o)); else localStorage.removeItem(LOOK_KEY);
+  } catch { /* not kept */ }
+}
 export const bk = createStore({
   view: 'brain' as View,
   can3d: false, // Brain.tsx says whether this computer can draw the 3D views (WebGL2, motion allowed, a layout, the engine)
+  full: false, // the 3D stage fills the window (E; Esc leaves)
+  lens: false, // the Memory lens (R): each concept glows by how well it is remembered today
+  look: savedLook(), // the engine's render quality
   q: '', // the filter field's text
   layer: null as Layer, // the key's chips: only what is due, only what was kept in the last hour, or only the websites (the rest dims)
   state: null as string | null, // only the concepts in this study state (the Study tiles open the page this way)
@@ -32,6 +50,12 @@ export function cycleView() {
   const s = bk.get(), list = choicesOf(s.can3d), at = list.indexOf(viewOf(s));
   setView(list[(at + 1) % list.length]);
 }
+/** The 3D views (the brain, the galaxy): where the full view, the lens and the look quality apply. */
+export const is3d = (s: { view: View; can3d: boolean }) => { const v = viewOf(s); return v === 'brain' || v === 'galaxy'; };
+export const toggleFull = () => { const s = bk.get(); if (s.full || is3d(s)) bk.set({ full: !s.full }); };
+export const leaveFull = () => { if (bk.get().full) bk.set({ full: false }); };
+export const toggleLens = () => { const s = bk.get(); if (is3d(s)) bk.set({ lens: !s.lens }); };
+export const setLook = (look: Look) => { keepLook(look); bk.set({ look }); };
 export const setFilter = (q: string) => bk.set({ q });
 export const clearFilters = () => bk.set({ q: '', layer: null, state: null, preset: 'all', tag: '', cluster: '' });
 export const pick = (sel: Sel) => bk.set({ sel });

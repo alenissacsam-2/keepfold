@@ -1042,6 +1042,15 @@
     ],
     "plural": false
   },
+  "Balanced": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Base URL (https only)": {
     "where": [
       "app"
@@ -3021,6 +3030,15 @@
     ],
     "plural": false
   },
+  "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
   "Each app restarts once so it can see Keepfold.": {
     "where": [
       "app"
@@ -3913,6 +3931,33 @@
     ],
     "plural": false
   },
+  "Full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Full view (E), Esc leaves": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Full view. Esc leaves.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Galaxy": {
     "where": [
       "dash"
@@ -4316,6 +4361,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "High": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -5814,6 +5868,15 @@
     ],
     "plural": false
   },
+  "Left the full view.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Left: sticks closely to your pages. Right: freer wording.": {
     "where": [
       "app"
@@ -6194,6 +6257,15 @@
     ],
     "plural": false
   },
+  "Look quality": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
   "Loop": {
     "where": [
       "dash"
@@ -6201,6 +6273,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Low": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -6291,6 +6372,24 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Memory lens": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Memory lens (R)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -10841,6 +10940,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Stage options": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },

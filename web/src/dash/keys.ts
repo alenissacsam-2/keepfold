@@ -1,6 +1,6 @@
 import { BRAIN_KEYS } from './brain/keys';
 import { t } from '../i18n';
-import { cycleView } from './brain/store';
+import { bk, cycleView, is3d, toggleFull, toggleLens } from './brain/store';
 import { escapeLayer, openPalette, palette } from './layers';
 import { route, show } from './route';
 import type { Section } from './sections';
@@ -27,9 +27,15 @@ export function installKeys(sections: () => Section[]): () => void {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
-    if (route.get().current === 'brain') { // V switches the views; / goes to the filter
+    if (route.get().current === 'brain') { // V switches the views; / goes to the filter; E and R (the 3D views only) are the full view and the Memory lens
       if (e.key === 'v' || e.key === 'V') { e.preventDefault(); cycleView(); return; }
       if (e.key === '/') { e.preventDefault(); document.getElementById('bk-filter')?.focus(); return; }
+      const k = e.key.toLowerCase();
+      if ((k === 'e' || k === 'r') && is3d(bk.get())) { // stopped here: the engine's own R (its Memory mode) must not run a second time
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) (k === 'e' ? toggleFull : toggleLens)();
+        return;
+      }
     }
     // the map uses + - 0 and the arrows
     if ((e.target as Element | null)?.closest?.('.bk-view')) return;

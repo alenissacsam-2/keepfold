@@ -1,7 +1,7 @@
-import { Maximize, Minus, Plus } from 'lucide-react';
+import { Maximize, Maximize2, Minimize2, Minus, Plus, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { announceLater } from '../../feedback';
-import { Icon } from '../../kit';
+import { Chip, Icon, Seg } from '../../kit';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import type { BrainData } from './data';
@@ -9,7 +9,7 @@ import { COLORS, engine, h3 } from './host';
 import HoverCard, { SiteTip } from './HoverCard';
 import { useHits } from './hits';
 import { enginePages, siteWords } from './model';
-import { bk, pick, unpick, type View } from './store';
+import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, type View } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The 3D stage: the brain or the galaxy, drawn by the engine (host.ts) in the div this renders empty. What React keeps is the
@@ -19,10 +19,11 @@ let seen: { camera: any; galaxy: boolean } | null = null; // where the camera lo
 
 const galaxyOf = (v: View) => v === 'galaxy';
 const KEY = { in: '+', out: '-', fit: '0' };
+const LOOK_WORD: Record<Look, () => string> = { low: () => t('Low'), balanced: () => t('Balanced'), high: () => t('High') };
 /** The boxes the stage's labels keep off: the title, the tools, the card, the key and the zoom pill, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-zoom')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-zoom, .bk-stagebar')) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }
@@ -42,6 +43,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     try {
       c = eng.mount(el, {
         brain: D.m.blob, pages: enginePages(D.m), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
+        mode: bk.get().lens ? 'memory' : 'activity', style: { quality: bk.get().look },
         camera: seen && seen.galaxy === galaxy ? seen.camera : undefined,
         onHover(n: any, pos: any) { setTip(!n || !pos ? null : { id: String(n.id), x: pos.x, y: pos.y, site: n.kind === 'site' ? n : undefined }); },
         onSelect(n: any) {
@@ -52,6 +54,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
         },
         onCluster(l: any) { if (l && D.clusterAt.has(String(l.id)) && bk.get().sel?.id !== l.id) pick({ kind: 'cluster', id: String(l.id) }); },
         onCrumbs(cr: any[]) { if (cr.length > 1) deep = true; else if (deep) { deep = false; unpick(); } }, // Esc, 0 or the first crumb on the stage: the card goes too
+        onMode(m: string) { if ((m === 'memory') !== bk.get().lens) bk.set({ lens: m === 'memory' }); }, // the engine's own R key (the stage focused) says it too
         onView(v: string) { if (v !== 'galaxy' && galaxyOf(bk.get().view)) bk.set({ view: 'brain' }); }, // the engine lost WebGL2: it fell back to the brain
       });
     } catch (err) {
@@ -68,6 +71,21 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
 
   // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
   useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);
+
+  // the Memory lens (R) and the look quality: the engine's Memory mode and render tier; a mode the learner chose on the stage (M, G) is left alone while the lens is off
+  useEffect(() => { const c = ctl.current; if (c && (c.mode === 'memory') !== s.lens) c.setMode(s.lens ? 'memory' : 'activity'); }, [s.lens, D]);
+  useEffect(() => { ctl.current?.setStyle({ quality: s.look }); }, [s.look, D]);
+
+  // the full view (E): the stage fills the window, the sidebar behind it is inert; focus moves onto the stage when it opens, and a screen reader hears both ways
+  const fullSeen = useRef(false);
+  useEffect(() => {
+    if (s.full === fullSeen.current) return;
+    fullSeen.current = s.full;
+    if (s.full) {
+      if (!document.activeElement?.closest('.bk')) host.current?.querySelector<HTMLElement>('[role=application]')?.focus();
+      announceLater(t('Full view. Esc leaves.'));
+    } else announceLater(t('Left the full view.'));
+  }, [s.full]);
 
   // what is picked, from anywhere but the stage: the engine goes there (it says nothing back for a call it was given)
   useEffect(() => {
@@ -113,6 +131,12 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
       {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
       {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
+      <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
+        <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
+        <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
+        <span className="bk-look-lab t-label" aria-hidden="true">{t('Look quality')}</span>
+        <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
+      </div>
       <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
         <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
         <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>

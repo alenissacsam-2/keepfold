@@ -2,6 +2,18 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The Brain has a full view. Press E, or use the Full view button, and the brain or galaxy fills the whole window. Press Esc to leave.
+- The Brain has a Memory lens. Press R, or use the Memory lens button, and each concept glows by how well you remember it today. A concept with no review yet shows a hollow ring.
+- A Look quality choice (Low, Balanced or High) sits beside them. Your choice is kept. Where there is no 3D, or you turned animations off, these three do not show.
+
+### Changed
+
+- The title of the Brain page is set in Instrument Serif.
+
 ## [0.11.1] - 2026-12-21
 
 ### Changed

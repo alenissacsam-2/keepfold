@@ -18,7 +18,7 @@ import { can3d, h3 } from './host';
 import List from './List';
 import Map2D from './Map2D';
 import Stage3D from './Stage3D';
-import { bk, unpick, viewOf } from './store';
+import { bk, is3d, leaveFull, unpick, viewOf } from './store';
 
 // The Brain page: a night stage under the sidebar (the 3D brain or galaxy, the List, or the map where there is no 3D), the title and filter on top, a card at the right
 // for what is picked, and the ask bar at the bottom. Nothing here is a footer of its own: the sidebar's is the only one.
@@ -67,11 +67,20 @@ export default function Brain() {
   useLayer(!!s.sel && onBrain, unpick);
   const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed) && !reduced;
   useLayoutEffect(() => { if (s.can3d !== can) bk.set({ can3d: can }); }, [can, s.can3d]);
+  const view = viewOf({ view: s.view, can3d: can }), three = is3d({ view: s.view, can3d: can }), full = s.full && three && onBrain;
+  useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)
+  useEffect(() => { if (s.full && !full) leaveFull(); }, [s.full, full]); // another page, the List or the map: no full view
+  useEffect(() => { // the sidebar and tab bar sit behind the full stage: Tab must not reach them
+    const chrome = full ? document.querySelector<HTMLElement>('.ks-chrome') : null;
+    if (!chrome) return;
+    const was = chrome.inert;
+    chrome.inert = true;
+    return () => { chrome.inert = was; };
+  }, [full]);
   if (!D) return null;
-  const view = viewOf({ view: s.view, can3d: can }), three = view === 'brain' || view === 'galaxy';
   return (
     <>
-      <div className="bk stage" id="brain-stage" data-view={view} data-picked={s.sel ? '' : undefined}>
+      <div className="bk stage" id="brain-stage" data-view={view} data-picked={s.sel ? '' : undefined} data-full={full ? '' : undefined}>
         {!three && <Field />}
         <Bar D={D} />
         {can && started.current && <Stage3D D={D} hidden={!three} />}
@@ -80,7 +89,7 @@ export default function Brain() {
         <Drawer D={D} />
         {view !== 'list' && <Legend view={view} />}
       </div>
-      {LIVE && onBrain && <BrainDock D={D} />}
+      {LIVE && onBrain && !full && <BrainDock D={D} />}
     </>
   );
 }

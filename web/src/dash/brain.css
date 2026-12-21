@@ -203,3 +203,23 @@
 /* B6: pointing at a cluster name rings it in the cluster's colour, as a picked one is */
 .bk-pill:hover:not([data-focus]), .bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); }
 .bk-legend .bk-key { padding: 0 11px; font-size: 12px; white-space: nowrap; }
+
+/* ---- the stage's own options (the Memory lens, the full view, the look quality) in a glass pill beside the zoom pill; the 3D views only ---- */
+.bk-stagebar { position: absolute; left: 88px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100% - 88px - 392px); padding: 4px 12px 4px 4px; border-radius: 28px; }
+.bk-stagebar .k-chip { min-height: 44px; padding-inline: 16px; }
+.bk-stagebar .bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
+.bk-stagebar .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
+.bk-look-lab { margin: 0 -4px 0 4px; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .bk-stagebar .k-chip[aria-pressed="false"]:hover { background: var(--bar); } }
+@media (max-width: 767.98px) { .bk-stagebar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; } .bk-look-lab { display: none; } }
+/* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
+.bk[data-full] { z-index: 40; }
+.bk[data-full] .bk-top, .bk[data-full] .bk-legend { display: none; }
+.bk[data-full] .bk-stage3d.bk-view { top: 0; bottom: 0; left: 0; --brain-crumbs-left: 24px; --brain-crumbs-top: 24px; }
+.bk[data-full] .bk-stagebar { max-width: calc(100% - 88px - 24px); }
+.bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
+@media (max-width: 767.98px) { .bk[data-full] .bk-stagebar { bottom: 16px; } }
+/* the title: Instrument Serif italic (bundled in tokens.css); Devanagari and Malayalam fall to their own faces, which have no italic to slant */
+.bk-h1 { font-family: var(--font-title); font-style: italic; font-weight: 400; font-size: 56px; }
+html[data-script="indic"] .bk-h1 { font-style: normal; font-size: 46px; }
+@media (max-width: 767.98px) { .bk-h1 { font-size: 38px; } html[data-script="indic"] .bk-h1 { font-size: 32px; } }
