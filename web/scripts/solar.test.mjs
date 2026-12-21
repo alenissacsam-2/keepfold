@@ -5,7 +5,7 @@
 // is the noon time, and the noon altitude is 90 - |latitude - declination| at the solstice's 23.44 degrees.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layerOpacities, skyWeights, solarAltitude } from '../src/solar.ts';
+import { layerOpacities, shown, skyWeights, solarAltitude } from '../src/solar.ts';
 
 const PLACES = { Delhi: [28.61, 77.21, 5.5], Kochi: [9.93, 76.27, 5.5], London: [51.51, -0.13] };
 // [place, date, UTC offset hours, rise, transit, set] as USNO printed them (local clock)
@@ -102,4 +102,41 @@ test('the stacked layers composite to exactly the weights', () => {
       assert.ok(Math.abs(seen - w[p]) < 1e-9, `${p} of ${JSON.stringify(w)}`);
     });
   }
+});
+
+const dominant = (w) => Object.keys(w).find((k) => w[k] === Math.max(...Object.values(w)));
+
+test('Delhi in December: a warm morning, blue midday, lavender afternoon and evening, night', () => {
+  const place = [28.61, 77.21];
+  const at12 = (h) => skyWeights(at('2026-12-21', 5.5, h * 60), place);
+  assert.equal(dominant(at12(7)), 'dawn');
+  assert.equal(at12(9).dawn, 1);
+  assert.equal(at12(12).day, 1);
+  assert.ok(at12(15).dusk >= 0.4, 'a lavender afternoon by 15:00'); // about 25 degrees, setting: half dusk
+  assert.equal(at12(16).dusk, 1);
+  assert.equal(at12(17).dusk, 1);
+  assert.equal(at12(21).night, 1);
+  // each band lasts at least two hours: dawn to 9:30, day 10:30-14:00, dusk 15:30 to dark
+  assert.equal(at12(10.5).day > 0.5 ? 'day' : 'dawn', 'day');
+  assert.equal(at12(14).day, 1);
+});
+
+test('London in December never skips the day, though the sun peaks near 15 degrees', () => {
+  const place = [51.51, -0.13];
+  const seen = new Set();
+  for (let m = 0; m < 1440; m += 10) seen.add(dominant(skyWeights(at('2026-12-21', 0, m), place)));
+  assert.ok(seen.has('day') && seen.has('dawn') && seen.has('dusk'), [...seen].join());
+  assert.equal(dominant(skyWeights(at('2026-12-21', 0, 12 * 60), place)), 'day');
+});
+
+test('Light mode shows dusk at night, never the midday blue; Dark is always night', () => {
+  const place = [28.61, 77.21];
+  const doc = { documentElement: { dataset: { theme: 'light' } } };
+  globalThis.document = doc;
+  const night = at('2026-12-21', 5.5, 21 * 60);
+  assert.equal(dominant(shown(night, null, place)), 'dusk');
+  assert.equal(shown(at('2026-12-21', 5.5, 12 * 60), null, place).day, 1);
+  doc.documentElement.dataset.theme = 'dark';
+  assert.equal(shown(at('2026-12-21', 5.5, 12 * 60), null, place).night, 1);
+  delete globalThis.document;
 });

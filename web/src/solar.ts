@@ -1,7 +1,8 @@
 // The sky follows the sun. solarAltitude is NOAA's general solar position (the spreadsheet behind
 // gml.noaa.gov/grad/solcalc: equation of time and declination from the fractional year, then the hour
-// angle). The bands: Dawn -6..+8 degrees rising, Day above +12, Dusk +6..-6 setting, Night below -12;
-// between two bands the sky is a blend of both. Erasable TypeScript only: node --test runs this file as is.
+// angle). The bands: Night below -12 degrees, Dawn -6..+20 rising, Day above +30, Dusk +20..-6 setting;
+// between two bands the sky is a blend of both. So the sky changes through the day: a warm morning,
+// blue midday, a lavender afternoon and evening. Erasable TypeScript only: node --test runs this file as is.
 
 export type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
 export type SkyWeights = Record<SkyPhase, number>;
@@ -65,6 +66,12 @@ export function skyWeights(now: Date = new Date(), place?: [number, number]): Sk
   const alt = solarAltitude(now, lat, lon);
   const rising = solarAltitude(new Date(now.getTime() + 60_000), lat, lon) >= alt;
   const w: SkyWeights = { dawn: 0, day: 0, dusk: 0, night: 0 };
+  // Day starts at +30 degrees and dawn ends 10 below it. Where the sun never gets that high (London in
+  // December peaks near 15), the thresholds shrink to 80% of the noon altitude so the peak hours still reach day.
+  // shortcut: the noon altitude ignores the equation of time (under a degree of error), fine for a sky colour.
+  const noon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12) - lon * 4 * 60_000);
+  const dayFrom = Math.max(3, Math.min(30, 0.8 * solarAltitude(noon, lat, lon)));
+  const dawnTo = (dayFrom * 2) / 3;
   const mix = (a: SkyPhase, b: SkyPhase, from: number, to: number) => {
     const t = Math.min(1, Math.max(0, (alt - from) / (to - from)));
     w[a] = 1 - t;
@@ -73,11 +80,11 @@ export function skyWeights(now: Date = new Date(), place?: [number, number]): Sk
   if (rising) {
     if (alt < -12) w.night = 1;
     else if (alt < -6) mix('night', 'dawn', -12, -6);
-    else if (alt <= 8) w.dawn = 1;
-    else if (alt < 12) mix('dawn', 'day', 8, 12);
+    else if (alt <= dawnTo) w.dawn = 1;
+    else if (alt < dayFrom) mix('dawn', 'day', dawnTo, dayFrom);
     else w.day = 1;
-  } else if (alt > 12) w.day = 1;
-  else if (alt > 6) mix('dusk', 'day', 6, 12);
+  } else if (alt > dayFrom) w.day = 1;
+  else if (alt > dawnTo) mix('dusk', 'day', dawnTo, dayFrom);
   else if (alt >= -6) w.dusk = 1;
   else if (alt > -12) mix('night', 'dusk', -12, -6);
   else w.night = 1;
@@ -131,14 +138,14 @@ export function stageCaption(dark: boolean): void {
   tell();
 }
 
-/** What the page shows. A chosen theme is the user's word and wins: Dark is night, Light is never night. Otherwise `?sky=` (screenshots, tests), else the sun. */
-function shown(now: Date, asked: SkyPhase | null): SkyWeights {
+/** What the page shows. A chosen theme is the user's word and wins: Dark is night, Light never goes dark: after sunset it is dusk's light lavender. Otherwise `?sky=` (screenshots, tests), else the sun. */
+export function shown(now: Date, asked: SkyPhase | null, place?: [number, number]): SkyWeights {
   const only = (p: SkyPhase): SkyWeights => ({ dawn: 0, day: 0, dusk: 0, night: 0, [p]: 1 });
   const chosen = document.documentElement.dataset.theme;
   if (chosen === 'dark') return only('night');
   if (asked && !(chosen === 'light' && asked === 'night')) return only(asked);
-  const sun = skyWeights(now);
-  return chosen === 'light' && sun.night > 0 ? only('day') : sun;
+  const sun = skyWeights(now, place);
+  return chosen === 'light' && sun.night > 0 ? only('dusk') : sun;
 }
 
 /** Build the four sky layers once, keep them and the html tokens current, and tell the window its phase. Call once. */

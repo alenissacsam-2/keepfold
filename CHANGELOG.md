@@ -6,6 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- The window's sky now changes through the day: a warm morning, blue midday, and a lavender afternoon and evening. In Light mode the night is lavender, not the midday blue.
 - Brain: the zoom buttons and the stage options (Memory lens, Full view, Look quality) sit above the ask bar instead of under it on a large window, and the key's last line (Drag to turn, scroll to zoom) is no longer blurred at the window edge.
 - Brain: the ask bar answers right on the Brain page, naming the picked cluster, instead of jumping to Home. It is centred like Home's and no longer covers the Memory lens button or the key. In light mode the window's title bar turns dark over the dark stage.
 - Brain List: a cluster row's Kept column shows when the cluster last kept something, and its size moves to the Kind column, so the column holds one thing.
