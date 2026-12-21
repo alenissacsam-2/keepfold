@@ -1,6 +1,9 @@
 /* Today's wrap-up: tiles in a two-column grid (one column on a phone). Token-only; the pulse is the kit's bars with one lit hour. */
 .wu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.wu > [data-wide], .wu > .wu-new { grid-column: 1 / -1; }
+.wu > [data-wide], .wu > .wu-new, .wu > .wu-cols { grid-column: 1 / -1; }
+/* the tiles under Today flow down two independent columns, so a tall one leaves no gap beside a short one */
+.wu-cols { columns: 2; column-gap: 16px; }
+.wu-cols > * { break-inside: avoid; margin: 0 0 16px; }
 .wu-new { justify-self: start; }
 .wu-panel { min-width: 0; }
 .wu-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; }
@@ -35,12 +38,8 @@
 .wu-s { margin: 2px 0 0; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
 .wu-v { flex: none; font-size: 13.5px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
 .wu-line { display: block; }
-.wu-state { height: 28px; font-size: 12.5px; }
+.wu-state { height: auto; padding: 0; background: none; box-shadow: none; border: 0; font-size: 13.5px; color: var(--tx2); } /* a status word, not a button */
 .wu-state[data-s="bad"], .wu-state[data-s="warn"] { color: var(--tx); font-weight: 650; }
-/* the Night shift's statuses: done, attention, failed. The word says it; the tint backs it up */
-.wu-state[data-s="ok"] { background: color-mix(in srgb, var(--color-data-2) 16%, var(--cardbg)); }
-.wu-state[data-s="warn"] { background: color-mix(in srgb, var(--color-data-6) 20%, var(--cardbg)); }
-.wu-state[data-s="bad"] { background: color-mix(in srgb, var(--color-vermilion) 18%, var(--cardbg)); }
 
 /* kept today: the hours of the day, each with its items in time order */
 .wu-hour { margin: 0 0 12px; }
@@ -54,6 +53,7 @@
 
 @media (max-width: 899.98px) {
   .wu { grid-template-columns: minmax(0, 1fr); }
+  .wu-cols { columns: 1; }
 }
 @media (max-width: 599.98px) {
   .wu-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2457,5 +2457,17 @@
   "File all suggested ({n} chat) | File all suggested ({n} chats)": {
     "one": "सुझाई गई सारी चैट रखें ({n} चैट)",
     "other": "सुझाई गई सारी चैट रखें ({n} चैट)"
+  },
+  "Weekly backup": "साप्ताहिक बैकअप",
+  "Page catalog sync": "पेज कैटलॉग सिंक",
+  "Session cleanup": "सेशन की सफ़ाई",
+  "File into topics": "चैट को विषयों में रखना",
+  "Read chats": "चैट पढ़ना",
+  "Claude chats": "Claude चैट",
+  "Imported": "इम्पोर्ट किया गया",
+  "Nothing about you needs you today.": "आज आपके बारे में कुछ भी आपका इंतज़ार नहीं कर रहा।",
+  "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
+    "one": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहा है।",
+    "other": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहे हैं।"
   }
 }

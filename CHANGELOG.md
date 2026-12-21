@@ -24,6 +24,9 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Opening Home from another page says "Loading your notes" without "up to a minute after Keepfold starts", which only fits the first load.
 - A chat saved with no usable first line is titled by your first words in it, not "Gemini CLI chat 2026-12-21"; long chat titles are cut at a word, and Home's Just kept shows the same for pages saved earlier.
 - Home's People faces no longer overlap enough to cut off the second initial.
+- Wrap-up: the tiles under Today flow in two independent columns, so a tall Night shift card leaves no empty gap beside Saves.
+- Wrap-up: source chips and Night shift steps use names (Gemini CLI, Codex, Weekly backup) instead of ids, a step's status is a quiet word instead of a button-like pill, and days read like "Mon 21 Dec".
+- Wrap-up: Today's 5 no longer says nothing needs you while Needs you holds cards.
 
 ## [0.13.0] - 2026-12-21
 

@@ -3,13 +3,13 @@ import { Btn, Pill, Tile } from '../kit';
 import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
-import { t, tn, tr } from '../i18n';
+import { fmt, t, tn, tr } from '../i18n';
 import { loadSection, peekSection, putSection } from '../lifecycle';
 import { Fold } from '../cards';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
 import type { Screen } from '../screens';
-import { receiptText } from '../receiptText';
+import { receiptText, sourceName } from '../receiptText';
 import { byHour } from './hours';
 import { item, QueueView } from './queue';
 import { chipped } from './vocab';
@@ -22,6 +22,9 @@ const hhmm = (s: number) => {
   const d = new Date(s * 1000);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** "Mon, 21 Dec": a server day (YYYY-MM-DD) in the page's words; noon keeps it off a time-zone edge. */
+const dayWords = (day: string) => fmt.date(day + 'T12:00', { weekday: 'short', day: 'numeric', month: 'short' }) || day;
 
 /** A tile with a heading line: the title, then a quiet note (a day, a count). */
 function Panel({ title, note, id, wide, children }: { title: string; note?: ReactNode; id: string; wide?: boolean; children: ReactNode }) {
@@ -61,7 +64,7 @@ function Today({ d }: { d: any }) {
   const empty = !d.pulse.some((x: any) => x.n);
   if (empty) {
     return (
-      <Panel id="today" title={t('Today')} note={d.day} wide>
+      <Panel id="today" title={t('Today')} note={dayWords(d.day)} wide>
         <Quiet><span className="wu-em">{t('Nothing recorded today yet.')}</span> {t('What an AI app saves shows here.')}</Quiet>
         <Btn sm onClick={() => show('connect', true)}>{t('Connect an AI app')}</Btn>
       </Panel>
@@ -73,7 +76,7 @@ function Today({ d }: { d: any }) {
     ...(c.imported ? [[c.imported, tn(c.imported, 'thing imported', 'things imported')] as [number, string]] : []),
   ];
   return (
-    <Panel id="today" title={t('Today')} note={d.day} wide>
+    <Panel id="today" title={t('Today')} note={dayWords(d.day)} wide>
       <div className="wu-pulse k-bars-row">
         {d.pulse.map((x: any, i: number) => {
           const label = t('{from}–{to}: {events}', { from: x.from, to: x.to, events: tn(x.n, '{n} event', '{n} events') });
@@ -93,7 +96,7 @@ function Today({ d }: { d: any }) {
       </ul>
       {d.sources.length > 0 && (
         <ul className="wu-chips">
-          {d.sources.map((s: any) => <li key={s.source}><Pill>{`${s.source}: ${s.n}`}</Pill></li>)}
+          {d.sources.map((s: any) => <li key={s.source}><Pill>{`${sourceName(s.source)}: ${s.n}`}</Pill></li>)}
         </ul>
       )}
     </Panel>
@@ -152,6 +155,8 @@ const PASS_LABEL: Record<string, string> = {
   live_import: t('Live import'), watched_folders: t('Watched folders'), forget: t('Forgetting'), rollups: t('Rollup pages'), tidy: t('About-me tidy'),
   safety_net: t('Chat safety net'), fact_harvest: t('Facts from chats'), chat_import: t('Chat import'), rules_refresh: t('Rules files'),
   updates: t('Update check'), piggyback: t('Facts after a Chat turn'),
+  auto_backup: t('Weekly backup'), catalog_sync: t('Page catalog sync'), sweep: t('Session cleanup'), file: t('File into topics'),
+  extract: t('Read chats'),
 };
 
 // the routine steps: while they are fine they sit under "System activity"; a failure or a wait stays in the list
@@ -180,14 +185,14 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Panel id="night" title={t('Night shift')} note={n.day}><State s="off" word={t('Loading…')} /></Panel>;
+  if (!c) return <Panel id="night" title={t('Night shift')} note={dayWords(n.day)}><State s="off" word={t('Loading…')} /></Panel>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
     if (!live) return;
     confirmDialog({
       title: t('Undo last night?'), ok: t('Undo'),
-      body: <p>{t('Everything the Night shift did on {day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.', { day: n.day })}</p>,
+      body: <p>{t('Everything the Night shift did on {day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.', { day: dayWords(n.day) })}</p>,
       run: () => post<any>('/api/night/undo', {}).then((r) => {
         if (!r) return;
         toast.ok(tn(r.undone, 'Undone: {n} change.', 'Undone: {n} changes.') + (r.kept ? ' ' + t('{kept} you changed since stayed as you made them.', { kept: String(r.kept) }) : ''));
@@ -198,7 +203,7 @@ function Night({ d }: { d: any }) {
   return (
     <>
       {week && <Panel id="week" title={t('This week')} note={t('Sunday')}><Quiet>{week.text}</Quiet></Panel>}
-      <Panel id="night" title={t('Night shift')} note={n.day}>
+      <Panel id="night" title={t('Night shift')} note={dayWords(n.day)}>
         {n.events.length === 0 && <Quiet>{t('Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.')}</Quiet>}
         {n.events.map((e: any) => (
           <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => tn(k, 'Made {n} change', 'Made {n} changes')))(e.n)} value={e.time}
@@ -206,7 +211,7 @@ function Night({ d }: { d: any }) {
         ))}
         {n.events.length > 0 && (
           <div className="wu-acts">
-            <Btn sm aria-label={t('Undo last night ({day})', { day: n.day })} aria-disabled={!live} onClick={undo}>{t('Undo last night')}</Btn>
+            <Btn sm aria-label={t('Undo last night ({day})', { day: dayWords(n.day) })} aria-disabled={!live} onClick={undo}>{t('Undo last night')}</Btn>
           </div>
         )}
         {c.health && c.health.passes ? (
@@ -257,16 +262,20 @@ function Tonight({ d }: { d: any }) {
   const recorded = (Number(d.counts?.recorded) || 0) + (Number(d.counts?.imported) || 0); // AI apps' writes and the imports'
   const items = todayCards(rv, makers(cx)).map(chipped).map(item);
   const about = Number(rv.groups?.about_you) || 0; // the same count Needs you's About you queue holds
-  const toNeeds: 'primary' | 'ghost' = about > 0 ? 'primary' : 'ghost'; // the button leads when something waits
+  const tidy = Number(rv.groups?.tidy) || 0; // filing suggestions: they wait in Needs you too, so "nothing needs you" would be false
+  const toNeeds: 'primary' | 'ghost' = about + tidy > 0 ? 'primary' : 'ghost'; // the button leads when something waits
   return (
     <div className="wu">
       {recorded > 0 && <Pill as="p" className="wu-new">{tn(recorded, '{n} thing recorded today', '{n} things recorded today')}</Pill>}
       <Today d={d} />
+      <div className="wu-cols">
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">
         <h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2>
         <QueueView items={items} compact heading={t('Waiting for you')} empty={about > 0
           ? <p className="wu-clear">{tn(about, 'One thing needs you.', '{n} things need you.')} {t('They are in Needs you.')}</p>
-          : <p className="wu-clear"><span className="wu-em">{t('Done for today')}.</span> {t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>} />
+          : tidy > 0
+            ? <p className="wu-clear"><span className="wu-em">{t('Nothing about you needs you today.')}</span> {tn(tidy, 'One tidy-up suggestion is waiting in Needs you.', '{n} tidy-up suggestions are waiting in Needs you.')}</p>
+            : <p className="wu-clear"><span className="wu-em">{t('Done for today')}.</span> {t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>} />
         <div className="wu-acts">
           <Btn sm variant={toNeeds} onClick={() => show('review', true)}>{t('Open Needs you')}</Btn>
           {paused.length > 0 && <p className="wu-quiet t-raw">{t('Needs you stopped offering {list}; Status has Resume.', { list: paused.map((p) => p.label).join(', ') })}</p>}
@@ -276,12 +285,13 @@ function Tonight({ d }: { d: any }) {
       <Saves dep={d} />
       <Night d={d} />
       {d.studies !== false && (
-        <Panel id="tomorrow" title={t('Tomorrow')} note={d.tomorrow_day}>
+        <Panel id="tomorrow" title={t('Tomorrow')} note={dayWords(d.tomorrow_day)}>
           {d.tomorrow.length === 0 && <Quiet>{t('Nothing due tomorrow.')}</Quiet>}
           {d.tomorrow.map((x: any, i: number) => <Row key={i} title={x.title} value={x.subject} />)}
           {d.tomorrow.length > 0 && <Quiet>{tr('A 2-minute cold check tomorrow: ask any AI app {cmd}.', { cmd: <code>/keepfold review</code> })}</Quiet>}
         </Panel>
       )}
+      </div>
     </div>
   );
 }

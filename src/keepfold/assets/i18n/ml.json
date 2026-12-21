@@ -2456,5 +2456,17 @@
   "File all suggested ({n} chat) | File all suggested ({n} chats)": {
     "one": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n} ചാറ്റ്)",
     "other": "നിർദ്ദേശിച്ച എല്ലാ ചാറ്റും ഫയൽ ചെയ്യുക ({n} ചാറ്റ്)"
+  },
+  "Weekly backup": "ആഴ്ചതോറുമുള്ള ബാക്കപ്പ്",
+  "Page catalog sync": "പേജ് കാറ്റലോഗ് സിങ്ക്",
+  "Session cleanup": "സെഷൻ വൃത്തിയാക്കൽ",
+  "File into topics": "ചാറ്റുകൾ വിഷയങ്ങളിലേക്ക് ചേർക്കൽ",
+  "Read chats": "ചാറ്റുകൾ വായിക്കൽ",
+  "Claude chats": "Claude ചാറ്റുകൾ",
+  "Imported": "ഇറക്കുമതി ചെയ്തത്",
+  "Nothing about you needs you today.": "ഇന്ന് നിങ്ങളെക്കുറിച്ചുള്ള ഒന്നും നിങ്ങളുടെ ശ്രദ്ധ ആവശ്യപ്പെടുന്നില്ല.",
+  "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
+    "one": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശം \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു.",
+    "other": "{n} വൃത്തിയാക്കൽ നിർദ്ദേശങ്ങൾ \"നിങ്ങൾക്കായി\" എന്നതിൽ കാത്തിരിക്കുന്നു."
   }
 }
