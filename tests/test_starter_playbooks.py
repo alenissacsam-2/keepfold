@@ -26,7 +26,7 @@ def app(root, monkeypatch):
 
 def test_gallery_lists_every_template(app):
     rows = app.get["/api/playbooks/gallery"]()["rows"]
-    assert 5 <= len(rows) <= 8
+    assert len(rows) == 11
     assert {r["id"] for r in rows} == set(templates())
     assert all(r["title"] and r["summary"] and "\n" not in r["summary"] for r in rows)
 
@@ -63,3 +63,12 @@ def test_prime_serves_the_copied_page(app, root):
     app.post["/api/playbooks/copy"]({"id": "write-in-my-voice"})
     ctx = Keepfold(Vault(root)).keepfold_prime("Draft an email in my voice")["context"]
     assert "- [[write-in-my-voice]] [you] Write in my voice" in ctx
+
+
+def test_new_starters_exist_and_name_no_product():
+    ids = set(templates())
+    assert {"design-an-app", "build-an-app", "make-slides", "analyse-data"} <= ids
+    deny = ("figma", "canva", "powerpoint", "pandas", "claude", "impeccable", "excel", "github")
+    for i, (_, summary, body) in templates().items():
+        text = f"{summary}\n{body}".lower()
+        assert not [n for n in deny if n in text], i
