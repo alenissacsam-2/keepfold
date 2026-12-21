@@ -4,6 +4,30 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- The first run shows what each edition gives you: Studying (a teacher and friend that grows with you), My own life and work (one brain every AI app plugs into) and My team or company (after 1.0). Studying now has everything My own life and work has, plus study.
+- Four more starter procedures: design an app, build an app, make slides and analyse data. The "Working on something" pick ticks the two app starters.
+- index.md groups your pages into nine rooms: Me, Wants, Projects, Knowledge, Ways, Toolbox, People, Episodes and Machine. No files move.
+- `keepfold_log` kind `stuck` records where you are confused and opens a mistake page. `taught` takes `parent` and `track`, so a lesson files its concept under the right area and adds a step to the track.
+- Each app can get its own prime size with `prime_chars` in `.keepfold/profiles.json` (500 to 8000). The local-model profile gets 1500.
+- Home reminds you once when there is still no backup three days after the notes folder was made.
+
+### Changed
+
+- Prime serves the answer first. Related comes before Lately and Coverage with room of its own, and a second search on the topic of your message finds concept, decision, test and project pages that chats used to bury. Lately shows only pages your message names, and Coverage is one line.
+- Page lines in prime show their date, and a decision shows its status and "review was due" once its review day has passed.
+- Prime's profile leads with your course, year and goal, and serves a summary you wrote (up to 300 characters). When your goals page has no Now section, the Goals block shows your open tracks and your next dated test.
+- A concept name over 60 characters or 6 words is refused instead of filed silently. `self_report` keeps its question, and a track's subject is checked against the catalog and can be set with `set_field`.
+
+### Fixed
+
+- Forget now reaches every name phrase of a long page (it stopped at 400), and a chat turn logged while a forget rewrites a transcript is no longer lost.
+- Prime no longer offers a placeholder question from an imported hand-off batch, and a test or plan it asked about is not asked about again for 3 days.
+- A learning path's concepts no longer include unrelated concepts from the "From chats" drawer, and a subject matches a topic area only when one area clearly wins.
+- A new concept name that holds every word of an existing one ("sql left join" next to "left join") is suggested as a duplicate.
+- X-ray's warning about an app that read many pages says "on 10 Dec" for a read more than a week old.
+
 ### Fixed
 
 - The window's sky now changes through the day: a warm morning, blue midday, and a lavender afternoon and evening. In Light mode the night is lavender, not the midday blue.

@@ -7,7 +7,7 @@ This file is the contract between the MCP server, the CLI and the skill. Change 
 contract-sha: da04d62124b600e2ec66bf2978fe8b4bbe60a2c9175c492f89b192701eff6035
 
 ## The "five" tools (TOOLS5)
-`mcp.tools` in `~/.keepfold/config.yaml` picks the tools an AI app lists: `all` (the default: every tool below, as before) or `five`. A profile in `.keepfold/profiles.json` can set `"tools": "all"` or `"five"` for one app, over the config.
+`mcp.tools` in `~/.keepfold/config.yaml` picks the tools an AI app lists: `all` (the default: every tool below, as before) or `five`. A profile in `.keepfold/profiles.json` can set `"tools": "all"` or `"five"` for one app, over the config. A profile's `"prime_chars"` (500 to 8000, default 2000) sets the character budget of that app's `keepfold_prime`; the local-model profile is 1500.
 
 - **Listed under `five`:** `keepfold_prime`, `keepfold_recall`, `keepfold_read`, `keepfold_write` and `keepfold_log` (and `keepfold_browse_search` on a `--private` server, and `keepfold_clip` when it is on). The server instructions and these tools' descriptions name only these five.
 - **`keepfold_write`** is `keepfold_add` and `keepfold_patch` in one tool, with their arguments unchanged. `op="create"` runs `keepfold_add` (`kind`, `title`, `parent`, `areas`, `fields`, `raw_text`, `force`, `key`); any other `op` (`append_to_section`, `set_field`, `check_item`, `revise`, `retire`, `reject`, `set_topics`) runs `keepfold_patch` (`id`, `target`, `text`, `user_confirmed`, `until`, `supersedes`, `key`). The result, the errors, the retry key and the save dialog are the old tool's.
