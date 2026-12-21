@@ -238,5 +238,6 @@
 .bk-h1 { font-family: var(--font-title); font-style: italic; font-weight: 400; font-size: 56px; }
 html[data-script="indic"] .bk-h1 { font-style: normal; font-size: 46px; }
 @media (max-width: 767.98px) { .bk-h1 { font-size: 38px; } html[data-script="indic"] .bk-h1 { font-size: 32px; } }
-/* the List fills the page to the bottom: the "As of" and stale notice sits low, left of the ask bar, not over the rows */
+/* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits low, left of the ask bar */
+:root:has(#brain-stage[data-view="list"]) .ks-asof { display: none; }
 @media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { bottom: 36px; } }
