@@ -30,6 +30,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Wrap-up: source chips and Night shift steps use names (Gemini CLI, Codex, Weekly backup) instead of ids, a step's status is a quiet word instead of a button-like pill, and days read like "Mon 21 Dec".
 - Wrap-up: Today's 5 no longer says nothing needs you while Needs you holds cards.
 - Study paths: the topic rows of a phase no longer run past the card edge (Buffer and 0/10 were cut off). A path with no phase and no concepts, like an empty Coursework path, is no longer marked Finished. A phase marked done with steps left says Ended, and past phases are listed before the going one. Due counts say "due today" on the path page and cards, and the Review button says what it counts (due concepts that have a question). The topic bars have a legend, and a long concept list shows 12 rows with a Show all button. Home's Studying now no longer repeats the title as its subtitle.
+- Needs you, Wrap-up and Connect open at once when you come back to them on a big notes folder. Keepfold keeps their last result in memory until something changes, and Wrap-up no longer folds the whole history again.
 
 ## [0.13.0] - 2026-12-21
 

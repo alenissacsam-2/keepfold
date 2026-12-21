@@ -37,7 +37,7 @@ GET_ROUTES: dict[str, str | None] = {
     "/api/chat/settings": "chat_settings_get",
     "/api/update": "update_state",
     "/api/job": "jobs.view",
-    "/api/review": "review",
+    "/api/review": "review_view",
     "/api/xray": "xray",
     "/api/tonight": "tonight",
     "/api/browse/private-chats": "private_chats",

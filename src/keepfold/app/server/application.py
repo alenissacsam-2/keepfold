@@ -105,6 +105,7 @@ class App(
         self.warming: threading.Thread | None = None  # `warm_status`'s thread
         self.core = None  # (vault root, tools.keepfold.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
+        self.memo: dict = {}  # reads kept while their inputs hold (`review_view`); a POST clears it
         self.get = _bind_routes(self, GET_ROUTES)
         self.post = _bind_routes(self, POST_ROUTES)
         self._add_mixin_routes()
@@ -158,6 +159,25 @@ class App(
         from keepfold.vault import Vault
 
         return Vault(self.need_root())
+
+    def kept(self, name: str, build, *extra):
+        """`build()`, kept in memory under `name` while its inputs hold: the home's version (the
+        listings of events, pages, catalog and inbox), the Keepfold day, the files that Review
+        and the packs read besides those (X-ray's calls and settings, the guard baseline, the
+        format stamp), and `extra`. Every POST clears it (`memo`). For a read that folds the
+        whole log: seconds on a big vault, asked again at every visit. The answer is shared:
+        read it, never change it."""
+        from keepfold import vault_format, xray
+        from keepfold.claims import stat_key
+        from keepfold.review import guarded
+
+        root = self.need_root()
+        beside = (xray.RING, xray.SETTINGS, guarded.GUARD_FILE, vault_format.STAMP)
+        key = (root, self._home().version(), self._today(), *(stat_key(root / f) for f in beside))
+        key += extra  # the key is made before the build: a write during it shows next time
+        if (hit := self.memo.get(name)) is None or hit[0] != key:
+            self.memo[name] = key, build()
+        return self.memo[name][1]
 
     def unlock(self, body: dict) -> dict:
         """The Private switch: Windows asks the user to verify (Windows Hello); private items
