@@ -9,10 +9,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Study is organised by learning path. Placement prep, each study plan (a syllabus, a course, a new subject) and your coursework each get their own path, with phases, progress, the concepts it covers and, for placement, its companies. Finished phases stay on the page. Start a path from the Study page or ask your AI app to start one.
 - Each path has its own page: where you are, the phases, the companies for placement prep and the concepts it covers, by topic, still to learn or due. Home's Studying now card lists your paths and opens the one you pick.
 - `keepfold paths` lists your learning paths in the terminal and `keepfold paths <id>` shows one in detail. In AI apps, plan lists name the path and phase, `keepfold_find` rows for plans carry their path, and the /keepfold skill has a plan mode to start or extend a path.
+- Problem sheets: `keepfold sheet import FILE --track ID` reads a CSV or Markdown list of problems (titles, links, topics) into a track with one step and one problem page per problem, under its topic headings. Running it again adds only what is new. The path page shows how many problems are done, overall and per topic.
+- Problems you solved come back for a re-solve when a concept they practise is due: up to 3 a day in Today's plan, titled "Re-solve", before new work. A problem you tried again since the concept's last review is left out.
+- Review in the app: the Review button on Study opens the questions that are due. Space shows the answer, keys 1 to 4 rate it (Again, Hard, Good, Easy), and the rating is saved like a grade from an AI app.
 
 ### Changed
 
 - The Study page shows one card per learning path in place of the scenario chips and the Your subjects row. Explaining back, mistakes to retry and this week stay below the cards, for all your paths at once.
+
+### Fixed
+
+- Windows 11 no longer draws the small Keepfold icon at the top left of the app's title bar. A right-click on the bar still opens the window menu.
 
 ## [0.12.0] - 2026-12-21
 
