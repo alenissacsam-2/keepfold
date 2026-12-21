@@ -40,7 +40,6 @@ from keepfold.dashboard.guide import _help
 from keepfold.dashboard.mirror import changes
 from keepfold.dashboard.paths import PathInputs, path_rows
 from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _title, _today_ids
-from keepfold.dashboard.subjects import subject_rows
 from keepfold.events import EventLog, local_day
 from keepfold.render import plain
 from keepfold.vault import Vault, is_private, read_notes
@@ -235,21 +234,6 @@ def _today_rows(items: list[dict]) -> list[dict]:
         }
         for i in items
     ]
-
-
-def _subjects(b: _Build, plans: list[dict]) -> list[dict]:
-    """The study plans being worked on now (dashboard.subjects), when the person studies."""
-    if not studies(b.vault, b.events, b.notes):
-        return []
-    return subject_rows(
-        plans,
-        {n.id: n for n in b.notes["track"]},
-        active=planner.last_active(b.vault, b.catalog, b.events, b.pc, plans),
-        states=b.states,
-        catalog=b.catalog,
-        today=b.today,
-        created=_created(b.memo),
-    )
 
 
 def _paths(b: _Build, p: _Parts, applications: list[dict]) -> list[dict]:
@@ -890,7 +874,6 @@ def _assemble(b: _Build, p: _Parts) -> dict:
         "day": b.day,  # the 04:00 Keepfold day, which the calendar date in `as_of` is not
         "plans": _plans(plans),
         # what the learner studies at once: one row per active study plan (the Study page, Home)
-        "subjects": _subjects(b, plans),
         # the same study, grouped by journey: placement, personal plans, coursework
         "paths": _paths(b, p, applications),
         "counts": p.counts,

@@ -108,35 +108,6 @@ def student(**over) -> dict:
         },
     ]
     d["brain"]["lobes"] = [{"id": "c1", "slot": 1}, {"id": "c2", "slot": 3}]
-    d["subjects"] = [
-        {
-            "id": "history",
-            "title": "History",
-            "step": {"n": 1, "of": 6},
-            "summary": None,
-            "last_day": None,
-            "started": TODAY,
-            "due": 0,
-        },
-        {
-            "id": "economics",
-            "title": "Economics",
-            "step": {"n": 2, "of": 5},
-            "summary": None,
-            "last_day": TODAY,
-            "started": "2026-12-01",
-            "due": 3,
-        },
-        {
-            "id": "prep",
-            "title": "Placement prep",
-            "step": None,
-            "summary": "Daily drills, then mocks.",
-            "last_day": "2026-12-10",
-            "started": "2026-11-20",
-            "due": 0,
-        },
-    ]
     d["paths"] = [
         _path(
             "history",
