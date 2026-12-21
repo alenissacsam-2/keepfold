@@ -112,7 +112,11 @@ def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
     return {
         "hits": [
             {
-                **{k: h[k] for k in ("id", "kind", "state", "glyph", "anchor_for") if k in h},
+                **{
+                    k: h[k]
+                    for k in ("id", "kind", "state", "glyph", "anchor_for", "path")
+                    if k in h
+                },
                 **({"origin": origins(h["id"])} if origins else {}),
                 **({"ask": asks[h["id"]][0]} if h["id"] in asks else {}),
             }

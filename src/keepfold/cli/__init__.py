@@ -31,6 +31,7 @@ from keepfold.cli import (
     log,
     model,
     night,
+    paths,  # noqa: F401
     pocket,
     privacy,
     recovery,  # noqa: F401

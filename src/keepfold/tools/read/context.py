@@ -260,19 +260,24 @@ class ContextTools:
 
     def _plan_lines(self) -> list[tuple[str, list[str]]]:
         """keepfold_context's ("Plans", up to 3 lines) and ("Coming up", up to 3 lines): the
-        active tracks with their deadline and next step, the ones resting on a changed premise
-        last and marked (ask) (cascade), and the pending tests from today."""
+        active tracks grouped by learning path, each with its deadline and next step, the ones
+        resting on a changed premise last and marked (ask) (cascade), and the pending tests from
+        today."""
         today = local_day(self._now())
         dead = {d["id"]: d["date"] for d in planner.deadlines(self.vault, today)}
         self._refresh_index()
         asks = self._cascade()
-        plans = [
-            f"- [[{p['id']}]] {p['title']}"
-            + cascade.line(asks.get(p["id"]))
-            + (f" (deadline {dead[p['id']]})" if p["id"] in dead else "")
-            + (f" · next: {p['steps'][0]['title']}" if p["steps"] else "")
-            for p in sorted(planner.plans(self.vault, self.catalog), key=lambda p: p["id"] in asks)
-        ]
+        where = self._phase_paths()
+        by_path: dict[str, list[str]] = {}
+        for p in sorted(planner.plans(self.vault, self.catalog), key=lambda p: p["id"] in asks):
+            path = where[p["id"]][0].title if p["id"] in where else p["title"]
+            by_path.setdefault(path, []).append(
+                f"[[{p['id']}]]"
+                + cascade.line(asks.get(p["id"]))
+                + (f" (deadline {dead[p['id']]})" if p["id"] in dead else "")
+                + (f" · next: {p['steps'][0]['title']}" if p["steps"] else "")
+            )
+        plans = [f"- {path}: {'; '.join(phases)}" for path, phases in by_path.items()]
         soon = [
             f"- [[{a['id']}]] " + " ".join(filter(None, (a["company"], a["kind"], a["date"])))
             for a in planner.assessments(self.vault)

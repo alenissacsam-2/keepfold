@@ -192,7 +192,7 @@ def test_find_lists_tracks_and_context_shows_the_active_ones(root):
         ctx = (await call("keepfold_context", {"scope": "projects"}))["context"]
         assert "Plans" in ctx and "[[sprint-test]]" in ctx and "next: Two Sum II" in ctx
         # a track title is note text: it reaches the app inside <untrusted_note>
-        assert '## Plans\n<untrusted_note id="plans">\n- [[sprint-test]]' in ctx
+        assert '## Plans\n<untrusted_note id="plans">\n- ' in ctx and ": [[sprint-test]]" in ctx
         await call(
             "keepfold_patch",
             {"id": "sprint-test", "op": "set_field", "target": "status", "text": "done"},

@@ -77,7 +77,9 @@ def test_modes_have_rows_and_files():
     assert refs
     for r in refs:
         assert (skill / r).is_file(), r
-    assert len(core.split()) <= 920  # 900 until 3 Dec: the exam and plan kinds took 20 words
+    assert (
+        len(core.split()) <= 940
+    )  # 900 until 3 Dec: the exam and plan kinds took 20 words; 21 Dec: the plan mode row
 
 
 def test_help_lists_every_mode_and_command():

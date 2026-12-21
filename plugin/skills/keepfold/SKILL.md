@@ -39,6 +39,7 @@ The mode is the first word after `/keepfold`; the rest is the topic. Default `ho
 | `capture` | Ingest a source: read `modes/capture.md` first. |
 | `reflect` | Weekly review: read `modes/reflect.md` first. |
 | `project` | One project: read `modes/project.md` first. |
+| `plan` | Make or extend a learning path: read `modes/plan.md` first. |
 | `save` | Save this chat: read `modes/save-history.md` first. |
 | `history` | Save past chats: read `modes/save-history.md` first. |
 | `harvest` | Distil imported chats: `keepfold_start(mode="history")`, then `modes/harvest.md`. |
