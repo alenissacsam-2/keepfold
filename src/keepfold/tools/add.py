@@ -66,6 +66,8 @@ PLAN_HINT = (
     "A study plan or sprint is a track (kind=track), not a {kind}: if so, add it as one "
     "and set this one's status dropped (a project: archived). "
 )
+# A track's path groups plans (a name such as placement); the hint says where it went
+TRACK_PATH_HINT = "No path yet: set fields.path (a short name) to group this plan with others. "
 # fields.kind spellings seen in a vault, folded to the four an assessment takes
 ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "test"}
 
@@ -106,6 +108,15 @@ def kind_hint(kind: str, title: str) -> str:
     )
 
 
+def _track_path_hint(kind: str, fields: dict) -> str:
+    """The `next` text for a track: the path it was filed under, or how to set one."""
+    if kind != "track":
+        return ""
+    if path := fields.get("path"):
+        return f"Filed under path {path}; set_field path changes it. "
+    return TRACK_PATH_HINT
+
+
 def _names_in(value: Any) -> list:
     """A field that holds one name or a list of names, as a list (anything else: none)."""
     return [value] if isinstance(value, str) else value if isinstance(value, list) else []
@@ -140,6 +151,8 @@ def _note_problems(kind: str, fields: dict) -> list[str]:
             f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
             f"{', '.join(sorted(ADD_FIELDS[kind]))}."
         )
+    if kind == "track" and not isinstance(fields.get("path", ""), str):
+        problems.append("path must be a short string, such as placement.")
     problems += [
         f"{name} must be one of {', '.join(sorted(allowed))}."
         for name, value in fields.items()
@@ -327,8 +340,10 @@ class AddTools:
         }
         hint = self.sessions.note("added", nid if kind == "concept" else None, change=change)
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
-        left += kind_hint(kind, title) + (
-            NO_DATE if kind == "assessment" and not fields.get("date") else ""
+        left += (
+            kind_hint(kind, title)
+            + _track_path_hint(kind, fields)
+            + (NO_DATE if kind == "assessment" and not fields.get("date") else "")
         )
         if kind == "application" and access.scope_page(self._scopes(), "profile"):
             left += eligible_next(self.vault, fields, local_day(self._now()))

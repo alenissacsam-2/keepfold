@@ -75,3 +75,36 @@ def test_a_logged_assessment_page_has_a_plain_title(root, kind, title):
         date="2026-11-30",
     )
     assert v.read("assessment", "inmobi-x").body.startswith(f"# {title}\n")
+
+
+def test_a_track_takes_a_path_and_the_next_text_says_where_it_went(root):
+    async def body(call):
+        out = await call(
+            "keepfold_add",
+            {"kind": "track", "title": "Auditor sprint", "fields": {"path": "security-auditor"}},
+        )
+        assert "Filed under path security-auditor" in out["next"]
+        bare = await call("keepfold_add", {"kind": "track", "title": "Loose sprint"})
+        assert "set fields.path" in bare["next"]
+
+    run(root, body)
+    v = Vault(root)
+    assert v.read("track", "auditor-sprint").fields["path"] == "security-auditor"
+    assert "path" not in v.read("track", "loose-sprint").fields
+    v.set_field("track", "loose-sprint", "path", "placement")
+    assert v.read("track", "loose-sprint").fields["path"] == "placement"
+
+
+def test_a_track_path_must_be_a_string_and_unknown_track_fields_stay_refused(root):
+    from keepfold.tools.add import _note_problems
+
+    assert _note_problems("track", {"path": "placement"}) == []
+    unknown, not_str = _note_problems("track", {"path": ["placement"], "bogus": 1})
+    assert unknown.startswith("Fields not allowed on a track: bogus;")
+    assert "path" in unknown and "subject" in unknown
+    assert not_str == "path must be a short string, such as placement."
+    assert _note_problems("track", {"path": 3}) == [
+        "path must be a short string, such as placement."
+    ]
+    with pytest.raises(VaultError, match="'bogus' cannot be set on a track"):
+        Vault(root).set_field("track", "sprint-test", "bogus", "x")
