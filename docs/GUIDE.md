@@ -56,7 +56,7 @@ Switching never touches your notes or history. It changes what Home and the app 
 
 Type these in a Claude chat. The word after `/keepfold` is the mode; anything after that is the topic.
 
-### Study (placement prep)
+### Study
 | Command | What it does | When to use it |
 |---|---|---|
 | `/keepfold` | Home card: your life map, what's due, what's waiting for you. Then it asks what you want. | Any time; the safe starting point |
@@ -71,6 +71,31 @@ Type these in a Claude chat. The word after `/keepfold` is the mode; anything af
 | `/keepfold week` | This week's numbers, and how often you were right at each "how sure" level (1–4) over all your answers; a level with fewer than 10 answers says "not enough answers yet". It is only a mirror: it never changes your plan. | Weekly check |
 
 A concept's page in the reader shows how long your answers to it usually take; timing is only shown, never used to grade or schedule.
+
+#### Learning paths
+
+Study is organised by learning path. A path is one goal with its own progress. You can have as many paths as you need.
+
+There are three kinds:
+
+- **Placement.** Campus placement prep. It holds your placement sprints, your applications, the tests for each company and the concepts those tests cover. There is one placement path.
+- **Plan.** A plan of your own: a syllabus, a course you follow, or a new subject such as blockchain. Each plan is its own path.
+- **Coursework.** Your end-semester exams and other dated tests that belong to no company and no plan. There is one coursework path.
+
+Keepfold works out most paths from what you already have. A track named like a placement sprint goes into placement. To choose the path yourself, set the `path` field of the track (see [docs/tools.md](tools.md)).
+
+**Phases.** A path is made of phases. Each phase is one track (a study plan or sprint), in the order you created them. A phase shows how many steps you ticked and how many are left. A finished phase stays on the page with its end date, so the history of the path is kept. The current phase is the one that started first and is still active. The page shows where you are in it: the section heading and the first unticked step, such as "Day 14".
+
+A phase with no steps says "No steps yet." To add steps, copy the prompt the page gives you into your AI app. A syllabus kept in an outside document works the same way: ask your AI app to read the document in the chat and add its lessons as steps. Keepfold does not fetch the document itself. Until steps exist, the path shows "Steps come from your chats".
+
+**Concepts.** A concept can sit in more than one path. A path holds the concepts its tests cover, the concepts its tracks link, the concepts of its subjects, and any concept you were taught or quizzed on while one of its phases was active. So a concept you learn for placement appears under placement, and under any other path that uses it. Its state is the same everywhere.
+
+**Companies.** Placement groups its applications and tests by company. Each company shows its stage, the tests still to come, the readiness for the next test, and the plans that prepare for it. A closed application (rejected, withdrawn or joining letter) moves into "Past companies". It is not deleted.
+
+**Add a path.** There are two ways:
+
+- On the Study page, press "Start a new path". Give the path a name, a kind and, if you like, a goal date. The form saves a track with the path set.
+- In a chat with your AI app, use one of the buttons on the Study page. Each copies a prompt: "Start placement prep", "Follow a syllabus" or "Learn something new". Your AI app then asks for what it needs, such as a goal, a file or a list of lessons, and saves the path.
 
 ### Second brain
 | Command | What it does |
