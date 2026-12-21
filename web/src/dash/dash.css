@@ -12,7 +12,7 @@
 .palette {
   position: fixed; left: 50%; top: 12vh; z-index: 61; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
   max-height: min(70vh, 640px); transform: translateX(-50%); overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
-  border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
+  border: 1px solid var(--color-crease); border-radius: calc(var(--radius-control) * var(--brm)); box-shadow: var(--shadow-float);
 }
 .palette [cmdk-root] { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pal-input {
@@ -20,20 +20,18 @@
   border-bottom: 1px solid var(--color-crease); border-radius: 0;
 }
 /* the search box holds focus from the start: its ring is the control-border token (3:1) drawn inside the box, not the global ink outline, and the divider under it stays the crease token (that outline drew a black box and a black rule) */
-.pal-input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-edge); }
-.pal-list { min-height: 0; overflow-y: auto; padding: 4px 0; }
-.pal-group [cmdk-group-heading] { padding: 8px 16px 4px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.pal-input:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--color-edge); }
+.pal-list { min-height: 0; overflow-y: auto; padding: 6px 8px; }
+.pal-group [cmdk-group-heading] { padding: 8px 8px 4px; font-size: var(--text-xs); color: var(--color-ink-soft); }
 .pal-row {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 16px; cursor: pointer;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 8px; border-radius: calc((var(--radius-control) - 8px) * var(--brm)); cursor: pointer;
 }
 .pal-row[data-selected="true"] { background: color-mix(in srgb, var(--color-ink) 9%, transparent); }
-/* the selection is a shape too (a bar), not only a tint */
-.pal-row[data-selected="true"]::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--color-ink); }
 .pal-ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .pal-right { display: inline-flex; gap: 8px; align-items: baseline; font-size: var(--text-xs); color: var(--color-ink-soft); white-space: nowrap; }
 .pal-chip { padding: 0 8px; border: 1px solid var(--color-edge); border-radius: var(--radius-chip); }
 .pal-sub { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--color-ink-soft); }
-.pal-empty { margin: 0; padding: 16px; color: var(--color-ink-soft); }
+.pal-empty { margin: 0; padding: 16px 8px; color: var(--color-ink-soft); }
 .pal-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--color-crease); font-size: var(--text-xs); color: var(--color-ink-soft); }
 @media (max-width: 599.98px) {
   /* left and right, not 100vw: the viewport unit counts a classic scrollbar, and the sheet ran under it on a page that scrolls */

@@ -1,6 +1,7 @@
-"""The main window's caption bar takes the colour of the page's sky (Windows 11, build 22000+),
-and the page tells the app its phase through `SkyApi.sky`. Every failure is silent: the caption
-is a nicety, never a reason for the app to break."""
+"""The main window's caption bar takes the colour of the page's sky (Windows 11, build 22000+)
+and draws no icon or title, so it reads as part of the page. The page tells the app its phase
+through `SkyApi.sky`. Every failure is silent: the caption is a nicety, never a reason for the
+app to break."""
 
 from __future__ import annotations
 
@@ -10,11 +11,12 @@ import time
 
 from .settings import load_state, save_state
 
-__all__ = ("PHASES", "colorref", "phase_now", "saved_phase", "ground", "tint", "SkyApi")
+__all__ = ("PHASES", "colorref", "phase_now", "saved_phase", "ground", "bare", "tint", "SkyApi")
 
 log = logging.getLogger(__name__)
 
 DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR = 35, 36
+WTA_NONCLIENT, WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON = 1, 0x1, 0x2
 INK, STAR = "#17151C", "#F4F2F7"
 # phase -> (caption = the sky's top stop, caption text); DESIGN.md
 PHASES = {
@@ -50,6 +52,29 @@ def saved_phase() -> str:
 def ground(phase: str | None = None) -> str:
     """The colour the window paints before the page does."""
     return PHASES[phase or saved_phase()][0]
+
+
+def bare(window) -> bool:
+    """Draw no icon and no title in the caption bar; the taskbar and Alt+Tab keep both, and the
+    system menu (Alt+Space) stays. True when the theme accepted it."""
+    try:
+        if sys.platform != "win32":
+            return False
+        import ctypes
+
+        class WtaOptions(ctypes.Structure):
+            _fields_ = (("flags", ctypes.c_ulong), ("mask", ctypes.c_ulong))
+
+        hide = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON
+        opts = WtaOptions(hide, hide)
+        hwnd = window.native.Handle.ToInt32()
+        hr = ctypes.windll.uxtheme.SetWindowThemeAttribute(
+            hwnd, WTA_NONCLIENT, ctypes.byref(opts), ctypes.sizeof(opts)
+        )
+        return hr == 0
+    except Exception as e:  # noqa: BLE001  (no handle, no uxtheme: the plain caption stays)
+        log.debug("caption icon and title kept: %s: %s", type(e).__name__, e)
+        return False
 
 
 def tint(window, phase: str) -> bool:

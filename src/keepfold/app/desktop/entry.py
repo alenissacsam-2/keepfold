@@ -127,7 +127,12 @@ def _create_windows(d: Desktop, webview, url: str, *, hidden: bool):
         **_geometry(webview),
     )
     ev = d.win.events
-    ev.loaded += lambda: caption.tint(d.win, caption.saved_phase())
+
+    def dress() -> None:  # a caption bar with no icon or title, in the sky's colour
+        caption.bare(d.win)
+        caption.tint(d.win, caption.saved_phase())
+
+    ev.loaded += dress
     ev.closing += d.closing
     ev.minimized += d.minimized
     ev.maximized += lambda: setattr(d, "state", "maximized")

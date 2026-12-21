@@ -439,7 +439,8 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
 
 /* the squircle, where the engine has it: the radius doubles so the curve reads the same */
 @supports (corner-shape: squircle) {
-  :root :is(.dsheet, .dialog, .apal, .palette, .look) { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)); }
+  :root :is(.apal, .palette) { corner-shape: squircle; } /* the palettes keep their smaller control radius */
+  :root :is(.dsheet, .dialog, .look) { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)); }
   :root .ks-sheet { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)) calc(var(--radius-sheet) * var(--brm)) 0 0; }
 }
 

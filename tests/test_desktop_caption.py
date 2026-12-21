@@ -74,6 +74,36 @@ def test_tint_never_raises(monkeypatch):
     assert caption.tint(window(), "day") is False  # no windll
 
 
+class FakeTheme:
+    def __init__(self, hr=0):
+        self.calls, self.hr = [], hr
+
+    def SetWindowThemeAttribute(self, hwnd, kind, ref, size):  # noqa: N802
+        self.calls.append((hwnd, kind, ref._obj.flags, ref._obj.mask, size))
+        return self.hr
+
+
+def test_bare_hides_the_caption_icon_and_title(monkeypatch):
+    theme = FakeTheme()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(uxtheme=theme), raising=False)
+    assert caption.bare(window()) is True
+    # WTA_NONCLIENT with NODRAWCAPTION | NODRAWICON, and no NOSYSMENU: Alt+Space still works
+    assert theme.calls == [(42, 1, 0x3, 0x3, 8)]
+
+
+def test_bare_never_raises(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert caption.bare(window()) is False  # other OS
+    monkeypatch.setattr(sys, "platform", "win32")
+    refused = types.SimpleNamespace(uxtheme=FakeTheme(hr=-1))
+    monkeypatch.setattr(ctypes, "windll", refused, raising=False)
+    assert caption.bare(window()) is False  # the theme refused
+    assert caption.bare(None) is False  # no window
+    monkeypatch.delattr(ctypes, "windll")
+    assert caption.bare(window()) is False  # no windll
+
+
 def test_sky_still_saves_when_the_tint_fails(state, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     assert caption.SkyApi(lambda: None).sky("dusk") is True

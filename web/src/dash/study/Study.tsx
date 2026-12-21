@@ -34,7 +34,7 @@ function headText(h: Home, s: Scenario | null): { title: string; lead: ReactNode
   const a = testOf(h, s);
   if (a) return { title: nameOf(a), lead: <><b>{when(a)}</b>{a.date ? `, ${day(a.date, { day: 'numeric', month: 'short' })}` : ''}</> };
   if (s === 'explain') return { title: t('Explain it back'), lead: tn(explainItems(h).length, '{n} concept taught and not checked yet', '{n} concepts taught and not checked yet') };
-  if (s === 'interview') return { title: t('Interview prep'), lead: tn(((h.applications || []) as any[]).length, '{n} application open', '{n} applications open') };
+  if (s === 'interview') return { title: t('Placement prep'), lead: tn(((h.applications || []) as any[]).length, '{n} application open', '{n} applications open') };
   const g = gaugeOf(h, undefined);
   return { title: t('Study'), lead: g ? tn(g.solid, '{n} concept is solid so far', '{n} concepts are solid so far') : t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.') };
 }

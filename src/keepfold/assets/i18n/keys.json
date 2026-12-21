@@ -4974,15 +4974,6 @@
     ],
     "plural": false
   },
-  "Interview prep": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "It did not finish. What was already saved is safe; try it again.": {
     "where": [
       "app"
@@ -9011,6 +9002,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Placement prep": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx"
     ],
     "plural": false
   },

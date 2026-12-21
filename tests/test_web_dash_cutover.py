@@ -465,6 +465,7 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                     "'/keepfold reflect'",
                     "'/keepfold review'",
                     "'/keepfold learn'",
+                    "a ? `/keepfold mock ${a.id}` : '/keepfold mock'",  # Study's Copy mock prompt
                 )
                 or arg.startswith(
                     (

@@ -42,6 +42,9 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - In Chat the first missing setup step is the one lit button. The facts at the top (the model, what is searched) are plain badges, not buttons. The starter questions sit in a card, and Past chats shows one quiet line until you have a chat.
 - Stop the answer plays the skip sound instead of the keep sound.
 - The command palette lists each place once, under Go to. Start review, Open today’s wrap-up, Test recall, Export and Open Settings, Connect AI apps are gone as separate rows; Needs you, Today’s wrap-up, What AI apps were told, Dashboard and notes folder and Connect AI apps still find them by those words.
+- Both search palettes have a smaller corner, and their rows sit inset with rounded corners of their own. The picked row is a soft fill, with no bar at its edge, and the search box shows focus as a thicker line under it instead of a square ring.
+- The Windows app's title bar draws no icon and no title, so it reads as part of the page; the taskbar, Alt+Tab and Alt+Space keep them.
+- Study's interview stage is called Placement prep.
 - Hold to confirm also works from the keyboard: Enter or Space on the focused button confirms at once, and the dialog says so.
 - The reader keeps its title and close button at the top while you scroll. A property with no value is not shown, and a page nothing links to shows a folded Backlinks line.
 
