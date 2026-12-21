@@ -1459,8 +1459,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Study's chips, Chat and the palettes) +17,949 B (991,690 measured, cap 0.5 % above).
 # P5 (21 Dec, Study by learning path, no kit Row) +13,493 B (1,005,183 measured, cap +2 KB).
 # SNAPSHOT_CAP likewise: 1,197,753 measured; with P5 1,211,246 (+2 KB).
-CODE_CAP = 1_007_200
-SNAPSHOT_CAP = 1_213_300
+# G5 (in-app review) +7,335 B: 1,012,518 code, 1,218,581 snapshot (cap +2 KB).
+CODE_CAP = 1_014_600
+SNAPSHOT_CAP = 1_220_700
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1487,7 +1488,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # 1,559,999 measured, cap 0.5 % above; the 0.12 review fixes with their Hindi strings: 1,580,045
 # measured, cap 0.5 % above.
 # P5 (21 Dec, Study by learning path) with its Hindi strings: 1,595,096 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_597_100
+# G5 (the in-app review) with its Hindi strings: +8,077 B, 1,603,173 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_605_300
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

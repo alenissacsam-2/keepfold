@@ -27,6 +27,7 @@ from keepfold.app.routes.playbooks import PlaybooksRoutes
 from keepfold.app.routes.receipts import ReceiptsRoutes
 from keepfold.app.routes.review import ReviewRoutes
 from keepfold.app.routes.setup import SetupRoutes
+from keepfold.app.routes.study import StudyRoutes
 from keepfold.app.routes.system import SystemRoutes
 from keepfold.app.routes.xray import XrayRoutes
 
@@ -73,6 +74,7 @@ class App(
     PlaybooksRoutes,
     ReceiptsRoutes,
     LangRoutes,
+    StudyRoutes,
 ):
     """One running Keepfold app: the vault it serves, its token, jobs, locks and route tables.
     The route mixins add the handlers; the ones here are not tied to a page."""

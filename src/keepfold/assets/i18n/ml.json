@@ -2355,5 +2355,21 @@
   "{n} check is working | {n} checks are working": {
     "one": "{n} പരിശോധന ശരിയായി പ്രവർത്തിക്കുന്നു",
     "other": "{n} പരിശോധനകൾ ശരിയായി പ്രവർത്തിക്കുന്നു"
-  }
+  },
+  "Again": "വീണ്ടും",
+  "Hard": "ബുദ്ധിമുട്ട്",
+  "Good": "കൊള്ളാം",
+  "Easy": "എളുപ്പം",
+  "Card {i} of {n}": "കാർഡ് {i} / {n}",
+  "Show answer": "ഉത്തരം കാണിക്കുക",
+  "Space shows the answer. Keys 1 to 4 rate it.": "സ്പേസ് ഉത്തരം കാണിക്കും. 1 മുതൽ 4 വരെ കീകൾ റേറ്റിംഗ് നൽകും.",
+  "Close review": "റിവിഷൻ അടയ്ക്കുക",
+  "How well did you remember it?": "ഇത് എത്ര നന്നായി ഓർമ്മയുണ്ടായിരുന്നു?",
+  "No saved answer for this one. Think it through, then rate it.": "ഇതിന് സേവ് ചെയ്ത ഉത്തരമില്ല. സ്വയം ആലോചിച്ച ശേഷം റേറ്റ് ചെയ്യുക.",
+  "That did not save. Try again.": "ഇത് സേവ് ആയില്ല. വീണ്ടും ശ്രമിക്കുക.",
+  "You reviewed {n} card. | You reviewed {n} cards.": {
+    "one": "നിങ്ങൾ {n} കാർഡ് റിവ്യൂ ചെയ്തു.",
+    "other": "നിങ്ങൾ {n} കാർഡുകൾ റിവ്യൂ ചെയ്തു."
+  },
+  "Review {n} due": "{n} റിവിഷൻ ബാക്കി"
 }
