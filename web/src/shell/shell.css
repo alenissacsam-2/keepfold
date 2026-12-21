@@ -53,6 +53,7 @@ html:has(.ks-dock) { --ks-bottom: 100px; --ks-clear: 136px; }
 .ks-side[data-folded] .ks-skytog { flex-direction: column; }
 .ks-fold, .ks-iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx2); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-fold:active, .ks-iconbtn:active, .ks-skytog:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-iconbtn[aria-pressed="true"] { background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair); } /* the sky toggle's system button while the theme follows the system */
 .ks-side :focus-visible, .ks-tabs :focus-visible, .ks-dock :focus-visible, .ks-sheet :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ---- the main column: centred, 1080 wide, room under it for the dock ---- */

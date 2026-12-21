@@ -25,7 +25,7 @@ type Props = {
   slot?: ReactNode;
 };
 
-// The sky toggle: one button flips day and night; once a theme is chosen a second one goes back to following the system.
+// The sky toggle: one button flips day and night; beside it a second one follows the system theme (pressed while it does), drawn in every mode.
 export function SkyToggle() {
   const { day, mode, set, toggle } = useTheme();
   return (
@@ -34,13 +34,11 @@ export function SkyToggle() {
         <span data-on={day || undefined}><Icon icon={SunGlyph} size={16} /></span>
         <span data-on={!day || undefined}><Icon icon={MoonGlyph} size={16} /></span>
       </button>
-      {mode !== 'system' && (
-        <Tip label={t('Follow the system theme')} side="right">
-          <button type="button" className="ks-iconbtn" aria-label={t('Follow the system theme')} data-sound="tap" onClick={() => set('system')}>
-            <Icon icon={Monitor} size={16} />
-          </button>
-        </Tip>
-      )}
+      <Tip label={t('Follow the system theme')} side="right">
+        <button type="button" className="ks-iconbtn" aria-label={t('Follow the system theme')} aria-pressed={mode === 'system'} data-sound="tap" onClick={() => set('system')}>
+          <Icon icon={Monitor} size={16} />
+        </button>
+      </Tip>
     </>
   );
 }

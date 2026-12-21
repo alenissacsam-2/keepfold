@@ -4,6 +4,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- Ctrl+K on the dashboard now lists Chat, Needs you, Wrap-up and Vault & Settings, and "chat" finds Chat. The palette search line is a quiet hairline, the page scrollbar is thin, rounded and themed in light and dark, the sidebar theme control is the same in both modes, and the page head has one lock, not two.
+
 ### Added
 
 - Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.

@@ -7,6 +7,8 @@ import { useStore } from '../store';
 import { copyText } from './copy';
 import { closePalette, palette } from './layers';
 import { show } from './route';
+import { ITEMS, hrefOf } from '../shell/nav';
+import { LIVE } from './mode';
 import { TITLES, type Section } from './sections';
 import { commandRows, kindWord, search, snippet } from './search';
 import { readerBus } from './reader/bus';
@@ -18,6 +20,7 @@ import { dash, type Home } from './store';
 // No open or close motion: nothing here has a transition or an animation.
 type Row = { value: string; title: string; sub?: string; right: ReactNode; run: () => void; page?: true };
 type Group = { heading: string; rows: Row[] };
+const APP_PLACES = (['chat', 'review', 'tonight', 'settings'] as const).map((id) => ITEMS[id]);
 
 function build(home: Home, q: string, sections: Section[]): Group[] {
   const needle = q.toLowerCase();
@@ -29,6 +32,9 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
       rows: secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: t('Key {n}', { n: String(sections.indexOf(s) + 1) }), run: () => show(s) })),
     });
   }
+  // the app's places (Chat, Needs you, Wrap-up, Vault & Settings) are pages of /manage, so a live dashboard links to them; a snapshot has no app
+  const apps = LIVE ? APP_PLACES.filter((it) => !needle || it.label.toLowerCase().includes(needle) || it.id.includes(needle)) : [];
+  if (apps.length) out.push({ heading: t('Go to'), rows: apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', run: () => location.assign(hrefOf(it, 'dash')) })) });
   if (!needle) return out; // an empty query shows only the sections
   const cmds = commandRows(home).filter((c) => c.cmd.toLowerCase().includes(needle) || c.desc.toLowerCase().includes(needle)).slice(0, 6);
   if (cmds.length) {
