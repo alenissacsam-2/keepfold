@@ -38,6 +38,7 @@ from keepfold.catalog import Catalog
 from keepfold.dashboard.boards import get_started, signals, studies
 from keepfold.dashboard.guide import _help
 from keepfold.dashboard.mirror import changes
+from keepfold.dashboard.paths import PathInputs, path_rows
 from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _title, _today_ids
 from keepfold.dashboard.subjects import subject_rows
 from keepfold.events import EventLog, local_day
@@ -249,6 +250,38 @@ def _subjects(b: _Build, plans: list[dict]) -> list[dict]:
         today=b.today,
         created=_created(b.memo),
     )
+
+
+def _paths(b: _Build, p: _Parts, applications: list[dict]) -> list[dict]:
+    """The learning paths (dashboard.paths) for someone who studies. The event fold is memoised
+    per event-log generation; it runs only when a path exists."""
+
+    def activity() -> planner.Activity:
+        return b.once(
+            "path_activity", (b.gen, b.pc), lambda: planner.study_activity(b.events, b.pc)
+        )
+
+    if not p.study:
+        return []
+    found = planner.paths(
+        b.vault,
+        b.catalog,
+        hide=b.hidden,
+        pcs=b.pc,
+        today=b.today,
+        activity=activity,
+        created=_created(b.memo),
+    )
+    if not found:
+        return []
+    inputs = PathInputs(
+        states=b.states,
+        tests={r["id"]: r for r in p.rows},
+        applications={r["id"]: r for r in applications},
+        activity=activity(),
+        today=b.today,
+    )
+    return path_rows(found, inputs)
 
 
 def _plans(plans: list[dict]) -> list[dict]:
@@ -850,6 +883,7 @@ def _assemble(b: _Build, p: _Parts) -> dict:
     """The blob, key by key (the order is part of the snapshot's bytes)."""
     pages = p.page_set.pages
     plans = planner.plans(b.vault, b.catalog, b.hidden, b.pc)
+    applications = _application_rows(b.vault, b.day)
     recent_signals: dict = {}
     return {
         "as_of": b.now.astimezone().isoformat(timespec="seconds"),
@@ -857,6 +891,8 @@ def _assemble(b: _Build, p: _Parts) -> dict:
         "plans": _plans(plans),
         # what the learner studies at once: one row per active study plan (the Study page, Home)
         "subjects": _subjects(b, plans),
+        # the same study, grouped by journey: placement, personal plans, coursework
+        "paths": _paths(b, p, applications),
         "counts": p.counts,
         "today": p.today,
         # an empty plan is "done" only after work today; never graded at all is a first run
@@ -877,7 +913,7 @@ def _assemble(b: _Build, p: _Parts) -> dict:
         # tests that need a date or a result and plans past their deadline (planner.unsettled)
         "unsettled": p.unsettled,
         # the placement pipeline, those missing a next stage first, and where test marks went
-        "applications": _application_rows(b.vault, b.day),
+        "applications": applications,
         "oa_errors": planner.oa_errors(b.events),
         # calendar events that look like exams, offered on Home's board to add as one
         "exam_suggestions": exam_suggestions(b.notes, b.today, b.private | b.hidden),
