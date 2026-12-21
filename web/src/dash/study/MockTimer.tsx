@@ -15,7 +15,6 @@ import { begin, body, clock, left, next, points, sat, stop, sync, type Marks, ty
 // motion changes nothing here. In a snapshot there is no app to log to, so the paper is shown and the button copies a prompt.
 const WORD: Record<string, string> = { quant: t('Quantitative'), logical: t('Logical reasoning'), verbal: t('Verbal'), coding: t('Coding') };
 const word = (id: string) => WORD[id] ?? id;
-const PROMPT = '/keepfold mock paper';
 
 function Running({ sit, now, onNext, onStop }: { sit: Sitting; now: number; onNext: () => void; onStop: () => void }) {
   const sec = sit.sections[sit.at], total = sec.minutes * 60, rest = left(sit, now), last = sit.at + 1 === sit.sections.length;
@@ -127,7 +126,7 @@ export default function MockTimer({ p }: { p: PathRow }) {
           <p className="t-soft">{`${mock.sections.map((s) => `${word(s.id)} ${t('{n} min', { n: s.minutes })}`).join(' · ')} · ${t('{n} min in all', { n: minutes })}`}</p>
           {LIVE
             ? <Btn variant="primary" className="st4-mock-go" onClick={() => { const n = Date.now(); setNow(n); setSit(begin(mock.sections, n)); }}>{t('Start the paper')}</Btn>
-            : <Btn variant="secondary" className="st4-mock-go" onClick={() => void copyText(PROMPT)} data-sound="keep">{t('Copy mock paper prompt')}</Btn>}
+            : <Btn variant="secondary" className="st4-mock-go" onClick={() => void copyText('/keepfold mock paper')} data-sound="keep">{t('Copy mock paper prompt')}</Btn>}
           <Trend mock={mock} />
         </>
       )}
