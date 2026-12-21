@@ -36,6 +36,12 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - Persian and Arabic pages keep to their own keys, so an Urdu-only letter in a query never meets them.
 - A Bhojpuri word no longer changes how Hindi, Marathi or Nepali text is read.
 
+## [0.10.1] - 2026-12-21
+
+### Fixed
+
+- `keepfold_prime` no longer fails when a note holds a version number like 16.2.0 (every chat start failed for such vaults).
+
 ## [0.10.0] - 2026-12-18
 
 Everything since 0.9.0 (released 4 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.10.0)
