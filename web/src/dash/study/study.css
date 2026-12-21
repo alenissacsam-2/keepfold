@@ -45,6 +45,7 @@
 :is(.st4-fold, .st4-past, .st4-group)[open] > summary::after { rotate: -135deg; }
 .st4-fold { border-radius: calc(28px * var(--brm)); background: var(--tile-bg); box-shadow: var(--tile-ring), var(--tile-rim); color: var(--tx); overflow: hidden; }
 .st4-fold > summary { position: relative; box-sizing: border-box; display: flex; align-items: center; min-height: 52px; padding: 12px 48px 12px 20px; font-size: 15.5px; font-weight: 600; }
+.st4-fold-n { margin-inline-start: 0.3em; } /* a flex item drops its leading space */
 .st4-fold .st4-tile { padding-top: 0; background: transparent; box-shadow: none; }
 .st4-fold .st4-lab { display: none; }
 
