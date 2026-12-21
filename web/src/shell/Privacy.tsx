@@ -1,4 +1,4 @@
-import { LockOpen } from 'lucide-react';
+import { HardDrive, LockOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Icon, LockGlyph } from '../kit';
 import Tip from '../Tip';
@@ -26,7 +26,7 @@ export function PrivacyPill({ onOpen, note, busy, id, wordsId, on, children }: P
   const phone = useMedia('(max-width: 767.98px)');
   const body = (
     <>
-      <Icon icon={LockGlyph} size={15} />
+      <Icon icon={HardDrive} size={15} />
       <span id={wordsId}>{phone ? t('Local') : t('Kept on this computer')}</span>
       {note && <span className="visually-hidden">{note}</span>}
       {children}

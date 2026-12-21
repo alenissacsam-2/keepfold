@@ -623,9 +623,13 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
     v = out["by"]
     assert v["opener"] == "#brain" and v["focus"] == "pal-input" and v["role"] == ["dialog", "true"]
     assert v["input"] == ["combobox", True, "Search pages, sections and commands"]
-    # the three places the dashboard owns; each row's text is its name and its digit key
+    # the three places the dashboard owns, each with its digit key, then the app's four (plain links)
     assert v["empty_heads"] == ["Sections"] and v["empty_items"] == [
-        f"{t}Key {i}" for i, t in enumerate(["Home", "Brain", "Study"], 1)
+        *(f"{t}Key {i}" for i, t in enumerate(["Home", "Brain", "Study"], 1)),
+        "Chat",
+        "Needs you",
+        "Wrap-up",
+        "Vault & Settings",
     ]
     assert v["no_anim"] == 0  # no open motion
     assert v["tab1"] == v["tab2"] == "pal-input"  # Tab stays on the search box
@@ -1419,8 +1423,8 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     stage = "(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()"
-    # the sidebar's sky toggle names the theme it would switch to; the system button shows only once a theme is chosen
-    label = "[document.querySelector('.ks-skytog').getAttribute('aria-label'), !!document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]')]"
+    # the sidebar's sky toggle names the theme it would switch to; the system button is always there and is pressed while the theme follows the system
+    label = "[document.querySelector('.ks-skytog').getAttribute('aria-label'), document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]').getAttribute('aria-pressed')]"
     out = run(
         tmp_path,
         url,
@@ -1482,22 +1486,22 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     assert v["start"] == [
         None,
         light_bg,
-        ["Switch to the night theme", False],
+        ["Switch to the night theme", "true"],
         "#6295d4",
     ]  # follows the sky (day); the stage takes the dark data set
     assert v["sys_dark"] == [
         None,
         dark_bg,
-        ["Switch to the day theme", False],
+        ["Switch to the day theme", "true"],
         "#6295d4",
     ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
         v["chosen"]
-        == ["dark", "night", None, dark_bg, ["Switch to the day theme", True], "#6295d4"]
+        == ["dark", "night", None, dark_bg, ["Switch to the day theme", "false"], "#6295d4"]
         and v["sticks"] == dark_bg
     )
     assert (
-        v["system"][:2] == [None, None] and v["system"][2][1] is False
+        v["system"][:2] == [None, None] and v["system"][2][1] == "true"
     )  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"

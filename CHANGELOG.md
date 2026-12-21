@@ -9,6 +9,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Brain: the zoom buttons and the stage options (Memory lens, Full view, Look quality) sit above the ask bar instead of under it on a large window, and the key's last line (Drag to turn, scroll to zoom) is no longer blurred at the window edge.
 - Brain List: a cluster row's Kept column shows when the cluster last kept something, and its size moves to the Kind column, so the column holds one thing.
 - Chat: the composer centres on the thread and no longer covers the Past chats column; Past chats dates older than a week read "3 Dec" instead of 2026-12-03; the missing-setup note says one thing when one thing is missing.
+- Ctrl+K on the dashboard now lists Chat, Needs you, Wrap-up and Vault & Settings, and "chat" finds Chat. The palette search line is a quiet hairline, the page scrollbar is thin, rounded and themed in light and dark, the sidebar theme control is the same in both modes, and the page head has one lock, not two.
 
 ### Added
 

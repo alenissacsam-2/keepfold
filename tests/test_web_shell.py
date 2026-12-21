@@ -1895,7 +1895,7 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             click(".ks-iconbtn[aria-label='Follow the system theme']"),
             looks([None, None, False]),
             ev(look),
-            ev("!!document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]')"),
+            ev("document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]').getAttribute('aria-pressed')"),
             {"op": "viewport", "w": 390, "h": 844},
             until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
             {"op": "eval", "js": "location.hash = '#settings/appearance'; 0", "skip": True},
@@ -1917,7 +1917,7 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
     v = out["vals"]
     assert v[2] == [None, None, False]  # following the system
     assert v[3] == ["dark", "night", False]  # chosen; the flip class is gone a frame later
-    assert v[4] == [None, None, False] and v[5] is False  # System removes the key and the button
+    assert v[4] == [None, None, False] and v[5] == "true"  # System removes the key; the button stays, pressed
     assert v[8] == ["dark", "night", False] and v[9] == ["System:false", "Light:false", "Dark:true"]
     assert v[10] == [None, None, False]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
