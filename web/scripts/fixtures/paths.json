@@ -1,0 +1,51 @@
+{
+  "pages": [],
+  "day": "2026-12-21",
+  "graph": {
+    "nodes": [
+      { "id": "d/algo", "kind": "domain", "title": "Algorithms" },
+      { "id": "d/civics", "kind": "domain", "title": "Civics" },
+      { "id": "c/two-pointers", "kind": "concept", "title": "Two pointers", "domain": "d/algo", "state": "solid", "r": 0.9, "next_due": "2026-12-30" },
+      { "id": "c/heaps", "kind": "concept", "title": "Heaps", "domain": "d/algo", "state": "learning", "r": 0.5, "next_due": "2026-12-21" },
+      { "id": "c/federalism", "kind": "concept", "title": "Federalism", "domain": "d/civics", "state": "learning", "r": 0.3, "next_due": null },
+      { "id": "c/orphan", "kind": "concept", "title": "Orphan", "domain": "d/civics", "state": "not_started", "r": null, "next_due": null }
+    ]
+  },
+  "paths": [
+    {
+      "id": "coursework", "kind": "coursework", "title": "Coursework", "summary": null, "status": "done", "deadline": null, "days_left": null,
+      "phases": [], "current": null, "concepts": [], "counts": {}, "due": 0, "last_day": null, "tests": [], "companies": [], "week": []
+    },
+    {
+      "id": "placement", "kind": "placement", "title": "Placement prep", "summary": null, "status": "active", "deadline": "2027-01-01", "days_left": 11,
+      "phases": [
+        { "id": "sprint-one", "title": "Sprint one", "status": "done", "started": "2026-10-01", "ended": "2026-11-10", "done": 21, "left": 0, "section": null, "next": null },
+        { "id": "sprint-two", "title": "Sprint two", "status": "active", "started": "2026-11-11", "ended": null, "done": 4, "left": 9, "section": "Day 5", "next": "Heaps drill" }
+      ],
+      "current": { "phase": "sprint-two", "section": "Day 5", "step": "Heaps drill" },
+      "concepts": ["c/two-pointers", "c/heaps", "c/missing"],
+      "counts": { "not_started": 0, "unverified": 0, "learning": 1, "needs_refresh": 0, "solid": 1 },
+      "due": 1, "last_day": "2026-12-20",
+      "tests": [{ "id": "t/acme-oa", "title": "Acme online test", "company": "Acme", "kind": "oa", "date": "2026-12-24", "days_left": 3, "outcome": "pending", "readiness": { "solid": 1, "total": 2, "share": 0.5 } }],
+      "companies": [
+        { "company": "Acme", "applications": [{ "id": "a/acme", "title": "Acme", "stage": "oa", "stage_word": "Online test", "why": null }], "tests": ["t/acme-oa"], "concepts": ["c/heaps"], "plans": ["sprint-two"], "closed": false },
+        { "company": "Zeta", "applications": [{ "id": "a/zeta", "title": "Zeta", "stage": "rejected", "stage_word": "Rejected", "why": null }], "tests": [], "concepts": [], "plans": [], "closed": true }
+      ],
+      "week": [{ "day": "2026-12-20", "answers": 5 }]
+    },
+    {
+      "id": "civics", "kind": "plan", "title": "Civics syllabus", "summary": "Read the book", "status": "active", "deadline": null, "days_left": null,
+      "phases": [{ "id": "civics", "title": "Civics syllabus", "status": "active", "started": "2026-12-01", "ended": null, "done": 0, "left": 0, "section": null, "next": null }],
+      "current": { "phase": "civics", "section": null, "step": null },
+      "concepts": ["c/federalism", "c/heaps"],
+      "counts": { "not_started": 0, "unverified": 0, "learning": 2, "needs_refresh": 0, "solid": 0 },
+      "due": 1, "last_day": "2026-12-18", "tests": [], "companies": [], "week": []
+    },
+    {
+      "id": "empty", "kind": "plan", "title": "Blockchain", "summary": null, "status": "active", "deadline": null, "days_left": null,
+      "phases": [{ "id": "empty", "title": "Blockchain", "status": "active", "started": "2026-12-20", "ended": null, "done": 0, "left": 0, "section": null, "next": null }],
+      "current": { "phase": "empty", "section": null, "step": null },
+      "concepts": [], "counts": {}, "due": 0, "last_day": null, "tests": [], "companies": [], "week": []
+    }
+  ]
+}
