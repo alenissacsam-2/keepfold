@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Copy } from 'lucide-react';
 import { Bars, Btn, Chip, Ring, Tile } from '../../kit';
 import { fmt, t, tn } from '../../i18n';
 import PageHead from '../../shell/PageHead';
@@ -17,7 +18,7 @@ import './study.css';
 // The Study page (students only). Scenario chips choose what comes first; every number is a fold of the dashboard data.
 // It calls no API of its own: its actions copy a prompt for Claude (the learner's chat), or keep a thought through the dock.
 
-const NAME: Record<Scenario, () => string> = { exam: () => t('Exam on Friday'), interview: () => t('Interview next week'), explain: () => t('Explain it back') };
+const NAME: Record<Scenario, () => string> = { exam: () => t('Exam'), interview: () => t('Interview'), explain: () => t('Explain it back') };
 const WHY = {
   'no-exam': () => t('No test with a date yet. Tell any Claude chat about a test and its date.'),
   'no-interview': () => t('No interview or application yet. Tell any Claude chat about one.'),
@@ -51,7 +52,7 @@ export function StudyHead() {
       lock={<PrivateToggle />}
       aside={(
         <div className="st4-chips">
-          <div className="st4-chiprow" role="group" aria-label={t('What are you studying for?')}>
+          <div className="st4-chiprow" role="group" aria-labelledby="st4-for"><span id="st4-for" className="t-label st4-for">{t('Studying for:')}</span>
             {SCENARIOS.map((s) => (
               <Chip
                 key={s} selected={scenario === s} aria-disabled={!av[s].on || undefined} aria-describedby={!av[s].on && why === s ? WHY_ID : undefined}
@@ -78,10 +79,10 @@ function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
   if (!g) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Readiness')}</Label><p className="t-soft">{t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.')}</p></Tile>;
   const r = a?.readiness;
   const overview = g.basis === 'overview';
-  const head = overview ? tn(g.solid, '{n} concept solid', '{n} concepts solid') : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} of {topics} solid', { solid: r.solid, topics: tn(r.total, '{n} topic', '{n} topics') });
+    const head = overview ? t('{solid} / {total} solid', { solid: g.solid, total: g.total }) : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} / {total} solid', { solid: g.solid, total: g.total });
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-label={t('Readiness')}>
-      <Gauge big={overview ? String(g.solid) : `${g.pct}%`} lit={g.lit} label={overview ? tn(g.solid, '{n} concept solid', '{n} concepts solid') : t('{pct}% ready', { pct: g.pct })} word={overview ? t('solid') : t('ready')} />
+      <Gauge big={overview ? `${g.solid} / ${g.total}` : `${g.pct}%`} lit={g.lit} label={overview ? t('{solid} of {total} solid', { solid: g.solid, total: g.total }) : t('{pct}% ready', { pct: g.pct })} word={overview ? t('solid') : t('ready')} />
       <div className="st4-trend">
         <h2 className="t-title st4-head">{head}</h2>
         {g.delta != null && (
@@ -90,9 +91,19 @@ function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
             {g.delta > 0 && <> <b className="st4-up t-data">+{g.delta}</b></>}
           </p>
         )}
-        {s === 'interview' && a
-          ? <Btn variant="primary" className="st4-go" onClick={() => void copyText(`/keepfold mock ${a.id}`)} data-sound="keep">{t('Copy mock prompt')}</Btn>
-          : <Btn variant="primary" className="st4-go" onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start a review')}</Btn>}
+        {s === 'interview'
+          ? (
+            <Btn variant="primary" className="st4-go st4-start" onClick={() => void copyText(a ? `/keepfold mock ${a.id}` : '/keepfold mock')} data-sound="keep">
+              <span className="st4-start-l"><Copy size={16} aria-hidden="true" />{t('Copy mock prompt')}</span>
+              <span className="st4-start-s">{t('/keepfold mock · paste in Claude')}</span>
+            </Btn>
+          )
+          : (
+            <Btn variant="primary" className="st4-go st4-start" onClick={() => void copyText('/keepfold review')} data-sound="keep">
+              <span className="st4-start-l"><Copy size={16} aria-hidden="true" />{t('Copy review prompt')}</span>
+              <span className="st4-start-s">{t('/keepfold review · paste in Claude')}</span>
+            </Btn>
+          )}
       </div>
     </Tile>
   );
@@ -149,7 +160,7 @@ function MistakesTile({ h }: { h: Home }) {
                 : <span data-user-content>{m.title}</span>}
               <em>{missed(m.count)}</em>
             </span>
-            <Btn variant="ghost" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
+            <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
           </li>
         ))}
       </ul>
@@ -176,17 +187,22 @@ function ExplainTile({ h }: { h: Home }) {
   );
 }
 
+const APPS_SHOWN = 6;
+const stageOf = (p: any) => (p.stage === 'interview' || p.stage === 'oa' ? p.stage : 'applied');
 function AppsTile({ h }: { h: Home }) {
-  const rows = ((h.applications || []) as any[]).slice(0, 6);
+  const all = (h.applications || []) as any[];
+  const [more, setMore] = useState(false);
+  const rows = more ? all : all.slice(0, APPS_SHOWN);
   return (
     <Tile as="section" className="st4-tile st4-apps" data-k="apps">
       <Label>{t('Applications')}</Label>
       {!rows.length && <p className="t-soft st4-none">{t('No applications yet.')}</p>}
-      <ul className="st4-mlist">
+      <ul className="st4-mlist st4-alist">
         {rows.map((p) => (
-          <li key={p.id}><span className="st4-mname"><span data-user-content>{appTitle(p.title, p.id)}</span><em data-user-content>{p.stage_word}</em></span></li>
+          <li key={p.id}><span className="st4-mname" data-user-content>{appTitle(p.title, p.id)}</span><em className="st4-pill" data-stage={stageOf(p)} data-user-content>{p.stage_word}</em></li>
         ))}
       </ul>
+      {all.length > APPS_SHOWN && <Btn variant="ghost" sm className="st4-all" aria-expanded={more} onClick={() => setMore(!more)}>{more ? t('Show fewer') : t('View all {n}', { n: all.length })}</Btn>}
     </Tile>
   );
 }

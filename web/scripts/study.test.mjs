@@ -47,7 +47,7 @@ test('each scenario puts a different tile first, and every tile appears once', (
 
 test('the ring: a test with weights reads its share, up from a week ago; segments follow the percent', () => {
   const g = gaugeOf(home, exam);
-  assert.deepEqual(g, { pct: 77, before: 64, delta: 13, lit: Math.round((SEGMENTS * 77) / 100), basis: 'test', solid: 3 });
+  assert.deepEqual(g, { pct: 77, before: 64, delta: 13, lit: Math.round((SEGMENTS * 77) / 100), basis: 'test', solid: 3, total: 6 });
   assert.equal(g.lit, 23);
 });
 

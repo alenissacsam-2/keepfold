@@ -101,3 +101,20 @@
   .st4-tick[data-lit] { stroke: Highlight; }
   .st4-tick[data-tip] { filter: none; }
 }
+
+/* the "Studying for:" label, the two-line start button, the subject pair, applications with dividers and stage pills, the retry button */
+.st4-for { align-self: center; margin-right: 2px; }
+.st4-start.k-btn { flex-direction: column; gap: 2px; height: auto; min-height: 44px; padding-block: 10px; }
+.st4-start-l { display: inline-flex; align-items: center; gap: 8px; }
+.st4-start-s { font-size: 12.5px; font-weight: 500; }
+.st4-subjects[data-count="2"] .st4-subj-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st4-alist { gap: 0; }
+.st4-alist li + li { border-top: 1px solid var(--hair); }
+.st4-alist li { min-height: 52px; }
+.st4-alist .st4-mname { font-size: 15px; font-weight: 540; }
+/* text is always the ink (AA on every tint); the stage shows in the tint and the hairline */
+.st4-pill { flex: none; padding: 3px 10px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--tx); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); }
+.st4-pill[data-stage="interview"] { background: color-mix(in srgb, var(--primary) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+.st4-pill[data-stage="oa"] { background: color-mix(in srgb, var(--cat-3) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-3) 45%, transparent); }
+.st4-all { margin-top: 8px; }
+@media (forced-colors: active) { .st4-pill { border: 1px solid CanvasText; box-shadow: none; background: transparent; } }

@@ -44,7 +44,7 @@ export const testOf = (h: Home, s: Scenario | null): Assessment | undefined => (
 // ---- the readiness gauge ----
 
 export const SEGMENTS = 30;
-export type Gauge = { pct: number; before: number | null; delta: number | null; lit: number; basis: 'test' | 'overview'; solid: number };
+export type Gauge = { pct: number; total: number; before: number | null; delta: number | null; lit: number; basis: 'test' | 'overview'; solid: number };
 const pctOf = (x: number) => Math.round(100 * x);
 
 /** "N% ready": the test's weighted Solid share (its plain Solid count when it has no weights), else the share of all concepts
@@ -55,13 +55,13 @@ export function gaugeOf(h: Home, a: Assessment | undefined): Gauge | null {
   if (r?.total) pct = r.share != null ? pctOf(r.share) : Math.round((100 * r.solid) / r.total);
   if (pct != null) {
     const before = r.before != null ? pctOf(r.before) : null;
-    return { pct, before, delta: before == null ? null : pct - before, lit: Math.round((SEGMENTS * pct) / 100), basis: 'test', solid: r.solid };
+    return { pct, before, delta: before == null ? null : pct - before, lit: Math.round((SEGMENTS * pct) / 100), basis: 'test', solid: r.solid, total: r.total };
   }
   const counts = (h.counts || {}) as Record<string, number>;
   const total = Object.values(counts).reduce((n, x) => n + x, 0);
   if (!total) return null;
   const overview = Math.round((100 * (counts.solid || 0)) / total);
-  return { pct: overview, before: null, delta: null, lit: Math.round((SEGMENTS * overview) / 100), basis: 'overview', solid: counts.solid || 0 };
+  return { pct: overview, before: null, delta: null, lit: Math.round((SEGMENTS * overview) / 100), basis: 'overview', solid: counts.solid || 0, total };
 }
 
 // ---- This week ----
