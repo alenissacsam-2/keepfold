@@ -12,8 +12,8 @@ from browser_harness import demo_page, demo_vault, engine_run  # noqa: F401  (fi
 PROBE = r"""
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  await __L.ready();
   await __T.go('brain');
+  await __L.ready();
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false); b.setSpin(false);  // no ambient comets and no idle turn: the loop may idle
   out.renderer = b.renderer;
@@ -96,7 +96,8 @@ REST = {"active": 0, "grabbed": None, "held": 0, "far": 0, "stray": 0}
 
 
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("reduced", [False, True])
+# reduced motion shows the map, not the engine: see test_brain_peel.py
+@pytest.mark.parametrize("reduced", [False])
 def test_touch_physics_leans_drags_and_returns_to_rest(tmp_path, demo_page, reduced):  # noqa: F811
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []

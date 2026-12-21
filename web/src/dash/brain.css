@@ -40,8 +40,6 @@
 .bk-filter input::placeholder { color: var(--tx2); opacity: 1; }
 .bk-filter input:focus-visible { outline: none; }
 .bk-filter input::-webkit-search-cancel-button { display: none; }
-.bk-filter kbd { padding: 4px 9px; border-radius: 10px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12px; font-weight: 560; }
-.bk-filter:focus-within kbd { opacity: 0; }
 .bk-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
 .bk-seg { display: inline-flex; border-radius: 20px; }
 .bk-seg .k-seg { background: transparent; box-shadow: none; }
@@ -173,3 +171,32 @@
   .bk-link:hover, .bk-zoom button:hover { background: var(--bar); }
   .bk-table tbody tr:hover td { background: var(--fill); }
 }
+
+/* ---- the 3D stage: the engine's own night (true black, its dust and stars) fills the page under the sidebar; the chrome is the same glass as the map's ---- */
+.bk[data-view="brain"], .bk[data-view="galaxy"] { background: #050505; }
+.bk-stage3d.bk-view { left: var(--ks-left); cursor: default; --brain-crumbs-left: 40px; --brain-crumbs-top: 128px; }
+.bk-stage3d .brain-host { position: absolute; inset: 0; }
+.bk-stage3d [role="application"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.bk-stage3d .brain-crumbs { max-width: calc(100% - 80px); }
+/* phone: the canvas starts right under the title and the one row of tools, and ends above the tab bar */
+@media (max-width: 767.98px) { .bk-stage3d.bk-view { top: 196px; bottom: 92px; left: 0; --brain-crumbs-left: 16px; --brain-crumbs-top: 8px; } }
+
+/* ---- the design review's fixes (B1 to B6) ---- */
+/* B1: the zoom pill's buttons are 44 px, their icons the stage's full cream (well over 3:1 on the night) */
+.bk-zoom { width: 52px; }
+.bk-zoom button { width: 44px; height: 44px; color: var(--star); }
+/* B3: the key's chips are switches: a chip is pressed when its layer is the only one lit */
+.bk-legend { gap: 8px; }
+.bk-legend .bk-key { gap: 0; min-height: 36px; }
+.bk-legend .bk-key b { margin-right: 7px; }
+.bk-key-site { border-radius: 2px; background: var(--star); }
+.bk-key-note { flex-basis: 100%; text-align: center; }
+/* B5: the due count is a switch too: a pointer, a hover and the focus ring of every chip */
+.bk-due { cursor: pointer; }
+.bk-due:hover:not([aria-pressed="true"]) { background: var(--bar); }
+/* B4: a name that does not fit fades out instead of snapping, and counts wait for the cluster to be looked at close */
+.bk-pill[data-hidden]:not([data-focus]) { opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease-fold), visibility 0s 160ms; }
+.bk-map[data-level="halo"] .bk-pill em { display: none; }
+/* B6: pointing at a cluster name rings it in the cluster's colour, as a picked one is */
+.bk-pill:hover:not([data-focus]), .bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); }
+.bk-legend .bk-key { padding: 0 11px; font-size: 12px; white-space: nowrap; }

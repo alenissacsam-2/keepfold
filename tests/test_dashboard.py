@@ -1448,10 +1448,13 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # +8,200 B (1,086,288 measured, cap 0.5 % above); the lively mascot (idle breath, blink, glance,
 # fidget, tap reactions; owner 20 Dec) +13,800 B (1,100,123 measured, cap 0.5 % above); the v4
 # sweep (21 Dec) deleted the paper-look pages, the old Library, You and Ideas tabs and the unused
-# CSS: down to 805,635 measured, cap 0.5 % above (the new Brain, Study and Home pages are in).
-# SNAPSHOT_CAP likewise: 1,011,698 measured.
-CODE_CAP = 809_700
-SNAPSHOT_CAP = 1_016_800
+# CSS: down to 805,635 measured, cap 0.5 % above (the new Brain, Study and Home pages are in);
+# the 3D brain
+# and galaxy back on the Brain page (g7, 21 Dec: the engine is bundled again) +161,421 B (967,056
+# measured, cap 0.5 % above).
+# SNAPSHOT_CAP likewise: 1,173,119 measured.
+CODE_CAP = 971_900
+SNAPSHOT_CAP = 1_179_000
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1472,8 +1475,10 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # the title serif (inlined, +29,500 B) and the full view's strings and code (1,676,831 measured);
 # the night look's engine merged (1,691,451 measured); the sky and the glass tiers (1,701,335
 # measured); the lively mascot (1,723,416 measured, cap 0.5 % above); the v4 sweep (21 Dec) and the
-# Hindi drafts of its new strings: 1,389,313 measured, cap 0.5 % above.
-HI_SNAPSHOT_CAP = 1_396_300
+# Hindi drafts of its new strings: 1,389,313 measured, cap 0.5 % above; the engine back (g7):
+# 1,552,153
+# measured, cap 0.5 % above.
+HI_SNAPSHOT_CAP = 1_560_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

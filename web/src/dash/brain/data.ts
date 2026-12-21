@@ -9,7 +9,7 @@ import { fold, isDue, keptAt, type Row } from './rules';
 export type Link = { c: number; w: number };
 export type BrainData = {
   m: Model; L: Layout; hay: string[]; at: Map<string, number>; clusterAt: Map<string, number>;
-  links: Link[][]; due: Int32Array; pages: (Page | undefined)[];
+  links: Link[][]; due: Int32Array; dueAt: Uint8Array; pages: (Page | undefined)[];
 };
 const cache = new WeakMap<Model, BrainData>();
 
@@ -55,7 +55,7 @@ export function brainData(m: Model): BrainData {
   const links = tie.map((t) => [...t].map(([c, w]) => ({ c, w })).sort((x, y) => y.w - x.w || x.c - y.c).slice(0, 5));
   const dueBy = new Int32Array(L.clusters.length);
   for (let i = 0; i < n; i++) if (due[i] && L.cl[i] >= 0) dueBy[L.cl[i]]++;
-  d = { m, L, hay, at, clusterAt, links, due: dueBy, pages };
+  d = { m, L, hay, at, clusterAt, links, due: dueBy, dueAt: due, pages };
   cache.set(m, d);
   return d;
 }

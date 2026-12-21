@@ -22,7 +22,8 @@ import pytest
 from a11y_harness import check_a11y
 from browser_harness import _init
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import STUB, E, U, _snap, run, serve, url  # noqa: F401  (a fixture)
+from test_web_dash import STUB, E, U, _snap, serve, url  # noqa: F401  (a fixture)
+from test_web_dash import run as _run
 from test_web_shell import click, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
@@ -32,6 +33,14 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "src" / "dash" / "brain"
+
+
+def run(tmp_path, url, steps, **cfg):
+    """The map is the Brain page's calm fallback: these tests drive it under reduced motion (the 3D brain is in test_web_dash_brain3d.py)."""
+    cfg.setdefault("reduced", True)
+    return _run(tmp_path, url, steps, **cfg)
+
+
 HOSTILE = "<img src=x onerror=alert(1)> [[notes/limits]] <script>alert(2)</script>"
 
 
@@ -477,7 +486,7 @@ def test_the_filter_takes_slash_narrows_the_map_and_the_list_and_esc_clears_and_
         init=app(big),
     )
     v = out["by"]
-    assert v["ph"] == "Filter your brain…" and v["slash"] == "bk-filter"
+    assert v["ph"] == "Filter the map…" and v["slash"] == "bk-filter"
     assert v["typed"] == ["data structures", 5]  # the five other clusters step back
     assert (
         v["rows"][0] == ["Data structures", ""]
@@ -787,7 +796,7 @@ def test_the_brain_page_passes_the_accessibility_helper(tmp_path, url, big, sky)
     rep = check_a11y(
         go(url) if sky == "night" else go(url).replace("?t=", "?sky=day&t="),
         tmp_path,
-        ready_js="!!document.querySelector('.bk-pill')",
+        ready_js="!!document.querySelector('.brain-host [role=application]')",
         init=app(big),
         setup=A("await sleep(600);"),
     )
@@ -800,7 +809,7 @@ def test_the_snapshot_brain_passes_the_accessibility_helper(tmp_path, big):
     rep = check_a11y(
         snap(tmp_path, big),
         tmp_path,
-        ready_js="!!document.querySelector('.bk-pill')",
+        ready_js="!!document.querySelector('.brain-host [role=application]')",
         setup=A("await sleep(800);"),
     )
     assert rep["problems"] == [], rep["problems"]

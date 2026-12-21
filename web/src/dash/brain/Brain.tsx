@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { toast } from '../../feedback';
+import { useReduced } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import Dock from '../../shell/Dock';
@@ -13,11 +14,13 @@ import { dataOf, type BrainData } from './data';
 import Drawer from './Drawer';
 import { drawField } from './engine';
 import Legend from './Legend';
+import { can3d, h3 } from './host';
 import List from './List';
 import Map2D from './Map2D';
-import { bk, unpick } from './store';
+import Stage3D from './Stage3D';
+import { bk, unpick, viewOf } from './store';
 
-// The Brain page: a night stage under the sidebar (the map or the List), the title and filter on top, a card at the right
+// The Brain page: a night stage under the sidebar (the 3D brain or galaxy, the List, or the map where there is no 3D), the title and filter on top, a card at the right
 // for what is picked, and the ask bar at the bottom. Nothing here is a footer of its own: the sidebar's is the only one.
 
 // The star field behind everything: drawn once for a size
@@ -56,18 +59,26 @@ function BrainDock({ D }: { D: BrainData }) {
 export default function Brain() {
   const { home } = useStore(dash);
   const s = useStore(bk);
+  const { failed } = useStore(h3);
+  const reduced = useReduced();
   const onBrain = useStore(route).current === 'brain';
+  const started = useRef(false); // the engine is made the first time the page is shown, never while Home is: it is the heavy part
+  if (onBrain) started.current = true;
   useLayer(!!s.sel && onBrain, unpick);
-  if (!home) return null;
-  const D = dataOf(home);
+  const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed) && !reduced;
+  useLayoutEffect(() => { if (s.can3d !== can) bk.set({ can3d: can }); }, [can, s.can3d]);
+  if (!D) return null;
+  const view = viewOf({ view: s.view, can3d: can }), three = view === 'brain' || view === 'galaxy';
   return (
     <>
-      <div className="bk stage" id="brain-stage" data-view={s.view} data-picked={s.sel ? '' : undefined}>
-        <Field />
+      <div className="bk stage" id="brain-stage" data-view={view} data-picked={s.sel ? '' : undefined}>
+        {!three && <Field />}
         <Bar D={D} />
-        {s.view === 'map' ? <Map2D D={D} /> : <List D={D} />}
+        {can && started.current && <Stage3D D={D} hidden={!three} />}
+        {view === 'map' && <Map2D D={D} />}
+        {view === 'list' && <List D={D} />}
         <Drawer D={D} />
-        {s.view === 'map' && <Legend />}
+        {view !== 'list' && <Legend view={view} />}
       </div>
       {LIVE && onBrain && <BrainDock D={D} />}
     </>

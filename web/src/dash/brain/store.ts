@@ -2,28 +2,45 @@ import { createStore } from '../../store';
 import { show } from '../route';
 import type { Preset, Sort } from './rules';
 
-// The Brain page's own state: Map or List, the filter, what is picked. The filter is one thing for both views.
-export type Sel = { kind: 'cluster' | 'page'; id: string } | null;
-export type View = 'map' | 'list';
+// The Brain page's own state: the 3D brain, the galaxy or the List (the map stands in for both where there is no 3D), the filter, what is picked.
+// The filter is one thing for every view.
+export type Sel = { kind: 'cluster' | 'page'; id: string } | { kind: 'site'; id: string; title: string; words: string[] } | null;
+export type Layer = 'due' | 'recent' | 'sites' | null;
+export type View = 'brain' | 'galaxy' | 'map' | 'list';
 export const bk = createStore({
-  view: 'map' as View,
+  view: 'brain' as View,
+  can3d: false, // Brain.tsx says whether this computer can draw the 3D views (WebGL2, motion allowed, a layout, the engine)
   q: '', // the filter field's text
+  layer: null as Layer, // the key's chips: only what is due, only what was kept in the last hour, or only the websites (the rest dims)
   state: null as string | null, // only the concepts in this study state (the Study tiles open the page this way)
   preset: 'all' as Preset, tag: '', cluster: '', sort: 'kept' as Sort, // the List's own: a kind, a #tag, one cluster, an order
   sel: null as Sel,
   fly: { id: '', n: 0 }, // the map flies to this page when n counts up
   live: '', // said once through the page's live region
 });
-export const setView = (view: View) => { if (bk.get().view !== view) bk.set({ view }); };
+/** The view that shows: a 3D view where there is no 3D is the map. */
+export const viewOf = (s: { view: View; can3d: boolean }): View => (s.view === 'brain' || s.view === 'galaxy') && !s.can3d ? 'map' : s.view;
+/** What the view switch offers, in order. */
+export const choicesOf = (can3d: boolean): View[] => (can3d ? ['brain', 'galaxy', 'list'] : ['map', 'list']);
+export const setView = (view: View) => {
+  const { layer } = bk.get();
+  if (bk.get().view !== view) bk.set({ view, layer: layer === 'sites' && (view === 'list' || view === 'map') ? null : layer }); // websites live on the 3D stages only
+};
+export const toggleLayer = (l: Exclude<Layer, null>) => bk.set({ layer: bk.get().layer === l ? null : l });
+/** V: the next view in the switch. */
+export function cycleView() {
+  const s = bk.get(), list = choicesOf(s.can3d), at = list.indexOf(viewOf(s));
+  setView(list[(at + 1) % list.length]);
+}
 export const setFilter = (q: string) => bk.set({ q });
-export const clearFilters = () => bk.set({ q: '', state: null, preset: 'all', tag: '', cluster: '' });
+export const clearFilters = () => bk.set({ q: '', layer: null, state: null, preset: 'all', tag: '', cluster: '' });
 export const pick = (sel: Sel) => bk.set({ sel });
 export const unpick = () => { if (bk.get().sel) bk.set({ sel: null }); };
 
-/** Show this page on the map and open its card (a Home row, the reader's "Show in brain"). */
+/** Show this page in the brain (the map where there is no 3D) and open its card (a Home row, the reader's "Show in brain"). */
 export function showPage(id: string) {
   show('brain');
-  bk.set({ view: 'map', sel: { kind: 'page', id }, fly: { id, n: bk.get().fly.n + 1 } });
+  bk.set({ view: 'brain', sel: { kind: 'page', id }, fly: { id, n: bk.get().fly.n + 1 } });
 }
 /** The reader's #tag chips: the List, only the memories with that tag. */
 export function setTag(tag: string) {

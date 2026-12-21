@@ -1,0 +1,123 @@
+import { Maximize, Minus, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { announceLater } from '../../feedback';
+import { Icon } from '../../kit';
+import { t } from '../../i18n';
+import { useStore } from '../../store';
+import type { BrainData } from './data';
+import { COLORS, engine, h3 } from './host';
+import HoverCard, { SiteTip } from './HoverCard';
+import { useHits } from './hits';
+import { enginePages, siteWords } from './model';
+import { bk, pick, unpick, type View } from './store';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// The 3D stage: the brain or the galaxy, drawn by the engine (host.ts) in the div this renders empty. What React keeps is the
+// store's side of it: a pick on the stage opens the card, a pick from anywhere else (a Home row, the card's own links) flies the
+// engine there, the filter lights its matches, and the hover card is ours (the engine then draws no title of its own).
+let seen: { camera: any; galaxy: boolean } | null = null; // where the camera looked when the engine was last taken down: a refresh of the data starts there
+
+const galaxyOf = (v: View) => v === 'galaxy';
+const KEY = { in: '+', out: '-', fit: '0' };
+/** The boxes the stage's labels keep off: the title, the tools, the card, the key and the zoom pill, in the stage's own pixels. */
+function overlays(box: HTMLElement): number[][] {
+  const r = box.getBoundingClientRect(), out: number[][] = [];
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-zoom')) {
+    const b = e.getBoundingClientRect();
+    if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
+  }
+  return out;
+}
+
+export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
+  const s = useStore(bk);
+  const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
+  const [tip, setTip] = useState<{ id: string; x: number; y: number; site?: any } | null>(null);
+  const hits = useHits(D), galaxy = galaxyOf(s.view);
+
+  // the engine, made for a layout (a new one is made when the data changes) and taken down with it
+  useEffect(() => {
+    const eng = engine(), el = host.current!;
+    let c: any, deep = false; // deep: the engine showed a picked page or region, so a bare overview now means it let go
+    try {
+      c = eng.mount(el, {
+        brain: D.m.blob, pages: enginePages(D.m), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
+        camera: seen && seen.galaxy === galaxy ? seen.camera : undefined,
+        onHover(n: any, pos: any) { setTip(!n || !pos ? null : { id: String(n.id), x: pos.x, y: pos.y, site: n.kind === 'site' ? n : undefined }); },
+        onSelect(n: any) {
+          if (!n) return;
+          const cur = bk.get().sel;
+          if (cur?.id === n.id) return;
+          pick(n.kind === 'site' ? { kind: 'site', id: String(n.id), title: String(n.title), words: siteWords(n) } : { kind: 'page', id: String(n.id) });
+        },
+        onCluster(l: any) { if (l && D.clusterAt.has(String(l.id)) && bk.get().sel?.id !== l.id) pick({ kind: 'cluster', id: String(l.id) }); },
+        onCrumbs(cr: any[]) { if (cr.length > 1) deep = true; else if (deep) { deep = false; unpick(); } }, // Esc, 0 or the first crumb on the stage: the card goes too
+        onView(v: string) { if (v !== 'galaxy' && galaxyOf(bk.get().view)) bk.set({ view: 'brain' }); }, // the engine lost WebGL2: it fell back to the brain
+      });
+    } catch (err) {
+      console.warn('brain: could not mount, showing the map', err);
+      h3.set({ failed: true });
+      return;
+    }
+    ctl.current = c;
+    (el as HTMLElement & { kfBrain?: any }).kfBrain = c; // for the tests: the controller of the engine
+    return () => { seen = { camera: c.camera, galaxy: c.view() === 'galaxy' }; c.destroy(); ctl.current = null; setTip(null); };
+    // the view it starts in is read once: a later switch is the effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [D]);
+
+  // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
+  useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);
+
+  // what is picked, from anywhere but the stage: the engine goes there (it says nothing back for a call it was given)
+  useEffect(() => {
+    const c = ctl.current, sel = s.sel;
+    if (!c) return;
+    if (!sel) { if (c.selected || c.focused) c.overview(); return; }
+    if (sel.kind === 'cluster') { if (c.focused !== sel.id || c.selected) c.focusCluster(sel.id); return; }
+    if (c.selected !== sel.id) c.explore(sel.id);
+  }, [s.sel, D]);
+
+  // the filter and the key's chips light their matches (the map dims what does not match; here they pop); the websites are the stem's ids, no memory's
+  useEffect(() => {
+    if (!hits) { ctl.current?.highlight(null); return; }
+    const ids: string[] = [];
+    if (s.layer === 'sites') for (const id of D.m.blob?.nodes.ids ?? []) { if (!D.m.pages.has(id)) ids.push(id); }
+    else for (let i = 0; i < hits.length; i++) if (hits[i]) ids.push(D.L.ids[i]);
+    ctl.current?.highlight(ids);
+  }, [hits, s.layer, D]);
+
+  // labels keep off the chrome: told again when the card opens, the window changes size or the stage shows
+  useEffect(() => {
+    const el = box.current!, tell = () => { if (el.clientWidth > 0) ctl.current?.setKeepOut(overlays(el)); };
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    tell();
+    return () => ro.disconnect();
+  }, [D, s.sel, hidden]);
+
+  // one line for a screen reader when something is picked
+  useEffect(() => {
+    const sel = s.sel;
+    if (!sel || hidden) return;
+    const title = sel.kind === 'site' ? sel.title : sel.kind === 'cluster' ? D.L.clusters[D.clusterAt.get(sel.id) ?? -1]?.title : D.pages[D.at.get(sel.id) ?? -1]?.title;
+    if (title) announceLater(t('Selected {title}.', { title: String(title) }));
+  }, [s.sel, D, hidden]);
+
+  // the zoom pill presses the keys the engine already answers to (it owns the camera)
+  const press = (key: string) => host.current?.querySelector<HTMLElement>('[role=application]')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const w = box.current?.clientWidth ?? 0, i = tip && !tip.site ? D.at.get(tip.id) : undefined;
+  return (
+    <div className="bk-stage3d bk-view" ref={box} hidden={hidden} data-look={galaxy ? 'galaxy' : 'brain'}>
+      <div className="brain-host" ref={host} />
+      {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
+      {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
+      {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
+      <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
+        <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
+        <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>
+        <button type="button" aria-label={t('Fit the whole brain')} onClick={() => { unpick(); press(KEY.fit); }}><Icon icon={Maximize} size={18} /></button>
+      </div>
+    </div>
+  );
+}

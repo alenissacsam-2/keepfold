@@ -95,9 +95,28 @@ function PageCard({ D, i }: { D: BrainData; i: number }) {
   );
 }
 
+function SiteCard({ title, words }: { title: string; words: string[] }) {
+  return (
+    <>
+      <div className="bk-card-head">
+        <h2 id="bk-card-h" className="t-title bk-card-h" lang={langOf(title)}>{title}</h2>
+      </div>
+      <p className="bk-card-meta">{words.map((w) => <span key={w}>{w}</span>)}</p>
+    </>
+  );
+}
+
 export default function Drawer({ D }: { D: BrainData }) {
   const { sel } = useStore(bk);
   if (!sel) return null;
+  if (sel.kind === 'site') {
+    return (
+      <aside className="bk-card k-tile" id="bk-drawer" aria-labelledby="bk-card-h">
+        <button type="button" className="bk-x" aria-label={t('Close')} onClick={unpick}><Icon icon={X} size={18} /></button>
+        <SiteCard title={sel.title} words={sel.words} />
+      </aside>
+    );
+  }
   const c = sel.kind === 'cluster' ? D.clusterAt.get(sel.id) : undefined, i = sel.kind === 'page' ? D.at.get(sel.id) : undefined;
   if (c === undefined && i === undefined) return null;
   return (

@@ -73,7 +73,7 @@ def test_home_is_the_live_dashboard(app):
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
         assert st == 200 and body == (server.WEB / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
-    # the old page's files and the trial route are gone
+    # the old page's files and the trial route are gone (the engine is inside dash.js)
     for gone in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js", "next-dash"):
         assert call(app, "GET", f"/{gone}")[0] == 404, gone
     csp = r.getheader("Content-Security-Policy")

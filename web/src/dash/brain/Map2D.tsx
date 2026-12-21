@@ -9,14 +9,14 @@ import { labelBudget, safeArea, type Label, type Level, type Safe } from './came
 import type { BrainData } from './data';
 import { createEngine, type Engine, type View } from './engine';
 import { SLOTS } from './layout';
-import { stateOf } from './model';
-import { filterMask } from './rules';
-import { bk, pick, unpick } from './store';
+import { useHits } from './hits';
+import { bk, pick, unpick, viewOf } from './store';
 import HoverCard from './HoverCard';
 
 // The map: a canvas of particle clusters (engine.ts draws it) with the cluster names as real buttons over it, so the keyboard
 // and a screen reader reach every cluster. The List is the full keyboard-and-text way to every memory.
 const DRAWER_GAP = 16;
+const LABEL_PAD = 4; // a name keeps this much clear on every side: two names never touch
 let seen: View | null = null; // where the camera looked when the engine was last taken down (a refresh of the data, a trip to the List): the next one starts there
 
 /** What the chrome leaves free, read from the page: the top bar, the card at the right (a sheet on a phone) and the ask bar or tab bar. */
@@ -37,15 +37,7 @@ export default function Map2D({ D }: { D: BrainData }) {
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
   const [lv, setLv] = useState<Level>('field');
 
-
-  // the filter, as a mask over the memories (a concept state counts too)
-  const hits = useMemo(() => {
-    const m = filterMask(s.q, D.hay);
-    if (!s.state) return m;
-    const out = m ? m.slice() : new Uint8Array(L.n).fill(1);
-    for (let i = 0; i < L.n; i++) if (out[i] && (D.pages[i]?.kind !== 'concept' || stateOf(D.m, D.L.ids[i]) !== s.state)) out[i] = 0;
-    return out;
-  }, [s.q, s.state, D, L.n]);
+  const hits = useHits(D);
   mask.current = hits;
   // a cluster the filter has emptied steps back
   const lit = useMemo(() => {
@@ -68,11 +60,11 @@ export default function Map2D({ D }: { D: BrainData }) {
         if (settled) {
           if (!widths[i]) widths[i] = p.offsetWidth || 120;
           const on = bk.get().sel;
-          labels.push({ id: String(i), x: cx[i] - widths[i] / 2, y: cy[i] - L.clusters[i].rad * k - 34, w: widths[i], h: 34, pri: (on?.kind === 'cluster' && on.id === L.clusters[i].id ? 1e9 : 0) + L.clusters[i].n });
+          labels.push({ id: String(i), x: cx[i] - widths[i] / 2 - LABEL_PAD, y: cy[i] - L.clusters[i].rad * k - 34 - LABEL_PAD, w: widths[i] + 2 * LABEL_PAD, h: 34 + 2 * LABEL_PAD, pri: (on?.kind === 'cluster' && on.id === L.clusters[i].id ? 1e9 : 0) + L.clusters[i].n });
         }
       }
       if (settled) {
-        const keep = new Set(labelBudget(labels, 50).map((x) => +x.id));
+        const keep = new Set(labelBudget(labels, level === 'halo' ? 12 : 50).map((x) => +x.id));
         pills.current.forEach((p, i) => { if (p) p.toggleAttribute('data-hidden', !keep.has(i) && !(bk.get().sel?.kind === 'cluster' && bk.get().sel!.id === L.clusters[i].id)); });
         setLv((v) => (v === level ? v : level));
       }
@@ -137,8 +129,8 @@ export default function Map2D({ D }: { D: BrainData }) {
   // the map flies to a page when asked (a Home row's "Show in brain")
   useEffect(() => {
     const i = D.at.get(s.fly.id);
-    if (s.fly.n && i !== undefined && s.view === 'map') eng.current?.focusMark(i);
-  }, [s.fly.n, s.view, D]);
+    if (s.fly.n && i !== undefined && viewOf(s) === 'map') eng.current?.focusMark(i);
+  }, [s.fly.n, s.view, s.can3d, D]);
 
   // one line for a screen reader when a cluster or a memory is picked
   useEffect(() => {

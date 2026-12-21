@@ -1,6 +1,6 @@
 import { BRAIN_KEYS } from './brain/keys';
 import { t } from '../i18n';
-import { bk, setView } from './brain/store';
+import { cycleView } from './brain/store';
 import { escapeLayer, openPalette, palette } from './layers';
 import { route, show } from './route';
 import type { Section } from './sections';
@@ -27,8 +27,8 @@ export function installKeys(sections: () => Section[]): () => void {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
-    if (route.get().current === 'brain') { // V switches the Map and the List; / goes to the filter
-      if (e.key === 'v' || e.key === 'V') { e.preventDefault(); setView(bk.get().view === 'map' ? 'list' : 'map'); return; }
+    if (route.get().current === 'brain') { // V switches the views; / goes to the filter
+      if (e.key === 'v' || e.key === 'V') { e.preventDefault(); cycleView(); return; }
       if (e.key === '/') { e.preventDefault(); document.getElementById('bk-filter')?.focus(); return; }
     }
     // the map uses + - 0 and the arrows

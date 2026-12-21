@@ -1,5 +1,7 @@
+# ruff: noqa: E501
 """Peel, spread and click pulses in the 3D brain (brain3d.js), driven on the Brain tab of the
-dashboard snapshot in a headless browser. The Spread lobes slider (0-100 %) moves every lobe out
+dashboard snapshot in a headless browser. The engine's spread (0-100 %, `setLobeSpread`; the v4 page has
+no slider for it) moves every lobe out
 by 0 to 0.35 of the brain's radius; a double-click on a page peels its lobe out by 0.35 (one lobe
 at a time), a second
 double-click or Esc puts it back, and clicks still pick and grab the moved pages. A click sends at
@@ -12,8 +14,8 @@ from browser_harness import demo_page, demo_vault, engine_run  # noqa: F401  (fi
 PROBE = r"""
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await __T.go('brain');  // the engine is made the first time the Brain page shows
   await __L.ready();
-  await __T.go('brain');  // the Brain section's toolbar holds the slider
   await sleep(500);
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false); b.setSpin(false);  // no ambient comets and no idle turn: the loop may idle
@@ -38,13 +40,7 @@ PROBE = r"""
   const dbl = (p) => box.dispatchEvent(new MouseEvent('dblclick', { clientX: p[0], clientY: p[1], bubbles: true, cancelable: true }));
   // a key press is in the stage: its own Esc takes a level back (the shell lets go of the brain only for an Esc from elsewhere)
   const esc = () => { box.focus(); box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
-  // the slider: a real range with a label, 0 at the start
-  const r = document.querySelector('#brain-tools input[type="range"][aria-label="Spread topics"]');
-  out.slider = r && { min: r.min, max: r.max, value: r.value, text: r.closest('label').textContent };
-  const slide = (v) => {  // React reads the input event: set the value through the native setter
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, String(v));
-    r.dispatchEvent(new Event('input', { bubbles: true }));
-  };
+  const slide = (v) => b.setLobeSpread(v / 100);  // the v4 page has no slider: the engine's own call
   out.rest0 = lb();
   slide(50); out.half = await watch('max', 900);
   slide(100); out.full = await watch('max', 900);
@@ -122,7 +118,7 @@ PROBE = r"""
   out.hub = hub;
   return out;
 })()
-"""  # noqa: E501  (JavaScript)
+"""
 
 PEEL = 0.35
 NEAR = 2e-3  # a settled spring: within 0.2 % of the radius (it snaps a little later)
@@ -137,15 +133,12 @@ def _jumps(seen, target):  # every sample at rest or at the target: no frame in 
 
 
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("reduced", [False, True])
-def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F811
+def test_peel_spread_and_click_pulses(tmp_path, demo_page):  # noqa: F811
+    reduced = False  # reduced motion shows the map, not the engine (the test below)
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
     assert p["renderer"] == "webgl2", f"no WebGL in this browser: renderer is {p['renderer']}"
-    s = p["slider"]
-    assert s and s["min"] == "0" and s["max"] == "100" and s["value"] == "0", s
-    assert "Spread" in s["text"]
     assert p["rest0"]["max"] == 0 and p["rest0"]["peeled"] is None and not p["rest0"]["moving"]
     # 50 % and 100 % of the slider: every movable lobe at 0.175 and 0.35 of the radius, no wobble
     for k, want in (("half", PEEL / 2), ("full", PEEL)):
@@ -188,3 +181,23 @@ def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F8
     assert p["again"]["peeled"] is not None and _near(p["again"]["peel"], PEEL)
     assert p["toggle"]["end"]["peeled"] is None and _near(p["toggle"]["end"]["max"], 0)
     assert p["end"]["max"] == 0 and not p["end"]["moving"] and p["frames"] == 0  # the loop idles
+
+
+@pytest.mark.xdist_group("browser")
+def test_reduced_motion_shows_the_map_not_the_engine(tmp_path, demo_page):  # noqa: F811
+    """Under reduced motion the Brain page draws the 2D map and never makes the 3D engine (the page's fallback)."""
+    out = engine_run(
+        tmp_path,
+        demo_page,
+        r"""(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await __T.go('brain');
+  await sleep(1500);
+  return { map: !!document.querySelector('.bk-map'),
+    engine: !!document.querySelector('.brain-host'),
+    views: [...document.querySelectorAll('.bk-seg [role=radio]')].map((e) => e.textContent) };
+})()""",
+        reduced=True,
+    )
+    assert out["errors"] == []
+    assert out["probe"] == {"map": True, "engine": False, "views": ["Map", "List"]}

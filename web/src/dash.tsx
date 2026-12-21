@@ -1,3 +1,4 @@
+import '../../src/keepfold/assets/brain3d.js'; // the 3D engine: it sets window.KeepfoldBrain (read by dash/brain/host.ts)
 import { initGlass } from './glass';
 import { startReactions } from './reactions';
 import { startSky } from './solar'; // first: it reads ?sky= before the app cleans the address bar

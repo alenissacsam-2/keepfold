@@ -69,7 +69,7 @@ window.__L = (() => {
   }
   return { ready, brain: () => mounts[mounts.length - 1], opts: () => opts };
 })();
-window.__T = { go: async (name) => { const t = document.getElementById('tab-' + name); if (t) t.click(); await new Promise((r) => setTimeout(r, 400)); } };
+window.__T = { go: async (name) => { const t = document.querySelector(".ks-side a[href='#" + name + "']"); if (t) t.click(); await new Promise((r) => setTimeout(r, 400)); } };
 """
 
 

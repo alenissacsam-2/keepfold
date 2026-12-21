@@ -112,7 +112,7 @@
     ],
     "plural": false
   },
-  "/ goes to the filter (Esc clears it and leaves it), V switches between the Map and the List": {
+  "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": {
     "where": [
       "dash"
     ],
@@ -136,6 +136,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -1112,6 +1121,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Bar.tsx",
       "src/dash/sections.ts",
       "src/palette.ts",
       "src/shell/nav.ts"
@@ -2912,6 +2922,15 @@
     ],
     "plural": false
   },
+  "Drag to turn, scroll to zoom, click to pick.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Drop the file here": {
     "where": [
       "app"
@@ -3540,7 +3559,7 @@
     ],
     "plural": false
   },
-  "Filter your brain": {
+  "Filter the map": {
     "where": [
       "dash"
     ],
@@ -3549,7 +3568,7 @@
     ],
     "plural": false
   },
-  "Filter your brain…": {
+  "Filter the map…": {
     "where": [
       "dash"
     ],
@@ -3645,6 +3664,15 @@
     ],
     "files": [
       "src/dash/brain/Map2D.tsx"
+    ],
+    "plural": false
+  },
+  "Fit the whole brain": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -3874,6 +3902,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Galaxy": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -4462,6 +4499,15 @@
     "plural": false
   },
   "In the Brain": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "In the Brain and the Galaxy": {
     "where": [
       "dash"
     ],
@@ -6834,7 +6880,8 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
-      "src/dash/brain/Map2D.tsx"
+      "src/dash/brain/Map2D.tsx",
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -10112,7 +10159,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx"
+      "src/dash/brain/Map2D.tsx",
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -10591,6 +10639,15 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Sites": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -13756,7 +13813,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx"
+      "src/dash/brain/Map2D.tsx",
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -13765,7 +13823,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx"
+      "src/dash/brain/Map2D.tsx",
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -13774,7 +13833,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx"
+      "src/dash/brain/Map2D.tsx",
+      "src/dash/brain/Stage3D.tsx"
     ],
     "plural": false
   },
@@ -14070,6 +14130,15 @@
     "plural": false
   },
   "drag to move, scroll or + and − to zoom, 0 fits the whole map, arrows move, Esc closes the card": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "drag to turn, scroll or + and − to zoom, 0 fits the whole view, arrows turn, Esc goes back a level or closes the card": {
     "where": [
       "dash"
     ],
