@@ -88,9 +88,22 @@ def recall(
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
     typed = query if typed is None else typed  # the marks read what was typed, not the titles added
-    query = alias_table.expanded(index, query)
+    plain, query = query, alias_table.expanded(index, query)
     return _rank(
-        index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near, keep, typed
+        index,
+        query,
+        embed,
+        limit,
+        hops,
+        fuse,
+        chats,
+        quiet,
+        explain,
+        save,
+        near,
+        keep,
+        typed,
+        plain,
     )
 
 
@@ -208,9 +221,10 @@ def _rank(
     near: bool = False,
     keep=None,
     typed: str | None = None,
+    plain: str | None = None,
 ) -> list[dict]:
     """Score the pages for `query`, give the graph its slots, and return the hit rows.
-    `recall` documents the arguments."""
+    `recall` documents the arguments; `plain` is the query before the alias titles were added."""
     if not seams.allowed(index.vault.root, "read"):
         return []
     keep = _excluding_minus_words(index, query, keep)
@@ -227,6 +241,7 @@ def _rank(
         near=near,
         keep=keep,
         marks=keyword_arm._marks(query if typed is None else typed),
+        plain=plain,
     )
     scored = _score_candidates(scoring)
     score = scored.score
@@ -281,6 +296,7 @@ def _start_scoring(
     near: bool,
     keep,
     marks: str,
+    plain: str | None = None,
 ) -> _Scoring:
     """Read everything the scoring of `query` needs: the arms, the cosines, the weights."""
     model_fusion = fusion_table.fusion(embed)
@@ -298,7 +314,7 @@ def _start_scoring(
         arm = _cosine_arm(index, query, embed, save)
         unread = _unread_ids(keyword_raw, phonetic_raw, arm)
         floor = _floor_for(model_fusion, arm, near)
-        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks)
+        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks, plain=plain)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
@@ -375,13 +391,24 @@ def _covers(
     keyword_raw: dict[str, float],
     phonetic_raw: dict[str, float],
     marks: str,
+    *,
+    plain: str | None = None,
 ) -> tuple[dict[str, float], dict[str, float]]:
     """The share of the query's terms each page matches, by keyword and by sound (each only
-    when its arm found a page)."""
-    cover = keyword_arm._cover(index, query) if keyword_raw else {}
-    phonetic_cover = (
-        keyword_arm._cover(index, query, phon=True, marks=marks) if phonetic_raw else {}
-    )
+    when its arm found a page). With `plain` (the query before `alias_table.expanded` added
+    titles) a page keeps the better of its two shares, so the added titles, which lengthen the
+    query, never push a page the plain query matched under MIN_KW_COVER."""
+
+    def share(q: str) -> tuple[dict[str, float], dict[str, float]]:
+        kw = keyword_arm._cover(index, q) if keyword_raw else {}
+        ph = keyword_arm._cover(index, q, phon=True, marks=marks) if phonetic_raw else {}
+        return kw, ph
+
+    cover, phonetic_cover = share(query)
+    if plain and plain != query:
+        for mine, theirs in zip((cover, phonetic_cover), share(plain), strict=True):
+            for i, v in theirs.items():
+                mine[i] = max(v, mine.get(i, 0.0))
     return cover, phonetic_cover
 
 

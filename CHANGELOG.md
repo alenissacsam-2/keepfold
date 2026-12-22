@@ -16,6 +16,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - `/keepfold cards` drafts flashcards from a page or topic and saves them only after you say yes; `/keepfold exam` builds a practice paper from a dated test; `keepfold cram --topic <name>` makes a cram sheet with no test.
 - Shorthand in your messages: a title's initials, an alias or a romanised title adds the page's title to the search, only when it names one page group, never for common words.
 - `research.log: false` in `~/.keepfold/config.yaml` turns off the research rows (`retrieval` and `cited`).
+- About you has a How I work panel: for each kind of task, the tools you confirmed and how often each was seen; you confirm, add or remove a tool yourself.
+- `keepfold_reflect(action="lessons")` proposes a way of working you repeat (a kind of task done 3 or more times, a tool in at least half of the runs, no procedure on file yet) as an unconfirmed candidate, with its tools and the runs it came from.
 
 ### Changed
 
@@ -26,6 +28,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A web clip's source address keeps no path secret, token, email or ID (a secret part becomes a short code, so two different links stay two clips).
 - Undo removes a config file that Apply created; Codex connect replaces a Keepfold entry written inline; the network guard knows more command forms.
 - The guide has a phone and laptop recipe, the teacher moments, the new study commands and what the research log holds.
+- Night passes and the vector fill take the most needed pages first (pages you used lately, the concepts of a test that is near, your own pages); the work is the same, only its order changed.
 
 ### Fixed
 

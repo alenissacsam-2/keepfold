@@ -8,7 +8,7 @@ import pytest
 from conftest import FakeEmbed, note, run
 from typer.testing import CliRunner
 
-from keepfold import semantic, translit
+from keepfold import alias_table, semantic, translit
 from keepfold.catalog import Catalog
 from keepfold.cli import app
 from keepfold.index import Index
@@ -209,7 +209,14 @@ def test_a_refresh_replaces_the_page_words(variants):
     assert idx.db.execute("SELECT count(*) FROM phw WHERE id = 'biryani'").fetchone()[0] == 0
 
 
-def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
+@pytest.fixture
+def no_alias(monkeypatch):
+    """The alias table off: a fixture page's id ("itihas", "ketabkhane") is the romanised word,
+    so the table would name the page and these tests would no longer see the phonetic arm alone."""
+    monkeypatch.setattr(alias_table, "expanded", lambda index, query: query)
+
+
+def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch, no_alias):
     monkeypatch.setattr(semantic, "_phonetic", lambda index, query, marks=None: {})
     assert "itihas" not in ids(semantic.recall(index(mixed), "bharat ka itihas", hops=0))
 
@@ -255,7 +262,7 @@ def test_a_refresh_replaces_the_page_skeleton(mixed):
     assert rows == idx.db.execute("SELECT count(*) FROM fts").fetchone()[0]
 
 
-def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypatch):
+def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypatch, no_alias):
     from keepfold import recall_log
 
     run = CliRunner().invoke(
@@ -530,7 +537,7 @@ def test_arabizi_never_meets_an_urdu_page(arabic):
     )
 
 
-def test_one_finglish_function_word_opens_no_key(arabic):
+def test_one_finglish_function_word_opens_no_key(arabic, no_alias):
     assert not hit_ids(arabic, "ketabkhane kojast")
 
 
