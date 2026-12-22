@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import os
+import time
 from collections.abc import Iterator
 
 from keepfold import claims
@@ -148,18 +150,40 @@ def reinforced(events, known: dict | None = None) -> dict[str, dict]:
     return sightings.finish()
 
 
+_DAYS: dict[str, str | None] = {}  # a row's ts -> its local day (None: not a stamp)
+_DAYS_ZONE: tuple = ()
+
+
+def _day_of(ts: str) -> str | None:
+    """The local day of a ring row's `ts`, kept per stamp (a call's ring has 500 of them, most
+    unchanged from the last call); `_served_days` first drops the cache if the zone changed."""
+    if ts not in _DAYS:
+        try:
+            _DAYS[ts] = local_day(dt.datetime.fromisoformat(ts))
+        except TypeError, ValueError:
+            _DAYS[ts] = None
+    return _DAYS[ts]
+
+
+def _zone_days() -> None:
+    """The days depend on the time zone: drop `_DAYS` when the zone (TZ, the C runtime's offsets)
+    or `local_day` itself is not the one it was built for."""
+    global _DAYS_ZONE
+    zone = (local_day, os.environ.get("TZ"), time.timezone, time.altzone, time.tzname)
+    if zone != _DAYS_ZONE:
+        _DAYS.clear()
+        _DAYS_ZONE = zone
+
+
 def _served_days(vault) -> Iterator[tuple[str, str]]:
     """(claim id, day) for each claim line an X-ray call served to an AI app (the ring's rows)."""
     from keepfold import xray
 
-    for r in xray.rows(vault):
-        try:
-            day = local_day(dt.datetime.fromisoformat(str(r.get("ts"))))
-        except TypeError, ValueError:
-            continue
-        for i in claim_rows.xray_ids(r.get("served")):
-            if i.startswith("^"):
-                yield i[1:], day
+    _zone_days()
+    for c in xray.calls(vault):
+        if c.claims and (day := _day_of(str(c.row.get("ts")))) is not None:
+            for i in c.claims:
+                yield i, day
 
 
 def _yes_reconfirms(events: list[dict]) -> Iterator[tuple[str, str]]:
