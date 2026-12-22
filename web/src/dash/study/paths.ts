@@ -51,13 +51,15 @@ export function whereYouAre(p: PathRow): Where {
 }
 
 type Companies = NonNullable<PathRow['companies']>;
+/** The stage a company shows: the server's furthest one, else (an older dashboard) its first application's. */
+export const stageOf = (c: Companies[number]): string | null => c.stage ?? c.applications[0]?.stage ?? null;
 export type CompanyGroups = Record<'upcoming' | 'waiting' | 'done' | 'idle', Companies>;
 const soonest = (c: Companies[number]) => Math.min(...(c.rounds ?? []).filter((r) => r.status === 'upcoming').map((r) => r.days_left ?? Infinity));
 /** The one group a company stands in: done when closed, not applied when no stage was reached, upcoming with a round ahead, else waiting for a result (or for news, with no round yet), else done. */
 function groupOf(c: Companies[number]): keyof CompanyGroups {
   const rounds = c.rounds ?? [];
   if (c.closed) return 'done';
-  if (!c.stage) return 'idle';
+  if (!stageOf(c)) return 'idle';
   if (rounds.some((r) => r.status === 'upcoming')) return 'upcoming';
   return !rounds.length || rounds.some((r) => r.status === 'waiting') ? 'waiting' : 'done';
 }
