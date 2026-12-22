@@ -42,6 +42,7 @@ from keepfold.events import (
     void_event,
 )
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
+from keepfold.tools import prime_teacher
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
 from keepfold.tools.limits import (
@@ -772,12 +773,15 @@ class LogTools:
                 "next": "Continue; no chat_turn calls are needed in this app." + more,
             }
         ctx = self._turn_delta(cid, user)
+        line, teach = prime_teacher.turn(self, user, self._served(cid))
+        ctx = "\n\n".join(x for x in (ctx, line) if x)
         nudge = delta.nudge(self._chat_turns(cid))
         return {
             "recorded": 1,
             "chat": cid,
             **tagged,
             **({"context": ctx} if ctx else {}),
+            **({"teach": teach} if teach else {}),
             "display_line": "Chat logged",
             "next": ("Answer with `context` in mind; log" if ctx else "Continue; log")
             + f" the next turn the same way (chat '{cid}')."

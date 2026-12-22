@@ -30,9 +30,9 @@ from keepfold import (
 )
 from keepfold.events import local_day
 from keepfold.index import _wrap
-from keepfold.prime import PRIME_PROMPT
+from keepfold.prime import PRIME_PROMPT, teacher
 from keepfold.prime_hook import OFF_LINE
-from keepfold.tools import prime_blocks
+from keepfold.tools import prime_blocks, prime_teacher
 from keepfold.tools.framing import page_label, served_title
 from keepfold.tools.hints import AS_ME_NEXT, CHAT_NEXT, COVERAGE_SAYS, TAGS_NEXT
 from keepfold.tools.limits import (
@@ -222,6 +222,7 @@ class PrimeTools:
         )
         touch = xr["served"]["hub"]
         attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
+        teach = xr.get("teach")  # the moment; set only for the Student edition (prime_teacher)
         return self._said(
             self._query(prompt),
             {  # what a date or an order was read as
@@ -229,6 +230,7 @@ class PrimeTools:
                 "touch": touch,
                 **({"chat": chat} if chat else {}),
                 **({"tags": tagged} if tagged else {}),
+                **({"teach": teach} if teach else {}),
                 "next": self._prime_next(
                     touch,
                     offer,
@@ -237,6 +239,8 @@ class PrimeTools:
                     tagged=tagged,
                     chat=chat,
                     settle=settle,
+                    teach=teach,
+                    hits=hits,
                 ),
             },
         )
@@ -280,9 +284,15 @@ class PrimeTools:
         tagged,
         chat,
         settle: tuple[list[dict], list[tuple[str, str]]],
+        teach: dict | None,
+        hits: list[dict],
     ) -> str:
-        """The `next` line of a prime: what the AI app does with the context, what to record and
-        the one ask this chat gets (a test or plan to settle, else a retrieval question)."""
+        """The `next` line of a prime: what the AI app does with the context, what to record, the
+        moment's script (keepfold.prime.teacher) and the one ask this chat gets (a test or plan to
+        settle, else a retrieval question)."""
+        script = teacher.script(teach["moment"], prime_teacher.five(self)) if teach else ""
+        asks_itself = bool(teach) and teach["moment"] in (teacher.TEACH, teacher.CLARIFY)
+        offer = "" if asks_itself else offer  # their scripts open with a question of their own
         return (
             self._next(
                 "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. "
@@ -297,27 +307,32 @@ class PrimeTools:
                 "a "
                 "guess); ask only when it clashes with a line they gave."
                 + offer
+                + (f" {script}" if script else "")
                 + (
                     ""
                     if related_only
                     else _settle_text(*settle)
-                    + ("" if offer or attempt else self._next_question_ask())
+                    + ("" if offer or attempt or asks_itself else self._next_question_ask(hits))
                 )
             )
             + (TAGS_NEXT if tagged else "")
             + (CHAT_NEXT.format(chat=chat) if chat else "")
         )
 
-    def _next_question_ask(self) -> str:
+    def _next_question_ask(self, hits: list[dict]) -> str:
         """A student's one next retrieval question (planner.next_question: a confident miss or
         the most overdue concept, with its past question); "" for another edition, a client
-        with no learning pages, or when nothing is due. The question is note text, so wrapped."""
+        with no learning pages, or when nothing is due. The concepts the prompt hit, and what
+        they rest on, come first. The question is note text, so wrapped."""
         from keepfold import access, planner
 
         if self.role != "owner" or not access.scope_kind(self._scopes(), "assessment"):
             return ""
+        prefer = {
+            h["id"] for h in hits if h.get("kind") == "concept" and h.get("match") != "linked"
+        }
         q = planner.next_question(
-            self.vault, self.catalog, self.index.states, local_day(self._now())
+            self.vault, self.catalog, self.index.states, local_day(self._now()), prefer=prefer
         )  # the questions: levels' resumable fold
         if not q:
             return ""
@@ -426,6 +441,7 @@ class PrimeTools:
         prime_blocks.search(self, p, semantic, topics)
         prime_blocks.put_intentions(self, p)
         prime_blocks.put_playbooks(self, p)
+        prime_teacher.put_teacher(self, p)
         ids = prime_blocks.related_ids(self, p)
         rel = prime_blocks.put_related_and_lately(self, p, ids)
         prime_blocks.put_visits(self, p, ids[: len(rel)])

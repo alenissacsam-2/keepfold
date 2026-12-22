@@ -615,10 +615,10 @@ class Engine:
                 if any(g.get("kind") == "grade" and g.get("ref") == item_id for g in evs):
                     raise invalid("That item is already graded; void it first to regrade.")
                 return ev
-        raise VaultError(
-            "unknown_id",
-            f"No asked item '{item_id}'; use the item_id that "
-            "keepfold_ask returned, or grade without it.",
+        raise VaultError(  # a private concept's ask reads the same: no existence oracle
+            "ask_first",
+            f"No live ask '{item_id}'. Ask the question first (keepfold_ask), then grade it "
+            "with the item_id it returns; or pass concept and question.",
         )
 
     def _fold(self, events: list[dict]) -> dict:
