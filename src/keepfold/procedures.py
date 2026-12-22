@@ -50,6 +50,7 @@ class Run:
     used: tuple[str, ...]  # in the order used, repeats merged
     playbook: str  # the procedure followed, or ""
     verdict: str  # a lesson verdict, or ""
+    id: str = ""  # the event's id, so a proposal can cite it
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ class Kind:
     #                         tools at rate 0.5 or more in usual order
     seen: tuple[Tool, ...]  # every tool the runs used, most used first; empty under MIN_RUNS runs
     usual: tuple[tuple[str, ...], int] = ((), 0)  # commonest whole sequence and its runs; 10+ runs
+    members: tuple[Run, ...] = ()  # the runs counted (a `hurt` one left out), in canonical order
 
     def top(self, n: int) -> tuple[Tool, ...]:
         """At most `n` served tools: the named ones first, in written order, then the
@@ -116,7 +118,7 @@ def runs(events: Iterable[dict]) -> tuple[Run, ...]:
         if names:
             fields = (p.get("task"), p.get("playbook"), p.get("verdict"))
             task, playbook, verdict = (x if isinstance(x, str) else "" for x in fields)
-            out.append(Run(e["day"], task, names, playbook, verdict))
+            out.append(Run(e["day"], task, names, playbook, verdict, str(e.get("id") or "")))
     return tuple(sorted(out))
 
 
@@ -239,7 +241,7 @@ def _kind(kid: str, rs: list[Run], proc: Procedure | None) -> Kind | None:
     seen = seen if len(rs) >= MIN_RUNS else ()
     if not (served or seen):
         return None
-    return Kind(kid, len(rs), proc is not None, served, seen, _usual(rs))
+    return Kind(kid, len(rs), proc is not None, served, seen, _usual(rs), tuple(rs))
 
 
 def _usual(rs: list[Run]) -> tuple[tuple[str, ...], int]:

@@ -2,7 +2,7 @@
 no I/O, no write, no model. The AI proposes each candidate as a playbook (the lessons.py shape)
 and the owner approves it in Review; nothing here confirms or serves a lesson.
 
-Three sources, in this order (the cap of 5 drops the last first):
+Four sources, in this order (the cap of 5 drops the last first):
 - an owner correction in this session: a `spot_check` log whose verdict flipped a model-graded
   answer (the regrade is the evidence), or a confirmed `keepfold_patch` that supersedes or updates
   a claim line an AI wrote (tier agent or exposed). A `void` is not used: `events.live` drops the
@@ -13,6 +13,11 @@ Three sources, in this order (the cap of 5 drops the last first):
   latest verdict is not correct).
 - a fix that worked: a miss on a concept in this session, a correct answer on it later in the
   same session.
+- a way of working seen again and again: a kind of task (`procedures.fold`) with 3 or more runs
+  in 90 days and a tool used in half of them, that no playbook covers (a waiting, confirmed or
+  retired one, so a rejected proposal is not made twice). The candidate also holds `tools`, the
+  names in rate order for `## Tools`; the owner confirms it in Review, as for any playbook.
+  It comes from the whole log, not this session's events.
 
 `cue` is built from page titles and tags only (`label`, which returns None for a private, hidden
 or unknown page, so that page feeds nothing); the caller frames it as note text. `why` is fixed
@@ -24,11 +29,13 @@ most, then a correct answer); the other verdict words are never hinted here (pre
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 
-from keepfold import render
-from keepfold.events import LESSON_VERDICTS, live
+from keepfold import procedures, render
+from keepfold.events import LESSON_VERDICTS, kind_key, live
+from keepfold.prime import matching
 from keepfold.tombstone import MARK
 
 CAP = 5
@@ -38,12 +45,15 @@ NEXT = (
     "Propose each candidate as a playbook with keepfold_add (kind note, tag playbook; "
     "sections Cue, Steps, Pitfalls, Done when, Evidence citing the evidence ids, Confidence), "
     "unconfirmed. Say the owner approves it in Review; nothing here confirms or serves a "
-    "lesson. Skip any candidate whose cue does not read as one repeatable situation."
+    "lesson. Skip any candidate whose cue does not read as one repeatable situation. A "
+    "candidate with `tools` is a way the owner works: write each name as a `- <name>` line under "
+    "`## Tools`, in that order, and cite its evidence ids."
 )
 NONE_NEXT = "No lesson candidates in this session."
 _MISS = ("wrong", "partial")
 _AI_TIERS = ("agent", "exposed")
 HELPED, CONFOUNDED = LESSON_VERDICTS[0], LESSON_VERDICTS[3]  # the verdict words, never retyped
+CUE_WORDS = 6  # most task words a routine's cue holds
 
 Label = Callable[[str], "tuple[str, list[str]] | None"]
 
@@ -191,6 +201,51 @@ def fixes(session: list[dict], label: Label) -> list[dict]:
     return out
 
 
+def _common_words(tasks: list[str]) -> list[str]:
+    """The content words that at least half of `tasks` hold, most shared first, then A to Z."""
+    count = Counter(w for t in tasks for w in set(matching.content_words(t)))
+    need = (len(tasks) + 1) // 2
+    return sorted((w for w, n in count.items() if n >= need), key=lambda w: (-count[w], w))[
+        :CUE_WORDS
+    ]
+
+
+def routines(live_all: list[dict], today: str, filed: Iterable[procedures.Procedure]) -> list[dict]:
+    """One candidate per kind of task the owner's AI apps keep doing the same way and no page
+    of `filed` (every playbook, retired ones too) covers. Its cue is the words most of its tasks
+    share, or the kind key when no run named a task; one with a single shared word is too vague
+    to match its own runs again and is skipped."""
+    filed = list(filed)
+    skill = [e for e in live_all if kind_key(e) == f"log:{procedures.KIND}" and _usable(e)]
+    out = []
+    for kid, kind in procedures.fold(procedures.runs(skill), filed, today).items():
+        key = kid.removeprefix(procedures.UNFILED)
+        mine = matching.stems(key)
+        words = _common_words([r.task for r in kind.members])
+        named = any(r.task for r in kind.members)
+        ids = [r.id for r in kind.members if r.id][-EVIDENCE_MAX:]
+        if (
+            kind.confirmed  # a filed page covers it
+            or kind.runs < procedures.MIN_RUNS
+            or not (ids and kind.tools)  # no tool at half the runs: nothing usual
+            or not (len(words) >= procedures.CUE_SHARED or not named)
+            or any(mine and mine <= matching.stems(p.cue) for p in filed)
+        ):
+            continue
+        tools = sorted(kind.tools, key=lambda t: (-t.rate, -t.uses, t.name))
+        out.append(
+            {
+                "cue": " ".join(words) if named else f"Tasks filed as {render.plain(key, 60)}",
+                "why": f"The same tools in {kind.runs} similar tasks in the last "
+                f"{procedures.WINDOW_DAYS} days.",
+                "evidence": ids,
+                "verdict_hint": CONFOUNDED,
+                "tools": [t.name for t in tools],
+            }
+        )
+    return out
+
+
 def candidates(
     session_events: list[dict],
     all_events: list[dict],
@@ -198,11 +253,13 @@ def candidates(
     today: str,
     open_ids: set[str],
     label: Label,
+    filed: Iterable[procedures.Procedure] = (),
 ) -> list[dict]:
-    """At most CAP `{cue, why, evidence, verdict_hint}`. `session_events`: the session's own events
+    """At most CAP `{cue, why, evidence, verdict_hint}` (a routine adds `tools`).
+    `session_events`: the session's own events
     (`EventLog.iter_events(session=sid)`); `all_events`: the whole log, for voids and the 30 days.
     `label(key)`: (title, tags) of `concept:<id>`, `mistake:<id>` or `me:<page>`, None for one that
-    is private, hidden or unknown."""
+    is private, hidden or unknown. `filed`: a Procedure of each playbook page, retired ones too."""
     voided = {e.get("ref") for e in all_events if e.get("kind") == "void"}
     live_all = live(all_events)
     mine = [
@@ -214,6 +271,7 @@ def candidates(
         *corrections(mine, live_all, label),
         *repeats(mine, live_all, sid, today, open_ids, label),
         *fixes(mine, label),
+        *routines(live_all, today, filed),
     ]
     seen, out = set(), []
     for c in found:  # one candidate per cue and source reason, the first (newest) wins
