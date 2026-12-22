@@ -743,8 +743,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,668,600 measured at merge, caps +2 KB.
 # pfixd (23 Dec: Tip for the native titles, privacy pill glass): code 1,101,692, snapshot 1,278,228,
 # Hindi 1,668,908 measured, caps +2 KB.
-CODE_CAP = 1_103_700
-SNAPSHOT_CAP = 1_280_300
+# pread (23 Dec: the floating reader, Ask about this page): code 1,102,677, snapshot 1,279,213,
+# Hindi 1,669,986 measured, caps +2 KB.
+CODE_CAP = 1_104_700
+SNAPSHOT_CAP = 1_281_300
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -779,7 +781,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_670_900
+# pread (23 Dec): 1,669,986 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_672_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
