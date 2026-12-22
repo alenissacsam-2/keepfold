@@ -144,6 +144,10 @@ def test_every_app_section_dialog_palette_is_bracketed_and_fits(tmp_path, url, p
         steps += go(sec) + [SNAP(sec)]
     steps += go("status") + [
         SNAP("status-whats-new"),  # the news sheet is on Status
+        # it is a modal sheet: its scrim takes the next click (and closes it), so close it before the badge is clicked
+        key("Escape", "Escape", 27),
+        until("!document.querySelector('#whats-new')", 4000),
+        wait(300),
         click("#local-badge"),
         until("!!document.querySelector('#egress')", 6000),
         wait(500),

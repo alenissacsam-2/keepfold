@@ -48,6 +48,15 @@ ROOT = Path(__file__).resolve().parents[1]
 DASH_SRC = ROOT / "web" / "src" / "dash"
 
 
+# A headless page draws a frame only when something asks for one, and an animation or a starting style moves on only at a frame:
+# read after these, not after a fixed wait, or a fade that has not been drawn yet looks still running (or a palette still at scale .98).
+FRAMES = "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))"
+SETTLED = (
+    "new Promise((r) => { const t0 = performance.now(); const f = () => (!document.getAnimations().some((a) => !a.effect.target.closest('.ks-side, .ks-mascot')"
+    " && (!a.timeline || a.timeline.constructor === DocumentTimeline)) || performance.now() - t0 > 3000 ? r(1) : requestAnimationFrame(f)); requestAnimationFrame(f); })"
+)
+
+
 WEB = server.WEB
 
 
@@ -126,9 +135,9 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
         if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))
     ] == ["api.ts"]
     css = (WEB / "dash.css").read_text(encoding="utf-8")
-    # five fonts, then the sky's inline noise tile (a data: URI: the dashboard CSP has no 'self'); nothing fetched
+    # four fonts (Mona Sans latin and latin-ext, Anek Devanagari and Malayalam; the Brain title face is gone), then the sky's inline noise tile (a data: URI: the dashboard CSP has no 'self'); nothing fetched
     assert (
-        re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 5
+        re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 4
     )
     assert len(re.findall(r"url\(data:", css)) == 1 and "url(#" not in css
 
@@ -452,6 +461,9 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             READY,
             click(".ks-side a[href='#brain']"),
             wait(400),  # the Brain's stage dims in over 200 ms: the palette opens after it
+            E(
+                "settled", SETTLED
+            ),  # (drawn frames finish it: the page's own fades are over before the palette opens)
             E("opener", "document.activeElement.getAttribute('href')"),
             {**MOD_K},
             U("open", OPEN),
@@ -668,6 +680,7 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
         [
             READY,
             *OPEN_PAL,
+            E("frames", FRAMES),
             E("anims", "document.getAnimations().length"),
             E(
                 "css",
@@ -685,6 +698,7 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
             *OPEN_PAL[:1],
             U("again", OPEN),
             wait(200),
+            E("frames2", FRAMES),
             E(
                 "w500",
                 "[Math.round(document.querySelector('.palette').getBoundingClientRect().width), document.documentElement.offsetWidth]",

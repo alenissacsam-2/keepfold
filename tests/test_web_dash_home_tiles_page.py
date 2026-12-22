@@ -137,7 +137,7 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
         0,
     ]  # the link keeps its words, the image is gone, the markup stays text
     assert v["btns"] == [
-        ["Later S", "tap", "ghost", True],
+        ["Later S", None, "ghost", True],  # no sound: only a keep, a skip and an error play one
         ["Not right N", "skip", "ghost", True],
         ["Yes, right Y", "keep", "secondary", True],
     ]
@@ -540,6 +540,9 @@ def test_on_a_phone_the_first_card_starts_above_the_fold_and_the_dock_is_gone(tm
         url + "&sky=day",
         [
             until(HOME),
+            until(
+                f"!!{CARD}"
+            ),  # the card comes after the first answer (its skeleton shows only past 300 ms)
             wait(400),
             E("fold", probe),
             E(
