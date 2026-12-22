@@ -649,7 +649,7 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
         [
             ev(BOARDS),
             ev("[...document.querySelectorAll('#s-xray .st-panel p')].map((p) => p.textContent)"),
-            ev("document.querySelector('#xray-pinned .st-note').textContent"),
+            ev("(document.querySelector('#xray-pinned .st-note') || {}).textContent ?? null"),  # no "0" count
         ],
     )
     clean(out)
@@ -659,7 +659,7 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
             "Nothing pinned or muted. Pin or mute a page or line from a call below.",
             "When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.",
         ],
-        "0",
+        None,
     ]
     empty = {"served": [], "trimmed": [], "chars": 0}
     init = setup(
@@ -701,7 +701,7 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
 
 # ---- an app with no name, the chips' tooltips, the rule limit ----
 
-TIP = "[...document.querySelectorAll('.tip')].map((t) => t.textContent)"
+TIP = "[...document.querySelectorAll('.tip:not([data-ending-style])')].map((t) => t.textContent)"
 
 
 LONG = "Keepfold keeps at most 1 rules. Remove one under Connect, Agent profiles, then try again."
