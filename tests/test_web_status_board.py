@@ -327,10 +327,10 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
                 "[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, document.querySelector('#hotkey-taken').getAttribute('role'), document.querySelector('#hotkey').getAttribute('aria-label')]"
             ),
             click("#hotkey"),
-            until("document.querySelectorAll('.st-item').length === 4"),
+            until("document.querySelectorAll('.k-pop-item').length === 4"),
             wait(400),
-            ev("[...document.querySelectorAll('.st-item')].map((o) => o.textContent)"),
-            click(".st-item:nth-child(2)"),
+            ev("[...document.querySelectorAll('.k-pop-item')].map((o) => o.textContent)"),
+            click(".k-pop-item:nth-child(2)"),
             until("window.__posts.length === 1"),
             until("!!document.querySelector('.saved')"),
             wait(200),

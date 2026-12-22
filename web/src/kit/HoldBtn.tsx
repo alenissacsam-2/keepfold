@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 
 export const HOLD_MS = 1200;
+const HOLD_VAR = { '--hold-ms': `${HOLD_MS}ms` } as React.CSSProperties; // the fill's duration, one source (kit.css reads it)
 const DONE_MS = 120; // the check shows this long before `onHold` runs
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'children'> & {
@@ -47,7 +48,7 @@ export default function HoldBtn({ onHold, onOpen, variant = 'danger', className,
   const key = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
   return (
     <button
-      type="button" className={cls} data-variant={variant} data-phase={phase} data-done={phase === 'done' ? '' : undefined} {...rest}
+      type="button" className={cls} style={HOLD_VAR} data-variant={variant} data-phase={phase} data-done={phase === 'done' ? '' : undefined} {...rest}
       onPointerDown={(e) => { onPointerDown?.(e); if (e.button === 0) { e.currentTarget.setPointerCapture?.(e.pointerId); start(); } }}
       onPointerUp={(e) => { onPointerUp?.(e); end(); }} onPointerCancel={(e) => { onPointerCancel?.(e); end(); }}
       onKeyDown={(e) => { onKeyDown?.(e); if (!key(e)) return; e.preventDefault(); if (!e.repeat) start(); }}

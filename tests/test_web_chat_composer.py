@@ -417,7 +417,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
         "Private notes and browsing",
         "Keep chat history",
     ]
-    assert g["labels"][3] == ["Delete all chats", "Run Chat test"] and g["labels"][4:] == [
+    assert g["labels"][3] == ["Hold to delete all chats", "Run Chat test"] and g["labels"][4:] == [
         "Normal",
         "6",
     ]

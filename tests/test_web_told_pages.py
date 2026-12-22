@@ -251,7 +251,7 @@ COLS = """(() => [...document.querySelectorAll('#xray-compare .xcol')].map((c) =
   [...c.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent.replace(/only .*$/, ''), [...r.querySelectorAll('.xtag')].map((t) => t.textContent)])]))()"""
 
 
-SELECTS = "[...document.querySelectorAll('#xray-compare .st-select')].map((s) => [s.id, s.getAttribute('aria-label'), s.textContent])"
+SELECTS = "[...document.querySelectorAll('#xray-compare .k-sel')].map((s) => [s.id, s.getAttribute('aria-label'), s.textContent])"
 
 
 SHOW = "document.querySelector('#xray-compare .xline > .k-btn').disabled"
@@ -331,14 +331,14 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
             typ("#xray-cmp-prompt", "car motor"),
             ev(SHOW),
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            click(".st-item:nth-child(1)"),
+            until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            click(".k-pop-item:nth-child(1)"),
             wait(250),
             ev(SHOW),
             ev(SELECTS),  # the same app twice
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            click(".st-item:nth-child(2)"),
+            until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            click(".k-pop-item:nth-child(2)"),
             wait(250),
             ev(SHOW),
             click("#xray-cmp-prompt"),
@@ -747,9 +747,9 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
             wait(300),
             # Compare: the unnamed app is a choice like any other
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
-            click(".st-item:nth-child(3)"),
+            until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            ev("[...document.querySelectorAll('.k-pop-item')].map((i) => i.textContent)"),
+            click(".k-pop-item:nth-child(3)"),
             wait(250),
             typ("#xray-cmp-prompt", "motors"),
             click("#xray-compare .xline > .k-btn"),

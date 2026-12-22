@@ -56,11 +56,11 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.st-item').length >= 3"),
+            until("document.querySelectorAll('.k-pop-item').length >= 3"),
             ev(
-                "[...document.querySelectorAll('.st-item')].map((o) => [o.getAttribute('lang'), o.textContent])"
+                "[...document.querySelectorAll('.k-pop-item')].map((o) => [o.getAttribute('lang'), o.textContent])"
             ),
-            click(".st-item[lang=hi]"),
+            click(".k-pop-item[lang=hi]"),
             until(
                 "document.documentElement.lang === 'hi' && !!document.querySelector('#appearance')?.textContent.includes('रूप, भाषा और आवाज़')",
                 20000,
@@ -86,8 +86,8 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.st-item').length >= 3"),
-            click(".st-item:not([lang])"),
+            until("document.querySelectorAll('.k-pop-item').length >= 3"),
+            click(".k-pop-item:not([lang])"),
             until("document.documentElement.lang === 'en'", 15000),
         ],
         init=init,
@@ -129,8 +129,8 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.st-item').length >= 3"),
-            click(".st-item[lang=hi]"),
+            until("document.querySelectorAll('.k-pop-item').length >= 3"),
+            click(".k-pop-item[lang=hi]"),
             until(
                 "document.documentElement.lang === 'hi' && !!document.querySelector('.ks-side')",
                 20000,
@@ -174,8 +174,8 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.st-item').length >= 3"),
-            click(".st-item:not([lang])"),
+            until("document.querySelectorAll('.k-pop-item').length >= 3"),
+            click(".k-pop-item:not([lang])"),
             until("document.documentElement.lang === 'en'", 15000),
         ],
         init=init,

@@ -166,7 +166,7 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 @media (forced-colors: active) { .k-kbd { border: 1px solid CanvasText; box-shadow: none; } }
 
 /* ---- HoldBtn: hold to confirm. The fill runs left to right over 1.2 s (linear) while held and back in 200 ms when let go ---- */
-.k-hold { --hold-ms: 1200ms; /* = HOLD_MS in HoldBtn.tsx */ overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.k-hold { /* --hold-ms comes from HoldBtn.tsx (HOLD_MS) */ overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .k-hold-fill { position: absolute; inset: 0; visibility: hidden; background: color-mix(in srgb, var(--em) 14%, transparent); clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-fold), visibility 0s 200ms; }
 .k-hold[data-phase="holding"] .k-hold-fill, .k-hold[data-phase="done"] .k-hold-fill { visibility: visible; clip-path: inset(0); transition: visibility 0s; }
 .k-hold[data-phase="holding"] .k-hold-fill { transition: clip-path var(--hold-ms) linear, visibility 0s; }
@@ -183,3 +183,4 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 @media (forced-colors: active) { .k-bone { border: 1px solid GrayText; background: transparent; } }
 .k-seg[role="tablist"] { margin-bottom: 16px; } /* Tabs sit above their panel */
 .k-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+@media (max-width: 479.98px) { .k-seg { height: auto; max-width: 100%; flex-wrap: wrap; } .k-seg > button { min-height: 32px; white-space: normal; text-align: center; } } /* a long choice wraps instead of scrolling the page sideways */
