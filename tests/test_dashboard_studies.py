@@ -739,8 +739,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,693,573 measured at merge, caps +2 KB.
 # pfixb (22 Dec: no title serif, the Brain bar and key, soft stars): code 1,098,109,
 # snapshot 1,274,645, Hindi 1,665,325 measured, caps +2 KB.
-CODE_CAP = 1_100_100
-SNAPSHOT_CAP = 1_276_600
+# wave C merge (pfixa+pfixb+pfixc): code 1,101,384, snapshot 1,277,920,
+# Hindi 1,668,600 measured at merge, caps +2 KB.
+CODE_CAP = 1_103_500
+SNAPSHOT_CAP = 1_280_000
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -775,7 +777,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_667_300
+HI_SNAPSHOT_CAP = 1_670_700
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
