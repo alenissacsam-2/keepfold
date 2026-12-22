@@ -11,6 +11,7 @@ type Props<V extends string | number> = {
 /** The one picker for a list longer than a Seg holds: a pill trigger whose chevron turns, and a matte list that opens from the trigger (origin-aware enter and exit, parts.css). */
 export default function Select<V extends string | number>({ value, onChange, groups, id, name, className }: Props<V>) {
   const items = groups.flatMap((g) => g.items).map(({ value, label }) => ({ value, label }));
+  const trigger = `k-sel${className ? ' ' + className : ''}`;
   const row = (o: SelectItem<V>) => (
     <BaseSelect.Item key={o.value} value={o.value} className="k-pop-item" data-opt={o.value} lang={o.lang}>
       <BaseSelect.ItemIndicator className="k-pop-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></BaseSelect.ItemIndicator>
@@ -20,7 +21,7 @@ export default function Select<V extends string | number>({ value, onChange, gro
   );
   return (
     <BaseSelect.Root value={value} items={items} onValueChange={(v) => v != null && onChange(v)}>
-      <BaseSelect.Trigger id={id} className={`k-sel${className ? ' ' + className : ''}`} aria-label={name}>
+      <BaseSelect.Trigger id={id} className={trigger} aria-label={name}>
         <BaseSelect.Value />
         <BaseSelect.Icon className="k-sel-chev"><ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" /></BaseSelect.Icon>
       </BaseSelect.Trigger>

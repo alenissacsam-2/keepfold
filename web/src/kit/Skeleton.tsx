@@ -21,12 +21,13 @@ export default function Handoff({ ready, skeleton, children }: { ready: boolean;
     else if (stage === 'fade') id = window.setTimeout(() => setStage('live'), 180);
     return () => clearTimeout(id);
   }, [stage, ready]);
+  const old = stage === 'fade' ? 'k-hand-old' : undefined;
   if (stage === 'live') return <>{children}</>;
   if (stage === 'wait') return null;
   return (
     <div className="k-hand" data-stage={stage}>
       {stage === 'fade' ? <div className="k-hand-new">{children}</div> : null}
-      <div className={stage === 'fade' ? 'k-hand-old' : undefined} aria-hidden="true">{skeleton}</div>
+      <div className={old} aria-hidden="true">{skeleton}</div>
     </div>
   );
 }

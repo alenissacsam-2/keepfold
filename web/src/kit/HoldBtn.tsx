@@ -43,10 +43,11 @@ export default function HoldBtn({ onHold, onOpen, variant = 'danger', className,
     setTimeout(() => { pressed.current = false; }, 0); // after the click a pointer release sends
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  const cls = `k-btn k-hold${className ? ' ' + className : ''}`;
   const key = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
   return (
     <button
-      type="button" className={`k-btn k-hold${className ? ' ' + className : ''}`} data-variant={variant} data-phase={phase} data-done={phase === 'done' ? '' : undefined} {...rest}
+      type="button" className={cls} data-variant={variant} data-phase={phase} data-done={phase === 'done' ? '' : undefined} {...rest}
       onPointerDown={(e) => { onPointerDown?.(e); if (e.button === 0) { e.currentTarget.setPointerCapture?.(e.pointerId); start(); } }}
       onPointerUp={(e) => { onPointerUp?.(e); end(); }} onPointerCancel={(e) => { onPointerCancel?.(e); end(); }}
       onKeyDown={(e) => { onKeyDown?.(e); if (!key(e)) return; e.preventDefault(); if (!e.repeat) start(); }}
