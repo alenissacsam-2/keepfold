@@ -261,12 +261,14 @@ _ROUND_STAGE = {"oa": "oa", "online assessment": "oa", "interview": "interview"}
 def furthest_stage(statuses: list, round_kinds: list[str], has_rounds: bool = False) -> str | None:
     """The one stage a company shows: the furthest of its applications' statuses and its taken
     rounds' kinds (an OA done is at least `oa`, whatever the status says); `rejected` or
-    `withdrawn` when the applications ended there before any offer; `applied` for a round alone;
+    `withdrawn` when every application ended there before any offer; `applied` for a round alone;
     None for nothing."""
     reached = [s for s in statuses if s in STAGES]
     reached += [_ROUND_STAGE[k] for k in round_kinds if k in _ROUND_STAGE]
     offered = any(_stage_rank(s) > STAGES.index("interview") + 1 for s in reached)
-    ended = next((s for s in ("rejected", "withdrawn") if s in statuses), None)
+    # ended only when every application ended: one rejected beside one interviewing is still live
+    done = bool(statuses) and all(s in ("rejected", "withdrawn") for s in statuses)
+    ended = next((s for s in ("rejected", "withdrawn") if s in statuses), None) if done else None
     if ended and not offered:
         return ended
     if has_rounds and not reached:

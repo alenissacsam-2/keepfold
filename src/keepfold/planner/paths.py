@@ -388,8 +388,8 @@ def _app_company(app) -> str:
 
 
 def company_name(raw: str) -> str:
-    """A company as shown: no parenthesised domain, no Co., Ltd., Inc., Corporation tail, and an
-    all-caps legal name ("DENSO CORPORATION") in plain case. "" when it was not recorded."""
+    """A company as shown: no parenthesised domain, no Co., Ltd., Inc., Corporation tail; its
+    own case kept (HDFC stays HDFC). "" when it was not recorded."""
     name = " ".join(_PAREN.sub(" ", raw).split())
     cut = name
     while (short := _LEGAL.sub("", cut)) and short != cut:
@@ -397,7 +397,7 @@ def company_name(raw: str) -> str:
     name = cut.strip(" ,.") or name
     if name.casefold() in NO_COMPANY:
         return ""
-    return name.title() if name.isupper() and name != raw.strip() and len(name) > 4 else name
+    return name
 
 
 def _test_company(test, apps: list, pool: _Pool) -> str:

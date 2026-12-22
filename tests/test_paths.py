@@ -561,7 +561,7 @@ def test_a_company_written_four_ways_is_one_and_an_unrecorded_one_goes_last(root
     make(root, "applications/denso.md", title="Denso", company="DENSO CORPORATION")
     make(root, "applications/who.md", title="Who", company="unknown")
     names = [c.name for c in found(root)["placement"].companies]
-    assert names == ["Acme", "Denso", "Yamaha Motor", "Zamp", "Globex", ""]  # open, closed, none
+    assert names == ["Acme", "DENSO", "Yamaha Motor", "Zamp", "Globex", ""]  # open, closed, none
     yamaha = next(c for c in found(root)["placement"].companies if c.name == "Yamaha Motor")
     assert len(yamaha.applications) == 2
     assert rows(root)["placement"]["companies"][-1]["company"] == ""
@@ -577,6 +577,7 @@ def test_a_company_shows_one_stage_the_furthest_its_rounds_prove(root):
     assert planner.placement.furthest_stage([None], []) is None
     assert planner.placement.furthest_stage(["applied"], ["interview"]) == "interview"
     assert planner.placement.furthest_stage(["offer", "rejected"], []) == "offer"
+    assert planner.placement.furthest_stage(["rejected", "interview"], []) == "interview"
     assert planner.placement.furthest_stage([], [], has_rounds=True) == "applied"
 
 
