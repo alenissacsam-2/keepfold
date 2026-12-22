@@ -469,9 +469,9 @@ export default function WelcomeDialog() {
         <>
           {pin && <p className="wg-restart">{t('Each app restarts once so it can see Keepfold.')}</p>}
           {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
-          <Button variant="quiet" id="wg-skip" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>
-          <Button id="wg-back" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
-          <Button id="wg-next" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
+          {step < WG_N && <Button variant="quiet" id="wg-skip" data-nodone="" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>}
+          <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
+          <Button id="wg-next" data-nodone="" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
         </>
       }>
       <div className="wg-body" id="wg-body" ref={body}>

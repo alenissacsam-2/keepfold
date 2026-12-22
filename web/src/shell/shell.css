@@ -68,7 +68,7 @@ html:has(.ks-dock) .ks::after { display: block; }
 html:has([data-full]) .ks::after { display: none !important; }
 .ks-wrap { position: relative; max-width: 1080px; margin: 0 auto; }
 .ks-main h1:focus { outline: none; }
-.ks-main h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.ks-main h1:focus-visible { outline: none; } /* focused by code on a page change, to move the screen reader: no ring */
 
 /* ---- the page head ---- */
 /* the head sits straight on the sky, where only ink and ink-2 are safe (tokens.css): a soft text colour inside it reads ink-2 */
@@ -101,9 +101,14 @@ html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock { --ga: 0.88;
 .ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; }
 .ks-dock-input::placeholder { color: var(--tx2); opacity: 1; }
 .ks-dock-input:focus-visible { outline: none; }
-.ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.30), 0 0 0 2px var(--focus-ring), 0 12px 32px -12px var(--drop); }
+/* the dock's own focus mark (the field draws none): a 1.5 px ink edge at 60% and a soft 4 px halo at 10%, 3:1 against the dock; forced colours get a real outline */
+.ks-dock { --dock-focus: inset 1px 1px 0 rgb(255 255 255 / 0.30), inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent), 0 12px 32px -12px var(--drop); }
+.ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: var(--dock-focus); }
+@media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } }
 .ks-hint { flex: none; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
-.ks-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); cursor: pointer; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--primary) 70%, transparent); transition: transform var(--duration-press) var(--ease-fold); }
+/* send is a neutral circle until the field holds text, then it is the view's one primary (the placeholder shows only while the field is empty); Stop stays neutral */
+.ks-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold); }
+.ks-dock:has(:is(.ks-dock-input, textarea):not(:placeholder-shown)) .ks-send:not(:has(.chat-stop)) { background: var(--primary); color: var(--on-primary); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); }
 .ks-send svg { stroke-width: 2.3; }
 .ks-plus:active, .ks-send:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-plus:disabled, .ks-send:disabled { opacity: 0.5; cursor: not-allowed; }

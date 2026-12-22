@@ -31,7 +31,7 @@
 .bk-top > * { pointer-events: auto; }
 .bk-h1 { margin: 0; font-size: 46px; color: var(--tx); }
 .bk-h1:focus { outline: none; }
-.bk-h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 6px; border-radius: 8px; }
+.bk-h1:focus-visible { outline: none; }
 .bk-sub { margin: 8px 0 0; font-size: 15.5px; color: var(--tx); font-variant-numeric: tabular-nums; }
 .bk-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
 .bk[data-picked] .bk-tools { margin-right: 392px; } /* the card is at the right: the tools stay clear of it */

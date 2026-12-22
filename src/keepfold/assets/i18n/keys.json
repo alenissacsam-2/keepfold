@@ -2695,16 +2695,6 @@
     ],
     "plural": false
   },
-  "Copy review prompt": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Due.tsx",
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
   "Copy ticked playbooks": {
     "where": [
       "app"
@@ -10869,15 +10859,6 @@
     ],
     "plural": false
   },
-  "Review {n} due now": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Drawer.tsx"
-    ],
-    "plural": false
-  },
   "Review {n} due with a question": {
     "where": [
       "dash"
@@ -12457,6 +12438,17 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "Start review": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx",
+      "src/dash/home/Due.tsx",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },

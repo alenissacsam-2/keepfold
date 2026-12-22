@@ -1,4 +1,4 @@
-/** A progress ring, 0 to 100. `hot` lights it in ember: one per screen, the thing that needs you most. */
+/** A progress ring, 0 to 100. `hot` is kept for callers and draws the same: ink on a 12% track, no ember. */
 export default function Ring({ value, size = 38, hot, label }: { value: number; size?: number; hot?: boolean; label?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (

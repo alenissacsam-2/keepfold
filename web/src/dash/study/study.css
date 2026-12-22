@@ -64,14 +64,12 @@
 .st4-dial { position: relative; width: 236px; height: 236px; }
 .st4-dial svg { width: 236px; height: 236px; }
 .st4-tick { stroke: var(--bar); stroke-width: 6; stroke-linecap: round; }
-.st4-tick[data-lit] { stroke: var(--color-vermilion); }
-.st4-tick[data-tip] { filter: drop-shadow(0 0 5px var(--color-vermilion)); }
+.st4-tick[data-lit] { stroke: var(--tx); }  /* ink: the page's one ember is its primary button */
 .st4-num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .st4-num b { display: block; font-size: 60px; font-stretch: 110%; }
 .st4-num small { display: block; margin-top: 2px; font-size: 13px; font-weight: 520; color: var(--tx2); }
-.st4-start.k-btn { max-width: 100%; flex-direction: column; gap: 2px; height: auto; min-height: 44px; padding-block: 10px; }
-.st4-start-l { display: inline-flex; align-items: center; gap: 8px; }
-.st4-start-s { font-size: 12.5px; font-weight: 500; white-space: normal; text-wrap: pretty; }
+.st4-start { margin-top: 22px; }  /* the button and the caption under it */
+.st4-start .st4-go { margin-top: 0; }
 
 /* this week */
 .st4-week .k-bars { margin-top: 14px; }
@@ -179,6 +177,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-num b { font-size: 42px; }
   .st4-num small { font-size: 12px; }
   .st4-go { margin-top: 14px; }
+  .st4-start { margin-top: 14px; }
   .st4-head { font-size: 22px; }
   .st4-where { padding: 18px 16px 20px; }
   .st4-pad { padding: 16px 16px 8px; }

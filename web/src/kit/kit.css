@@ -10,24 +10,42 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 /* a tile that floats over something (the answer above the dock, the cards over the brain stage) or says its tone stays opaque: lit glass is for tiles that only sit on the sky */
 .k-tile[data-tone], .hm-answer, .bk-card, .bk-legend, .bk-table { --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
 
-/* ---- Btn: 44 px pill (sm is 40, the hit-area minimum). Primary is ember text-grade fill with a white label ---- */
+/* ---- Btn: one system. Variants primary (the one filled ember button of a view), secondary, ghost, quiet-link, danger; sizes sm 32 (size="sm", or the bare data-sm some pages set), md 40, lg 48 (an sm button
+   keeps a 40 px hit area). The label never wraps; a caption sits under the button in a .k-cap line. No resting glow: depth is the fill and a 1 px highlight ---- */
 .k-btn {
-  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 44px; padding: 0 20px; border: 0; border-radius: 22px;
-  font: inherit; font-size: 15px; font-weight: 620; font-stretch: 105%; white-space: nowrap; text-decoration: none; cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-fold);
+  --btn-h: 40px; --btn-px: 16px;
+  position: relative; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--btn-h); padding: 0 var(--btn-px); border: 0; border-radius: calc(var(--btn-h) / 2);
+  font: inherit; font-size: 15px; font-weight: 620; font-stretch: 105%; white-space: nowrap; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold), filter 120ms var(--ease-fold), opacity 120ms var(--ease-fold);
 }
-.k-btn:active { transform: scale(0.97); transition-duration: 80ms; }
-.k-btn[data-sm] { height: 40px; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
-.k-btn[data-variant="primary"] { background: var(--primary); color: var(--on-primary); box-shadow: 0 8px 20px -10px rgb(255 91 54 / 0.65); }
+.k-btn > svg { flex: none; }
+.k-btn:not(:disabled, [aria-disabled="true"]):active { transform: scale(0.97); transition-duration: 80ms; }
+.k-btn:is([data-size="sm"], [data-sm]) { --btn-h: 32px; --btn-px: 14px; font-size: 13.5px; font-weight: 600; }
+.k-btn[data-size="lg"] { --btn-h: 48px; --btn-px: 20px; font-size: 16px; }
+.k-btn:is([data-size="sm"], [data-sm]):not([data-key])::after { content: ""; position: absolute; inset: -4px 0; } /* the look stays 32 px, the hit area is 40 */
+.k-btn[data-variant="primary"] { background: var(--primary); color: var(--on-primary); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); }
 .k-btn[data-variant="secondary"] { background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair2); }
+.k-btn[data-variant="danger"] { background: var(--cardbg); color: var(--em); box-shadow: 0 0 0 1px var(--hair2); }
 .k-btn[data-variant="ghost"] { background: transparent; color: var(--tx2); }
-.k-btn[data-variant="ghost"]:hover { box-shadow: 0 0 0 1px var(--hair2); }
-.k-btn[aria-busy="true"] { cursor: progress; opacity: 0.7; }
-/* a busy button shows a small ring that turns before its label (a still arc for reduced motion) */
-.k-btn[aria-busy="true"]::before { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: k-spin 700ms linear infinite; }
+.k-btn[data-variant="quiet-link"] { padding-inline: 2px; background: transparent; color: var(--tx); text-underline-offset: 3px; }
+@media (hover: hover) {
+  .k-btn[data-variant="primary"]:not(:disabled, [aria-disabled="true"]):hover { filter: brightness(1.06); }
+  .k-btn:is([data-variant="secondary"], [data-variant="danger"]):not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
+  .k-btn[data-variant="ghost"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--fill); }
+  .k-btn[data-variant="quiet-link"]:not(:disabled, [aria-disabled="true"]):hover { text-decoration: underline; }
+}
+/* busy: the icon slot (or the front of the label) turns a small ring, the label stays, the width is pinned by Btn.tsx; done: the ring becomes a check for 900 ms */
+.k-btn[aria-busy="true"] { cursor: progress; opacity: 0.85; }
+.k-btn[aria-busy="true"] > svg, .k-btn[data-done] > svg { display: none; }
+.k-btn[aria-busy="true"]::before, .k-btn[data-done]::before { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; }
+.k-btn[aria-busy="true"]::before { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: k-spin 700ms linear infinite; }
+.k-btn[data-done]::before { background: currentColor; clip-path: polygon(11% 54%, 21% 43%, 39% 61%, 79% 21%, 89% 32%, 39% 82%); animation: k-pop 160ms var(--ease-fold); }
 @keyframes k-spin { to { rotate: 360deg; } }
+@keyframes k-pop { from { opacity: 0; scale: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .k-btn[aria-busy="true"]::before { animation: none; } }
-.k-btn[disabled], .k-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.k-btn:disabled, .k-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+/* a caption under a button: one quiet line, left-aligned with it (the Brain inspector's pattern) */
+.k-cap { margin: 6px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--tx2); text-wrap: pretty; }
 /* a count inside a button ("9 min") */
 .k-btn .k-t { padding: 2px 8px; border-radius: 9px; background: var(--fill); font-size: 13px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
 /* on the ember fill a darker tag keeps white text above 4.5:1 (a white tag lightened the fill to 3.4:1) */
@@ -52,25 +70,27 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 
 /* ---- Ring ---- */
 .k-ring { flex: none; color: var(--tx); }
-.k-ring-track { stroke: var(--bar); }
+.k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
 .k-ring-arc { stroke: currentColor; }
-.k-ring[data-hot] .k-ring-arc { stroke: var(--color-vermilion); }
 
-/* ---- Bars: one lit bar (ember as light), the rest quiet ---- */
+/* ---- Bars: today is the ink bar (an ink outline while it is empty), the rest quiet; no ember at rest ---- */
 .k-bars { display: block; }
 .k-bars-row { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
 .k-bars-row b { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
-.k-bars-row b[data-lit] { background: var(--ember-bar); box-shadow: var(--ember-glow); }
+.k-bars-row b[data-lit] { background: var(--tx); }
+.k-bars-row b[data-lit][data-zero] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tx); }
 .k-bars-days { display: flex; gap: 6px; margin-top: 6px; }
 .k-bars-days span { flex: 1; text-align: center; font-size: 11px; font-weight: 520; color: var(--tx2); }
-.k-bars-days span[data-lit] { color: var(--em); font-weight: 700; }
+.k-bars-days span[data-lit] { color: var(--tx); font-weight: 650; }
 
 @media (forced-colors: active) {
   .k-tile, .k-chip, .k-pill, .k-btn[data-variant="secondary"] { border: 1px solid CanvasText; box-shadow: none; }
   .k-btn[data-variant="primary"] { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; box-shadow: none; }
+  .k-btn[data-variant="danger"] { border: 1px solid CanvasText; box-shadow: none; }
+  .k-btn[data-done]::before { forced-color-adjust: none; background: ButtonText; }
   .k-chip[aria-pressed="true"], .k-seg button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .k-badge { border: 1px solid CanvasText; }
-  .k-bars-row b[data-lit], .k-ring[data-hot] .k-ring-arc { forced-color-adjust: none; }
+  .k-bars-row b[data-lit] { forced-color-adjust: none; }
   .k-bars-row b { background: GrayText; } .k-bars-row b[data-lit] { background: Highlight; box-shadow: none; }
 }
 

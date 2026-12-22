@@ -28,10 +28,10 @@ export default function Due() {
       <h2 id="due-h" className="t-label">{t('Due today')}</h2>
       <p className="t-display hm-big" data-count={d.count}>{d.count}</p>
       {d.reviews > 0 && (
-        <Btn variant="primary" className="hm-wide hm-start" data-sound="keep" onClick={() => void start()}>
-          <span className="hm-start-l"><Copy size={16} aria-hidden="true" />{t('Copy review prompt')}</span>
-          <span className="hm-start-s">{t('/keepfold review · paste in Claude ({time})', { time: t('{n} min', { n: dueMinutes(d, lines) }) })}</span>
-        </Btn>
+        <>
+          <Btn variant="primary" size="lg" className="hm-wide hm-start" data-sound="keep" aria-describedby="due-cap" onClick={() => void start()}><Copy size={16} aria-hidden="true" />{t('Start review')}</Btn>
+          <p id="due-cap" className="k-cap">{t('/keepfold review · paste in Claude ({time})', { time: t('{n} min', { n: dueMinutes(d, lines) }) })}</p>
+        </>
       )}
       <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))}
         label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />

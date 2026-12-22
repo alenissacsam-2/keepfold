@@ -29,10 +29,10 @@ function GaugeTile({ p }: { p: PathRow }) {
       <Gauge big={`${c.solidPct}%`} lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
       <div className="st4-trend">
         <h2 id="st4-g-h" className="t-title st4-head">{t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
-        <Btn variant="primary" className="st4-go st4-start" onClick={() => void copyText('/keepfold review')} data-sound="keep">
-          <span className="st4-start-l">{t('Copy review prompt')}</span>
-          <span className="st4-start-s">{t('/keepfold review · paste in Claude')}</span>
-        </Btn>
+        <div className="st4-start">
+          <Btn variant="primary" size="lg" className="st4-go" aria-describedby="st4-start-cap" onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
+          <p id="st4-start-cap" className="k-cap">{t('/keepfold review · paste in Claude')}</p>
+        </div>
       </div>
     </Tile>
   );

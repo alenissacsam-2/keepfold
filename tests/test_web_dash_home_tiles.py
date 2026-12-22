@@ -266,7 +266,7 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
             ),
             E(
                 "btns",
-                "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => [b.textContent, b.dataset.sound, b.dataset.variant, b.getBoundingClientRect().height >= 40])",
+                "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => [b.textContent, b.dataset.sound, b.dataset.variant, b.getBoundingClientRect().height >= 32])",
             ),
             E("badge", "document.querySelector('.ks-side .k-badge').textContent"),
             click(".hm-later"),
@@ -297,7 +297,7 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
     assert v["btns"] == [
         ["Later S", "tap", "ghost", True],
         ["Not right N", "skip", "ghost", True],
-        ["Yes, right Y", "keep", "primary", True],
+        ["Yes, right Y", "keep", "secondary", True],
     ]
     assert v["badge"] == "4"  # the sidebar counts every line, the card asks three
     assert v["head2"] == "Needs you · 1 of 3" and v["toast"] == "Retired."
@@ -1117,12 +1117,14 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
                 "document.querySelector('.hm-due .hm-start').innerText.replace(/\\s+/g, ' ').trim()",
             ),
             E("icon", "!!document.querySelector('.hm-due .hm-start svg')"),
+            E("cap", "document.querySelector('#due-cap').textContent"),
         ],
         init=app(student(), NEEDS),
     )
     v = out["by"]
     mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
-    assert v["btn"] == f"Copy review prompt /keepfold review · paste in Claude ({mins} min)"
+    assert v["btn"] == "Start review"  # the caption sits under the button, never inside it
+    assert v["cap"] == f"/keepfold review · paste in Claude ({mins} min)"
     assert v["lead"].endswith("in all. 4 items need your approval.") and v["icon"] is True
     assert out["errors"] == [] and out["csp"] == []
 

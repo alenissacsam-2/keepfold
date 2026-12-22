@@ -14,11 +14,7 @@
 .st-panel .help { margin: 8px 0 0; max-width: 62ch; font-size: 13.5px; color: var(--tx2); }
 @media (max-width: 639.98px) { .st-head { padding: 16px 16px 10px; } .st-panel .pad { padding-inline: 16px; } .st-note { max-width: none; } }
 
-/* ---- Button: the kit's pill; busy shows a spinner in place of nothing, the label stays ---- */
-.st-busy { width: 0; margin-inline-start: -9px; opacity: 0; transition: opacity var(--duration-icon); }
-.k-btn[aria-busy="true"] .st-busy { width: 16px; margin-inline-start: 0; opacity: 1; animation: st-spin 1s linear infinite; }
-@keyframes st-spin { to { transform: rotate(360deg); } }
-.k-btn[aria-busy="true"] { cursor: progress; }
+/* ---- Button: the kit's Btn (busy, done and sizes live in kit.css) ---- */
 :is(.st-panel, .st-banner, .setup-top, .setup-egress, .sh-help, #welcome) .k-btn[data-variant="ghost"] { color: var(--tx); text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
 
 /* ---- Fields ---- */
@@ -104,7 +100,7 @@ pre.st-well, textarea.st-well { display: block; width: 100%; max-width: 72ch; fo
 
 /* the lit line, and the stepper */
 .st-lit { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 8px; }
-.st-dot { flex: none; width: 8px; height: 8px; margin-top: 0.55em; border-radius: 50%; background: var(--color-vermilion); box-shadow: var(--ember-glow); }
+.st-dot { flex: none; width: 8px; height: 8px; margin-top: 0.55em; border-radius: 50%; background: var(--color-vermilion); }
 .st-steps { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
 .st-track { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: 8px; }
 .st-seg { border-radius: 4px; background: var(--bar); transition: background-color var(--duration-unfold) var(--ease-fold); }
@@ -165,7 +161,7 @@ li + li > .sh-link { margin-top: 2px; }
 /* What's new: the one moment on Status. It folds up along its top edge when closed (news.tsx). */
 .st-news { transform-origin: top; }
 .st-news .st-head h2:focus { outline: none; }
-.st-news .st-head h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.st-news .st-head h2:focus-visible { outline: none; }
 .st-news .pad { padding-bottom: 20px; }
 .st-news ul, .st-news ol { margin: 0; padding-inline-start: 20px; max-width: var(--measure); }
 .st-news ul { list-style: disc; }
