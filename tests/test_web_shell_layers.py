@@ -236,7 +236,7 @@ GLASS = """(() => {
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_glass_stays_on_floating_layers_and_a_card_is_matte_and_it_goes_solid_under_a_scrim(
+def test_the_glass_stays_on_floating_layers_in_two_tiers_and_a_card_is_matte_and_the_scrim_is_a_solid_tint(
     tmp_path, url
 ):
     out = run_page(
@@ -259,20 +259,23 @@ def test_the_glass_stays_on_floating_layers_and_a_card_is_matte_and_it_goes_soli
         init=[STUB],
     )
     page_toast, over = out["vals"][1], out["vals"][3]
-    # Tier 2 in a Chromium: the SVG refraction, then the 12 px blur at saturate(150%) under an 80 % card tint
-    blur = 'url("#kf-glass") blur(12px) saturate(1.5)'
-    assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
+    # Tier 2 (small floating chrome, Chromium): the SVG refraction, then a 10 px blur at saturate(150%) under an 80 % card tint
+    tier2 = 'url("#kf-glass") blur(10px) saturate(1.5)'
+    # Tier 1 (a panel that holds text: the sidebar, the menus, the sheets): an 18 px frost at saturate(140%), never refraction
+    tier1 = "blur(18px) saturate(1.4)"
+    assert page_toast["toast"][0] == tier2 and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
     assert (
-        page_toast["side"][0] == blur and page_toast["side"][1] == "rgba(255, 255, 255, 0.72)"
-    )  # the sidebar floats: glass
+        page_toast["side"][0] == tier1 and page_toast["side"][1] == "rgba(255, 255, 255, 0.8)"
+    )  # the sidebar floats: frosted glass
     assert page_toast["card"][0] == "none"  # no glass on a card
-    # the layer budget (fix a): under a scrim the toast stops blurring and its tint goes solid; fix b: only opacity and transform move
+    # a sheet holds reading content, so it is matte (the card, no blur) under a solid-tint scrim (12 % ink, no blur); a toast over it keeps its glass
     assert (
-        over["sheet"][0] == blur
-        and over["sheet"][1] == "rgba(255, 253, 251, 0.8)"
-        and over["scrim"][0] == "blur(3px)"
+        over["sheet"][0] == "none"
+        and over["sheet"][1] == "rgb(255, 253, 251)"
+        and over["scrim"][0] == "none"
+        and over["scrim"][1] == "rgba(23, 21, 28, 0.12)"
     )
-    assert over["toast"][0] == "none" and over["toast"][1] == "rgb(255, 253, 251)"
+    assert over["toast"][0] == tier2 and over["toast"][1] == "rgba(255, 253, 251, 0.8)"
     assert "filter" not in over["sheet"][2] and "filter" not in over["toast"][2]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -369,7 +372,9 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(tmp_path, url):
+def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_while_the_window_cross_fades(
+    tmp_path, url
+):
     key = "localStorage.getItem('keepfold-theme')"
     look = (
         "[document.documentElement.dataset.theme || null, "
@@ -390,10 +395,11 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             until("!!document.querySelector('.ks-skytog')"),
             ev(look),
             click(".ks-skytog[aria-label^='Switch to the night']"),
+            # the change runs inside a root view transition (a 300 ms cross-fade, theme.ts): wait for the flip class to go
             ev(
-                "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("
+                "new Promise((r) => { const t0 = performance.now(); const f = () => { const v = "
                 + look
-                + "))))"
+                + "; if (!v[2] || performance.now() - t0 > 4000) r(v); else setTimeout(f, 50); }; f(); })"
             ),
             click(".ks-iconbtn[aria-label='Follow the system theme']"),
             looks([None, None, False]),
@@ -421,7 +427,11 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
     )
     v = out["vals"]
     assert v[2] == [None, None, False]  # following the system
-    assert v[3] == ["dark", "night", False]  # chosen; the flip class is gone a frame later
+    assert v[3] == [
+        "dark",
+        "night",
+        False,
+    ]  # chosen; the flip class is gone when the cross-fade ends
     assert (
         v[4] == [None, None, False] and v[5] == "true"
     )  # System removes the key; the button stays, pressed

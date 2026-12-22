@@ -7,13 +7,19 @@
 .dpanel[hidden] { display: none; }
 .dpanel:focus, .dpanel:focus-visible { outline: none; } /* focused by code on a section change: no ring */
 
-/* ---- the command palette: no open or close motion, so no transition and no animation here ---- */
-.pal-scrim { transition: none; }
+/* ---- the command palette: the scrim fades (base.css .scrim), the box scales .98 to 1 and fades in 260 ms and leaves in 180 ms at .99 (a pointer asked), or
+   opens out of the control that asked (Palette.tsx morphFrom: transform and clip-path). A key (Ctrl+K, Esc, Enter) gets none of it: it opens and closes
+   at once. Reduced motion keeps the fade (tokens.css). The box is placed with `translate`, so the `transform` below is free to animate. ---- */
+html[data-input="key"] :is(.palette, .pal-scrim) { transition: none !important; }
 .palette {
-  position: fixed; left: 50%; top: 12vh; z-index: 61; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
-  max-height: min(70vh, 640px); transform: translateX(-50%); overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
+  position: fixed; left: 50%; top: 12vh; z-index: var(--z-dialog); box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
+  max-height: min(70vh, 640px); translate: -50% 0; overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
   border: 1px solid var(--color-crease); border-radius: calc(var(--radius-control) * var(--brm)); box-shadow: var(--shadow-float);
+  transform-origin: 50% 0; transition: opacity var(--dur-sheet-in) var(--ease-out), transform var(--dur-sheet-in) var(--ease-out);
 }
+.palette[data-starting-style] { opacity: 0; transform: scale(0.98); }
+.palette[data-morph][data-starting-style] { transform: none; }
+.palette[data-ending-style] { opacity: 0; transform: scale(0.99); transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); }
 .palette [cmdk-root] { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pal-input {
   box-sizing: border-box; width: 100%; padding: 14px 16px; font: inherit; color: inherit; background: transparent; border: 0;
@@ -39,7 +45,7 @@
 .pal-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--color-crease); font-size: var(--text-xs); color: var(--color-ink-soft); }
 @media (max-width: 599.98px) {
   /* left and right, not 100vw: the viewport unit counts a classic scrollbar, and the sheet ran under it on a page that scrolls */
-  .palette { left: 0; right: 0; top: 0; width: auto; max-height: 100dvh; transform: none; border-radius: 0; }
+  .palette { left: 0; right: 0; top: 0; width: auto; max-height: 100dvh; translate: none; border-radius: 0; }
   /* the toast takes the full width at the bottom */
   .toasts { right: 0; bottom: 0; left: 0; width: auto; padding: 8px; }
 }

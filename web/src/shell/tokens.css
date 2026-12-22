@@ -125,21 +125,44 @@
   --duration-drawer: 240ms;
   --duration-sheet: 280ms;   /* a sheet entering */
   --duration-sheet-out: 200ms; /* a sheet leaving */
+
+  /* Motion tokens (KEEPFOLD-PREMIUM-UI 4.1). motion.ts mirrors every number and tests/test_web_motion.py keeps the two in step.
+     Exits run about 70% of their enter. Nothing in routine UI passes 300 ms: only the number roll and the kept pulse reach 500. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);     /* every enter and state change (the same curve as --ease-fold) */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);  /* what moves on screen: the palette morph, the rail fold, a sheet drag release */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);        /* exits only */
+  --dur-press: 120ms;      /* a press going in; the release is --duration-press (160 ms) */
+  --dur-hover: 150ms;      /* hover tints */
+  --dur-pop-in: 160ms;     /* menus, popovers, tooltips in */
+  --dur-pop-out: 110ms;    /* and out */
+  --dur-sheet-in: 260ms;   /* dialogs, side sheets, bottom sheets in */
+  --dur-sheet-out: 180ms;  /* and out */
+  --dur-toast-in: 220ms;
+  --dur-toast-out: 160ms;
+  --dur-page: 160ms;       /* a page cross-fade */
+  --dur-theme: 300ms;      /* the day and night cross-fade (theme.ts) */
+  --dur-number: 450ms;     /* a number rolling to its new value */
+  --dur-kept: 500ms;       /* the kept pulse */
+  --press-scale: 0.97;     /* the one press scale: 80 ms down, 160 ms up */
 }
 
 :root {
-  /* Glass: floating chrome only (rail, dock, tab bar, menus, sheets, toasts), never content. Tier 1 is a 12 px blur at
-     saturate(150%) under a tint of at least 54% behind body text; Tier 2 (Chromium, html.glass-t2) adds SVG refraction;
-     Tier 0 is the solid card (reduced transparency, more contrast, forced colours). the glass section below lays it on the layers. */
+  /* Glass: floating chrome only, never content (5). Tier 2 is small floating chrome (the dock, the phone tab bar, toasts): SVG refraction
+     (Chromium, html.glass-t2) then a 10 px blur. Tier 1 is a frosted panel that holds text (the sidebar, menus, the palette, dialogs, phone sheets):
+     an 18 px blur at saturate(140%) under a tint of at least 72%. Matte holds reading content (the reader, the welcome guide, the egress dialog).
+     Tier 0 is the solid card (reduced transparency, more contrast, forced colours). The glass section below lays the tiers on the surfaces. */
   --glass-bg: rgb(255 253 251 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.55);
   --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.3), inset -1px -1px 0 rgb(255 255 255 / 0.12); /* the rim */
   --bevel-a: rgb(255 255 255 / 0.95); /* the glass bevel: a specular ring, bright top left and bottom right, faint on the other two edges */
   --bevel-b: rgb(23 21 28 / 0.12);
-  --glass-blur: blur(12px) saturate(150%);
+  --glass-blur: blur(18px) saturate(140%);  /* Tier 1 */
+  --glass-blur-2: var(--glass-blur);        /* Tier 2: html.glass-t2 (glass.ts) puts the refraction in front of a 10 px blur */
+  --glass-a2: 0.72;                         /* Tier 2 tint, where a surface sets no --ga of its own */
   --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
-  --glass-scrim: rgb(23 21 28 / 0.26);
-  --glass-scrim-blur: blur(3px);
+  --scrim: rgb(23 21 28 / 0.12); /* the layer behind a dialog, a sheet or the palette: a solid tint, no blur (the layer itself blurs) */
+  /* layers, low to high: popups sit above dialogs so a select inside a dialog opens over it */
+  --z-sticky: 10; --z-reader: 15; --z-dock: 30; --z-scrim: 60; --z-dialog: 61; --z-popup: 70; --z-toast: 80;
   /* Sky phases, top to horizon, drawn in OKLCH by the sky section below. Text on the raw sky is full ink (star at night) only. */
   --sky-dawn-1: #fbf2e9; --sky-dawn-2: #fae5d9; --sky-dawn-3: #fbc4b3;
   --sky-day-1: #f2f7ff; --sky-day-2: #d6e6ff; --sky-day-3: #b9d3ff;
@@ -224,7 +247,7 @@
   --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
   --glass-bg: rgb(30 28 35 / 0.8);
-  --glass-edge: rgb(255 255 255 / 0.10);
+  --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
   --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
   --bevel-a: rgb(255 255 255 / 0.30);
   --bevel-b: rgb(255 255 255 / 0.05);
@@ -265,7 +288,7 @@
     --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
     --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
     --glass-bg: rgb(30 28 35 / 0.8);
-    --glass-edge: rgb(255 255 255 / 0.10);
+    --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
     --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
     --bevel-a: rgb(255 255 255 / 0.30);
     --bevel-b: rgb(255 255 255 / 0.05);
@@ -358,12 +381,17 @@
   }
 }
 
+/* Reduced motion (4.5): no movement, but the fades stay. Only opacity and colours transition, at 120 ms; transform, translate, scale, filter,
+   clip-path and size snap, so a dialog or a menu still fades in and a pill jumps instead of gliding. Motion components follow through
+   MotionConfig reducedMotion="user" (main.tsx, dash.tsx), the theme change keeps a 120 ms cross-fade (theme.ts), the mascot shows its still frame. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: var(--duration-reduced) !important;
     animation-iteration-count: 1 !important; /* a loop at 120 ms would flicker */
-    /* no transitions at all: a duration on every element made instant changes (a focus edge) transition */
-    transition-property: none !important;
+    transition-property: opacity, background-color, color, border-color, outline-color, fill, stroke !important;
+    transition-duration: var(--duration-reduced) !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -406,35 +434,52 @@ html[data-script="indic"] :is(.vchip, .sp-badge, .cn-tag, .kind, .ks-date) {
 @media (forced-colors: active), (prefers-contrast: more) { .sky { display: none; } }
 
 /* ======== Glass (was glass.css and the dashboard's glass.css) ========
-   Glass on floating chrome only: the sidebar, the dock, the phone tab bar, sheets, the palette, the confirm dialog, toasts and
-   the reader. Never on content cards: those are matte. Three tiers, one switch (--glass-blur):
-   Tier 2 (Chromium, html.glass-t2 from glass.ts): SVG refraction (#kf-glass) then blur(12px) saturate(150%).
-   Tier 1: blur(12px) saturate(150%) under a tint of at least 54% behind body text (--ga: .72 to .90 on the chrome, .8 on sheets).
-   Tier 0: the solid card, for prefers-reduced-transparency, more contrast, forced colours and no backdrop-filter.
-   The rim is the inset light/shade pair. Rules: never glass on glass (an open scrim covers what lies under it, so those layers go
-   solid, blur AND tint); a backdrop-root ancestor (opacity below 1, a filter, a mask) blinds the glass, so a glass layer has none
-   and only its own opacity and transform animate. Soft text on glass is --glass-soft (ink-soft pulled 40% toward ink). */
-html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a url(#...) cannot sit in the built CSS, the snapshot inliner refuses any url() but a font or data: one */
+   Glass on floating chrome only, never on content. Four surfaces, one value each (--glass-blur, --glass-blur-2, --glass-a2, --glass-bg):
+   Tier 2, small floating chrome (the dock, the phone tab bar, toasts): SVG refraction (#kf-glass, Chromium, html.glass-t2 from glass.ts) in front of
+     blur(10px) saturate(150%), tint .72 (the dock sets .90 in shell.css). Other engines get the Tier 1 blur.
+   Tier 1, a frosted panel that holds text (the sidebar, menus, the palette, dialogs, phone sheets): blur(18px) saturate(140%) under a tint of .80.
+   Matte, what holds reading content (the reader, the welcome guide, the egress dialog): the card, no blur, no tint.
+   Tier 0, the solid card: prefers-reduced-transparency, more contrast, forced colours and no backdrop-filter.
+   Lab values (scripts/glass_lab.html, the liquid-glass-web tuning lab, run 22 Dec 2026 on the day and the night sky with a text card behind; send
+   its "Copy as JSON" back to change a number here): Tier 1 blur 18 px, saturate 140%, tint .80 (12 px and 150% before: the text and the orange button behind
+   the palette and the sidebar still showed; 18 px reads as one soft panel). Tier 2 blur 10 px, saturate 150%, tint .72, refraction 18 px (glass.ts), so the
+   edge bends and the middle stays clear. Rim: the inset light and shade pair, light .30 / .12 by day, .14 / .06 at night on a .08 white edge; light angle
+   135 degrees, fixed, upper left. Scrim 12% ink by day, 40% at night.
+   Never more than three backdrop-filter surfaces in view, never a full-window one: the scrim is a solid tint, the skirt under the dock a plain gradient.
+   Rules: never glass on glass (an open confirm covers the sheet or palette under it, so those go solid, blur AND tint); a backdrop-root ancestor
+   (opacity below 1, a filter, a mask) blinds the glass, so a glass layer has none and only its own opacity and transform animate. Soft text on
+   glass is --glass-soft (ink-soft pulled 40% toward ink). */
+html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* glass.ts sets --kf-glass: a url(#...) cannot sit in the built CSS, the snapshot inliner refuses any url() but a font or data: one */
 .kf-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 
-/* the shell's floating chrome (kit class: .k-glass) */
+/* Tier 2: the shell's small floating chrome (kit class: .k-glass) */
 .k-glass {
   --tx2: var(--glass-soft);
-  background: rgb(var(--gc) / var(--ga, 0.72)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  background: rgb(var(--gc) / var(--ga, var(--glass-a2))); -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2);
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.30), inset -1px -1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop);
 }
+/* Tier 1: the sidebar is a tall panel over scrolling content, so it frosts instead of refracting (a tall refracting panel samples a large backdrop every frame) */
+:root .ks-side { --ga: 0.8; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+/* the Brain's controls float over a canvas stage: a denser tint and no blur, because the stage is a canvas (a blur of it costs a layer for nothing) and
+   the budget is three backdrop-filter surfaces in view (the Brain page counted five) */
+:root :is(.bk-filter, .bk-seg, .bk-stagebar, .bk-zoom, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
+:root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 60%, transparent), transparent); }
 
-/* sheets, dialogs, toasts, palettes and the reader take the 80% tint */
-:root :is(.dsheet, .dialog, .toast, .apal, .palette, .reader, .look, .ks-sheet) {
+/* Tier 1: dialogs, menus, the palette and the phone sheets take the 80% tint; the toast is Tier 2 */
+:root :is(.dialog, .toast, .apal, .palette, .look, .ks-sheet) {
   --color-ink-soft: var(--glass-soft);
   background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-color: transparent; box-shadow: var(--glass-hi), 0 0 0 1px var(--glass-edge), var(--shadow-float);
 }
-/* the reader scrolls on its own and docks to the right edge: its one visible edge, the left, takes the light as a border image */
-:root .reader { border-left: 1px solid transparent; border-image: linear-gradient(180deg, var(--bevel-a), var(--bevel-b) 30%, var(--bevel-b) 70%, var(--bevel-a)) 1; }
-@media (max-width: 1099.98px) { :root .reader { border-left: 0; border-image: none; } }
-/* the docked reader sits beside a table and covers nothing: it keeps the card and the plain edge */
-:root .scrim { inset: 0 calc(100% - 100vw) 0 0; /* over the scrollbar gutter too */ background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
+:root .toast { -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2); }
+/* Matte: the reader holds long text, the welcome guide and the egress dialog hold reading content: the card and the float shadow */
+:root :is(.dsheet, .reader) {
+  background-color: var(--cardbg); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-color: transparent; box-shadow: var(--cardsh), var(--shadow-float);
+}
+/* the layer behind a dialog, a sheet or the palette: a solid tint only, over the scrollbar gutter too; the layer on top does the blurring */
+:root .scrim { inset: 0 calc(100% - 100vw) 0 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .look { position: relative; }
 
 /* the squircle, where the engine has it: the radius doubles so the curve reads the same */
@@ -444,14 +489,9 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
   :root .ks-sheet { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)) calc(var(--radius-sheet) * var(--brm)) 0 0; }
 }
 
-/* the layer budget: an open scrim covers the toast and the reader under it, a confirm covers the sheet and palette it opened over.
-   Their blur goes off and, with it, the tint goes solid, or the text behind would show through a layer that no longer blurs it. */
-:root:has(.scrim) :is(.toast, .reader),
-:root:has(.dialog) :is(.dsheet, .ks-sheet, .apal, .palette, .sheet-scrim, .ks-sheet-scrim, .apal-scrim, .pal-scrim) {
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-:root:has(.scrim) :is(.toast, .reader),
-:root:has(.dialog) :is(.dsheet, .ks-sheet, .apal, .palette) { background-color: var(--color-sheet); }
+/* the layer budget: a confirm covers the sheet and the palette it opened over. Their blur goes off and, with it, the tint goes solid, or the
+   text behind would show through a layer that no longer blurs it. (A scrim blurs nothing now, so it no longer needs this.) */
+:root:has(.dialog) :is(.ks-sheet, .apal, .palette) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--color-sheet); }
 
 /* Tier 0 where the engine has no backdrop-filter: a near-solid tint */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -460,13 +500,13 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
   .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-blur-2: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
   .k-glass { background: var(--cardbg); box-shadow: 0 0 0 1px var(--color-edge); }
   .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
-  .reader { border-image: none; border-left-color: var(--color-edge); }
+  .reader { border-left: 1px solid var(--color-edge); }
 }
 @media (forced-colors: active) {
-  :root:root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: 0 0 0 0 transparent; } /* Tier 0 */
+  :root:root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-blur-2: none; --glass-hi: 0 0 0 0 transparent; } /* Tier 0 */
   .k-glass { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
   .dsheet, .dialog, .toast, .apal, .palette, .reader, .look, .ks-sheet { border: 1px solid CanvasText; border-image: none; box-shadow: none; }
 }
@@ -484,3 +524,12 @@ html[data-script="indic"] :is(.t-display, .t-greeting, .t-title, .ks-brand b) { 
 
 /* ======== Page transitions: / and /manage cross-fade (WebView2 follows same-origin navigations); a reduced-motion user gets none ======== */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+/* the page cross-fade is --dur-page; a theme change (theme.ts sets html[data-vt="theme"] while it runs) is a --dur-theme fade of the whole window,
+   the chrome's own groups included, and 120 ms under reduced motion */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-page); animation-timing-function: var(--ease-out); }
+html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) {
+  animation-duration: var(--dur-theme); animation-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) { animation-duration: var(--duration-reduced); }
+}

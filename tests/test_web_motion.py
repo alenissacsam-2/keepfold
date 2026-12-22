@@ -1,7 +1,8 @@
 # ruff: noqa: E501
 """DESIGN.md: keep motion under 300 ms, ease-out, and off for keyboard actions (pure Python, no browser).
 Scans web/src/**/*.css: every transition duration and every finite animation duration is at most 300 ms
-(literal ms/s, or var(--duration-*) resolved from the CSS), and prefers-reduced-motion is covered."""
+(literal ms/s, or var(--duration-*) resolved from the CSS), and prefers-reduced-motion is covered: it keeps the fades and drops the movement.
+Also: the motion tokens of KEEPFOLD-PREMIUM-UI 4.1 exist in shell/tokens.css and equal their mirror in web/src/motion.ts, and no transition moves layout."""
 
 import re
 from pathlib import Path
@@ -136,15 +137,104 @@ def test_the_scan_sees_the_motion_it_polices():
 
 def test_prefers_reduced_motion_covers_every_file_with_motion():
     theme = _FILES[SRC / "shell" / "tokens.css"]
-    # a global reset in shell/tokens.css: animations shortened, transitions off, on every element
-    assert re.search(
-        r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{[^}]*"
-        r"animation-duration[^}]*transition-property: none",
+    # a global reset in shell/tokens.css: animations shortened, transitions cut to the fades, on every element
+    m = re.search(
+        r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{([^}]*animation-duration[^}]*)\}",
         theme,
     )
+    assert m
+    props = re.search(r"transition-property:\s*([^;]+?)\s*!important", m[1])[1].split(", ")
+    # reduced motion keeps fades and drops movement (4.5): opacity and colours transition, nothing that moves does
+    assert {"opacity", "background-color", "color", "border-color"} <= set(props)
+    assert not {
+        "transform",
+        "translate",
+        "scale",
+        "rotate",
+        "filter",
+        "clip-path",
+        "width",
+        "height",
+    } & set(props)
+    assert re.search(r"transition-duration:\s*var\(--duration-reduced\) !important", m[1])
     with_motion = [
         p
         for p, css in _FILES.items()
         if re.search(r"(?<![\w-])(transition|animation)\s*:\s*(?!none|0)", css)
     ]
     assert with_motion  # each is covered by that reset; the list is what the reset protects
+
+
+# ---- the motion tokens (KEEPFOLD-PREMIUM-UI 4.1): in shell/tokens.css, mirrored in web/src/motion.ts ----
+TOKEN_TO_KEY = {
+    "--dur-press": "press",
+    "--dur-hover": "hover",
+    "--dur-pop-in": "popIn",
+    "--dur-pop-out": "popOut",
+    "--dur-sheet-in": "sheetIn",
+    "--dur-sheet-out": "sheetOut",
+    "--dur-toast-in": "toastIn",
+    "--dur-toast-out": "toastOut",
+    "--dur-page": "page",
+    "--dur-theme": "theme",
+    "--dur-number": "number",
+    "--dur-kept": "kept",
+}
+_MOTION_TS = (SRC / "motion.ts").read_text(encoding="utf-8")
+
+
+def test_every_motion_token_exists_and_motion_ts_mirrors_its_number():
+    for token, key in TOKEN_TO_KEY.items():
+        assert _ms(f"var({token})") is not None, f"{token} is not declared as a time"
+        m = re.search(rf"\b{key}:\s*(\d+)", _MOTION_TS)
+        assert m and int(m[1]) == _ms(f"var({token})"), f"motion.ts DUR.{key} differs from {token}"
+    assert _ms("var(--duration-reduced)") == 120 and re.search(r"reduced:\s*120", _MOTION_TS)
+    # the three curves and the press scale
+    assert _VARS["--ease-out"] == "cubic-bezier(0.22, 1, 0.36, 1)"
+    assert _VARS["--ease-in-out"] == "cubic-bezier(0.65, 0, 0.35, 1)"
+    assert _VARS["--ease-exit"] == "cubic-bezier(0.4, 0, 1, 1)"
+    assert _VARS["--press-scale"] == "0.97" and "PRESS_SCALE = 0.97" in _MOTION_TS
+    springs = {
+        "lens": "visualDuration: 0.3, bounce: 0.1",
+        "switch": "visualDuration: 0.25, bounce: 0.15",
+        "sheet": "visualDuration: 0.35, bounce: 0.08",
+    }
+    for name, spring in springs.items():
+        assert re.search(rf"{name}: \{{ type: 'spring', {spring} \}}", _MOTION_TS), name
+
+
+def test_only_the_number_roll_and_the_kept_pulse_may_pass_300_ms():
+    over = {t for t in TOKEN_TO_KEY if _ms(f"var({t})") > LIMIT_MS}
+    assert over == {"--dur-number", "--dur-kept"}
+
+
+# transitions that move layout: none, except a grid-row collapse (the measured-height trick, 4.4 disclosures) and what is listed here to burn down
+LAYOUT = re.compile(
+    r"(width|height|top|left|right|bottom|margin[\w-]*|padding[\w-]*|max-height|min-height|inset)"
+)
+KNOWN_LAYOUT = {
+    ("dash/study/study.css", "width")
+}  # .st4-rv-bar i: pflows moves it to transform: scaleX (spec 4.2)
+
+
+def test_no_transition_animates_a_layout_property():
+    bad = []
+    for path, css in _FILES.items():
+        rel = str(path.relative_to(SRC)).replace("\\", "/")
+        for m in re.finditer(r"(?<![\w-])transition(-property)?\s*:\s*([^;}]+)", css):
+            for part in _parts(m[2]):
+                prop = part.split()[0]
+                if LAYOUT.fullmatch(prop) and (rel, prop) not in KNOWN_LAYOUT:
+                    bad.append(f"{rel}: {part}")
+    assert not bad, bad
+
+
+def test_the_keyboard_rule_keeps_fades_and_snaps_movement():
+    base = _FILES[SRC / "base.css"]
+    m = re.search(
+        r'html\[data-input="key"\][^{]*\{\s*transition-property:\s*([^;]+?)\s*!important', base
+    )
+    assert m
+    props = set(m[1].split(", "))
+    assert {"opacity", "background-color"} <= props
+    assert not {"transform", "translate", "scale", "filter", "clip-path"} & props

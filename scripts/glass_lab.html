@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Keepfold glass lab (tier 1, tier 2, matte, scrim)</title>
+<!-- The tuning lab of the liquid-glass-web skill, for Keepfold's CSS/SVG glass (shell/tokens.css, glass.ts). Open it in Chrome. Drag until the
+     surfaces look right on each sky, press "Copy as JSON", and send the values back; the numbers in tokens.css follow. A standalone page: no network. -->
+<style>
+  :root { --ink: #17151c; --card: #fffdfb; --gc: 255 255 255; --hair: rgb(23 21 28 / .08); --drop: rgb(50 40 80 / .22); --soft: #3a3542; }
+  body[data-sky="night"] { --ink: #f4f2f7; --card: #1e1c23; --gc: 30 28 35; --hair: rgb(255 255 255 / .08); --drop: rgb(0 0 0 / .5); --soft: #c9c5d4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); }
+  .sky { position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, var(--s1), var(--s2) 55%, var(--s3)); }
+  body[data-sky="dawn"] { --s1: #fbf2e9; --s2: #fae5d9; --s3: #fbc4b3; }
+  body[data-sky="day"] { --s1: #f2f7ff; --s2: #d6e6ff; --s3: #b9d3ff; }
+  body[data-sky="dusk"] { --s1: #ede3ea; --s2: #cfc6da; --s3: #b0aed2; }
+  body[data-sky="night"] { --s1: #060508; --s2: #09080c; --s3: #131217; }
+  .cards { position: absolute; inset: 24px 24px 24px 290px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-content: start; }
+  .card { height: 230px; padding: 18px 20px; border-radius: 24px; background: var(--card); box-shadow: 0 0 0 1px var(--hair); }
+  .card b { font-size: 40px; display: block; } .card i { display: inline-block; width: 120px; height: 38px; border-radius: 19px; background: #ba4e36; vertical-align: middle; }
+  .glass { color: var(--ink); }
+  .t1 { background: rgb(var(--gc) / var(--t1a)); backdrop-filter: blur(var(--t1b)) saturate(var(--t1s)); -webkit-backdrop-filter: blur(var(--t1b)) saturate(var(--t1s));
+    box-shadow: inset 1px 1px 0 rgb(255 255 255 / var(--rim)), inset -1px -1px 0 rgb(255 255 255 / calc(var(--rim) * .4)), 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop); }
+  .t2 { background: rgb(var(--gc) / var(--t2a)); backdrop-filter: url(#lab-glass) blur(var(--t2b)) saturate(var(--t2s)); -webkit-backdrop-filter: url(#lab-glass) blur(var(--t2b)) saturate(var(--t2s));
+    box-shadow: inset 1px 1px 0 rgb(255 255 255 / var(--rim)), inset -1px -1px 0 rgb(255 255 255 / calc(var(--rim) * .4)), 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop); }
+  .matte { background: var(--card); box-shadow: 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop); }
+  .side { position: fixed; left: 16px; top: 16px; bottom: 16px; width: 246px; border-radius: 28px; padding: 18px; }
+  .palette { position: fixed; left: 380px; top: 60px; width: 560px; border-radius: 22px; padding: 0; overflow: hidden; }
+  .palette input { width: 100%; height: 52px; border: 0; border-bottom: 1px solid var(--hair); background: transparent; padding: 0 20px; font-size: 18px; color: inherit; }
+  .palette ul { margin: 0; padding: 8px 12px; list-style: none; } .palette li { padding: 8px 12px; border-radius: 10px; } .palette li:first-child { background: rgb(23 21 28 / .09); }
+  .dock { position: fixed; left: 480px; bottom: 26px; width: 520px; height: 62px; border-radius: 31px; padding: 0 22px; display: flex; align-items: center; }
+  .toast { position: fixed; right: 24px; bottom: 120px; width: 330px; border-radius: 14px; padding: 14px 18px; }
+  .reader { position: fixed; right: 24px; top: 24px; width: 300px; height: 330px; border-radius: 28px; padding: 18px; }
+  .scrim { position: fixed; inset: 0; background: var(--scrimc); opacity: var(--scrimon); pointer-events: none; }
+  .panel { position: fixed; left: 16px; bottom: 16px; z-index: 50; width: 246px; max-height: 70vh; overflow: auto; padding: 12px; border-radius: 16px; background: #fff; color: #17151c; font-size: 12px; box-shadow: 0 8px 30px rgb(0 0 0 / .3); }
+  .panel label { display: grid; grid-template-columns: 74px 1fr 38px; gap: 6px; align-items: center; } .panel input[type=range] { width: 100%; }
+  .panel button, .panel select { font: inherit; margin: 4px 4px 0 0; } .panel textarea { width: 100%; height: 90px; font: 11px monospace; }
+</style>
+<div class="sky"></div>
+<svg width="0" height="0" style="position:absolute"><filter id="lab-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"></filter></svg>
+<div class="cards"><div class="card"><b>9 reviews</b><i></i><p>Sorting, Big-O notation, Dictionaries, Binary search. Text under the glass shows how much of it comes through.</p></div>
+<div class="card"><b>+19</b><p>A loop is a promise about its last step. Words wrap around under the palette and the sidebar.</p></div><div class="card"><b>1 path</b><p>Placement prep: a longer line to see the blur on thin text, thin text is the hard case for tier 1.</p></div>
+<div class="card"><p>Limits and continuity. A limit says where f(x) heads near a point.</p></div><div class="card"><b>Maths</b><p>Rust ownership: each value has one owner.</p></div><div class="card"><i></i><p>Recent notes and the kept moment.</p></div></div>
+<div class="glass t1 side"><b style="font-size:19px">Keepfold</b><p>Home<br>Brain<br>Study</p><small>Tier 1: the sidebar</small></div>
+<div class="scrim"></div>
+<div class="glass t1 palette"><input placeholder="Search pages, sections and commands"><ul><li>A loop is a promise about its last step</li><li>Big-O notation</li><li>Start review</li><li>Switch to the night theme</li></ul><small style="padding:0 20px 10px;display:block">Tier 1: palette and dialogs</small></div>
+<div class="glass t2 dock"><span>Tier 2: the dock</span></div>
+<div class="glass t2 toast">Tier 2: a toast. Copied /keepfold review.</div>
+<div class="glass matte reader"><b>Matte: the reader</b><p>Long reading text sits on the card, no blur, no tint. The welcome guide and the egress dialog take the same.</p></div>
+<div class="panel" id="panel">
+  <b>Glass lab</b> <select id="sky"><option>dawn</option><option selected>day</option><option>dusk</option><option>night</option></select>
+  <label>T1 blur<input type="range" id="t1b" min="0" max="40" step="1" value="18"><output></output></label>
+  <label>T1 sat %<input type="range" id="t1s" min="100" max="200" step="5" value="140"><output></output></label>
+  <label>T1 tint<input type="range" id="t1a" min="0.5" max="1" step="0.01" value="0.8"><output></output></label>
+  <label>T2 blur<input type="range" id="t2b" min="0" max="30" step="1" value="10"><output></output></label>
+  <label>T2 sat %<input type="range" id="t2s" min="100" max="200" step="5" value="150"><output></output></label>
+  <label>T2 tint<input type="range" id="t2a" min="0.5" max="1" step="0.01" value="0.72"><output></output></label>
+  <label>refract px<input type="range" id="scale" min="0" max="40" step="1" value="18"><output></output></label>
+  <label>rim<input type="range" id="rim" min="0" max="0.6" step="0.02" value="0.3"><output></output></label>
+  <label>scrim<input type="range" id="scrim" min="0" max="0.6" step="0.02" value="0.12"><output></output></label>
+  <label>scrim on<input type="checkbox" id="scrimon"><output></output></label>
+  <button id="copy">Copy as JSON</button><textarea id="out" readonly></textarea>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id), ids = ['t1b', 't1s', 't1a', 't2b', 't2s', 't2a', 'scale', 'rim', 'scrim'], root = document.documentElement.style;
+  const channel = (vec, hex) => { const stops = [['0', 'ff'], ['.1', '80'], ['.9', '80'], ['1', '00']].map(([o, v]) => `<stop offset='${o}' stop-color='${hex(v)}'/>`).join(''); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><linearGradient id='g' ${vec}>${stops}</linearGradient></defs><rect width='100' height='100' fill='url(#g)'/></svg>`); };
+  const ns = 'http://www.w3.org/2000/svg', f = document.querySelector('#lab-glass');
+  const el = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const img = (href, r) => el('feImage', { href, x: '0', y: '0', width: '100%', height: '100%', preserveAspectRatio: 'none', result: r });
+  const disp = el('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: '18', xChannelSelector: 'R', yChannelSelector: 'G' });
+  f.append(img(channel("x1='0' y1='0' x2='1' y2='0'", (v) => `#${v}0000`), 'mx'), img(channel("x1='0' y1='0' x2='0' y2='1'", (v) => `#00${v}00`), 'my'),
+    el('feComposite', { in: 'mx', in2: 'my', operator: 'arithmetic', k1: '0', k2: '1', k3: '1', k4: '0', result: 'map' }), disp);
+  const apply = () => {
+    for (const id of ids) $(id).nextElementSibling.textContent = $(id).value;
+    root.setProperty('--t1b', $('t1b').value + 'px'); root.setProperty('--t1s', $('t1s').value + '%'); root.setProperty('--t1a', $('t1a').value);
+    root.setProperty('--t2b', $('t2b').value + 'px'); root.setProperty('--t2s', $('t2s').value + '%'); root.setProperty('--t2a', $('t2a').value);
+    root.setProperty('--rim', $('rim').value); disp.setAttribute('scale', $('scale').value);
+    root.setProperty('--scrimc', document.body.dataset.sky === 'night' ? `rgb(0 0 0 / ${$('scrim').value})` : `rgb(23 21 28 / ${$('scrim').value})`);
+    root.setProperty('--scrimon', $('scrimon').checked ? 1 : 0);
+    $('out').value = JSON.stringify({ sky: $('sky').value, tier1: { blur: +$('t1b').value, saturate: +$('t1s').value, tint: +$('t1a').value }, tier2: { blur: +$('t2b').value, saturate: +$('t2s').value, tint: +$('t2a').value, refraction: +$('scale').value }, rim: +$('rim').value, scrim: +$('scrim').value }, null, 1);
+  };
+  $('sky').onchange = () => { document.body.dataset.sky = $('sky').value; apply(); };
+  document.querySelectorAll('input').forEach((i) => i.addEventListener('input', apply));
+  $('copy').onclick = () => navigator.clipboard.writeText($('out').value);
+  document.body.dataset.sky = 'day'; apply();
+  window.lab = { set(vals) { for (const k in vals) { if (k === 'sky') { $('sky').value = vals[k]; document.body.dataset.sky = vals[k]; } else if (k === 'scrimon') $('scrimon').checked = vals[k]; else $(k).value = vals[k]; } apply(); } };
+</script>

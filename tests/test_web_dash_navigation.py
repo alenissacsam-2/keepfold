@@ -659,7 +659,9 @@ def test_the_palette_groups_pages_with_kind_region_and_snippet_and_says_when_not
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_palette_has_no_motion_and_the_scrim_and_popup_hold_no_transition(tmp_path, url):
+def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hold_no_movement(
+    tmp_path, url
+):
     out = run(
         tmp_path,
         url,
@@ -692,11 +694,52 @@ def test_the_palette_has_no_motion_and_the_scrim_and_popup_hold_no_transition(tm
         reduced=True,
     )
     v = out["by"]
-    assert v["anims"] == 0 and v["css"] == ["none", "none", "none"]
+    # reduced motion: no animation, no keyframes, and nothing that moves in the transitions (the fade stays, tokens.css)
+    assert v["anims"] == 0 and v["css"][2] == "none"
+    # opened by a key it has no transition at all; opened by a pointer it would fade (never move)
+    assert "transform" not in v["css"][0] and "transform" not in v["css"][1]
     assert (
         v["shadow"] is True and v["w"] == 560 and v["w500"][0] == v["w500"][1]
     )  # 560 px wide, full width under 600
     assert v["after_close"] == 0
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_palette_finds_a_place_or_an_action_by_another_word_and_in_hindi_or_malayalam(
+    tmp_path, url
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            *OPEN_PAL,
+            *type_text("revise"),
+            U("revise", f"({ITEMS}).some((r) => r.startsWith('Study'))"),
+            E("revise_rows", ITEMS),
+            {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"},
+            *type_text("settings"),
+            U("settings", f"({ITEMS}).some((r) => r.startsWith('Vault & Settings'))"),
+            E("settings_rows", ITEMS),
+            {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"},
+            *type_text("दोहराना"),  # Hindi: to revise
+            U("hindi", f"({ITEMS}).some((r) => r.startsWith('Start review'))"),
+            E("hindi_rows", ITEMS),
+            {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"},
+            *type_text("പഠനം"),  # Malayalam: study
+            U("malayalam", f"({ITEMS}).some((r) => r.startsWith('Study'))"),
+        ],
+        init=page(),
+    )
+    v = out["by"]
+    assert any(
+        r.startswith("Start review") for r in v["revise_rows"]
+    )  # an action, found by an alias
+    assert any(r.startswith("Study") for r in v["revise_rows"])
+    assert any(r.startswith("Vault & Settings") for r in v["settings_rows"])
+    assert any(r.startswith("Start review") for r in v["hindi_rows"])
     clean(out)
 
 

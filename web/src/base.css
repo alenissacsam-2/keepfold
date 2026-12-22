@@ -10,8 +10,18 @@
 select, option { color: var(--color-ink); background-color: var(--color-sheet); }
 /* fields: one opaque background (--field-bg, tokens.css) for text inputs, selects and textareas alike. The chat composer, the read-only wells and the options of an open list keep their own. */
 :root :is(select, textarea:not(.st-well, .crow *), .st-in, .st-select, .xin, .bro-area) { background-color: var(--field-bg); }
-/* during a theme flip every transition is off for one frame (theme.ts), so surfaces switch crisply instead of smearing */
+/* A keyboard action never moves (4.2, input.ts sets html[data-input]): after a key, only fades and paint changes transition; transform, translate, scale,
+   filter, clip-path and size snap. A segmented pill jumps, a sheet opens at once, a fold does not slide. Pointer actions keep their motion. */
+html[data-input="key"], html[data-input="key"] *, html[data-input="key"] *::before, html[data-input="key"] *::after {
+  transition-property: opacity, background-color, color, border-color, outline-color, box-shadow, fill, stroke !important;
+}
+/* the keyframe entrances that play on every step of a keyboard run (Y / N / S on a Needs-you row, Enter on an answer, the next review card, the welcome
+   guide's Next and Back) do not play after a key (4.2) */
+html[data-input="key"] :is(.hm-need[data-slid], .hm-answer[data-open], .rq-stage, .wg-slide, .wg-slide[data-dir="b"]) { animation: none; }
+/* during a theme flip every element transition is off (theme.ts) while the window cross-fades as one picture, so no colour smears inside it */
 html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *::after { transition: none !important; }
+/* a tap on touch is a tap: no grey flash, no double-tap zoom wait (hover rules are gated by (hover: hover), per file) */
+a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   white-space: nowrap; clip-path: inset(50%);
@@ -75,8 +85,9 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 .toast-x { display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -4px -4px 0; background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }
 
 /* ---- confirm dialog (R14) ---- */
-.scrim { position: fixed; inset: 0; z-index: 60; background: rgb(20 20 20 / 0.4); transition: opacity var(--duration-icon); }
+.scrim { position: fixed; inset: 0; z-index: var(--z-scrim); background: var(--scrim); transition: opacity var(--dur-sheet-in) var(--ease-out); }
 .scrim[data-starting-style], .scrim[data-ending-style] { opacity: 0; }
+.scrim[data-ending-style] { transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); } /* a layer leaves faster than it arrives */
 .dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   padding: 24px; overflow-y: auto; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
@@ -114,7 +125,9 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 }
 
 /* ---- the section body: loading sheets, a refresh, the not-available board, the board and its rows ---- */
-.body.refreshing { opacity: 0.6; }
+/* a reload dims the body only once it has lasted 300 ms, over 160 ms, and undims at once: a fast reload never flickers */
+.body { transition: opacity var(--dur-pop-in) var(--ease-out); }
+.body.refreshing { opacity: 0.6; transition-delay: 300ms; }
 .ph { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .link { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
 .sheet p + p { margin-top: 12px; }
