@@ -542,3 +542,54 @@ def test_a_finished_phase_is_listed_before_a_going_one_even_when_the_going_one_b
         "placement-sprint-2026",
         "placement-phase-2-sprint",
     ]
+
+
+def touch(root, page_id, days_ago):
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        now=NOW - timedelta(days=days_ago),
+        fields={"payload": {"kind": "touch", "ids": [page_id]}},
+    )
+
+
+def test_a_company_written_four_ways_is_one_and_an_unrecorded_one_goes_last(root):
+    make(root, "applications/yamaha.md", title="Yamaha Motor", company="Yamaha Motor", status="oa")
+    make(root, "applications/yamaha-2.md", title="Y2", company="Yamaha Motor Co., Ltd.")
+    make(root, "applications/zamp.md", title="Zamp", company="Zamp (zamp.ai)")
+    make(root, "applications/denso.md", title="Denso", company="DENSO CORPORATION")
+    make(root, "applications/who.md", title="Who", company="unknown")
+    names = [c.name for c in found(root)["placement"].companies]
+    assert names == ["Acme", "Denso", "Yamaha Motor", "Zamp", "Globex", ""]  # open, closed, none
+    yamaha = next(c for c in found(root)["placement"].companies if c.name == "Yamaha Motor")
+    assert len(yamaha.applications) == 2
+    assert rows(root)["placement"]["companies"][-1]["company"] == ""
+
+
+def test_a_company_shows_one_stage_the_furthest_its_rounds_prove(root):
+    make(root, "applications/db.md", title="Deutsche Bank", company="Deutsche Bank")
+    make(root, "assessments/db-oa.md", company="Deutsche Bank", kind="oa", outcome="pass")
+    make(root, "assessments/db-hr.md", company="Deutsche Bank", kind="mock", date="2026-12-30")
+    stage = {c["company"]: c["stage"] for c in rows(root)["placement"]["companies"]}
+    assert stage["Deutsche Bank"] == "oa"  # not "not applied"
+    assert stage["Acme"] == "oa" and stage["Globex"] == "rejected"
+    assert planner.placement.furthest_stage([None], []) is None
+    assert planner.placement.furthest_stage(["applied"], ["interview"]) == "interview"
+    assert planner.placement.furthest_stage(["offer", "rejected"], []) == "offer"
+    assert planner.placement.furthest_stage([], [], has_rounds=True) == "applied"
+
+
+def test_a_note_loses_its_list_marker_and_is_cut_at_a_word(root):
+    long = "- " + "word " * 40
+    make(root, "assessments/globex-interview.md", f"## Notes\n{long}\n", company="Globex")
+    note_ = next(c for c in rows(root)["placement"]["companies"] if c["company"] == "Globex")[
+        "last_note"
+    ]
+    assert not note_.startswith("-") and note_.endswith("word…") and len(note_) <= 112
+
+
+def test_a_done_track_with_no_end_day_ends_on_its_last_touch(root):
+    touch(root, "placement-sprint-2026", days_ago=10)
+    first = found(root)["placement"].phases[0]
+    assert first.ended == (NOW - timedelta(days=10)).date().isoformat()

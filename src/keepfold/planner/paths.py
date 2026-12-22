@@ -17,6 +17,7 @@ here writes: the dashboard (`keepfold.dashboard.paths`) adds levels, due counts 
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,6 +42,13 @@ PLACEMENT_KINDS = ("oa", "online assessment", "interview", "aptitude", "mock")
 # the fields that link one page to another (`course`: an assessment's course track)
 LINK_KEYS = (*EDGE_KEYS, "tested_concepts", "course")
 ENDED = ("done", "dropped")
+# a company named as one of these (or nothing) was never recorded
+NO_COMPANY = ("", "unknown")
+_PAREN = re.compile(r"\([^)]*\)")
+_LEGAL = re.compile(
+    r"[\s,.]*\b(?:co|ltd|limited|inc|incorporated|corp|corporation|llc|pvt|private|plc)\b\.?\s*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -277,18 +285,26 @@ def _summary(group: _Group, phase: Phase) -> str | None:
     return text if isinstance(text, str) and text.strip() else None
 
 
+def _ended_day(track, started: str, ctx: _Ctx) -> str | None:
+    """The day a finished track's status was set, else its last event day (a touch naming it),
+    never before it began."""
+    day = ctx.activity.status_days.get(track.id) or ctx.activity.touched.get(track.id)
+    return max(day, started) if day else None
+
+
 def _phase(track, ctx: _Ctx) -> Phase:
     row = ctx.plans[track.id]
     status = track.fields.get("status")
     status = status if status in ENDED else "active"
     step = row["steps"][0] if row["steps"] else None
     deadline = _deadline(track)
+    started = ctx.created(track).isoformat()
     return Phase(
         id=track.id,
         title=row["title"],
         status=status,
-        started=ctx.created(track).isoformat(),
-        ended=ctx.activity.status_days.get(track.id) if status in ENDED else None,
+        started=started,
+        ended=_ended_day(track, started, ctx) if status in ENDED else None,
         done=row["done"],
         left=len(row["steps"]),
         section=section_of(track.body, step) if step else None,
@@ -371,6 +387,19 @@ def _app_company(app) -> str:
     return str(app.fields.get("company") or app.fields.get("title") or app.id).strip()
 
 
+def company_name(raw: str) -> str:
+    """A company as shown: no parenthesised domain, no Co., Ltd., Inc., Corporation tail, and an
+    all-caps legal name ("DENSO CORPORATION") in plain case. "" when it was not recorded."""
+    name = " ".join(_PAREN.sub(" ", raw).split())
+    cut = name
+    while (short := _LEGAL.sub("", cut)) and short != cut:
+        cut = short
+    name = cut.strip(" ,.") or name
+    if name.casefold() in NO_COMPANY:
+        return ""
+    return name.title() if name.isupper() and name != raw.strip() and len(name) > 4 else name
+
+
 def _test_company(test, apps: list, pool: _Pool) -> str:
     """The company an assessment names, else that of an application linked with it."""
     name = str(test.fields.get("company") or "").strip()
@@ -388,16 +417,21 @@ def _app_ref(app) -> dict:
 
 
 def _companies(group: _Group, ctx: _Ctx) -> list[Company]:
-    """One entry per company (case-folded), open ones first, then by name."""
+    """One entry per company (by its shown name, case-folded), open ones first, then by name; the
+    company not recorded (name "") last."""
     slots: dict[str, tuple[str, list, list]] = {}
+
+    def slot(raw: str) -> tuple[str, list, list]:
+        name = company_name(raw)
+        return slots.setdefault(re.sub(r"\W+", "", name.casefold()), (name, [], []))
+
     for app in group.apps:
-        name = _app_company(app)
-        slots.setdefault(name.casefold(), (name, [], []))[1].append(app)
+        slot(_app_company(app))[1].append(app)
     for test in group.tests:
-        if name := _test_company(test, group.apps, ctx.pool):
-            slots.setdefault(name.casefold(), (name, [], []))[2].append(test)
-    found = [_company(*slot, group, ctx) for slot in slots.values()]
-    return sorted(found, key=lambda c: (c.closed, c.name.casefold()))
+        if raw := _test_company(test, group.apps, ctx.pool):
+            slot(raw)[2].append(test)
+    found = [_company(*s, group, ctx) for s in slots.values()]
+    return sorted(found, key=lambda c: (not c.name, c.closed, c.name.casefold()))
 
 
 def _round_note(test) -> str | None:
