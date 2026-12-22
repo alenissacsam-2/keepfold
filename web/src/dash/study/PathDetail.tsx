@@ -9,8 +9,8 @@ import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
 import MockTimer from './MockTimer';
 import { SEGMENTS } from './model';
-import { STATES, companiesOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
-import { dayWord, inDays, isEnded, nextTest, shortDay, stepsTicked, testName, whereLine } from './pathwords';
+import { STATES, companiesOf, stageOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
+import { dayWord, inDays, isEnded, nextTest, shortDay, stageWord, stepsTicked, testName, whereLine } from './pathwords';
 import { Label, WeekTile } from './Tiles';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +20,6 @@ import { Label, WeekTile } from './Tiles';
 
 type Test = NonNullable<PathRow['tests']>[number];
 const pctOf = (x?: Test['readiness']) => (!x?.total ? null : x.share != null ? Math.round(100 * x.share) : Math.round((100 * x.solid) / x.total));
-const stageOf = (a: { stage?: string }) => (a.stage === 'interview' || a.stage === 'oa' ? a.stage : 'applied');
 
 function GaugeTile({ p }: { p: PathRow }) {
   const c = countsLine(p), solid = c.parts.find((x) => x.state === 'solid')?.n ?? 0;
@@ -77,10 +76,26 @@ function Line({ label, detail, value, actions }: { label: ReactNode; detail?: Re
   );
 }
 
+/** The problem sheet under a phase: one line per topic, a small bar of its ticked problems. */
+function SheetTopics({ sheet }: { sheet: NonNullable<ReturnType<typeof sheetBars>> }) {
+  return (
+    <ul className="st4-sheet" aria-label={t('Problems by topic')}>
+      {sheet.topics.map((s) => (
+        <li key={s.topic}>
+          <span data-user-content>{s.topic}</span>
+          <span className="st4-steps" role="img" aria-label={tn(s.total, '{done} of {n} problem', '{done} of {n} problems', { done: s.done })}><i style={{ width: `${s.pct}%` }} /></span>
+          <span className="t-soft st4-sheet-n">{`${s.done}/${s.total}`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Phases({ p }: { p: PathRow }) {
   const now = p.current?.phase;
   // done with steps still open: it ended, it was not completed
   const word = (x: PathRow['phases'][number]) => (x.status === 'done' ? (x.left > 0 ? (x.ended ? t('Ended {day}', { day: shortDay(x.ended) }) : t('Ended')) : x.ended ? t('Done {day}', { day: shortDay(x.ended) }) : t('Done')) : x.status === 'dropped' ? (x.ended ? t('Dropped {day}', { day: shortDay(x.ended) }) : t('Dropped')) : x.id === now ? t('Now') : t('Active'));
+  const counts = (x: PathRow['phases'][number], sheet: ReturnType<typeof sheetBars>) => (sheet ? tn(sheet.total, '{done} of {n} problem', '{done} of {n} problems', { done: sheet.done }) : x.done + x.left ? stepsTicked(x.done, x.done + x.left) : t('No steps yet'));
   return (
     <Tile as="section" className="st4-tile st4-flush st4-phases" data-k="phases" aria-labelledby="st4-p-h">
       <div className="st4-pad"><h2 id="st4-p-h" className="t-label">{t('Phases')}</h2></div>
@@ -88,25 +103,17 @@ function Phases({ p }: { p: PathRow }) {
         ? (
           <ol>
             {p.phases.map((x, i) => {
-              const total = x.done + x.left, sheet = sheetBars(x);
+              const sheet = sheetBars(x), topics = sheet && sheet.topics.length ? <SheetTopics sheet={sheet} /> : null;
+              const n = <span className="st4-n" aria-hidden="true">{i + 1}</span>;
+              if (x.status !== 'active') {
+                // an ended phase is one line, "Ended 5 Dec · 31 of 74 problems"; its topics open under it
+                const head = <>{n}<span data-user-content>{x.title}</span><span className="t-soft st4-endph-s">{[word(x), counts(x, sheet)].join(' · ')}</span></>;
+                return <li key={x.id}>{topics ? <details className="st4-endph"><summary className="st4-endph-h">{head}</summary>{topics}</details> : <div className="st4-endph-h">{head}</div>}</li>;
+              }
               return (
                 <li key={x.id}>
-                  <Line
-                    label={<><span className="st4-n" aria-hidden="true">{i + 1}</span><span data-user-content>{x.title}</span></>}
-                    detail={<span data-user-content>{[x.section, sheet ? tn(sheet.total, '{done} of {n} problem', '{done} of {n} problems', { done: sheet.done }) : total ? stepsTicked(x.done, total) : t('No steps yet')].filter(Boolean).join(' · ')}</span>}
-                    value={word(x)}
-                  />
-                  {sheet && !!sheet.topics.length && (
-                    <ul className="st4-sheet" aria-label={t('Problems by topic')}>
-                      {sheet.topics.map((s) => (
-                        <li key={s.topic}>
-                          <span data-user-content>{s.topic}</span>
-                          <span className="st4-steps" role="img" aria-label={tn(s.total, '{done} of {n} problem', '{done} of {n} problems', { done: s.done })}><i style={{ width: `${s.pct}%` }} /></span>
-                          <span className="t-soft st4-sheet-n">{`${s.done}/${s.total}`}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <Line label={<>{n}<span data-user-content>{x.title}</span></>} detail={<span data-user-content>{[x.section, counts(x, sheet)].filter(Boolean).join(' · ')}</span>} value={word(x)} />
+                  {topics}
                 </li>
               );
             })}
@@ -124,11 +131,22 @@ function Phases({ p }: { p: PathRow }) {
 
 type Company = NonNullable<PathRow['companies']>[number];
 type Round = NonNullable<Company['rounds']>[number];
-/** One round in words: its kind and when, or that it is done and whether the result is in. */
+/** One round in words: its kind, then when it is, or where its result stands (one vocabulary: Passed, Not cleared, Waiting for result). */
 function roundWord(r: Round): string {
-  const kind = r.kind === 'oa' ? 'OA' : r.kind ? r.kind[0].toUpperCase() + r.kind.slice(1) : t('Round');
+  const kind = r.kind === 'oa' || r.kind === 'online assessment' ? 'OA' : r.kind ? r.kind[0].toUpperCase() + r.kind.slice(1) : t('Round');
   if (r.status === 'upcoming') return r.days_left == null ? kind : t('{kind} {when}', { kind, when: inDays(r.days_left) });
-  return r.status === 'waiting' ? t('{kind} done, result not in', { kind }) : r.outcome === 'pass' ? t('{kind} passed', { kind }) : t('{kind} failed', { kind });
+  return t('{kind}: {result}', { kind, result: r.status === 'waiting' ? t('Waiting for result') : r.outcome === 'pass' ? t('Passed') : t('Not cleared') });
+}
+const ASKED = 6; // concept names a company row shows before "+N more"
+/** The concepts a company's rounds asked: the first few, the rest behind a toggle. */
+function Asked({ topics }: { topics: string[] }) {
+  const [all, setAll] = useState(false), more = topics.length - ASKED;
+  return (
+    <span className="st4-asked">
+      <span className="t-soft" data-user-content>{t('Asked: {topics}', { topics: (all ? topics : topics.slice(0, ASKED)).join(', ') })}</span>
+      {more > 0 && <> <button type="button" className="st4-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : t('+{n} more', { n: more })}</button></>}
+    </span>
+  );
 }
 /** What the company's rounds, asked topics and last note say, one line each (the student's text is plain and marked). */
 function companyDetail({ c, count }: { c: Company; count: string }) {
@@ -138,38 +156,37 @@ function companyDetail({ c, count }: { c: Company; count: string }) {
     <span className="st4-course-d">
       {count && <span>{count}</span>}
       {rounds.length > 0 && <span>{rounds.map(roundWord).join(' · ')}</span>}
-      {asked.length > 0 && <span className="t-soft" data-user-content>{t('Asked: {topics}', { topics: asked.join(', ') })}</span>}
-      {c.last_note && <span className="t-soft" data-user-content>{t('Last note: {note}', { note: c.last_note })}</span>}
+      {asked.length > 0 && <Asked topics={asked} />}
+      {c.last_note && <span className="t-soft st4-note" data-user-content>{t('Last note: {note}', { note: c.last_note })}</span>}
     </span>
   );
 }
 function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
   const mine = c.tests.flatMap((id) => tests.get(id) ?? []), next = nextTest(mine), mock = next ?? mine[0];
-  const first = c.applications[0], pct = pctOf(next?.readiness);
+  const stage = stageOf(c), pct = pctOf(next?.readiness), name = c.company || t('Company not recorded'), nameClass = c.company ? undefined : 't-soft';
   const detail = [c.applications.length > 1 ? tn(c.applications.length, '{n} application', '{n} applications') : '', c.concepts.length ? tn(c.concepts.length, '{n} concept', '{n} concepts') : ''].filter(Boolean).join(' · ');
   return (
     <Line
-      label={<><span data-user-content>{c.company}</span>{first?.stage_word && <em className="st4-pill" data-stage={stageOf(first)} data-user-content>{first.stage_word}</em>}</>}
+      label={<><span className={nameClass} data-user-content={c.company ? true : undefined}>{name}</span>{stage && <em className="st4-pill" data-stage={stage}>{stageWord(stage)}</em>}</>}
       detail={companyDetail({ c, count: detail })}
       value={next && !c.closed ? <span className="st4-cv"><span data-user-content>{t('{name} {when}', { name: testName(next), when: inDays(next.days_left!) })}</span>{pct != null && <Ring value={pct} size={30} label={t('{pct}% ready', { pct })} />}</span> : undefined}
-      actions={mock && !c.closed ? <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold mock ${mock.id}`)} aria-label={t('Copy mock prompt for {name}', { name: c.company })} data-sound="keep">{t('Copy mock prompt')}</Btn> : undefined}
+      actions={mock && !c.closed ? <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold mock ${mock.id}`)} aria-label={t('Copy mock prompt for {name}', { name })} data-sound="keep">{t('Copy mock prompt')}</Btn> : undefined}
     />
   );
 }
 
 function Companies({ p }: { p: PathRow }) {
-  const { open, past } = companiesOf(p), tests = new Map((p.tests || []).map((x) => [x.id, x] as const));
+  const g = companiesOf(p), tests = new Map((p.tests || []).map((x) => [x.id, x] as const));
+  const list = (cs: Company[]) => <ul>{cs.map((c) => <li key={c.company || '-'}><CompanyRow c={c} tests={tests} /></li>)}</ul>;
+  // what is ahead or open stays in view; what is over, or never started, folds away
+  const shown: [keyof typeof g, string, boolean][] = [['upcoming', t('Upcoming'), true], ['waiting', t('Waiting for a result'), true], ['done', t('Done'), false], ['idle', t('Not applied'), false]];
   return (
     <Tile as="section" className="st4-tile st4-flush st4-comp" data-k="companies" aria-labelledby="st4-c-h">
       <div className="st4-pad"><h2 id="st4-c-h" className="t-label">{t('Companies')}</h2></div>
-      {!open.length && !past.length && <p className="t-soft st4-pad">{t('No applications yet.')}</p>}
-      {open.length > 0 && <ul>{open.map((c) => <li key={c.company}><CompanyRow c={c} tests={tests} /></li>)}</ul>}
-      {past.length > 0 && (
-        <details className="st4-past">
-          <summary>{t('Past companies ({n})', { n: past.length })}</summary>
-          <ul>{past.map((c) => <li key={c.company}><CompanyRow c={c} tests={tests} /></li>)}</ul>
-        </details>
-      )}
+      {!(p.companies || []).length && <p className="t-soft st4-pad">{t('No applications yet.')}</p>}
+      {shown.filter(([k]) => g[k].length > 0).map(([k, label, open]) => open
+        ? <section key={k} className="st4-cgroup" aria-label={label}><h3 className="st4-cgroup-h t-label">{label}<span className="t-soft"> {g[k].length}</span></h3>{list(g[k])}</section>
+        : <details key={k} className="st4-past"><summary>{label}<span className="t-soft"> {g[k].length}</span></summary>{list(g[k])}</details>)}
     </Tile>
   );
 }

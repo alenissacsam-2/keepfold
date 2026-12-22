@@ -239,6 +239,7 @@ class _Acc:
             if it.taught:
                 cell.taught_n, cell.last_taught_day = n, day
         if it.verdict is None:
+            self._stuck(it)
             return
         if cell is not None:
             cell.attempts += 1
@@ -257,12 +258,20 @@ class _Acc:
 
     def _open_mistakes(self, it: _Item) -> None:
         """A wrong or partial answer reopens every mistake it names and counts it again."""
-        day = it.ev.get("day")
         for m in it.ev.get("mistakes") or []:
-            ms = self.mistakes.setdefault(m, MistakeState(m))
-            ms.status, ms.count, ms.last_day, ms.exposures = "open", ms.count + 1, day, []
-            if it.concept is not None and it.concept not in ms.concepts:
-                ms.concepts.append(it.concept)
+            self._reopen(m, it.concept, it.ev.get("day"))
+
+    def _stuck(self, it: _Item) -> None:
+        """A `stuck` log (keepfold_log kind=stuck) opens the mistake page it made on its concept."""
+        p = it.ev.get("payload")
+        if isinstance(p, dict) and p.get("kind") == "stuck" and isinstance(p.get("mistake"), str):
+            self._reopen(p["mistake"], it.concept, it.ev.get("day"))
+
+    def _reopen(self, m: str, concept: str | None, day: str | None) -> None:
+        ms = self.mistakes.setdefault(m, MistakeState(m))
+        ms.status, ms.count, ms.last_day, ms.exposures = "open", ms.count + 1, day, []
+        if concept is not None and concept not in ms.concepts:
+            ms.concepts.append(concept)
 
     def _practise_mistakes(self, it: _Item) -> None:
         """A correct answer is one exposure of each open mistake it targets; enough exposures on

@@ -358,7 +358,9 @@ def build_server(
 
     # inside core_rules, so its rules land on the "five" prime description too
     def shape(profile: str, out: dict) -> None:
-        _shape(profile, out, _study_open(core))
+        _shape(
+            profile, out, _study_open(core), hooks is None and profiles.edition_now() == "student"
+        )
         # no study tools listed in Personal and Business (a team server reads no
         # home folder, so only the local server asks)
         if hooks is None and "tools" in out and (off := profiles.unlisted()):
@@ -533,14 +535,17 @@ def serve(
     server = build_server(vault, role, excluded, private=private)
     if role == "owner" and not excluded:  # a forget synced in is applied, in the background
         from keepfold import forget
+        from keepfold.night import tick
 
         forget.sweep_synced(vault, wait=False)
+        server.keepfold.sessions.after_close = tick.queue  # a closed session starts a night tick
     try:
         server.run("stdio")
     except Exception as e:  # nobody sees this process's stderr
         crashlog.record("mcp_server", e)
         raise
     finally:  # stdin closed: the client session ended, so close (and commit) ours now
+        server.keepfold.sessions.after_close = None  # the process ends: no tick to cut off
         if server.keepfold.sessions.current is not None:
             try:
                 server.keepfold.sessions.close(summary="auto-closed: client disconnected")

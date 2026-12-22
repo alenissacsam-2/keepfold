@@ -45,6 +45,9 @@ class SessionManager:
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
         self._leased = -1  # vault.writes at the last lease
+        # Called with the vault root after each close (the MCP server sets night.tick.queue);
+        # it must return at once and never raise into the close
+        self.after_close = None
 
     def lease(self) -> None:
         """Lease the files the current session wrote so far to it (`lease`), after any
@@ -257,7 +260,7 @@ class SessionManager:
         s = self.current
         if s is None:
             raise session_model._no_session()
-        return ending._end(
+        card = ending._end(
             self.vault,
             self.log,
             sid=s.id,
@@ -274,6 +277,9 @@ class SessionManager:
             ledger=s.ledger,
             on_closed=self._closed,
         )
+        if self.after_close is not None:
+            self.after_close(self.vault.root)
+        return card
 
     def _closed(self) -> None:
         self.current = None

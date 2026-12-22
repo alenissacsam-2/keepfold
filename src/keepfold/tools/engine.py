@@ -31,6 +31,7 @@ from keepfold.events import appended as events_appended
 from keepfold.events import live, local_day, norm_answer
 from keepfold.index import Index
 from keepfold.index_store import IndexStore
+from keepfold.log_owed import LogOwed
 from keepfold.prime import PRIME_PROMPT
 from keepfold.tools.client import client_name
 from keepfold.tools.framing import served_title
@@ -136,6 +137,7 @@ class Engine:
         self._chat: tuple[str, float] | None = None  # the live chat log: (id, monotonic last)
         self._chat_last: dict[str, str] = {}  # live chat id -> its last user turn logged
         self._chat_served: dict[str, set[str]] = {}  # live chat id -> claim ids served
+        self._owed = LogOwed()  # a prime's chat_turn log not yet made (keepfold.log_owed)
         self._reset()
 
     def _thread_ctx(self) -> contextvars.Context | None:
@@ -284,6 +286,8 @@ class Engine:
     def _call_in(self, name: str, fn, kwargs: dict) -> dict:
         ctx = kwargs.pop("ctx", None)
         self.over_mcp = self.over_mcp or ctx is not None
+        if name == "keepfold_log":
+            self._owed.logged()
         if client := client_name(ctx):
             self.sessions.client = client
         if self.sessions.client:
@@ -350,6 +354,8 @@ class Engine:
             out["notice"] = " ".join(
                 filter(None, (st.detail, ERROR_NEXT["vault_too_new"], out.get("notice")))
             )
+        if isinstance(out, dict):
+            out = self._owed.remind(name, out)
         if key is not None:
             self._done[done] = (out, self._logged(key))
         return out
@@ -616,10 +622,10 @@ class Engine:
                 if any(g.get("kind") == "grade" and g.get("ref") == item_id for g in evs):
                     raise invalid("That item is already graded; void it first to regrade.")
                 return ev
-        raise VaultError(
-            "unknown_id",
-            f"No asked item '{item_id}'; use the item_id that "
-            "keepfold_ask returned, or grade without it.",
+        raise VaultError(  # a private concept's ask reads the same: no existence oracle
+            "ask_first",
+            f"No live ask '{item_id}'. Ask the question first (keepfold_ask), then grade it "
+            "with the item_id it returns; or pass concept and question.",
         )
 
     def _fold(self, events: list[dict]) -> dict:

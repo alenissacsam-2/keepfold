@@ -29,6 +29,21 @@ export function pathTitle(p: PathRow): string {
   return p.title;
 }
 
+/** A company's one stage chip, in words. */
+export function stageWord(stage: string): string {
+  switch (stage) {
+    case 'applied': return t('Applied');
+    case 'oa': return 'OA';
+    case 'interview': return t('Interview');
+    case 'offer': return t('Offer');
+    case 'accepted': return t('Accepted');
+    case 'joining_letter': return t('Joining letter');
+    case 'rejected': return t('Rejected');
+    case 'withdrawn': return t('Withdrawn');
+    default: return stage;
+  }
+}
+
 /** The soonest test of the path still ahead and not yet resulted. */
 export function nextTest(tests: PathRow['tests']): PathTest | undefined {
   return (tests || []).filter((x) => x.outcome === 'pending' && x.days_left != null && x.days_left >= 0).sort((a, b) => a.days_left! - b.days_left!)[0];

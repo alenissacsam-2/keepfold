@@ -349,9 +349,10 @@ def view(vault: Vault) -> dict:
     owner's `profiles`, their cap and `all_scopes` (access.SCOPES), for the scope bar's own
     save through /api/profiles. `wide`, the app's broad-read window (`wide`) not yet
     said Got it to, else None. Per app too `prime_read`, the share of its primes a page was read
-    after (`read_after_prime`; None before any prime).
+    after (`read_after_prime`; None before any prime), and `ack`, {primes, acked}: the app's
+    primes that owed a log and the ones it then logged after (keepfold.ack_rate), else None.
     """
-    from keepfold import profiles
+    from keepfold import ack_rate, profiles
     from keepfold.access import SCOPES
 
     item, blocks, s = _items(vault)
@@ -393,6 +394,7 @@ def view(vault: Vault) -> dict:
                 "often": often(rs),
                 "wide": wide(rs, acks.get(c, "")),
                 "prime_read": reads.get(c),
+                "ack": ack_rate.of_app(vault, rs),
                 "calls": [
                     {
                         "ts": r.get("ts"),

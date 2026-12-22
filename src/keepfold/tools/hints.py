@@ -11,6 +11,8 @@ ERROR_NEXT = {
     "no_session": "Nothing to close; carry on.",
     "read_only_mode": "Stay within this mode's tools, or call keepfold_end and retry.",
     "unknown_concept": "Use a did_you_mean id, or keepfold_add the concept first.",
+    "ask_first": "Call keepfold_ask, show the user its question, then call keepfold_grade with "
+    "the item_id it returned and their answer.",
     "duplicate_suggested": "Use the suggested id, or repeat the call with force=true.",
     "vault_locked": "Retry in a moment.",
     "disk_full": "Tell the user the disk is full and ask them to free space; nothing was saved. "
@@ -211,4 +213,11 @@ KILLED_NEXT = "Tell the user the kill switch is on; they turn it off with `keepf
 CORE_ONLY_NEXT = (
     "This app is not named in the user's Keepfold profiles, so it gets only their "
     "pinned core; they can give it more in the Keepfold app under Connect AI apps."
+)
+
+# The one line a recall, read, find or context result ends with while a chat_turn log is owed
+# (keepfold.log_owed)
+LOG_OWED = (
+    "Log this turn: keepfold_log(kind='chat_turn', payload={{'chat': '{chat}', "
+    "'user': <their message>, 'gist': <your last answer>}})."
 )

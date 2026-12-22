@@ -3,6 +3,7 @@ vault, the config, the AI apps' rule files and the app's state files all go thro
 
 from __future__ import annotations
 
+import logging
 import os
 import tempfile
 import time
@@ -10,6 +11,23 @@ from collections.abc import Callable
 from pathlib import Path
 
 REPLACE_TRIES = 8  # PermissionError (Windows: another program holds the file) is retried this often
+POSIX = os.name == "posix"  # a folder cannot be opened for fsync on Windows
+log = logging.getLogger(__name__)
+
+
+def sync_dir(path: Path) -> None:
+    """fsync the folder holding `path`, so a rename or new file in it survives a power cut.
+    A failure only logs, since the write already happened."""
+    if not POSIX:
+        return
+    try:
+        fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError as e:
+        log.warning("could not flush the folder of %s: %s", path, e)
 
 
 def locked_text(path: Path) -> str:
@@ -52,6 +70,8 @@ def replace(
         for attempt in range(REPLACE_TRIES):
             try:
                 os.replace(tmp, path)
+                if fsync:
+                    sync_dir(path)
                 return True
             except PermissionError:
                 if attempt == REPLACE_TRIES - 1:

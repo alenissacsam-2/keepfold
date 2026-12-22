@@ -59,6 +59,7 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
         doctor_mod.check_folds(root),
         doctor_mod.check_contract_size(root),
         doctor_mod.check_claims(root),
+        doctor_mod.check_night_gap(root),
         doctor_mod.check_kill(root),
         doctor_mod.check_me_pages(root),
         doctor_mod.check_private_browse_git(root),

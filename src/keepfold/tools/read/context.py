@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import (
@@ -23,7 +24,7 @@ from keepfold.index import (
     _neutralise,
     _wrap,
 )
-from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD
+from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD, teacher
 from keepfold.tools.framing import served_title
 from keepfold.tools.limits import CONTEXT_CAPS
 from keepfold.vault import is_private
@@ -131,13 +132,13 @@ class ContextTools:
         # Topic concepts come from the recall hits; an all-words match misses phrases
         call.concepts = self._topic_concepts(topic, hits, embed, call.mute)
         call.served["topic"] = [h["id"] for h in call.concepts]
-        lines = self._concept_lines(call.concepts)
+        call.evs = list(self.log.iter_events())
+        lines = self._concept_lines(call.concepts, call.evs)
         call.put(
             f"Topic: {render.esc(topic)}",
             "\n".join(lines) or "No matching concepts.",
             cap=CONTEXT_CAPS["topic"],
         )
-        call.evs = list(self.log.iter_events())
         asks = self._cascade(call.evs, topic)
         og = self._origin(call.evs)
         rel = [
@@ -192,10 +193,10 @@ class ContextTools:
             if h["id"] not in mute
         ]
 
-    def _concept_lines(self, concepts: list[dict]) -> list[str]:
-        """One line per concept: state glyph, title, next due day, gap note, open mistakes."""
-        lines = []
-        hide = self._hidden()
+    def _concept_lines(self, concepts: list[dict], events: list[dict]) -> list[str]:
+        """One line per concept: state glyph, title, next due day (and how many days past it),
+        gap note, what it rests on with those states, the last taught line, open mistakes."""
+        lines, hide, today = [], self._hidden(), local_day(self._now())
         for h in concepts:
             st = self.index.states.get(h["id"])
             due, note = getattr(st, "next_due", None), levels.gap_note(st)
@@ -206,10 +207,24 @@ class ContextTools:
             lines.append(
                 f"- {GLYPHS[self.index._state(h['id'])]} {name} ({h['id']})"
                 + (f" · next due {due}" if due else "")
+                + _overdue(due, today)
                 + (f" · {note}" if note else "")
+                + self._rests_on(h["id"], hide)
+                + _last_taught(events, h["id"])
                 + (f" · open mistakes: {', '.join(mistakes)}" if mistakes else "")
             )
         return lines
+
+    def _rests_on(self, cid: str, hide: set[str]) -> str:
+        """` · needs: A (Not started), B (Solid)` for the prerequisites this client may see."""
+        entry = self.catalog.entries.get(cid)
+        need = [
+            f"{render.esc(self.catalog.entries[r].title, 40)} "
+            f"({levels.LABEL[self.index._state(r)]})"
+            for r in (entry.requires if entry else ())
+            if r in self.catalog.entries and self._sees(r, hide)
+        ]
+        return f" · needs: {', '.join(need)}" if need else ""
 
     def _put_projects(self, call: _Context) -> None:
         """The active projects and the plans and tests that are not projects (3 Dec); titles
@@ -287,3 +302,18 @@ class ContextTools:
             and (a["date"] or "")[:10] >= today
         ]
         return [("Plans", plans[:3]), ("Coming up", soon[:3])]
+
+
+def _overdue(due: str | None, today: str) -> str:
+    """` (N days overdue)` when `due` is past; else "". Nothing about a concept not yet due."""
+    days = (date.fromisoformat(today) - date.fromisoformat(str(due)[:10])).days if due else 0
+    return f" ({days} day{'s' * (days != 1)} overdue)" if days > 0 else ""
+
+
+def _last_taught(events: list[dict], cid: str) -> str:
+    """` · taught <day>: <what the AI app said>` (its words, so escaped; at most 60 characters)."""
+    last, _ = teacher.taught_facts(events, cid)
+    if not last:
+        return ""
+    text = origin.neutral(render.esc(last[1], 60))
+    return f" · taught {last[0]}" + (f": {text}" if text else "")

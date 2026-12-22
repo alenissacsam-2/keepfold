@@ -9,7 +9,6 @@ read from the payload. Also here: the //tags a user turn carries and the //off s
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from collections import Counter
@@ -43,6 +42,8 @@ from keepfold.events import (
     void_event,
 )
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
+from keepfold.skill_use import skill_use_payload
+from keepfold.tools import prime_teacher
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
 from keepfold.tools.limits import (
@@ -147,6 +148,7 @@ class LogTools:
             "spot_check",
             "chat_turn",
             "lesson_outcome",
+            "skill_use",
         ],
         payload: dict[str, Any],
         key: str | None = None,
@@ -202,6 +204,7 @@ class LogTools:
             "reconfirm": lambda: self._log_reconfirm(payload, key),
             "spot_check": lambda: self._log_spot_check(payload, key),
             "lesson_outcome": lambda: self._log_lesson_outcome(payload, key),
+            "skill_use": lambda: self._log_skill_use(payload, key),
             "voice_sample": lambda: self._log_voice_sample(payload),
         }
         logged = handlers.get(kind, lambda: self._log_problem(payload, key))()
@@ -252,8 +255,22 @@ class LogTools:
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
             if track:
                 self._add_step(track, cid, t)
+            if summary:
+                self._note_lesson(cid, summary)
         name = self._shown(cid) if cid else render.esc(payload["concept"])
         return self._concept_logged(f"Taught, not yet checked: {name}", cid, made)
+
+    def _note_lesson(self, cid: str, summary: str) -> None:
+        """The lesson's summary, dated, under the concept page's `## Notes` (text, never a number),
+        so the page holds what was taught. The event is already written: a page that refuses the
+        line (no Notes heading, too big, a secret) must not fail the log."""
+        line = f"{local_day(self._now())}: {' '.join(summary.split())}"
+        try:
+            self.vault.append_to_section("concept", cid, "Notes", line)
+        except VaultError:
+            logging.getLogger(__name__).warning(
+                "taught summary not noted on %s", cid, exc_info=True
+            )
 
     def _log_stuck(self, payload: dict, key: str | None) -> _Logged:
         """Where the student is confused: an event on the concept and a mistake page linked to
@@ -354,6 +371,13 @@ class LogTools:
         pl = lesson_outcome_payload(self.vault, payload, hidden=self.index._private)
         self._append("log", {"payload": pl}, key)
         return f"Lesson outcome: {render.esc(pl['playbook'])} {pl['verdict']}"
+
+    def _log_skill_use(self, payload: dict, key: str | None) -> str:
+        """The names of the skills, tools and agents an app used on one task."""
+        self._refresh_index()
+        pl = skill_use_payload(self.vault, payload, hidden=self.index._private)
+        self._append("log", {"payload": pl}, key)
+        return f"Skill use: {len(pl['used'])} logged"
 
     def _log_voice_sample(self, payload: dict) -> _Logged:
         """A writing sample goes to voice/, not the event log. `via` is server-stamped
@@ -775,12 +799,15 @@ class LogTools:
                 "next": "Continue; no chat_turn calls are needed in this app." + more,
             }
         ctx = self._turn_delta(cid, user)
+        line, teach = prime_teacher.turn(self, user, self._served(cid))
+        ctx = "\n\n".join(x for x in (ctx, line) if x)
         nudge = delta.nudge(self._chat_turns(cid))
         return {
             "recorded": 1,
             "chat": cid,
             **tagged,
             **({"context": ctx} if ctx else {}),
+            **({"teach": teach} if teach else {}),
             "display_line": "Chat logged",
             "next": ("Answer with `context` in mind; log" if ctx else "Continue; log")
             + f" the next turn the same way (chat '{cid}')."
@@ -857,19 +884,7 @@ class LogTools:
     @staticmethod
     def _chat_turns(cid: str) -> int:
         """The user turns in chat `cid`'s live log; 0 when it cannot be read."""
-        try:
-            rows = (
-                (chats.export_root() / chats.LIVE / f"{cid}.jsonl").read_text("utf-8").splitlines()
-            )
-        except OSError:
-            return 0
-        n = 0
-        for x in rows:
-            try:
-                n += json.loads(x).get("type") == "user"
-            except ValueError, AttributeError:
-                continue
-        return n
+        return chats.user_turns(cid)  # a method still: tests/snapshots/keepfold_dir.json lists it
 
     def _tags(self, user: str, hooked: bool = False) -> list[str]:
         """Act on the //tags in a user turn (keepfold.tags); the display lines. `hooked`
