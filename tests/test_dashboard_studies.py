@@ -663,7 +663,7 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
-    latin = ["Mona Sans|data", "Mona Sans|data", "Instrument Serif|data"]
+    latin = ["Mona Sans|data", "Mona Sans|data"]
     assert (
         face({"pages": [{"title": "Plain English"}]}) == latin
     )  # the Latin files always, nothing else
@@ -737,8 +737,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,687,087 measured at merge, caps +2 KB.
 # + pmotion (22 Dec): code 1,097,119, snapshot 1,303,182,
 # Hindi 1,693,573 measured at merge, caps +2 KB.
-CODE_CAP = 1_099_200
-SNAPSHOT_CAP = 1_305_300
+# pfixb (22 Dec, the title serif is gone): code 1,096,768, snapshot 1,273,304, Hindi 1,663,695 measured, caps +2 KB.
+CODE_CAP = 1_098_800
+SNAPSHOT_CAP = 1_275_300
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -773,7 +774,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_695_700
+HI_SNAPSHOT_CAP = 1_665_700
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

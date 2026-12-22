@@ -148,7 +148,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
     out = run(
         tmp_path, _snap(tmp_path, home_data(), "en.html"), [READY, E("faces", faces)], init=[STUB]
     )
-    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans"]
     hi = home_data(owner={"name": "आशा"}, pages=[{**PAGES[0], "title": "संख्या"}])
     out = run(
         tmp_path,
@@ -164,7 +164,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
         init=[STUB],
     )
     assert (
-        out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif", "Anek Devanagari"]
+        out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Devanagari"]
         and out["errors"] == []
         and out["csp"] == []
     )
@@ -182,7 +182,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
         ],
         init=[STUB],
     )
-    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif", "Anek Malayalam"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Malayalam"]
 
 
 @pytest.mark.slow

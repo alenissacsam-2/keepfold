@@ -27,7 +27,6 @@
     "@fontsource-variable/anek-devanagari": "5.3.1",
     "@fontsource-variable/anek-malayalam": "5.3.1",
     "@fontsource-variable/mona-sans": "5.3.1",
-    "@fontsource/instrument-serif": "5.3.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
