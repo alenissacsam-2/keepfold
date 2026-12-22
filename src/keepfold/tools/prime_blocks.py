@@ -228,19 +228,22 @@ def search(core, p: Pick, semantic, topics) -> None:
     p.hub = None if hub in p.xs["mute"] else hub
     if phrase := keyphrase(p.prompt):  # the typed pages a chat about the message may outrank
         typed = semantic.search(
-            core.index,
-            phrase,
-            PRIME_POOL,
-            1,
-            quiet=p.quiet,
-            save=p.save,
-            keep=lambda i: p.notes.get(i, {}).get("kind") in TYPED_KINDS,
+            core.index, phrase, PRIME_POOL, 1, quiet=p.quiet, save=p.save, keep=_typed_ids(core, p)
         )[0]
         p.hits = merge_hits(typed, p.hits)
     p.hits = pending.drop_pending(p.hits, p.notes, p.evs)  # bare, unlearned: not served
     p.hits = copies.collapse(p.hits, p.notes, tag=True)  # near copies: the newest, "+N copies"
     p.said = {h["id"]: h.get("summary") or h["title"] for h in p.hits}
     p.og = core._origin()  # a tag on each page line, from stored provenance
+
+
+def _typed_ids(core, p: Pick) -> Callable[[str], bool]:
+    """Whether a page id is of a TYPED_KINDS kind. The search asks it of every match, so the ids
+    are one set, kept while no page changes, not a row read per match."""
+    ids = core.index.memo(
+        "typed-ids", lambda: frozenset(i for i, n in p.notes.items() if n["kind"] in TYPED_KINDS)
+    )
+    return ids.__contains__
 
 
 def put_intentions(core, p: Pick) -> None:

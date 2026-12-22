@@ -247,6 +247,20 @@ def _graph_fill(idx) -> dict:
     }
 
 
+def _settle_graph(core) -> float:
+    """Seconds to run the entity-name fill (graph.fill_later: the first find starts it) to its
+    end, before anything is timed. This bench calls the tools without the server's call gate, so
+    the fill would run beside the calls instead of resting for them, and a warm call's p95
+    would be an import's first-fill cost (a 50k vault: ~1.4 s a prime against ~0.1 s)."""
+    from keepfold import graph
+
+    t, store = time.perf_counter(), core.index._store
+    graph.fill(store)
+    if (thread := graph._FILLS.get(id(store))) is not None:
+        thread.join()
+    return time.perf_counter() - t
+
+
 def baseline_run(root: Path, n: int) -> dict:
     """A fresh process, as an MCP server's start on a built vault: the cold start (import +
     open + first find; numpy is already imported by this script), then warm find, prime (no
@@ -260,9 +274,16 @@ def baseline_run(root: Path, n: int) -> dict:
     qs = _queries(n + 2)
     core.keepfold_find(qs[0])
     out: dict = {"cold_start_s": time.perf_counter() - t}
+    out["graph_fill_s"] = _settle_graph(core)
     assert core.keepfold_find(qs[1]).get("hits"), "a mid-frequency query finds pages"
-    out["find"] = _lat(core.keepfold_find, qs[1:])
-    out["prime"] = _lat(lambda q: core.keepfold_prime(f"what do I know about {q}?"), qs[1:])
+    from keepfold import logwriter
+
+    # a chat's next call comes seconds after the last, when its X-ray row (a rewrite of the
+    # capped ring, ~50-300 ms on a full one) has landed; `prime_back_to_back` has no such gap
+    out["find"] = _lat(core.keepfold_find, qs[1:], logwriter.flush)
+    prime = lambda q: core.keepfold_prime(f"what do I know about {q}?")  # noqa: E731
+    out["prime"] = _lat(prime, qs[1:], logwriter.flush)
+    out["prime_back_to_back"] = _lat(prime, qs[1:])
     if GRAPH["on"]:
         out["graph"] = _graph_run(core, qs[1:], out["prime"])
 

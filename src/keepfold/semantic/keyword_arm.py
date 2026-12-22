@@ -208,13 +208,15 @@ def _cover(
 
 def _keyword(index: Index, query: str) -> dict[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1. The last
-    query's scores are kept per index generation: the anchor (anchor.serve) asks again for the
-    query the search just ranked, and a common word's posting list costs ~70 ms at 10k pages.
-    Callers only read the dict."""
+    terms' scores are kept per index generation: the anchor (anchor.serve) asks again for the
+    query the search just ranked, and a prime's second search (its keyphrase) has the same
+    terms as the first; a common word's posting list costs ~70 ms at 10k pages. Callers only
+    read the dict."""
     slot = index.memo("keyword_last", lambda: [None])
+    terms = query_words._terms(query)
     hit = slot[0]
-    if hit is None or hit[0] != query:
-        hit = slot[0] = (query, _scaled(index, query_words._terms(query)))
+    if hit is None or hit[0] != terms:
+        hit = slot[0] = (terms, _scaled(index, terms))
     return hit[1]
 
 
