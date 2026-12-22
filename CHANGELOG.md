@@ -4,6 +4,33 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
+### Added
+
+- "How you usually do this": when you start a kind of task you have done before, prime tells your AI app the skills and tools you use for it and the steps of your procedure, in about 600 characters. Tools you wrote in a confirmed procedure always show, in your order; tools learned only from your history need to appear in at least half of the past runs, and the observed counts are shown as such. Nothing shows below 3 runs.
+- The Claude Code plugin records the name of each skill or agent Claude runs (names only, never what was typed), with the procedure prime showed in that chat as the kind of task. Importing Claude Code chats records the skills, agents and MCP servers each chat used, so "how you usually do this" has your history from day one.
+- Open loops and proposed decisions come up in a chat by their cue words (yours, or taken from the title), the most specific match first, at most 2 lines; one older idea is offered again when it fits. `keepfold_add` takes `cues` on loops and decisions.
+- A weak or empty recall says what it half-remembers (`fok`: when, which app, which topic, which words) instead of nothing.
+- Unlock by attempt: a problem's Solution, rubric and your past mistakes on it reach an AI app only after you answered it in that session, or when you ask it to just tell you (`keepfold_read(..., reveal=true)`, which is logged). The Keepfold app and the CLI always show them.
+- `/keepfold cards` drafts flashcards from a page or topic and saves them only after you say yes; `/keepfold exam` builds a practice paper from a dated test; `keepfold cram --topic <name>` makes a cram sheet with no test.
+- Shorthand in your messages: a title's initials, an alias or a romanised title adds the page's title to the search, only when it names one page group, never for common words.
+- `research.log: false` in `~/.keepfold/config.yaml` turns off the research rows (`retrieval` and `cited`).
+
+### Changed
+
+- Prime lists no Related pages when none clearly stands out for your message, and says "New ground" when your brain has little on the subject; that chat's save reminders then come every 3rd turn.
+- An AI app may reword a fact about you only in a chat where that fact came up and with a shared word; otherwise its wording is saved beside yours as a guess for Review, as is a change to a line of yours that has held for a while. Decisions that said the replaced wording rank a little lower. Your own yes or click always changes the line.
+- Concepts graded only by imports come due spread over 14 days after your first live answer, instead of all on one day.
+- Small grey text reads at 4.5:1 or better on every sky colour; the Brain page's chips sit in one row you can scroll sideways on a phone; due counts say "due now".
+- A web clip's source address keeps no path secret, token, email or ID (a secret part becomes a short code, so two different links stay two clips).
+- Undo removes a config file that Apply created; Codex connect replaces a Keepfold entry written inline; the network guard knows more command forms.
+- The guide has a phone and laptop recipe, the teacher moments, the new study commands and what the research log holds.
+
+### Fixed
+
+- Two background passes over the needs list can no longer run at once and lose pages.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

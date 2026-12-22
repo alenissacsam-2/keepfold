@@ -1,12 +1,12 @@
 [project]
 name = "keepfold-business"
-version = "0.15.0"  # always the core's version: it depends on keepfold==<this>
+version = "0.16.0"  # always the core's version: it depends on keepfold==<this>
 description = "The Keepfold Business edition: a team server with spaces, roles, an audit chain and a license check, on top of the MIT core."
 readme = "README.md"
 requires-python = ">=3.14"
 license-files = ["LICENSE"]  # the Keepfold Business License (draft), not MIT
 dependencies = [
-    "keepfold==0.15.0",
+    "keepfold==0.16.0",
     "cryptography>=46",
     "uvicorn>=0.40",
     "starlette>=0.50",

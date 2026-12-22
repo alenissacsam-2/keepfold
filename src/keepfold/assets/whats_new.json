@@ -1,4 +1,14 @@
 {
+  "0.16.0": {
+    "items": [
+      "When you start a kind of task you have done before, your AI app sees how you usually do it: your skills, your tools and your steps.",
+      "Open to-dos and proposed decisions come up in a chat when you mention their topic, and one older idea is offered again when it fits.",
+      "When nothing in your brain clearly fits a message, Keepfold lists no loose pages and says it is new ground.",
+      "An AI app changes a fact about you only in the chat where it came up; anything else is saved as a guess for you to review.",
+      "In Studying, a solution comes after your attempt, and you can make flashcards, a practice exam or a cram sheet for any topic."
+    ],
+    "do": []
+  },
   "0.15.0": {
     "items": [
       "In Studying, your AI apps teach your way: they see what you know about a topic, what it rests on and what you were last taught, and they tell \"teach me\" from \"I'm stuck\" from a chat.",
