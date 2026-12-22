@@ -214,3 +214,10 @@ CORE_ONLY_NEXT = (
     "This app is not named in the user's Keepfold profiles, so it gets only their "
     "pinned core; they can give it more in the Keepfold app under Connect AI apps."
 )
+
+# The one line a recall, read, find or context result ends with while a chat_turn log is owed
+# (keepfold.log_owed)
+LOG_OWED = (
+    "Log this turn: keepfold_log(kind='chat_turn', payload={{'chat': '{chat}', "
+    "'user': <their message>, 'gist': <your last answer>}})."
+)

@@ -9,7 +9,6 @@ read from the payload. Also here: the //tags a user turn carries and the //off s
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from collections import Counter
@@ -882,19 +881,7 @@ class LogTools:
     @staticmethod
     def _chat_turns(cid: str) -> int:
         """The user turns in chat `cid`'s live log; 0 when it cannot be read."""
-        try:
-            rows = (
-                (chats.export_root() / chats.LIVE / f"{cid}.jsonl").read_text("utf-8").splitlines()
-            )
-        except OSError:
-            return 0
-        n = 0
-        for x in rows:
-            try:
-                n += json.loads(x).get("type") == "user"
-            except ValueError, AttributeError:
-                continue
-        return n
+        return chats.user_turns(cid)  # a method still: tests/snapshots/keepfold_dir.json lists it
 
     def _tags(self, user: str, hooked: bool = False) -> list[str]:
         """Act on the //tags in a user turn (keepfold.tags); the display lines. `hooked`

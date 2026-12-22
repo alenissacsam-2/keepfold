@@ -717,6 +717,21 @@ def log_live(cid: str, turns: list[tuple[str, str]], now: datetime) -> None:
         f.write(lines)  # one write: a reader sees whole lines (chat_import waits for quiet)
 
 
+def user_turns(cid: str) -> int:
+    """The user turns in live chat `cid`'s log; 0 when it cannot be read."""
+    try:
+        rows = (export_root() / LIVE / f"{cid}.jsonl").read_text("utf-8").splitlines()
+    except OSError:
+        return 0
+    n = 0
+    for x in rows:
+        try:
+            n += json.loads(x).get("type") == "user"
+        except ValueError, AttributeError:
+            continue
+    return n
+
+
 def cowork_files() -> Iterator[Path]:
     """Claude Code transcripts of Claude Desktop's Cowork sessions, in the app's own data
     folders: %LOCALAPPDATA%/Claude-Data/* and %APPDATA%/Claude on Windows,

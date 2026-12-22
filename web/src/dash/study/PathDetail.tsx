@@ -9,7 +9,7 @@ import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
 import MockTimer from './MockTimer';
 import { SEGMENTS } from './model';
-import { STATES, companiesOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
+import { STATES, companiesOf, stageOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
 import { dayWord, inDays, isEnded, nextTest, shortDay, stageWord, stepsTicked, testName, whereLine } from './pathwords';
 import { Label, WeekTile } from './Tiles';
 
@@ -163,11 +163,11 @@ function companyDetail({ c, count }: { c: Company; count: string }) {
 }
 function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
   const mine = c.tests.flatMap((id) => tests.get(id) ?? []), next = nextTest(mine), mock = next ?? mine[0];
-  const pct = pctOf(next?.readiness), name = c.company || t('Company not recorded'), nameClass = c.company ? undefined : 't-soft';
+  const stage = stageOf(c), pct = pctOf(next?.readiness), name = c.company || t('Company not recorded'), nameClass = c.company ? undefined : 't-soft';
   const detail = [c.applications.length > 1 ? tn(c.applications.length, '{n} application', '{n} applications') : '', c.concepts.length ? tn(c.concepts.length, '{n} concept', '{n} concepts') : ''].filter(Boolean).join(' · ');
   return (
     <Line
-      label={<><span className={nameClass} data-user-content={c.company ? true : undefined}>{name}</span>{c.stage && <em className="st4-pill" data-stage={c.stage}>{stageWord(c.stage)}</em>}</>}
+      label={<><span className={nameClass} data-user-content={c.company ? true : undefined}>{name}</span>{stage && <em className="st4-pill" data-stage={stage}>{stageWord(stage)}</em>}</>}
       detail={companyDetail({ c, count: detail })}
       value={next && !c.closed ? <span className="st4-cv"><span data-user-content>{t('{name} {when}', { name: testName(next), when: inDays(next.days_left!) })}</span>{pct != null && <Ring value={pct} size={30} label={t('{pct}% ready', { pct })} />}</span> : undefined}
       actions={mock && !c.closed ? <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold mock ${mock.id}`)} aria-label={t('Copy mock prompt for {name}', { name })} data-sound="keep">{t('Copy mock prompt')}</Btn> : undefined}
