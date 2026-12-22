@@ -167,7 +167,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | Command | What it does |
 |---|---|
 | `keepfold today` | Prints today's plan |
-| `keepfold cram [test]` | A one-page cram sheet for a dated test, to print the night before ([below](#cram-sheet-before-a-test)): `--out <file>` writes it, `--json` prints JSON |
+| `keepfold cram [test]` | A one-page cram sheet for a dated test, to print the night before ([below](#cram-sheet-before-a-test)): `--topic <name>` makes one for a concept, area or domain with no test, `--out <file>` writes it, `--json` prints JSON |
 | `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows; `--safe` is read-only (no background work, no changes), for backing up or exporting when the app misbehaves |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
@@ -590,7 +590,7 @@ Dates are never guessed silently. A date with no year takes the year the file us
 
 ### Cram sheet before a test
 
-The night before a test, `keepfold cram` prints a one-page sheet for the nearest pending test dated today or later (`keepfold cram <test page id>` picks another one, `--out cram.md` writes a file instead of printing, `--json` prints the data). Print it from any Markdown viewer. The tests are the pages in `assessments/`; a test with no date, a past date or a result is never picked on its own.
+The night before a test, `keepfold cram` prints a one-page sheet for the nearest pending test dated today or later (`keepfold cram <test page id>` picks another one, `--out cram.md` writes a file instead of printing, `--json` prints the data). Print it from any Markdown viewer. The tests are the pages in `assessments/`; a test with no date, a past date or a result is never picked on its own. With no test coming, `keepfold cram --topic <name>` makes the same sheet for a concept, area or domain (no date line); a test and `--topic` together are refused.
 
 The sheet holds the test's concepts, weakest first, at most 25 (it says how many were left out, always the ones you know best). Keepfold finds them in the pages you already have: the test's `tests:` map (concepts, areas or domains), its `tested_concepts:` and `concepts:` links, and the concepts a track links when that track links the test. A test made from a syllabus has none of these until you add them; the sheet then says how. For each concept you get its level and how much you should still recall today, the first two lines of your note, the last two answers you got wrong or half right, and one question to test yourself with, always one you were already asked (a plain "explain it from memory" when none was). Everything is worked out when you run the command from your notes and answers. It adds no page, no answer and no setting, and your note text is shown as plain words, with no links, pictures or HTML.
 

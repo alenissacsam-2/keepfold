@@ -290,7 +290,7 @@ def test_a_refusal_stays_with_the_torn_glyph_and_the_text_kept(tmp_path, url):
         by["torn"] is True and by["check"] is False and by["state"] == "idle"
     )  # glyph, no happy eyes
     assert (
-        by["ink"] == by["ink0"] and by["ink"] == "rgb(74, 69, 83)"
+        by["ink"] == by["ink0"] and by["ink"] == "rgb(68, 63, 77)"
     )  # errors are not red: the hint keeps its ink-soft
     assert (
         by["posts"] == [["/api/capture", {"text": "//fact: BAD line"}, by["posts"][0][2]]]

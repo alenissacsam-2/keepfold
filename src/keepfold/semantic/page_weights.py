@@ -116,7 +116,11 @@ def older_versions(index: Index) -> Older:
     Faded decisions: a read of the log's change events (`reconsolidate.faded`). Nothing is
     stored."""
     versions = index.memo("older_versions", lambda: _older_versions(index))
-    return Older(versions, reconsolidate.faded(EventLog(index.vault).view()))
+    faded = reconsolidate.faded(EventLog(index.vault).view())
+    last = vars(index).get("_older")  # the same object while neither part changed
+    if last is None or last.versions is not versions or last.faded is not faded:
+        last = vars(index)["_older"] = Older(versions, faded)
+    return last
 
 
 def _import_header(title: str, body: str):
