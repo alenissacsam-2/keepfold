@@ -613,6 +613,10 @@ Keepfold's vault lives on one computer. There are two ways to use it from a phon
 
 Never put the vault in OneDrive, Dropbox, Google Drive or iCloud. Those tools can copy private pages to the cloud and break Keepfold's lock, and `keepfold doctor` warns about them. The vault's pre-push hook also refuses an ordinary `git push`, on purpose ([PRIVACY.md](PRIVACY.md#your-data)), so a git sync is a step you set up yourself.
 
+### How I work
+
+About you has a **How I work** panel. Each of your playbooks shows its `## Tools` list, which your AI apps are told to reach for in that order, and the skills and agents AI apps logged when they did that kind of task (for example "impeccable 13 of 33"). **Use these tools** keeps what was seen as your own list; **Add tool** and **Remove** edit it. A kind of task with no playbook shows only the counts: copy a starter playbook, or approve a suggested one in Review, to give it a list. Only your clicks change these lists; an AI app cannot.
+
 ### What Keepfold logs for research
 
 Keepfold keeps two kinds of row in the `.keepfold/research/` folder of your notes folder, one file a month, so that the project can study how recall works. Nothing leaves your computer.
