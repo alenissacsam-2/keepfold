@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { keyInput, swapView } from '../motion';
 import { useMedia } from '../hooks';
 import PhoneTabs from './PhoneTabs';
 import { FOLD, readFold } from './fold';
@@ -51,14 +53,22 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
     document.documentElement.toggleAttribute('data-page-night', night);
     return () => document.documentElement.removeAttribute('data-page-night');
   }, [night]);
-  // a change of place fades the page in (180 ms, 120 under reduced motion; a key press changes it at once). Only opacity: a transform on
-  // the column would make it the containing block of the Brain's fixed stage for the length of the fade
+  // A click on a place cross-fades the old page into the new one (a root view transition, --dur-page; a key press changes it at once). The new page
+  // must not start from nothing: fading the column in alone (the way a change of place used to look) shows the empty sky for a frame or two
+  // (opacity 0 over an already-hidden old page), and from a light page to the Brain's night stage that is a dark flash. Both pictures are whole for the whole fade here.
+  const go = (id: NavId) => {
+    if (keyInput() || document.hidden) return onNavigate(id);
+    void swapView(() => flushSync(() => onNavigate(id)), 'screen');
+  };
+  // Any other change of place (Back, a link in the page) fades the column in (180 ms, 120 under reduced motion; a key press changes it at once).
+  // Only opacity: a transform on the column would make it the containing block of the Brain's fixed stage for the length of the fade
   const wrap = useRef<HTMLDivElement>(null);
   const seen = useRef(current);
   useLayoutEffect(() => {
     if (seen.current === current) return;
+    const arriving = seen.current === null; // the app picks its first place from the address after the first draw: that is the page arriving, not a change of place
     seen.current = current;
-    if (document.documentElement.dataset.input === 'key') return;
+    if (arriving || document.documentElement.dataset.input === 'key' || document.documentElement.dataset.vt === 'screen') return; // the view transition is the fade
     const slow = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     wrap.current?.animate?.({ opacity: [0, 1] }, { duration: slow ? 180 : 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }, [current]);
@@ -75,8 +85,8 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
     <SearchContext.Provider value={onSearch}>
     <div className="ks" data-folded={folded || undefined}>
       <div inert={inert} className="ks-chrome">
-        <Sidebar here={here} edition={edition} current={current} folded={folded} onFold={fold} onSearch={onSearch} onNavigate={onNavigate} review={review} live={live} slot={sideSlot} />
-        <PhoneTabs here={here} edition={edition} current={current} onNavigate={onNavigate} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
+        <Sidebar here={here} edition={edition} current={current} folded={folded} onFold={fold} onSearch={onSearch} onNavigate={go} review={review} live={live} slot={sideSlot} />
+        <PhoneTabs here={here} edition={edition} current={current} onNavigate={go} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
       </div>
       <main id="main" className="ks-main" aria-busy={busy || undefined}>
         <div ref={wrap} className="ks-wrap">

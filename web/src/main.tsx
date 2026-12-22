@@ -8,6 +8,12 @@ import App from './App';
 import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
 import './input';
+import { api, embedded } from './api';
+import { setEdition } from './actions';
+import { drawWhenReady } from './firstpaint';
+import { loadSection } from './lifecycle';
+import { parseHash } from './sections';
+import { setSpaces } from './state';
 import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
@@ -26,7 +32,15 @@ startReactions(); // sounds and mascot moods, from data-sound and data-dock
 // #mascot and #md are story pages (no key, no fetch); every other address is the app. The
 // app CSP has no unsafe-inline: Base UI renders no style element (disableStyleElements) and motion is
 // used only through `m` and `animate`, which write through CSSOM.
-createRoot(document.getElementById('root')!).render(
+// The page the address names is drawn with its first data in hand (firstpaint.ts): the edition (the rail's places) and that page's own answer.
+const story = location.hash.startsWith('#mascot') || location.hash === '#md';
+const section = parseHash(location.hash.slice(1));
+const first = story || embedded() ? [] : [
+  api<{ edition?: string; spaces?: unknown }>('/api/business').then((b) => { setEdition(b.edition); setSpaces(b.spaces); }),
+  ...(section && section !== 'settings' ? [loadSection(section)] : []),
+];
+await drawWhenReady(
+  createRoot(document.getElementById('root')!),
   <CSPProvider disableStyleElements>
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
@@ -34,4 +48,5 @@ createRoot(document.getElementById('root')!).render(
       </LazyMotion>
     </MotionConfig>
   </CSPProvider>,
+  first,
 );

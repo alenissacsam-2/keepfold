@@ -177,6 +177,7 @@ TOKEN_TO_KEY = {
     "--dur-toast-out": "toastOut",
     "--dur-page": "page",
     "--dur-theme": "theme",
+    "--dur-wash": "wash",
     "--dur-number": "number",
     "--dur-kept": "kept",
 }
@@ -203,9 +204,10 @@ def test_every_motion_token_exists_and_motion_ts_mirrors_its_number():
         assert re.search(rf"{name}: \{{ type: 'spring', {spring} \}}", _MOTION_TS), name
 
 
-def test_only_the_number_roll_and_the_kept_pulse_may_pass_300_ms():
+def test_only_the_number_roll_the_kept_pulse_and_the_theme_wash_may_pass_300_ms():
+    # the wash travels across the whole window from the theme control, so it gets time to be seen as a gradient (650 ms; WAAPI runs it, no CSS animation)
     over = {t for t in TOKEN_TO_KEY if _ms(f"var({t})") > LIMIT_MS}
-    assert over == {"--dur-number", "--dur-kept"}
+    assert over == {"--dur-number", "--dur-kept", "--dur-wash"}
 
 
 # transitions that move layout: none, except a grid-row collapse (the measured-height trick, 4.4 disclosures) and what is listed here to burn down

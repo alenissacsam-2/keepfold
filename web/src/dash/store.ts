@@ -132,30 +132,41 @@ async function poll() {
   if (d.full || d.v !== V) applyDelta(d);
 }
 
-/** Live: GET /api/home until it answers, then poll every 3 s. Snapshot: fill from the blob, nothing else. */
-export async function boot() {
-  if (!LIVE) {
-    const home = JSON.parse(BLOB!.textContent || '{}') as Home;
-    V = home.v;
-    dash.set({ home: worded(home) });
-    return; // no fetch, no polling, no timer
-  }
-  for (;;) {
-    try {
-      const home = await dapi<Home>('/api/home');
+let first: Promise<void> | null = null;
+/** Live: GET /api/home until it answers (a failure waits 3 s and asks again). Snapshot: fill from the blob. Asked once: dash.tsx starts it before the first paint,
+ *  boot() joins it. */
+export function loadFirst(): Promise<void> {
+  first ??= (async () => {
+    if (!LIVE) {
+      const home = JSON.parse(BLOB!.textContent || '{}') as Home;
       V = home.v;
-      dash.set({ home: worded(home), stale: null });
-      try {
-        sessionStorage.setItem(WARM, '1');
-      } catch {
-        /* storage off */
-      }
-      break;
-    } catch (e) {
-      failed(e);
+      dash.set({ home: worded(home) });
+      return;
     }
-    await sleep(3000);
-  }
+    for (;;) {
+      try {
+        const home = await dapi<Home>('/api/home');
+        V = home.v;
+        dash.set({ home: worded(home), stale: null });
+        try {
+          sessionStorage.setItem(WARM, '1');
+        } catch {
+          /* storage off */
+        }
+        return;
+      } catch (e) {
+        failed(e);
+      }
+      await sleep(3000);
+    }
+  })();
+  return first;
+}
+
+/** Live: the first home, then poll every 3 s. Snapshot: nothing but the blob, no fetch, no polling, no timer. */
+export async function boot() {
+  await loadFirst();
+  if (!LIVE) return;
   document.addEventListener('visibilitychange', () => !document.hidden && void poll());
   pollTimer = window.setTimeout(poll, 3000);
 }

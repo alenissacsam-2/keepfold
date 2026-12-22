@@ -136,7 +136,8 @@
   --dur-toast-in: 220ms;
   --dur-toast-out: 160ms;
   --dur-page: 160ms;       /* a page cross-fade */
-  --dur-theme: 300ms;      /* the day and night cross-fade (theme.ts) */
+  --dur-theme: 300ms;      /* the day and night cross-fade (theme.ts), for a key or where the wash may not move */
+  --dur-wash: 650ms;       /* the day and night wash from the theme control (motion.ts wash(); the number lives in code, WAAPI runs it) */
   --dur-number: 450ms;     /* a number rolling to its new value */
   --dur-kept: 500ms;       /* the kept pulse */
   --press-scale: 0.97;     /* the one press scale: 80 ms down, 160 ms up */
@@ -526,12 +527,18 @@ html[data-script="indic"] :is(.t-display, .t-greeting, .t-title, .ks-brand b) { 
 
 /* ======== Page transitions: / and /manage cross-fade (WebView2 follows same-origin navigations); a reduced-motion user gets none ======== */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-/* the page cross-fade is --dur-page; a theme change (theme.ts sets html[data-vt="theme"] while it runs) is a --dur-theme fade of the whole window,
-   the chrome's own groups included, and 120 ms under reduced motion */
+/* the page cross-fade is --dur-page (a change of place inside a page runs it too: html[data-vt="screen"], Shell.tsx); a theme change (theme.ts sets html[data-vt="theme"] while it runs) is a --dur-theme fade of the whole window
+   and 120 ms under reduced motion. The chrome (rail, dock, tabs) drops its own snapshot groups for it, so it fades or washes with the page. */
+html[data-vt="theme"] .ks-side, html[data-vt="theme"] .ks-dock, html[data-vt="theme"] .ks-tabs { view-transition-name: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-page); animation-timing-function: var(--ease-out); }
 html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) {
   animation-duration: var(--dur-theme); animation-timing-function: var(--ease-out);
 }
+/* the wash (html[data-wash]: a pointer asked, movement is allowed): the old picture holds still, the new one is seen through a soft radial gradient whose size and
+   place motion.ts wash() animates from the control: solid in the middle (55%), clear at the rim, so no hard circle edge. Until it runs the mask is empty. */
+html[data-wash]::view-transition-old(root), html[data-wash]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-wash]::view-transition-new(root) { mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-repeat: no-repeat; mask-size: 0 0; }
 @media (prefers-reduced-motion: reduce) {
   html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) { animation-duration: var(--duration-reduced); }
+  html[data-vt="screen"]::view-transition-old(root), html[data-vt="screen"]::view-transition-new(root) { animation-duration: var(--duration-reduced); } /* a change of place is a 120 ms fade */
 }

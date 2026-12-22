@@ -6,6 +6,8 @@ import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import DashApp from './dash/App';
+import { loadFirst } from './dash/store';
+import { drawWhenReady } from './firstpaint';
 import './input'; // html[data-input]: a key or a pointer (the input module, base.css)
 import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
@@ -20,13 +22,15 @@ import './shell/tokens.css'; // last: it lays the glass material over the reader
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 paintStaticShell(); // the shell in the page's HTML takes the rail's chosen width
+document.documentElement.toggleAttribute('data-page-night', location.hash.startsWith('#brain')); // the Brain is a night stage: its first picture is already in the night set, not a light page that turns dark (Shell.tsx keeps it from here)
 startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with
 initGlass(); // Tier 2 glass in Chromium
 startReactions(); // sounds and mascot moods, from data-sound and data-dock
 
 // The dashboard document (/, and the snapshot): the same CSP rules as the app. Base UI
 // renders no style element (disableStyleElements) and motion is used only through `m` and `animate`.
-createRoot(document.getElementById('root')!).render(
+await drawWhenReady(
+  createRoot(document.getElementById('root')!),
   <CSPProvider disableStyleElements>
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
@@ -34,4 +38,5 @@ createRoot(document.getElementById('root')!).render(
       </LazyMotion>
     </MotionConfig>
   </CSPProvider>,
+  [loadFirst()], // the first home before the first paint (firstpaint.ts)
 );

@@ -166,10 +166,16 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
         break;
       }
       case 'click': {
+        // the browser hit-tests a running view transition (a theme wash, a fade between places), not the page under it: a click in that time hits nothing, so wait it out as a patient user would
+        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!h.dataset.vt || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
         // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
         let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
         [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
-        await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); break;
+        await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y);
+        // a click on a place runs inside a view transition (a cross-fade, Shell.tsx): the page changes in its callback, a frame after the click. The click is over
+        // when the change has happened, so a step that reads the page next sees the new one (a page that is leaving, a new document, answers nothing: ignored).
+        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (h.dataset.vt !== 'screen' || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
+        break;
       }
       case 'move': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 }); break; }
       case 'moveaway': await mouse('mouseMoved', 5, 5, { button: 'none', clickCount: 0 }); break;
