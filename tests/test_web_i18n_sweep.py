@@ -43,6 +43,7 @@ TABS = ["home", "brain", "study"]
 
 # window.__sweep(label, root) -> {label, text: [unbracketed visible text], over: [overflowing controls]}
 SWEEP = r"""
+const DATE = /^(\p{L}{2,9}\.?,? )?\d{1,2} \p{L}{3,9}\.?( \d{4})?$/u;  // [weekday] day month [year]
 window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one dialog and not the page behind it
   if (!document.querySelector(root)) return { label, text: ['no element for ' + root], over: [] };
   const skip = 'script,style,noscript,svg,canvas,textarea,kbd,[data-user-content],[translate=no],[lang]:not(html)';
@@ -57,6 +58,7 @@ window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one 
     // bracketed, a part of a bracketed string, or the digits around a bracketed month name
     if (s.startsWith('[') || s.endsWith(']') || !/\p{L}/u.test(s.replace(/\[[^\]]*\]/g, ''))) continue;
     if ((blob.includes(s) && !keys.has(s))) continue;  // what the server sent and the table does not hold
+    if (DATE.test(s)) continue;  // a day Intl wrote ("Tue 22 Dec"): never in the table, and whether it shows depends on when the screen's data landed
     // a bracketed sentence cut by inline parts ("[Press ", <kbd>Ctrl</kbd>, "~~]"): the node sits inside a bracket opened earlier in a block near it
     let a = p, whole = false;
     for (let i = 0; i < 4 && a && a !== document.body && !whole; i++, a = a.parentElement) {
@@ -252,7 +254,7 @@ def test_the_sweep_sees_a_bare_word_a_cut_off_button_and_skips_user_content(tmp_
         [
             until("!!document.getElementById('cap')", 15000),
             ev("""(() => { const d = document.createElement('div');  // styles through the CSSOM: the page's CSP refuses a style attribute
-          d.innerHTML = '<p>Bare words</p><p>[Wrapped~~]</p><p data-user-content>Note text</p><p lang="en">Own lang</p><p>[Cut <kbd>Ctrl</kbd> up~]</p><button>[Far too long for it~~~~~]</button><button>[A<br>tall<br>one~]</button>';
+          d.innerHTML = '<p>Bare words</p><p>Tue 22 Dec</p><p>[Wrapped~~]</p><p data-user-content>Note text</p><p lang="en">Own lang</p><p>[Cut <kbd>Ctrl</kbd> up~]</p><button>[Far too long for it~~~~~]</button><button>[A<br>tall<br>one~]</button>';
           document.body.append(d);
           const [wide, tall] = d.querySelectorAll('button');
           Object.assign(wide.style, { whiteSpace: 'nowrap', width: '30px', overflow: 'hidden', display: 'block' });
