@@ -83,7 +83,7 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
         </Tip>
       ) : (
         <button type="button" className="ks-search" aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}>
-          <Icon icon={SearchGlyph} /><span>{t('Search or do')}</span><kbd>{t('Ctrl K')}</kbd>
+          <Icon icon={SearchGlyph} /><span>{t('Search or do')}</span><Kbd>{t('Ctrl K')}</Kbd>
         </button>
       )}
       {!folded && slot}

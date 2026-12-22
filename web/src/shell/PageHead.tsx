@@ -14,7 +14,7 @@ type Props = {
   lead?: ReactNode;
   /** the h1's id (the skip link and the tab panel point at it) */
   id?: string;
-  /** "Monday, 11:21 AM" above the title; false hides it */
+  /** "Monday, 11:21 AM" above the title; off unless asked: Home alone shows it (R7) */
   date?: boolean;
   /** the privacy pill at the top right; the default is the shared PrivacyPill; null hides it */
   pill?: ReactNode;
@@ -31,7 +31,7 @@ type Props = {
 };
 
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
-export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display, back }: Props) {
+export default function PageHead({ title, lead, id, date = false, pill, lock, mascot, aside, display, back }: Props) {
   const now = useNow();
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
