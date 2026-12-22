@@ -397,8 +397,8 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
                 "[...document.querySelectorAll('#welcome .mascot *')].every((e) => getComputedStyle(e).animationName === 'none')"
             ),
             ev(
-                "document.getAnimations().filter((a) => a.transitionProperty !== 'opacity').length"
-            ),  # a 120 ms fade may still run
+                "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '') && a.transitionProperty !== 'opacity').length"
+            ),  # a 120 ms fade may still run; the scroll-edge fades are driven by the scroll, not the clock
             ev("window.__poses"),
         ],
         seen,
@@ -419,8 +419,8 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
     tmp_path, url, base
 ):
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
-    )
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+    )  # the scroll-edge fades (edge-t, edge-b) are driven by the scroll and only fade a mask: allowed
     p = wg_variant(base, vault=1)
     plan = {"rows": [{"change": "add", "label": "X", "file": "C:\\x"}]}
     done = wg_variant(base, vault=1, connect=1)
