@@ -1,0 +1,6 @@
+/* The phone's Keep a thought sheet: the field takes the dock's focus style, and a kept thought gets one ember ring pulse on the Keep button (the kept moment; --ember-glow is allowed here). */
+.ks-sheet .ks-capture-box:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent); }
+@media (forced-colors: active) { .ks-sheet .ks-capture-box:focus-visible { outline: 2px solid Highlight; } }
+.ks-keep-btn[data-done] { animation: ks-kept 300ms var(--ease-fold) 1; }
+@keyframes ks-kept { 0% { box-shadow: 0 0 0 0 rgb(255 91 54 / 0.55); } 40% { box-shadow: var(--ember-glow), 0 0 0 6px rgb(255 91 54 / 0.25); } 100% { box-shadow: 0 0 0 10px rgb(255 91 54 / 0); } }
+@media (prefers-reduced-motion: reduce) { .ks-keep-btn[data-done] { animation: none; } }

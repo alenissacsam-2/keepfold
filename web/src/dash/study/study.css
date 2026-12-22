@@ -91,7 +91,7 @@
 .st4-where { display: grid; align-content: start; gap: 8px; padding: 26px; }
 .st4-where p, .st4-where h2 { margin: 0; }
 .st4-where-main { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
-.st4-due { font-weight: 640; color: var(--em); }
+.st4-due { font-weight: 640; } /* ink: it is a count, not a link */
 .st4-add { justify-self: start; margin-top: 8px; max-width: 100%; height: auto; min-height: 44px; padding-block: 10px; white-space: normal; text-align: center; }
 
 /* a tile whose rows run edge to edge: the kit's Row brings its own padding */
@@ -227,7 +227,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-x:active { transform: scale(0.94); transition-duration: 80ms; }
 .st4-rv-x:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-rv-bar { display: block; height: 3px; margin-inline: 24px; border-radius: 2px; background: var(--bar); overflow: hidden; }
-.st4-rv-bar i { display: block; height: 100%; border-radius: 2px; background: var(--ember-bar); transition: width var(--duration-unfold) var(--ease-fold); }
+.st4-rv-bar i { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--ember-bar); transform-origin: left; transition: transform var(--duration-unfold) var(--ease-fold); }
 .st4-rv-card { display: flex; flex: 1; flex-direction: column; gap: 14px; padding: 28px 24px 24px; animation: st4-rv-card var(--duration-unfold) var(--ease-fold); }
 .st4-rv-card p { margin: 0; }
 .st4-rv-c { color: var(--tx2); overflow-wrap: anywhere; }
@@ -327,3 +327,21 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-endph-h { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 12px 48px 12px 24px; font-weight: 560; }
 .st4-endph-s { margin-inline-start: auto; font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; }
 @media (max-width: 559px) { .st4-endph-h { padding-inline: 16px 44px; } .st4-endph-s { margin-inline-start: 0; flex-basis: 100%; } }
+
+/* ---- premium pass ---- */
+/* the ring carries its number, as Home's does */
+.st4-ringbox { position: relative; display: grid; flex: none; place-items: center; }
+.st4-ringbox > .st4-pct { position: absolute; font-size: 10px; font-weight: 650; letter-spacing: -0.02em; }
+/* one path: its card runs the full width, the title on the left and where you are on the right; the tiles below align to the top */
+@media (min-width: 720px) {
+  .st4-path-list:has(> li:only-child) { grid-template-columns: minmax(0, 1fr); }
+  .st4-path-list > li:only-child .st4-path-a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; column-gap: 32px; }
+  .st4-path-list > li:only-child .st4-steps { grid-column: 1; }
+  .st4-path-list > li:only-child .st4-path-d { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* a disclosure opens and closes by height (220 ms); a browser without ::details-content opens it at once */
+:is(.st4-fold, .st4-past, .st4-group, .st4-endph) { interpolate-size: allow-keywords; }
+:is(.st4-fold, .st4-past, .st4-group, .st4-endph)::details-content { block-size: 0; overflow: clip; transition: block-size 220ms var(--ease-fold), content-visibility 220ms allow-discrete; }
+:is(.st4-fold, .st4-past, .st4-group, .st4-endph)[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) { :is(.st4-fold, .st4-past, .st4-group, .st4-endph)::details-content { transition: none; } }
+html[data-input="key"] .st4-rv-card { animation: none; }

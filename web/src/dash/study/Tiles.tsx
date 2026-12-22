@@ -72,7 +72,7 @@ export function ExplainTile({ h }: { h: Home }) {
         {rows.map((i: any) => (
           <li key={i.id}>
             <span className="st4-mname"><span data-user-content>{i.title}</span><em>{(KIND[i.kind] ?? (() => ''))()}</em></span>
-            <Btn variant="ghost" sm onClick={() => void copyText(`/keepfold learn ${i.id}`)} aria-label={t('Explain back: {title}', { title: i.title })}>{t('Explain')}</Btn>
+            <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${i.id}`)} aria-label={t('Explain back: {title}', { title: i.title })}>{t('Explain')}</Btn>
           </li>
         ))}
       </ul>

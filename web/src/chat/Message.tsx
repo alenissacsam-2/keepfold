@@ -23,7 +23,7 @@ const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 
 /** What is still missing, and the button that sets each up (the missing board over the log, and a failed answer's). */
-export function Missing({ keys, why }: { keys: string[]; why?: string | null }) {
+export function Missing({ keys, why, quiet }: { keys: string[]; why?: string | null; quiet?: boolean }) {
   return (
     <Tile className="chat-missing">
       <p className="soft">{why || tn(keys.length, 'Chat needs one thing on this computer. Still missing:', 'Chat needs two things on this computer. Still missing:')}</p>
@@ -32,7 +32,7 @@ export function Missing({ keys, why }: { keys: string[]; why?: string | null }) 
         return (
           <div key={k} className="chat-miss">
             <div><strong>{title}</strong> <span className="soft">{value}</span><p className="soft small">{help}</p></div>
-            <Btn variant={STEP_VARIANT[Math.min(i, 1)]} onClick={() => show('setup', true)}>{label}</Btn>
+            <Btn variant={quiet ? 'secondary' : STEP_VARIANT[Math.min(i, 1)]} onClick={() => show('setup', true)}>{label}</Btn>
           </div>
         );
       })}
@@ -49,7 +49,10 @@ export function User({ m }: { m: Msg }) {
   );
 }
 
-// each stage with a live count, so a slow one never looks frozen
+/** Three dots that rise and fall in turn (opacity only); still under reduced motion. */
+export const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
+
+// each stage with the dots; a slow one adds a live count after 5 s, so it never looks frozen
 function Thinking({ m }: { m: Msg }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -57,7 +60,8 @@ function Thinking({ m }: { m: Msg }) {
     return () => clearInterval(tm);
   }, []);
   const secs = Math.floor((Date.now() - (m.t0 ?? Date.now())) / 1000);
-  return <p className="thinking">{t('{what}… {secs} s', { what: m.thinking ? t('Thinking') : m.step || t('Sending your question'), secs: String(secs) })}</p>;
+  const what = m.thinking ? t('Thinking') : m.step || t('Sending your question');
+  return <p className="thinking"><Dots />{secs >= 5 ? t('{what}… {secs} s', { what, secs: String(secs) }) : t('{what}…', { what })}</p>;
 }
 
 function CopyButton({ text }: { text: () => string }) {
@@ -289,13 +293,13 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
         <div className="who">
           <span className="visually-hidden">Keepfold</span>
           {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
-          {!live && m.seconds ? <span>{t('{n} s', { n: String(Math.round(m.seconds)) })}</span> : null}
+          {!live && Math.round(m.seconds ?? 0) >= 1 ? <span>{t('{n} s', { n: String(Math.round(m.seconds ?? 0)) })}</span> : null}
         </div>
         {m.off && !live && <OffLine o={m.off} />}
         {m.facts && <FactsBox f={m.facts} />}
         <Tile className="bub" data-live={live || undefined}>
           {live && !m.text ? <Thinking m={m} />
-            : m.thinking && !m.text ? <p className="thinking">{t('thinking…')}</p>
+            : m.thinking && !m.text ? <p className="thinking"><Dots />{t('thinking…')}</p>
               : <Md text={m.text} cite={cite} open={shown ? String(shown.n) : null} caret={live} />}
           {shown && p && <Passage s={shown} p={p} close={() => void open(shown)}
             unlock={async () => {

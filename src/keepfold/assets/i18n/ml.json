@@ -2515,5 +2515,10 @@
   "Reference": "റഫറൻസ്",
   "Settings": "ക്രമീകരണങ്ങൾ",
   "Type": "തരം",
-  "Your messages only": "നിങ്ങളുടെ സന്ദേശങ്ങൾ മാത്രം"
+  "Your messages only": "നിങ്ങളുടെ സന്ദേശങ്ങൾ മാത്രം",
+  "Answers come from your lists until setup is done.": "സജ്ജീകരണം തീരുന്നതുവരെ ഉത്തരങ്ങൾ നിങ്ങളുടെ പട്ടികകളിൽ നിന്നാണ്.",
+  "Ask your notes. Answers show the pages they used.": "നിങ്ങളുടെ നോട്ടുകളോട് ചോദിക്കൂ. ഉത്തരം ഉപയോഗിച്ച പേജുകൾ കാണിക്കും.",
+  "Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.": "നിങ്ങളുടെ എല്ലാ AI ആപ്പുകളും പങ്കിടുന്ന ഒരൊറ്റ ഓർമ്മയാണ് Keepfold. ഇത് ഈ കമ്പ്യൂട്ടറിലെ ഒരു ഫോൾഡറിലാണ്, നിങ്ങളുടേതാണ്. നിങ്ങൾ ബന്ധിപ്പിച്ച ആപ്പ് ചോദിക്കുന്നത് മാത്രമേ പുറത്തുപോകൂ.",
+  "Write it or paste it.": "എഴുതുക അല്ലെങ്കിൽ പേസ്റ്റ് ചെയ്യുക.",
+  "{what}…": "{what}…"
 }

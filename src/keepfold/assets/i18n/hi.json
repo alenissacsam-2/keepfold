@@ -2516,5 +2516,10 @@
   "Reference": "संदर्भ",
   "Settings": "सेटिंग",
   "Type": "प्रकार",
-  "Your messages only": "सिर्फ़ आपके संदेश"
+  "Your messages only": "सिर्फ़ आपके संदेश",
+  "Answers come from your lists until setup is done.": "सेटअप पूरा होने तक जवाब आपकी सूचियों से आते हैं।",
+  "Ask your notes. Answers show the pages they used.": "अपने नोट्स से पूछें। जवाब में दिखता है कि कौन से पेज इस्तेमाल हुए।",
+  "Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.": "Keepfold एक ऐसी याददाश्त है जो आपके सभी AI ऐप्स साझा करते हैं। यह इस कंप्यूटर के एक फ़ोल्डर में रहती है और आपकी अपनी है। आपका जोड़ा हुआ ऐप जो माँगता है, सिर्फ़ वही बाहर जाता है।",
+  "Write it or paste it.": "लिखें या पेस्ट करें।",
+  "{what}…": "{what}…"
 }

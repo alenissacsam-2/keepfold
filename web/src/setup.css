@@ -103,8 +103,8 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 .wg-body { padding-bottom: 16px; }
 .wg-slide { position: relative; animation: wg-fwd var(--duration-unfold) var(--ease-fold); }
 .wg-slide[data-dir="b"] { animation-name: wg-back; }
-@keyframes wg-fwd { from { opacity: 0; transform: translateX(16px); } }
-@keyframes wg-back { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes wg-fwd { from { opacity: 0; transform: translateX(12px); } }
+@keyframes wg-back { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .wg-slide, .wg-slide[data-dir="b"] { animation: none; } } /* the Back rule above names a longer selector, so it needs its own line here */
 .wg-lead { margin: 0 0 12px; padding: 0 24px; color: var(--tx2); }
 .wg-sec { margin-bottom: 12px; padding: 0 24px; }
@@ -152,3 +152,17 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 .wg-ed-line { position: relative; padding-inline-start: 14px; font-size: 13.5px; line-height: 1.4; }
 .wg-ed-line::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
 @media (forced-colors: active) { .wg-ed[data-checked] { forced-color-adjust: none; box-shadow: 0 0 0 3px Highlight; } }
+
+/* ---- premium pass: the welcome guide holds one height, fades its scroll edges, keeps its prompts inside the padding ---- */
+/* the sheet no longer jumps between steps: one height, the body scrolls (a phone is already a full screen) */
+@media (min-width: 600px) { #welcome.dsheet { height: min(680px, calc(100dvh - 32px)); } }
+/* scroll fades: 24 px at an edge that has more to scroll (welcome.tsx sets data-fade-t and data-fade-b from the scroll position) */
+#welcome .dsheet-body { --wg-fade-t: 0px; --wg-fade-b: 0px; mask-image: linear-gradient(to bottom, transparent, #000 var(--wg-fade-t), #000 calc(100% - var(--wg-fade-b)), transparent); }
+#welcome .dsheet-body[data-fade-t] { --wg-fade-t: 24px; }
+#welcome .dsheet-body[data-fade-b] { --wg-fade-b: 24px; }
+/* a step arrives with a slide only for the pointer; Next and Back on the keyboard change at once */
+html[data-input="key"] .wg-slide, html[data-input="key"] .wg-slide[data-dir="b"] { animation: none; }
+/* the prompts: body face, inside the 24 px padding, a 4% ink well with Copy at the right */
+#welcome .st-code { margin: 8px 24px; background: color-mix(in srgb, var(--tx) 4%, transparent); box-shadow: none; }
+#welcome .st-code pre { font: inherit; font-size: 15px; line-height: 1.5; }
+@media (max-width: 599.98px) { #welcome .st-code { margin-inline: 16px; } }

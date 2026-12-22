@@ -140,14 +140,14 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
         ["Find matching notes", "search model not downloaded", "Set up the search model"],
         ["Write answers", "local model not running", "Set up a local model"],
     ]
-    assert g["variants"] == ["primary", "secondary"]  # the first missing step is the one lit button
+    assert g["variants"] == ["secondary", "secondary"]
     assert (
         "Without it" in g["works"][0] and "Without it" in g["works"][1]
     )  # what still works without each
     assert g["nocard"] == [
-        False,
         True,
-    ]  # no chats: a quiet line, not an empty card; the starters sit in a card
+        True,
+    ]  # no chats: the card shows from the start with a line inside; the starters sit in a card
     assert (
         g["data"][0]
         == "Until then, Chat can still answer questions like these from what Keepfold already has:"
@@ -222,8 +222,8 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
     r.js("window.__stream.push({t: 'think'})")
     r.until("document.querySelector('.thinking').textContent.startsWith('Thinking')")
     r.until(
-        "/^Thinking… [1-9]\\d* s$/.test(document.querySelector('.thinking').textContent)", 6000
-    )  # the count ticks once a second: wait for it to reach 1
+        "/^Thinking… [5-9]\\d* s$/.test(document.querySelector('.thinking').textContent)", 9000
+    )  # the count joins after 5 s: wait for it
     r.ev("tick", "document.querySelector('.thinking').textContent")
     r.js("window.__stream.push({t: 'tok', s: 'Because '}, {t: 'tok', s: 'of **light** [1].'})")
     r.until("!!document.querySelector('.caret')")
@@ -245,15 +245,17 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
     r.ev("sound_done", "document.getElementById('chat-send').dataset.sound")
     g = r.go(tmp_path, url)
     assert g["sound_busy"] == "skip" and g["sound_done"] == "keep"
-    assert g["sending"][0].startswith("Sending your question… ") and g["sending"][0].endswith(" s")
+    assert (
+        g["sending"][0] == "Sending your question…"
+    )  # the dots carry the wait; a count joins after 5 s
     assert g["sending"][1:] == [
         "true",
         "Stop",
         "Stop the answer",
         "",
     ]  # the question left the box
-    assert re.fullmatch(r"Searching your pages… \d+ s", g["step"]) and re.fullmatch(
-        r"Thinking… [1-9]\d* s", g["tick"]
+    assert re.fullmatch(r"Searching your pages…( \d+ s)?", g["step"]) and re.fullmatch(
+        r"Thinking… [5-9]\d* s", g["tick"]
     )
     assert g["text"][0] is False  # the first text replaces the thinking line
     assert g["text"][1] == "Because of light 1." and g["text"][2] is True and g["text"][3] == 1
