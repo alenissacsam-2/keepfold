@@ -60,8 +60,8 @@ def test_every_entry_is_wholly_meitei_mayek_or_wholly_bengali():
     for field, value in PACK.items():
         if field in ("@meta", "script", "digits"):
             continue
-        for ws in value.values() if isinstance(value, dict) else [value]:
-            for entry in ws:
+        for part, ws in value.items() if isinstance(value, dict) else [(None, value)]:
+            for entry in ws if part != "roman" else ():  # the Latin-letter words have no script
                 for w in entry.split():
                     assert bool(MEITEI.search(w)) != bool(BENGALI.search(w)) or w == "{n}", w
 

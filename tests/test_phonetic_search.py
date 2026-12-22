@@ -643,3 +643,21 @@ def test_an_urdu_query_never_meets_the_keys_of_a_persian_or_arabic_page(arabic):
     assert semantic.keyword_arm._marks(urdu) == ""
     assert semantic.keyword_arm._marks("کتاب") == semantic.keyword_arm.ARABIC_SCRIPT
     assert "ketabkhane" not in semantic._phonetic(idx, urdu)
+
+
+@pytest.fixture
+def meitei(root):
+    note(root, "notes/phys.md", 'title: "ꯐꯤꯖꯤꯛꯁ ꯅꯣꯠ"\n', "# ꯐꯤꯖꯤꯛꯁ ꯅꯣꯠ\n\nꯑꯩꯒꯤ ꯅꯤ ꯃꯦꯁ꯫")
+    return root
+
+
+def test_a_long_meitei_word_is_found_by_its_latin_spelling(meitei):
+    assert semantic._phonetic(index(meitei), "fijiks") == {"phys": 1.0}
+
+
+def test_a_short_meitei_skeleton_meets_no_page(meitei):
+    """ "ni" (ꯅꯤ) and "mes" are one syllable or two: the same few letters are a Swahili, Vietnamese
+    or Telugu query word, so a Meitei page keeps only skeletons of VARIANT_MIN letters."""
+    assert translit.columns("", "ꯅꯤ ꯃꯦꯁ ꯅꯣꯠ")[1] == ""
+    for query in ("ni", "mes", "not"):
+        assert semantic._phonetic(index(meitei), query) == {}

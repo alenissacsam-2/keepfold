@@ -78,3 +78,19 @@ def test_the_stopwords_leave_the_topic_and_the_negator_is_read():
 
 def test_a_stopword_of_the_pack_is_dropped_from_a_query_in_any_company():
     assert query_words._words("physics ᱯᱚᱛᱚᱵ ᱨᱮ") == ["physics", "ᱯᱚᱛᱚᱵ"]
+
+
+def test_romanised_stopwords_leave_a_query_typed_in_latin_letters():
+    """One of the pack's Latin-letter words, of 3+ letters, in a query with no English function
+    word shows the query is Santali, and the pack's romanised stopwords then leave it."""
+    assert query_words._words("unkin physics algebra okare") == ["physics", "algebra"]
+    assert query_words._words("physics algebra aben") == ["physics", "algebra"]
+
+
+def test_a_romanised_santali_word_stays_in_a_query_that_is_not_santali():
+    assert query_words._words("what aben means") == ["aben", "means"]  # an English function word
+    assert query_words._words("physics algebra") == ["physics", "algebra"]
+    # left out: English words and names (ale, uni, abo, cet, kin, ban, chet, khon, hon), English
+    # and Hindi function words (do, ko)
+    left_out = {"ale", "uni", "abo", "cet", "kin", "ban", "chet", "khon", "hon", "do", "ko"}
+    assert not set(pack()["stopwords"]["roman"]) & left_out
