@@ -11,6 +11,8 @@ ERROR_NEXT = {
     "no_session": "Nothing to close; carry on.",
     "read_only_mode": "Stay within this mode's tools, or call keepfold_end and retry.",
     "unknown_concept": "Use a did_you_mean id, or keepfold_add the concept first.",
+    "ask_first": "Call keepfold_ask, show the user its question, then call keepfold_grade with "
+    "the item_id it returned and their answer.",
     "duplicate_suggested": "Use the suggested id, or repeat the call with force=true.",
     "vault_locked": "Retry in a moment.",
     "disk_full": "Tell the user the disk is full and ask them to free space; nothing was saved. "

@@ -30,6 +30,7 @@ __all__ = [
     "prompt_row",
     "sync_rows",
     "pass_rows",
+    "night_gap_row",
     "moved_row",
     "archive_row",
     "git_row",
@@ -95,7 +96,8 @@ def rows(root: Path | None) -> list[dict]:
     if v["ok"]:
         out += [r for r in (prompt_row(root), capture_health.capture_row(root)) if r]
         out += sync_rows(root)
-    return out + pass_rows(scope)
+    gap = night_gap_row(scope)
+    return out + pass_rows(scope) + ([gap] if gap else [])
 
 
 def _vault_row(v: dict) -> dict:
@@ -355,6 +357,33 @@ def pass_rows(root: Path | None) -> list[dict]:
         log.exception("pass health read failed")
         return []
     return [_pass_row(p) for p in passes if p["fails"]]
+
+
+def night_gap_row(root: Path | None) -> dict | None:
+    """One warn row while the night passes are on but have not run for over 3 days and unfiled
+    chats piled up (night.health.gap); None otherwise."""
+    from keepfold.night import health
+
+    try:
+        found = health.gap(root)
+    except Exception:  # noqa: BLE001  (a Status row must never cost the board)
+        log.exception("night gap read failed")
+        return None
+    if found is None:
+        return None
+    day, chats = found
+    value = (
+        t("Night passes have not run since {day}; {n} chats unfiled", day=day, n=chats)
+        if day
+        else t("Night passes have not run yet; {n} chats unfiled", n=chats)
+    )
+    return make_row(
+        "night-gap",
+        t("Night shift"),
+        "warn",
+        value,
+        t("Keepfold files your chats into topics while it is open; open it and they catch up."),
+    )
 
 
 def _pass_row(p: dict) -> dict:

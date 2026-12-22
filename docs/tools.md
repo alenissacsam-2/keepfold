@@ -332,6 +332,8 @@ Ids are unique across all kinds. An id already used by a note of another kind fa
 
 Write budget: the write that first takes the session past 10 patches + adds, or past 40 asks + grades + logs, appends a one-time "This session has made N changes" or "has recorded N events; consider wrapping up with keepfold_end." to its `next`. It never blocks. Mistakes minted by `keepfold_grade` are listed as `- added mistake <id>`.
 
+**Night tick.** After the answer is built, a session close in the MCP server (this tool, the 2 h idle close, the next `keepfold_start` or a new chat's prime) starts one night tick on a background thread: every registered night pass once, tier 0 (no model, no network), 30 seconds each, only while `app.night` is on (the default for the student and personal editions). It never delays the answer, and a close that finds a tick running starts none.
+
 **Returns** `{display, counts:{asked, graded, logged, patched, added}, unchecked[], commit, next:"session closed"}`. `unchecked` (and the start card's "Taught, not yet checked") follow the planner lane's rule (`planner.fresh_unchecked`): newest taught first, nothing taught more than 7 days ago.
 
 Close also regenerates `index.md` (non-private notes by kind, concepts domain > area with state glyphs) and appends `## [YYYY-MM-DD] session | <mode>, N changes` to `log.md`.

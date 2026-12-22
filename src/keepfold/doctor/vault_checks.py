@@ -27,6 +27,7 @@ __all__ = (
     "check_import_shapes",
     "check_claims",
     "check_contract_size",
+    "check_night_gap",
 )
 
 
@@ -268,3 +269,19 @@ def check_contract_size(root: Path) -> tuple[str, str, str, str]:
             "Trim the core rules or move domain-specific ones under `## Domain overrides`.",
         )
     return "PASS", name, f"{n} characters", ""
+
+
+def check_night_gap(root: Path) -> tuple[str, str, str, str]:
+    """WARN when the night passes are on but have not run for over 3 days while unfiled chats
+    piled up (night.health.gap)."""
+    from keepfold import flags
+    from keepfold.night import health
+
+    if (found := health.gap(root)) is None:
+        return "PASS", "Night passes", "on" if flags.night() else "off", ""
+    return (
+        "WARN",
+        "Night passes",
+        health.gap_text(found),
+        "Open the Keepfold app (it runs them while it is open), or run `keepfold night run --all`.",
+    )

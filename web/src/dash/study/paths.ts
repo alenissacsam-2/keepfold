@@ -51,10 +51,22 @@ export function whereYouAre(p: PathRow): Where {
 }
 
 type Companies = NonNullable<PathRow['companies']>;
-/** The placement companies: open ones first as sent, closed ones apart as the "Past companies" list. */
-export function companiesOf(p: PathRow): { open: Companies; past: Companies } {
-  const all = p.companies || [];
-  return { open: all.filter((c) => !c.closed), past: all.filter((c) => c.closed) };
+export type CompanyGroups = Record<'upcoming' | 'waiting' | 'done' | 'idle', Companies>;
+const soonest = (c: Companies[number]) => Math.min(...(c.rounds ?? []).filter((r) => r.status === 'upcoming').map((r) => r.days_left ?? Infinity));
+/** The one group a company stands in: done when closed, not applied when no stage was reached, upcoming with a round ahead, else waiting for a result (or for news, with no round yet), else done. */
+function groupOf(c: Companies[number]): keyof CompanyGroups {
+  const rounds = c.rounds ?? [];
+  if (c.closed) return 'done';
+  if (!c.stage) return 'idle';
+  if (rounds.some((r) => r.status === 'upcoming')) return 'upcoming';
+  return !rounds.length || rounds.some((r) => r.status === 'waiting') ? 'waiting' : 'done';
+}
+/** The placement companies in four groups, as sent (upcoming ones by the nearest round first). */
+export function companiesOf(p: PathRow): CompanyGroups {
+  const out: CompanyGroups = { upcoming: [], waiting: [], done: [], idle: [] };
+  for (const c of p.companies || []) out[groupOf(c)].push(c);
+  out.upcoming.sort((a, b) => soonest(a) - soonest(b));
+  return out;
 }
 
 /** The topics (domains) of a path, each with the mean recall of the path's own concepts only (not the whole domain). */

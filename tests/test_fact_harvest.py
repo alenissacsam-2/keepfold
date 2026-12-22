@@ -14,7 +14,7 @@ from test_safety_net import AT, NOW, Runner, chat
 from typer.testing import CliRunner
 from ulid import ULID
 
-from keepfold import claims, cli, dashboard, review
+from keepfold import claims, cli, dashboard, flags, review
 from keepfold import fact_harvest as fh
 from keepfold import safety_net as sn
 from keepfold.app import server
@@ -22,6 +22,14 @@ from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
+
+
+@pytest.fixture(autouse=True)
+def night_off(monkeypatch):
+    """The app's own passes (`auto`, `after_chat`) run only with app.night off, which is no longer
+    the default: with it on the night's extract pass reads the chats instead."""
+    monkeypatch.setattr(flags, "night", lambda: False)
+
 
 PUNE = {"page": "profile", "fact": "Moved to Pune", "quote": "I moved to Pune last month"}
 
@@ -196,6 +204,12 @@ def test_cli(root, monkeypatch):
     r = CliRunner().invoke(cli.app, ["fact-harvest", "--vault", str(root)])
     assert r.exit_code == 0, r.output
     assert "1 saved" in r.output and "keepfold undo s_" in r.output
+
+
+def test_the_app_passes_leave_the_chats_to_the_night_while_it_is_on(app, monkeypatch):
+    chat(app.root, "c1", "I moved to pune last month")
+    monkeypatch.setattr(flags, "night", lambda: True)
+    assert fh.auto(app) is None and fh.after_chat(app) is None
 
 
 def test_the_app_pass_waits_for_jobs_and_runs_the_model_when_loaded(app, monkeypatch):

@@ -10,8 +10,13 @@ def _get(section, key: str):
 
 
 def night() -> bool:
-    """`app.night`: the night pass, off unless set to true."""
-    return _get(taint.config().get("app"), "night") is True
+    """`app.night`: the night passes. On for the student and personal editions unless set to
+    false, so chats get read and filed without anyone turning it on; the business edition runs them
+    only when set to true. An unreadable config keeps them off (its privacy choices fail closed)."""
+    if taint.config_error():
+        return False
+    v = _get(taint.config().get("app"), "night")
+    return v if isinstance(v, bool) else edition() != "business"
 
 
 def warm_hook() -> bool:
