@@ -174,13 +174,29 @@ def tools(vault: Vault, client: str) -> str:
 STUDY_TOOLS = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end")
 
 
+_EDITION: tuple = (None, "student")  # (config file stamp, edition) of the last read
+
+
+def edition_now() -> str:
+    """flags.edition(), re-parsed only when config.yaml changed (it runs on every MCP call)."""
+    global _EDITION
+    from keepfold import flags, taint
+
+    try:
+        st = taint._config_path().stat()
+        key = (str(taint._config_path()), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None  # no file: the default, read fresh (cheap)
+    if key is None or _EDITION[0] != key:
+        _EDITION = (key, flags.edition())
+    return _EDITION[1]
+
+
 def unlisted() -> tuple[str, ...]:
     """The tools tools/list leaves out for the edition: the study tools in Personal
     and Business, none in Student. Only the list changes: a call by name still runs, and no
     note or event changes shape."""
-    from keepfold import flags
-
-    return () if flags.edition() == "student" else STUDY_TOOLS
+    return () if edition_now() == "student" else STUDY_TOOLS
 
 
 def scopes_for(data: dict, client: str) -> frozenset[str] | None:
