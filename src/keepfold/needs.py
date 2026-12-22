@@ -13,6 +13,7 @@ nothing is written, no event is added.
 from __future__ import annotations
 
 import re
+import threading
 import unicodedata
 from bisect import bisect
 from datetime import date
@@ -530,10 +531,18 @@ def _page_rows(id: str, n, body: str, role, hypo, me) -> list[tuple[str, str, st
     return out
 
 
+_SCAN_LOCK = threading.Lock()  # folds of one index never interleave on its `held`
+
+
 def _scan(index: Index, held: dict, stop=None) -> list[tuple[str, str, str, str]]:
     """Every (family, day, page id, sentence) held now, in page id order, whatever `today` is.
     `held` (page id -> (body identity, rows)) keeps each page's rows: a page whose body did not
     change is not read again, a page gone from the index drops out. `stop`: a set Event ends it."""
+    with _SCAN_LOCK:
+        return _scan_locked(index, held, stop)
+
+
+def _scan_locked(index: Index, held: dict, stop) -> list[tuple[str, str, str, str]]:
     role, hypo, _, me = _guards()
     fresh = {}
     for id, n in index.iter_notes(("resource", "me")):  # streams: no sorted() over bodies
@@ -545,7 +554,7 @@ def _scan(index: Index, held: dict, stop=None) -> list[tuple[str, str, str, str]
         key = (n["kind"], str(n["fields"].get("date")), hash(body))  # page_date reads these
         old = held.get(id)
         fresh[id] = old if old and old[0] == key else (key, _page_rows(id, n, body, role, hypo, me))
-    held.clear()  # shortcut: two folds at once (a read beside the thread) may lose one's pages
+    held.clear()
     held.update(fresh)
     return [r for id in sorted(fresh) for r in fresh[id][1]]
 

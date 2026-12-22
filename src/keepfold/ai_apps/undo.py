@@ -39,13 +39,15 @@ def _app_files(t) -> list[Path]:
 
 
 def _backups(f: Path) -> list[tuple[str, int, str]]:
-    """(stamp, number, file name) of each `<f>.keepfold-<stamp>.bak` beside `f`, oldest first."""
-    pat = re.compile(re.escape(f.name) + r"\.keepfold-(\d{8}-\d{6})(?:-(\d+))?\.bak")
+    """(stamp, number, file name) of each `<f>.keepfold-<stamp>.bak` (the file as it was) or
+    `.new` (an empty marker: Keepfold created the file) beside `f`, oldest first."""
+    pat = re.compile(re.escape(f.name) + r"\.keepfold-(\d{8}-\d{6})(?:-(\d+))?\.(?:bak|new)")
     try:
         names = os.listdir(f.parent)
     except OSError:
         return []
-    return sorted((m[1], int(m[2] or 0), n) for n in names if (m := pat.fullmatch(n)))
+    found = ((m[1], int(m[2] or 0), n) for n in names if (m := pat.fullmatch(n)))
+    return sorted(found, key=lambda b: (*b[:2], b[2].endswith(".bak")))  # a `.bak` after a `.new`
 
 
 def _newest_backup(f: Path) -> tuple[str, int, str] | None:
@@ -63,8 +65,7 @@ def undo_files(t) -> list[tuple[Path, Path, str]]:
     """(file, its newest `<file>.keepfold-<stamp>.bak`, stamp) for the last change to app `t`:
     the files whose newest backup is within a minute of the newest backup of any of them (one
     Apply backs up each file it touches, a second or two apart). [] when there is none.
-    shortcut: a file a fresh Apply created has no backup, so Undo leaves it in place; upgrade
-    when the owner asks Undo to delete what Apply created (record created files at write time)."""
+    A file a fresh Apply created has a `.new` marker, not a backup (`undo_last` deletes it)."""
     found = []
     for f in _app_files(t):
         if best := _newest_backup(f):
@@ -109,6 +110,11 @@ def undo_last(target_id: str) -> list[dict]:
         )
     rows = []
     for f, bak, _ in found:
+        if bak.suffix == ".new":  # Keepfold created it: Undo removes it, after a backup
+            backup(f)
+            f.unlink(missing_ok=True)
+            rows.append(_row(f, "removed", bak.name))
+            continue
         data = bak.read_bytes()
         backup(f)
         atomic.replace(f, data)

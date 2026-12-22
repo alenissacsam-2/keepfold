@@ -572,3 +572,26 @@ def test_a_pdf_from_a_sign_in_site_is_private(v, net):
     u = "https://login.example.org/signin/a.pdf"
     put_pdf(net, u, make_pdf())
     assert webclip.clip(v, [u])["private"] == 1
+
+
+def test_path_secrets_unlisted_parameters_and_emails_never_reach_the_address():
+    """RS-30: the `From:` line keeps the path and a short list of parameters, and nothing else a
+    link could carry: a secret segment becomes a short hash (two links stay two pages)."""
+    c = webclip.canonical
+    got = c("https://example.org/s/SeCr3tTok3n/notes?token=T0K&sig=S1G&utm_source=x&page=2")
+    assert got.startswith("https://example.org/s/~") and got.endswith("/notes?page=2")
+    assert "SeCr3tTok3n" not in got and "T0K" not in got and "S1G" not in got
+    doc = "https://docs.example.org/document/d/1aB9xQ7ZkLmN0pRsTuVwXyZ12345abcdE/edit"
+    assert "1aB9xQ7ZkLmN0pRsTuVwXyZ12345abcdE" not in c(doc)
+    assert c(doc) != c(doc.replace("1aB9", "1aB8"))
+    other = c("https://example.org/invite/abc123/join?lang=en&t=1&q=me%40example.org")
+    assert "abc123" not in other and "example.org/invite/~" in other and "%40" not in other
+    assert "/join?lang=en&q=~" in other and other.endswith("&t=1")  # the email is a hash
+    assert c("https://f.example.org/view.php?t=1") != c("https://f.example.org/view.php?t=2")
+    readable = "https://example.org/blog/My-Post-About-Python-3-Release-2026"
+    assert c(readable) == readable
+    assert "user@example.com" not in c("https://example.org/u/user@example.com/p")
+    assert c("https://example.org/a/slug-with-2026-numbers?id=7") == (
+        "https://example.org/a/slug-with-2026-numbers?id=7"
+    )
+    assert c(got) == got and c(other) == other  # idempotent

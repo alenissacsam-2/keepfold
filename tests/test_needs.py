@@ -637,3 +637,33 @@ def test_a_deadline_past_the_shown_cut_still_expires_the_sentence(tmp_path):
     held = needs.standing(ix, "2026-07-07")
     assert [len(g[2]) for g in held] == [needs.SHOWN_CHARS]  # shown cut, read in full
     assert needs.standing(ix, "2026-07-20") == []
+
+
+def test_two_folds_of_one_index_do_not_interleave(tmp_path, monkeypatch):
+    """RS-18: a read beside the background thread ran a second fold while the first was still
+    filling the shared page cache, so each page was read twice and one fold's pages could be
+    lost. Now the second fold waits and finds the first one's rows."""
+    import threading
+
+    pages = {f"chat-2026-03-0{d}-x": chat((f"2026-03-0{d}", "I use a wheelchair.")) for d in "12"}
+    ix, held, calls = view(tmp_path, pages), {}, []
+    first_in, release = threading.Event(), threading.Event()
+    real = needs._page_rows
+
+    def slow(*a):
+        calls.append(a[0])
+        if len(calls) == 1:
+            first_in.set()
+            release.wait(5)
+        return real(*a)
+
+    monkeypatch.setattr(needs, "_page_rows", slow)
+    a = threading.Thread(target=needs._scan, args=(ix, held))
+    b = threading.Thread(target=needs._scan, args=(ix, held))
+    a.start()
+    assert first_in.wait(5)
+    b.start()
+    b.join(0.3)  # the second fold is waiting, not reading
+    release.set()
+    a.join(5), b.join(5)
+    assert sorted(calls) == sorted(pages) and sorted(held) == sorted(pages)
