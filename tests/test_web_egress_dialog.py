@@ -54,7 +54,7 @@ BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = get
 
 ROWS = """[...document.querySelectorAll('#egress .kr-row')].map((r) => ({ id: r.id, label: r.querySelector('.kr-label').textContent,
   state: r.closest('.eg-group').querySelector('h3').textContent, detail: r.querySelector('.kr-detail').textContent,
-  last: (r.querySelector('.kr-val') || {}).textContent || null, stamp: (r.querySelector('.date-label') || {}).title || null }))"""
+  last: (r.querySelector('.kr-val') || {}).textContent || null, stamp: !!r.querySelector('.date-label[tabindex="0"]:not([title])') }))"""
 
 
 GETS = "window.__urls.filter((u) => u === 'GET /api/egress').length"
@@ -183,7 +183,7 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     assert upd["state"] == "Always"
     assert (
         re.fullmatch(r"Last run: \d+ days ago", upd["last"]) and upd["stamp"]
-    )  # the exact time rides in the title
+    )  # the exact time rides in a Tip (focusable, no native title)
     assert upd["detail"].startswith(
         "A request for the newest Keepfold version"
     )  # the registry's own words, first letter up

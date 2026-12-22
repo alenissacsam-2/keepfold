@@ -64,7 +64,7 @@ ROWINFO = """(() => { const r = document.querySelector('%s'); const v = r.queryS
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_status_warns_when_history_imports_stopped(tmp_path, url):
-    """A stale import: Status says when in words ("days ago", the exact time in a title, shown on keyboard focus) with Import
+    """A stale import: Status says when in words ("days ago", the exact time in a Tip, shown on hover and on keyboard focus) with Import
     new history now; while the receiver does not start at login the row says new history comes in only while Keepfold runs, and
     Start at login confirms in a toast. With login on, that line and its button are gone."""
     jobs = "() => ({job: {name: window.__last === '/api/browse/login' ? 'Start at login' : 'Importing browsing history', section: 'browse', running: false, cancellable: false, line: '', seconds: 1, error: null, result: {ok: true}}})"
@@ -87,7 +87,7 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
                 "!!document.querySelector('.tip')"
             ),  # the tip opens after its hover/focus delay: wait for it, not a fixed 800 ms
             ev("[...document.querySelectorAll('.tip')].map((t) => t.textContent)"),
-            ev("document.querySelector('#row-history .kr-time').getAttribute('title')"),
+            ev("document.querySelector('#row-history .kr-time').hasAttribute('title')"),
             click("#row-history .kr-acts button:nth-child(1)"),
             wait(300),
             click("#row-history .kr-acts button:nth-child(2)"),
@@ -99,7 +99,7 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
     clean(out)
     info, focus, tips, title, _, posts, toasts = out["v"]
     assert re.fullmatch(r"last import \d+ days ago", info["value"]), info
-    assert info["title"] and "{ago}" not in info["title"]
+    assert info["title"] is None  # the exact time is a Tip, not a native title
     assert re.fullmatch(
         r"Last import \d+ days ago: newer visits are not in Keepfold yet\.", info["details"][0]
     ), info
@@ -108,7 +108,8 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
     assert info["state"] == "Check" and info["primary"] == [
         "Import new history now"
     ]  # one primary: the row's fix
-    assert focus == [0, True] and tips == [title]  # the exact time is reachable without a pointer
+    assert focus == [0, True] and title is False  # no native title
+    assert len(tips) == 1 and tips[0] and "{ago}" not in tips[0]  # the exact time is reachable without a pointer
     assert posts == [
         ["/api/browse/import", {"sources": ["chrome/Default"], "from": "browse"}],
         ["/api/browse/login", {"on": True}],

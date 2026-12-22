@@ -444,6 +444,9 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
                 "chip",
                 "(() => { const c = document.querySelector('#notices .k-btn'); return [c.tagName, c.title, c.innerText, c.getBoundingClientRect().width > 40]; })()",
             ),
+            E("focus", "document.querySelector('#notices .k-btn').focus(); 0"),
+            U("tip", "!!document.querySelector('.tip')"),
+            E("tip_text", "document.querySelector('.tip').textContent"),
             E(
                 "settings",
                 "document.querySelector('.ks-side a[href$=\"#settings\"]').getAttribute('href')",
@@ -459,7 +462,8 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
     v = out["by"]
     assert (
         v["chip"][0] == "BUTTON"
-        and v["chip"][1].startswith("Restart to update")
+        and v["chip"][1] == ""  # the words are a Tip, not a native title
+        and v["tip_text"].startswith("Restart to update")
         and v["chip"][2] == "Restart to update"
         and v["chip"][3] is True
         and v["settings"] == "/manage#settings"

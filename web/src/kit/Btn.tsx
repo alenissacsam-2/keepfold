@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, type Ref, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent } from 'react';
 
-type Common = { variant?: 'primary' | 'secondary' | 'ghost' | 'quiet-link' | 'danger'; size?: 'sm' | 'md' | 'lg'; sm?: boolean };
+type Common = { ref?: Ref<never>; variant?: 'primary' | 'secondary' | 'ghost' | 'quiet-link' | 'danger'; size?: 'sm' | 'md' | 'lg'; sm?: boolean };
 type AsButton = Common & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined };
 type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 
@@ -8,13 +8,15 @@ type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string 
  *  A click whose handler returns a promise marks the button `aria-busy` until it settles, and a second click meanwhile is ignored
  *  (never `disabled`: that would drop keyboard focus). While busy, and for 900 ms after a success (`data-done`), the button keeps the width it had, so a spinner or check never moves its neighbours. */
 export default function Btn(props: AsButton | AsLink) {
-  const { variant = 'secondary', size, sm, className, ...rest } = props;
+  const { variant = 'secondary', size, sm, className, ref: outer, ...rest } = props;
   const ref = useRef<HTMLButtonElement>(null);
   const idle = useRef(0); // its width at the last click, before any spinner
   const cls = `k-btn${className ? ' ' + className : ''}`;
   const sz = size ?? (sm ? 'sm' : undefined);
   const busyProp = (rest as ButtonHTMLAttributes<HTMLButtonElement>)['aria-busy'];
   const busy = busyProp === true || busyProp === 'true';
+  // a Tip (or any wrapper) hands its own ref in: keep ours too, or the busy width pin and the click guard lose the button
+  const setRef = useCallback((el: HTMLButtonElement | null) => { ref.current = el; if (typeof outer === 'function') outer(el as never); else if (outer) (outer as { current: unknown }).current = el; }, [outer]);
   // an aria-busy that the parent drives (a Keep that awaits its own request): pin the width it had at the click, before the spinner paints
   useLayoutEffect(() => {
     const b = ref.current;
@@ -22,7 +24,7 @@ export default function Btn(props: AsButton | AsLink) {
     b.style.inlineSize = `${idle.current}px`;
     return () => { b.style.inlineSize = ''; };
   }, [busy]);
-  if (rest.href !== undefined) return <a className={cls} data-variant={variant} data-size={sz} {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} />;
+  if (rest.href !== undefined) return <a ref={outer as Ref<HTMLAnchorElement>} className={cls} data-variant={variant} data-size={sz} {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} />;
   const { onClick, ...btn } = rest as ButtonHTMLAttributes<HTMLButtonElement>;
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     const b = ref.current;
@@ -40,5 +42,5 @@ export default function Btn(props: AsButton | AsLink) {
     };
     r.then((v) => end(v !== false), () => end(false)); // a handler that resolves false says it failed: no check
   };
-  return <button type="button" ref={ref} className={cls} data-variant={variant} data-size={sz} {...btn} onClick={click} />;
+  return <button type="button" ref={setRef} className={cls} data-variant={variant} data-size={sz} {...btn} onClick={click} />;
 }

@@ -2,7 +2,7 @@
      label    the row's name (a node; with `check` it is the checkbox's label)
      detail   a line under it; with `check` it also describes the checkbox (aria-describedby)
      value    text on the right, tabular
-     time     the exact time of `value`: the title attribute, and a Tooltip on keyboard focus after 500 ms
+     time     the exact time of `value`, in a Tip on hover and on keyboard focus
      state    a <State/> shown before the label
      actions  buttons (at most one primary per panel)
      check    { checked, onChange(next), disabled?, id?, quiet?, switch? }: a checkbox row. onChange may return a promise; once it settles
@@ -10,10 +10,10 @@
               switch: a setting that applies at once draws a Switch at the right, not a checkbox (a batch applied later keeps the checkbox).
      id       DOM id of the row */
 import { Checkbox } from '@base-ui/react/checkbox';
-import { Tooltip } from '@base-ui/react/tooltip';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SavedMark, useSaved } from '../feedback';
+import Tip from '../Tip';
 import Switch from './Switch';
 import './row.css';
 
@@ -32,29 +32,8 @@ export function Box({ id, checked, disabled, onChange, ...aria }: { id?: string;
 }
 
 function Value({ value, time }: { value: ReactNode; time?: string }) {
-  const [tip, setTip] = useState(false);
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
   if (!time) return <span className="kr-val">{value}</span>;
-  // controlled: the native title covers the pointer, this tooltip is the keyboard's
-  return (
-    <Tooltip.Root open={tip} onOpenChange={() => {}}>
-      <Tooltip.Trigger
-        render={
-          <span className="kr-val kr-time" tabIndex={0} title={time}
-            onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) timer.current = window.setTimeout(() => setTip(true), 500); }}
-            onBlur={() => { clearTimeout(timer.current); setTip(false); }} />
-        }
-      >
-        {value}
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner className="tip-pos" side="top" sideOffset={6}>
-          <Tooltip.Popup className="tip">{time}</Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
-  );
+  return <Tip label={time} side="top"><span className="kr-val kr-time" tabIndex={0}>{value}</span></Tip>;
 }
 
 export default function Row({ id, state, label, detail, value, time, actions, check }: RowProps) {
