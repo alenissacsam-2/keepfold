@@ -156,7 +156,7 @@ class LogTools:
     ) -> dict[str, Any]:
         """Record one thing that happened: a kind's `payload` becomes an event, a journal line
         or a ledger entry, with the server stamping its id, day, source and grader."""
-        if kind in ("access", "retrieval", "cited"):  # written by the server only
+        if kind in ("access", "retrieval", "cited", "revealed"):  # written by the server only
             raise invalid(f"{kind} entries are written by the server; they cannot be logged.")
         if not isinstance(payload, dict):
             raise invalid("payload must be an object.")

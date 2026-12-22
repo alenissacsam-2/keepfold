@@ -12,11 +12,21 @@ import contextlib
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import access, chats, learning_eval, levels, loops, planner, prime, render
+from keepfold import (
+    access,
+    chats,
+    learning_eval,
+    levels,
+    loops,
+    planner,
+    prime,
+    render,
+    unlock,
+)
 from keepfold.catalog import page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
-from keepfold.index import TRUNCATED
+from keepfold.index import TRUNCATED, _wrap
 from keepfold.prime import CONTEXT_MAX
 from keepfold.reflect import unconfirmed
 from keepfold.tools.framing import served_title
@@ -553,7 +563,7 @@ class StudyTools:
             return self._quiz_result(items, concept, key)
         if learner_answer is None:
             raise invalid("learner_answer is required (or items for a batch).")
-        fields, answer_key = self._graded_item(
+        fields, answer_key, problem_ref = self._graded_item(
             item_id,
             concept=concept,
             question=question,
@@ -581,21 +591,27 @@ class StudyTools:
         events = self._events()
         p = levels.predicted_p(events, cid, self._now(), self._pc)
         ev = self._append("grade", fields, key, predicted_p=p)
+        out |= self._released(problem_ref)
         return self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
 
     def _graded_item(
         self, item_id, *, concept, question, item_type, problem, also
-    ) -> tuple[dict, Any]:
-        """The fields of the item a single grade is for, and the ask's answer key (None when
-        the grade has no ask): by `item_id` from keepfold_ask, else by concept and question."""
+    ) -> tuple[dict, Any, str | None]:
+        """The fields of the item a single grade is for, the ask's answer key (None when the
+        grade has no ask) and the `problem:<id>` it is on, if any: by `item_id` from keepfold_ask,
+        else by concept and question."""
         if item_id:
             ask = self._ask_event(item_id)
-            return {"object": ask["object"], "ref": item_id}, ask.get("answer_key")
+            return (
+                {"object": ask["object"], "ref": item_id},
+                ask.get("answer_key"),
+                ask.get("problem"),
+            )
         if concept and question:
             fields = self._item_fields(
                 concept=concept, question=question, item_type=item_type, problem=problem, also=also
             )
-            return fields, None
+            return fields, None, fields.get("problem")
         if concept or question:  # half an item is a malformed call, not a missing ask
             raise invalid("Pass item_id from keepfold_ask, or both concept and question.")
         raise VaultError(
@@ -603,6 +619,17 @@ class StudyTools:
             "Nothing to grade yet. Ask the question first (keepfold_ask), then grade the answer "
             "with its item_id; or pass concept and question.",
         )
+
+    def _released(self, problem_ref: str | None) -> dict[str, Any]:
+        """`{released: ...}`: the Solution, rubric and past mistakes of the problem a grade was
+        on, which a read held back until this attempt (unlock.py); {} when it has none."""
+        pid = (problem_ref or "").partition("problem:")[2]
+        n = self.index._notes.get(pid)
+        if not n or n["kind"] != "problem" or not unlock.is_held(n["body"]):
+            return {}
+        mistakes = self.index.linked_mistakes(pid)
+        text = _wrap(pid, unlock.split(n["body"])[1].strip())
+        return {"released": {"problem": pid, "text": text, "mistakes": mistakes}}
 
     def _grade_result(
         self,

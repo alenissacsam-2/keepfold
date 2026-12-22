@@ -70,7 +70,7 @@ COUNT_KINDS = ("asked", "graded", "logged", "patched", "added")
 # an act-as-me read), never learning evidence, a change, a note or a grade. A session whose only
 # writes are these closes quietly: its close event and commit, no journal, session note,
 # Today.md or log.md line. Every other log kind is loud.
-LEDGER_LOG_KINDS = frozenset({"touch", "resurfaced", "access", "chat_learned"})
+LEDGER_LOG_KINDS = frozenset({"touch", "resurfaced", "access", "chat_learned", "revealed"})
 SUMMARY_MAX = 600
 
 
