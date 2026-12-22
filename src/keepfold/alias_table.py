@@ -132,6 +132,22 @@ class AliasTable:
             node = node.setdefault(w, {})
         node[_END] = key
 
+    def add_page(self, i: str, n: dict, names: tuple[str, ...]) -> None:
+        """Enter one page (`n`: its row; `names`: its aliases) with its keys, from `_keys_of`."""
+        title = str(n["title"])
+        own, named, latin, initials, shout = _keys_of(i, title, names)
+        self.parent[i], self.title[i] = i, title
+        self.runs[i] = f" {' '.join(_words(title))} "
+        if n["kind"] in BROAD_KINDS:
+            self.broad.add(i)
+        self.acronyms |= shout
+        for key in own:
+            self._add(self.keys, key, i, join=True)
+        for key in named:
+            self._add(self.keys, key, i, join=False)
+        self._add(self.latin, latin, i, join=False)
+        self._add(self.initials, initials, i, join=False)
+
     def phrases_in(self, text: str) -> list[str]:
         """The longest exact phrases of the keys in `text`, left to right, none overlapping."""
         words, out, i = _words(text), [], 0
@@ -238,19 +254,7 @@ def build(index) -> AliasTable:
             continue
         entry = catalog.entries.get(i) if catalog is not None else None
         names = (*aliases(n["fields"]), *(entry.aliases if entry else ()))
-        title = str(n["title"])
-        own, named, latin, initials, shout = _keys_of(i, title, tuple(map(str, names)))
-        table.parent[i], table.title[i] = i, title
-        table.runs[i] = f" {' '.join(_words(title))} "
-        if n["kind"] in BROAD_KINDS:
-            table.broad.add(i)
-        table.acronyms |= shout
-        for key in own:
-            table._add(table.keys, key, i, join=True)
-        for key in named:
-            table._add(table.keys, key, i, join=False)
-        table._add(table.latin, latin, i, join=False)
-        table._add(table.initials, initials, i, join=False)
+        table.add_page(i, n, tuple(map(str, names)))
     for first, *rest in _same_bodies(index, table, notes):
         for other in rest:
             table.union(first, other)
