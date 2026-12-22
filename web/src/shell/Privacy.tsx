@@ -34,14 +34,13 @@ export function PrivacyPill({ onOpen, href, note, busy, id, wordsId, on, childre
       {children}
     </>
   );
-  const pill = onOpen ? (
-    <button type="button" id={id} className="k-pill k-pill-btn" data-on={on} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={onOpen}>{body}</button>
+  return onOpen ? (
+    <button type="button" id={id} className="k-pill k-pill-btn" data-on={on} title={note} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={onOpen}>{body}</button>
   ) : href ? (
-    <a id={id} className="k-pill k-pill-btn" href={href}>{body}</a>
+    <a id={id} className="k-pill k-pill-btn" href={href} title={note}>{body}</a>
   ) : (
-    <span id={id} className="k-pill">{body}</span>
+    <span id={id} className="k-pill" title={note}>{body}</span>
   );
-  return note ? <Tip label={note} side="bottom">{pill}</Tip> : pill;
 }
 
 type LockProps = {

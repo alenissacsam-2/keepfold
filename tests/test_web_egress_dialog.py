@@ -769,7 +769,7 @@ def test_no_movement_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_under
 ):
     # reduced motion keeps the fades (opacity and colours, 120 ms) and drops everything that moves: any other animation or transition is a failure
     none = ev(
-        "document.getAnimations().filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))"
         ".map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     out = page(

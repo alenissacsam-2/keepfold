@@ -391,7 +391,9 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         bare,
         [
             until("!!document.querySelector('.body')"),
-            until_skip("document.querySelectorAll('.body .st-panel').length === 1", 3000),  # the skeleton shows after 300 ms (Handoff), the shell alone before
+            until_skip(
+                "document.querySelectorAll('.body .st-panel').length === 1", 3000
+            ),  # the skeleton shows after 300 ms (Handoff), the shell alone before
             ev(BODY),
             ev("location.hash"),
             until("location.hash === '#settings/setup'", 6000),

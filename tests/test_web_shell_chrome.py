@@ -143,7 +143,9 @@ def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_la
             ev(visible_navs),
             {"op": "viewport", "w": 600, "h": 800},
             until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
-            ev("[...document.querySelectorAll('.ks-tabs > *')].map((t) => t.textContent.trim())"),
+            ev(
+                "[...document.querySelectorAll('.ks-tabs > :not(.ks-tabs-lens)')].map((t) => t.textContent.trim())"
+            ),
             click(YOU),
             until("!!document.querySelector('.ks-sheet')"),
             wait(300),
@@ -376,7 +378,7 @@ def test_the_tab_bar_replaces_the_sidebar_under_768_with_no_sideways_scroll_and_
                 "[document.querySelector('main h1').textContent, document.querySelector('.ks-tab[aria-current]') && document.querySelector('.ks-tab[aria-current]').textContent]"
             ),
             ev(
-                "[...document.querySelectorAll('.ks-tabs > *')].map((t) => t.getAttribute('aria-label') || t.textContent.trim())"
+                "[...document.querySelectorAll('.ks-tabs > :not(.ks-tabs-lens)')].map((t) => t.getAttribute('aria-label') || t.textContent.trim())"
             ),
             # the tab bar changes the page like the sidebar (the memory edition has Chat in the bar)
             click(".ks-tab[href='#chat']"),
@@ -552,7 +554,11 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
     assert v[7] == ["Saved."] and v[9] is True  # held on hover for 3.6 s, gone soon after it left
     assert v[10] == "Notifications" and v[11] == ["Saved."]  # and held on focus
     assert v[14] == err  # an alert for a screen reader
-    assert v[15] == ["dialog", False, "error"]  # an error is told by its icon and ink: the torn strip is gone
+    assert v[15] == [
+        "dialog",
+        False,
+        "error",
+    ]  # an error is told by its icon and ink: the torn strip is gone
     assert v[16] == err  # an error stays 6 s
     assert v[17] == "Undo" and v[18] == ["Undone."]
     assert v[20] is True
@@ -622,7 +628,9 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_a_hold_button_needs_1200_ms
             # a pointer press fills the button; let go early and nothing runs
             {"op": "down", "sel": "#st-hold"},
             wait(300),
-            ev("[document.getElementById('st-hold').dataset.phase, !!document.querySelector('.dialog')]"),
+            ev(
+                "[document.getElementById('st-hold').dataset.phase, !!document.querySelector('.dialog')]"
+            ),
             {"op": "up"},
             wait(400),
             ev("[document.getElementById('st-hold').dataset.phase, " + GOT + "]"),
@@ -671,7 +679,10 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_a_hold_button_needs_1200_ms
     )  # the page behind is out of reach while it is open
     assert v[7] is True and v[8] == []  # Esc cancels: closed, nothing ran
     assert v[10] is True and v[11] == ["Applied."]  # OK closes it, then the action runs
-    assert v[13] == ["Forget this chat?", "confirm-no"]  # on the dialog path Cancel takes focus first
+    assert v[13] == [
+        "Forget this chat?",
+        "confirm-no",
+    ]  # on the dialog path Cancel takes focus first
     assert v[14] is False  # the hold hint went with the hold dialog: OK is a plain button now
     assert v[15] == [True, True]  # OK closed the dialog, then the action ran
     assert v[16] == ["holding", False]  # a press fills the button, no dialog

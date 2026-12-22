@@ -411,7 +411,7 @@ def test_guess_chip_on_inferred_lines_and_the_lead_counts_them(tmp_path, url):
     lines, still-true cards, conflict sides and forget candidates; a confirmed line wears none. The
     lead counts them. Text only, never colour alone."""
     tip = "A guess Keepfold made: not confirmed by you"
-    chip = [["Guess", tip, tip]]
+    chip = [["Guess", None, tip]]  # the tip is a kit Tip now, not a native title
     v = view(
         pending=[
             {
