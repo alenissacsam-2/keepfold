@@ -125,14 +125,14 @@ def test_the_first_answer_is_a_skeleton_shaped_like_a_card(tmp_path, url):
             ev(
                 "[...document.querySelectorAll('#s-status .st-skel .st-panel')].map((p) => [p.querySelectorAll('.st-head').length, p.querySelectorAll('.kr-row').length, p.closest('.st-skel').getAttribute('aria-hidden')])"
             ),
-            ev("getComputedStyle(document.querySelector('.st-sk')).animationName"),
+            ev("getComputedStyle(document.querySelector('.st-skel .k-bone')).animationName"),
         ],
         init=[ST.STUB, ST.fnstub("/api/status", NEVER), ST.stub("/api/job", {"job": None}), ST.REC],
         limit=150,
     )
     TD.clean(out)
     cards, anim = out["vals"][2:]
-    assert cards == [[1, 3, "true"], [1, 2, "true"], [1, 2, "true"]] and anim == "ks-pulse"
+    assert cards == [[1, 6, "true"]] and anim == "none"  # Status draws one board of six rows (screens/skeleton.tsx); static bars, no shimmer (spec 3.15)
 
 
 # ---- X-ray: the Test recall tab ----
