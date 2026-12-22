@@ -978,3 +978,26 @@ def test_a_turn_appended_during_the_chat_rewrite_survives_scrubbed(root, monkeyp
     text = p.read_text("utf-8")
     assert "Siddiqui" not in text
     assert text.count("\n") == 2 and ", again" in text
+
+
+def test_a_forget_leaves_the_forgotten_id_in_no_research_row(root):
+    """The retrieval and cited rows (`.keepfold/research/`, and the mirror of the last answers)
+    hold page ids: a forget takes the id out of them, as out of the recall log."""
+    from keepfold import logwriter, retrieval
+
+    v = Vault(root)
+    retrieval.record(v, "keepfold_find", "app", ["lc-1", "lc-2"])
+    retrieval.cite_read(v, "app", "lc-1")
+    retrieval.cite_read(v, "app", "lc-2")
+    logwriter.flush(v)
+    month = next((root / retrieval.RESEARCH).glob("retrieval-*.jsonl"))
+    assert "lc-1" in month.read_text("utf-8") and "lc-1" in (root / retrieval.FILE).read_text(
+        "utf-8"
+    )
+
+    result = CliRunner().invoke(app, ["forget", "lc-1", "--vault", str(root), "--yes"], input="")
+
+    assert result.exit_code == 0, result.output
+    for p in (month, root / retrieval.FILE):
+        assert "lc-1" not in p.read_text("utf-8"), p
+    assert "lc-2" in month.read_text("utf-8")  # the rest of the research stays
