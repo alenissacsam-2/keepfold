@@ -15,7 +15,18 @@ from dataclasses import dataclass
 from itertools import zip_longest
 from typing import Any
 
-from keepfold import lesson_health, loops, origin, pending, poison, prime, profiles, render, xray
+from keepfold import (
+    lesson_health,
+    loops,
+    origin,
+    pending,
+    poison,
+    prime,
+    procedures,
+    profiles,
+    render,
+    xray,
+)
 from keepfold.events import local_day
 from keepfold.index import STOPWORDS, _wrap
 from keepfold.prime import (
@@ -282,6 +293,15 @@ def put_playbooks(core, p: Pick) -> None:
     p.books = [i for i, _ in found[: len(lines)]]
     p.xr["served"]["playbooks"] = p.books
     p.xr["trimmed"]["playbooks"] = [i for i, _ in found[len(lines) :]]
+    put_how(core, p, found[: len(lines)])
+
+
+def put_how(core, p: Pick, served: list[tuple[str, str]]) -> None:
+    """The "How you usually do this" block of the top served playbook, when the dispatch fold
+    (keepfold.procedures) has something to say about it, after the Playbooks block."""
+    how = prime.how_block(core.vault, served, procedures.cached_runs(core.log.view()), p.today)
+    if how:
+        p.put(prime.HOW_HEAD, how.text, "how", prime.HOW_CHARS, how.says)
 
 
 def related_ids(core, p: Pick) -> list[str]:
