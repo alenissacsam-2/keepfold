@@ -109,7 +109,9 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
         "Import new history now"
     ]  # one primary: the row's fix
     assert focus == [0, True] and title is False  # no native title
-    assert len(tips) == 1 and tips[0] and "{ago}" not in tips[0]  # the exact time is reachable without a pointer
+    assert (
+        len(tips) == 1 and tips[0] and "{ago}" not in tips[0]
+    )  # the exact time is reachable without a pointer
     assert posts == [
         ["/api/browse/import", {"sources": ["chrome/Default"], "from": "browse"}],
         ["/api/browse/login", {"on": True}],
