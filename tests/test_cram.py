@@ -224,3 +224,37 @@ def test_cli_no_test_is_a_clear_error(v):
     r = run(v)
     assert r.exit_code == 1 and "keepfold log assessment" in r.output
     assert "Traceback" not in r.output
+
+
+def test_topic_sheet_needs_no_test(v):
+    v.set_field("assessment", "acme-oa-2026", "outcome", "pass")  # no pending test at all
+    grade(v, "two-pointers", "wrong", "Why move the smaller side?", "Dunno")
+    s = cram.sheet(v, topic="dsa", today=TODAY)
+    assert s["topic"] and s["test"]["date"] is None and s["test"]["days"] is None
+    assert [c["id"] for c in s["concepts"]] == ["arrays-basics", "two-pointers"]
+    md = cram.render_md(s)
+    assert md.startswith("# Cram sheet: ") and "days to go" not in md and "No date" not in md
+    assert "2 of 2 concepts, weakest first" in md
+    one = cram.sheet(v, topic="concept:two-pointers", today=TODAY)  # a single concept works too
+    assert [c["id"] for c in one["concepts"]] == ["two-pointers"]
+
+
+def test_topic_sheet_errors(v):
+    with pytest.raises(VaultError, match="No concepts found for topic 'nope'") as e:
+        cram.sheet(v, topic="nope", today=TODAY)
+    assert e.value.code == "not_found"
+    with pytest.raises(VaultError, match="not both") as e:
+        cram.sheet(v, "acme-oa-2026", topic="dsa", today=TODAY)
+    assert e.value.code == "invalid_argument"
+    for private in ("secret-diary", "concept:secret-diary"):  # private reads as unknown
+        with pytest.raises(VaultError, match="No concepts found"):
+            cram.sheet(v, topic=private, today=TODAY)
+
+
+def test_cli_topic(v):
+    out = run(v, "--topic", "dsa")
+    assert out.exit_code == 0 and "# Cram sheet:" in out.output
+    assert "Array basics" in out.output and "days to go" not in out.output
+    assert run(v, "--topic", "nope").exit_code != 0
+    assert run(v, "acme-oa-2026", "--topic", "dsa").exit_code != 0
+    assert json.loads(run(v, "--topic", "dsa", "--json").output)["topic"] is True

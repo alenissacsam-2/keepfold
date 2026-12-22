@@ -14,9 +14,10 @@ from fsrs import Card
 from .cells import _MEMO, _Cell, _chain, _record
 from .facts import _Facts, _matters
 from .items import _ask_fields, _Item, _Items
-from .rating import _jitter, _new_scheduler, _retrievability
+from .rating import _import_offset, _jitter, _new_scheduler, _retrievability
 from .states import (
     CONFIDENT_MISS_DAYS,
+    FOLD_VERSION,
     HIGH_RETENTION,
     RESOLVE_DAYS,
     RESOLVE_EXPOSURES,
@@ -133,8 +134,11 @@ class _Acc:
     in (ts, id) order with `facts` (see _Facts) bound; `apply` takes events already live and
     placed, as `fold` does. `result` is the fold's output as of a day, from this state."""
 
-    def __init__(self, problem_concepts=None):
+    def __init__(self, problem_concepts=None, version: int = FOLD_VERSION):
+        self.version = version  # the fold rules (states.FOLD_VERSION); not stored with the state
         self.resolver = _Items(problem_concepts)
+        self.first_live: str | None = None  # day of the first event that is not an import
+        self.live: set[str] = set()  # concepts a live (not imported) correct or wrong grade hit
         self.n = 0  # items so far
         self.cells: dict[str, _Cell] = {}  # concept -> its counters and days, by first sight
         self.evidence: set[str] = set()
@@ -226,10 +230,24 @@ class _Acc:
             self.evidence.add(a)
             self._add(sa, day, _day_tuple(it, credit=True))
 
+    def _note_live(self, it: _Item) -> None:
+        """Remember the first live day and each concept a live grade (or credit) reached."""
+        ev = it.ev
+        if ev.get("source") == "imported":
+            return
+        day = ev.get("day")
+        if day and (self.first_live is None or day < self.first_live):
+            self.first_live = day
+        if it.verdict is not None and it.concept is not None:
+            self.live.add(it.concept)
+            if it.verdict == "correct":
+                self.live.update(it.also)
+
     def _take(self, it: _Item) -> None:
         n, self.n = self.n, self.n + 1
         ev, c = it.ev, it.concept
         day = ev.get("day")
+        self._note_live(it)
         cell = self._see(c, ev, day) if c is not None else None
         if ev.get("kind") == "ask":
             self._open_ask(ev, c)
@@ -335,7 +353,20 @@ class _Acc:
         st.unchecked = cell.taught_n is not None and cell.taught_n > cell.verdict_n
         st.open_mistakes = open_mistakes
         _label(st, rec, asof, has_evidence=c in self.evidence)
+        if rec is not None and self.version >= 2:
+            self._spread_imported(st, rec)
         return st
+
+    def _spread_imported(self, st: ConceptState, rec: dict) -> None:
+        """A concept graded only by imports is first due no earlier than its own day in the
+        IMPORT_SPREAD_DAYS after the first live event, so an import does not make every concept
+        due at once. Only the due date moves: the level, stability and recall do not."""
+        if st.id in self.live or self.first_live is None:
+            return
+        due = date.fromisoformat(self.first_live) + timedelta(days=_import_offset(st.id))
+        if due.isoformat() > st.next_due:
+            st.next_due = due.isoformat()
+            st.interval_days = (due - date.fromisoformat(rec["last"])).days
 
     # -- disk and checkpoint form: JSON-safe --
 
@@ -363,6 +394,8 @@ class _Acc:
             "primed": sorted(map(list, resolver.primed), key=repr),
             "graded": sorted(map(list, resolver.graded), key=repr),
             "n": self.n,
+            "first_live": self.first_live,
+            "live": sorted(self.live),
             "evidence": sorted(self.evidence),
             "last_q": self.last_q,
             "mistakes": [
@@ -400,6 +433,7 @@ class _Acc:
         resolver.primed = {tuple(x) for x in d["primed"]}
         resolver.graded = {tuple(x) for x in d["graded"]}
         s.n, s.evidence, s.last_q = d["n"], set(d["evidence"]), d["last_q"]
+        s.first_live, s.live = d["first_live"], set(d["live"])
         s.mistakes = {
             m: MistakeState(m, status, count, last_day, concepts, exposures)
             for m, status, count, last_day, concepts, exposures in d["mistakes"]

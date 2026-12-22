@@ -15,6 +15,8 @@ No session: do not call `keepfold_start`. `/keepfold help <word>` (for example `
 | `/keepfold review` | Only what is due for a refresh |
 | `/keepfold short` | Tired? At most 5 small steps, your confident misses first |
 | `/keepfold sweep` | 10 mixed cold questions with "how sure? 1–4"; explanations at the end |
+| `/keepfold cards <page or topic>` | Drafts flashcards, shows them, saves only the ones you say yes to |
+| `/keepfold exam <test>` | A practice paper from a dated test's concepts, graded as you answer |
 | `/keepfold mock` | A mock interview (coding, aptitude, HR, project rounds) with a debrief |
 | `/keepfold mock bank` | Drafts STAR stories from your projects; saves one only after you approve it |
 | `/keepfold log` | Records a result you report ("4/5 on the TCS aptitude test") |
@@ -70,7 +72,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `pocket export` (`--limit`, `--out`) | Write the cards due now to `Pocket review.md`, to answer on a phone |
 | `pocket import [file]` | Log the grades you filled in (again, hard, good, easy); each card once |
 | `syllabus <file>` | Propose topics and dated exams, quizzes and deadlines from a syllabus (.pdf, .docx, .ics, .md, .txt); nothing is saved until you click Create in Review |
-| `cram [test]` (`--out`, `--json`) | A one-page cram sheet for a dated test: its concepts, weakest first; changes nothing |
+| `cram [test]` (`--topic`, `--out`, `--json`) | A one-page cram sheet for a dated test, or for a topic with `--topic <name>`: its concepts, weakest first; changes nothing |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |

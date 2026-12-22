@@ -122,7 +122,7 @@
    "long_functions": 1
   },
   "src/keepfold/cram.py": {
-   "cognitive": 2
+   "cognitive": 1
   },
   "src/keepfold/credstore.py": {
    "returns": 1

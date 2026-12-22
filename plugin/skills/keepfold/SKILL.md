@@ -45,6 +45,8 @@ The mode is the first word after `/keepfold`; the rest is the topic. Default `ho
 | `history` | Save past chats: read `modes/save-history.md` first. |
 | `harvest` | Distil imported chats: `keepfold_start(mode="history")`, then `modes/harvest.md`. |
 | `sweep` | Up to 10 cold mixed questions: read `modes/sweep.md` first. Offer it; never start it unasked. |
+| `cards` | Draft flashcards, saved on yes: read `modes/cards.md` first. |
+| `exam` | Practice paper for a test: read `modes/exam.md` first. |
 | `mock` | Mock interview or story bank: read `modes/mock.md` first. |
 
 Recall ("what do I know about X?"), open loops, decisions, resurfacing, self-portrait, skills used: read `modes/second-brain.md` first.
