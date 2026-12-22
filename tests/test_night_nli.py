@@ -728,3 +728,19 @@ def test_a_rule_kind_left_out_of_ship_only_feeds_the_model(root_plain, monkeypat
     m = Fake()
     assert tick(r, model=m)["flags"] >= 1
     assert flags(r)[-1]["payload"]["by"] == "nli"
+
+
+def test_metadata_lines_are_never_statements():
+    n = {
+        "kind": "note",
+        "title": "t",
+        "fields": {},
+        "body": (
+            "Timeline: · Source: Calendar · Date: 2026-11-04 · Acme Corp 3 meetings\n"
+            "Source: Calendar · Date: 2026-11-04 · Priya meets Acme Corp in Berlin\n"
+            "When: 4 Nov 2026 Who: Priya and Acme Corp in Berlin today\n"
+            "- Priya works at Acme Corp in Berlin.\n"
+        ),
+    }
+    got = nli.statements(n, "t", frozenset(), lambda i: set())
+    assert [s.text for s in got] == ["Priya works at Acme Corp in Berlin."]
