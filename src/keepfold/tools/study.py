@@ -596,7 +596,13 @@ class StudyTools:
                 concept=concept, question=question, item_type=item_type, problem=problem, also=also
             )
             return fields, None
-        raise invalid("Pass item_id from keepfold_ask, or both concept and question.")
+        if concept or question:  # half an item is a malformed call, not a missing ask
+            raise invalid("Pass item_id from keepfold_ask, or both concept and question.")
+        raise VaultError(
+            "ask_first",
+            "Nothing to grade yet. Ask the question first (keepfold_ask), then grade the answer "
+            "with its item_id; or pass concept and question.",
+        )
 
     def _grade_result(
         self,
