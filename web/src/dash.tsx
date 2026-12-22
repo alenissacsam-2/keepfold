@@ -3,9 +3,10 @@ import { initGlass } from './glass';
 import { startReactions } from './reactions';
 import { startSky } from './solar'; // first: it reads ?sky= before the app cleans the address bar
 import { CSPProvider } from '@base-ui/react/csp-provider';
-import { LazyMotion, domMax } from 'motion/react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import DashApp from './dash/App';
+import './input'; // html[data-input]: a key or a pointer (motion.ts, base.css)
 import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
@@ -27,8 +28,10 @@ startReactions(); // sounds and mascot moods, from data-sound and data-dock
 // renders no style element (disableStyleElements) and motion is used only through `m` and `animate`.
 createRoot(document.getElementById('root')!).render(
   <CSPProvider disableStyleElements>
-    <LazyMotion features={domMax} strict>
-      <DashApp />
-    </LazyMotion>
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domMax} strict>
+        <DashApp />
+      </LazyMotion>
+    </MotionConfig>
   </CSPProvider>,
 );

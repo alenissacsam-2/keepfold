@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { swapView } from './motion';
 
 // One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
 // this page's own key before and is only read. data-theme on <html> is set only once the user chose
@@ -26,22 +27,30 @@ export function applyTheme() {
 const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : html.dataset.sky ? html.dataset.sky !== 'night' : day.matches);
 const modeNow = (): ThemeMode => { const t = chosen(); return t === 'day' ? 'light' : t === 'night' ? 'dark' : 'system'; };
 
-// While the theme flips, transitions are off (class theme-flip, shell.css) until the next animation frame; the forced
+// The theme change cross-fades the whole window (a root view transition, motion.ts: 300 ms, 120 ms under reduced motion). While it runs the
+// element transitions are off (class theme-flip, base.css), or every colour would transition inside the new picture and smear; the forced
 // style read makes the flip render under that class.
-function flip(mode: ThemeMode) {
+// The change itself runs a frame later (the old picture is taken first), so flip returns a promise that settles once it has run.
+function flip(mode: ThemeMode): Promise<void> {
   html.classList.add('theme-flip');
-  try {
-    if (mode === 'system') {
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(OLD);
-    } else localStorage.setItem(KEY, mode === 'light' ? 'day' : 'night');
-  } catch {
-    /* storage off */
-  }
-  if (mode === 'system') delete html.dataset.theme;
-  else html.dataset.theme = mode;
-  void getComputedStyle(html).color;
-  requestAnimationFrame(() => html.classList.remove('theme-flip'));
+  let applied: () => void = () => {};
+  const ran = new Promise<void>((done) => { applied = done; });
+  const apply = () => {
+    try {
+      if (mode === 'system') {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(OLD);
+      } else localStorage.setItem(KEY, mode === 'light' ? 'day' : 'night');
+    } catch {
+      /* storage off */
+    }
+    if (mode === 'system') delete html.dataset.theme;
+    else html.dataset.theme = mode;
+    void getComputedStyle(html).color;
+    applied();
+  };
+  void swapView(apply, 'theme').then(() => html.classList.remove('theme-flip'));
+  return ran;
 }
 
 export function useTheme(): { day: boolean; mode: ThemeMode; set: (m: ThemeMode) => void; toggle: () => void } {
@@ -58,9 +67,10 @@ export function useTheme(): { day: boolean; mode: ThemeMode; set: (m: ThemeMode)
     };
   }, []);
   const set = (m: ThemeMode) => {
-    flip(m);
-    setMode(m);
-    setD(isDay());
+    void flip(m).then(() => {
+      setMode(m);
+      setD(isDay());
+    });
   };
   return { day: d, mode, set, toggle: () => set(isDay() ? 'dark' : 'light') };
 }

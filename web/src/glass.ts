@@ -1,7 +1,7 @@
 // Glass Tier 2: SVG refraction on floating chrome. Chromium is the only engine that takes an SVG filter in
 // backdrop-filter, and that cannot be feature-tested (CSS.supports says yes elsewhere too), so one check of the
-// engine decides: it puts the filter in the page and sets html.glass-t2 and --glass-t2 (tokens.css turns them into --glass-blur).
-// Everything else keeps Tier 1, a plain blur. The map is inline (data: URI, the dashboard CSP has no 'self'): red
+// engine decides: it puts the filter in the page and sets html.glass-t2 and --kf-glass (tokens.css puts them in front of the Tier 2 blur, --glass-blur-2).
+// Everything else keeps Tier 1, a plain blur: the surface is a frosted panel, never an empty frame. The map is inline (data: URI, the dashboard CSP has no 'self'): red
 // steers x and green steers y, neutral (grey 128) in the middle and leaning inward at the edges, so only the rim
 // bends the backdrop.
 // shortcut: the rim band is a share of the box, so a tall rail has a wider band than a toast; fix with per-class maps if it shows.
@@ -38,6 +38,6 @@ export function initGlass(): void {
   );
   svg.append(filter);
   document.body.append(svg);
-  document.documentElement.style.setProperty('--glass-t2', 'url(#kf-glass) blur(12px) saturate(150%)');
+  document.documentElement.style.setProperty('--kf-glass', 'url(#kf-glass)');
   document.documentElement.classList.add('glass-t2');
 }

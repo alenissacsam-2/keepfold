@@ -711,7 +711,9 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
             until_skip(SETTLED),
             ev(DSHEET),
             {"op": "eval", "js": FOLD_ARM, "skip": True},
-            key("Escape", "Escape", 27),
+            click(
+                "#st-sheet-close"
+            ),  # a pointer close folds; an Esc (a key) closes with no movement (base.css)
             until_skip("window.__fold !== null", 4000),
             ev("window.__fold"),
             until_skip("!document.querySelector('#st-popup')", 4000),
@@ -745,11 +747,11 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         and d["bodyScroll"]
         and d["bodyOverflow"] == "auto"
     )
-    # the glass: a 26 % ink scrim with a 3 px frost, the sheet 80 % card under the SVG refraction (Chromium) and blur(12px) saturate(150%)
+    # a 12 % ink scrim with no frost (the layer on top does the blurring); the sheet holds reading content, so it is matte: the card, no blur, no tint
     assert (
-        d["scrim"] == "rgba(23, 21, 28, 0.26)"
-        and d["frost"] == "blur(3px)"
-        and d["glass"] == ['url("#kf-glass") blur(12px) saturate(1.5)', "rgba(255, 253, 251, 0.8)"]
+        d["scrim"] == "rgba(23, 21, 28, 0.12)"
+        and d["frost"] == "none"
+        and d["glass"] == ["none", "rgb(255, 253, 251)"]
     )
     assert d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
     assert v[3] is not None and v[3] < 1  # folding up (scaleY heading to 0)
@@ -762,11 +764,13 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_no_animation_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_under_reduced_motion(
+def test_no_movement_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_under_reduced_motion(
     tmp_path, url
 ):
+    # reduced motion keeps the fades (opacity and colours, 120 ms) and drops everything that moves: any other animation or transition is a failure
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+        "document.getAnimations().filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))"
+        ".map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     out = page(
         tmp_path,

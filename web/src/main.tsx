@@ -2,7 +2,7 @@ import { initGlass } from './glass';
 import { startReactions } from './reactions';
 import { startSky } from './solar'; // first: it reads ?sky= before the app cleans the address bar
 import { CSPProvider } from '@base-ui/react/csp-provider';
-import { LazyMotion, domMax } from 'motion/react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import MascotStory from './MascotStory';
@@ -28,8 +28,10 @@ startReactions(); // sounds and mascot moods, from data-sound and data-dock
 // used only through `m` and `animate`, which write through CSSOM.
 createRoot(document.getElementById('root')!).render(
   <CSPProvider disableStyleElements>
-    <LazyMotion features={domMax} strict>
-      {location.hash.startsWith('#mascot') ? <MascotStory /> : location.hash === '#md' ? <MdStory /> : <App />}
-    </LazyMotion>
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domMax} strict>
+        {location.hash.startsWith('#mascot') ? <MascotStory /> : location.hash === '#md' ? <MdStory /> : <App />}
+      </LazyMotion>
+    </MotionConfig>
   </CSPProvider>,
 );

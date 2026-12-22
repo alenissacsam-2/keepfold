@@ -640,10 +640,16 @@ def test_the_list_moves_nothing_under_reduced_motion_and_a_plain_line_is_still_s
             until(SHOWN),
             DOWN,
             wait(100),
-            ("anims", ev("document.getAnimations().length")),
+            # reduced motion keeps the 120 ms fades (opacity and colours) and drops movement: no other animation runs, and the row cannot move
+            (
+                "anims",
+                ev(
+                    "document.getAnimations().filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty)).length"
+                ),
+            ),
             (
                 "transition",
-                ev(f"getComputedStyle({LIST}.querySelector('.cap-opt')).transitionDuration"),
+                ev(f"getComputedStyle({LIST}.querySelector('.cap-opt')).transitionProperty"),
             ),
             TYPE("call mom"),
             ENTER,
@@ -654,7 +660,7 @@ def test_the_list_moves_nothing_under_reduced_motion_and_a_plain_line_is_still_s
         reduced=True,
     )
     by = out["by"]
-    assert by["anims"] == 0 and by["transition"] == "0s"
+    assert by["anims"] == 0 and "transform" not in by["transition"]
     assert by["saved"][0] == SAID and by["saved"][1] == "cap-hint ok"
 
 
