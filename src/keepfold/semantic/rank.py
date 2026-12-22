@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import NamedTuple
 
-from keepfold import ann, seams
+from keepfold import alias_table, ann, seams
 from keepfold._lazynp import lazy_np
 from keepfold.index import Index, fts_excluded
 
@@ -71,6 +71,8 @@ def recall(
     after every hit (match "near"). Returns
     [{id, kind, title, summary, score, match: similar|keyword|linked|near, via?, at?}], best first;
     `at` is the start of the page's best chunk in its filled body (absent for chunk 0).
+    A query that names a page by shorthand ("dp", a title's initials, an alias) is ranked with that
+    page's title added (`alias_table.expanded`).
     Imported chat pages (`is_chat`) score x the fusion's `chat` after the floors, unless `chats`;
     `quiet` ({id: weight}, harvest.quiet) overrides that weight, and weight 0 drops the page,
     from the graph neighbours too, even with `chats`. A STALE page or an older version of an
@@ -85,6 +87,8 @@ def recall(
     Finglish, Arabizi) is decided from `typed`, else from `query`."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
+    typed = query if typed is None else typed  # the marks read what was typed, not the titles added
+    query = alias_table.expanded(index, query)
     return _rank(
         index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near, keep, typed
     )
