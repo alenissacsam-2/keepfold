@@ -964,7 +964,8 @@ def test_the_shots_page_shows_every_state_and_reaction_in_both_themes(tmp_path, 
         " return [c.dataset.cell, m.dataset.state, m.dataset.react || '', m.dataset.fidget || '', m.dataset.hungry || '',"
         " m.dataset.mood || '', m.dataset.rest || '', m.dataset.press || '', m.dataset.yawn || '']; })"
     )
-    out = _story(tmp_path, url, wait=400, steps=[{"ev": names}, {"ev": attrs}])
+    # read soon after the mascots mount: a held reaction lapses after 1 s (the still plays each once), and the headless page now mounts 42 mascots late
+    out = _story(tmp_path, url, wait=100, steps=[{"ev": names}, {"ev": attrs}])
     assert out["errors"] == []
     light, dark = out["steps"][0]
     assert light == dark and len(light) == 21
