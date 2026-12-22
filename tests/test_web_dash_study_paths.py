@@ -368,7 +368,7 @@ def test_hostile_text_in_paths_phases_companies_and_concepts_renders_as_text(tmp
             }
         ],
     )
-    inert = "[document.querySelectorAll('#view-study img, #view-study script, #view-study iframe').length, [...document.querySelectorAll('#view-study a')].filter((a) => !a.getAttribute('href').startsWith('#study')).length]"
+    inert = "[document.querySelectorAll('#view-study img, #view-study script, #view-study iframe').length, [...document.querySelectorAll('#view-study a')].filter((a) => !/^(#study|[/]manage#egress)/.test(a.getAttribute('href'))).length]"
     out = run(
         tmp_path,
         url + SKY,

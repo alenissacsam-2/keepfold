@@ -649,7 +649,9 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
         [
             ev(BOARDS),
             ev("[...document.querySelectorAll('#s-xray .st-panel p')].map((p) => p.textContent)"),
-            ev("(document.querySelector('#xray-pinned .st-note') || {}).textContent ?? null"),  # no "0" count
+            ev(
+                "(document.querySelector('#xray-pinned .st-note') || {}).textContent ?? null"
+            ),  # no "0" count
         ],
     )
     clean(out)

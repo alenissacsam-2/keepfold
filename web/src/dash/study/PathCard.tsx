@@ -15,7 +15,7 @@ export const pathHref = (id: string) => `#study/${encodeURIComponent(id)}`;
 
 /** `review`: the only path on the page, so its card carries the Start review row (the same copy as the path page's). */
 export default function PathCard({ p, today, review }: { p: PathRow; today: string; review?: boolean }) {
-  const uid = useId(), c = countsLine(p), s = stepsOf(p), ended = isEnded(p), streak = cardStreak(p);
+  const uid = useId(), cap = uid + "-rc", c = countsLine(p), s = stepsOf(p), ended = isEnded(p), streak = cardStreak(p);
   const lines = [whereLine(p), nextLine(p, today), metaLine(p)].filter((x): x is string => !!x);
   return (
     <Tile as="li" className="st4-path" data-ended={ended || undefined} data-kind={p.kind}>
@@ -35,8 +35,8 @@ export default function PathCard({ p, today, review }: { p: PathRow; today: stri
       </a>
       {review && !ended && (
         <div className="st4-path-row">
-          <Btn variant="secondary" size="sm" aria-describedby={`${uid}-rc`} onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
-          <span id={`${uid}-rc`} className="k-cap">{t('/keepfold review · paste in Claude')}</span>
+          <Btn variant="secondary" size="sm" aria-describedby={cap} onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
+          <span id={cap} className="k-cap">{t('/keepfold review · paste in Claude')}</span>
         </div>
       )}
     </Tile>

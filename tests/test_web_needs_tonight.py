@@ -116,7 +116,8 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         ["3", "things recorded by AI apps"],
     ]
     assert (
-        n["chips"] == [["Claude: 5", "0px"], ["ChatGPT: 2", "0px"]] and n["note"] == "Sun 6 Dec"  # status text, not a bordered pill (T6)
+        n["chips"] == [["Claude: 5", "0px"], ["ChatGPT: 2", "0px"]]
+        and n["note"] == "Sun 6 Dec"  # status text, not a bordered pill (T6)
     )
     clean(out)
 

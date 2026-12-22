@@ -319,7 +319,7 @@ def test_tonight_full_passes_the_accessibility_harness(tmp_path, monkeypatch, ro
             "events": events,
         },
     )
-    ready = "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && document.querySelectorAll('#night .k-state').length >= 2 && !!document.querySelector('.wu-wait .rcard')"
+    ready = "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && document.querySelectorAll('#night .k-status').length >= 2 && !!document.querySelector('.wu-wait .rcard')"
     _a11y(
         tmp_path,
         monkeypatch,
@@ -490,7 +490,7 @@ def test_screenshots(tmp_path, url):
             "#tonight",
             full,
             until(
-                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .k-state').length >= 2",
+                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .k-status').length >= 2",
                 8000,
             ),
         ),
@@ -588,7 +588,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
             stub("/api/receipts", {"receipts": _w4_receipts(), "undo_for": 3600}),
             {"op": "reload"},
-            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .k-state')", 8000),
+            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .k-status')", 8000),
             wait(300),
             N("figs", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
             N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),

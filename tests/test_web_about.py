@@ -133,7 +133,7 @@ def page(tmp_path, url, init, steps, section="about", **cfg) -> dict:
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
-    """Each board's Save is quiet on load; an edit on one board makes only that board's button primary; undoing it or saving makes it quiet.
+    """The edition and the picks apply at once (no Save button); only the goal field and the playbook ticks wake their buttons.
     The edition chips are a radio group (aria-checked, not aria-pressed)."""
     about = {
         **ABOUT,
@@ -201,25 +201,22 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
         "Starter playbooks",
     ]
     assert buttons == [
-        ["Save", "ghost"],
-        ["Save picks", "ghost"],
         ["Add goal", "secondary"],
         ["Copy ticked playbooks", "secondary"],
     ]
-    assert load == [] and pick == ["Save picks"] and unpick == []
+    assert load == [] and pick == [] and unpick == []  # a pick applies at once: no Save button
     assert radios == [
         ["Studying", "true", False],
         ["My own life and work", "false", False],
         ["My team or company", "false", False],
     ]
-    assert edition == ["Save"] and what.startswith("One brain every AI app")
+    assert edition == [] and what.startswith("One brain every AI app")
     assert back == [] and goal == ["Add goal"] and blank == []
     assert tick == ["Copy ticked playbooks"]
-    assert (
-        after == []
-        and [p[0] for p in posts] == ["/api/playbooks/copy"] * 2
-        and [p[1] for p in posts] == [{"id": "p1"}, {"id": "p2"}]
-    )
+    assert after == [] and [p for p in posts if p[0] == "/api/playbooks/copy"] == [
+        ["/api/playbooks/copy", {"id": "p1"}],
+        ["/api/playbooks/copy", {"id": "p2"}],
+    ]
 
 
 @pytest.mark.slow
@@ -239,7 +236,6 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
         [
             ev(RAIL),
             chip("My team or company"),
-            click("#about-edition .st-head button"),
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
             ev(LIT),
@@ -247,7 +243,6 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
             ev(POSTS),
             run("window.__stub['/api/about/edition'] = {edition: 'student'}; 0"),
             chip("Studying"),
-            click("#about-edition .st-head button"),
             wait(500),
             ev(RAIL),
         ],
@@ -270,7 +265,6 @@ def test_the_picks_save_and_the_goals_edit_retire_and_add(tmp_path, url):
         setup(ABOUT, **{"/api/about/goal": new}),
         [
             click("#about-pick-learning"),
-            press("#about-picks", "Save picks"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             wait(300),
             ev(LIT),
@@ -711,7 +705,6 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             chip("My team or company"),
             wait(400),
             none,
-            click("#about-edition .st-head button"),
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
             none,

@@ -424,7 +424,7 @@ def test_setup_every_control_sends_once_shows_busy_and_a_failure_is_an_error_toa
         ],
     )
     clean(out)
-    assert out["v"] == [["boom /api/setup"], True]
+    assert out["v"] == [["boom /api/setup"], False]  # no torn stripe now
 
 
 @pytest.mark.slow

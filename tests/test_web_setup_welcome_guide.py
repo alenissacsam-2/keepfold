@@ -364,8 +364,13 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
         and v[0][4] is False
         and v[0][5] is True
     )  # 112 px tall beside the title
-    assert v[3][:2] == ["wake", "idle"]  # wakes on open, then rests
-    assert v[1][1] == "idle" and v[2][0] == "full"  # at rest; Next to step 2: the same mascot
+    assert v[3][:2] == [
+        "wake",
+        "recall",
+    ]  # wakes on open, then rests curious (scanning eyes: step 1)
+    assert (
+        v[1][1] == "recall" and v[2][0] == "full"
+    )  # at rest on step 1; Next to step 2: the same mascot
     out = wg_page(
         tmp_path,
         url,
@@ -391,7 +396,9 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
             ev(
                 "[...document.querySelectorAll('#welcome .mascot *')].every((e) => getComputedStyle(e).animationName === 'none')"
             ),
-            ev("document.getAnimations().length"),
+            ev(
+                "document.getAnimations().filter((a) => a.transitionProperty !== 'opacity').length"
+            ),  # a 120 ms fade may still run
             ev("window.__poses"),
         ],
         seen,
@@ -452,7 +459,8 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
     )
     clean(out)
     nones = out["v"][:-1]
-    assert len(nones) == 6 and all(x == [] for x in nones), nones
+    # the confirm dialog fades in and the focus ring colour fades (120 ms); nothing moves
+    assert len(nones) == 6 and all(set(x) <= {"opacity", "outline-color"} for x in nones), nones
     assert out["v"][-1] == [
         True,
         False,
