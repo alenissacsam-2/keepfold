@@ -259,7 +259,7 @@ def _unfiled_chats(root: Path) -> int:
     from keepfold.index import Index
     from keepfold.vault import Vault
 
-    idx = Index(Vault(root), Catalog.load(Vault(root)))
+    idx = Index(Vault(root), Catalog.load(Vault(root)), save=False)  # a read: no index.db write
     return sum(
         topics.chat_app(idx._notes[p]["kind"], idx._notes[p]["body"]) is not None
         for p in topics.unfiled(idx, topics.tree(idx))
