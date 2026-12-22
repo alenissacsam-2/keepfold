@@ -1,17 +1,18 @@
-/* The dialog sheet (DialogSheet.tsx), the toast inside a modal and the Local badge with its dialog. Static CSS over the tokens.
-   Under reduced motion every transition is off (theme.css); only opacity and transform ever move on a glass layer. */
+/* The dialog sheet (DialogSheet.tsx), the toast inside a modal, the popups (menus, popovers, lists, tooltips) and the Local badge with its dialog.
+   Static CSS over the tokens. Only opacity and transform ever move on a glass layer. Exits are shorter than enters and never squash (no scaleY);
+   a layer opened or closed with a key does not animate (html[data-input="key"], input.ts); reduced motion keeps the fade and drops the scale. */
 
 /* ---- the dialog sheet ---- */
 .sheet-scrim { z-index: 55; }
 .dsheet {
   position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px));
-  height: fit-content; max-height: 85vh; margin: auto; overflow: hidden; transform-origin: top center;
+  height: fit-content; max-height: 85vh; margin: auto; overflow: hidden; transform-origin: center;
   background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
-  transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
+  transition: opacity var(--dur-sheet-in, 260ms) var(--ease-fold), transform var(--dur-sheet-in, 260ms) var(--ease-fold);
 }
 .dsheet[data-wide] { width: min(640px, calc(100vw - 32px)); }
-.dsheet[data-starting-style] { opacity: 0; transform: scaleY(0.96); }
-.dsheet[data-ending-style] { opacity: 0; transform: scaleY(0); transition: opacity var(--duration-unfold) var(--ease-fold), transform var(--duration-unfold) var(--ease-fold); }
+.dsheet[data-starting-style] { opacity: 0; transform: scale(0.98); }
+.dsheet[data-ending-style] { opacity: 0; transform: scale(0.99); transition-duration: var(--dur-sheet-out, 180ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)); }
 .dsheet-title { flex: none; margin: 0; padding: 20px 24px 12px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); text-wrap: balance; }
 .dsheet-title:focus, .dsheet-title:focus-visible { outline: none; } /* focused by code when a sheet opens: no ring */
 .dsheet-mid { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
@@ -36,3 +37,50 @@
 .local-badge[data-on="true"] { padding: 3px 11px; border: 2px solid var(--color-data-6); }
 .local-badge[aria-busy="true"] { cursor: progress; }
 @media (min-width: 480px) { .lb-apps { padding-left: 8px; border-left: 1px solid var(--color-crease); } }
+
+/* ---- popups: one skin, one motion. They open from their trigger (Base UI sets --transform-origin on the positioner), 160 ms in, 110 ms out ---- */
+.k-pop, .pop, .tip {
+  transform-origin: var(--transform-origin, center);
+  transition: opacity var(--dur-pop-in, 160ms) var(--ease-fold), transform var(--dur-pop-in, 160ms) var(--ease-fold);
+}
+.k-pop[data-starting-style], .pop[data-starting-style], .tip[data-starting-style] { opacity: 0; transform: scale(0.96); }
+.k-pop[data-ending-style], .pop[data-ending-style], .tip[data-ending-style] {
+  opacity: 0; transform: scale(0.96); transition-duration: var(--dur-pop-out, 110ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1));
+}
+.tip[data-instant] { transition-duration: 0ms; } /* moving along a toolbar: the next tip is there at once (App.tsx's Tooltip.Provider timeout) */
+html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .k-pop, .pop, .tip { transition: opacity 120ms linear; }
+  .k-pop[data-starting-style], .pop[data-starting-style], .tip[data-starting-style], .k-pop[data-ending-style], .pop[data-ending-style], .tip[data-ending-style] { transform: none; }
+}
+
+.k-pop-pos { z-index: 70; }
+.k-pop {
+  box-sizing: border-box; min-width: var(--anchor-width); max-height: min(60vh, 360px); padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; color: var(--tx);
+  background: var(--cardbg); box-shadow: var(--cardsh), 0 0 0 1px var(--hair2), 0 24px 48px -20px var(--drop);
+}
+.k-pop:focus { outline: none; }
+.k-pop-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 8px; border-radius: 12px; cursor: pointer; font-weight: 520; }
+.k-pop-item[data-highlighted] { background: var(--fill); outline: none; }
+.k-pop-item > :not(.k-pop-check) { grid-column: 2; }
+.k-pop-item > .k-pop-extra { grid-column: 3; display: inline-flex; align-items: center; gap: 8px; color: var(--tx2); font-size: 13px; }
+.k-pop-check { display: inline-grid; width: 18px; place-items: center; }
+.k-pop-group { padding: 8px 12px 4px; color: var(--tx2); font-size: 13px; font-weight: 600; }
+@media (forced-colors: active) {
+  .k-pop { border: 1px solid CanvasText; box-shadow: none; }
+  .k-pop-item[data-highlighted] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* the picker's trigger: a field-shaped pill; its chevron turns while the list is open */
+.k-sel {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 12ch; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px;
+  background: var(--field-bg, var(--fill)); box-shadow: inset 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; font-size: 15px; font-weight: 560; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold);
+}
+.k-sel:active { transform: scale(0.97); transition-duration: 80ms; }
+.k-sel:disabled, .k-sel[data-disabled] { opacity: 0.45; cursor: not-allowed; }
+.k-sel-chev { display: inline-grid; transition: transform 150ms var(--ease-fold); }
+.k-sel[data-popup-open] .k-sel-chev { transform: rotate(180deg); }
+@media (hover: hover) { .k-sel:not(:disabled):hover { background: color-mix(in srgb, var(--field-bg, var(--fill)), var(--tx) 4%); } }
+@media (prefers-reduced-motion: reduce) { .k-sel-chev { transition: none; } .k-sel[data-popup-open] .k-sel-chev { transform: none; } }
+@media (forced-colors: active) { .k-sel { border: 1px solid CanvasText; box-shadow: none; } }

@@ -208,7 +208,11 @@ def test_axe_finds_nothing_serious_in_the_folded_sidebar_the_job_line_a_toast_an
                 "document.querySelectorAll('.toast').length === 1 && !document.querySelector('.toast[data-ending-style]') && document.getAnimations().every((a) => !(a.effect.target && a.effect.target.closest && a.effect.target.closest('.toast')))"
             ),
             ev(AXE_RUN),  # an error toast: every axe rule is on
-            click("#st-hold"),
+            {
+                "op": "eval",
+                "js": "document.querySelector('#st-hold').click(); 1",
+                "skip": True,
+            },  # a bare click opens the confirm dialog
             until("!!document.querySelector('.dialog')"),
             wait(600),
             ev(AXE_RUN),  # an open hold dialog

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Btn, Pill, State, Tile } from '../kit';
+import { Btn, Pill, Status, Tile } from '../kit';
 import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
@@ -178,7 +178,7 @@ function passRow(p: any) {
     ? [p.state === 'ok' ? 'warn' : p.state, t('Failed'), tn(p.fails, 'Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass.', 'Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.', { when: hhmm(p.first_fail), error: p.last_error })]
     : p.waiting ? ['warn', t('Waiting'), NIGHT_WAIT[p.waiting] || t('Waiting for its next chance to run.')]
       : p.last_ok != null ? ['ok', t('Done'), t('Last done {when}', { when: hhmm(p.last_ok) })] : ['off', t('Not run yet'), t('Runs on its own when Keepfold is open.')];
-  return <Row key={p.name ?? p.label} title={PASS_LABEL[p.name] ?? p.label} value={<State s={s} word={word} />} sub={sub} />;
+  return <Row key={p.name ?? p.label} title={PASS_LABEL[p.name] ?? p.label} value={<Status s={s} word={word} />} sub={sub} />;
 }
 
 function Night({ d }: { d: any }) {
@@ -195,7 +195,7 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Panel id="night" title={t('Night shift')} note={dayWords(n.day)}><State s="off" word={t('Loading…')} /></Panel>;
+  if (!c) return <Panel id="night" title={t('Night shift')} note={dayWords(n.day)}><Status s="off" word={t('Loading…')} /></Panel>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
@@ -228,7 +228,7 @@ function Night({ d }: { d: any }) {
           <>
             {c.health.passes.length > 0 && <Fold defaultOpen={c.health.passes.some((p: any) => p.fails || p.waiting)} label={t('{done} of {total} jobs ran', { done: String(c.health.passes.filter(ran).length), total: String(c.health.passes.length) })}>{c.health.passes.map(passRow)}</Fold>}
           </>
-        ) : <State s="bad" word={t('Step health is not available right now.')} />}
+        ) : <Status s="bad" word={t('Step health is not available right now.')} />}
       </Panel>
     </>
   );
@@ -249,8 +249,8 @@ function Saves({ dep }: { dep: unknown }) {
     };
   }, [dep]);
   let body: ReactNode;
-  if (s.err) body = <State s="bad" word={s.err} />;
-  else if (!s.rs) body = <State s="off" word={t('Loading…')} />;
+  if (s.err) body = <Status s="bad" word={s.err} />;
+  else if (!s.rs) body = <Status s="off" word={t('Loading…')} />;
   else if (!s.rs.length) body = <Quiet>{t('Nothing saved today.')}</Quiet>;
   else {
     body = s.rs.map((r) => (

@@ -339,7 +339,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
             click("#connect-apps .st-head .k-btn"),
             wait(500),
             ev(TOASTS),
-            ev("!!document.querySelector('.toast-torn')"),
+            ev("!!document.querySelector('.toast-ic')"),
             # a Mac app running from a temporary place: the Move screen; Move posts /api/app/move
             {
                 "op": "eval",

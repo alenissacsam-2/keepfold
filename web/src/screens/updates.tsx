@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Panel, Button, CopyButton, ExtLink } from '../settings/ui';
-import { Row as SettingsRow } from '../kit';
+import { HoldBtn, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { gone } from '../api';
 import { confirmDialog, toast } from '../feedback';
@@ -101,7 +101,7 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
       <SettingsRow
         id="update-check" label={t('Check for updates automatically')}
         detail={t('Asks GitHub for a new version a minute after the app starts and every 6 hours. Nothing is installed until you click.')}
-        check={{ checked: auto, onChange: async (v) => {
+        check={{ switch: true, checked: auto, onChange: async (v) => {
           const s = await post<{ enabled?: boolean }>('/api/app/update-check', { enabled: v });
           if (!s) return false;
           setAuto(typeof s.enabled === 'boolean' ? s.enabled : v);
@@ -109,11 +109,11 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
         } }} />
       {u.mode === 'app' && ( // the Mac and Linux app only; Windows keeps Apps and features
         <div className="pad">
-          <Button onClick={() => confirmDialog({
-            title: t('Uninstall Keepfold?'), ok: t('Uninstall'), hold: true,
+          <HoldBtn onHold={() => void job('/api/app/uninstall', {})} onOpen={() => confirmDialog({
+            title: t('Uninstall Keepfold?'), ok: t('Uninstall'), cancelFirst: true,
             body: <><p className="soft">{t('Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.')}</p><p className="soft">{t('Your notes folder and your Keepfold settings are kept.')}</p></>,
             run: () => job('/api/app/uninstall', {}),
-          })}>{t('Uninstall Keepfold…')}</Button>
+          })}>{t('Hold to uninstall Keepfold')}</HoldBtn>
         </div>
       )}
     </Panel>

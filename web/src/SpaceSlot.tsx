@@ -3,9 +3,8 @@
    The answer of /api/business carries `spaces: [{ id, name, access, count }]`; the choice is kept in localStorage
    (keepfold-space) until the server has a per-space call. The same choices are palette actions ("Switch space"). */
 import { t } from './i18n';
-import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown } from 'lucide-react';
 import { useEffect } from 'react';
+import { Select } from './kit';
 import { registerAction } from './palette';
 import { app, setSpace, type Space } from './state';
 import { useStore } from './store';
@@ -22,31 +21,11 @@ export default function SpaceSlot({ className }: { className?: string }) {
     return () => offs.forEach((o) => o());
   }, [st.spaces]);
   if (!spacesShown(st)) return null;
-  const items = st.spaces.map((s) => ({ value: s.id, label: s.name }));
+  const extra = (s: Space) => <><span className="space-badge">{s.access}</span><span className="space-count num">{s.count}</span></>;
   return (
     <div className={className ?? 'space-slot'}>
-      <Select.Root value={st.space || st.spaces[0].id} items={items} onValueChange={(v) => v && setSpace(v)}>
-        <Select.Trigger className="select space-trigger" aria-label={t('Space')}>
-          <Select.Value />
-          <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-            <Select.Popup className="select-popup">
-              <Select.List>
-                {st.spaces.map((s) => (
-                  <Select.Item key={s.id} value={s.id} className="select-item space-item">
-                    <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-                    <Select.ItemText>{s.name}</Select.ItemText>
-                    <span className="space-badge">{s.access}</span>
-                    <span className="space-count num">{s.count}</span>
-                  </Select.Item>
-                ))}
-              </Select.List>
-            </Select.Popup>
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>
+      <Select className="space-trigger" name={t('Space')} value={st.space || st.spaces[0].id} onChange={setSpace}
+        groups={[{ items: st.spaces.map((s) => ({ value: s.id, label: s.name, extra: extra(s) })) }]} />
     </div>
   );
 }

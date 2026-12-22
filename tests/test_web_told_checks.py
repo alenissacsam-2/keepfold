@@ -112,7 +112,7 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
         wait(400),
         none,
         click("#xray-cmp-b"),
-        until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+        until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
         wait(300),
         none,
         key("Escape", "Escape", 27),
@@ -243,7 +243,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "select list",
             [
                 click("#xray-cmp-a"),
-                until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+                until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
                 wait(300),
             ],
             [key("Escape", "Escape", 27), wait(300)],

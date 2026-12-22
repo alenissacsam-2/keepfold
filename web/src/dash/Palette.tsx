@@ -6,7 +6,7 @@ import { setRecall } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { Icon, MoonGlyph, SunGlyph } from '../kit';
+import { Icon, Kbd, MoonGlyph, SunGlyph } from '../kit';
 import { useTheme } from '../theme';
 import { marked } from '../title';
 import { copyText } from './copy';
@@ -38,7 +38,7 @@ const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
   { id: 'status', title: t('Status'), words: 'health check updates' },
   { id: 'setup', title: t('Setup'), words: 'install first run' },
 ];
-const KEY = (n: number) => <kbd className="pal-key">{n}</kbd>;
+const KEY = (n: number) => <Kbd>{n}</Kbd>;
 
 function build(home: Home, q: string, sections: Section[], theme: { day: boolean; toggle: () => void }): Group[] {
   const needle = q.toLowerCase();

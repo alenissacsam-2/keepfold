@@ -164,10 +164,10 @@ function History({ g }: { g: { enabled: boolean; private_browsing: boolean } }) 
     <Panel title={t('History')} id="history">
       <SettingsRow id="g-on" label={t('Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)')}
         detail={t('On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.')}
-        check={{ checked: s.enabled, onChange: (v) => save({ ...s, enabled: v }) }} />
+        check={{ switch: true, checked: s.enabled, onChange: (v) => save({ ...s, enabled: v }) }} />
       <SettingsRow id="g-private" label={t('Include private browsing pages in git history')}
         detail={t('Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.')}
-        check={{ checked: s.private_browsing, disabled: !s.enabled, onChange: (v) => save({ ...s, private_browsing: v }) }} />
+        check={{ switch: true, checked: s.private_browsing, disabled: !s.enabled, onChange: (v) => save({ ...s, private_browsing: v }) }} />
     </Panel>
   );
 }

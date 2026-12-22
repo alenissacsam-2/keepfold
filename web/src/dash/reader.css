@@ -91,3 +91,18 @@
 @media (forced-colors: active) {
   .reader { border-left: 1px solid CanvasText; }
 }
+
+/* the reader slides in from the right (24 px and a fade, 280 ms) and out faster (200 ms); on a phone it rises from the bottom. A key opens and closes it with no motion; reduced motion keeps the fade */
+.reader { animation: rd-in var(--duration-sheet, 280ms) var(--ease-fold); }
+.reader[data-leaving] { animation: rd-out var(--duration-sheet-out, 200ms) var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)) forwards; pointer-events: none; }
+@keyframes rd-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes rd-out { to { opacity: 0; transform: translateX(24px); } }
+@media (max-width: 767.98px) {
+  @keyframes rd-in { from { opacity: 0; transform: translateY(100%); } }
+  @keyframes rd-out { to { opacity: 0; transform: translateY(100%); } }
+}
+html[data-input="key"] .reader, html[data-input="key"] .reader[data-leaving] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rd-in { from { opacity: 0; } }
+  @keyframes rd-out { to { opacity: 0; } }
+}

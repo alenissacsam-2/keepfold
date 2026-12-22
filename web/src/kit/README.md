@@ -5,10 +5,20 @@ Glass is for floating chrome only (the shell's sidebar, dock, tab bar, sheets): 
 
 - `Tile`: a matte card. Props: `tone` ('card' | 'brain'), `as` ('div' | 'section' | 'article' | 'li'), any div attribute. "brain" is the stone tile that holds the brain picture.
 - `Btn`: a 44 px pill button, or a link when it has an `href`. Props: `variant` ('primary' | 'secondary' | 'ghost'), `sm` (40 px), any button or anchor attribute. Put `data-sound` on it ("keep" on a confirm, "skip" on a dismiss, "tap" on a toggle). Inside a `Btn`, a `<span className="k-t">3</span>` draws a small count tag (the shortcut or number on the button).
-- `Chip`: a choice chip. Props: `icon` (a lucide icon), `selected` (pressed: ink fill), any button attribute. It carries `data-sound="tap"`.
-- `Pill`: a small capsule for a fact that is only shown. Props: `icon`, `as` ('span' | 'p').
+- `Chip`: a choice chip for filters and picks of many. Props: `icon` (a lucide icon), `selected` (pressed: ink fill and a check that scales in, unless it has its own icon), any button attribute. It carries `data-sound="tap"`.
+- `Pill`: a fact: an icon and words in soft ink, no border and no fill (a border always means "you can click this"). Props: `icon`, `as` ('span' | 'p'). A clickable pill is `k-pill k-pill-btn` on a button (the privacy pill).
+- `Status`: an icon and a word for a system status (`s`: ok, off, warn, bad; `word`). Failed is the one in full ink. For a learning state use `State` (shape and word).
 - `Badge`: a count in an ember capsule. Props: any span attribute (the children are the number).
-- `Seg`: a segmented pill (a radio group). Props: `items` ([{ id, label }]), `value`, `onChange(id)`, `label` (the group's name).
+- `Seg`: the one pick-one control, a track with a pill that glides to the chosen option (motion layoutId, spring `lens`; a key moves it with no glide). A radio group: arrows and Home/End choose. Props: `items` ([{ id, label }]), `value`, `onChange(id)`, `label` (the group's name), `id`.
+- `Tabs` and `TabPanel`: the same look for switching a panel (tablist, tab, tabpanel). `<Tabs items value onChange label><TabPanel value="id">…</TabPanel></Tabs>`.
+- `ChoiceCard`: a big single choice, one radio of a Base UI `RadioGroup`; chosen = 2 px ink ring, a check badge, a 4 % tint. Props: `value`, `heading`, `detail`, or your own children with aria-labelledby.
+- `Switch`: a setting that applies at once (role switch). The thumb springs and squashes once, on a pointer only. `Row` draws one when `check.switch` is set; a batch applied later keeps the checkbox.
+- `Select`: the one picker for a longer list: a pill trigger with a turning chevron and a matte list that opens from the trigger. Props: `value`, `onChange`, `groups` ([{ label?, items: [{ value, label, lang?, extra? }] }]), `id`, `name`, `className`.
+- `HoldBtn`: hold to confirm, inline, for an irreversible action: fills over 1.2 s, runs back in 200 ms when let go; a bare click (a screen reader) calls `onOpen`, which opens the confirm dialog. Props: `onHold`, `onOpen`, `variant` ('danger' | 'ghost').
+- `Kbd`: a keycap, one key each.
+- `Handoff` and `Bone`: loading in three beats: nothing for 300 ms, then the skeleton (static `Bone` bars in the shape of the page) for at least 300 ms, then the content fades in over it (180 ms). `<Handoff ready skeleton={<…/>}>{content}</Handoff>`.
+
+Popups (menus, popovers, lists, tooltips): give a Base UI popup the class `k-pop` (items `k-pop-item`) and it opens from its trigger (origin-aware), 160 ms in and 110 ms out, with no animation when a key opened it; reduced motion keeps the fade. `.pop` and `.tip` share the motion (parts.css).
 - `Ring`: a progress ring. Props: `value` (0 to 100), `size` (38), `hot` (the one ember ring), `label` (an accessible name; without it the ring is decoration).
 - `Bars`: a small bar chart with one lit bar. Props: `values` (0 to 100), `lit` (index), `labels` (a short word under each bar), `label` (an accessible name).
 - `Icon`: a lucide icon at 18 px, stroke 1.8, hidden from assistive tech. Props: `icon`, `size`, `className`.

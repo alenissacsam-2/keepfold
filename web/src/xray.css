@@ -19,7 +19,7 @@ textarea.xin + .k-btn { align-self: flex-end; }
 @media (max-width: 599.98px) {
   .xline { flex-direction: column; align-items: stretch; }
   textarea.xin + .k-btn { align-self: stretch; }
-  .xpick .st-select { width: 100%; }
+  .xpick .k-sel { width: 100%; }
   .xfield { padding-inline: 16px; }
 }
 .xfield:has(.k-btn[aria-busy="true"])::after {
@@ -65,10 +65,6 @@ textarea.xin + .k-btn { align-self: flex-end; }
 .xcol .pad { padding-inline: 16px; }
 
 /* Test recall */
-.xtab-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.r3-tab { box-sizing: border-box; min-height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-.r3-tab:active { transform: scale(0.97); transition-duration: 80ms; }
-.r3-tab[aria-selected="true"] { background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
 .r3-recall-form { display: grid; gap: 12px; padding: 4px 24px 20px; }
 .r3-recall-form label { display: block; margin-bottom: 6px; font-weight: 560; }
 .r3-recall-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }

@@ -1146,15 +1146,6 @@
     ],
     "plural": false
   },
-  "Ask to confirm and hold": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
   "Ask your notes": {
     "where": [
       "app",
@@ -3135,15 +3126,6 @@
     ],
     "files": [
       "src/chat/state.tsx"
-    ],
-    "plural": false
-  },
-  "Delete all chats": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -5137,6 +5119,42 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to delete": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to delete all chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to forget": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to uninstall Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -10021,16 +10039,6 @@
     ],
     "plural": false
   },
-  "Press and hold, or press Enter": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/feedback.tsx"
-    ],
-    "plural": false
-  },
   "Privacy": {
     "where": [
       "app"
@@ -14349,15 +14357,6 @@
     "plural": false
   },
   "Uninstall Keepfold?": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/updates.tsx"
-    ],
-    "plural": false
-  },
-  "Uninstall Keepfold…": {
     "where": [
       "app"
     ],

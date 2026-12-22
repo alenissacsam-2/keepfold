@@ -1,8 +1,8 @@
 /* DialogSheet: the modal sheet for the egress dialog and the welcome guide (a Base UI Dialog, not an AlertDialog; the
    confirm and the hold-to-confirm stay in feedback.tsx). A sheet with the lift shadow and an 8 px radius, 560 px wide (640
    with `wide`) and at most 100vw - 32 px, at most 85vh high with the body scrolling; under 600 px it is a full-screen sheet.
-   The backdrop is ink at 40 %. It unfolds from its top edge on open (scaleY .96 to 1 and opacity, 160 ms) and folds up on
-   close (scaleY to 0 from the top, 220 ms, --ease-fold); under reduced motion both are instant (theme.css).
+   The backdrop is a scrim. The sheet scales in from .98 with a fade (260 ms) and out to .99 with a fade (180 ms, shorter than the enter,
+   no scaleY, parts.css); a key opens and closes it with no motion, and reduced motion keeps the fade.
    Esc and a click outside close it (onClose). It is aria-modal; everything behind it is inert.
 
    The confirm dialog opens nested inside the popup, so a confirm over a sheet works (feedback.tsx ConfirmHost).

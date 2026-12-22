@@ -1,11 +1,9 @@
 /* The pieces the Vault & Settings pages share, over the kit: a panel (a matte tile with a heading line), the busy button, links out,
    copy, code text, choices, a picker, a field, an empty line, a stopping banner and the lifecycle word. Token-only (settings.css). */
-import { Select } from '@base-ui/react/select';
-import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, ChevronDown, CircleAlert, ExternalLink } from 'lucide-react';
+import { Check, CircleAlert, ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Btn, Chip, Icon, Tile } from '../kit';
+import { Btn, Chip, ChoiceCard, Icon, Select, Seg, Tile } from '../kit';
 import State from '../kit/State';
 import { announce, toast } from '../feedback';
 import { t } from '../i18n';
@@ -90,17 +88,18 @@ export function Pre({ text, fail = t('Copy failed; select the text and copy it.'
   );
 }
 
-/* ---- Choices: chips. kind="one": a radio group (arrows choose); kind="many": toggle buttons with aria-pressed ---- */
+/* ---- Choices. kind="one": a radio group (arrows choose), a Seg, or with `cards` ChoiceCards; kind="many": chips, toggle buttons with aria-pressed ---- */
 type Option = { value: string; label: ReactNode; disabled?: boolean; id?: string };
 type ChoiceProps = { label: string; options: Option[]; id?: string } & (
-  | { kind: 'one'; value: string; onChange: (value: string) => void }
+  | { kind: 'one'; value: string; onChange: (value: string) => void; cards?: boolean }
   | { kind: 'many'; value: string[]; onToggle: (value: string, pressed: boolean) => void }
 );
 export function Choices(p: ChoiceProps) {
+  if (p.kind === 'one' && !p.cards) return <Seg id={p.id} label={p.label} value={p.value} onChange={p.onChange} items={p.options.map((o) => ({ id: o.value, label: String(o.label) }))} />;
   if (p.kind === 'one') {
     return (
-      <RadioGroup id={p.id} className="st-chips" aria-label={p.label} value={p.value} onValueChange={(v) => p.onChange(v as string)}>
-        {p.options.map((o) => <Radio.Root key={o.value} value={o.value} disabled={o.disabled} className="k-chip st-choice" data-sound="tap">{o.label}</Radio.Root>)}
+      <RadioGroup id={p.id} className="k-choices" aria-label={p.label} value={p.value} onValueChange={(v) => p.onChange(v as string)}>
+        {p.options.map((o) => <ChoiceCard key={o.value} value={o.value} id={o.id} disabled={o.disabled} heading={o.label} />)}
       </RadioGroup>
     );
   }
@@ -114,39 +113,9 @@ export function Choices(p: ChoiceProps) {
   );
 }
 
-/* ---- Pick: one Select; `groups` have a label (a runner) or none. The id goes on the trigger, which says `name` ---- */
+/* ---- Pick: the kit's Select; `groups` have a label (a runner) or none. The id goes on the trigger, which says `name` ---- */
 export type Opt = { value: string; label: string; soft?: boolean; lang?: string };
-export function Pick({ id, name, value, onChange, groups }: { id: string; name: string; value: string; onChange: (v: string) => void; groups: { label?: string; items: Opt[] }[] }) {
-  const flat = groups.flatMap((g) => g.items);
-  const item = (o: Opt) => (
-    <Select.Item key={o.value} value={o.value} className="st-item" data-opt={o.value} lang={o.lang}>
-      <Select.ItemIndicator className="st-item-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-      <Select.ItemText lang={o.lang}>{o.label}</Select.ItemText>
-    </Select.Item>
-  );
-  return (
-    <Select.Root value={value} items={flat.map((o) => ({ value: o.value, label: o.label }))} onValueChange={(v) => onChange(v as string)}>
-      <Select.Trigger id={id} className="st-select" aria-label={name}>
-        <Select.Value />
-        <Select.Icon><ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" /></Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Positioner className="st-pos" sideOffset={4} alignItemWithTrigger={false}>
-          <Select.Popup className="st-popup">
-            <Select.List>
-              {groups.map((g, i) => (g.label ? (
-                <Select.Group key={g.label}>
-                  <Select.GroupLabel className="st-group">{g.label}</Select.GroupLabel>
-                  {g.items.map(item)}
-                </Select.Group>
-              ) : <div key={i}>{g.items.map(item)}</div>))}
-            </Select.List>
-          </Select.Popup>
-        </Select.Positioner>
-      </Select.Portal>
-    </Select.Root>
-  );
-}
+export const Pick = Select;
 
 /** A labelled field with its help line: the label is visible, the control is the child. */
 export function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {

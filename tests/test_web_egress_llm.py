@@ -304,7 +304,7 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
             click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             wait(400),
             ev(TOASTS),
-            ev("!!document.querySelector('.toast-torn')"),
+            ev("!!document.querySelector('.toast-ic')"),
             click("#llm-on [role=checkbox]"),
             wait(400),
             ev(
@@ -334,11 +334,9 @@ def test_llm_background_model_that_is_gone_shows_not_found_now_in_ink_soft(tmp_p
         [
             ev("document.querySelector('#llm-bg').textContent"),
             click("#llm-bg"),
-            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            until("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             wait(250),
-            ev(
-                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
-            ),
+            ev("[...document.querySelectorAll('.k-pop [role=option]')].map((o) => o.textContent)"),
         ],
     )
     clean(out)

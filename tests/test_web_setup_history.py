@@ -117,12 +117,10 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
                 "[...document.querySelectorAll('.gstep-b .k-btn')].map((b) => [b.textContent, b.dataset.variant])"
             ),
             click("#imp-tier"),
-            uw("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            uw("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             wait(250),
-            ev(
-                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
-            ),
-            click(".st-item[data-opt='local']"),
+            ev("[...document.querySelectorAll('.k-pop [role=option]')].map((o) => o.textContent)"),
+            click(".k-pop-item[data-opt='local']"),
             wait(250),
             act("__btn('.gstep-b', 'Import').click(); 0"),
             wait(700),
@@ -578,12 +576,10 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
                 "[...document.querySelectorAll('#step-history .kr-acts .k-btn[data-variant=ghost]')].map((b) => b.getAttribute('aria-label'))"
             ),
             click("#w-source"),
-            uw("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            uw("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             wait(250),
-            ev(
-                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
-            ),
-            click(".st-item[data-opt='notes']"),
+            ev("[...document.querySelectorAll('.k-pop [role=option]')].map((o) => o.textContent)"),
+            click(".k-pop-item[data-opt='notes']"),
             wait(250),
             ev(
                 "[document.querySelector('#w-source').textContent, document.querySelector('#w-tier').textContent, document.querySelector('#w-source').getAttribute('aria-label'), document.querySelector('#w-tier').getAttribute('aria-label')]"

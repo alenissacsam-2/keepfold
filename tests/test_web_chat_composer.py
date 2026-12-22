@@ -225,7 +225,7 @@ def test_opening_a_past_chat_shows_it_marks_where_the_model_remembers_and_the_na
 
 @SLOW
 @GROUP
-def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path, url):
+def test_deleting_a_chat_holds_the_button_for_1_2_s_posts_once_and_reloads(tmp_path, url):
     r = Run()
     r.ev(
         "del",
@@ -236,17 +236,9 @@ def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path
         until("getComputedStyle(document.querySelector('.chat-del')).opacity === '1'", 3000),
     )  # the hover fades the button in
     r.ev("visible", "getComputedStyle(document.querySelector('.chat-del')).opacity")
-    r.do(click(".chat-del"), until(DIALOG_OPEN))
-    r.ev(
-        "dialog",
-        "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.getElementById('confirm-ok').textContent.trim(), document.querySelector('.hold-hint').textContent, document.activeElement.id]",
-    )
-    r.do(click("#confirm-no"), wait(300))
-    r.ev("cancelled", LOGCALLS % "/api/chat/delete")
-    r.do(click(".chat-del"), until(DIALOG_OPEN))
-    r.do({"op": "down", "sel": "#confirm-ok"}, wait(250), {"op": "up"}, wait(200))
+    r.do({"op": "down", "sel": ".chat-del"}, wait(400), {"op": "up"}, wait(400))
     r.ev("early", [LOGCALLS % "/api/chat/delete", "!!document.querySelector('.dialog')"])
-    r.do({"op": "down", "sel": "#confirm-ok"}, wait(900), {"op": "up"}, wait(500))
+    r.do({"op": "down", "sel": ".chat-del"}, wait(1500), {"op": "up"}, wait(500))
     r.ev(
         "deleted",
         "["
@@ -256,14 +248,36 @@ def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path
     g = r.go(tmp_path, url)
     assert g["del"] == ["Delete chat: Heaps", "Delete chat: Graphs <b>x</b>"]
     assert g["visible"] == "1"
-    assert g["dialog"][:2] == [
+    assert g["early"] == [[], False]  # a short press does nothing, and no dialog opens
+    assert g["deleted"] == [[{"id": "c1"}], False, 2]  # posted once, the section asked again
+
+
+@SLOW
+@GROUP
+def test_a_bare_activation_of_delete_opens_the_confirm_dialog_which_deletes_on_ok(tmp_path, url):
+    r = Run()
+    r.js(
+        "document.querySelector('.chat-del').click()"
+    )  # a screen reader's click: no press before it
+    r.do(until(DIALOG_OPEN))
+    r.ev(
+        "dialog",
+        "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.getElementById('confirm-ok').textContent.trim(), document.activeElement.id]",
+    )
+    r.do(click("#confirm-no"), wait(300))
+    r.ev("cancelled", LOGCALLS % "/api/chat/delete")
+    r.js("document.querySelector('.chat-del').click()")
+    r.do(until(DIALOG_OPEN), click("#confirm-ok"), wait(500))
+    r.ev("deleted", LOGCALLS % "/api/chat/delete")
+    g = r.go(tmp_path, url)
+    assert g["dialog"] == [
         "Delete this chat?",
         "“Heaps” is deleted from this computer. This cannot be undone.",
+        "Delete",
+        "confirm-no",
     ]
-    assert g["dialog"][2:] == ["Delete", "Press and hold, or press Enter", "confirm-no"]
     assert g["cancelled"] == []
-    assert g["early"] == [[], True]  # a short press does nothing
-    assert g["deleted"] == [[{"id": "c1"}], False, 2]  # posted once, the section asked again
+    assert g["deleted"] == [{"id": "c1"}]
 
 
 @SLOW
@@ -272,15 +286,11 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
     r = Run()
     r.do(click(".chat-open"), until("!!document.querySelector('.msg')"))
     r.do(click("#chat-settings"), until("!!document.getElementById('chat-length')"))
-    r.js(
-        "[...document.querySelectorAll('.pop .k-btn')].find((b) => b.textContent.trim() === 'Delete all chats').click()"
-    )
-    r.do(until(DIALOG_OPEN))
     r.ev(
-        "dialog",
-        "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent]",
+        "label",
+        "[...document.querySelectorAll('.pop .k-hold')].map((b) => b.textContent.trim())",
     )
-    r.do({"op": "down", "sel": "#confirm-ok"}, wait(900), {"op": "up"}, wait(600))
+    r.do({"op": "down", "sel": ".pop .k-hold"}, wait(1500), {"op": "up"}, wait(600))
     r.ev(
         "after",
         "["
@@ -290,10 +300,7 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
         + ", document.querySelectorAll('.msg').length, !!document.querySelector('.chat-empty')]",
     )
     g = r.go(tmp_path, url)
-    assert g["dialog"] == [
-        "Delete all chats?",
-        "Every saved chat is deleted from this computer. This cannot be undone.",
-    ]
+    assert g["label"] == ["Hold to delete all chats"]
     assert g["after"] == [[{"all": True}], "Deleted 2 chats.", 0, True]
 
 
@@ -410,7 +417,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
         "Private notes and browsing",
         "Keep chat history",
     ]
-    assert g["labels"][3] == ["Delete all chats", "Run Chat test"] and g["labels"][4:] == [
+    assert g["labels"][3] == ["Hold to delete all chats", "Run Chat test"] and g["labels"][4:] == [
         "Normal",
         "6",
     ]

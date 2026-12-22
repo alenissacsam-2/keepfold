@@ -2523,5 +2523,30 @@
   "Ask your notes. Answers show the pages they used.": "നിങ്ങളുടെ നോട്ടുകളോട് ചോദിക്കൂ. ഉത്തരം ഉപയോഗിച്ച പേജുകൾ കാണിക്കും.",
   "Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.": "നിങ്ങളുടെ എല്ലാ AI ആപ്പുകളും പങ്കിടുന്ന ഒരൊറ്റ ഓർമ്മയാണ് Keepfold. ഇത് ഈ കമ്പ്യൂട്ടറിലെ ഒരു ഫോൾഡറിലാണ്, നിങ്ങളുടേതാണ്. നിങ്ങൾ ബന്ധിപ്പിച്ച ആപ്പ് ചോദിക്കുന്നത് മാത്രമേ പുറത്തുപോകൂ.",
   "Write it or paste it.": "എഴുതുക അല്ലെങ്കിൽ പേസ്റ്റ് ചെയ്യുക.",
-  "{what}…": "{what}…"
+  "{what}…": "{what}…",
+  "An optional small AI that runs on this computer. Chat answers with it, and the browse import uses it to sort your browsing into topics. Nothing is sent anywhere.": "ഈ കമ്പ്യൂട്ടറിൽ പ്രവർത്തിക്കുന്ന, ആവശ്യമെങ്കിൽ മാത്രം ഉപയോഗിക്കാവുന്ന ഒരു ചെറിയ AI. ചാറ്റ് ഇതുപയോഗിച്ച് ഉത്തരം നൽകുന്നു, ബ്രൗസ് ഇംപോർട്ട് ഇതുപയോഗിച്ച് നിങ്ങളുടെ ബ്രൗസിങ് വിഷയങ്ങളായി തിരിക്കുന്നു. ഒന്നും എങ്ങും അയക്കുന്നില്ല.",
+  "Close the day: what happened, what waits for you, what comes tomorrow.": "ദിവസം അവസാനിപ്പിക്കൂ: എന്തു നടന്നു, എന്ത് കാത്തിരിക്കുന്നു, നാളെ എന്ത് വരുന്നു.",
+  "Each part of Keepfold on this computer, and what to do when one needs you.": "ഈ കമ്പ്യൂട്ടറിലെ Keepfold-ന്റെ ഓരോ ഭാഗവും, ഒന്നിന് നിങ്ങളെ ആവശ്യമുള്ളപ്പോൾ എന്ത് ചെയ്യണമെന്നും.",
+  "Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.": "ഈ കമ്പ്യൂട്ടറിൽ Keepfold ഒരു ഘട്ടം വീതം പ്രവർത്തിപ്പിക്കൂ. ഏത് ഘട്ടവും ഒഴിവാക്കി പിന്നീട് ചെയ്യാം.",
+  "Last run: never.": "അവസാന റൺ: ഇതുവരെ ഇല്ല.",
+  "Last run: {ts}.": "അവസാന റൺ: {ts}.",
+  "Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.": "നിങ്ങളെക്കുറിച്ചുള്ള വരികളും നിങ്ങളുടെ നിയമങ്ങളും, നിങ്ങളുടെ ക്ലിക്കിനായി കാത്തിരിക്കുന്നവ. ഒരു AI ആപ്പ് നിർദ്ദേശിക്കുന്ന പഠിപ്പിക്കൽ നിയമം നിങ്ങൾ ഇവിടെ അംഗീകരിച്ചാൽ മാത്രമേ ബാധകമാകൂ.",
+  "Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.": "നിങ്ങളുടെ സ്ഥാപനത്തിലെ AI ആപ്പുകൾക്കായി ഒരു ടീം സെർവർ റൺ ചെയ്യാം, ഒന്നിൽ ചേരാം, അല്ലെങ്കിൽ ഇപ്പോൾ ഒറ്റയ്ക്ക് തുടരാം. ഏത് വഴിയായാലും നിങ്ങളുടെ സ്വന്തം നോട്ടുകൾ ഈ കമ്പ്യൂട്ടറിൽ തന്നെ നിൽക്കും.",
+  "Tick each AI app that should use Keepfold. Apply adds Keepfold to the ticked ones and removes it from the others, after showing exactly which files change. Every file is backed up first.": "Keepfold ഉപയോഗിക്കേണ്ട ഓരോ AI ആപ്പും ടിക്ക് ചെയ്യൂ. ഏത് ഫയലുകൾ മാറുമെന്ന് കൃത്യമായി കാണിച്ച ശേഷം, പ്രയോഗിക്കുക ടിക്ക് ചെയ്തവയിൽ Keepfold ചേർക്കുകയും മറ്റുള്ളവയിൽ നിന്ന് നീക്കുകയും ചെയ്യും. ഓരോ ഫയലും ആദ്യം ബാക്കപ്പ് ചെയ്യും.",
+  "What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.": "ഓരോ AI ആപ്പിനോടും ആദ്യ കോളുകളിൽ നിങ്ങളെക്കുറിച്ച് Keepfold പറഞ്ഞത്: നൽകിയ പേജുകളും വരികളും, സ്ഥലം തികയാതെ ഒഴിവാക്കിയതും. ഓരോ തവണയും നൽകാൻ ഒരു പേജ് അല്ലെങ്കിൽ വരി പിൻ ചെയ്യൂ; പുറത്ത് നിർത്താൻ ഒന്ന് മ്യൂട്ട് ചെയ്യൂ. സ്വകാര്യ പേജുകൾ “ഒരു സ്വകാര്യ പേജ്” ആയി മാത്രം കാണിക്കും.",
+  "What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.": "Keepfold എന്തിന് ഉപയോഗിക്കുന്നു, നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ, ചില തുടക്ക പ്ലേബുക്കുകൾ. ഇവിടെ മാറ്റുന്ന ലക്ഷ്യങ്ങൾ നിങ്ങളുടെ സ്വന്തം വാക്കുകളായി സേവ് ചെയ്യും.",
+  "Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.": "നിങ്ങളുടെ ബ്രൗസിങ്, ഈ കമ്പ്യൂട്ടറിൽ സൂക്ഷിച്ചത്. ഈ പേജ് എണ്ണം മാത്രമേ കാണിക്കൂ, പേജ് ടൈറ്റിലുകളോ വിലാസങ്ങളോ തിരയലുകളോ ഒരിക്കലും കാണിക്കില്ല.",
+  "Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.": "നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ, AI ആപ്പുകളും ലോക്കൽ മോഡലും, Keepfold എന്തൊക്കെ സൂക്ഷിക്കുന്നു, അത് എങ്ങനെ കാണുകയും കേൾക്കുകയും ചെയ്യുന്നു.",
+  "{n} need you. Clear them and the box sleeps.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്. അവ തീർത്താൽ ബോക്സ് ഉറങ്ങും.",
+  "{n} needs you. Clear it and the box sleeps.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്. അത് തീർത്താൽ ബോക്സ് ഉറങ്ങും.",
+  "System activity": "സിസ്റ്റം പ്രവർത്തനം",
+  "{n} thing recorded today | {n} things recorded today": {
+    "one": "ഇന്ന് {n} കാര്യം രേഖപ്പെടുത്തി",
+    "other": "ഇന്ന് {n} കാര്യങ്ങൾ രേഖപ്പെടുത്തി"
+  },
+  "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": "ഈ കമ്പ്യൂട്ടറിൽ Keepfold എങ്ങനെ കാണപ്പെടുന്നു, വായിക്കുന്നു, ശബ്ദിക്കുന്നു: തീം, ഭാഷ, ശബ്ദങ്ങൾ, മാസ്കോട്ട്, ക്വിക്ക് ക്യാപ്ചർ കീ.",
+  "Hold to delete": "ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to delete all chats": "എല്ലാ ചാറ്റുകളും ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to forget": "മറക്കാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to uninstall Keepfold": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക"
 }

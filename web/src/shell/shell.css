@@ -180,12 +180,9 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 
 /* ---- the first load: shapes laid out like a page, never a lone spinner (decoration only) ---- */
 .ks-skel { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }
-.ks-skel span { display: block; border-radius: 16px; background: var(--fill); animation: ks-pulse 1.6s ease-in-out infinite alternate; }
-.ks-skel-h { width: min(360px, 70%); height: 44px; }
 .ks-skel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.ks-skel-row span { height: 172px; border-radius: calc(24px * var(--brm)); }
-@keyframes ks-pulse { from { opacity: 0.5; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ks-skel span { animation: none; } }
+.ks-skel-row[data-wide] { grid-template-columns: 2fr 1fr; }
+@media (max-width: 767.98px) { .ks-skel-row, .ks-skel-row[data-wide] { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- under 768 px: no sidebar, a 20 px gutter, the tab bar, a bento of two columns ---- */
 @media (max-width: 767.98px) {

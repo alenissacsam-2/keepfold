@@ -42,7 +42,7 @@ function Edition({ d }: { d: Data }) {
     <Panel title={t('What you use Keepfold for')} id="about-edition" action={save}>
       <p className="abt-help">{t('This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.')}</p>
       <div className="abt-chips">
-        <Choices kind="one" label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
+        <Choices kind="one" cards label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
           options={EDITIONS.map(([id, label]) => ({ value: id, label, id: 'about-ed-' + id }))} />
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>

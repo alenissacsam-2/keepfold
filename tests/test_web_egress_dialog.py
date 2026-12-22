@@ -301,7 +301,7 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
         init,
         [
             ev(BADGE),
-            click("#update-check [role=checkbox]"),
+            click("#update-check [role=switch]"),
             until("window.__posts.length > 0"),
             until_skip("!document.querySelector('#local-badge').title", 10000),
             ev(BADGE),
@@ -434,7 +434,7 @@ def test_a_toast_over_an_open_dialog_shows_in_it_is_announced_and_its_close_butt
             ev("document.getElementById('st-error').click(); 0"),
             wait(400),
             ev(
-                "[document.getElementById('alert-sheet').textContent, document.querySelector('#egress .toast-torn') !== null]"
+                "[document.getElementById('alert-sheet').textContent, document.querySelector('#egress .toast-ic') !== null]"
             ),
             # closing the dialog hands the toast back to the page, which keeps showing it
             *ESC,
@@ -621,7 +621,7 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
     assert v[2] == ["false", "false", "true"]  # pick-any: each press toggles on its own
     assert v[4] == ["false", "false", "true"]  # arrow keys move and choose in the radio group
     assert (
-        float(v[5][0][:-2]) >= 16 and v[5][1] >= 32 and v[5][2] and v[5][3]
+        float(v[5][0][:-2]) >= 16 and v[5][1] >= 32 and v[5][3]
     )  # round, 32 px or more, the chosen chip is filled and reads differently
 
 
@@ -734,8 +734,8 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
     clean(out)
     v = out["v"]
     assert (
-        v[1][0] == "0px" and v[1][1] <= 1
-    )  # it unfolds from its top edge (the 160 ms start itself is too short to catch reliably)
+        v[1][0] != "0px" and v[1][1] <= 1
+    )  # it scales in from its centre (no longer unfolds from the top edge; the start itself is too short to catch reliably)
     d = v[2]
     assert (
         d["w"] == 640

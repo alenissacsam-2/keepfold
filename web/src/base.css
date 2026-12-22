@@ -9,7 +9,7 @@
 /* a native select and its options take explicit colours, so a Windows dropdown stays readable in both themes */
 select, option { color: var(--color-ink); background-color: var(--color-sheet); }
 /* fields: one opaque background (--field-bg, tokens.css) for text inputs, selects and textareas alike. The chat composer, the read-only wells and the options of an open list keep their own. */
-:root :is(select, textarea:not(.st-well, .crow *), .st-in, .st-select, .xin, .bro-area) { background-color: var(--field-bg); }
+:root :is(select, textarea:not(.st-well, .crow *), .st-in, .xin, .bro-area) { background-color: var(--field-bg); }
 /* during a theme flip every transition is off for one frame (theme.ts), so surfaces switch crisply instead of smearing */
 html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *::after { transition: none !important; }
 .visually-hidden {
@@ -26,12 +26,6 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 .sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
-
-/* ---- the hold-to-confirm button (a .k-btn that fills while it is held) ---- */
-.hold { position: relative; overflow: hidden; }
-.hold-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--color-eye) 25%, transparent); transform-origin: left; transform: scaleX(var(--hold, 0)); }
-.hold-label { position: relative; }
-.hold-hint { margin-right: auto; font-size: var(--text-xs); color: var(--color-ink-soft); }
 
 .saved { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--text-xs); color: var(--color-ink-soft); }
 
@@ -62,37 +56,50 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 .gone { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
 .gone-bar .k-btn { flex: none; }
 @media (max-width: 599.98px) { .gone-bar { flex-wrap: wrap; } .gone { flex-basis: calc(100% - 40px); } }
-.toast-torn { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 8px; background: var(--color-ink); clip-path: var(--torn); } /* the error toast's edge: the toast is pkit's */
 .readonly { margin: 0; padding: 8px 16px; background: var(--color-sheet); border-bottom: 1px solid var(--color-edge); }
 
 /* ---- toast (X2) ---- */
 .toasts { position: fixed; right: 24px; bottom: calc(24px + var(--job-h)); z-index: 50; width: min(400px, calc(100vw - 32px)); }
 .toast {
-  position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 20px;
+  position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 16px; overflow: hidden;
   background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-drawer);
-  box-shadow: var(--shadow-float); transition: opacity var(--duration-icon) ease, transform var(--duration-unfold) var(--ease-fold);
+  box-shadow: var(--shadow-float); transition: opacity var(--dur-toast-in, 240ms) var(--ease-fold), transform var(--dur-toast-in, 240ms) var(--ease-fold);
 }
-.toast[data-starting-style], .toast[data-ending-style] { opacity: 0; transform: translateY(8px); }
-.toast[data-limited] { display: none; }
+/* in: 12 px up and fading in; out: opacity only and shorter. A toast that replaces another is the old one fading while the new one rises (120 ms) */
+.toast[data-starting-style] { opacity: 0; transform: translateY(12px); }
+.toast[data-ending-style] { opacity: 0; transition-duration: var(--dur-toast-out, 150ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)); }
+.toast[data-limited] { opacity: 0; pointer-events: none; transition-duration: 120ms; }
+html[data-input="key"] .toast { transition: opacity 120ms linear; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: opacity 120ms linear; } .toast[data-starting-style] { transform: none; } }
 .toast-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.toast-ic { flex: none; align-self: flex-start; margin-top: 2px; }
 .toast-msg { flex: 1; min-width: 12ch; margin: 0; overflow-wrap: anywhere; }
-.toast-x { display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -4px -4px 0; background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.toast-x { position: relative; display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -4px -4px 0; background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.toast-x::after { content: ""; position: absolute; inset: -4px; } /* the look stays 32 px, the hit area is 40 */
+/* a toast that shows progress: a bar along its foot fills left to right (transform only), then the toast turns into its result in place */
+.toast-bar { position: absolute; inset: auto 0 0 0; height: 3px; background: var(--fill); }
+.toast-bar::after { content: ""; position: absolute; inset: 0; background: var(--color-ink); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms linear; }
 
 /* ---- confirm dialog (R14) ---- */
 .scrim { position: fixed; inset: 0; z-index: 60; background: rgb(20 20 20 / 0.4); transition: opacity var(--duration-icon); }
 .scrim[data-starting-style], .scrim[data-ending-style] { opacity: 0; }
+.scrim[data-ending-style] { transition-duration: 150ms; }
 .dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   padding: 24px; overflow-y: auto; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
   border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
-  transition: opacity var(--duration-icon), transform var(--duration-unfold) var(--ease-fold);
+  transition: opacity var(--dur-sheet-in, 220ms) var(--ease-fold), transform var(--dur-sheet-in, 220ms) var(--ease-fold);
 }
-.dialog[data-starting-style], .dialog[data-ending-style] { opacity: 0; transform: translate(-50%, -48%); }
+/* in: 220 ms from .98; out: 150 ms to .99. No drift, no squash */
+.dialog[data-starting-style] { opacity: 0; transform: translate(-50%, -50%) scale(0.98); }
+.dialog[data-ending-style] { opacity: 0; transform: translate(-50%, -50%) scale(0.99); transition-duration: 150ms; transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)); }
+html[data-input="key"] .dialog, html[data-input="key"] .scrim { transition-duration: 0ms; }
+@media (prefers-reduced-motion: reduce) { .dialog[data-starting-style], .dialog[data-ending-style] { transform: translate(-50%, -50%); } }
 .dialog-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
 .dialog-body p { margin: 0 0 8px; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
-/* ---- tooltip and the save slip ---- */
+/* ---- tooltip (motion: parts.css) and the save slip ---- */
 .tip-pos { z-index: 70; }
 .tip { padding: 4px 8px; font-size: var(--text-xs); background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
 .slip { position: fixed; z-index: 70; width: 8px; height: 12px; background: var(--color-vermilion); pointer-events: none; }
@@ -107,7 +114,7 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 /* ---- forced colours: system colours, a visible border for the current item, nothing by background alone ---- */
 @media (forced-colors: active) {
   .slip { forced-color-adjust: none; background: Highlight; }
-  .toast-torn, .job-bar::after { forced-color-adjust: none; background: CanvasText; }
+  .job-bar::after { forced-color-adjust: none; background: CanvasText; }
   .hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; }
 }
 
@@ -118,7 +125,8 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 }
 
 /* ---- the section body: loading sheets, a refresh, the not-available board, the board and its rows ---- */
-.body.refreshing { opacity: 0.6; }
+.body { transition: opacity 160ms var(--ease-fold); }
+.body.refreshing { opacity: 0.6; transition-delay: 300ms; } /* a reload under 300 ms never dims; the undim has no delay */
 .ph { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .link { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
 .sheet p + p { margin-top: 12px; }
@@ -144,19 +152,6 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 .out { margin: 0 24px 16px; padding: 12px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
 .taken { display: flex; align-items: center; gap: 6px; }
 .hk { display: inline-flex; align-items: center; }
-.select {
-  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; min-height: 40px; min-width: 12ch; padding: 0 12px;
-  font: inherit; font-weight: 500; color: var(--color-ink); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-control); cursor: pointer;
-}
-.select-pos { z-index: 70; }
-.select-popup { box-sizing: border-box; min-width: var(--anchor-width); padding: 4px; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
-.select-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 8px; border-radius: 2px; cursor: pointer; }
-.select-item[data-highlighted] { background: color-mix(in srgb, var(--color-ink) 10%, var(--color-sheet)); }
-.select-check { display: inline-grid; width: 14px; place-items: center; }
-.select-item > :not(.select-check) { grid-column: 2; }
-@media (forced-colors: active) {
-  .select-item[data-highlighted] { background: Highlight; color: HighlightText; }
-}
 
 /* ---- Dashboard and notes folder ---- */
 .path { color: var(--color-ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
@@ -168,7 +163,7 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
   background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
 }
 .field .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
-@keyframes unfold { from { opacity: 0; transform: scaleY(0.6); } to { opacity: 1; transform: none; } }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .unfold { animation: unfold var(--duration-unfold) var(--ease-fold); }
 /* this rule comes after xray.css's own reduced-motion `.unfold { animation: none }` in the bundle, so it must drop its animation itself */
 @media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }

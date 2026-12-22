@@ -2524,5 +2524,30 @@
   "Ask your notes. Answers show the pages they used.": "अपने नोट्स से पूछें। जवाब में दिखता है कि कौन से पेज इस्तेमाल हुए।",
   "Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.": "Keepfold एक ऐसी याददाश्त है जो आपके सभी AI ऐप्स साझा करते हैं। यह इस कंप्यूटर के एक फ़ोल्डर में रहती है और आपकी अपनी है। आपका जोड़ा हुआ ऐप जो माँगता है, सिर्फ़ वही बाहर जाता है।",
   "Write it or paste it.": "लिखें या पेस्ट करें।",
-  "{what}…": "{what}…"
+  "{what}…": "{what}…",
+  "An optional small AI that runs on this computer. Chat answers with it, and the browse import uses it to sort your browsing into topics. Nothing is sent anywhere.": "एक छोटा AI जो इसी कंप्यूटर पर चलता है। चैट इसी से जवाब देता है, और ब्राउज़िंग इम्पोर्ट आपकी ब्राउज़िंग को विषयों में छाँटने के लिए इसे इस्तेमाल करता है। कुछ भी कहीं नहीं भेजा जाता।",
+  "Close the day: what happened, what waits for you, what comes tomorrow.": "दिन समेटें: क्या हुआ, आपका क्या इंतज़ार कर रहा है, कल क्या आएगा।",
+  "Each part of Keepfold on this computer, and what to do when one needs you.": "इस कंप्यूटर पर Keepfold का हर हिस्सा, और जब किसी हिस्से को आपकी ज़रूरत हो तो क्या करना है।",
+  "Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.": "Keepfold को इस कंप्यूटर पर एक-एक स्टेप में चालू करें। हर स्टेप छोड़कर बाद में किया जा सकता है।",
+  "Last run: never.": "आखिरी बार चला: कभी नहीं।",
+  "Last run: {ts}.": "आखिरी बार चला: {ts}।",
+  "Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.": "आपके बारे में लाइनें और आपके नियम जो आपके अपने क्लिक का इंतज़ार करते हैं। AI ऐप का सुझाया सिखाने वाला नियम तभी लागू होता है जब आप उसे यहाँ मंज़ूर करें।",
+  "Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.": "अपनी फ़र्म के AI ऐप के लिए टीम सर्वर चलाएँ, किसी से जुड़ें, या अभी अकेले रहें। दोनों हाल में आपके अपने नोट्स इसी कंप्यूटर पर रहते हैं।",
+  "Tick each AI app that should use Keepfold. Apply adds Keepfold to the ticked ones and removes it from the others, after showing exactly which files change. Every file is backed up first.": "जो AI ऐप Keepfold इस्तेमाल करे, उसे टिक करें। लागू करें टिक किए ऐप में Keepfold जोड़ता है और बाकी से हटाता है, और पहले ठीक-ठीक दिखाता है कि कौन सी फ़ाइलें बदलेंगी। हर फ़ाइल का पहले बैकअप लिया जाता है।",
+  "What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.": "Keepfold ने हर AI ऐप को शुरुआती कॉल में आपके बारे में क्या बताया: कौन से पेज और लाइनें दीं, और जगह की वजह से क्या हटाया। किसी पेज या लाइन को हर बार देने के लिए पिन करें; उसे बाहर रखने के लिए म्यूट करें। निजी पेज सिर्फ़ “एक निजी पेज” के रूप में दिखते हैं।",
+  "What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.": "आप Keepfold किसलिए इस्तेमाल करते हैं, आपके लक्ष्य और कुछ शुरुआती प्लेबुक। यहाँ आप जो लक्ष्य बदलते हैं, वे आपके अपने शब्दों में सेव होते हैं।",
+  "Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.": "आपकी ब्राउज़िंग, इसी कंप्यूटर पर रखी हुई। यह पेज सिर्फ़ गिनती दिखाता है, पेज के टाइटल, पते या सर्च कभी नहीं।",
+  "Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.": "आपका नोट्स फ़ोल्डर, AI ऐप्स और लोकल मॉडल, Keepfold क्या रखता है, और वह कैसा दिखता और सुनाई देता है।",
+  "{n} need you. Clear them and the box sleeps.": "आपको {n} पर ध्यान देना है। इन्हें निपटाएँ और बॉक्स सो जाएगा।",
+  "{n} needs you. Clear it and the box sleeps.": "आपको {n} पर ध्यान देना है। इसे निपटाएँ और बॉक्स सो जाएगा।",
+  "System activity": "सिस्टम की गतिविधि",
+  "{n} thing recorded today | {n} things recorded today": {
+    "one": "आज {n} चीज़ दर्ज हुई",
+    "other": "आज {n} चीज़ें दर्ज हुईं"
+  },
+  "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": "इस कंप्यूटर पर Keepfold कैसा दिखता, पढ़ता और बजता है: थीम, भाषा, आवाज़ें, मैस्कॉट और झटपट नोट का शॉर्टकट।",
+  "Hold to delete": "हटाने के लिए दबाए रखें",
+  "Hold to delete all chats": "सारी चैट हटाने के लिए दबाए रखें",
+  "Hold to forget": "भूलने के लिए दबाए रखें",
+  "Hold to uninstall Keepfold": "Keepfold अनइंस्टॉल करने के लिए दबाए रखें"
 }
