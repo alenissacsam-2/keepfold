@@ -194,8 +194,8 @@ def edition_now() -> str:
 
 def unlisted() -> tuple[str, ...]:
     """The tools tools/list leaves out for the edition: the study tools in Personal
-    and Business, none in Student. The MCP server answers a call by name to one of them
-    with a plain "not in this edition" reply (mcp_server)."""
+    and Business, none in Student. Only the list changes: a call by name still runs, and no
+    note or event changes shape."""
     return () if edition_now() == "student" else STUDY_TOOLS
 
 

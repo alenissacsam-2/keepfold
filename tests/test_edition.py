@@ -382,8 +382,8 @@ def test_an_edition_switch_reaches_a_connected_app_once(study):
         return got
 
     got, notes = _mcp_calls(study, steps)
-    # Student: runs (no_session); Personal: refused in plain words; back to Student: runs again
-    assert got == ["no_session", "no_session", "not_in_edition", "not_in_edition", "no_session"]
+    # a hidden study tool called by name still runs in every edition (no_session here)
+    assert got == ["no_session"] * 5
     assert notes == ["notifications/tools/list_changed"] * 2  # Student->Personal->Student
 
 
@@ -394,15 +394,3 @@ def test_no_edition_change_sends_no_list_changed(study):
 
     _, notes = _mcp_calls(study, steps)
     assert notes == []
-
-
-def test_a_hidden_study_tool_answers_in_plain_words(study):
-    flags.set_edition("personal")
-
-    async def steps(c):
-        return (await c.call_tool("keepfold_start", {"mode": "learn"})).structured_content
-
-    out, _ = _mcp_calls(study, steps)
-    assert out["error"] == "not_in_edition"
-    assert "Personal".lower() in out["message"] and "Switch to Student" in out["message"]
-    assert "Traceback" not in json.dumps(out)

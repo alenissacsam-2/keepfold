@@ -13,7 +13,6 @@ ERROR_NEXT = {
     "unknown_concept": "Use a did_you_mean id, or keepfold_add the concept first.",
     "duplicate_suggested": "Use the suggested id, or repeat the call with force=true.",
     "vault_locked": "Retry in a moment.",
-    "not_in_edition": "Carry on without it; list the tools again (the list is out of date).",
     "disk_full": "Tell the user the disk is full and ask them to free space; nothing was saved. "
     "Retry after they say it is done.",
     "secret_detected": "Remove the key or token from the text and retry.",
