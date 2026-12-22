@@ -90,8 +90,11 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         ],
     )
     n = out["n"]
-    assert len(n["cells"]) == 12 and all(  # the strip runs from the first busy hour to the last, with room, at least 8 hours
-        c[0] == "img" for c in n["cells"]
+    assert (
+        len(n["cells"]) == 12
+        and all(  # the strip runs from the first busy hour to the last, with room, at least 8 hours
+            c[0] == "img" for c in n["cells"]
+        )
     )
     assert (
         n["cells"][9] == ["img", "09:00–10:00: 40 events", "4"]
@@ -696,7 +699,10 @@ def test_today_hides_a_count_of_zero_and_says_so_once_and_kept_today_shows_no_ze
             *QUIET,
             {"op": "reload"},
             until("!!document.querySelector('#today .wu-quiet')", 8000),
-            N("none", "[!!document.querySelector('.wu-figs'), document.querySelector('#today .wu-quiet').textContent]"),
+            N(
+                "none",
+                "[!!document.querySelector('.wu-figs'), document.querySelector('#today .wu-quiet').textContent]",
+            ),
         ],
     )
     assert out["n"]["none"] == [False, "Nothing from AI apps today."]

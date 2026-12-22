@@ -612,7 +612,13 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
         "primary",
     ]
     # the steps sit under one line that says how many ran; it starts open because a step failed
-    assert n["outside"] == ["File into topics", "Read chats", "Live import", "Forgetting", "Rollup pages"]
+    assert n["outside"] == [
+        "File into topics",
+        "Read chats",
+        "Live import",
+        "Forgetting",
+        "Rollup pages",
+    ]
     assert n["fold"] == ["4 of 5 jobs ran", "true"]
     bars = n["bars"]
     assert float(bars[:-2]) >= 90

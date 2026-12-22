@@ -87,7 +87,9 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
     assert (
         note == "4 found, 2 connected" and "tabular-nums" in tab
     )  # today's text, in tabular figures
-    assert band == [["Apply…", False]] and primaries == 0  # Apply… leads only once a box differs from what is connected
+    assert (
+        band == [["Apply…", False]] and primaries == 0
+    )  # Apply… leads only once a box differs from what is connected
     assert all(a["input"] == f"cb-{a['id']}" for a in apps)
     d = by["claude-desktop"]  # stale: the half glyph and "Out of date", never "Connected" beside it
     assert (d["label"], d["checked"], d["tag"], d["glyph"]) == (

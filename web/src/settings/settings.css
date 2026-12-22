@@ -196,7 +196,7 @@ li + li > .sh-link { margin-top: 2px; }
 
 /* "What can leave this PC": groups of rows, the domain with its icon, when it runs behind a chevron */
 .eg-group { margin: 0 0 20px; }
-.eg-name { margin: 0 0 4px; }
+.eg-name { margin: 0 0 4px; padding-inline: 24px; }
 .eg-dest { display: inline-flex; align-items: center; gap: 10px; }
 .eg-dest svg { flex: none; color: var(--tx2); }
 .eg-when { margin-top: 4px; }

@@ -181,7 +181,9 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     assert len(rows) == len(egress_mod.REGISTRY)
     upd = next(r for r in rows if r["label"] == "github.com")
     assert upd["state"] == "Always"
-    assert re.fullmatch(r"Last run: \d+ days ago", upd["last"]) and upd["stamp"]  # the exact time rides in the title
+    assert (
+        re.fullmatch(r"Last run: \d+ days ago", upd["last"]) and upd["stamp"]
+    )  # the exact time rides in the title
     assert upd["detail"].startswith(
         "A request for the newest Keepfold version"
     )  # the registry's own words, first letter up
@@ -191,7 +193,12 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     assert loop and all(
         r["state"] == "Stays on this PC" and r["last"] is None for r in loop
     )  # a loopback entry has no last run
-    assert {r["state"] for r in rows} == {"Always", "Off", "Only when you click", "Stays on this PC"}
+    assert {r["state"] for r in rows} == {
+        "Always",
+        "Off",
+        "Only when you click",
+        "Stays on this PC",
+    }
     assert inert is True
     assert closed == [False, "local-badge"] and again == [
         False,
