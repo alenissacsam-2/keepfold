@@ -87,7 +87,7 @@ def record(
         logwriter.put(vault, RING, json.dumps(row, separators=(",", ":")), _trim)
         from keepfold import retrieval  # here: the prime hook imports this module for its row
 
-        retrieval.record_served(vault, tool, client, served)  # the event of what was shown
+        retrieval.record_served(vault, tool, client, served)  # the research row of what was shown
     except Exception as e:  # noqa: BLE001  (a view of the past: never fail the tool over it)
         log.warning("x-ray row not written: %s", type(e).__name__)
 
@@ -313,29 +313,24 @@ def _served_ids(served: dict, mute) -> Iterator[str]:
                 yield i
 
 
-PRIMES = ("keepfold_prime", "prime-hook")  # the tools whose `retrieval` events count as a prime
+PRIMES = ("keepfold_prime", "prime-hook")  # the tools whose `retrieval` rows count as a prime
 
 
 def read_after_prime(vault: Vault) -> dict[str, dict]:
     """Per AI app (the raw name, "unknown" when none), how many of its prime retrievals got at
-    least one `cited` event, as `{primes, cited, rate}`: a pure fold over the server-written
-    `retrieval` and `cited` log events (keepfold.retrieval), ids only. {} without any."""
-    from keepfold.events import EventLog
+    least one `cited` row, as `{primes, cited, rate}`: a pure fold over the local research log
+    (`.keepfold/research/`, keepfold.retrieval), ids only. {} without any."""
+    from keepfold import retrieval
 
-    if not seams.allowed(vault.root, "read"):
-        return {}
-    evs = EventLog(vault).view().of_kinds(("log:retrieval", "log:cited"))
-    cited = {e["payload"].get("rid") for e in evs if e["payload"]["kind"] == "cited"}
+    evs = retrieval.research_rows(vault)
+    cited = {e.get("rid") for e in evs if e.get("kind") == "cited"}
     out: dict[str, dict] = {}
     for e in evs:
-        p = e["payload"]
-        if p["kind"] != "retrieval" or p.get("tool") not in PRIMES:
+        if e.get("kind") != "retrieval" or e.get("tool") not in PRIMES:
             continue
-        c = out.setdefault(
-            str((e.get("grader") or {}).get("client") or "unknown"), {"primes": 0, "cited": 0}
-        )
+        c = out.setdefault(str(e.get("client") or "unknown"), {"primes": 0, "cited": 0})
         c["primes"] += 1
-        c["cited"] += p.get("rid") in cited
+        c["cited"] += e.get("rid") in cited
     return {k: {**v, "rate": round(v["cited"] / v["primes"], 3)} for k, v in out.items()}
 
 

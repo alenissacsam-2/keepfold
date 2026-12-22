@@ -79,7 +79,7 @@ def test_prime_serves_matching_preferences_contract_and_recalls(vault, monkeypat
     # stores nothing: no event, no recall-log row with the prompt, nothing to commit
     logwriter.flush()
     assert events(vault) == [] and not (vault / ".keepfold/recall-log.jsonl").exists()
-    assert git(vault, "status", "--porcelain", "--", ".", ":(exclude)events") == ""
+    assert git(vault, "status", "--porcelain") == ""
 
 
 def test_unmatched_prompts_get_general_preferences_and_section_names_match(tmp_path):

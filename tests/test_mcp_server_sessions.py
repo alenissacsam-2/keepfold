@@ -148,8 +148,7 @@ def test_end_card_today_and_commit(root):
     run(root, body)
     today = (root / "Today.md").read_text(encoding="utf-8")
     assert "# Today" in today and "Sprint day" not in today
-    # the read after the close left its retrieval event in events/, uncommitted
-    assert git(root, "status", "--porcelain", "--", ".", ":(exclude)events") == ""
+    assert git(root, "status", "--porcelain") == ""
 
 
 def test_idempotent_key(root):
@@ -703,8 +702,7 @@ def test_recall_without_model_is_keyword_wrapped_and_sessionless(root):
         assert "[[two-pointers]] Two pointers" in out["text"]
 
     run(root, body)
-    assert events(root) == []
-    assert git(root, "status", "--porcelain", "--", ".", ":(exclude)events") == ""
+    assert events(root) == [] and git(root, "status", "--porcelain") == ""
 
 
 def test_find_problem_lists_todo_first_and_matches_linked_concepts(root):
