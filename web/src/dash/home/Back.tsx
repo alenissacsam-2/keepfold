@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { readerBus } from '../reader/bus';
 import { useCtx } from './ctx';
 import { fmtMonth, isDay } from './model';
+import { shownTitle } from '../../titleText';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SHOWN = 2;
@@ -20,7 +21,7 @@ export default function Back() {
       <ul className="hm-ideas">
         {rows.map((r) => (
           <li key={r.id}>
-            <button type="button" className="hm-open" data-user-content onClick={(e) => readerBus.open(r.id, e.currentTarget)}>{r.title}</button>
+            <button type="button" className="hm-open" data-user-content onClick={(e) => readerBus.open(r.id, e.currentTarget)}>{byId.get(r.id)?.title ?? shownTitle(r.title)}</button>
             <p className="hm-when" data-user-content>{when(r.id) || r.summary || ''}</p>
           </li>
         ))}

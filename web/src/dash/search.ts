@@ -1,9 +1,10 @@
 import { t } from '../i18n';
+import { searchText, sentenceAround } from '../title';
 import type { Home, Page } from './store';
 
 // shortcut: a linear scan over a precomputed lower-case index; ~5k pages scan in tens of ms (as
 // the old dashboard script). The index is built once per `pages` array, so a delta that changes the pages
-// builds a new one and one that does not reuses it.
+// builds a new one and one that does not reuses it. The body it reads is the page's text without its importer header lines (title.ts).
 type Hay = { p: Page; t: string; a: string; s: string; b: string };
 const index = new WeakMap<Page[], Hay[]>();
 function hay(pages: Page[]): Hay[] {
@@ -12,7 +13,7 @@ function hay(pages: Page[]): Hay[] {
     h = pages.map((p) => ({
       p, t: String(p.title ?? '').toLowerCase(),
       a: [].concat((p.props?.aliases as never) || []).join(' ').toLowerCase(),
-      s: String(p.summary ?? '').toLowerCase(), b: String(p.body ?? '').toLowerCase(),
+      s: String(p.summary ?? '').toLowerCase(), b: searchText(String(p.body ?? '')).toLowerCase(),
     }));
     index.set(pages, h);
   }
@@ -38,13 +39,9 @@ export function search(home: Home, q: string): Hit[] {
   return hits.sort((x, y) => y.score - x.score || String(x.h.p.title).localeCompare(String(y.h.p.title)));
 }
 
-/** The line under a hit: the body around the first match, without [[ ]] and Markdown punctuation. */
+/** The line under a hit: the sentence of the page that matched, never its header lines or Markdown marks. */
 export function snippet({ h, words }: Hit): string {
-  const i = Math.min(...words.map((w) => h.b.indexOf(w)).filter((j) => j >= 0));
-  if (!isFinite(i)) return String(h.p.summary ?? '');
-  const s = String(h.p.body ?? '').slice(Math.max(0, i - 40), i + 100)
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/[#*_`>|]/g, '').replace(/\s+/g, ' ').trim();
-  return (i > 40 ? '…' : '') + s + '…';
+  return sentenceAround(searchText(String(h.p.body ?? '')), words) || String(h.p.summary ?? '');
 }
 
 /** The Help table's `keepfold` commands (the rows of help.commands_md). */

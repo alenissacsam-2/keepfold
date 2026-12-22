@@ -16,6 +16,9 @@ import { kindWord } from '../search';
 import { dash, type Home, type Page } from '../store';
 import { readerBus, rd } from './bus';
 import CopyBtn from './CopyBtn';
+import { propRows, typeWord } from './props';
+import { splitChatHead, type ChatHead } from '../../title';
+import { shownTitle } from '../../titleText';
 import { backlinks, blobInfo, filePrompt, groupCounts, nextText, obsidianUrl, promptFor, VERDICT } from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,9 +32,11 @@ const TopicDot = ({ color }: { color?: string | null }) => <span className={colo
 
 // The sheet heading already says the title: drop the body's first block when it is an H1 (md() draws it as h4.md-h1) with the same text.
 const textOf = (n: ReactNode): string => (Array.isArray(n) ? n.map(textOf).join('') : isValidElement<{ children?: ReactNode }>(n) ? textOf(n.props.children) : typeof n === 'string' || typeof n === 'number' ? String(n) : '');
+// "How does BFS work? token [redacted]" heads the body, "How does BFS work?" the sheet: the heading's words match when they open the body's.
+const words = (s: string) => shownTitle(s.trim()).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 function dropTitleH1(nodes: ReactNode[], title: string): ReactNode[] {
   const h = nodes[0];
-  return isValidElement<{ className?: string }>(h) && h.props.className === 'md-h1' && textOf(h).trim().toLowerCase() === title.trim().toLowerCase() ? nodes.slice(1) : nodes;
+  return isValidElement<{ className?: string }>(h) && h.props.className === 'md-h1' && words(textOf(h)).startsWith(words(title)) ? nodes.slice(1) : nodes;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -146,8 +151,9 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
   const opts: MdOptions = useMemo(() => ({ resolve: (id) => m.pages.get(id) ?? null, onOpen: open, self: p.id }), [m, p.id]);
   const back = useMemo(() => backlinks(home, p.id), [home, p.id]);
   const info = useMemo(() => blobInfo(m, p.id), [m, p.id]);
-  // a property with nothing in it (an empty value or list) is not a row
-const props = Object.entries((p.props ?? {}) as Record<string, any>).filter(([, v]) => ([] as any[]).concat(v).some((x) => x != null && String(x).trim() !== ''));
+  const props = useMemo(() => propRows(p), [p]);
+  const chat = useMemo(() => splitChatHead(String(p.body ?? '')), [p.body]); // the importer's Timeline, When and Who lines are the meta row above
+  const shown = (v: any) => ([] as any[]).concat(v).map((x, i) => <span key={i}>{i > 0 && ', '}{mdInline(String(x), opts)}</span>);
   const links = (p.links ?? []) as string[], tags = (p.tags ?? []) as string[];
   const beacons = info.beacons.filter((l) => m.clusters.has(l));
   return (
@@ -157,14 +163,20 @@ const props = Object.entries((p.props ?? {}) as Record<string, any>).filter(([, 
       {tags.length > 0 && (
         <div className="rd-chips" id="rd-tags">{tags.map((tag) => <Chip key={tag} aria-label={t('Show pages tagged {tag} in the Library', { tag })} onClick={() => setTag(tag)}>{'#' + tag}</Chip>)}</div>
       )}
-      {props.length > 0 && (
+      {(props.rows.length > 0 || props.own.length > 0) && (
         <Section title={t('Properties')}>
-          <table className="rd-props"><tbody>{props.map(([k, v]) => (
-            <tr key={k}><th scope="row">{k}</th><td>{([] as any[]).concat(v).map((x, i) => <span key={i}>{i > 0 && ', '}{mdInline(String(x), opts)}</span>)}</td></tr>
-          ))}</tbody></table>
+          <table className="rd-props"><tbody>
+            {props.rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
+            {props.own.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}
+          </tbody></table>
         </Section>
       )}
-      <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
+      {props.details.length > 0 && (
+        <details className="rd-fold"><summary>{t('Details')}</summary>
+          <table className="rd-props"><tbody>{props.details.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}</tbody></table>
+        </details>
+      )}
+      <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(chat.body, opts), String(p.title))}</div>
       {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
       {!back.length ? ( // nothing links here: one folded line, not a heading over an empty box
         <details className="rd-fold"><summary>{t('Backlinks')}</summary><p className="muted">{t('No backlinks: no other page links here yet.')}</p></details>
@@ -218,6 +230,7 @@ export default function Reader() {
   const lobe = p ? m.clusters.get(p.cluster ?? '') : null, d = p ? String(p.date || p.updated || '') : '';
   const vault = String(home.vault_name ?? '');
   const sw = p ? regionColor(home, p.cluster) : null;
+  const head: ChatHead | null = p ? splitChatHead(String(p.body ?? '')).head : null;
   return (
     <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} style={{ top }}>
       <div className="rd-head">
@@ -227,10 +240,11 @@ export default function Reader() {
         </Tip>
       </div>
       <div className="rd-meta">
-        <span>{kindWord(String(p ? p.kind : n.kind))}</span>
+        <span>{p ? typeWord(p) : kindWord(String(n.kind))}</span>
         {p && lobe && <Pill className="chip-region"><TopicDot color={sw} />{lobe.title}</Pill>}
         {d && <span className="tabular">{`${fmtDay(d)} ${d.slice(0, 4)}`}</span>}
         {p?.source && <span>{String(p.source)}</span>}
+        {head?.mine && <span>{t('Your messages only')}</span>}
       </div>
       {p && (
         <div className="rd-acts">

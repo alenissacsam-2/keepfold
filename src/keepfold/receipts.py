@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from keepfold import undo
 from keepfold.events import KINDS, EventLog, local_day, parse_ts
 from keepfold.render import plain
+from keepfold.titles import display_title
 from keepfold.vault import VaultError
 
 WINDOW = timedelta(minutes=1)
@@ -105,8 +106,8 @@ def pages(vault, e: dict) -> list[str]:
 
 
 def _chat_title(vault, p: dict) -> str | None:
-    """The title of a chat an import saved, as plain text; None for a private page (counted,
-    never named) or one without a title."""
+    """The title of a chat an import saved, cleaned for display (`titles.display_title`); None
+    for a private page (counted, never named) or one without a title."""
     from keepfold import topics
     from keepfold.vault import is_private
 
@@ -119,7 +120,7 @@ def _chat_title(vault, p: dict) -> str | None:
             return None
     except VaultError, ValueError:
         return None
-    return plain(title, 80)
+    return display_title(title) or None
 
 
 def _what(parts: dict) -> str:

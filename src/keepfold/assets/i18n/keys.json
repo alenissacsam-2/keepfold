@@ -386,6 +386,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/store.ts",
       "src/sections.ts"
     ],
@@ -429,10 +430,12 @@
   },
   "Actions": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/AppPalette.tsx",
+      "src/dash/Palette.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -442,6 +445,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/reader/props.ts",
       "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
@@ -808,9 +812,11 @@
   },
   "Appearance & sound": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/sections.ts"
     ],
     "plural": false
@@ -972,6 +978,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Archived": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/props.ts"
     ],
     "plural": false
   },
@@ -1417,6 +1432,7 @@
     ],
     "files": [
       "src/chat/Settings.tsx",
+      "src/dash/Palette.tsx",
       "src/dash/store.ts",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
@@ -1431,6 +1447,26 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Browsing, {date}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/titleText.ts"
+    ],
+    "plural": false
+  },
+  "Browsing, {date} (private)": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/titleText.ts"
     ],
     "plural": false
   },
@@ -1486,6 +1522,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Calendar, {date}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/titleText.ts"
     ],
     "plural": false
   },
@@ -1687,6 +1733,7 @@
     ],
     "files": [
       "src/dash/home/words.ts",
+      "src/dash/reader/props.ts",
       "src/palette.ts",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
@@ -2296,9 +2343,11 @@
   },
   "Connect AI apps": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
     ],
@@ -2451,6 +2500,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/home/Due.tsx"
     ],
     "plural": false
@@ -2765,6 +2815,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/home/Due.tsx"
     ],
     "plural": false
@@ -2954,18 +3005,22 @@
   },
   "Dashboard and notes folder": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/sections.ts"
     ],
     "plural": false
   },
   "Date": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/reader/props.ts",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -3089,6 +3144,15 @@
       "src/chat/state.tsx"
     ],
     "plural": true
+  },
+  "Details": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
   },
   "Did you move your notes folder?": {
     "where": [
@@ -3244,6 +3308,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/reader/props.ts",
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/Review.tsx",
       "src/screens/browse.tsx",
@@ -5601,6 +5666,16 @@
     ],
     "plural": false
   },
+  "Journal, {date}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/titleText.ts"
+    ],
+    "plural": false
+  },
   "Jul": {
     "where": [
       "dash"
@@ -6390,15 +6465,6 @@
     ],
     "plural": false
   },
-  "Key {n}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/Palette.tsx"
-    ],
-    "plural": false
-  },
   "Keys:": {
     "where": [
       "app"
@@ -7004,6 +7070,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/home/HomeDock.tsx",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx",
@@ -10348,6 +10415,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/palette.ts",
       "src/screens/vocab.tsx"
@@ -10378,6 +10446,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Reference": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/props.ts"
     ],
     "plural": false
   },
@@ -11859,11 +11936,22 @@
     ],
     "plural": false
   },
-  "Setup": {
+  "Settings": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
+  "Setup": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
       "src/makers.tsx",
       "src/sections.ts"
     ],
@@ -12446,6 +12534,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/Due.tsx",
       "src/dash/study/PathDetail.tsx"
@@ -12527,9 +12616,12 @@
   },
   "Status": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
+      "src/dash/reader/props.ts",
       "src/sections.ts"
     ],
     "plural": false
@@ -12838,6 +12930,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/shell/Sidebar.tsx"
     ],
     "plural": false
@@ -12848,6 +12941,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/shell/Sidebar.tsx"
     ],
     "plural": false
@@ -13970,6 +14064,15 @@
     ],
     "plural": false
   },
+  "Type": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/props.ts"
+    ],
+    "plural": false
+  },
   "Type a message first.": {
     "where": [
       "app"
@@ -14789,6 +14892,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx",
       "src/dash/home/Asked.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
@@ -15768,6 +15872,15 @@
     ],
     "files": [
       "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Your messages only": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/Reader.tsx"
     ],
     "plural": false
   },

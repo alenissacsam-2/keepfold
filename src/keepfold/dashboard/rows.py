@@ -22,6 +22,7 @@ from keepfold.catalog import Catalog
 from keepfold.events import local_day
 from keepfold.index import _edge_targets, link_targets
 from keepfold.render import plain
+from keepfold.titles import display_title
 from keepfold.vault import TOOL_PROPS, Vault, is_private
 
 BODY_MAX = 20 * 1024
@@ -96,13 +97,13 @@ def _receipt_title(note, session_id: re.Match) -> str:
 
 def _title(note) -> str:
     """A note's display title: its `title` field, else its id (a me/ page's id as words, a
-    session receipt's what it was), with links, images and tags stripped."""
+    session receipt's what it was), cleaned for display (`titles.display_title`)."""
     has_title = bool(note.fields.get("title"))
     if note.kind == "me" and not has_title:  # me/teaching-contract -> words
         return note.id.replace("-", " ").capitalize()
     if note.kind == "session" and not has_title and (m := _SESSION_ID.fullmatch(note.id)):
         return _receipt_title(note, m)
-    return plain(note.fields.get("title") or note.id) or note.id
+    return display_title(note.fields.get("title") or note.id, note.body, note.id)
 
 
 def _tag_list(fields: dict) -> list:

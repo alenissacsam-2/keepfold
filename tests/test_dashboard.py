@@ -1469,9 +1469,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # snapshot 1,239,017 measured, caps +2 KB.
 # W2-5 placement prep (22 Dec: merged companies, one stage chip, grouped list): code
 # 1,036,213, snapshot 1,242,276 measured, caps +2 KB.
-# pbtn (22 Dec, one button system, focus and no-glow rules): code 1,039,223, caps +2 KB.
-CODE_CAP = 1_041_300
-SNAPSHOT_CAP = 1_246_300
+# pbtn + ptitle (22 Dec: one button system; display titles, palette index): code 1,045,483,
+# snapshot 1,251,546 measured, caps +2 KB.
+CODE_CAP = 1_047_500
+SNAPSHOT_CAP = 1_253_600
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1504,8 +1505,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W4 merged, Hindi: 1,613,583 measured, cap +2 KB.
 # audit fixes merged (21 Dec: au1-au6), Hindi: 1,628,331 measured, cap +2 KB.
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
-# pbtn (22 Dec, one button system), Hindi: 1,634,981 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_637_000
+# pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_644_100
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

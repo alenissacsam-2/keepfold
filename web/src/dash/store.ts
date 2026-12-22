@@ -1,6 +1,7 @@
 import { flash } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
+import { shownTitle } from '../titleText';
 import { createStore } from '../store';
 import { ApiError, dapi } from './api';
 import { BLOB, LIVE } from './mode';
@@ -68,7 +69,16 @@ const GROUP_WORD: Record<string, string> = {
   'Unsorted chats': t('Unsorted chats'), Browsing: t('Browsing'),
 };
 const word = (c: any) => (c.kind === 'group' && GROUP_WORD[c.title] ? { ...c, title: GROUP_WORD[c.title] } : c);
-const worded = (h: Home): Home => ({ ...h, ...(h.clusters ? { clusters: h.clusters.map(word) } : {}), ...(h.brain?.lobes ? { brain: { ...h.brain, lobes: h.brain.lobes.map(word) } } : {}) });
+// A page's day title ("Journal 2026-12-22") reads "Journal, Tue 22 Dec" from here on: display only, the note keeps its title.
+// A page list already drawn comes back as it is, so the search index and the backlinks (keyed by the list) survive a poll.
+const drawn = new WeakSet<Page[]>();
+function titled(pages: Page[] | undefined): Page[] | undefined {
+  if (!pages || drawn.has(pages)) return pages;
+  const out = pages.map((p) => { const title = shownTitle(p.title); return title === p.title ? p : { ...p, title }; });
+  drawn.add(out);
+  return out;
+}
+const worded = (h: Home): Home => ({ ...h, ...(h.pages ? { pages: titled(h.pages)! } : {}), ...(h.clusters ? { clusters: h.clusters.map(word) } : {}), ...(h.brain?.lobes ? { brain: { ...h.brain, lobes: h.brain.lobes.map(word) } } : {}) });
 
 function merge(cur: Home, d: Delta): Home {
   if (d.full) {

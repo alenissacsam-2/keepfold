@@ -1,9 +1,14 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Command } from 'cmdk';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FileText, type LucideIcon } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
+import { toast } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
+import { Icon, MoonGlyph, SunGlyph } from '../kit';
+import { useTheme } from '../theme';
+import { marked } from '../title';
 import { copyText } from './copy';
 import { closePalette, palette } from './layers';
 import { show } from './route';
@@ -18,22 +23,37 @@ import { dash, type Home } from './store';
 // style element through RemoveScroll) inside a Base UI Dialog. cmdk only lists and selects: filtering is
 // ours (shouldFilter false), because the Pages group is a page search with its own ranking.
 // No open or close motion: nothing here has a transition or an animation.
-type Row = { value: string; title: string; sub?: string; right: ReactNode; run: () => void; page?: true };
+type Row = { value: string; title: string; sub?: string; words?: string[]; right: ReactNode; icon?: LucideIcon; run: () => void; page?: true };
 type Group = { heading: string; rows: Row[] };
 const APP_PLACES = (['chat', 'review', 'tonight', 'settings'] as const).map((id) => ITEMS[id]);
+// The app's settings pages (/manage#settings/<id>), found from every page by name or by a word a learner would type.
+const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
+  { id: 'connect', title: t('Connect AI apps'), words: 'connect claude chatgpt cursor' },
+  { id: 'appearance', title: t('Appearance & sound'), words: 'theme dark light language hindi malayalam sound mascot' },
+  { id: 'about', title: t('About you'), words: 'profile goals playbooks' },
+  { id: 'llm', title: t('Local model'), words: 'ollama ai model' },
+  { id: 'browse', title: t('Browsing'), words: 'history sites' },
+  { id: 'xray', title: t('What AI apps were told'), words: 'x-ray test recall told apps' },
+  { id: 'vault', title: t('Dashboard and notes folder'), words: 'export back up notes folder' },
+  { id: 'status', title: t('Status'), words: 'health check updates' },
+  { id: 'setup', title: t('Setup'), words: 'install first run' },
+];
+const KEY = (n: number) => <kbd className="pal-key">{n}</kbd>;
 
-function build(home: Home, q: string, sections: Section[]): Group[] {
+function build(home: Home, q: string, sections: Section[], theme: { day: boolean; toggle: () => void }): Group[] {
   const needle = q.toLowerCase();
   const out: Group[] = [];
   const secs = sections.filter((s) => !needle || TITLES[s].toLowerCase().includes(needle) || s.includes(needle));
   // the app's places (Chat, Needs you, Wrap-up, Vault & Settings) are pages of /manage, so a live dashboard links to them; a snapshot has no app
   const apps = LIVE ? APP_PLACES.filter((it) => !needle || it.label.toLowerCase().includes(needle) || it.id.includes(needle)) : [];
   const rows: Row[] = [
-    ...secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: t('Key {n}', { n: String(sections.indexOf(s) + 1) }), run: () => show(s) })),
-    ...apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', run: () => location.assign(hrefOf(it, 'dash')) })),
+    ...secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: KEY(sections.indexOf(s) + 1), icon: ITEMS[s].icon, run: () => show(s) })),
+    ...apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', icon: it.icon, run: () => location.assign(hrefOf(it, 'dash')) })),
   ];
+  if (!needle) return [...quiet(home, theme), ...(rows.length ? [{ heading: t('Sections'), rows }] : [])]; // an empty query: recent notes, actions, then the sections
   if (rows.length) out.push({ heading: t('Sections'), rows });
-  if (!needle) return out; // an empty query shows only the sections
+  const pages = LIVE ? SETTINGS_PAGES.filter((x) => (x.title + ' ' + x.words).toLowerCase().includes(needle)) : [];
+  if (pages.length) out.push({ heading: t('Settings'), rows: pages.map((x) => ({ value: 'set:' + x.id, title: x.title, right: '', run: () => location.assign('/manage#settings/' + x.id) })) });
   const cmds = commandRows(home).filter((c) => c.cmd.toLowerCase().includes(needle) || c.desc.toLowerCase().includes(needle)).slice(0, 6);
   if (cmds.length) {
     out.push({ heading: t('Commands'), rows: cmds.map((c) => ({ value: 'cmd:' + c.cmd, title: c.cmd, sub: c.desc, right: t('Copy'), run: () => void copyText(c.cmd) })) });
@@ -46,13 +66,27 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
       rows: hits.map((x) => {
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
-          value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), run: () => readerBus.open(p.id, palette.get().from),
+          value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), words: x.words, icon: FileText, run: () => readerBus.open(p.id, palette.get().from),
           right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <span className="pal-chip">{lobe}</span>}</>),
         };
       }),
     });
   }
   return out;
+}
+
+const RECENT_PAGES = 3;
+// The empty query's first groups: the newest notes, then what to do next (copy the review prompt, switch the theme).
+function quiet(home: Home, theme: { day: boolean; toggle: () => void }): Group[] {
+  const pages = (home.pages ?? []).filter((p) => !['me', 'session', 'rollup'].includes(p.kind))
+    .sort((a, b) => String(b.updated ?? '').localeCompare(String(a.updated ?? '')) || String(a.title).localeCompare(String(b.title))).slice(0, RECENT_PAGES);
+  const recent: Row[] = pages.map((p) => ({ value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), right: <span className="pal-kind">{kindWord(String(p.kind))}</span>, icon: FileText, run: () => readerBus.open(p.id, palette.get().from) }));
+  const review: Row = { value: 'act:review', title: t('Start review'), right: '', icon: ITEMS.study.icon, run: async () => {
+    if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
+    else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
+  } };
+  const theming: Row = { value: 'act:theme', title: theme.day ? t('Switch to the night theme') : t('Switch to the day theme'), right: '', icon: theme.day ? MoonGlyph : SunGlyph, run: theme.toggle };
+  return [...(recent.length ? [{ heading: t('Recent'), rows: recent }] : []), { heading: t('Actions'), rows: [review, theming] }];
 }
 
 // the result groups, one row each; picking a row (Enter or click) runs it
@@ -63,9 +97,9 @@ function ResultList({ groups, go }: { groups: ReturnType<typeof build>; go: (r: 
         <Command.Group key={g.heading} heading={g.heading} className="pal-group">
           {g.rows.map((r) => (
             <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
-              <span className="pal-ttl">{r.title}</span>
+              <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<span>{r.title}</span></span>
               <span className="pal-right">{r.right}</span>
-              {r.sub && <span className="pal-sub" data-user-content>{r.sub}</span>}
+              {r.sub && <span className="pal-sub" data-user-content>{r.words ? marked(r.sub, r.words).map((m, i) => (m.hit ? <b key={i}>{m.s}</b> : <Fragment key={i}>{m.s}</Fragment>)) : r.sub}</span>}
             </Command.Item>
           ))}
         </Command.Group>
@@ -77,6 +111,7 @@ function ResultList({ groups, go }: { groups: ReturnType<typeof build>; go: (r: 
 export default function Palette({ sections }: { sections: Section[] }) {
   const { open, q: saved, from } = useStore(palette);
   const home = useStore(dash).home;
+  const theme = useTheme();
   const [text, setText] = useState(saved);
   const [q, setQ] = useState(saved); // the debounced query the results follow
   const [sel, setSel] = useState(0);
@@ -84,7 +119,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const toReader = useRef(false); // a page was chosen: the reader takes focus, so the palette gives none back
   const input = useRef<HTMLInputElement>(null);
 
-  const groups = useMemo(() => (home ? build(home, q.trim(), sections) : []), [home, q, sections]);
+  const groups = useMemo(() => (home ? build(home, q.trim(), sections, theme) : []), [home, q, sections, theme.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = groups.flatMap((g) => g.rows);
   const at = Math.max(0, Math.min(sel, rows.length - 1)); // a live update can shorten the list: the index is clamped
   const trimmed = q.trim();
@@ -152,7 +187,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
                   clearTimeout(timer.current);
                   setQ(text);
                   setSel(0);
-                  go(build(home, text.trim(), sections).flatMap((g) => g.rows)[0]);
+                  go(build(home, text.trim(), sections, theme).flatMap((g) => g.rows)[0]);
                 }
               }}
             />
