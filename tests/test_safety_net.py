@@ -130,7 +130,8 @@ def test_a_chat_with_some_learning_logged_still_gets_the_rest(root):
     assert touch["payload"]["ids"] == ["arrays-basics"]  # two-pointers was logged already
     assert [e["object"] for e in mine(root) if e["kind"] == "taught"] == ["concept:heap-sort"]
     cat = Catalog.load(Vault(root))
-    assert cat.entries["heap-sort"].parent == "dsa.arrays"  # logged + matched concepts' area
+    # the matched concepts sit in dsa.arrays, but "Heap sort" is not close to that area: K3
+    assert cat.entries["heap-sort"].parent == "from-chats.unsorted"
 
 
 def test_learning_outside_the_chat_span_does_not_skip(root):
@@ -188,7 +189,7 @@ def test_layer2_matches_existing_and_creates_new_under_the_hub(root):
         {
             "concepts": [
                 "Two pointers",
-                "Sliding window",
+                "Sliding window over arrays",
                 "programming",
                 "Quantum chromodynamics",
                 KEY,
@@ -197,21 +198,29 @@ def test_layer2_matches_existing_and_creates_new_under_the_hub(root):
         }
     )
     out = go(root, run, Embed())
-    assert out["taught"] == 2 and out["new"] == 1 and out["new_ids"] == ["sliding-window"]
+    assert (
+        out["taught"] == 2 and out["new"] == 1 and out["new_ids"] == ["sliding-window-over-arrays"]
+    )
     assert run.calls and "sliding window" in run.calls[0]
     cat = Catalog.load(Vault(root))
-    assert cat.entries["sliding-window"].parent == "dsa.arrays"  # the chat's matched area
-    page = (root / "concepts" / "sliding-window.md").read_text(encoding="utf-8")
+    assert cat.entries["sliding-window-over-arrays"].parent == "dsa.arrays"  # matched, and close
+    page = (root / "concepts" / "sliding-window-over-arrays.md").read_text(encoding="utf-8")
     assert "[[topic-windows]]" in page  # related: the hub topics.attach picked
     taught = [e for e in mine(root) if e["kind"] == "taught"]
-    assert [e["object"] for e in taught] == ["concept:two-pointers", "concept:sliding-window"]
+    assert [e["object"] for e in taught] == [
+        "concept:two-pointers",
+        "concept:sliding-window-over-arrays",
+    ]
     assert all(
         e["payload"] == {"kind": "taught", "auto": "safety_net", "chat": "c1"} for e in taught
     )
     [touch] = [e for e in mine(root) if e["kind"] == "log"]
     assert set(touch["payload"]["ids"]) == {"two-pointers", "topic-windows"}  # name + vector
     journal = (root / "journal" / f"{local_day(NOW)}.md").read_text(encoding="utf-8")
-    assert "(new: [[sliding-window]])" in journal and "(taught: [[two-pointers]])" in journal
+    assert (
+        "(new: [[sliding-window-over-arrays]])" in journal
+        and "(taught: [[two-pointers]])" in journal
+    )
 
 
 def test_layer2_puts_a_concept_with_no_area_in_from_chats(root):

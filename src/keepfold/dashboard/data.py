@@ -30,6 +30,7 @@ from keepfold import (
     learning_eval,
     levels,
     loops,
+    pending,
     planner,
     reflect,
 )
@@ -212,7 +213,8 @@ def _open_build(
 
 def _state_counts(b: _Build) -> dict[str, int]:
     """How many shown concepts are in each state."""
-    tally = Counter(b.state(e.id) for e in b.concepts)
+    lazy = pending.pending_ids(b.notes["concept"], b.events)  # bare and unlearned: not counted
+    tally = Counter(b.state(e.id) for e in b.concepts if e.id not in lazy)
     return {s: tally[s] for s in STATE_ORDER}
 
 
