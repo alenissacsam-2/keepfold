@@ -19,10 +19,12 @@ from pathlib import Path
 
 from keepfold import chats
 from keepfold.chat_import.summary import PATHS, SUBJECTS, Chat, _line
+from keepfold.skill_use import NAME_RE, is_plumbing
 
 MAX_LINE = 4 << 20  # a longer JSON line (a tool's output) is skipped unparsed
 HEAD = 64 << 10  # the first line's first bytes, hashed: a change means a new file
 CODING = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}
+AGENT_DEFAULT = "general-purpose"  # what an Agent call without a subagent_type runs
 _COMMIT = re.compile(r"\bgit\b[^\n;&|]*?\bcommit\b")
 _MSG = re.compile(
     r"""\s(?:-[a-zA-Z]*m|--message)(?:=|\s+)"""
@@ -95,6 +97,8 @@ def read(
     record."""
     if source == "gemini-cli":
         return _gemini(path, pace), {}
+    if "subagents" in path.parts:  # a sub-agent's own transcript: the parent's Agent call counts
+        return Chat(), {}
     add = _READERS.get(source, _add)
     with path.open("rb") as f:
         head = hashlib.sha1(f.readline(HEAD)).hexdigest()[:16]
@@ -124,7 +128,7 @@ def _user_words(d: dict) -> str:
 
 
 def _tool_calls(d: dict) -> list[dict]:
-    """The coding tool calls (CODING) in an assistant line's content blocks."""
+    """The tool calls in an assistant line's content blocks."""
     msg = d.get("message")
     content = msg.get("content") if isinstance(msg, dict) else None
     if not isinstance(content, list):
@@ -132,7 +136,7 @@ def _tool_calls(d: dict) -> list[dict]:
     return [
         b
         for b in content
-        if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in CODING
+        if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("name"), str)
     ]
 
 
@@ -151,7 +155,32 @@ def _add(c: Chat, d) -> None:
         c.last = ts
     if kind == "assistant":
         for block in _tool_calls(d):
-            _tool(c, block)
+            _note_call(c, block)
+
+
+def _note_call(c: Chat, b: dict) -> None:
+    """A tool call: a coding one goes to `_tool`, a skill, agent or MCP one to `Chat.use`."""
+    if b["name"] in CODING:
+        _tool(c, b)
+    elif name := _used_name(b):
+        c.use(name)
+
+
+def _used_name(b: dict) -> str | None:
+    """`skill:<name>`, `agent:<type>` or `mcp:<server>` for a Skill, Agent (Task before Claude
+    Code renamed it) or MCP tool call, else None. Only that one name field of the input is
+    read, never its text or arguments; plumbing (Keepfold's own tools, the app's) is None."""
+    name, inp = b["name"], b.get("input") if isinstance(b.get("input"), dict) else {}
+    if name == "Skill":
+        used = f"skill:{inp.get('skill')}"
+    elif name in ("Agent", "Task"):
+        kind = inp.get("subagent_type")
+        used = f"agent:{kind if isinstance(kind, str) and kind else AGENT_DEFAULT}"
+    elif name.startswith("mcp__") and (server := name.split("__")[1:2]):
+        used = f"mcp:{server[0]}"
+    else:
+        return None
+    return used if NAME_RE.fullmatch(used) and not is_plumbing(used) else None
 
 
 def _tool(c: Chat, b: dict) -> None:

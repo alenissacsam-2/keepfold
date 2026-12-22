@@ -10,6 +10,7 @@ through `keepfold.vault`.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,8 +22,9 @@ from keepfold.chat_import.context import EXPORT, Ctx, _merged
 from keepfold.chat_import.ledger import UNDONE, _event, _ledger, _pid
 from keepfold.chat_import.page import AGENTS, LABELS, Page, _hash, build, page_id
 from keepfold.chat_import.readers import read
-from keepfold.chat_import.summary import _GONE, Chat
+from keepfold.chat_import.summary import _GONE, Chat, _when
 from keepfold.events import EventLog
+from keepfold.skill_use import skill_use_payload
 from keepfold.vault import Vault, VaultError, _dump_fm, _load_fm, _newline, _split, truthy
 
 log = logging.getLogger("keepfold.chat_import")
@@ -276,6 +278,29 @@ def _save_tags(writer: Writer, c: Chat, cid: str) -> None:
         )
 
 
+def _save_skill_use(writer: Writer, c: Chat, cid: str, source: str, title: str) -> None:
+    """One `skill_use` event for the chat: names only, source `imported`, dated the chat's last
+    day. The key holds the chat, so a re-import adds nothing (a chat that later used more names
+    keeps its first set: one event per chat). `title` is the page's own, so no new text is
+    stored; "" for a private chat. A failure is logged, and the page is still written."""
+    key = "skill-use:" + hashlib.sha1(f"{source}:{cid}".encode()).hexdigest()[:16]
+    try:
+        payload = skill_use_payload(
+            writer.vault, {"used": c.used, **({"task": title} if title else {})}
+        )
+        writer.evlog.append(
+            session="import",
+            kind="log",
+            source="imported",
+            key=key,
+            fields={"payload": payload},
+            now=_when(c.last),
+        )
+    except (OSError, ValueError, VaultError) as e:
+        # debug: a resumed chat's changed names hit the key rule on every pass
+        log.warning("chat import: skill use of %s not saved (%s)", cid, getattr(e, "code", "x"))
+
+
 def _mark(writer: Writer, job: _Job, plan: _Plan) -> None:
     """The chat_saved ledger line for each key whose entry is missing or out of date."""
     if writer.dry_run:
@@ -343,6 +368,9 @@ def _land(writer: Writer, job: _Job) -> tuple[str, dict]:
     # a private (local-only) chat's tags stay in its private page, off the shared me/* pages
     if c.tags and audience != "local" and not writer.dry_run:
         _save_tags(writer, c, chats._cid(job.path))
+    if c.used and not writer.dry_run:
+        task = "" if audience == "local" else " ".join(page.title.split())[:100]
+        _save_skill_use(writer, c, chats._cid(job.path), job.source, task)
     pid = _pid(job.had)
     if pid is None and job.source not in AGENTS and (old := ctx.duplicate(job.source, c, page.day)):
         # kept in STATE only, not the event log: thousands of these would each cost an append

@@ -46,6 +46,7 @@ _INDENTED = re.compile(r"^(?: {4}|\t).*$", re.MULTILINE)
 _SYMBOLS = set("{}();=<>$\\|&")  # not [ ]: prose and "[redacted]" use them
 # what a summary keeps (the page shows fewer; the category check reads the requests)
 ASKED, PATHS, SUBJECTS = 100, 1000, 200
+USED = 12  # skill_use names kept per chat (skill_use.USED_MAX)
 
 
 def _own(text: str) -> str:
@@ -137,6 +138,7 @@ class Chat:
     files: dict = field(default_factory=dict)  # each path a tool wrote, in order, up to PATHS
     commits: dict = field(default_factory=dict)  # each commit subject, in order, up to SUBJECTS
     tags: list = field(default_factory=list)  # [tag, text, day] of the user's //tags, up to TAGS
+    used: list = field(default_factory=list)  # skill:, agent:, mcp: names a coding chat used
     sub: bool = False  # a Codex sub-agent's or internal session: never a page
     off: bool = False  # a user turn turned memory off (a line-start //off): never a page
     ask: list = field(default_factory=list)  # the last user turn's question sentences
@@ -173,6 +175,11 @@ class Chat:
             self.n_asked += 1
             if len(self.asked) < ASKED:
                 self.asked.append(request)
+
+    def use(self, name: str) -> None:
+        """Note a skill, agent or MCP server the chat used (names only, once each)."""
+        if len(self.used) < USED and name not in self.used:
+            self.used.append(name)
 
     def _note_tags(self, ts: str, turn: str) -> None:
         """The owner's own words, which `one` acts on: only a tag that starts a line, since one
