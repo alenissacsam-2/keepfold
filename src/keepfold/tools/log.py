@@ -157,7 +157,7 @@ class LogTools:
         """Record one thing that happened: a kind's `payload` becomes an event, a journal line
         or a ledger entry, with the server stamping its id, day, source and grader."""
         if kind in ("access", "retrieval", "cited"):  # written by the server only
-            raise invalid(f"{kind} events are written by the server; they cannot be logged.")
+            raise invalid(f"{kind} entries are written by the server; they cannot be logged.")
         if not isinstance(payload, dict):
             raise invalid("payload must be an object.")
         if kind in ("need", "need_skip"):  # an old client's call; old events still load

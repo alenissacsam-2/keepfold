@@ -1,11 +1,11 @@
 """W2-4: hub and overdue weights, near-copy collapse, the date and status on recall rows, and the
-server-written `retrieval` and `cited` log events."""
+server-written `retrieval` and `cited` rows of the local research log (never events)."""
 
 import shutil
 from pathlib import Path
 
 import pytest
-from conftest import FakeEmbed, events, note, run
+from conftest import FakeEmbed, note, run
 from test_semantic import CARS, FIXTURE
 
 from keepfold import logwriter, retrieval, semantic
@@ -38,12 +38,12 @@ def idx_of(root):
 
 
 def fold(root, kind):
-    """The payloads of the server-written log events of one kind."""
-    return [
-        e["payload"]
-        for e in events(root, server=True)
-        if e["kind"] == "log" and e["payload"].get("kind") == kind
-    ]
+    """The research rows of one kind."""
+    return [r for r in retrieval.research_rows(Vault(root)) if r["kind"] == kind]
+
+
+def event_files(root):
+    return list(Path(root, "events").rglob("*.jsonl"))
 
 
 # ---- weights ---------------------------------------------------------------------------
@@ -153,10 +153,10 @@ def test_recall_shows_a_copy_group_once_with_its_date_and_decision_status(root):
     assert rows["car-call"]["status"] == "proposed" and rows["car-call"]["date"] == "2026-02-02"
 
 
-# ---- retrieval and cited events ----------------------------------------------------------
+# ---- retrieval and cited rows ----------------------------------------------------------
 
 
-def test_each_answer_writes_one_retrieval_event_with_ids_only(root):
+def test_each_answer_writes_one_retrieval_row_with_ids_only(root):
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor basics.")
     out = {}
 
@@ -176,12 +176,10 @@ def test_each_answer_writes_one_retrieval_event_with_ids_only(root):
     ]
     assert got[0]["ids"] == [h["id"] for h in out["recall"]["hits"]]
     assert all(g["rid"] and g["ids"] and len(g["ids"]) <= retrieval.KEEP for g in got)
-    assert "secret" not in str(events(root, server=True))  # no query text anywhere in the events
-    assert all(
-        e["grader"]["client"] and e["session"] == "cli"
-        for e in events(root, server=True)
-        if e["payload"].get("kind") == "retrieval"
-    )
+    assert all(g["client"] and g["ts"] for g in got)
+    files = list((root / ".keepfold" / "research").glob("retrieval-*.jsonl"))
+    assert len(files) == 1 and "secret" not in files[0].read_text("utf-8")  # no query text
+    assert event_files(root) == []  # a read never touches the event log
 
 
 def test_a_read_cites_a_shown_page_once_and_an_unshown_page_not_at_all(root):
@@ -192,13 +190,13 @@ def test_a_read_cites_a_shown_page_once_and_an_unshown_page_not_at_all(root):
         r = await call("keepfold_recall", {"query": "vehicle", "limit": 1, "hops": 0})
         assert [h["id"] for h in r["hits"]] == ["engines"]
         await call("keepfold_read", {"id": "engines"})
-        await call("keepfold_read", {"id": "engines"})  # the same key: no second event
+        await call("keepfold_read", {"id": "engines"})  # same answer, page, how: one row
         await call("keepfold_read", {"id": "pasta"})  # never shown
 
     run(root, body)
     (shown,) = fold(root, "retrieval")
-    assert fold(root, "cited") == [
-        {"kind": "cited", "rid": shown["rid"], "id": "engines", "how": "read"}
+    assert [(c["rid"], c["id"], c["how"]) for c in fold(root, "cited")] == [
+        (shown["rid"], "engines", "read")
     ]
 
 
@@ -240,12 +238,12 @@ def test_a_gist_or_taught_summary_naming_a_shown_page_cites_it(root):
     ]
 
 
-def test_a_reader_server_writes_no_retrieval_events(root):
+def test_a_reader_server_writes_no_retrieval_rows(root):
     async def body(call):
         await call("keepfold_recall", {"query": "vehicle"})
 
     run(root, body, role="reader")
-    assert fold(root, "retrieval") == [] and not list(Path(root, "events").rglob("*.jsonl"))
+    assert fold(root, "retrieval") == [] and event_files(root) == []
 
 
 @pytest.mark.parametrize("kind", ["retrieval", "cited", "access"])
@@ -256,36 +254,22 @@ def test_the_server_only_kinds_are_refused_as_tool_input(root, kind):
 
 def test_the_xray_shows_per_app_the_share_of_primes_a_read_followed(root):
     from keepfold import xray
-    from keepfold.events import EventLog
 
-    log = EventLog(Vault(root))
+    v = Vault(root)
 
-    def add(client, payload):
-        log.append(
-            session="cli",
-            kind="log",
-            source="tutor",
-            fields={"payload": payload},
-            grader={"client": client, "model": None},
-        )
+    def add(client, row):
+        retrieval._write(v, client, row)
+
+    def got(tool, rid):
+        return {"kind": "retrieval", "tool": tool, "rid": rid, "ids": ["a"]}
 
     for rid, client in (("r1", "claude-code"), ("r2", "claude-code"), ("r3", "codex")):
-        add(client, {"kind": "retrieval", "tool": "keepfold_prime", "rid": rid, "ids": ["a"]})
-    add("claude-code", {"kind": "retrieval", "tool": "keepfold_recall", "rid": "r4", "ids": ["a"]})
+        add(client, got("keepfold_prime", rid))
+    add("claude-code", got("keepfold_recall", "r4"))
     add("codex", {"kind": "cited", "rid": "r1", "id": "a", "how": "read"})
     add("codex", {"kind": "cited", "rid": "r1", "id": "a", "how": "link"})  # still one prime
-    assert xray.read_after_prime(Vault(root)) == {
+    assert xray.read_after_prime(v) == {
         "claude-code": {"primes": 2, "cited": 1, "rate": 0.5},
         "codex": {"primes": 1, "cited": 0, "rate": 0.0},
     }
-    assert xray.view(Vault(root))["clients"] == []  # no ring row yet: nothing to attach it to
-
-
-def test_the_writer_runs_a_queued_call_in_order_with_rows_and_forget_leaves_it(root):
-    seen = []
-    v = Vault(root)
-    logwriter.put_call(v, lambda: seen.append(1))
-    logwriter.put(v, ".keepfold/x.jsonl", "a", list)
-    logwriter.put_call(v, lambda: seen.append(2))
-    assert logwriter.rewrite(v, lambda line: None) == 1  # only the row, never a call
-    assert logwriter.flush(v) and seen == [1, 2]
+    assert xray.view(v)["clients"] == []  # no ring row yet: nothing to attach it to

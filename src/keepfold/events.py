@@ -891,9 +891,7 @@ class EventLog:
         now = now or datetime.now(UTC)
         now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
         with self.vault.lock():
-            # an unkeyed event cannot repeat one: skip the key map, which a file another process
-            # changed makes the whole log be read again (the next keyed call builds it)
-            keys = self._key_map() if key is not None else {}
+            keys = self._key_map() if key is not None else {}  # unkeyed: no repeat to find
             if key is not None and key in keys:
                 old = keys[key]
                 if _what(old) != _what({"kind": kind, **fields}):  # a retry repeats the call
