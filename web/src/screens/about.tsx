@@ -5,15 +5,16 @@ import { post, setEdition } from '../actions';
 import { toast } from '../feedback';
 import { t, tn } from '../i18n';
 import { peekSection, putSection } from '../lifecycle';
+import { HowIWork, type How } from './how';
 import { EDITIONS } from '../state';
 import '../about.css';
 
-/* R9 About you (INVENTORY R9, S-5). Goal text, playbook titles and summaries are untrusted: they are set as text, never as markup.
+/* R9 About you (INVENTORY R9, S-5). Goal text, playbook titles and summaries (and, in how.tsx, task words and tool names) are untrusted: they are set as text, never as markup.
    Each board's Save is the quiet button until the board has unsaved edits, then the board's primary (aboutLit). A save's answer may
    carry picks, goals and edition: it replaces the cached section answer (putSection), so nothing asks the app a second time. */
 type Goal = { id: string; text: string };
 type Playbook = { id: string; title: string; summary: string; ticked?: boolean };
-type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[] };
+type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[] };
 
 // PLAN 13.1 screen 1: the six picks (app.js WG_PICKS)
 const WG_PICKS: [string, string][] = [['student', t('I’m a student')], ['learning', t('Learning something new')], ['working', t('Working on something')],
@@ -23,7 +24,7 @@ async function aboutDo(path: string, body: unknown, said?: string): Promise<bool
   const r = await post<Partial<Data>>(path, body);
   if (!r) return false;
   const old = peekSection('about') as Data;
-  putSection('about', { ...old, ...(r.picks && { picks: r.picks }), ...(r.goals && { goals: r.goals }), ...(r.edition && { edition: r.edition }) });
+  putSection('about', { ...old, ...(r.picks && { picks: r.picks }), ...(r.goals && { goals: r.goals }), ...(r.edition && { edition: r.edition }), ...(r.how && { how: r.how }) });
   if (r.edition) setEdition(r.edition);
   if (said) toast.ok(said);
   return true;
@@ -154,6 +155,7 @@ function About({ d }: { d: Data }) {
       <Edition d={d} />
       <Picks d={d} />
       <Goals d={d} />
+      <HowIWork rows={d.how ?? []} edit={(body, said) => aboutDo('/api/playbooks/how', body, said)} />
       <Playbooks d={d} />
     </>
   );

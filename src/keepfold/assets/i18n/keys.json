@@ -494,6 +494,15 @@
     ],
     "plural": false
   },
+  "Add a tool to {kind}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
   "Add goal": {
     "where": [
       "app"
@@ -545,6 +554,24 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Add tool": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Add tool to {kind}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -5051,6 +5078,15 @@
     ],
     "plural": false
   },
+  "How I work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
   "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": {
     "where": [
       "app"
@@ -7437,6 +7473,15 @@
     ],
     "plural": false
   },
+  "Name a tool, like impeccable": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
   "Name of the environment variable that holds your API key": {
     "where": [
       "app"
@@ -7987,6 +8032,15 @@
     ],
     "plural": false
   },
+  "No playbook covers this yet. Copy a starter playbook below to give it a tools list.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
   "No question failed.": {
     "where": [
       "app"
@@ -8102,6 +8156,15 @@
     "files": [
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "No tools are listed for this yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -10420,6 +10483,7 @@
       "src/makers.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
+      "src/screens/how.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -10430,6 +10494,15 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Remove {name} from {kind}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -11281,6 +11354,7 @@
       "src/screens/browse.tsx",
       "src/screens/business.tsx",
       "src/screens/connect.tsx",
+      "src/screens/how.tsx",
       "src/screens/llm.tsx"
     ],
     "plural": false
@@ -11516,6 +11590,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Seen in past runs: {list}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -13442,6 +13525,15 @@
     ],
     "plural": false
   },
+  "This fills in as your AI apps log the skills they use.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
   "This gives Keepfold your past. It can wait.": {
     "where": [
       "app"
@@ -13707,6 +13799,24 @@
     ],
     "files": [
       "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "Tool added.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Tool removed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -14330,6 +14440,24 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Use these tools": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Use these tools for {kind}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -15639,6 +15767,15 @@
     ],
     "files": [
       "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Your list is what AI apps are told to reach for, in this order. Seen counts are only what they logged.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },
@@ -17762,6 +17899,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "{name} {uses} of {runs}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/how.tsx"
     ],
     "plural": false
   },

@@ -290,3 +290,13 @@ def test_a_voided_event_changes_nothing_and_rates_stay_in_range(world, data):
     assert procedures.dispatch([*evs, extra, void("e0099")], procs, TODAY) == base
     for kind in base.values():
         assert all(0 <= t.rate <= 1 and t.cost >= 0 and t.uses <= t.runs for t in kind.tools)
+
+
+def test_tool_name_reads_one_tools_line_and_a_kind_carries_its_newest_task():
+    assert procedures.tool_name("- skill: impeccable - use for: polish") == "skill:impeccable"
+    assert procedures.tool_name("* mcp:figma") == "mcp:figma"
+    assert procedures.tool_name("- skill: keepfold") is None  # plumbing
+    assert procedures.tool_name("- use the force") is None
+    events = [ev(n, ["skill:a"], task=f"tidy desk {n}", day=f"2026-12-{10 + n}") for n in range(3)]
+    [kind] = procedures.dispatch(events, [], TODAY).values()
+    assert kind.task == "tidy desk 2"

@@ -49,6 +49,33 @@ ABOUT = {
     ],
 }
 NO_GOALS = {**ABOUT, "goals": []}
+HOW = [
+    {
+        "id": "design-an-app",
+        "title": HOSTILE,
+        "task": "",
+        "page": True,
+        "runs": 33,
+        "tools": ["skill:impeccable"],
+        "seen": [
+            {"name": "skill:impeccable", "uses": 13, "runs": 33},
+            {"name": "skill:brainstorming", "uses": 12, "runs": 33},
+        ],
+        "offer": ["skill:brainstorming"],
+    },
+    {
+        "id": "unfiled:clear inbox",
+        "title": "",
+        "task": "clear <b>my</b> inbox [[secret-page]]",
+        "page": False,
+        "runs": 3,
+        "tools": [],
+        "seen": [{"name": "mcp:tidy", "uses": 3, "runs": 3}],
+        "offer": [],
+    },
+]
+ABOUT_HOW = {**ABOUT, "how": HOW}
+CONFIRMED = [{**HOW[0], "tools": ["skill:impeccable", "skill:brainstorming"], "offer": []}, HOW[1]]
 BIZ = {"edition": "business", "installed": True, "join": False, "choice": None, "root": "D:\\Team"}
 
 READY_A = "!!document.querySelector('#s-about [data-state=ready]')"
@@ -170,6 +197,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
         "What you use Keepfold for",
         "What brings you here",
         "Your goals",
+        "How I work",
         "Starter playbooks",
     ]
     assert buttons == [
@@ -330,6 +358,101 @@ def test_no_goals_and_note_text_is_only_text(tmp_path, url):
     clean(out)
     assert out["v"][0] == [0, True]
     assert out["v"][1] == [["One", "First summary."], [HOSTILE, "Second <b>summary</b>."]]
+
+
+# ---- How I work (T8) ----
+
+HOW_ROWS = "[...document.querySelectorAll('#about-how .kr-row')].map((r) => r.textContent)"
+HOW_BUTTONS = "[...document.querySelectorAll('#about-how .k-btn')].map((b) => [b.textContent, b.getAttribute('aria-label')])"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_how_i_work_says_when_it_is_empty(tmp_path, url):
+    out = page(
+        tmp_path,
+        url,
+        setup(),
+        [
+            ev(
+                "[document.querySelector('#about-how .st-empty').textContent, document.querySelectorAll('#about-how .k-btn').length]"
+            )
+        ],
+    )
+    clean(out)
+    assert out["v"][0] == ["This fills in as your AI apps log the skills they use.", 0]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_how_i_work_shows_the_kinds_with_counts_and_text_only(tmp_path, url):
+    """Each kind: its tools list, the observed counts (13 of 33) and the actions its row offers; a kind with no playbook has none to edit.
+    The title, task words and tool names are set as text: no element, link or image comes out of them."""
+    out = page(
+        tmp_path,
+        url,
+        setup(ABOUT_HOW),
+        [
+            ev(HOW_ROWS),
+            ev(HOW_BUTTONS),
+            ev(
+                "[document.querySelectorAll('#about-how img, #about-how a, #about-how .kr-label b b, #about-how .kr-detail b').length, document.querySelector('#about-how').textContent.includes('<b>my</b> inbox')]"
+            ),
+            ev("document.querySelector('#about-how input').getAttribute('aria-label')"),
+        ],
+    )
+    clean(out)
+    rows, buttons, safe, label = out["v"]
+    assert (
+        rows[0].startswith(HOSTILE)
+        and "Seen in past runs: impeccable 13 of 33, brainstorming 12 of 33." in rows[0]
+    )
+    assert (
+        rows[1] == "impeccableRemove"
+        and rows[2] == "Add tool"
+        and rows[3].startswith("clear <b>my</b> inbox")
+    )
+    assert "No playbook covers this yet." in rows[3] and "mcp:tidy 3 of 3" in rows[3]
+    assert [b[0] for b in buttons] == ["Use these tools", "Remove", "Add tool"]
+    assert buttons[2][1] == f"Add tool to {HOSTILE}"
+    assert buttons[0][1] == f"Use these tools for {HOSTILE}"
+    assert safe == [0, True] and label == f"Add a tool to {HOSTILE}"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_how_i_work_posts_confirm_remove_and_add_and_redraws_from_the_answer(tmp_path, url):
+    out = page(
+        tmp_path,
+        url,
+        setup(ABOUT_HOW, **{"/api/playbooks/how": {"how": CONFIRMED}}),
+        [
+            press("#about-how", "Use these tools"),
+            wt("(" + TOASTS + ").includes('Saved.')"),
+            wait(300),
+            ev(HOW_ROWS),
+            press("#about-how", "Remove"),
+            wt("window.__posts.length === 2"),
+            typ("#about-how input", "mcp:figma"),
+            key("Enter", "Enter", 13),
+            wt("window.__posts.length === 3"),
+            wait(300),
+            ev("document.querySelector('#about-how input').value"),
+            ev(POSTS),
+        ],
+    )
+    clean(out)
+    rows, field, posts = out["v"]
+    assert rows[1:3] == [
+        "impeccableRemove",
+        "brainstormingRemove",
+    ] and "Use these tools" not in " ".join(rows)
+    assert field == ""
+    assert posts == [
+        ["/api/playbooks/how", {"id": "design-an-app", "op": "confirm"}],
+        ["/api/playbooks/how", {"id": "design-an-app", "op": "remove", "name": "skill:impeccable"}],
+        ["/api/playbooks/how", {"id": "design-an-app", "op": "add", "name": "mcp:figma"}],
+    ]
 
 
 # ---- the Business screen ----
@@ -541,6 +664,7 @@ def test_vault_and_settings_lists_business_only_for_the_business_edition(tmp_pat
 STATES = {
     "about": (setup(), READY_A, "about"),
     "about-no-goals": (setup(NO_GOALS), READY_A, "about"),
+    "about-how": (setup(ABOUT_HOW), READY_A, "about"),
     "business-not-installed": (setup(**{"/api/business": NOT_INSTALLED}), READY_B, "business"),
     "business-coming": (setup(), READY_B, "business"),
     "business-join": (setup(**{"/api/business": JOIN}), READY_B, "business"),
@@ -613,7 +737,12 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
 
 
 def test_the_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots():
-    files = (SRC / "screens" / "about.tsx", SRC / "screens" / "business.tsx", SRC / "about.css")
+    files = (
+        SRC / "screens" / "about.tsx",
+        SRC / "screens" / "how.tsx",
+        SRC / "screens" / "business.tsx",
+        SRC / "about.css",
+    )
     for f in files:
         t = f.read_text(encoding="utf-8")
         for bad in (
@@ -658,6 +787,7 @@ SHOT_STATES = {
         ],
     ),
     "about-no-goals": (setup(NO_GOALS), READY_A, "about", []),
+    "about-how": (setup(ABOUT_HOW), READY_A, "about", []),
     "business-not-installed": (setup(**{"/api/business": NOT_INSTALLED}), READY_B, "business", []),
     "business-join": (setup(**{"/api/business": JOIN}), READY_B, "business", []),
     "business-chosen": (setup(**{"/api/business": biz(choice="joined")}), READY_B, "business", []),

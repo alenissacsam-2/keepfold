@@ -81,6 +81,7 @@ class Kind:
     #                         tools at rate 0.5 or more in usual order
     seen: tuple[Tool, ...]  # every tool the runs used, most used first; empty under MIN_RUNS runs
     usual: tuple[tuple[str, ...], int] = ((), 0)  # commonest whole sequence and its runs; 10+ runs
+    task: str = ""  # the newest run's task text: what a kind with no procedure is called
 
     def top(self, n: int) -> tuple[Tool, ...]:
         """At most `n` served tools: the named ones first, in written order, then the
@@ -131,13 +132,18 @@ def cached_runs(view) -> tuple[Run, ...]:
 def parse_tools(body: str) -> tuple[str, ...]:
     """The names a procedure's `## Tools` section lists (`- skill: impeccable - use for: polish`),
     as `skill:impeccable`; a line that is not a valid name, or is plumbing, is skipped."""
-    names = []
-    for line in lessons.sections(body).get("Tools", "").splitlines():
-        if m := _TOOL_LINE.fullmatch(line):
-            name = f"{m[1]}:{m[2]}"
-            if NAME_RE.fullmatch(name) and not is_plumbing(name):
-                names.append(name)
-    return tuple(dict.fromkeys(names))
+    names = (tool_name(ln) for ln in lessons.sections(body).get("Tools", "").splitlines())
+    return tuple(dict.fromkeys(n for n in names if n))
+
+
+def tool_name(line: str) -> str | None:
+    """The name one `## Tools` line holds (`- skill: impeccable - use for: polish` gives
+    `skill:impeccable`), or None for a line that is not a valid name or is plumbing."""
+    if m := _TOOL_LINE.fullmatch(line):
+        name = f"{m[1]}:{m[2]}"
+        if NAME_RE.fullmatch(name) and not is_plumbing(name):
+            return name
+    return None
 
 
 def procedure(page_id: str, body: str) -> Procedure:
@@ -239,7 +245,8 @@ def _kind(kid: str, rs: list[Run], proc: Procedure | None) -> Kind | None:
     seen = seen if len(rs) >= MIN_RUNS else ()
     if not (served or seen):
         return None
-    return Kind(kid, len(rs), proc is not None, served, seen, _usual(rs))
+    task = next((r.task for r in reversed(rs) if r.task), "")
+    return Kind(kid, len(rs), proc is not None, served, seen, _usual(rs), task)
 
 
 def _usual(rs: list[Run]) -> tuple[tuple[str, ...], int]:
