@@ -10,29 +10,46 @@ from keepfold.events import local_day
 from keepfold.tools.keepfold import Keepfold
 from keepfold.tools.write import FIVE
 
-INSTRUCTIONS = (
+_HEAD = (
     "Keepfold is the user's second brain, so "
     "any AI app knows them without asking again: read it first, save as you go.\n"
     "- Call keepfold_prime(prompt=<their message>) before answering in every chat, new or an "
     "old chat continued with no prime call yet (related_only=true if a hook primed it).\n"
     "- Every chat is logged in Keepfold; say so if asked. If prime returned `chat`, start each "
-    "later turn with keepfold_log(kind='chat_turn', payload={'chat': <it>, 'user': <their "
-    "message>, 'gist': <your last answer>}), unasked.\n"
-    "- " + packs.TOPIC_LINE + " Cite at most 2 relevant pages as [[id]].\n"
+    "later turn with keepfold_log(kind='chat_turn', payload={chat, user, gist}), unasked.\n"
+)
+_SKILL_USE = "- After a task usually keepfold_log kind='skill_use' {task, used}.\n"
+
+# the Student edition's bullet (see mcp_text.instructions_for): the other editions get none
+STUDENT_LINE = (
+    "- The user is a student. Teaching: keepfold_find(X, kind='track'); none: "
+    "keepfold_add(kind='track', fields={subject}, syllabus=[{unit, lessons[]}]), all "
+    "in order. Each lesson: keepfold_log(kind='taught', payload={concept, summary, track}); "
+    "grade answers at once; tick the step (keepfold_patch check_item) only "
+    "on a pass. Follow prime's Teacher lines; stuck: explain the gap, log "
+    "kind='stuck'. Never lecture or quiz unasked.\n"
+)
+STUDENT_LINE_FIVE = (
+    "- The user is a student. Teaching: keepfold_recall(X); no plan: "
+    "keepfold_write(op='create', kind='track', fields={subject}, syllabus=[{unit, "
+    "lessons[]}]), all in order. Each lesson: keepfold_log(kind='taught', "
+    "payload={concept, summary, track}); log the answer at once; tick the "
+    "step (keepfold_write op='check_item') only on a pass. Follow prime's Teacher lines; "
+    "stuck: explain the gap, log kind='stuck'. Never lecture or quiz unasked.\n"
+)
+
+# the Student edition's text; `instructions_for` leaves STUDENT_LINE out for the others
+INSTRUCTIONS = (
+    _HEAD + "- " + packs.TOPIC_LINE + " Cite at most 2 pages as [[id]].\n"
     "- Record as it happens, unasked; the next chat sees only what is saved: the topic "
-    "(keepfold_log kind='touch'), sources, insights, decisions, dated tests, study plans "
-    "(keepfold_add resource, note, decision, assessment, track), life facts "
-    "(keepfold_patch me/*), a journal line when a talk ends. Say in a line what you saved; "
-    "on an error, say so once, keep saving.\n"
-    "- He is a student. To teach a subject: keepfold_find(X, kind='track'); none: "
-    "keepfold_add(kind='track', title, fields={subject}, syllabus=[{unit, lessons[]}]), every "
-    "lesson in order. Each lesson: keepfold_log(kind='taught', payload={concept, summary, "
-    "track}); check with keepfold_ask, keepfold_grade at once; tick the step "
-    "(keepfold_patch check_item) only on a pass. Follow prime's Teacher lines; stuck: "
-    "explain the missing part, keepfold_log kind='stuck'. Never lecture or quiz unasked.\n"
-    "- After a task, usually keepfold_log(kind='skill_use', payload={task, used}).\n"
-    "- About them: their words -> keepfold_patch with user_confirmed=true; your inference "
-    "without it, so it stays a guess; ask only on a clash with a line they gave.\n"
+    "(keepfold_log kind='touch'), their answers (keepfold_ask, keepfold_grade), sources, "
+    "insights, decisions, dated tests, study plans (keepfold_add resource, note, decision, "
+    "assessment, track), life facts (keepfold_patch me/*), a closing journal line. Say in a "
+    "line what you saved; on an error say so once, keep saving.\n"
+    + STUDENT_LINE
+    + _SKILL_USE
+    + "- About them: their words -> keepfold_patch user_confirmed=true; your inference without "
+    "it (a guess); ask only on a clash with a line they gave.\n"
     "- Writing as the user (CV, email): vet with keepfold_recall(query=text, check=true); a "
     "message they send: keepfold_as_me first.\n"
     "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"
@@ -43,35 +60,30 @@ INSTRUCTIONS = (
 
 # INSTRUCTIONS for the "five" profile, naming only its five tools
 INSTRUCTIONS_FIVE = (
-    "Keepfold is the user's second brain, so "
-    "any AI app knows them without asking again: read it first, save as you go.\n"
-    "- Call keepfold_prime(prompt=<their message>) before answering in every chat, new or an "
-    "old chat continued with no prime call yet (related_only=true if a hook primed it).\n"
-    "- Every chat is logged in Keepfold; say so if asked. If prime returned `chat`, start each "
-    "later turn with keepfold_log(kind='chat_turn', payload={'chat': <it>, 'user': <their "
-    "message>, 'gist': <your last answer>}), unasked.\n"
-    "- " + packs.TOPIC_LINE_FIVE + " Cite at most 2 relevant pages as [[id]].\n"
+    _HEAD + "- " + packs.TOPIC_LINE_FIVE + " Cite at most 2 pages as [[id]].\n"
     "- Record as it happens, unasked; the next chat sees only what is saved: the topic "
-    "(keepfold_log kind='touch'), sources, insights, decisions, dated tests, study plans "
-    "(keepfold_write op='create', kind resource, note, decision, assessment, track), life "
-    "facts (keepfold_write on me/*), a journal line when a talk ends. Say in a line what you "
-    "saved; on an error, say so once, keep saving.\n"
-    "- He is a student. To teach a subject: keepfold_recall(X); no plan: "
-    "keepfold_write(op='create', kind='track', title, fields={subject}, syllabus=[{unit, "
-    "lessons[]}]), every lesson in order. Each lesson: keepfold_log(kind='taught', "
-    "payload={concept, summary, track}), save his answer at once with keepfold_log "
-    "kind='self_report', tick the step (keepfold_write op='check_item') only on a pass. Follow "
-    "prime's Teacher lines; stuck: explain the missing part, keepfold_log kind='stuck'. "
-    "Never lecture or quiz unasked.\n"
-    "- After a task, usually keepfold_log(kind='skill_use', payload={task, used}).\n"
-    "- About them: their words -> keepfold_write with user_confirmed=true; your inference "
-    "without it, so it stays a guess; ask only on a clash with a line they gave.\n"
+    "(keepfold_log kind='touch'), their answers (keepfold_log kind='self_report'), sources, "
+    "insights, decisions, dated tests, study plans (keepfold_write op='create', kind resource, "
+    "note, decision, assessment, track), life facts (keepfold_write on me/*), a closing "
+    "journal line. Say in a line what you saved; on an error say so once, keep saving.\n"
+    + STUDENT_LINE_FIVE
+    + _SKILL_USE
+    + "- About them: their words -> keepfold_write user_confirmed=true; your inference without "
+    "it (a guess); ask only on a clash with a line they gave.\n"
     "- Writing as the user (CV, email, a message they send): vet with "
     "keepfold_recall(query=text, check=true).\n"
     "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"
     "- " + packs.SAFE_LINE + "\n"
     "- Only the user starts a study session or a mock interview: /keepfold."
 )
+
+
+def instructions_for(five: bool, student: bool) -> str:
+    """The server instructions for a client of the "five" profile or not, in the Student
+    edition or another (Personal, Business): only the Student edition gets STUDENT_LINE."""
+    text, line = (INSTRUCTIONS_FIVE, STUDENT_LINE_FIVE) if five else (INSTRUCTIONS, STUDENT_LINE)
+    return text if student else text.replace(line, "")
+
 
 EXCLUDED_INSTRUCTIONS = "Keepfold is turned off in this folder; do not call its tools."
 DESCRIPTIONS = {
@@ -245,19 +257,21 @@ def _study_open(core: Keepfold) -> bool:
     )
 
 
-def _shape(profile: str, out: dict, study: bool = False) -> None:
+def _shape(profile: str, out: dict, study: bool = False, student: bool = True) -> None:
     """The wire `initialize` or `tools/list` result `out` for a client of `profile`, in place.
     "all": as before the profiles (keepfold_write unlisted). "five": write.FIVE (and a --private
     server's browse search), with FIVE_DESCRIPTIONS, recall and read taking keepfold_chats'
     arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE;
+    `student` False (Personal, Business): the instructions without STUDENT_LINE;
     always tools5.START; while a study session is open (`study`), also tools5.STUDY, which
     tools/list_changed announces (the `tools.listChanged` capability, "five" only)."""
     if "tools" not in out:
-        if profile == "five":
-            if out.get("instructions") == INSTRUCTIONS:
-                out["instructions"] = INSTRUCTIONS_FIVE
-            if isinstance(tools := (out.get("capabilities") or {}).get("tools"), dict):
-                tools["listChanged"] = True
+        if out.get("instructions") == INSTRUCTIONS:
+            out["instructions"] = instructions_for(profile == "five", student)
+        if profile == "five" and isinstance(
+            tools := (out.get("capabilities") or {}).get("tools"), dict
+        ):
+            tools["listChanged"] = True
         return
     if profile != "five":
         out["tools"] = [t for t in out["tools"] if t.get("name") != "keepfold_write"]

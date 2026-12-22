@@ -78,7 +78,7 @@ def test_modes_have_rows_and_files():
     for r in refs:
         assert (skill / r).is_file(), r
     assert (
-        len(core.split()) <= 985
+        len(core.split()) <= 960
     )  # 900 until 3 Dec: the exam and plan kinds took 20 words; 21 Dec: the plan mode row; 22 Dec: the syllabus, teach and skill_use lines
 
 

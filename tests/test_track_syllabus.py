@@ -1,13 +1,17 @@
 """keepfold_add kind=track with a `syllabus`: units become areas, lessons concepts and steps; a
 repeat call on the open track appends; the cap, the name limits and the instruction text."""
 
+import re
 from datetime import date
 
+import anyio
 from conftest import run
+from mcp import Client
 
-from keepfold import levels, mcp_text, pending, planner
+from keepfold import flags, levels, mcp_text, pending, planner
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
+from keepfold.mcp_server import build_server
 from keepfold.tools.limits import SYLLABUS_MAX
 from keepfold.tools.write import route
 from keepfold.vault import Vault, VaultError, read_notes
@@ -169,7 +173,7 @@ def test_keepfold_write_create_takes_the_same_syllabus():
 
 def test_the_instruction_text_names_the_syllabus_the_taught_log_and_the_study_tools():
     for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):
-        assert "syllabus" in text and "taught" in text and len(text) < 2150
+        assert "syllabus" in text and "taught" in text and len(text) <= 2000
         assert "usually" in text and "must" not in text.lower().replace("mustn", "")
     assert "keepfold_ask" in mcp_text.INSTRUCTIONS and "keepfold_grade" in mcp_text.INSTRUCTIONS
     assert "keepfold_add(" not in mcp_text.INSTRUCTIONS_FIVE
@@ -188,3 +192,36 @@ def test_a_catalog_batch_saves_what_was_added_even_when_a_later_add_fails(root):
         pass
     got = Catalog.load(v).entries
     assert "batch-subject.first-unit" in got and "first-lesson" in got and "lost-lesson" not in got
+
+
+def test_a_taught_summary_is_noted_with_its_date_under_the_concepts_notes(root):
+    async def body(call):
+        await call(
+            "keepfold_log",
+            {
+                "kind": "taught",
+                "payload": {"concept": "two-pointers", "summary": "Two ends,\nmove in."},
+            },
+        )
+        await call("keepfold_log", {"kind": "taught", "payload": {"concept": "arrays-basics"}})
+
+    before = (root / "concepts" / "arrays-basics.md").read_text(encoding="utf-8")
+    run(root, body)
+    page = (root / "concepts" / "two-pointers.md").read_text(encoding="utf-8")
+    assert re.search(r"\n## Notes\n(?:.*\n)*?\d{4}-\d{2}-\d{2}: Two ends, move in\.\n", page)
+    assert (root / "concepts" / "arrays-basics.md").read_text(encoding="utf-8") == before
+
+
+def test_only_the_student_edition_is_told_to_teach_and_every_edition_keeps_ask_and_grade(
+    root, home
+):
+    async def text():
+        async with Client(build_server(Vault(root))) as c:
+            return c.instructions
+
+    for edition in ("student", "personal", "business"):
+        flags.set_edition(edition)
+        got = anyio.run(text)
+        assert ("The user is a student" in got) == (edition == "student"), edition
+        assert "keepfold_ask" in got and "keepfold_grade" in got and "skill_use" in got
+        assert ("syllabus" in got) == (edition == "student")

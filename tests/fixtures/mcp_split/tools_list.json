@@ -623,7 +623,8 @@
        "void",
        "spot_check",
        "chat_turn",
-       "lesson_outcome"
+       "lesson_outcome",
+       "skill_use"
       ],
       "type": "string"
      },

@@ -181,6 +181,6 @@ def test_listing_alone_records_nothing_and_instructions_are_unchanged(vroot):
     attach(vroot, "claude-ai")
     assert xray.rows(Vault(vroot)) == []
     server = mcp_server.build_server(Vault(vroot))
-    assert server.instructions == mcp_text.INSTRUCTIONS and len(server.instructions) < 2150
+    assert server.instructions == mcp_text.INSTRUCTIONS and len(server.instructions) <= 2000
     for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):  # 3 Dec: tests, plans
         assert "assessment, track" in text

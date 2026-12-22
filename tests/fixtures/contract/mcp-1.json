@@ -1,5 +1,6 @@
 {
  "errors": [
+  "ask_first",
   "disk_full",
   "duplicate_suggested",
   "fetch_failed",
@@ -80,7 +81,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -547,7 +549,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -1274,7 +1277,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -1950,7 +1954,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -2605,7 +2610,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },

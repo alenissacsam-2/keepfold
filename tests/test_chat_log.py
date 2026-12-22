@@ -207,7 +207,7 @@ def test_cowork_transcripts_are_imported(root_committed):
 def test_instructions_and_skill_say_every_chat_is_logged():
     text = mcp_text.INSTRUCTIONS
     assert "Every chat is logged in Keepfold; say so if asked" in text
-    assert "keepfold_log(kind='chat_turn'" in text and len(text) < 2150
+    assert "keepfold_log(kind='chat_turn'" in text and len(text) <= 2000
     skill = (ROOT / "skills" / "keepfold" / "SKILL.md").read_text("utf-8")
     assert "Every chat is logged in Keepfold" in skill and 'kind="chat_turn"' in skill
     assert "every chat is logged" in skill.split("\n---\n", 1)[0]  # the description, too
