@@ -244,14 +244,14 @@ def test_a_timeout_prints_nothing_and_exits_0(root, up, calls, monkeypatch, caps
     monkeypatch.setattr(brain_client, "SLACK_S", 0.1)
 
     def slow(r, req):
-        time.sleep(0.8)
-        return {"ok": True, "out": "too late", "ms": 800, "late": False}, {"c": "lost", "ms": 800}
+        time.sleep(1.5)  # far past the 0.2 s budget, so a loaded CI box still tells the two apart
+        return {"ok": True, "out": "too late", "ms": 1500, "late": False}, {"c": "lost", "ms": 1500}
 
     monkeypatch.setattr(brain, "prime", slow)
     b = up(root)
     start = time.monotonic()
     assert hook(monkeypatch, capsys, payload(), root) == ""
-    assert time.monotonic() - start < 0.7 and calls == []
+    assert time.monotonic() - start < 1.2 and calls == []
     assert rows(b) == ["lost"]  # the late answer still leaves its row
 
 

@@ -39,13 +39,13 @@ class Need:
         first: Iterable[str] = (),
         of: Callable[[Any], str] = str,
     ) -> list:
-        """`items` (`of` gives an item's page id) with the pinned and `first` pages first, then by
-        need times gain, highest first."""
-        top, g = self.pinned.union(first), gain or {}
+        """`items` (`of` gives an item's page id): the `first` pages, then the pinned ones, then by
+        need times gain, highest first (within each group too)."""
+        named, g = frozenset(first), gain or {}
 
         def key(item):
             i = of(item)
-            return i not in top, -self.base.get(i, NEVER) * g.get(i, 1.0)
+            return i not in named, i not in self.pinned, -self.base.get(i, NEVER) * g.get(i, 1.0)
 
         return sorted(items, key=key)
 

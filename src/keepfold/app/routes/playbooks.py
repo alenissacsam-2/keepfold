@@ -92,11 +92,11 @@ def _without(name: str) -> Callable[[str], str]:
 
     def change(text: str) -> str:
         lines = text.splitlines(keepends=True)
-        start, end = _section(lines, TOOLS)
+        first, end = _section(lines, TOOLS)
         return "".join(
             ln
             for i, ln in enumerate(lines)
-            if not (start <= i < end and procedures.tool_name(ln.rstrip("\r\n")) == name)
+            if not (first <= i < end and procedures.tool_name(ln.rstrip("\r\n")) == name)
         )
 
     return change
