@@ -9,7 +9,7 @@
 .hm-muted { color: var(--tx2); }
 .hm-when { margin: 2px 0 0; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
 .hm-foot { margin-top: auto; padding-top: 14px; }
-.hm-wide { width: 100%; height: auto; min-height: 44px; padding-block: 8px; flex-wrap: wrap; white-space: normal; }  /* a longer language wraps the button instead of spilling past the tile */
+.hm-wide { width: 100%; }  /* a button that spans its tile; its label never wraps (kit.css) */
 /* a title that opens a page: text, with a hit area of 40 px that does not move the layout */
 .hm-open { display: block; max-width: 100%; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .hm-open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -23,17 +23,17 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-need { display: flex; align-items: center; gap: 16px; padding-top: 4px; }
 .hm-q { flex: 1; min-width: 0; }
 .hm-q:focus { outline: none; }
-.hm-q:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 6px; }
+.hm-q:focus-visible { outline: none; } /* focused by code after an answer: no ring */
 .hm-qtext { margin: 0; font-size: 16px; font-weight: 540; overflow-wrap: anywhere; text-wrap: pretty; }
 .hm-qkind { margin: 2px 0 0; font-size: 12.5px; }
 .hm-guess { color: var(--tx2); }
 .hm-kbd { margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--fill); font: inherit; font-size: 11px; font-weight: 600; opacity: 0.8; }
 @media (pointer: coarse) { .hm-kbd { display: none; } }  /* no keyboard on a phone */
 .hm-acts { display: flex; flex: none; align-items: center; gap: 6px; }
-/* Yes is the one filled pill (ink, paper text); Not right is ghost; Later is quiet text */
-.hm-yes.k-btn { min-width: 96px; background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
+/* the page's one filled button is Start review (Due); Yes is secondary, Not right is ghost, Later is quiet text */
+.hm-yes.k-btn { min-width: 96px; }
 .hm-later.k-btn { font-weight: 520; }
-.hm-later.k-btn:hover { box-shadow: none; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .hm-later.k-btn:hover { background: transparent; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
 .hm-need[data-slid] { animation: hm-in var(--duration-unfold) var(--ease-fold) both; }
 @keyframes hm-in { from { opacity: 0; transform: translateX(16px); } }
 @media (prefers-reduced-motion: reduce) { .hm-need[data-slid] { animation-name: hm-fade; } @keyframes hm-fade { from { opacity: 0; } } }
@@ -63,11 +63,9 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-tail > .hm-back { flex: 2 1 300px; }
 
 .hm-big { margin: 10px 0 0; font-size: 52px; }
-/* the one filled action of the page: ember fill, 44 px, at the top of the tile (the tag inside is the tile's own) */
-.hm-start.k-btn { margin-top: 12px; font-weight: 600; }  /* height stays auto (.hm-wide): a longer label wraps inside the button, never past it */
-.hm-start.k-btn { flex-direction: column; gap: 2px; }
-.hm-start-l { display: inline-flex; align-items: center; gap: 8px; }
-.hm-start-s { font-size: 12.5px; font-weight: 500; }
+/* the one filled action of the page: Start review, ember fill, 48 px, at the top of the tile; its caption sits under it */
+.hm-start.k-btn { margin-top: 12px; font-weight: 600; }
+.hm-due .k-cap { margin-top: 8px; }
 .hm-due .k-bars { margin-top: 12px; }
 .hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
 .hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
@@ -125,7 +123,9 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-star[data-hue="2"] { --hm-hue: var(--cat-3); }
 .hm-star[data-hue="3"] { --hm-hue: var(--cat-4); }
 .hm-star[data-hue="4"] { --hm-hue: var(--cat-5); }
-.hm-star[data-fresh] { fill: var(--color-vermilion); fill-opacity: 1; filter: drop-shadow(0 0 4px var(--color-vermilion)); }
+/* the newest memory is ember for 1.5 s after it lands, then settles to its hue: no halo, nothing lit at rest */
+.hm-star[data-fresh] { animation: hm-fresh 1.5s var(--ease-fold) both; }
+@keyframes hm-fresh { from { fill: var(--color-vermilion); fill-opacity: 1; } }
 
 /* AI asked */
 .hm-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }

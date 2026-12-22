@@ -105,7 +105,7 @@ def made_up(demo: dict, n: int, hostile: bool = False, fresh: int = 2) -> dict:
     pages, nodes, ids, xyz, lobe, wt = [], [], [], [], [], []
     today = datetime.strptime(demo["day"], "%Y-%m-%d")
     got_due = (
-        False  # the first cluster always has one concept due, so its card shows "Review N due now"
+        False  # the first cluster always has one concept due, so its card shows "Start review"
     )
     for k, (cx, cz, r) in enumerate(spots):
         for _ in range(round(n * share[k])):
@@ -577,7 +577,7 @@ def test_a_picked_cluster_opens_its_card_draws_arcs_and_refits_the_map_to_the_fr
         and re.search(r"\d+ memories", v["card"][3])
     )
     assert len(v["accent"]) == 1 and re.fullmatch(
-        r"Review \d+ due now", v["accent"][0]
+        r"Start review", v["accent"][0]
     )  # the one accent button of the screen
     assert (
         v["open"][0] <= v["before"][0] and v["open"][3] < v["before"][3] - 100

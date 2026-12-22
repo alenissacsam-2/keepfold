@@ -13,7 +13,7 @@
 .dsheet[data-starting-style] { opacity: 0; transform: scaleY(0.96); }
 .dsheet[data-ending-style] { opacity: 0; transform: scaleY(0); transition: opacity var(--duration-unfold) var(--ease-fold), transform var(--duration-unfold) var(--ease-fold); }
 .dsheet-title { flex: none; margin: 0; padding: 20px 24px 12px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); text-wrap: balance; }
-.dsheet-title:focus { outline: none; }
+.dsheet-title:focus, .dsheet-title:focus-visible { outline: none; } /* focused by code when a sheet opens: no ring */
 .dsheet-mid { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .dsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .dsheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }

@@ -19,7 +19,7 @@
 .rd-fold p { margin: 8px 0 0; }
 .rd-head h2 { flex: 1; min-width: 0; margin: 4px 0 0; font-size: var(--text-xl); font-weight: 700; font-stretch: 112.5%; line-height: var(--leading-heading); overflow-wrap: anywhere; }
 .rd-head h2:focus { outline: none; }
-.rd-head h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.rd-head h2:focus-visible { outline: none; } /* focused by code when the reader opens: no ring */
 .rd-head .dbtn { flex: none; }
 .rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; color: var(--color-ink-soft); }
 .rd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }

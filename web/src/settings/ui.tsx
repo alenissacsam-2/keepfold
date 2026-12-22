@@ -3,9 +3,9 @@
 import { Select } from '@base-ui/react/select';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, ChevronDown, CircleAlert, ExternalLink, LoaderCircle } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Chip, Icon, Tile } from '../kit';
+import { Btn, Chip, Icon, Tile } from '../kit';
 import State from '../kit/State';
 import { announce, toast } from '../feedback';
 import { t } from '../i18n';
@@ -29,28 +29,13 @@ export function Panel({ title, note, action, id, className, boxRef, headRef, lev
   );
 }
 
-/* ---- Button: a 40 px pill. A click whose handler returns a promise marks it busy (aria-busy, a spinner, a second click ignored)
-   until it settles. Never `disabled` for that: it would drop keyboard focus to the page. ---- */
+/* ---- Button: the kit's Btn at sm (32 px, a 40 px hit area). A click whose handler returns a promise marks it busy (aria-busy, a spinner, a second click ignored)
+   until it settles. Never `disabled` for that: it would drop keyboard focus to the page. 'quiet' draws the ghost variant. ---- */
 type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
   variant?: 'primary' | 'secondary' | 'quiet'; onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown;
 };
-export function Button({ variant = 'secondary', onClick, children, className, ...rest }: BtnProps) {
-  const ref = useRef<HTMLButtonElement>(null);
-  return (
-    <button type="button" {...rest} ref={ref} className={`k-btn${className ? ' ' + className : ''}`} data-sm data-variant={variant === 'quiet' ? 'ghost' : variant}
-      onClick={(e) => {
-        const b = ref.current;
-        if (!b || b.getAttribute('aria-busy') === 'true') return;
-        const r = onClick?.(e);
-        if (!r || typeof (r as Promise<unknown>).then !== 'function') return;
-        b.setAttribute('aria-busy', 'true');
-        const done = () => b.removeAttribute('aria-busy');
-        (r as Promise<unknown>).then(done, done);
-      }}>
-      {children}
-      <LoaderCircle className="st-busy" size={16} strokeWidth={1.8} aria-hidden="true" />
-    </button>
-  );
+export function Button({ variant = 'secondary', onClick, ...rest }: BtnProps) {
+  return <Btn sm variant={variant === 'quiet' ? 'ghost' : variant} {...rest} onClick={onClick as ButtonHTMLAttributes<HTMLButtonElement>['onClick']} />;
 }
 
 /** A link out: a quiet pill with the external icon (decoration; the name is the text). Only http(s) addresses are linked. */

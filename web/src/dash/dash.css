@@ -5,7 +5,7 @@
 .dash { --measure: 65ch; }
 .dpanel { padding-bottom: 32px; }
 .dpanel[hidden] { display: none; }
-.dpanel:focus { outline: none; }
+.dpanel:focus, .dpanel:focus-visible { outline: none; } /* focused by code on a section change: no ring */
 
 /* ---- the command palette: no open or close motion, so no transition and no animation here ---- */
 .pal-scrim { transition: none; }

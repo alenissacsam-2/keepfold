@@ -749,8 +749,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         "none",
     ]  # a new page: focus on its heading, with no box round it
     assert (
-        v["gauge"].startswith("50% solid|15|2 of 4 concepts solid")
-        and "Copy review prompt" in v["gauge"]
+        v["gauge"].startswith("50% solid|15|2 of 4 concepts solid") and "Start review" in v["gauge"]
     )
     assert v["where"] == [
         "Where you are Phase 2 sprint · No steps yet Steps come from your chats. Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due now Copy a prompt to add the steps"

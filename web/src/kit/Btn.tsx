@@ -1,26 +1,44 @@
-import { useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent } from 'react';
 
-type Common = { variant?: 'primary' | 'secondary' | 'ghost'; sm?: boolean };
+type Common = { variant?: 'primary' | 'secondary' | 'ghost' | 'quiet-link' | 'danger'; size?: 'sm' | 'md' | 'lg'; sm?: boolean };
 type AsButton = Common & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined };
 type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 
-/** A pill button, or a link drawn as one when it has an href. Primary is the one lit action of a screen.
+/** A pill button, or a link drawn as one when it has an href. Primary is the one filled action of a view; a caption goes in a `<p className="k-cap">` under the button, never inside it.
  *  A click whose handler returns a promise marks the button `aria-busy` until it settles, and a second click meanwhile is ignored
- *  (never `disabled`: that would drop keyboard focus). */
+ *  (never `disabled`: that would drop keyboard focus). While busy, and for 900 ms after a success (`data-done`), the button keeps the width it had, so a spinner or check never moves its neighbours. */
 export default function Btn(props: AsButton | AsLink) {
-  const { variant = 'secondary', sm, className, ...rest } = props;
+  const { variant = 'secondary', size, sm, className, ...rest } = props;
   const ref = useRef<HTMLButtonElement>(null);
+  const idle = useRef(0); // its width at the last click, before any spinner
   const cls = `k-btn${className ? ' ' + className : ''}`;
-  if (rest.href !== undefined) return <a className={cls} data-variant={variant} data-sm={sm || undefined} {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} />;
+  const sz = size ?? (sm ? 'sm' : undefined);
+  const busyProp = (rest as ButtonHTMLAttributes<HTMLButtonElement>)['aria-busy'];
+  const busy = busyProp === true || busyProp === 'true';
+  // an aria-busy that the parent drives (a Keep that awaits its own request): pin the width it had at the click, before the spinner paints
+  useLayoutEffect(() => {
+    const b = ref.current;
+    if (!b || !busy || !idle.current) return;
+    b.style.inlineSize = `${idle.current}px`;
+    return () => { b.style.inlineSize = ''; };
+  }, [busy]);
+  if (rest.href !== undefined) return <a className={cls} data-variant={variant} data-size={sz} {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} />;
   const { onClick, ...btn } = rest as ButtonHTMLAttributes<HTMLButtonElement>;
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     const b = ref.current;
     if (!b || b.getAttribute('aria-busy') === 'true') return;
-    const r = onClick?.(e) as unknown as { then?: (a: () => void, b: () => void) => void } | void;
+    idle.current = b.offsetWidth;
+    const r = onClick?.(e) as unknown as { then?: (a: (v: unknown) => void, b: () => void) => void } | void;
     if (!r || typeof r.then !== 'function') return;
+    b.style.inlineSize = `${idle.current}px`;
     b.setAttribute('aria-busy', 'true');
-    const done = () => b.removeAttribute('aria-busy');
-    r.then(done, done);
+    const end = (ok: boolean) => {
+      b.removeAttribute('aria-busy');
+      if (!ok || b.hasAttribute('data-nodone')) { b.style.inlineSize = ''; return; } // data-nodone: a button that only moves on (Next) shows no check
+      b.setAttribute('data-done', '');
+      setTimeout(() => { b.removeAttribute('data-done'); b.style.inlineSize = ''; }, 900);
+    };
+    r.then((v) => end(v !== false), () => end(false)); // a handler that resolves false says it failed: no check
   };
-  return <button type="button" ref={ref} className={cls} data-variant={variant} data-sm={sm || undefined} {...btn} onClick={click} />;
+  return <button type="button" ref={ref} className={cls} data-variant={variant} data-size={sz} {...btn} onClick={click} />;
 }
