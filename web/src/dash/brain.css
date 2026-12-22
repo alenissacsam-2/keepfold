@@ -15,7 +15,7 @@
   --bk-c0: var(--star-soft); --bk-c1: var(--color-data-1); --bk-c2: var(--color-data-2); --bk-c3: var(--color-data-3); --bk-c4: var(--color-data-4); --bk-c5: var(--color-data-5); --bk-c6: var(--color-data-6); --bk-c7: var(--color-data-7); --bk-c8: var(--color-data-8);
   --bk-coral: var(--stage-coral); --bk-ring: var(--star); --bk-text: var(--star); --bk-ink: var(--sky-night-1);
   position: fixed; inset: 0; z-index: 1; overflow: clip; /* clip, not hidden: a focused pill must never scroll the stage */
-  background: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-2) 55%, var(--sky-night-3) 100%);
+  background: var(--sky-night-grad);
   animation: bk-in 200ms var(--ease-fold) backwards; /* entering from another page: the stage dims in; the sidebar stays still */
 }
 @keyframes bk-in { from { opacity: 0; } }
@@ -141,13 +141,13 @@
   .bk-top { flex-direction: column; gap: 14px; padding: 18px 20px 0; }
   .bk-h1 { font-size: 32px; }
   .bk[data-picked] .bk-tools { margin-right: 0; }
-  .bk-tools { align-items: stretch; width: 100%; }
-  .bk-filter { width: 100%; }
-  /* the view chips, the lock and the due chip: one row that scrolls sideways (the view switch first), never a stack of rows over the canvas */
-  .bk-row { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .bk-row::-webkit-scrollbar { display: none; }
-  .bk-row > * { flex: none; }
-  .bk-row .bk-seg { order: -1; }
+  /* the filter and the lock share the first line; the view switch and the due chip take the second (a third only on a very narrow phone): nothing runs off the edge (N4) */
+  .bk-tools { flex-flow: row wrap; align-items: center; width: 100%; gap: 8px; }
+  .bk-row { display: contents; }
+  .bk-filter { flex: 1 1 180px; width: auto; }
+  .bk-row > * { flex: none; order: 1; }
+  .bk-row > .bk-seg { order: 2; }
+  .bk-row > .bk-due { order: 3; }
   .bk-zoom, .bk .bk-legend { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }
@@ -271,11 +271,14 @@
 .bk[data-full] .bk-bar { max-width: calc(100% - 48px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
 @media (max-width: 767.98px) { .bk[data-full] .bk-bar { bottom: 16px; } }
-/* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits low, left of the ask bar */
+/* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits on the free line under the title */
 :root:has(#brain-stage[data-view="list"]) .ks-asof { display: none; }
-@media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { bottom: 36px; } }
+@media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { top: 106px; bottom: auto; left: calc(var(--ks-left) + 40px); } } /* the free line under the title, never on the ask bar or the rows (N5) */
 
 /* Switching the view (the premium pass, 4.4): the Brain and the Galaxy are one scene that morphs in the engine (600 ms, ease in and out); to or from the
    List the page cross-fades in 200 ms. A key (V) switches at once, and reduced motion keeps the fade. */
 .bk-list, .bk-map, .bk-stage3d:not([hidden]) { animation: bk-fade 200ms var(--ease-fold) backwards; }
 html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }
+
+/* B7: the engine's names sit on dark plates; a night-coloured halo round the letters keeps them readable where a plate ends or a bright dot passes under them */
+.bk-stage3d .brain-host svg text { paint-order: stroke fill; stroke: var(--sky-night-1); stroke-width: 3px; stroke-linejoin: round; }
