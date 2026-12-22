@@ -1,28 +1,44 @@
-/* The reader: the page viewer that slides in from the right, opened from the Brain, Home and the palette. Static CSS over
-   the tokens; nothing is injected at run time. It lifts (shadow) only where it lies over a page. Its Markdown text (.md) is here too. */
+/* The reader: the page viewer that floats in from the right, opened from the Brain, Home and the palette. Static CSS over
+   the tokens; nothing is injected at run time. A matte card (it holds reading text), inset 16 px from the window like the rail,
+   with the page behind it dimmed a little. Its Markdown text (.md) is here too. */
 .dash { --rd-w: 480px; }
 @media (min-width: 1300px) { .dash { --rd-w: 600px; } }
 .tabular { font-variant-numeric: tabular-nums; }
 .muted { color: var(--color-ink-soft); }
 
-/* ---- the reader: an aside under the header, full height, scrolling on its own ---- */
+/* ---- the reader: a floating card, 16 px inset from the window, scrolling on its own ---- */
 .reader {
-  position: fixed; right: 0; bottom: 0; z-index: 15; box-sizing: border-box; width: var(--rd-w); max-width: 100vw; overflow-y: auto; overscroll-behavior: contain;
-  padding: 0 24px 32px; color: var(--color-ink); background: var(--color-sheet); border-left: 1px solid var(--color-crease); box-shadow: var(--shadow-float);
+  --rd-gap: 16px; --rd-pad: 24px;
+  position: fixed; top: var(--rd-gap); right: var(--rd-gap); bottom: calc(var(--rd-gap) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-reader); box-sizing: border-box; width: var(--rd-w); max-width: calc(100vw - 2 * var(--rd-gap));
+  overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--rd-pad) 32px; color: var(--color-ink); background: var(--cardbg); border-radius: calc(24px * var(--brm));
 }
-@media (max-width: 1099.98px) { .reader { left: 0; width: auto; padding-inline: var(--pad); border-left: 0; box-shadow: none; } }
+@supports (corner-shape: squircle) { .reader { corner-shape: squircle; } }
+/* The tokens' matte rule gives the card and the float shadow. The third shadow spreads over the window and dims what lies behind, so it fades
+   and moves with the sheet and takes no clicks (the reader is not modal). :root:root beats that rule whatever order the sheets load in. */
+:root:root .reader { box-shadow: var(--cardsh), var(--shadow-float), 0 0 0 100vmax color-mix(in srgb, var(--scrim) 70%, transparent); }
+@media (max-width: 1099.98px) { .reader { left: var(--rd-gap); width: auto; max-width: none; } }
+@media (max-width: 767.98px) { .reader { --rd-pad: 20px; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root .reader { border: 1px solid var(--color-edge); } }
 /* title and close stay put while the text scrolls under them: sticky to the top of the reader's own scroll */
-.rd-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 -24px; padding: 16px 24px 8px; background: var(--color-sheet); }
-@media (max-width: 1099.98px) { .rd-head { margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); } }
+.rd-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 calc(-1 * var(--rd-pad)); padding: 16px var(--rd-pad) 8px; background: var(--cardbg); }
 .rd-fold { margin: 20px 0 8px; }
-.rd-fold summary { font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+/* the app's chevron in place of the native marker: it turns a quarter in 150 ms (not under reduced motion) */
+.rd-fold summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: var(--text-sm); font-weight: 700; list-style: none; cursor: pointer; }
+.rd-fold summary::-webkit-details-marker { display: none; }
+.rd-fold summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin-inline-start: 3px; border-inline-end: 2px solid var(--color-ink-soft); border-block-end: 2px solid var(--color-ink-soft);
+  rotate: -45deg; transition: rotate 150ms var(--ease-fold);
+}
+.rd-fold[open] summary::before { rotate: 45deg; }
+@media (prefers-reduced-motion: reduce) { .rd-fold summary::before { transition: none; } }
 .rd-fold p { margin: 8px 0 0; }
 .rd-head h2 { flex: 1; min-width: 0; margin: 4px 0 0; font-size: var(--text-xl); font-weight: 700; font-stretch: 112.5%; line-height: var(--leading-heading); overflow-wrap: anywhere; }
 .rd-head h2:focus { outline: none; }
 .rd-head h2:focus-visible { outline: none; } /* focused by code when the reader opens: no ring */
 .rd-head .dbtn { flex: none; }
 .rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; color: var(--color-ink-soft); }
-.rd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.rd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.rd-acts .dbtn { margin-block: -4px; } /* the 40 px icon button lies level with the 32 px ones; its hit area keeps the 40 */
 .ic-swap { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; }
 .ic-swap svg { position: absolute; inset: 0; opacity: 0; scale: 0.25; filter: blur(4px); transition: opacity 200ms var(--ease-fold), scale 200ms var(--ease-fold), filter 200ms var(--ease-fold); }
 .ic-swap svg[data-on] { opacity: 1; scale: 1; filter: none; }
@@ -63,7 +79,7 @@
 .md ul, .md ol { padding-left: 24px; }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
-.md blockquote { padding-left: 12px; color: var(--color-ink-soft); border-left: 3px solid var(--color-crease); }
+.md blockquote { padding-left: 12px; color: var(--color-ink-soft); border-left: 2px solid color-mix(in srgb, var(--color-crease) 60%, transparent); }
 .md code { padding: 0 4px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 3px; }
 .md pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: var(--radius-card); }
 .md pre code { padding: 0; background: none; }
@@ -72,25 +88,8 @@
 .md th, .md td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-crease); overflow-wrap: anywhere; }
 .md th { font-weight: 500; color: var(--color-ink-soft); }
 .md :is(p, li, blockquote) { max-width: 65ch; }
-.wl { padding: 0; font: inherit; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wl { padding: 0; font: inherit; text-align: start; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wl-missing { color: var(--color-ink-soft); }
-
-/* the reader's reading-progress hairline: a 2 px ink line pinned to its top edge fills with how far the text has scrolled. Pure CSS, only
-   with support for scroll-driven animation and no reduced-motion preference. */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reader::before {
-      content: ""; display: block; position: sticky; top: 0; z-index: 2; height: 2px; margin: 0 -24px -2px; background: var(--color-ink);
-      transform-origin: 0 50%; animation: rd-progress linear both; animation-timeline: scroll(nearest);
-    }
-    @keyframes rd-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    @media (max-width: 1099.98px) { .reader::before { margin-inline: calc(-1 * var(--pad)); } }
-  }
-}
-
-@media (forced-colors: active) {
-  .reader { border-left: 1px solid CanvasText; }
-}
 
 /* the reader slides in from the right (24 px and a fade, 280 ms) and out faster (200 ms); on a phone it rises from the bottom. A key opens and closes it with no motion; reduced motion keeps the fade */
 .reader { animation: rd-in var(--duration-sheet, 280ms) var(--ease-fold); }

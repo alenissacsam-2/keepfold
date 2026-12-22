@@ -157,6 +157,9 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
   const shown = (v: any) => ([] as any[]).concat(v).map((x, i) => <span key={i}>{i > 0 && ', '}{mdInline(String(x), opts)}</span>);
   const links = (p.links ?? []) as string[], tags = (p.tags ?? []) as string[];
   const beacons = info.beacons.filter((l) => m.clusters.has(l));
+  // a note with its own "Links" list: the chips of the pages it already names would be a second "Links" saying the same
+  const own = /^#{1,6}[ \t]*Links[ \t]*$/im.test(chat.body);
+  const more = own ? links.filter((id) => !['[[' + id + ']]', '[[' + id + '|', '[[' + id + '#'].some((k) => chat.body.includes(k))) : links;
   return (
     <>
       {n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area') && <Concept home={home} m={m} n={n} />}
@@ -178,7 +181,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
         </details>
       )}
       <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(chat.body, opts), String(p.title))}</div>
-      {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
+      {more.length > 0 && <Section title={t('Links')}><div className="rd-chips">{more.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
       {!back.length ? ( // nothing links here: one folded line, not a heading over an empty box
         <details className="rd-fold"><summary>{t('Backlinks')}</summary><p className="muted">{t('No backlinks: no other page links here yet.')}</p></details>
       ) : (
@@ -209,7 +212,6 @@ export default function Reader() {
   const { id } = useStore(rd);
   const { home } = useStore(dash);
   const el = useRef<HTMLElement>(null), h2 = useRef<HTMLHeadingElement>(null);
-  const top = 0; // the reader docks to the top of the window: the shell has no header bar
   // it stays mounted for its exit (200 ms, shorter than the 280 ms enter) and shows the page it was on; a key closes it at once
   const last = useRef(id);
   const [leaving, setLeaving] = useState(false);
@@ -244,7 +246,7 @@ export default function Reader() {
   const sw = p ? regionColor(home, p.cluster) : null;
   const head: ChatHead | null = p ? splitChatHead(String(p.body ?? '')).head : null;
   return (
-    <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} style={{ top }} data-leaving={id == null ? '' : undefined}>
+    <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} data-leaving={id == null ? '' : undefined}>
       <div className="rd-head">
         <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
         <Tip label={t('Close the reader (Esc)')} side="bottom">
@@ -261,8 +263,8 @@ export default function Reader() {
       {p && (
         <div className="rd-acts">
           {typeof p.path === 'string' && vault && <Btn sm className="rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />{t('Open in Obsidian')}</Btn>}
-          <Btn sm className="rd-btn" onClick={() => showPage(p.id)}><Crosshair {...ico} />{t('Show in brain')}</Btn>
-          <CopyBtn text={promptFor(p)}>{t('Copy prompt')}</CopyBtn>
+          <Btn sm variant="ghost" className="rd-btn" onClick={() => showPage(p.id)}><Crosshair {...ico} />{t('Show in brain')}</Btn>
+          <CopyBtn text={promptFor(p)} label={t('Copy prompt')} />
         </div>
       )}
       {p ? <PageView home={home} m={m} p={p} n={n} /> : <Concept home={home} m={m} n={n} />}

@@ -1102,6 +1102,15 @@
     ],
     "plural": false
   },
+  "Ask about this page…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/HomeDock.tsx"
+    ],
+    "plural": false
+  },
   "Ask for a quiz, or explain a topic back": {
     "where": [
       "dash"
