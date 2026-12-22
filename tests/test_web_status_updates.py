@@ -518,7 +518,7 @@ def test_go_back_failure_is_an_error_toast_and_nothing_else_changes(tmp_path, ur
             ev(
                 "["
                 + TOASTS
-                + ", !!document.querySelector('#gone'), !!document.querySelector('.dialog'), !!document.querySelector('#go-back'), !!document.querySelector('.toast-torn')]"
+                + ", !!document.querySelector('#gone'), !!document.querySelector('.dialog'), !!document.querySelector('#go-back'), !!document.querySelector('.toast .toast-ic')]"
             ),
         ],
     )
