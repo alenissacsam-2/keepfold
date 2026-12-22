@@ -5,6 +5,7 @@ import { Btn } from './kit';
 import { post } from './actions';
 import { t, tn } from './i18n';
 import { act, Fold, GuessChip, ReviewCard, type Act, type CardSpec, type Cx } from './cards';
+import { shownTitle } from './titleText';
 
 /* The card makers of Needs you (app.js reviewCards 2091-2151 and renderReview 2176-2328): which
    buttons a card has, their texts, keys, API calls and the words they say. Shared by Needs you and
@@ -57,7 +58,7 @@ export function makers(cx: Cx) {
   };
   // R61 T3: two lines that may disagree; Keepfold never says which is right
   const contra = (c: X, skip?: string): CardSpec => {
-    const at = (s: X) => [s.title, s.date, s.origin].filter(Boolean).join(', ');
+    const at = (s: X) => [s.title && shownTitle(s.title), s.date, s.origin].filter(Boolean).join(', ');
     return {
       id: `contra:${c.key}`, skip, kind: t('Lines that may disagree'), where: at(c.a), title: c.a.text, sub: `${t('or: {line} ({where})', { line: c.b.text, where: at(c.b) })}, ${c.by}`,
       why: t('Two lines may disagree. Keepfold cannot tell which one is right.'), change: t('Nothing is rewritten. Not a clash stops the flag; Both hold records that both are true.'),

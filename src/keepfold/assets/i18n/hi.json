@@ -717,7 +717,6 @@
   "Kept. Asked again in 60 days.": "रख लिया गया। 60 दिन बाद फिर पूछा जाएगा।",
   "Kept. Earlier results no longer count.": "रख लिया गया। पहले के नतीजे अब नहीं गिने जाएँगे।",
   "Key": "संकेत",
-  "Key {n}": "की {n}",
   "Kind": "प्रकार",
   "Kindle clippings, a Readwise export or a Pocket list.": "Kindle की क्लिपिंग, Readwise एक्सपोर्ट या Pocket की लिस्ट।",
   "LM Studio unloads a model after 10 idle minutes.": "LM Studio 10 मिनट खाली रहने के बाद मॉडल अनलोड कर देता है।",
@@ -2507,5 +2506,15 @@
   "Passed": "पास",
   "Not cleared": "पास नहीं हुआ",
   "Waiting for result": "नतीजे का इंतज़ार",
-  "{kind}: {result}": "{kind}: {result}"
+  "{kind}: {result}": "{kind}: {result}",
+  "Archived": "संग्रहीत",
+  "Browsing, {date}": "ब्राउज़िंग, {date}",
+  "Browsing, {date} (private)": "ब्राउज़िंग, {date} (निजी)",
+  "Calendar, {date}": "कैलेंडर, {date}",
+  "Details": "विवरण",
+  "Journal, {date}": "डायरी, {date}",
+  "Reference": "संदर्भ",
+  "Settings": "सेटिंग",
+  "Type": "प्रकार",
+  "Your messages only": "सिर्फ़ आपके संदेश"
 }

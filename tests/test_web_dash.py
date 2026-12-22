@@ -623,14 +623,22 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
     v = out["by"]
     assert v["opener"] == "#brain" and v["focus"] == "pal-input" and v["role"] == ["dialog", "true"]
     assert v["input"] == ["combobox", True, "Search pages, sections and commands"]
-    # the three places the dashboard owns, each with its digit key, then the app's four (plain links)
-    assert v["empty_heads"] == ["Sections"] and v["empty_items"] == [
-        *(f"{t}Key {i}" for i, t in enumerate(["Home", "Brain", "Study"], 1)),
-        "Chat",
-        "Needs you",
-        "Wrap-up",
-        "Vault & Settings",
-    ]
+    # an empty query: the newest notes (when there are any), two actions, then the three places the
+    # dashboard owns, each with its digit as a keycap, then the app's four (plain links)
+    assert v["empty_heads"][-2:] == ["Actions", "Sections"]
+    assert set(v["empty_heads"]) <= {"Recent", "Actions", "Sections"}
+    assert (
+        v["empty_items"][-9:]
+        == [
+            "Copy review prompt",
+            "Switch to the night theme",
+            *(f"{t}{i}" for i, t in enumerate(["Home", "Brain", "Study"], 1)),
+            "Chat",
+            "Needs you",
+            "Wrap-up",
+            "Vault & Settings",
+        ][-9:]
+    )
     assert v["no_anim"] == 0  # no open motion
     assert v["tab1"] == v["tab2"] == "pal-input"  # Tab stays on the search box
     assert (

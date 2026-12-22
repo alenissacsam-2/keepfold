@@ -10,6 +10,7 @@ import { makers, todayCards } from '../makers';
 import { show } from '../route';
 import type { Screen } from '../screens';
 import { receiptText, sourceName } from '../receiptText';
+import { shownTitle } from '../titleText';
 import { byHour } from './hours';
 import { item, QueueView } from './queue';
 import { chipped } from './vocab';
@@ -117,7 +118,7 @@ function Kept({ d }: { d: any }) {
             {h.rows.map((x, i) => (
               <li key={`${x.session}:${x.id}:${i}`}>
                 <span className="wu-time t-data">{x.time}</span>
-                <span className="wu-what">{x.text}</span>
+                <span className="wu-what">{shownTitle(x.text)}</span>
                 <span className="wu-by">{x.client}</span>
               </li>
             ))}
@@ -246,7 +247,7 @@ function Saves({ dep }: { dep: unknown }) {
   else {
     body = s.rs.map((r) => (
       <Row key={r.id} title={receiptText(r)} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
-        sub={r.lines.length ? r.lines.map((l, i) => <span key={i} className="wu-line">{l}</span>) : null}
+        sub={r.lines.length ? r.lines.map((l, i) => <span key={i} className="wu-line">{shownTitle(l)}</span>) : null}
         actions={r.undone ? null : <Btn sm aria-label={t('Undo: {text}', { text: receiptText(r) })} onClick={() => undoReceipt(r)}>{t('Undo')}</Btn>} />
     ));
   }

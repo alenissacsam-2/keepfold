@@ -716,7 +716,6 @@
   "Kept. Asked again in 60 days.": "സൂക്ഷിച്ചു. 60 ദിവസം കഴിഞ്ഞ് വീണ്ടും ചോദിക്കും.",
   "Kept. Earlier results no longer count.": "സൂക്ഷിച്ചു. മുൻപത്തെ ഫലങ്ങൾ ഇനി കണക്കാക്കില്ല.",
   "Key": "കീ",
-  "Key {n}": "കീ {n}",
   "Kind": "തരം",
   "Kindle clippings, a Readwise export or a Pocket list.": "Kindle ക്ലിപ്പിങ്ങുകൾ, Readwise എക്സ്പോർട്ട് അല്ലെങ്കിൽ Pocket ലിസ്റ്റ്.",
   "LM Studio unloads a model after 10 idle minutes.": "10 മിനിറ്റ് ഉപയോഗിക്കാതിരുന്നാൽ LM Studio മോഡൽ അൺലോഡ് ചെയ്യും.",
@@ -2506,5 +2505,15 @@
   "Passed": "വിജയിച്ചു",
   "Not cleared": "വിജയിച്ചില്ല",
   "Waiting for result": "ഫലത്തിനായി കാത്തിരിക്കുന്നു",
-  "{kind}: {result}": "{kind}: {result}"
+  "{kind}: {result}": "{kind}: {result}",
+  "Archived": "ആർക്കൈവ് ചെയ്തത്",
+  "Browsing, {date}": "ബ്രൗസിംഗ്, {date}",
+  "Browsing, {date} (private)": "ബ്രൗസിംഗ്, {date} (സ്വകാര്യം)",
+  "Calendar, {date}": "കലണ്ടർ, {date}",
+  "Details": "വിശദാംശങ്ങൾ",
+  "Journal, {date}": "ഡയറി, {date}",
+  "Reference": "റഫറൻസ്",
+  "Settings": "ക്രമീകരണങ്ങൾ",
+  "Type": "തരം",
+  "Your messages only": "നിങ്ങളുടെ സന്ദേശങ്ങൾ മാത്രം"
 }

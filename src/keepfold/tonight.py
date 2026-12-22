@@ -16,6 +16,7 @@ from keepfold.catalog import Catalog
 from keepfold.events import DAY_ROLLOVER, KINDS, local_day, parse_ts
 from keepfold.render import plain
 from keepfold.review import _payload, _private
+from keepfold.titles import display_title
 
 START = int(DAY_ROLLOVER.total_seconds() // 3600)  # the Keepfold day starts at 04:00
 LEARNED_MAX = 20
@@ -134,7 +135,7 @@ def _shown(vault, c: dict, hide: set[str], me_private: set[str], lines: dict) ->
     rel = note.path.relative_to(vault.root).as_posix()
     if rel.startswith(PRIVATE_IGNORE) or audience_of_note(note, hide) is not Audience.CLOUD:
         return None
-    return plain(str(note.fields.get("title") or nid)), nid
+    return display_title(note.fields.get("title") or nid, note.body, nid), nid
 
 
 def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> dict:
