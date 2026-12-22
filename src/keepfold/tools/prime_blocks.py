@@ -15,18 +15,7 @@ from dataclasses import dataclass
 from itertools import zip_longest
 from typing import Any
 
-from keepfold import (
-    lesson_health,
-    loops,
-    origin,
-    pending,
-    poison,
-    prime,
-    profiles,
-    render,
-    standing_context,
-    xray,
-)
+from keepfold import lesson_health, loops, origin, pending, poison, prime, profiles, render, xray
 from keepfold.events import local_day
 from keepfold.index import STOPWORDS, _wrap
 from keepfold.prime import (
@@ -164,8 +153,6 @@ def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) 
             keep=keep,
         )
     )
-    if not related_only and (digest := standing_context.held(core)):
-        left[0] += standing_context.drop(parts, digest)  # the app holds them in its instructions
     if hand:
         parts.insert(0, hand)
         xr["served"]["handoff"] = [prime.HANDOFF_ID]

@@ -137,8 +137,6 @@ class Engine:
         self._chat_last: dict[str, str] = {}  # live chat id -> its last user turn logged
         self._chat_served: dict[str, set[str]] = {}  # live chat id -> claim ids served
         self._owed = LogOwed()  # a prime's chat_turn log not yet made (keepfold.log_owed)
-        self._standing_sent: dict[str, str] = {}  # app -> hash of the standing text its
-        # instructions carry (keepfold.standing_context)
         self._reset()
 
     def _thread_ctx(self) -> contextvars.Context | None:
