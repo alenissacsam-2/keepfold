@@ -255,7 +255,7 @@ def test_the_build_goes_newest_first_saves_each_batch_and_resumes(root, fake_mod
     monkeypatch.setattr(semantic, "_embed", stop_at_the_fourth)
     with pytest.raises(KeyboardInterrupt):
         semantic.build(v, "meaning")
-    assert calls[:3] == ["Profile", "Day 2026-11-25", "Acme OA"]  # me/ first, then newest (Acme: 2026-11-20)
+    assert calls[:3] == ["Profile", "Day 2026-11-25", "Acme OA"]  # me/ first, then newest
     semantic._MEM.clear()  # a new process
     saved = semantic._read(root, MEANING)
     assert len(saved) == 3 and not semantic.complete("meaning", root)
