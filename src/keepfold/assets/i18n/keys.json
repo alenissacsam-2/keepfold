@@ -18062,20 +18062,12 @@
     ],
     "plural": false
   },
-  "{n} due in all": {
+  "{n} due now": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Bar.tsx"
-    ],
-    "plural": false
-  },
-  "{n} due today": {
-    "where": [
-      "dash"
-    ],
-    "files": [
+      "src/dash/brain/Bar.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"

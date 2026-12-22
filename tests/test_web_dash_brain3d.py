@@ -418,7 +418,7 @@ def test_names_end_at_a_word_the_due_chip_says_its_scope_the_filter_frames_its_m
     assert (
         len([n for n in v["galaxy_names"] if " · " in n]) <= 8
     )  # at most the eight largest at the overview
-    assert v["due"][0] == "21 due in all" and "today or earlier" in v["due"][1]
+    assert v["due"][0] == "21 due now" and "today or earlier" in v["due"][1]
     assert v["found"][0] == "1 match" and v["found"][1] != v["cam0"]  # the camera flew to the match
     assert (
         v["cleared"][0] is False and v["cleared"][1] != v["found"][1]

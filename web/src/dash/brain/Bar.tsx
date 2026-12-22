@@ -9,7 +9,7 @@ import { stateWord } from './model';
 import { bk, choicesOf, clearFilters, setFilter, setView, toggleLayer, viewOf, type View } from './store';
 
 // The top of the page: the title with real counts, the filter ("/" focuses it, Esc clears it; a funnel, not a magnifier: the sidebar's search is the only one), the view switch (Brain, Galaxy, List; the Map
-// and List where there is no 3D), the private lock, and a quiet chip with how many concepts are due in all (Home's "Due today" counts the day's plan, a smaller thing).
+// and List where there is no 3D), the private lock, and a quiet chip with how many concepts are due now, in all clusters ("due now" is the one wording for every concept whose review has come, on Brain, its cards and the paths; Home's "Due today" counts the day's plan, a smaller thing).
 // Ctrl K is never bound here: it opens the sidebar's search. In the map and the 3D views the filter says how many memories match.
 const WORD: Record<View, () => string> = { brain: () => t('Brain'), galaxy: () => t('Galaxy'), map: () => t('Map'), list: () => t('List') };
 
@@ -39,7 +39,7 @@ export default function Bar({ D }: { D: BrainData }) {
             <Chip selected icon={X} aria-label={t('Clear the filter: {what}', { what: active.join(', ') })} onClick={clearFilters}>{active.join(' · ')}</Chip>
           )}
           <PrivateToggle />
-          {due > 0 && <Chip className="bk-due" selected={s.layer === 'due'} title={t('Every concept due today or earlier, in all clusters')} onClick={() => toggleLayer('due')}>{t('{n} due in all', { n: due })}</Chip>}
+          {due > 0 && <Chip className="bk-due" selected={s.layer === 'due'} title={t('Every concept due today or earlier, in all clusters')} onClick={() => toggleLayer('due')}>{t('{n} due now', { n: due })}</Chip>}
           <div className="bk-seg k-glass">
             <Seg label={t('View')} value={viewOf(s)} onChange={(v) => setView(v as View)} items={choicesOf(s.can3d).map((id) => ({ id, label: WORD[id]() }))} />
           </div>

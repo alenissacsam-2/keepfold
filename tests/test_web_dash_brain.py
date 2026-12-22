@@ -916,5 +916,22 @@ def test_the_toolbar_has_the_private_lock_and_the_due_chip_says_it_counts_every_
     )
     v = out["by"]
     assert v["lock"][0] in ("Show private items", "Hide private items") and v["lock"][2] >= 40
-    assert v["due"] == "21 due in all" and v["list_lock"] is True
+    assert v["due"] == "21 due now" and v["list_lock"] is True
     assert out["errors"] == []
+
+
+def test_the_phone_keeps_the_view_chips_lock_and_due_chip_in_one_sideways_row():
+    """RS-07: at 390 px the chips took four rows before the canvas; now one row scrolls, the view switch first."""
+    css = (ROOT / "web" / "src" / "dash" / "brain.css").read_text(encoding="utf-8")
+    phone = css[css.index("@media (max-width: 767.98px)") :]
+    row = re.search(r"\.bk-row \{([^}]*)\}", phone).group(1)
+    assert "flex-wrap: nowrap" in row and "overflow-x: auto" in row
+    assert ".bk-row .bk-seg { order: -1; }" in phone
+
+
+def test_one_wording_for_a_count_of_everything_due_now():
+    """AUD-17: Brain's chip and cards and the paths say "due now"; only Home's plan of the day says "due today"."""
+    src = ROOT / "web" / "src" / "dash"
+    for f in ("brain/Bar.tsx", "brain/Drawer.tsx", "study/PathDetail.tsx", "study/pathwords.ts"):
+        text = (src / f).read_text(encoding="utf-8")
+        assert "{n} due in all" not in text and "{n} due today" not in text, f

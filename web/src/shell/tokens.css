@@ -60,7 +60,7 @@
      middle stop, set per phase below (data-sky, solar.ts). The card (sheet) is matte. */
   --color-ink: #17151c;            /* text, on every sky and card; the secondary button's label */
   --color-ink-2: #302c38;          /* strong secondary text */
-  --color-ink-soft: #4a4553;       /* meta text: cards only (4.3:1 on the dusk horizon, so never on raw sky there) */
+  --color-ink-soft: #443f4d;       /* meta text: 4.76:1 on the dusk horizon (#b0aed2, the darkest sky stop), 10.03:1 on a card (RS-10) */
   --color-ink-faint: #6e6878;      /* captions and placeholders: cards only */
   --color-kraft: #fae5d9;          /* the page ground: the sky's middle stop (dawn here; day, dusk and night below) */
   --color-greige-2: #efeaec;       /* pressed, skeleton fills */
