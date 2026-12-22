@@ -371,7 +371,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
             ),
             E("rows", text("#view-study .st4-group[open] li")),
             E("week", text("#view-study .st4-week")),
-            E("back", "document.querySelector('.st4-back').textContent"),
+            E("back", "document.querySelector('.ks-back').textContent"),
             E(
                 "sections",
                 "[...document.querySelectorAll('#view-study .st4-d [data-k]')].map((e) => e.dataset.k)",
@@ -442,17 +442,17 @@ def test_the_back_link_is_the_first_focus_stop_and_leads_home_and_an_unknown_pat
             E("overview_first", first),
             *at("civics"),
             E("first", first),
-            click(".st4-back"),
+            click(".ks-back"),
             until("!!document.querySelector('#view-study .st4-paths')"),
             E(
                 "after",
-                f"[location.hash, {H1}, document.querySelectorAll('#view-study .st4-back').length, document.activeElement.id]",
+                f"[location.hash, {H1}, document.querySelectorAll('#view-study .ks-back').length, document.activeElement.id]",
             ),
             {"op": "eval", "js": "location.hash = '#study/nope'; 1"},
             wait(200),
             E(
                 "nope",
-                f"[document.querySelectorAll('#view-study .st4-path').length, document.querySelectorAll('#view-study .st4-back').length, {H1}]",
+                f"[document.querySelectorAll('#view-study .st4-path').length, document.querySelectorAll('#view-study .ks-back').length, {H1}]",
             ),
             {"op": "eval", "js": "location.hash = '#study/%E0%A4%A'; 1"},  # a bad escape
             wait(200),
@@ -461,8 +461,8 @@ def test_the_back_link_is_the_first_focus_stop_and_leads_home_and_an_unknown_pat
         init=app(),
     )
     v = out["by"]
-    assert "st4-back" not in v["overview_first"]  # the overview has no back link
-    assert v["first"] == "st4-back t-raw|#study"
+    assert "ks-back" not in v["overview_first"]  # the overview has no back link
+    assert v["first"] == "ks-back|#study"
     assert v["after"] == ["#study", "Study", 0, "h-study"]
     assert v["nope"] == [5, 0, "Study"] and v["bad"] == 5
     clean(out)
