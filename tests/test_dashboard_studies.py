@@ -743,8 +743,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,668,600 measured at merge, caps +2 KB.
 # pfixd (23 Dec: Tip for the native titles, privacy pill glass): code 1,101,692, snapshot 1,278,228,
 # Hindi 1,668,908 measured, caps +2 KB.
-CODE_CAP = 1_103_700
-SNAPSHOT_CAP = 1_280_300
+# pstudy (23 Dec: the path card row, the Brain tools wrap, the night sky stops): code 1,101,928,
+# snapshot 1,278,464, Hindi 1,669,144 measured, caps +2 KB.
+CODE_CAP = 1_104_000
+SNAPSHOT_CAP = 1_280_600
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -779,7 +781,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_670_900
+# pstudy (23 Dec): 1,669,144 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_671_200
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
