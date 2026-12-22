@@ -279,6 +279,13 @@ html[data-vt="fold"]::view-transition-old(ks-side), html[data-vt="fold"]::view-t
 html[data-vt="fold"]::view-transition-old(ks-side) { animation: ks-vt-out 140ms ease-out both; }
 html[data-vt="fold"]::view-transition-new(ks-side) { animation: ks-vt-fade 180ms ease-out 80ms both; }
 html[data-vt="fold"]::view-transition-old(root), html[data-vt="fold"]::view-transition-new(root) { animation-duration: 200ms; }
+/* the theme change (tokens.css, the wash): the theme control is the one thing that stays on screen where the wash starts: it keeps its own group, and its old look blurs out while the new one blurs in */
+html[data-vt="theme"] .ks-theme { view-transition-name: ks-theme; }
+html[data-vt="theme"]::view-transition-group(ks-theme) { animation-duration: var(--dur-pop-in); }
+html[data-vt="theme"]::view-transition-old(ks-theme) { animation: ks-vt-blur-out var(--dur-pop-in) var(--ease-out) both; mix-blend-mode: normal; }
+html[data-vt="theme"]::view-transition-new(ks-theme) { animation: ks-vt-blur-in var(--dur-pop-in) var(--ease-out) both; mix-blend-mode: normal; }
+@keyframes ks-vt-blur-out { to { opacity: 0; filter: blur(4px); } }
+@keyframes ks-vt-blur-in { from { opacity: 0; filter: blur(4px); } }
 @keyframes ks-vt-out { to { opacity: 0; } }
 @keyframes ks-vt-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

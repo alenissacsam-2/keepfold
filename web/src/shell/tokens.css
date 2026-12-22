@@ -533,13 +533,6 @@ html[data-vt="theme"] .ks-side, html[data-vt="theme"] .ks-dock, html[data-vt="th
 html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) {
   animation-duration: var(--dur-theme); animation-timing-function: var(--ease-out);
 }
-/* the theme control is the one thing that stays on screen where the wash starts: it keeps its own group, and its old look blurs out while the new one blurs in */
-html[data-vt="theme"] .ks-theme { view-transition-name: ks-theme; }
-html[data-vt="theme"]::view-transition-group(ks-theme) { animation-duration: var(--dur-pop-in); }
-html[data-vt="theme"]::view-transition-old(ks-theme) { animation: ks-vt-blur-out var(--dur-pop-in) var(--ease-out) both; mix-blend-mode: normal; }
-html[data-vt="theme"]::view-transition-new(ks-theme) { animation: ks-vt-blur-in var(--dur-pop-in) var(--ease-out) both; mix-blend-mode: normal; }
-@keyframes ks-vt-blur-out { to { opacity: 0; filter: blur(4px); } }
-@keyframes ks-vt-blur-in { from { opacity: 0; filter: blur(4px); } }
 /* the wash (html[data-wash]: a pointer asked, movement is allowed): the old picture holds still, the new one is seen through a soft radial gradient whose size and
    place motion.ts wash() animates from the control: solid in the middle (55%), clear at the rim, so no hard circle edge. Until it runs the mask is empty. */
 html[data-wash]::view-transition-old(root), html[data-wash]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
