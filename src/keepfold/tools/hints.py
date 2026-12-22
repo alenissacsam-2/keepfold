@@ -215,6 +215,13 @@ CORE_ONLY_NEXT = (
     "pinned core; they can give it more in the Keepfold app under Connect AI apps."
 )
 
+# A problem's answer is served after the student's attempt (unlock.py)
+HELD_NEXT = (
+    "The solution, rubric and past mistakes of this problem are held until the student tries "
+    "it: ask for their attempt, then keepfold_grade it (with problem=<id>); the answer comes "
+    "back with them. If they just want to be told, read again with reveal=true. "
+)
+
 # The one line a recall, read, find or context result ends with while a chat_turn log is owed
 # (keepfold.log_owed)
 LOG_OWED = (

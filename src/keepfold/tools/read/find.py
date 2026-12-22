@@ -202,7 +202,7 @@ class FindTools:
         seen = self._visits(query, q, meaning=False) if q is not None and kind is None else []
         more = {"visits": _wrap("visits", "\n".join(seen))} if seen else {}
         if hits:
-            hits = self._with_paths(hits)
+            hits = self._unlock_hits(self._with_paths(hits))
             evs = list(self.log.iter_events())
             if found.anchoring:
                 hits = self._anchored(hits, q.topic if q else query, keep, evs)

@@ -11,6 +11,7 @@ from keepfold import (
     origin,
     people,
     review,
+    unlock,
     xray,
 )
 from keepfold.events import live
@@ -25,7 +26,7 @@ from keepfold.tools.framing import (
     _wrap_fields,
     served_title,
 )
-from keepfold.tools.hints import CORE_ONLY_NEXT
+from keepfold.tools.hints import CORE_ONLY_NEXT, HELD_NEXT
 from keepfold.tools.limits import (
     EXTERNAL_SOURCE,
     RAW_TEXT_SUFFIXES,
@@ -46,10 +47,13 @@ class PageTools:
         sections: list[str] | None = None,
         at: int | str | None = None,
         window: int | None = None,
+        *,
+        reveal: bool = False,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         """Read one page (or a part of it: `sections`, or a window around `at`), a raw source
-        (`raw/...`) or a people page, with its fields, origin and what came of it recently."""
+        (`raw/...`) or a people page, with its fields, origin and what came of it recently. A
+        problem's Solution is held until an attempt; `reveal` releases it and logs that."""
         if self._core_only():  # no page, raw source or people page either
             return {"id": str(id), "text": None, "next": CORE_ONLY_NEXT}
         if str(id).startswith("raw/"):
@@ -57,7 +61,17 @@ class PageTools:
         if str(id).startswith(people.PREFIX):  # every people page, private or not
             return self._read_person(str(id))
         self._refresh_index()
-        out = self.index.read(id, sections, at, window, self._unheld(str(id)))
+        held = self._answer_held(str(id))
+        if held and reveal:
+            self._log_revealed(str(id))
+            held = False
+        if held:
+            self._refuse_held_sections(sections, at)
+        out = self.index.read(
+            id, sections, at, window, unlock.without_held if held else self._unheld(str(id))
+        )
+        if held:
+            self._hold_problem(out)
         self._note_open(out["id"])
         out["recent"] = self._recent_events(out["id"])
         self._expose_on(out["id"], out["kind"], out["fields"])
@@ -66,7 +80,7 @@ class PageTools:
         out["origin"] = self._origin()(out["id"])  # a me/ page's [AI] lines tag themselves
         if similar := self._similar(out["id"]):
             out["similar"] = similar
-        out["next"] = self._read_next(out)
+        out["next"] = (HELD_NEXT if held else "") + self._read_next(out)
         xray.record(
             self.vault,
             "keepfold_read",
@@ -76,6 +90,53 @@ class PageTools:
             len(str(out.get("text") or "")),
         )
         return out
+
+    def _answer_held(self, id: str) -> bool:
+        """Is the answer of problem page `id` (its Solution, rubric and past mistakes) held from
+        this call? Only a problem page that has a Solution or Rubric, served to an AI app over
+        MCP (the owner's own reads in the Keepfold app and the CLI are never held), and only
+        until this session has attempted the problem or revealed it."""
+        n = self.index._notes.get(id)
+        if (
+            n is None
+            or n["kind"] != "problem"
+            or not self.over_mcp
+            or self.app_clicks
+            or self.role != "owner"
+            or not unlock.is_held(n["body"])
+        ):
+            return False
+        if self.session is None:  # no session yet: no attempt either
+            return True
+        return not unlock.released(live(self.log.iter_events(self.session.id)), id)
+
+    def _log_revealed(self, id: str) -> None:
+        """Write the `revealed` event of a "just tell me" read; a read opens no session, so
+        one is opened here as a write would (ambient)."""
+        if self.session is None:
+            self.session = self.sessions.start("ambient")
+            self._reset()
+        self._append("log", {"payload": {"kind": unlock.REVEALED, "page": id}})
+
+    def _refuse_held_sections(self, sections: list[str] | None, at: int | str | None) -> None:
+        """A read that asks for a held heading by name gets the reason, not "no such heading"."""
+        names = [*(sections or []), *([at] if isinstance(at, str) and not at.isdigit() else [])]
+        if any(unlock.is_held_heading(h) for h in names):
+            raise VaultError("ask_first", HELD_NEXT.strip())
+
+    def _unlock_hits(self, hits: list[dict]) -> list[dict]:
+        """`hits` with the snippet of a held problem page left empty: a match inside its
+        Solution would show it."""
+        return [
+            {**h, "snippet": ""} if h.get("kind") == "problem" and self._answer_held(h["id"]) else h
+            for h in hits
+        ]
+
+    @staticmethod
+    def _hold_problem(out: dict[str, Any]) -> None:
+        """Take a held problem's past mistakes out of a read's answer (its text is cut already)."""
+        out["fields"].pop("mistakes", None)
+        out["neighbours"]["mistakes"] = []
 
     def _read_person(self, id: str) -> dict[str, Any]:
         """A people page: refused when private and this chat read outside text."""
@@ -228,11 +289,15 @@ class PageTools:
 
     def _unheld(self, id: str, tiers: list[dict] | None = None, mute: set[str] | None = None):
         """For a me/ page, a body filter that drops the lines every serving path holds
-        back (self._held: prime.held and prime.cross_app), by claim id or card key; None else.
+        back (self._held: prime.held and prime.cross_app), by claim id or card key; for a problem
+        page, one that drops its held answer (unlock.py); None else.
         A line of an AI app's claim (`origin.claim`, by tier) ends with ` [AI]`; an untagged
         line of a me/ page is [you]. `tiers`, `mute`: the caller's reads of `claims.tiers(...,
         past=True)` and `self._held()`, for a caller that asks about several pages."""
-        if self.index._notes.get(id, {}).get("kind") != "me":  # a me/ page's id is bare
+        kind = self.index._notes.get(id, {}).get("kind")
+        if kind == "problem":  # its answer, until an attempt
+            return unlock.without_held if self._answer_held(id) else None
+        if kind != "me":  # a me/ page's id is bare
             return None
         mute = self._held() if mute is None else mute
         ai = {
