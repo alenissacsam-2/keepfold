@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from conftest import FakeEmbed
+from conftest import FakeEmbed, events
 from test_semantic import ids, idx, root  # noqa: F401  (test_semantic's seeded vault)
 from typer.testing import CliRunner
 
@@ -34,7 +34,7 @@ def test_recall_and_context_are_logged_and_reads_link_to_them(root, monkeypatch)
     assert "pasta" in got and "pasta" not in rows[1]["ids"]
     assert rows[2] == {"ts": rows[2]["ts"], "opened": rows[0]["rid"], "id": "pasta"}
     assert rows[3]["opened"] == rows[1]["rid"] and rows[3]["id"] == "engines"
-    assert not list(root.joinpath("events").rglob("*.jsonl"))  # never in the event log
+    assert events(root) == []  # never in the event log (but the server's retrieval events)
 
     c._recalls = [(t - recall_log.WINDOW_S - 1, rid, i) for t, rid, i in c._recalls]
     c.keepfold_read("gearbox")  # too late: no row

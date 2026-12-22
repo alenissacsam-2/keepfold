@@ -12,13 +12,15 @@ from datetime import UTC, date, datetime
 
 from keepfold.events import local_day
 from keepfold.index import Index
-from keepfold.topics import page_date, page_source
+from keepfold.topics import is_hub, page_date, page_source
 
 from . import fusion_table
 
 __all__ = [
     "STALE_WEIGHT",
     "STALE",
+    "HUB_WEIGHT",
+    "OVERDUE_WEIGHT",
     "RECENT_BOOST",
     "RECENT_DAYS",
     "CURRENT_BOOST",
@@ -46,6 +48,9 @@ STALE = {
     ("project", "archived"),
     ("loop", "dropped"),
 }
+# a topic hub lists pages and says little itself, so it must not outrank the pages it lists
+HUB_WEIGHT = 0.6
+OVERDUE_WEIGHT = 0.8  # a decision still proposed after its review day: nobody confirmed it
 RECENT_BOOST, RECENT_DAYS = 0.12, 180  # a dated journal or chat page: up to +12%, fading
 # a query asking how things are now: any dated page, up to +30%, fading faster
 CURRENT_BOOST, CURRENT_DAYS = 0.3, 90
@@ -128,7 +133,8 @@ def _factors(
     """A page's score factors other than 1 after the floors: `quiet`, its harvest.quiet weight
     (0 hides a folded copy even with `chats`), else `chat`, `fusion().chat` for a chat page (`chats`
     lifts both but 0); `status`, STALE_WEIGHT for a STALE status; `older_version`, STALE_WEIGHT
-    for a page in `older` (`older_versions`); `recency`, up to
+    for a page in `older` (`older_versions`); `hub`, HUB_WEIGHT for a topic hub; `overdue`,
+    OVERDUE_WEIGHT for a proposed decision whose `review_on` is past; `recency`, up to
     1 + RECENT_BOOST for a journal or chat page dated in the last months, or with `current`
     (`is_current` query) up to 1 + CURRENT_BOOST for any dated page."""
     q = (quiet or {}).get(id)
@@ -146,6 +152,10 @@ def _factors(
         f["status"] = STALE_WEIGHT
     if id in older:
         f["older_version"] = STALE_WEIGHT
+    if is_hub(n):
+        f["hub"] = HUB_WEIGHT
+    if _overdue(n):
+        f["overdue"] = OVERDUE_WEIGHT
     if (
         (current or chat or n["kind"] == "journal")
         and (d := page_date(id, n["fields"], n["body"]))
@@ -153,6 +163,16 @@ def _factors(
     ):
         f["recency"] = recency
     return f
+
+
+def _proposed(n: dict) -> bool:
+    return n["kind"] == "decision" and n["fields"].get("status") == "proposed"
+
+
+def _overdue(n: dict) -> bool:
+    """A proposed decision whose `review_on` day has passed."""
+    day = str(n["fields"].get("review_on") or "")[:10]
+    return _proposed(n) and bool(day) and day < _today()
 
 
 def _recency(day: str, current: bool) -> float | None:
@@ -168,7 +188,8 @@ def _recency(day: str, current: bool) -> float | None:
 
 def _plain(index: Index, id: str, seen: dict[str, bool]) -> bool:
     """A page `_factors` gives nothing on its own: no chat, no STALE status, not a journal (its
-    recency). Kept in `seen` (`Index.memo`: one entry per page until a page changes), so a broad
+    recency), hub or proposed decision (its overdue test reads today's date, so it is never
+    kept). Kept in `seen` (`Index.memo`: one entry per page until a page changes), so a broad
     query that weighs thousands of keyword hits reads each page once."""
     if (p := seen.get(id)) is None:
         n = index._notes[id]
@@ -176,6 +197,8 @@ def _plain(index: Index, id: str, seen: dict[str, bool]) -> bool:
             n["kind"] != "journal"
             and not _chat_page(index, id, n)
             and (n["kind"], str(n["fields"].get("status"))) not in STALE
+            and not is_hub(n)
+            and not _proposed(n)
         )
     return p
 

@@ -29,6 +29,7 @@ from keepfold.prime import (
 from keepfold.textnorm import WORD_RE
 from keepfold.tools.hints import COVERAGE_SAYS, LATELY_HEAD
 from keepfold.tools.limits import PRIME_LATELY, PRIME_MISTAKES, PRIME_POOL, PRIME_RECALLS
+from keepfold.tools.read import copies
 from keepfold.vault.schema import ENUMS
 
 PRIME_VISITS = 3  # visit items a prime adds
@@ -199,6 +200,7 @@ def search(core, p: Pick, semantic, topics) -> None:
         )[0]
         p.hits = merge_hits(typed, p.hits)
     p.hits = pending.drop_pending(p.hits, p.notes, p.evs)  # bare, unlearned: not served
+    p.hits = copies.collapse(p.hits, p.notes, tag=True)  # near copies: the newest, "+N copies"
     p.said = {h["id"]: h.get("summary") or h["title"] for h in p.hits}
     p.og = core._origin()  # a tag on each page line, from stored provenance
 

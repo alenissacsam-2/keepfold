@@ -673,12 +673,23 @@ def run(root, body, role="owner"):
         anyio.run(main)
 
 
-def events(root):
-    """Every event line in the vault, file by file."""
+def events(root, server=False):
+    """Every event line in the vault, file by file; `server` False leaves out the server's own
+    `retrieval` and `cited` log events (keepfold.retrieval), which every answer and read adds."""
+    from keepfold import logwriter
+
+    logwriter.flush()  # the server's events are written by its writer thread, after the answer
     out = []
     for p in sorted((root / "events").glob("*/*/*.jsonl")):
         out += [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()]
-    return out
+    return (
+        out
+        if server
+        else [e for e in out if (e.get("payload") or {}).get("kind") not in SERVER_KINDS]
+    )
+
+
+SERVER_KINDS = ("retrieval", "cited")
 
 
 def tiers(root):

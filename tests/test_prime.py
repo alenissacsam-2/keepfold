@@ -79,7 +79,7 @@ def test_prime_serves_matching_preferences_contract_and_recalls(vault, monkeypat
     # stores nothing: no event, no recall-log row with the prompt, nothing to commit
     logwriter.flush()
     assert events(vault) == [] and not (vault / ".keepfold/recall-log.jsonl").exists()
-    assert git(vault, "status", "--porcelain") == ""
+    assert git(vault, "status", "--porcelain", "--", ".", ":(exclude)events") == ""
 
 
 def test_unmatched_prompts_get_general_preferences_and_section_names_match(tmp_path):
@@ -900,7 +900,12 @@ def test_lately_lists_recent_pages_the_prompt_names_after_related(vault, monkeyp
     )
     xray.set_flag(v, "mute", "hidden", True)
     for n in range(4):  # better matches than the touched `bread`: Related takes the top 3
-        note(vault, f"notes/rye-{n}.md", f"title: Bread bread {n}\n", "Bread bread. " * 40)
+        note(
+            vault,
+            f"notes/rye-{n}.md",
+            f"title: Bread bread {n}\n",
+            "Bread bread. " * 40 + f"Batch {n}.",
+        )
     ctx = Keepfold(v).keepfold_prime("How does a car motor work? And bread.")["context"]
     assert len(ctx) <= PRIME_MAX
     block = ctx.split(f"## {LATELY_HEAD}\n", 1)[1].split("\n\n## ", 1)[0]

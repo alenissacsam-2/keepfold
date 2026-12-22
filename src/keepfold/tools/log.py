@@ -28,6 +28,7 @@ from keepfold import (
     planner,
     prime,
     render,
+    retrieval,
     tags,
     voice,
     xray,
@@ -153,8 +154,8 @@ class LogTools:
     ) -> dict[str, Any]:
         """Record one thing that happened: a kind's `payload` becomes an event, a journal line
         or a ledger entry, with the server stamping its id, day, source and grader."""
-        if kind == "access":  # written by the server only
-            raise invalid("access events are written by the server; they cannot be logged.")
+        if kind in ("access", "retrieval", "cited"):  # written by the server only
+            raise invalid(f"{kind} events are written by the server; they cannot be logged.")
         if not isinstance(payload, dict):
             raise invalid("payload must be an object.")
         if kind in ("need", "need_skip"):  # an old client's call; old events still load
@@ -245,6 +246,7 @@ class LogTools:
         if track and cid:
             pl["track"] = track
         self._append("taught", {"object": obj, "payload": pl}, key)
+        retrieval.cite_links(self.vault, self.sessions.client, summary, "taught")
         if cid:
             t = self._title(cid)
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
@@ -759,6 +761,7 @@ class LogTools:
         if self._is_off(cid) or tags.off(user):  # nothing logged, served or saved
             self._go_off(cid)
             return {"recorded": 0, "display_line": OFF_LINE, "next": OFF_LINE}
+        retrieval.cite_links(self.vault, self.sessions.client, gist, "link")
         cid = self._chat_log(user, gist, payload.get("chat"))
         tagged = {"tags": t} if (t := self._tags(user)) else {}
         more = TAGS_NEXT if tagged else ""

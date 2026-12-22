@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 
 from keepfold import anchor, origin, semantic, supersede
 from keepfold.events import EventLog
+from keepfold.tools.read import copies
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -235,6 +236,7 @@ def test_an_outside_page_never_joins(tag):
 
 
 def test_a_question_sentence_never_joins_the_group(root, monkeypatch):
+    monkeypatch.setattr(copies, "SAME", 1.1)  # the padded chats here are not meant as copies
     chat(root, "old", "My rent is 15k.", OLD)
     chat(root, "mid", FILLER + "My rent is 16k. " + FILLER, MID)
     chat(root, "ask", FILLER + "Is my rent 20k? " + FILLER, NEW)

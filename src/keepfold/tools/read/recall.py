@@ -18,6 +18,7 @@ from keepfold import (
     claims,
     excerpt,
     origin,
+    retrieval,
     review,
     supersede,
     xray,
@@ -41,6 +42,8 @@ from keepfold.tools.limits import (
     EVIDENCE,
     SENTENCE_RE,
 )
+from keepfold.tools.read import copies
+from keepfold.topics import page_date
 from keepfold.vault import invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -134,6 +137,8 @@ class RecallTools:
         if not check:  # a check is a draft to vet, not a search: no eval row
             self._note_recall("keepfold_recall", query, [h["id"] for h in call.hits])
         self._recall_serve(call)
+        if not check:  # after the serving order: the newest restatement leads its group
+            call.hits = copies.collapse(call.hits, self.index._notes)
         out = self._recall_out(call)
         if not check:
             self._add_evidence(call, out)
@@ -248,7 +253,7 @@ class RecallTools:
         """The hits as rows and as the wrapped text the AI app reads."""
         hits, og = call.hits, call.og
         lines = "\n".join(
-            f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
+            f"- [[{h['id']}]] {origin.neutral(str(h['title']))}{copies.note(h)} "
             + origin.tag(og(h["id"]))
             + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
             + (" (from outside text)" if h["id"] in call.outside else "")
@@ -270,12 +275,22 @@ class RecallTools:
                 {
                     **{k: h[k] for k in keys if k in h},
                     "origin": og(h["id"]),
+                    **self._when(h["id"]),
                     **({"ask": call.asks[h["id"]][0]} if h["id"] in call.asks else {}),
                 }
                 for h in hits
             ],
             "text": _wrap("recall", lines) if hits else "",
         }
+
+    def _when(self, id: str) -> dict[str, str]:
+        """A hit row's page `date` and, for a decision, its `status`: what an app needs to tell a
+        current page from an old one without reading it."""
+        n = self.index._notes[id]
+        got = {"date": page_date(id, n["fields"], n["body"])}
+        if n["kind"] == "decision" and n["fields"].get("status"):
+            got["status"] = str(n["fields"]["status"])
+        return {k: v for k, v in got.items() if v}
 
     def _add_evidence(self, call: _Recall, out: dict[str, Any]) -> None:
         """The evidence of the top hits, where in the page and what, and the relative
@@ -561,7 +576,7 @@ class RecallTools:
         rid = recall_log.log_recall(self.vault, tool, query, ids)
         self._recalls = [*self._recalls[-19:], (time.monotonic(), rid, ids)]
 
-    def _note_open(self, id: str) -> None:
+    def _log_open(self, id: str) -> None:
         """A read within WINDOW_S of a recall in this process: an "opened" row linked to the
         latest recent recall that returned `id`, else to the latest recent one."""
         from keepfold import recall_log
@@ -571,3 +586,9 @@ class RecallTools:
         if recent:
             rid = next((r[1] for r in reversed(recent) if id in r[2]), recent[-1][1])
             recall_log.log_open(self.vault, rid, id)
+
+    def _note_open(self, id: str) -> None:
+        """A read: its recall-log row (`_log_open`) and the `cited` event of a page an answer
+        showed (retrieval.cite_read, which finds that answer in any process)."""
+        self._log_open(id)
+        retrieval.cite_read(self.vault, self.sessions.client, id)

@@ -203,16 +203,16 @@ def _p95(times: list[float]) -> float:
 
 def _after_an_append(v, call, rounds: int = 20) -> list[float]:
     """Seconds of `call(n)` for each of `rounds` calls, each after another process appended a
-    `touch` (a chat turn's log): the first two calls only warm the process."""
-    from datetime import timedelta
-
+    `touch` (a chat turn's log): the first two calls only warm the process. The touch is stamped
+    now, as a real one is: a stamp in the future would sort after the server's own `retrieval`
+    events and make each of them re-index the log."""
     log, out = EventLog(v), []
     for n in range(rounds + 2):
         log.append(
             session="cli",
             kind="log",
             source="external",
-            now=datetime.now(UTC) + timedelta(seconds=n),
+            now=datetime.now(UTC),
             fields={"payload": {"kind": "touch", "ids": ["page-1"]}},
         )
         t = time.perf_counter()
@@ -294,3 +294,34 @@ def test_core_with_the_view_at_50k_events_after_an_append(tmp_path, capsys):
             f"{statistics.median(times[2:]) * 1000:.0f} ms, max {max(times[2:]) * 1000:.0f} ms"
         )
     assert statistics.median(times[2:]) * 1000 < 250
+
+
+@pytest.mark.slow
+@pytest.mark.perf
+def test_retrieval_events_add_under_5_percent_to_the_fold(tmp_path, capsys):
+    """W2-4 gate: 10% more events at 6k, all `retrieval` and `cited` (the server's own, one per
+    answer and one per read), add under 5% to `prime.core`'s fold: no fold reads them."""
+    v = _synthetic(tmp_path / "v", 6_000)
+    log, now = EventLog(v), datetime.now(UTC)
+    prompts = list(dict.fromkeys(loop_eval.PRIME_PROMPTS))
+
+    def median() -> float:
+        def call(p):
+            return prime.core(v, p, list(log.iter_events()), now, client=loop_eval.CLIENT)
+
+        call("warm")
+        return _median_ms(call, prompts + prompts[:1])
+
+    before = median()
+    for n in range(300):
+        for payload in (
+            {"kind": "retrieval", "tool": "keepfold_recall", "rid": f"r{n}", "ids": ["page-1"]},
+            {"kind": "cited", "rid": f"r{n}", "id": "page-1", "how": "read"},
+        ):
+            log.append(
+                session="cli", kind="log", source="tutor", fields={"payload": payload}, now=now
+            )
+    after = median()
+    with capsys.disabled():
+        print(f"\nprime.core at 6k events: {before:.0f} ms, +600 retrieval/cited: {after:.0f} ms")
+    assert after < before * 1.05

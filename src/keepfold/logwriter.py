@@ -2,6 +2,8 @@
 `.keepfold/recall-log.jsonl`), so keepfold_find, keepfold_recall, keepfold_read and keepfold_prime
 answer before their rows land (each write reads and rewrites a capped file: ~50 ms on a full one).
 
+`put_call` queues a call instead of a line: keepfold.retrieval's event appends, which fsync
+(10-40 ms) and so must not delay an answer; the writer runs it, in order, under the vault lock.
 `put` queues a finished JSON line; the writer thread takes every queued row, in order, and
 writes each vault's rows under one vault lock (keepfold.vault: lock, temp file, os.replace).
 A row stays queued until its file is written. A write that fails for a passing reason (a busy
@@ -41,14 +43,21 @@ RETRY_S = (0.2, 5.0)  # the wait after a failed write: the first, and the longes
 PASSING = ("vault_locked", "vault_upgrading", "busy")  # VaultError codes a retry can get past
 
 Trim = Callable[[list[str]], list[str]]
-Row = tuple[Vault, str, str, Trim, contextvars.Context]
+Row = tuple[Vault, str, str | Callable[[], None], Trim, contextvars.Context]
+CALLS = ""  # the `rel` of a queued call
 _cv = threading.Condition()
 _rows: list[Row] = []  # (vault, file under root, line, trim, the caller's context), in order
 _thread: threading.Thread | None = None
 _failing: set = set()  # roots of the vaults whose last write failed: their rows wait to retry
 
 
-def put(vault: Vault, rel: str, line: str, trim: Trim) -> None:
+def put_call(vault: Vault, call: Callable[[], None]) -> None:
+    """Queue `call` for the writer thread, which runs it under `vault`'s lock. It must catch its
+    own errors: a call that raises is kept and tried again."""
+    put(vault, CALLS, call, list)
+
+
+def put(vault: Vault, rel: str, line: str | Callable[[], None], trim: Trim) -> None:
     """Queue `line` for `vault.root / rel`; `trim` caps the file's lines when it is written."""
     global _thread
     with _cv:
@@ -97,7 +106,7 @@ def rewrite(vault: Vault, fix: Callable[[str], str | None]) -> int:
     with vault.lock(), _cv:
         out = []
         for r in _rows:
-            new = fix(r[2]) if r[0].root == vault.root else r[2]
+            new = fix(r[2]) if r[0].root == vault.root and isinstance(r[2], str) else r[2]
             n += new != r[2]
             if new is not None:
                 out.append(r if new == r[2] else (r[0], r[1], new, r[3], r[4]))
@@ -151,6 +160,11 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
                     live = {id(r) for r in _rows}
                 for rel, rows in files.items():
                     if not (rows := [r for r in rows if id(r) in live]):
+                        continue
+                    if rel == CALLS:
+                        for r in rows:
+                            r[2]()
+                        done.update(id(r) for r in rows)
                         continue
                     path = vault.root / rel
                     old = path.read_text("utf-8").splitlines() if path.is_file() else []
