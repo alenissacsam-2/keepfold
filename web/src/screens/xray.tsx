@@ -492,7 +492,7 @@ function Xray({ d: got }: { d: Data }) {
           <Tabs.Tab value="recall" className="r3-tab">{t('Test recall')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="apps">
-          <Panel id="xray-pinned" title={t('Pinned and muted')} note={String(d.pinned.length + d.muted.length)}>
+          <Panel id="xray-pinned" title={t('Pinned and muted')} note={d.pinned.length + d.muted.length > 0 ? String(d.pinned.length + d.muted.length) : undefined}>
             {none
               ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
               : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}

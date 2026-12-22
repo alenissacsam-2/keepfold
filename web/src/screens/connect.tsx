@@ -7,6 +7,7 @@ import { Box, State, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '../feedback';
 import { useMedia } from '../hooks';
+import { AppLogo } from '../logos';
 import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { t, tn, tr } from '../i18n';
@@ -123,7 +124,7 @@ function App({ a, d, on, priv, setOn, setPriv }: { a: Target; d: Data; on: boole
   return (
     <div className="cn-t" data-off={off ? '' : undefined} data-id={a.id}>
       <SettingsRow
-        label={<span data-user-content>{a.label}</span>}
+        label={<span className="cn-name"><AppLogo id={a.id} /><span data-user-content>{a.label}</span></span>}
         value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? t('Connected') : t('Out of date')} /></span> : undefined}
         detail={<><span className="block">{sub + (a.error ? ` ${a.error}` : '')}</span>{paste && <span className="block">{a.paste}</span>}</>}
         check={{ id: `cb-${a.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
@@ -175,6 +176,8 @@ function Apps({ d }: { d: Data }) {
   const [pv, setPv] = useState<Record<string, boolean>>(initPv);
   useEffect(() => { setWant(init()); setPv(initPv()); }, [d.targets]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = d.targets.filter((t) => t.detected).length, on = d.targets.filter((t) => t.connected).length;
+  // Apply leads the page only when a box differs from what is connected now
+  const changed = d.targets.some((x) => (x.detected || x.connected) && (!!want[x.id] !== x.connected || (!!x.private_offer && !!want[x.id] && !!pv[x.id] !== !!x.private)));
   const apply = async () => {
     const w: Record<string, boolean | 'private'> = {};
     for (const t of d.targets) if (t.detected || t.connected) w[t.id] = want[t.id] && t.private_offer && pv[t.id] ? 'private' : !!want[t.id];
@@ -190,7 +193,7 @@ function Apps({ d }: { d: Data }) {
   };
   return (
     <Panel title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
-      action={<Button variant="primary" onClick={apply}>{t('Apply…')}</Button>}>
+      action={<Button variant={changed ? 'primary' : 'secondary'} onClick={apply}>{t('Apply…')}</Button>}>
       {rows.map((t) => (
         <App key={t.id} a={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
           setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
@@ -462,16 +465,22 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
 }
 
 /* ---- The summary at the top: the three things to know before ticking an app. Words only; every line restates what the page below
-   already does, and changes nothing. ---- */
-function Summary() {
+   already does, and changes nothing. It starts open, and folded once an app is connected. ---- */
+function Summary({ connected }: { connected: boolean }) {
   return (
-    <Panel title={t('Before you connect an app')} id="connect-summary">
-      <dl className="cn-sum">
-        <div><dt>{t('What a connected app can read')}</dt><dd>{t('Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.')}</dd></div>
-        <div><dt>{t('What it cannot read')}</dt><dd>{t('Private pages, never, under any profile. Cloud apps also never get your ID numbers unless you turn that off below.')}</dd></div>
-        <div><dt>{t('What Apply changes')}</dt><dd>{t('Only the settings files of the apps you tick: it adds or removes Keepfold there, after listing each file, and backs each one up first. Your notes are not touched.')}</dd></div>
-      </dl>
-    </Panel>
+    <Collapsible.Root className="k-tile st-panel st-foldpanel" data-tone="card" id="connect-summary" defaultOpen={!connected}>
+      <Collapsible.Trigger className="st-foldtrigger">
+        <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        {t('Before you connect an app')}
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <dl className="cn-sum">
+          <div><dt>{t('What a connected app can read')}</dt><dd>{t('Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.')}</dd></div>
+          <div><dt>{t('What it cannot read')}</dt><dd>{t('Private pages, never, under any profile. Cloud apps also never get your ID numbers unless you turn that off below.')}</dd></div>
+          <div><dt>{t('What Apply changes')}</dt><dd>{t('Only the settings files of the apps you tick: it adds or removes Keepfold there, after listing each file, and backs each one up first. Your notes are not touched.')}</dd></div>
+        </dl>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 
@@ -495,7 +504,7 @@ function Connect({ d }: { d: Data }) {
   const seen = useCalls();
   return (
     <>
-      <Summary />
+      <Summary connected={d.targets.some((x) => x.connected)} />
       <Apps d={d} />
       <PasteCard d={d} seen={seen} />
       <Seen d={d} />

@@ -53,8 +53,8 @@ BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = get
 
 
 ROWS = """[...document.querySelectorAll('#egress .kr-row')].map((r) => ({ id: r.id, label: r.querySelector('.kr-label').textContent,
-  state: (r.querySelector('.k-state') || {}).textContent || null, detail: r.querySelector('.kr-detail').textContent,
-  stamp: (r.querySelector('.date-label') || {}).title || null }))"""
+  state: r.closest('.eg-group').querySelector('h3').textContent, detail: r.querySelector('.kr-detail').textContent,
+  last: (r.querySelector('.kr-val') || {}).textContent || null, stamp: (r.querySelector('.date-label') || {}).title || null }))"""
 
 
 GETS = "window.__urls.filter((u) => u === 'GET /api/egress').length"
@@ -180,20 +180,18 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     ]  # Close takes the first focus
     assert len(rows) == len(egress_mod.REGISTRY)
     upd = next(r for r in rows if r["label"] == "github.com")
-    assert upd["state"] == "On"
-    assert (
-        re.fullmatch(r"(.+)\. (.+)\. Last run: \d+ days ago\.", upd["detail"]) and upd["stamp"]
-    )  # the exact time rides in the title
+    assert upd["state"] == "Always"
+    assert re.fullmatch(r"Last run: \d+ days ago", upd["last"]) and upd["stamp"]  # the exact time rides in the title
     assert upd["detail"].startswith(
         "A request for the newest Keepfold version"
     )  # the registry's own words, first letter up
-    assert any(r["state"] == "Off" and r["detail"].endswith("Last run: never.") for r in rows)
-    assert any(r["state"] == "Only when you click" and "Last run" not in r["detail"] for r in rows)
+    assert any(r["state"] == "Off" and r["last"] == "Never run" for r in rows)
+    assert any(r["state"] == "Only when you click" and r["last"] is None for r in rows)
     loop = [r for r in rows if r["label"].startswith("localhost")]
     assert loop and all(
-        r["state"] is None and "Last run" not in r["detail"] for r in loop
-    )  # a loopback entry has no state word
-    assert {r["state"] for r in rows} == {"On", "Off", "Only when you click", None}
+        r["state"] == "Stays on this PC" and r["last"] is None for r in loop
+    )  # a loopback entry has no last run
+    assert {r["state"] for r in rows} == {"Always", "Off", "Only when you click", "Stays on this PC"}
     assert inert is True
     assert closed == [False, "local-badge"] and again == [
         False,
@@ -357,7 +355,7 @@ def test_gone_closes_the_dialog_and_the_shell_is_inert(tmp_path, url):
                 "!document.querySelector('#egress')", 5000
             ),  # gone() closes the dialog, which then folds away
             ev(
-                "[!!document.querySelector('#egress'), ['.ks-chrome', '.ks-wrap > div', '#jobline'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#egress'), ['.ks-chrome', '.ks-wrap > div:not(.gone-bar)', '#jobline'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
         ],
     )

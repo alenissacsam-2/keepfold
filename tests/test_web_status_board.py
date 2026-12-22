@@ -123,20 +123,17 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
     )
 
 
-# ---- What's new: Got it records, the card folds away, Updates' What's new reopens it ----
+# ---- What's new: a sheet once per version; Got it records, All changes shows the full list, Updates' What's new reopens it ----
 
-NEWS_STATE = "(() => { const b = document.querySelector('#whats-new'); return b && { h2: b.querySelector('h2').textContent, lines: [...b.querySelectorAll('li')].map((l) => l.textContent), buttons: [...b.querySelectorAll('.st-head button')].map((x) => x.textContent), first: document.querySelector('.body').firstElementChild === b }; })()"
-
-
-# the fold runs 220 ms and starts after the POST answers: a slow runner reads too early or too late at a fixed time, so a frame loop notes the first non-identity transform
-FOLD_WATCH = "window.__fold = ''; (function f() { const el = document.querySelector('#whats-new'); const t = el ? getComputedStyle(el).transform : 'none'; if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') window.__fold = t; else requestAnimationFrame(f); })(); 0"
+NEWS_STATE = "(() => { const b = document.querySelector('#whats-new'); return b && { role: b.getAttribute('role'), h2: b.querySelector('h2').textContent, lines: [...b.querySelectorAll('li')].map((l) => l.textContent), icons: b.querySelectorAll('li svg').length, buttons: [...b.querySelectorAll('.dsheet-foot button')].map((x) => x.textContent) }; })()"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_whats_new_card_shows_got_it_records_and_the_link_reopens_it(tmp_path, url):
-    """After an update Status leads with the What's new card (text, never HTML); Got it posts once, folds the card up, puts focus on the
-    h1 and says where to find it; Updates' What's new opens this version's card again, with Close and no Got it, focus on its heading."""
+def test_whats_new_sheet_shows_three_lines_got_it_records_and_the_link_reopens_it(tmp_path, url):
+    """After an update Status opens on its board with a What's new sheet over it (text, never HTML): the newest version's first lines,
+    one sentence and one icon each; All changes shows every version; Got it posts once, closes the sheet and says where to find it;
+    Updates' What's new opens this version's sheet again, with Close and no Got it."""
     old = {"version": "0.6.3", "items": ["Chat steps."], "do": []}
     init = setup(
         payload(whats_new={"show": [NEWS, old], "current": NEWS}),
@@ -147,51 +144,41 @@ def test_whats_new_card_shows_got_it_records_and_the_link_reopens_it(tmp_path, u
         url,
         init,
         [
+            until("!!document.querySelector('#whats-new')"),
             ev(NEWS_STATE),
-            ev(FOLD_WATCH) | {"skip": True},
-            click("#whats-new .k-btn[data-variant=primary]"),
-            until("!!window.__fold", 3000),
-            ev("window.__fold"),  # folding along its top edge
+            click("#whats-new .dsheet-foot .k-btn[data-variant=ghost]"),
+            wait(200),
+            ev("[...document.querySelectorAll('#whats-new li')].map((l) => l.textContent)"),
+            click("#whats-new .dsheet-foot .k-btn[data-variant=primary]"),
             until("!document.querySelector('#whats-new')", 3000),
             ev(POSTS),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
-            ev("document.activeElement === document.querySelector('main h1')"),
             click("#version-row .kr-acts button:nth-child(1)"),
             until("!!document.querySelector('#whats-new')"),
             wait(100),
             ev(NEWS_STATE),
-            ev("document.activeElement.id"),
-            click("#whats-new .st-head button"),
+            click("#whats-new .dsheet-foot .k-btn[data-variant=secondary]"),
             until("!document.querySelector('#whats-new')", 3000),
             ev(POSTS),
         ],
     )
     clean(out)
-    shown, _, fold, _, posts, _, toasts, focus_h1, _, reopened, active, _, posts2 = out["v"]
-    assert (
-        shown["first"]
-        and shown["h2"] == "What’s new in Keepfold 0.6.4"
-        and shown["buttons"] == ["Got it"]
-    )
-    assert shown["lines"] == ["Faster <b>lists</b>.", "Dates.", "Reload it.", "Chat steps."]
-    assert fold.startswith("matrix(") and fold != "matrix(1, 0, 0, 1, 0, 0)"
-    assert (
-        posts == [["/api/whats_new/seen", {}]]
-        and toasts == ["Read it again any time: Updates, What’s new."]
-        and focus_h1
-    )
-    assert (
-        reopened["buttons"] == ["Close"]
-        and reopened["lines"] == ["Faster <b>lists</b>.", "Dates.", "Reload it."]
-        and active == "whats-new-h"
-    )
+    _, shown, _, full, _, _, posts, _, toasts, _, _, _, reopened, _, _, posts2 = out["v"]
+    assert shown["role"] == "dialog" and shown["h2"] == "What’s new in Keepfold 0.6.4"
+    assert shown["buttons"] == ["All changes", "Got it"] and shown["icons"] == 2
+    assert shown["lines"] == ["Faster <b>lists</b>.", "Dates."]
+    assert full == ["Faster <b>lists</b>.", "Dates.", "Reload it.", "Chat steps."]
+    assert posts == [["/api/whats_new/seen", {}]]
+    assert toasts == ["Read it again any time: Updates, What’s new."]
+    assert reopened["buttons"] == ["All changes", "Close"]
+    assert reopened["lines"] == ["Faster <b>lists</b>.", "Dates."]
     assert posts2 == posts  # Close records nothing
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_whats_new_card_is_removed_at_once_under_reduced_motion(tmp_path, url):
+def test_the_whats_new_sheet_closes_at_once_under_reduced_motion(tmp_path, url):
     init = setup(
         payload(whats_new={"show": [NEWS], "current": NEWS}),
         stub("/api/whats_new/seen", {"ok": True}),
@@ -201,7 +188,8 @@ def test_the_whats_new_card_is_removed_at_once_under_reduced_motion(tmp_path, ur
         url,
         init,
         [
-            click("#whats-new .k-btn[data-variant=primary]"),
+            until("!!document.querySelector('#whats-new')"),
+            click("#whats-new .dsheet-foot .k-btn[data-variant=primary]"),
             until("!document.querySelector('#whats-new')", 1500),
             wait(300),
             ev("document.getAnimations().length"),

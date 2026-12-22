@@ -158,14 +158,14 @@ li + li > .sh-link { margin-top: 2px; }
 .rdot-i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
 @media (forced-colors: active) { .rdot-i { forced-color-adjust: none; background: CanvasText; } }
 
-/* What's new: the one moment on Status. It folds up along its top edge when closed (news.tsx). */
-.st-news { transform-origin: top; }
-.st-news .st-head h2:focus { outline: none; }
-.st-news .st-head h2:focus-visible { outline: none; }
-.st-news .pad { padding-bottom: 20px; }
-.st-news ul, .st-news ol { margin: 0; padding-inline-start: 20px; max-width: var(--measure); }
-.st-news ul { list-style: disc; }
-.st-news ol { list-style: decimal; }
+/* the What's new sheet: three one-line items with an icon, or the full changelog */
+#whats-new .pad { padding: 0 0 20px; }
+#whats-new ul, #whats-new ol { margin: 0; padding-inline-start: 20px; max-width: var(--measure); }
+#whats-new ul { list-style: disc; }
+#whats-new ol { list-style: decimal; }
+#whats-new .st-news-list { display: grid; gap: 16px; padding: 0; list-style: none; }
+.st-news-list li { display: flex; align-items: flex-start; gap: 12px; }
+.st-news-list svg { flex: none; margin-top: 2px; color: var(--tx2); }
 .st-news-v { margin: 0 0 6px; font-size: 1.0625rem; }
 .st-strong { margin: 16px 0 6px; font-weight: 700; }
 .taken { display: flex; align-items: center; gap: 6px; font-weight: 560; }
@@ -193,3 +193,10 @@ li + li > .sh-link { margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }
 @media (max-width: 639.98px) { .st-change { padding-inline: 16px; } }
 .sh-help-guide { margin: 0 0 16px; }
+
+/* "What can leave this PC": groups of rows, the domain with its icon, when it runs behind a chevron */
+.eg-group { margin: 0 0 20px; }
+.eg-name { margin: 0 0 4px; }
+.eg-dest { display: inline-flex; align-items: center; gap: 10px; }
+.eg-dest svg { flex: none; color: var(--tx2); }
+.eg-when { margin-top: 4px; }

@@ -79,3 +79,7 @@
 .cn-sum dd { margin: 0; color: var(--tx2); }
 @media (max-width: 639.98px) { .cn-sum { padding-inline: 16px; } .cn-sum > div { grid-template-columns: minmax(0, 1fr); } }
 .cn-adv { margin-top: 4px; }
+
+/* an app's name with its mark */
+.cn-name { display: inline-flex; align-items: center; gap: 10px; }
+.cn-name .app-logo { flex: none; color: var(--tx2); }

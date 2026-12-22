@@ -1,31 +1,43 @@
-import { animate } from 'motion';
-import { useRef } from 'react';
-import { Button, Panel } from '../settings/ui';
-import { reduced } from '../hooks';
+import { BookOpen, Compass, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import DialogSheet from '../DialogSheet';
+import { Icon } from '../kit';
+import { Button } from '../settings/ui';
 import { t } from '../i18n';
 
 export type News = { version: string; items: string[]; do?: string[] };
 
-/* What's new in Keepfold X: the one memorable moment on Status. A sheet with its top-right corner
-   folded down (shell.css .news). Got it (`pending`, after an update) or Close folds it up along its top
-   edge (220 ms); reduced motion removes it at once. `gone` then moves focus to the h1. Lines are text. */
+const ICONS = [Sparkles, Compass, BookOpen];
+
+/** The first sentence of a line of the changelog (the whole line when it has no full stop). */
+const oneSentence = (s: string) => /^.+?[.!?](?=\s|$)/.exec(s)?.[0] ?? s;
+
+/* What's new in Keepfold X: a sheet over Status, shown once per version. The newest version's first three lines,
+   one sentence and one icon each; "All changes" opens the full changelog in the same sheet. Got it (`pending`, after an update)
+   records it; Close or Esc hides it for now. `gone` then moves focus to the h1. Lines are text. */
 export default function WhatsNew({ entries, pending, onGotIt, gone }: {
   entries: News[]; pending: boolean; onGotIt: () => Promise<boolean>; gone: () => void;
 }) {
-  const box = useRef<HTMLElement>(null);
-  const fold = async () => {
-    const el = box.current;
-    if (el && !reduced()) await animate(el, { scaleY: [1, 0] }, { duration: 0.22, ease: [0.22, 1, 0.36, 1] });
-    gone();
-  };
+  const [all, setAll] = useState(false);
+  const head = entries[0];
   return (
-    <Panel id="whats-new" className="st-news" boxRef={box} headRef title={t('What’s new in Keepfold {version}', { version: entries[0].version })}
-      action={pending
-        ? <Button variant="primary" onClick={async () => { if (await onGotIt()) await fold(); }}>{t('Got it')}</Button>
-        : <Button variant="secondary" onClick={fold}>{t('Close')}</Button>}>
-      {entries.map((e) => (
+    <DialogSheet open onClose={gone} id="whats-new" titleId="whats-new-h" bodyId="whats-new-body"
+      title={t('What’s new in Keepfold {version}', { version: head.version })}
+      footer={<>
+        <Button variant="quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Fewer changes') : t('All changes')}</Button>
+        {pending
+          ? <Button variant="primary" onClick={async () => { if (await onGotIt()) gone(); }}>{t('Got it')}</Button>
+          : <Button variant="secondary" onClick={gone}>{t('Close')}</Button>}
+      </>}>
+      {!all ? (
+        <ul className="st-news-list" data-user-content>
+          {head.items.slice(0, 3).map((x, i) => (
+            <li key={i}><Icon icon={ICONS[i % ICONS.length]} size={20} /><span>{oneSentence(x)}</span></li>
+          ))}
+        </ul>
+      ) : entries.map((e) => (
         <div className="pad" key={e.version}>
-          {entries.length > 1 && <h3 className="st-news-v">{t('Keepfold {version}', { version: e.version })}</h3>}
+          <h3 className="st-news-v">{t('Keepfold {version}', { version: e.version })}</h3>
           <ul data-user-content>{e.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
           {e.do && e.do.length > 0 && (
             <>
@@ -35,6 +47,6 @@ export default function WhatsNew({ entries, pending, onGotIt, gone }: {
           )}
         </div>
       ))}
-    </Panel>
+    </DialogSheet>
   );
 }

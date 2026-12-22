@@ -224,7 +224,6 @@ function Status({ d }: { d: Data }) {
   const pending = !!wn.show?.length && !hidden;
   const entries = pending ? wn.show! : manual && wn.current ? [wn.current] : null;
   const toH1 = () => { setHidden(true); setManual(false); (document.querySelector('main h1') as HTMLElement | null)?.focus(); };
-  const openNews = () => { setManual(true); setTimeout(() => document.getElementById('whats-new-h')?.focus(), 0); };
   return (
     <>
       {entries && (
@@ -240,7 +239,7 @@ function Status({ d }: { d: Data }) {
       <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}
-      {d.update && <Updates u={d.update} current={wn.current ?? null} onNews={() => { if (document.getElementById('whats-new-h')) document.getElementById('whats-new-h')!.focus(); else openNews(); }} />}
+      {d.update && <Updates u={d.update} current={wn.current ?? null} onNews={() => setManual(true)} />}
       {d.connects && d.connects.length > 0 && <Connects lines={d.connects} />}
       {d.issue_url && <Report url={d.issue_url} />}
       <LastAction section="status" />

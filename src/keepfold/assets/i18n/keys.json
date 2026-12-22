@@ -709,6 +709,15 @@
     ],
     "plural": false
   },
+  "All changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
+    ],
+    "plural": false
+  },
   "All goals retired. Add the next one below.": {
     "where": [
       "app"
@@ -724,6 +733,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Always": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
     ],
     "plural": false
   },
@@ -763,7 +781,7 @@
     ],
     "plural": false
   },
-  "An optional small AI that runs on this computer. Chat answers with it, and the browse import uses it to sort your browsing into topics. Nothing is sent anywhere.": {
+  "An optional small AI that runs on this computer. Nothing is sent.": {
     "where": [
       "app"
     ],
@@ -1948,6 +1966,15 @@
     ],
     "plural": false
   },
+  "Choose the AI apps that use Keepfold. Files are backed up first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Choose the folder": {
     "where": [
       "app"
@@ -2085,15 +2112,6 @@
     ],
     "files": [
       "src/dash/study/Review.tsx"
-    ],
-    "plural": false
-  },
-  "Close the day: what happened, what waits for you, what comes tomorrow.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
     ],
     "plural": false
   },
@@ -3590,15 +3608,6 @@
     ],
     "plural": false
   },
-  "Each part of Keepfold on this computer, and what to do when one needs you.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
-    ],
-    "plural": false
-  },
   "Easy": {
     "where": [
       "dash"
@@ -4058,6 +4067,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Fewer changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
     ],
     "plural": false
   },
@@ -4690,7 +4708,7 @@
     ],
     "plural": false
   },
-  "Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.": {
+  "Get Keepfold working here, one step at a time. Skip any step.": {
     "where": [
       "app"
     ],
@@ -5142,7 +5160,7 @@
     ],
     "plural": false
   },
-  "How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.": {
+  "How each part of Keepfold is doing, and what to do about a problem.": {
     "where": [
       "app"
     ],
@@ -6639,16 +6657,7 @@
     ],
     "plural": false
   },
-  "Last run: never.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/EgressDialog.tsx"
-    ],
-    "plural": false
-  },
-  "Last run: {ts}.": {
+  "Last run: {ts}": {
     "where": [
       "app"
     ],
@@ -6879,7 +6888,7 @@
     ],
     "plural": false
   },
-  "Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.": {
+  "Lines about you that wait for your click.": {
     "where": [
       "app"
     ],
@@ -7611,6 +7620,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Never run": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
     ],
     "plural": false
   },
@@ -8622,6 +8640,15 @@
     ],
     "plural": false
   },
+  "Nothing from AI apps today.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.": {
     "where": [
       "app"
@@ -8949,6 +8976,7 @@
       "dash"
     ],
     "files": [
+      "src/EgressDialog.tsx",
       "src/kit/State.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx"
@@ -9023,7 +9051,6 @@
       "app"
     ],
     "files": [
-      "src/EgressDialog.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -11035,7 +11062,7 @@
     ],
     "plural": false
   },
-  "Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.": {
+  "Run a team server, join one, or stay on your own for now.": {
     "where": [
       "app"
     ],
@@ -12635,6 +12662,15 @@
     ],
     "plural": false
   },
+  "Stays on this PC": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
+    ],
+    "plural": false
+  },
   "Step health is not available right now.": {
     "where": [
       "app"
@@ -12970,15 +13006,6 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
-    ],
-    "plural": false
-  },
-  "System activity": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -13392,6 +13419,15 @@
     ],
     "plural": false
   },
+  "The pages and lines each AI app was served.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "The paper is over. Type your marks.": {
     "where": [
       "dash"
@@ -13470,6 +13506,15 @@
     ],
     "files": [
       "src/SettingsIndex.tsx"
+    ],
+    "plural": false
+  },
+  "Theme, language, sounds, the mascot and the capture key.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -13795,15 +13840,6 @@
     ],
     "plural": false
   },
-  "Tick each AI app that should use Keepfold. Apply adds Keepfold to the ticked ones and removes it from the others, after showing exactly which files change. Every file is backed up first.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
-    ],
-    "plural": false
-  },
   "Tidy chats": {
     "where": [
       "app"
@@ -13994,6 +14030,7 @@
       "dash"
     ],
     "files": [
+      "src/GoneBanner.tsx",
       "src/Section.tsx",
       "src/dash/Notices.tsx",
       "src/screens/browse.tsx",
@@ -14917,15 +14954,6 @@
     ],
     "plural": false
   },
-  "What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
-    ],
-    "plural": false
-  },
   "What a connected app can read": {
     "where": [
       "app"
@@ -15080,6 +15108,15 @@
     ],
     "plural": false
   },
+  "What happened today, what waits for you, what is due tomorrow.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "What is due for review?": {
     "where": [
       "app"
@@ -15190,7 +15227,7 @@
     ],
     "plural": false
   },
-  "What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.": {
+  "What you use Keepfold for, and your goals.": {
     "where": [
       "app"
     ],
@@ -15250,6 +15287,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "When it runs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
     ],
     "plural": false
   },
@@ -15803,7 +15849,7 @@
     ],
     "plural": false
   },
-  "Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.": {
+  "Your browsing, kept here. This page shows counts only.": {
     "where": [
       "app"
     ],
@@ -15938,21 +15984,21 @@
     ],
     "plural": false
   },
-  "Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/sections.ts"
-    ],
-    "plural": false
-  },
   "Your notes live here as Markdown files.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes, your AI apps, and how Keepfold looks and sounds.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -17705,6 +17751,15 @@
     ],
     "plural": false
   },
+  "{done} of {total} jobs ran": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "{found} found, {on} connected": {
     "where": [
       "app"
@@ -18518,7 +18573,7 @@
     ],
     "plural": true
   },
-  "{n} need you. Clear them and the box sleeps.": {
+  "{n} need you.": {
     "where": [
       "app"
     ],
@@ -18527,7 +18582,7 @@
     ],
     "plural": false
   },
-  "{n} needs you. Clear it and the box sleeps.": {
+  "{n} needs you.": {
     "where": [
       "app"
     ],
@@ -18686,15 +18741,6 @@
       "src/screens/xray.tsx"
     ],
     "plural": false
-  },
-  "{n} thing recorded today | {n} things recorded today": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/tonight.tsx"
-    ],
-    "plural": true
   },
   "{n} thing | {n} things": {
     "where": [
