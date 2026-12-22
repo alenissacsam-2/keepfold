@@ -2,7 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect, type ComponentType } from 'react';
 import Mascot from '../Mascot';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
-import { useEyes } from '../eyes';
+import { flash, useEyes } from '../eyes';
 import { t } from '../i18n';
 import { Bone, Handoff } from '../kit';
 import { useStore } from '../store';
@@ -31,7 +31,10 @@ import Study, { StudyDock, StudyHead } from './study/Study';
 const SCREEN: Record<Section, ComponentType> = { home: Home, brain: Brain, study: Study };
 
 // The Home mascot stands in the page head: the live eyes (wake, saving, recall, sleep) at the size the head gives it.
-const HomeMascot = ({ size }: { size: number }) => <Mascot state={useEyes()} size={size} />;
+const HomeMascot = ({ size }: { size: number }) => {
+  useEffect(() => { const wake = () => flash('wake', 700); window.addEventListener('focus', wake); return () => window.removeEventListener('focus', wake); }, []); // it wakes when the window comes to the front
+  return <Mascot state={useEyes()} size={size} />;
+};
 
 // Keeps a thought through the app's capture route (the dock's plus and Ctrl Enter, the phone's + sheet).
 const capture = (text: string) => dapi('/api/capture', { text }).then(() => undefined);

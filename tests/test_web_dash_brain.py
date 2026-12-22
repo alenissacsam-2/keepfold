@@ -35,9 +35,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "src" / "dash" / "brain"
 
 
+# a page with no WebGL2: the Brain page then draws the map (reduced motion no longer does: it keeps the 3D brain)
+NO_WEBGL = "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); };"
+
+
 def run(tmp_path, url, steps, **cfg):
-    """The map is the Brain page's calm fallback: these tests drive it under reduced motion (the 3D brain is in test_web_dash_brain3d.py)."""
+    """The map is the Brain page's fallback where WebGL2 is missing: these tests drive it with WebGL2 off and under reduced motion (the 3D brain is in test_web_dash_brain3d.py)."""
     cfg.setdefault("reduced", True)
+    cfg["init"] = [NO_WEBGL, *cfg.get("init", [])]
     return _run(tmp_path, url, steps, **cfg)
 
 

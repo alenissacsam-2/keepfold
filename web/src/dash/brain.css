@@ -1,19 +1,19 @@
-/* The Brain page: a night stage under the sidebar. Token-only except the two sets the approved mockup gives the map alone
-   (the cluster colours and the coral), written once below; shell/tokens.css should adopt them. Only transform and opacity
-   animate; reduced motion turns it all off (tokens.css). Glass is the kit's .k-glass, on floating chrome only. */
+/* The Brain page: a night stage under the sidebar. Token-only: the cluster colours are the data set (--color-data-1..8, which the
+   .stage class gives its dark values) and the stage's own night is --stage-* in shell/tokens.css. Only transform and opacity
+   animate; reduced motion keeps the fades (tokens.css). Glass is the kit's .k-glass, on floating chrome only. */
 
 /* ---- the night set: the 3D and map stages are dark under any sky, so they and the dock over them take the night frame variables;
    the List is a page of the day (or the user's dark theme) and keeps the frame variables the sky gives it ---- */
 .bk:not([data-view="list"]), :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) :is(.ks-dock, .hm-answer) {
-  --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: rgb(29 27 34); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: var(--stage-card); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --focus-ring: var(--star);
   color-scheme: dark; color: var(--tx);
 }
 .bk {
-  /* the clusters' own set (mockup), in the data order of the layout's slots; 0 is a memory with no cluster */
-  --bk-c0: var(--star-soft); --bk-c1: #6e9bf2; --bk-c2: #c49428; --bk-c3: #39b3a2; --bk-c4: #a08bee; --bk-c5: #68ad4a; --bk-c6: #d27aa1; --bk-c7: var(--color-data-4); --bk-c8: var(--color-data-5);
-  --bk-coral: #ff7a57; --bk-ring: var(--star); --bk-text: var(--star); --bk-ink: var(--sky-night-1);
+  /* the one cluster palette: the data set, in the layout's slot order; 0 is a memory with no cluster */
+  --bk-c0: var(--star-soft); --bk-c1: var(--color-data-1); --bk-c2: var(--color-data-2); --bk-c3: var(--color-data-3); --bk-c4: var(--color-data-4); --bk-c5: var(--color-data-5); --bk-c6: var(--color-data-6); --bk-c7: var(--color-data-7); --bk-c8: var(--color-data-8);
+  --bk-coral: var(--stage-coral); --bk-ring: var(--star); --bk-text: var(--star); --bk-ink: var(--sky-night-1);
   position: fixed; inset: 0; z-index: 1; overflow: clip; /* clip, not hidden: a focused pill must never scroll the stage */
   background: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-2) 55%, var(--sky-night-3) 100%);
   animation: bk-in 200ms var(--ease-fold) backwards; /* entering from another page: the stage dims in; the sidebar stays still */
@@ -56,17 +56,21 @@
 .bk-view canvas { display: block; width: 100%; height: 100%; }
 .bk-pill {
   position: absolute; left: 0; top: 0; z-index: 3; translate: -50% -100%; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px;
-  border: 0; border-radius: 15px; color: var(--tx); font: inherit; font-size: 13px; font-weight: 560; white-space: nowrap; cursor: pointer; will-change: transform;
+  border: 0; border-radius: 15px; color: var(--tx); font: inherit; font-size: 13px; font-weight: 560; white-space: nowrap; cursor: pointer; text-shadow: 0 0 6px var(--bk-ink), 0 0 6px var(--bk-ink); /* a dark halo: the name reads over bright regions */
   transition: scale var(--duration-press) var(--ease-fold), opacity var(--duration-press) var(--ease-fold);
 }
+.bk-map[data-moving] .bk-pill { will-change: transform; } /* only while the camera moves */
 .bk-pill::before { content: ""; position: absolute; inset: -5px -4px; } /* a 40 px target around a 30 px pill */
 .bk-pill:active { scale: 0.97; transition-duration: 80ms; }
 .bk-pill em { font-style: normal; color: var(--tx2); font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
-.bk-pill[data-focus] { height: 34px; font-size: 14px; box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot), 0 0 18px color-mix(in srgb, var(--dot) 40%, transparent); }
+.bk-pill[data-focus] { height: 34px; font-size: 14px; box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot), 0 0 18px color-mix(in srgb, var(--dot) 40%, transparent); }
 .bk-pill[data-dim] { opacity: 0.4; }
 .bk-pill[data-hidden]:not([data-focus]) { visibility: hidden; }
 .bk-pill :focus-visible, .bk-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.bk-zoom { position: absolute; left: 24px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 4px 0; border-radius: 24px; }
+/* one glass bar at the bottom left holds the zoom buttons and, on the 3D stage, the stage's options (B4) */
+.bk-bar { position: absolute; left: 24px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 48px - 392px); padding: 4px; border-radius: 28px; }
+.bk-zoom { display: flex; align-items: center; }
+.bk-zoom:not(:only-child) { padding-inline-end: 6px; border-inline-end: 1px solid var(--hair2); }
 .bk-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx); cursor: pointer; transition: scale var(--duration-press) var(--ease-fold); }
 .bk-zoom button:active { scale: 0.97; transition-duration: 80ms; }
 .bk-tip { position: absolute; z-index: 6; box-sizing: border-box; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--gc) / 0.94); box-shadow: var(--cardsh); font-size: 13px; line-height: 1.35; pointer-events: none; }
@@ -98,7 +102,12 @@
 .bk-acts { display: flex; gap: 10px; margin-top: 20px; }
 .bk-acts .k-btn:first-child { flex: 1; }
 .bk-note { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
-.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: 26px; box-sizing: border-box; width: 352px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; justify-content: center; color: var(--tx2); }
+.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: 26px; box-sizing: border-box; width: 352px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
+.bk .bk-legend[data-folded] { width: auto; padding: 4px; }
+.bk-key-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+.bk-key-body[hidden] { display: none; }
+.bk-key-toggle { min-height: 36px; padding: 0 11px; font-size: 12px; }
+.bk-key-toggle svg { margin-left: 6px; }
 .bk-legend b { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .bk-key-coral { background: var(--bk-coral); box-shadow: 0 0 10px var(--bk-coral); }
 .bk-key-ring { box-sizing: border-box; border: 1.5px solid var(--bk-ring); }
@@ -186,7 +195,7 @@
 }
 
 /* ---- the 3D stage: the engine's own night (a deep-blue ground, its dust and stars) fills the page under the sidebar; the chrome is the same glass as the map's ---- */
-.bk[data-view="brain"], .bk[data-view="galaxy"] { background: radial-gradient(ellipse at 50% 50%, #111A30 0%, #070B16 90%); } /* the engine's own ground: deep blue at the middle, darker at the edges */
+.bk[data-view="brain"], .bk[data-view="galaxy"] { background: radial-gradient(ellipse at 50% 50%, var(--stage-ground-in) 0%, var(--stage-ground-out) 90%); } /* the engine's own ground: deep blue at the middle, darker at the edges */
 .bk-stage3d.bk-view { left: var(--ks-left); cursor: default; --brain-crumbs-left: 40px; --brain-crumbs-top: 128px; }
 .bk-stage3d .brain-host { position: absolute; inset: 0; }
 .bk-stage3d [role="application"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
@@ -196,10 +205,8 @@
 
 /* ---- the design review's fixes (B1 to B6) ---- */
 /* B1: the zoom pill's buttons are 44 px, their icons the stage's full cream (well over 3:1 on the night) */
-.bk-zoom { width: 52px; }
 .bk-zoom button { width: 44px; height: 44px; color: var(--star); }
 /* B3: the key's chips are switches: a chip is pressed when its layer is the only one lit */
-.bk-legend { gap: 8px; }
 .bk-legend .bk-key { gap: 0; min-height: 36px; }
 .bk-legend .bk-key b { margin-right: 7px; }
 .bk-key-site { border-radius: 2px; background: var(--star); }
@@ -211,8 +218,8 @@
 .bk-pill[data-hidden]:not([data-focus]) { opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease-fold), visibility 0s 160ms; }
 .bk-map[data-level="halo"] .bk-pill em { display: none; }
 /* B6: pointing at a cluster name rings it in the cluster's colour, as a picked one is */
-@media (hover: hover) { .bk-pill:hover:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); } }
-.bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); }
+@media (hover: hover) { .bk-pill:hover:not([data-focus]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot); } }
+.bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot); }
 .bk-legend .bk-key { padding: 0 11px; font-size: 12px; white-space: nowrap; }
 
 /* W3: the filter says how many match, a sorted column has a chevron, counts keep to a line, the key folds out the top clusters */
@@ -230,7 +237,7 @@
 .bk-top-clusters .bk-link[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--dot); }
 
 /* ---- the stage's own options (the Memory lens, the full view, the look quality) in a glass pill beside the zoom pill; the 3D views only ---- */
-.bk-stagebar { position: absolute; left: 88px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100% - 88px - 392px); padding: 4px 12px 4px 4px; border-radius: 28px; }
+.bk-stagebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-inline-end: 8px; }
 .bk-stagebar .k-chip { min-height: 44px; padding-inline: 16px; }
 .bk-more { display: grid; place-items: center; min-width: 44px; padding-inline: 0; } /* the menu at the end of the bar: the look quality (an engineering choice, made once) */
 .bk-more-pos { z-index: 8; }
@@ -239,22 +246,31 @@
 .bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
 .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
 @media (hover: hover) and (pointer: fine) { .bk-stagebar .k-chip[aria-pressed="false"]:hover { background: var(--bar); } }
-/* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's tools
+/* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's bar
    and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
    the map views, where it only blurred the key's last line */
 @media (min-width: 768px) {
-  .bk-zoom, .bk-stagebar, .bk .bk-legend { bottom: 104px; }
-  .bk[data-full] .bk-zoom, .bk[data-full] .bk-stagebar, .bk[data-full] .bk-legend { bottom: 26px; }
+  .bk-bar, .bk .bk-legend { bottom: 112px; }
+  .bk[data-full] .bk-bar, .bk[data-full] .bk-legend { bottom: 26px; }
   html:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks::after { display: none; }
 }
-@media (max-width: 767.98px) { .bk-stagebar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; } }
+/* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .bk-bar { max-width: calc(100% - 48px); }
+  .bk .bk-legend { bottom: 176px; }
+  .bk[data-full] .bk-legend { bottom: 26px; }
+}
+@media (max-width: 767.98px) {
+  .bk-bar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; }
+  .bk-bar:not(:has(.bk-stagebar)) { display: none; } /* the map has only the zoom buttons: a phone pinches */
+}
 /* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
 .bk[data-full] { z-index: 40; }
 .bk[data-full] .bk-top, .bk[data-full] .bk-legend { display: none; }
 .bk[data-full] .bk-stage3d.bk-view { top: 0; bottom: 0; left: 0; --brain-crumbs-left: 24px; --brain-crumbs-top: 24px; }
-.bk[data-full] .bk-stagebar { max-width: calc(100% - 88px - 24px); }
+.bk[data-full] .bk-bar { max-width: calc(100% - 48px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
-@media (max-width: 767.98px) { .bk[data-full] .bk-stagebar { bottom: 16px; } }
+@media (max-width: 767.98px) { .bk[data-full] .bk-bar { bottom: 16px; } }
 /* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits low, left of the ask bar */
 :root:has(#brain-stage[data-view="list"]) .ks-asof { display: none; }
 @media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { bottom: 36px; } }

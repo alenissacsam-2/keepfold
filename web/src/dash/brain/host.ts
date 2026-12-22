@@ -1,5 +1,4 @@
 import { createStore } from '../../store';
-import { REDUCE } from '../../hooks';
 import type { BrainData } from './data';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,6 +21,6 @@ let gl2: boolean | null = null;
 /** WebGL2 here? Asked once: a canvas that cannot give one has no galaxy and no night look, so the map stands in. */
 const webgl2 = (): boolean => (gl2 ??= !!document.createElement('canvas').getContext('webgl2'));
 
-/** Can this page draw the 3D views: a layout to draw, the engine, WebGL2, and motion allowed (the map is the calm way). */
+/** Can this page draw the 3D views: a layout to draw, the engine and WebGL2. Reduced motion still gets them: the engine then makes no flight and swaps views with a fade. */
 export const can3d = (D: BrainData, failed: boolean): boolean =>
-  !failed && !!D.m.blob && typeof engine()?.mount === 'function' && webgl2() && !matchMedia(REDUCE).matches;
+  !failed && !!D.m.blob && typeof engine()?.mount === 'function' && webgl2();

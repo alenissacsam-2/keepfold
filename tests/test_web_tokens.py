@@ -301,7 +301,7 @@ def test_reduced_motion_block_is_kept():
     assert _find("@theme static")["--duration-reduced"] == "120ms"
 
 
-def test_the_font_faces_are_the_five_files_by_unicode_range_and_font_display_swap():  # Mona Sans (two Latin subsets), the two Indic Anek files and the title serif
+def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swap():  # Mona Sans (two Latin subsets) and the two Indic Anek files
     faces = [d for a, s, d in _blocks(THEME.read_text(encoding="utf-8")) if s == "@font-face"]
     got = {
         (d["font-family"].strip('"'), re.search(r"files/([\w-]+)\.woff2", d["src"])[1]): d
@@ -312,27 +312,23 @@ def test_the_font_faces_are_the_five_files_by_unicode_range_and_font_display_swa
         ("Mona Sans", "mona-sans-latin-ext-standard-normal"),
         ("Anek Devanagari", "anek-devanagari-devanagari-wght-normal"),
         ("Anek Malayalam", "anek-malayalam-malayalam-wght-normal"),
-        ("Instrument Serif", "instrument-serif-latin-400-italic"),
     }
     for (family, name), d in got.items():
         assert d["font-display"] == "swap" and d["unicode-range"].startswith("U+")
-        assert d["font-style"] == ("italic" if family == "Instrument Serif" else "normal")
+        assert d["font-style"] == "normal"
         assert ("font-stretch" in d) == (family == "Mona Sans")  # the width axis is Mona Sans only
         # the unicode-range is the package's own, when the package is installed
-        serif = family == "Instrument Serif"  # the italic shares the upright's Latin range
         pkg = (
             ROOT
             / "web"
             / "node_modules"
-            / ("@fontsource" if serif else "@fontsource-variable")
+            / "@fontsource-variable"
             / ("mona-sans" if family == "Mona Sans" else "-".join(name.split("-")[:2]))
-            / ("index.css" if serif else "standard.css" if family == "Mona Sans" else "wght.css")
+            / ("standard.css" if family == "Mona Sans" else "wght.css")
         )
         if pkg.is_file():
             m = re.search(
-                r"/\* "
-                + re.escape(name.replace("italic", "normal") if serif else name)
-                + r" \*/.*?unicode-range: ([^;]*);",
+                r"/\* " + re.escape(name) + r" \*/.*?unicode-range: ([^;]*);",
                 pkg.read_text(encoding="utf-8"),
                 re.DOTALL,
             )

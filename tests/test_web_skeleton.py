@@ -172,19 +172,18 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
         "next.js",
     ]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
-    assert len(fonts) == 5
-    assert all(re.fullmatch(r"(anek|instrument|mona)-[a-z0-9-]+-[\w-]{8}\.woff2", n) for n in fonts)
+    assert len(fonts) == 4
+    assert all(re.fullmatch(r"(anek|mona)-[a-z0-9-]+-[\w-]{8}\.woff2", n) for n in fonts)
     assert [re.split(r"-(?:normal|italic)-", n)[0] for n in fonts] == [
         "anek-devanagari-devanagari-wght",
         "anek-malayalam-malayalam-wght",
-        "instrument-serif-latin-400",
         "mona-sans-latin-ext-standard",
         "mona-sans-latin-standard",
     ]
     css = (WEB / "next.css").read_text(encoding="utf-8")
     assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
-    # five fonts, no other url, no data: font; one data: image, the sky's inline noise tile
-    assert len(re.findall(r"url\((?!data:)", css)) == 5
+    # four fonts, no other url, no data: font; one data: image, the sky's inline noise tile
+    assert len(re.findall(r"url\((?!data:)", css)) == 4
     assert re.findall(r"url\(data:[\w/+;]+,", css) == ["url(data:image/svg+xml;base64,"]
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [

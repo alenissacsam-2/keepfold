@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useReduced } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { useLayer } from '../layers';
@@ -51,12 +50,11 @@ export default function Brain() {
   const { home } = useStore(dash);
   const s = useStore(bk);
   const { failed } = useStore(h3);
-  const reduced = useReduced();
   const onBrain = useStore(route).current === 'brain';
   const started = useRef(false); // the engine is made the first time the page is shown, never while Home is: it is the heavy part
   if (onBrain) started.current = true;
   useLayer(!!s.sel && onBrain, unpick);
-  const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed) && !reduced;
+  const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed);
   useLayoutEffect(() => { if (s.can3d !== can) bk.set({ can3d: can }); }, [can, s.can3d]);
   const view = viewOf({ view: s.view, can3d: can }), three = is3d({ view: s.view, can3d: can }), full = s.full && three && onBrain;
   useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)

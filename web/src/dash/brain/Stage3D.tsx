@@ -10,6 +10,7 @@ import { COLORS, engine, h3 } from './host';
 import HoverCard, { SiteTip } from './HoverCard';
 import { useHits } from './hits';
 import { enginePages, siteWords } from './model';
+import { keptLastHour } from './rules';
 import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, type View } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,12 +20,14 @@ import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, ty
 let seen: { camera: any; galaxy: boolean } | null = null; // where the camera looked when the engine was last taken down: a refresh of the data starts there
 
 const galaxyOf = (v: View) => v === 'galaxy';
+/** The pages with a `fresh` flag for the engine: kept in the last hour, the only ones that get a streak in the galaxy. */
+const freshOf = (D: BrainData, pages: ReturnType<typeof enginePages>) => { const now = Date.now(); return pages.map((p) => ({ ...p, fresh: keptLastHour(D.L.kept[D.at.get(p.id) ?? -1], now) })); };
 const KEY = { in: '+', out: '-', fit: '0' };
 const LOOK_WORD: Record<Look, () => string> = { low: () => t('Low'), balanced: () => t('Balanced'), high: () => t('High') };
-/** The boxes the stage's labels keep off: the title, the tools, the card, the key and the zoom pill, in the stage's own pixels. */
+/** The boxes the stage's labels keep off: the title, the tools, the card, the key and the bottom bar, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-zoom, .bk-stagebar')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-bar')) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }
@@ -34,7 +37,7 @@ function overlays(box: HTMLElement): number[][] {
 // the lens and full view over the stage; the look quality (an engineering choice, picked once) is in the menu at the end, opening upward inside the stage so it wears the night
 function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null }) {
   return (
-    <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
+    <div className="bk-stagebar" role="group" aria-label={t('Stage options')}>
       <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
       <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
       <Popover.Root>
@@ -54,7 +57,7 @@ function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement
 
 function ZoomPill({ press }: { press: (key: string) => void }) {
   return (
-    <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
+    <div className="bk-zoom" role="group" aria-label={t('Zoom')}>
       <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
       <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>
       <button type="button" aria-label={t('Fit the whole brain')} onClick={() => { unpick(); press(KEY.fit); }}><Icon icon={Maximize} size={18} /></button>
@@ -76,7 +79,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     let c: any, deep = false; // deep: the engine showed a picked page or region, so a bare overview now means it let go
     try {
       c = eng.mount(el, {
-        brain: D.m.blob, pages: enginePages(D.m), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
+        brain: D.m.blob, pages: freshOf(D, enginePages(D.m)), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
         mode: bk.get().lens ? 'memory' : 'activity', style: { quality: bk.get().look },
         camera: seen && seen.galaxy === galaxy ? seen.camera : undefined,
         onHover(n: any, pos: any) { setTip(!n || !pos ? null : { id: String(n.id), x: pos.x, y: pos.y, site: n.kind === 'site' ? n : undefined }); },
@@ -176,8 +179,10 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
       {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
       {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <StageBar s={s} room={room} />
-      <ZoomPill press={press} />
+      <div className="bk-bar k-glass">
+        <ZoomPill press={press} />
+        <StageBar s={s} room={room} />
+      </div>
     </div>
   );
 }

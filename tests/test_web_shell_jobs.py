@@ -578,7 +578,6 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
         "@fontsource-variable/anek-devanagari",
         "@fontsource-variable/anek-malayalam",
         "@fontsource-variable/mona-sans",
-        "@fontsource/instrument-serif",
         "@tailwindcss/vite",
         "@types/react",
         "@types/react-dom",

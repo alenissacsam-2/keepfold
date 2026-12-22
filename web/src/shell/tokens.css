@@ -10,8 +10,7 @@
 /* Mona Sans (OFL-1.1, Fontsource 5.3.1) is the one Latin face: weight 200-900 and width 75-125 in one
    file per subset, each loaded only when a character in its unicode-range shows. Anek Devanagari and
    Anek Malayalam stay for Hindi and Malayalam (weight only); Mona Sans has no such glyphs, so the stack
-   falls through to them. Instrument Serif (OFL-1.1, Fontsource 5.3.1), italic 400, Latin only, is the title over
-   the brain stage. Own rules, not the packages' index.css, so only these five files ship. */
+   falls through to them. Own rules, not the packages' index.css, so only these four files ship. */
 @font-face {
   font-family: "Mona Sans";
   font-style: normal;
@@ -29,14 +28,6 @@
   font-stretch: 75% 125%;
   src: url(../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-ext-standard-normal.woff2) format("woff2-variations");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: italic;
-  font-display: swap;
-  font-weight: 400;
-  src: url(../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2) format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
   font-family: "Anek Devanagari";
@@ -86,10 +77,15 @@
   --color-data-7: #00887b;  /* teal */
   --color-data-8: #7163b2;  /* lilac */
   --color-stage: #050505;   /* the brain stage: near-black in both themes, a window into the scene; the chrome around it keeps the theme */
+  /* the stage's night, the same in both themes (not --color-*: the light and dark blocks have no part in it) */
+  --stage-card: rgb(29 27 34);       /* the matte card on the stage */
+  --stage-ground-in: #111a30;        /* the 3D ground: deep blue at the middle */
+  --stage-ground-out: #070b16;       /* darker at the edges (the engine's COLORS.stage) */
+  --stage-coral: #ff7a57;            /* a memory kept in the last hour */
+  --stage-hl: rgb(255 255 255 / 0.3); /* the lit top-left edge of a glass pill on the stage */
 
   /* One face. Hierarchy comes from scale and width (--w-*); Hindi and Malayalam fall through to Anek. */
   --font-sans: "Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
-  --font-title: "Instrument Serif", "Anek Devanagari", "Anek Malayalam", Georgia, serif; /* the title over the brain stage */
   --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace; /* commands, paths and config snippets only (<pre>, <code>): system fonts, nothing bundled */
   --text-xs: 0.78125rem;   /* 12.5 */
   --text-sm: 0.9375rem;    /* 15, body */
@@ -463,7 +459,7 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 :root .ks-side { --ga: 0.8; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* the Brain's controls float over a canvas stage: a denser tint and no blur, because the stage is a canvas (a blur of it costs a layer for nothing) and
    the budget is three backdrop-filter surfaces in view (the Brain page counted five) */
-:root :is(.bk-filter, .bk-seg, .bk-stagebar, .bk-zoom, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root :is(.bk-filter, .bk-seg, .bk-bar, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
 :root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 60%, transparent), transparent); }
 

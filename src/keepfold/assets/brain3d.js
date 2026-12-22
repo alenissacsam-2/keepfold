@@ -40,7 +40,7 @@
   const ALIVE_IDLE_MS = 120000, POP_MS = 400, BREATH_MS = 900, FX_CAP = 200;  // ambient stops after 2 min idle
   const FOV = 38 * Math.PI / 180, ZN = 0.02, ZF = 40;
   const DIST_MIN = 0.65, DIST_MAX = 3.2, PITCH_MAX = 0.35 * Math.PI;  // polar angle kept in [.15π, .85π]
-  const DAMP = 0.88, FLY_MS = 600, SEL_FLY_MS = 900, IDLE_MS = 3000, HOVER_MS = 120, PICK_REST_MS = 40, BEACON_MS = 8000;
+  const DAMP = 0.88, FLY_MS = 600, SEL_FLY_MS = 900, IDLE_MS = 4000, HOVER_MS = 120, PICK_REST_MS = 40, BEACON_MS = 8000;
   // hover rays: a page's links as straight lines (RAY_W: a ribbon's width, 0.4 is 1.4 px at dpr 1; RAY_FAR: the share of
   // light left at the far end); LEAVE_MS: how long after the pointer leaves a page the view is restored (PICK_REST_MS
   // comes first, so 90 ms in all)
@@ -48,7 +48,6 @@
   // the night look's rays: 1 px lines (the width parameter is 0, or 0.25 for 1.25 px on a dense screen), alpha RAY_A at the
   // pointed-at page falling to RAY_A_FAR at the far end, drawn in over RAY_MS (at once under reduced motion); a page's
   // similar-meaning pages get faint rays of RAY_SIMILAR. LINE_UNIT: floats a ribbon vertex holds.
-  const BOX_SPIN = 0.05;  // the galaxy's centre box turns this many radians a second (it stands still under reduced motion)
   const HAZE_RGB = { off: [0, 0, 0], warm: HAZES.warm.map((v) => v / 255), violet: HAZES.violet.map((v) => v / 255) };
   const RAY_A = 0.85, RAY_A_FAR = 0.35, RAY_SIMILAR = 0.25, RAY_MS = 180, LINE_UNIT = 17;
   // LABELS_FAR: the topic names shown at the overview (the largest topics first, the rest as the view closes in or a topic is pointed at)
@@ -87,7 +86,7 @@
   // The galaxy's look (drawn while uMorph > 0): GAL_RINGS: the most orbit rings of a system (one per quartile of
   // its planets); GAL_HAZE: a system's haze radius as a multiple of its own; GAL_UNIT: floats an instance of the
   // look's draws holds; SUN_PX: a sun's glow, half-extent in px from its smallest to its biggest system;
-  // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
+  // COMET_MS: how long the streak of a page kept in the last hour flies after the galaxy first shows; COMET_CAP: at most this many at once;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
   const GAL_PITCH = 0.48, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
@@ -98,8 +97,7 @@
   // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
   // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
   // radial and vertical scatter as shares of the orbit radius, size in px, alpha at the first step); GAL_HAZE_NIGHT: the haze
-  // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
-  // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
+  // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches.
   const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
     size: 1.4, alpha: 0.5, cells: 160, cap: 12,
     perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))),
@@ -132,8 +130,8 @@
   // and its page floor (GALAXY.K).
   const GAL_CROWD = { keep: 0.6, max: 0.8, code: 0.45,
     share: (r, n, c, few) => Math.min(GAL_CROWD.max, Math.max(0, 1 - r / (c * Math.sqrt(Math.max(n, few))) / GAL_CROWD.keep)) };
-  const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
-  const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
+  const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08;
+  const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 1, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
   // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
@@ -156,8 +154,8 @@
       'The outline of the brain: none, a thin glowing edge, twinkling dust, slice lines, or the v3 glass.'),
     range('shellStrength', 'Shell strength', 'Shell', 0, 1, 0.05, 'How strongly the outline shows.'),
     choice('shellTint', 'Shell colour', 'Shell', [['palette', 'From the palette'], ['violet', 'Blue-violet']], 'The colour of the outline.'),
-    choice('marks', 'Marks', 'Nodes', [['square', 'Squares'], ['dot', 'Dots']],
-      'How pages draw: crisp squares with a dark outline, or round points. Squares also give the night look: warm white dust on true black.'),
+    choice('marks', 'Marks', 'Nodes', [['square', 'Stars'], ['dot', 'Dots']],
+      'How pages draw: soft round stars sized by importance, or plain round points. The stars also give the night look: warm white dust on true black.'),
     range('nodeScale', 'Node size', 'Nodes', 0.5, 3, 0.05, 'The size of every page.'),
     range('sizeContrast', 'Hub contrast', 'Nodes', 0, 2, 0.05, 'How much bigger the important pages get: 0 makes all pages equal.'),
     onOff('hubBodies', 'Hub bodies', 'Nodes', 'Hubs drawn as crisp cell bodies with a ring and a soft corona.'),
@@ -218,7 +216,7 @@
     vignette: 0.6, alive: true, aliveRate: 0.5, spinSpeed: 0.04, labels: 'hover' };
   const CAM_TRACTO = { azimuth: 35, elevation: 16, fill: 0.7, nudge: 0.04 };
   const NEBULA2 = Object.assign({}, NEBULA, { shell: 'dust', shellStrength: 0.25, tightness: 0.29, saturation: 0.85 });
-  // Night: warm white dust on true black, pages as crisp squares, a hint of the topic's hue (saturation 0.15), almost no
+  // Night: warm white dust on true black, pages as soft round stars, a hint of the topic's hue (saturation 0.15), almost no
   // bloom or fog, resting fibres kept faint so the hover rays carry the links; it turns slowly when idle (spinSpeed 0.1
   // is about 6 degrees a second). Dusk is Night with the violet haze.
   const NIGHT = { shell: 'dust', shellStrength: 0.9, nodeScale: 1, sizeContrast: 1.3, hubBodies: false, nodeGlow: 0.3, dof: 0,
@@ -740,16 +738,15 @@ void main() {
     o = vec4(vCol.rgb * k * vCol.a, 0.0);
     return;
   }
-  if (uSq > 0.5 && uSprite == 0) {  // a crisp square (a round star once the galaxy takes over) and a dark 1 px outline
-    float ds = length(vUV), sq = max(abs(vUV.x), abs(vUV.y)), sh = mix(sq, ds, uMorph), fw = fwidth(sh) * 0.8;
-    float fill = 1.0 - smoothstep(1.0 - fw, 1.0 + fw, sh), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
+  if (uSq > 0.5 && uSprite == 0) {  // a round star: a soft falloff from the middle out (sharper once the galaxy takes over), sized by importance
+    float ds = length(vUV), fw = fwidth(ds) * 0.8;
+    float fill = 1.0 - smoothstep(mix(0.45, 1.0 - fw, uMorph), 1.0 + fw, ds), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
     // the galaxy's few warmest stars (the most linked) lean warm and carry a glow
     float gl = step(${GLINT_Q.toFixed(2)}, vQ) * uMorph;
     vec3 ink = mix(vCol.rgb, vec3(${GLINT.map((v) => (v / 255).toFixed(3)).join(', ')}), 0.6 * gl);
     if (uBloom > 0.5) { o = vec4(ink * fill * a * 0.4 * uGlow, 0.0); return; }
-    float ring = (1.0 - fill) * (1.0 - uMorph) * 0.9 * min(1.0, vCol.a * 2.0);  // faint pages leave no dark square
     float glow = exp(-ds * ds * 1.6) * 0.6 * gl * vCol.a * (1.0 - fill);
-    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + ring + 0.35 * glow));
+    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + 0.35 * glow));
     return;
   }
   bool hollow = vFx.y > 0.0;
@@ -1043,7 +1040,7 @@ void main() {
       attr(5, 2, gl.FLOAT, false, st, 60);
       return { vao, buf: b, n: 0 };
     };
-    const lineL = lineSet(), boxL = lineSet(), boxVP = new Float32Array(16);
+    const lineL = lineSet();
     const quadVao = gl.createVertexArray();
     gl.bindVertexArray(null);
     // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
@@ -1255,36 +1252,23 @@ void main() {
         }
         drawPulses();
       }
-      // 2b. ribbons (hover links, tracts, rays), additive; the brain's leave with the morph, the rays follow their pages into
-      // the galaxy; then the galaxy's centre box with a matrix of its own (no fog, no orbit lookups: it is not a ray)
-      if (lineL.n || (boxL.n && F.morph > 0)) {
+      // 2b. ribbons (hover links, tracts, rays), additive; the brain's leave with the morph, the rays follow their pages into the galaxy
+      if (lineL.n) {
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(lineP.p);
         const lu = lineP.u;
         gl.uniform2f(lu.uView, Wd, Hd);
         gl.uniform1f(lu.uDpr, dpr);
         gl.uniform1i(lu.uOrb, 4);
-        if (lineL.n) {
-          gl.uniformMatrix4fv(lu.uVP, false, F.VP);
-          gl.uniform1f(lu.uFogNear, F.fogNear);
-          gl.uniform1f(lu.uFogK, F.fogK);
-          gl.uniform1f(lu.uMorph, F.morph);
-          gl.uniform1f(lu.uGT, F.gt);
-          gl.uniform1f(lu.uDraw, F.draw);
-          gl.uniform1f(lu.uK, 1);
-          gl.bindVertexArray(lineL.vao);
-          gl.drawArrays(gl.TRIANGLES, 0, lineL.n);
-        }
-        if (boxL.n && F.morph > 0) {
-          turnBox(boxVP, F.VP, F.box);
-          gl.uniformMatrix4fv(lu.uVP, false, boxVP);
-          gl.uniform1f(lu.uFogK, 0);
-          gl.uniform1f(lu.uMorph, 0);
-          gl.uniform1f(lu.uDraw, 1);
-          gl.uniform1f(lu.uK, F.morph);
-          gl.bindVertexArray(boxL.vao);
-          gl.drawArrays(gl.TRIANGLES, 0, boxL.n);
-        }
+        gl.uniformMatrix4fv(lu.uVP, false, F.VP);
+        gl.uniform1f(lu.uFogNear, F.fogNear);
+        gl.uniform1f(lu.uFogK, F.fogK);
+        gl.uniform1f(lu.uMorph, F.morph);
+        gl.uniform1f(lu.uGT, F.gt);
+        gl.uniform1f(lu.uDraw, F.draw);
+        gl.uniform1f(lu.uK, 1);
+        gl.bindVertexArray(lineL.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, lineL.n);
       }
       // 2c. the orbit motes (night look), additive; then the galaxy's look: system haze and rings, suns, comets, under the points
       if (nMotes && F.morph > 0 && F.squares) {
@@ -1436,17 +1420,6 @@ void main() {
       gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
       set.n = segs * 6;
     }
-    // the box's matrix: the view-projection after a turn of a about the vertical axis and a move to (x, y, z)
-    const BOXM = new Float32Array(16);
-    function turnBox(out, VP, bx) {
-      const c = Math.cos(bx.a), s = Math.sin(bx.a);
-      BOXM[0] = c; BOXM[2] = -s; BOXM[5] = 1; BOXM[8] = s; BOXM[10] = c; BOXM[12] = bx.x; BOXM[13] = bx.y; BOXM[14] = bx.z; BOXM[15] = 1;
-      for (let k = 0; k < 4; k++) {
-        for (let r = 0; r < 4; r++) {
-          out[k * 4 + r] = VP[r] * BOXM[k * 4] + VP[4 + r] * BOXM[k * 4 + 1] + VP[8 + r] * BOXM[k * 4 + 2] + VP[12 + r] * BOXM[k * 4 + 3];
-        }
-      }
-    }
     const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 27), gl.DYNAMIC_DRAW); };
     return {
       kind: 'webgl2', gl,
@@ -1545,7 +1518,6 @@ void main() {
         gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
       },
       setLines: (lines) => fillLines(lineL, lines),
-      setBox: (lines) => fillLines(boxL, lines),
       // sprites: x y z size (px at the reference depth, or -px), rgb, a, and effect bytes fx (x: 1 star,
       // 0.5 soft glow; y: ring) plus e, the size boost
       setSprites(list) {
@@ -1801,8 +1773,8 @@ void main() {
         const i = ORD[q];
         if (KEY[i] !== cur) { flush(cur); cur = KEY[i]; ctx.beginPath(); }
         const r = SR[i];
-        // sub-1.5 px dots raster far faster as squares and look the same; the night look's pages are squares at any size
-        if ((r < 1.5 || F.squares) && !((cur % (8 * NP) / NP | 0) % 2)) { const h = F.squares ? r : r * 0.9; ctx.rect(SX[i] - h, SY[i] - h, h * 2, h * 2); }
+        // sub-1.5 px dots raster far faster as squares and look the same
+        if (r < 1.5 && !((cur % (8 * NP) / NP | 0) % 2)) { const h = r * 0.9; ctx.rect(SX[i] - h, SY[i] - h, h * 2, h * 2); }
         else { ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, TAU); }
       }
       flush(cur);
@@ -2891,7 +2863,11 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of namePl) { pl.t.setAttribute('fill', colors.label); pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', '0.55'); pl.r.setAttribute('rx', '6'); pl.fill = null; }  // a soft dark scrim: a name reads over the dense squares
+      for (const pl of namePl) {  // a topic's name reads over the dense stars on a 6 px dark halo round the letters (no chip); the plate's empty rect stays the click target
+        pl.t.setAttribute('fill', colors.label); pl.fill = null;
+        for (const [k, v] of [['stroke', colors.stage], ['stroke-width', '6'], ['stroke-opacity', '0.7'], ['stroke-linejoin', 'round'], ['paint-order', 'stroke']]) pl.t.setAttribute(k, v);
+        pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', '0'); pl.r.setAttribute('rx', '6');
+      }
       for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
@@ -3453,6 +3429,10 @@ void main() {
     let reduced = !!(mq && mq.matches);
     const onMotion = () => { reduced = !!(mq && mq.matches); if (R) restyle(); invalidate(); };
     if (mq && mq.addEventListener) mq.addEventListener('change', onMotion);
+    let blurred = false;  // the window lost focus: the idle turn rests until it is back
+    const onBlur = () => { blurred = true; }, onFocus = () => { blurred = false; lastInput = performance.now(); invalidate(); };
+    const win = typeof window.addEventListener === 'function' ? window : null;  // a bare node harness has none
+    if (win) { win.addEventListener('blur', onBlur); win.addEventListener('focus', onFocus); }
     let hasRecent = false;
     for (let i = 0; i < N && !hasRecent; i++) hasRecent = RECENT[i] === 1;
     // Ambient animation (shimmer, Activity pulses, the alive brain) runs while alive and within 2 minutes
@@ -3523,7 +3503,7 @@ void main() {
         const k = Math.pow(DAMP, dt * 60);
         vel[0] *= k; vel[1] *= k;
         busy = true;
-      } else if (!reduced && !drag && hover < 0 && ((spin && t - lastInput >= IDLE_MS) || selOrbit)) {
+      } else if (!reduced && !drag && !blurred && hover < 0 && ((spin && t - lastInput >= IDLE_MS) || selOrbit)) {
         cam.yaw += (spin ? style.spinSpeed : SEL_ORBIT) * dt;  // spin, else the slow orbit round a new selection
         busy = true;
       }
@@ -3548,8 +3528,6 @@ void main() {
       else if (ambient() || trailsOn()) schedule();
       else lastT = 0;
     }
-    const BOXP = { x: 0, y: 0, z: 0, a: 0 };  // the galaxy's centre box: where it stands and its turn
-    function boxAt() { BOXP.x = ctr[0]; BOXP.y = ctr[1]; BOXP.z = ctr[2]; BOXP.a = BOX_SPIN * gT; return BOXP; }
     const WAVE0 = new Float32Array([0, 0, 0, 1]);
     function waveAt(t) {  // a region breathing: [centre, radius] and its strength, rising and falling once
       if (!lwave || reduced) return [WAVE0, 0];
@@ -3571,7 +3549,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3690,18 +3668,18 @@ void main() {
     const refZ = () => HB.dist + (HG.dist - HB.dist) * morph;  // the depth a page keeps its size at, between the two overviews
     // The galaxy's orbits, once: GALAXY.layout over the pages, the stem's websites (its halo) and the links the brain
     // counted, its units fitted to GAL_SPAN brain radii round the brain's centre (the halo included).
-    let boxHalf = 0, nightKey = '';
+    let nightKey = '';
     // The screen boxes the host's own overlays take on the stage (its title, the full view's key strip), [x0, y0, x1, y1] in the box:
     // every label counts them as already placed, so a name never sits on one
     let keepOut = [];
     // The night look's galaxy extras, built once the orbits exist and again when the tier or the look changes: the orbit motes
-    // (page, steps behind, seed; seeded) and the centre box; none for the other looks.
+    // (page, steps behind, seed; seeded); none for the other looks.
     function syncNight() {
       if (!ORB || R.kind !== 'webgl2') return;
       const on = crisp(style), key = on ? style.quality + '|' + N : '';
       if (key === nightKey) return;
       nightKey = key;
-      if (!on) { R.setMotes(null, 0); R.setBox([]); return; }
+      if (!on) { R.setMotes(null, 0); return; }
       const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), keep = GAL_MOTES.gain(ORB, N, M), rnd = seeded(0x51ed270b);
       const all = new Float32Array(N * M * 3);
       let k = 0;
@@ -3711,21 +3689,6 @@ void main() {
         all[k++] = i; all[k++] = m; all[k++] = seed;
       }
       R.setMotes(all.slice(0, k), M);
-      R.setBox(boxLines(boxHalf));
-    }
-    // the Keepfold box, open, at the galaxy's centre (the core marker, the mascot's box: cream edges, a vermilion flap): the cube's
-    // twelve edges but the top face, whose back edge is the hinge of a flap swung open BOX_FLAP degrees; its centre at the origin
-    // (the draw moves and turns it)
-    function boxLines(h) {
-      const f = BOX_FLAP * Math.PI / 180, e = [];
-      const add = (a, b, c = INK, al = 0.6) => e.push({ p: new Float32Array([a[0], a[1], a[2], b[0], b[1], b[2]]), n: 2, c, a: al, w: 0, far: 1, dash: false });
-      const v = (x, y, z) => [x * h, y * h, z * h];
-      for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(v(x, -1, z), v(x, 1, z));  // the posts
-      for (const [[x0, z0], [x1, z1]] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) add(v(x0, -1, z0), v(x1, -1, z1));  // the floor
-      add(v(-1, 1, -1), v(1, 1, -1));  // the hinge
-      const tip = (x) => [x * h, h + 2 * h * Math.sin(f), -h + 2 * h * Math.cos(f)];  // the flap's free corners
-      add(v(-1, 1, -1), tip(-1), HOT, 0.9); add(v(1, 1, -1), tip(1), HOT, 0.9); add(tip(-1), tip(1), HOT, 0.9);
-      return e;
     }
     function orbits(still) {
       if (ORB) return;
@@ -3750,16 +3713,13 @@ void main() {
       }
       R.setOrbit(ORB);
       GX = lookOf(lay, k, still);
-      let me = Infinity;  // the centre box stands inside the inner ring (You), else at a small share of the galaxy
-      for (let i = 0; i < N; i++) if (lay.who[i] === 1) me = Math.min(me, ORB[8 * i + 4]);
-      boxHalf = BOX_HALF * (Number.isFinite(me) ? me : 0.1 * GAL_SPAN * Rb);
       nightKey = '';
       syncNight();
       paintGalaxy();
       gaI = -1;
     }
     // The galaxy's look as instances for the renderer (GAL_VS): a haze with its rings for every live system, a glow for
-    // every sun, a streak for each page born today (at most COMET_CAP, shown pages only; none under reduced motion or
+    // every sun, a streak for the page kept in the last hour (the page's `fresh` flag; at most COMET_CAP, a shown page only; none under reduced motion or
     // a still switch), and a class a page for the point shader (sun, belt, drift, halo). Built once; no loop at a frame.
     function lookOf(lay, k, still) {
       const nL = lobes.length, sys = new Float32Array(GAL_UNIT * nL), suns = new Float32Array(GAL_UNIT * nL);
@@ -3779,7 +3739,7 @@ void main() {
       for (let i = 0; i < N; i++) {
         if (lay.who[i] >= 2) { if (!cls[i]) cls[i] = lay.who[i]; count[['belt', 'drift', 'halo'][lay.who[i] - 2]]++; }
         else if (!cls[i] && LOBE[i] < nL && sunOf.has(LOBE[i])) cls[i] = GAL_CROWD.code * crowd(LOBE[i]);
-        if (still || reduced || !lay.comet[i] || nComets >= COMET_CAP || !visible(i)) continue;
+        if (still || reduced || !PG[i].fresh || nComets >= COMET_CAP || !visible(i)) continue;
         const an = i * 2.399963, len = 0.8 * Rb;  // a start place out along a golden-angle bearing, a little above the plane
         comets.set([i, Math.cos(an) * len, 0.45 * len, Math.sin(an) * len, (i * 0.6180339 % 1) * 0.5], GAL_UNIT * nComets++);
       }
@@ -3911,8 +3871,6 @@ void main() {
       // with the morph; the topic plates the brain's margin columns use are free while it shows
       if (morph > 0 && GX && lm !== 'none') {
         let sj = 0;
-        const bq = proj(ctr[0], ctr[1], ctr[2]), bs = 3 * boxHalf * morph * focal / cam.dist;
-        if (bq) boxes.push([bq[0] - bs, bq[1] - bs, bq[0] + bs, bq[1] + bs]);  // the centre box is not covered by a name
         const pointed = hover >= 0 && LOBE[hover] < L ? LOBE[hover] : focus;  // a pointed-at or focused topic is named first
         for (const k of pointed >= 0 ? [pointed].concat(labelOrder.filter((x) => x !== pointed)) : labelOrder) {
           const i = GX.sunOf.get(k);
@@ -5377,6 +5335,7 @@ void main() {
         ro.disconnect(); io.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
+        if (win) { win.removeEventListener('blur', onBlur); win.removeEventListener('focus', onFocus); }
         R.destroy();
         box.remove();
       },

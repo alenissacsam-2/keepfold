@@ -37,7 +37,7 @@ export default function Due() {
           <p id="due-cap" className="k-cap">{t('/keepfold review · paste in Claude ({time})', { time: t('{n} min', { n: dueMinutes(d, lines) }) })}</p>
         </>
       )}
-      <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))}
+      <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))} counts={d.days.map((x) => x.n)}
         label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
       {d.rows.length === 0 ? <p className="hm-soft">{t('Nothing is due today.')}</p> : (
         <ul className="hm-due-rows">
