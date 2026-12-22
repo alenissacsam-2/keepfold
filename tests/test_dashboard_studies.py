@@ -741,8 +741,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # snapshot 1,274,645, Hindi 1,665,325 measured, caps +2 KB.
 # wave C merge (pfixa+pfixb+pfixc): code 1,101,384, snapshot 1,277,920,
 # Hindi 1,668,600 measured at merge, caps +2 KB.
-CODE_CAP = 1_103_500
-SNAPSHOT_CAP = 1_280_000
+# pwash (23 Dec: the theme wash, one first draw for a new page, a cross-fade between places): code 1,104,227,
+# snapshot 1,280,763, Hindi 1,671,443 measured, caps +2 KB.
+CODE_CAP = 1_106_300
+SNAPSHOT_CAP = 1_282_800
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -777,7 +779,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_670_700
+# pwash (23 Dec), Hindi: 1,671,443 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_673_500
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
