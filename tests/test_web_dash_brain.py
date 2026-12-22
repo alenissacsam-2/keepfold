@@ -925,13 +925,38 @@ def test_the_toolbar_has_the_private_lock_and_the_due_chip_says_it_counts_every_
     assert out["errors"] == []
 
 
-def test_the_phone_keeps_the_view_chips_lock_and_due_chip_in_one_sideways_row():
-    """RS-07: at 390 px the chips took four rows before the canvas; now one row scrolls, the view switch first."""
-    css = (ROOT / "web" / "src" / "dash" / "brain.css").read_text(encoding="utf-8")
-    phone = css[css.index("@media (max-width: 767.98px)") :]
-    row = re.search(r"\.bk-row \{([^}]*)\}", phone).group(1)
-    assert "flex-wrap: nowrap" in row and "overflow-x: auto" in row
-    assert ".bk-row .bk-seg { order: -1; }" in phone
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_phone_tools_wrap_into_two_lines_and_nothing_runs_off_the_edge(tmp_path, url, big):
+    """N4 (replaces RS-07's sideways row, which clipped "4 due now" at 375 px): the filter and the lock share the first line,
+    the view switch and the due chip the second; every tool sits inside the screen, at 375 px and at 320 px."""
+    probe = (
+        "(() => { const w = innerWidth, q = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent)"
+        ".map((e) => e.getBoundingClientRect()); const all = q('.bk-filter, .bk-row > *'); "
+        "return {inside: all.every((r) => r.left >= 0 && r.right <= w), n: all.length, "
+        "lines: new Set(all.map((r) => Math.round(r.top / 10))).size, seg: q('.bk-seg')[0].top < q('.bk-due')[0].bottom, "
+        "first: q('.bk-filter')[0].top < q('.bk-seg')[0].top}; })()"
+    )
+    out = run(
+        tmp_path,
+        go(url),
+        [
+            {"op": "viewport", "w": 375, "h": 812},
+            READY,
+            wait(400),
+            E("w375", probe),
+            {"op": "viewport", "w": 320, "h": 700},
+            wait(400),
+            E("w320", probe),
+        ],
+        init=app(big),
+    )
+    for key in ("w375", "w320"):
+        v = out["by"][key]
+        assert v["inside"] is True and v["n"] >= 4, (key, v)
+        assert v["first"] is True and v["lines"] <= 3, (key, v)
+    assert out["by"]["w375"]["lines"] == 2
+    assert out["errors"] == []
 
 
 def test_one_wording_for_a_count_of_everything_due_now():

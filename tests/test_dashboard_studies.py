@@ -745,7 +745,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,668,908 measured, caps +2 KB.
 # pread (23 Dec: the floating reader, Ask about this page): code 1,102,677, snapshot 1,279,213,
 # Hindi 1,669,986 measured, caps +2 KB.
-CODE_CAP = 1_104_700
+# after the wave E merges: code 1,102,707, snapshot 1,279,243,
+# Hindi 1,670,016 measured at merge, caps +2 KB.
+CODE_CAP = 1_104_800
 SNAPSHOT_CAP = 1_281_300
 
 
@@ -782,7 +784,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_672_000
+HI_SNAPSHOT_CAP = 1_672_100
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

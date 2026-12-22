@@ -163,7 +163,8 @@
   --sky-dawn-1: #fbf2e9; --sky-dawn-2: #fae5d9; --sky-dawn-3: #fbc4b3;
   --sky-day-1: #f2f7ff; --sky-day-2: #d6e6ff; --sky-day-3: #b9d3ff;
   --sky-dusk-1: #ede3ea; --sky-dusk-2: #cfc6da; --sky-dusk-3: #b0aed2;
-  --sky-night-1: #060508; --sky-night-2: #09080c; --sky-night-3: #131217;
+  --sky-night-1: #111014; --sky-night-2: #09080c; --sky-night-3: #25232c; /* D1: the night sky runs from #111014 down to #25232c (the middle stop is the ground, #09080c, and stays off the gradient) */
+  --sky-night-grad: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-3) 100%);
   /* Light: ember is a glow and a button fill; minerals are for cards only, always beside a text label, in this order */
   --ember-rgb: 255 91 54; /* the ember light as channels, for the glows and the kept pulse */
   --ember-glow: 0 0 12px rgb(var(--ember-rgb) / 0.6);
@@ -426,7 +427,7 @@ html[data-script="indic"] :is(.vchip, .sp-badge, .cn-tag, .kind, .ks-date) {
 .sky-dawn { background: linear-gradient(in oklch 180deg, var(--sky-dawn-1) 0%, var(--sky-dawn-2) 55%, var(--sky-dawn-3) 100%); opacity: var(--sky-dawn, 1); }
 .sky-day { background: linear-gradient(in oklch 180deg, var(--sky-day-1) 0%, var(--sky-day-2) 55%, var(--sky-day-3) 100%); opacity: var(--sky-day, 0); }
 .sky-dusk { background: linear-gradient(in oklch 180deg, var(--sky-dusk-1) 0%, var(--sky-dusk-2) 55%, var(--sky-dusk-3) 100%); opacity: var(--sky-dusk, 0); }
-.sky-night { background: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-2) 55%, var(--sky-night-3) 100%); opacity: var(--sky-night, 0); }
+.sky-night { background: var(--sky-night-grad); opacity: var(--sky-night, 0); }
 .sky::before {
   content: ""; position: absolute; inset: 0; z-index: 1; opacity: 0.06; mix-blend-mode: soft-light;
   background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyMjAnIGhlaWdodD0nMjIwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjg1JyBudW1PY3RhdmVzPSc0JyBzdGl0Y2hUaWxlcz0nc3RpdGNoJy8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9JzEwMCUnIGhlaWdodD0nMTAwJScgZmlsdGVyPSd1cmwoI24pJy8+PC9zdmc+);

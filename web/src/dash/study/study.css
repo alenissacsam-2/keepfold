@@ -9,10 +9,10 @@
 .st4-paths { margin-top: 6px; }
 .st4-paths > h2 { margin: 0 0 10px; }
 .st4-path-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.k-tile.st4-path { padding: 0; }
-.st4-path-a { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; height: 100%; padding: 20px 22px; border-radius: inherit; color: inherit; text-decoration: none; transition: transform var(--duration-press) var(--ease-fold); }
+.k-tile.st4-path { display: flex; flex-direction: column; padding: 0; } /* the link takes the height left; a fixed 100% pushed the review row out of the tile (N1) */
+.st4-path-a { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; flex: 1; padding: 20px 22px; border-radius: inherit; color: inherit; text-decoration: none; transition: transform var(--duration-press) var(--ease-fold); }
 .st4-path-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 22px 18px; }
-.st4-path-a:active { transform: scale(0.985); transition-duration: 80ms; }
+.st4-path-a:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-path-a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-path-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .st4-path-t { min-width: 0; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -80,7 +80,7 @@
 .st4-mname { min-width: 0; overflow-wrap: anywhere; }
 .st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
 .st4-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
-.st4-link:hover { text-decoration-color: currentColor; }
+@media (hover: hover) { .st4-link:hover { text-decoration-color: currentColor; } }
 .st4-explain .st4-go { margin-top: 14px; }
 
 /* ---- a path's page ---- */
@@ -135,7 +135,7 @@
 .st4-legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
 .st4-crow { display: grid; grid-template-columns: minmax(0, 1fr) 132px 96px; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 24px; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
 button.st4-crow { cursor: pointer; }
-button.st4-crow:hover { background: var(--fill); }
+@media (hover: hover) { button.st4-crow:hover { background: var(--fill); } }
 button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-ctitle { font-weight: 540; overflow-wrap: anywhere; }
 .st4-cdue { text-align: end; font-size: 13px; }
@@ -167,6 +167,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-path-l { display: inline; }
   .st4-path-l + .st4-path-l::before { content: " · "; }
   .st4-path-d > .st4-path-s::before { content: " · "; font-weight: 400; color: var(--tx2); }
+  .st4-path-row { padding: 0 16px 14px; }
   .st4-new { width: 100%; margin-top: 12px; }
   .st4-start-btns .k-btn { width: 100%; }
   .st4-cross { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -221,8 +222,8 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-t { margin: 0; }
 .st4-rv-n { margin-inline-start: auto; font-size: 13px; color: var(--tx2); }
 .st4-rv-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color var(--duration-press); }
-.st4-rv-x:hover { background: var(--fill); }
-.st4-rv-x:active { transform: scale(0.94); transition-duration: 80ms; }
+@media (hover: hover) { .st4-rv-x:hover { background: var(--fill); } }
+.st4-rv-x:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-rv-x:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-rv-bar { display: block; height: 3px; margin-inline: 24px; border-radius: 2px; background: var(--bar); overflow: hidden; }
 .st4-rv-bar i { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--ember-bar); transform-origin: left; transition: transform var(--duration-unfold) var(--ease-fold); }
@@ -236,7 +237,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: auto; }
 .st4-rate { display: grid; justify-items: center; gap: 2px; box-sizing: border-box; min-height: 64px; padding: 10px 8px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color var(--duration-press); }
 .st4-rate kbd { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--tx2); }
-.st4-rate:hover { background: var(--bar); }
+@media (hover: hover) { .st4-rate:hover { background: var(--bar); } }
 .st4-rate:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-rate:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-rv-err { color: var(--em); font-weight: 560; }

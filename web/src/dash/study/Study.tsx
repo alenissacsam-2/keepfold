@@ -40,7 +40,7 @@ export function StudyHead() {
   if (!home) return null;
   return (
     <PageHead
-      id="h-study" back={open ? <BackLink href="#study">{t('Study')}</BackLink> : undefined} display={!open} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)} date
+      id="h-study" back={open ? <BackLink href="#study">{t('Study')}</BackLink> : undefined} display={!open} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)}
       lock={<PrivateToggle />}
     />
   );

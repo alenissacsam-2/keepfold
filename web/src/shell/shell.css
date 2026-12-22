@@ -26,7 +26,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
   box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; margin-top: 12px; padding: 0 8px 0 12px; border: 0; border-radius: 16px;
   background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--tx2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
-.ks-search kbd { margin-left: auto; padding: 3px 7px; border-radius: 8px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12px; font-weight: 560; font-stretch: var(--w-data); }
+.ks-search .k-kbd { margin-inline-start: auto; } /* the kit keycap (R5), pushed to the end of the row */
 .ks-side[data-folded] .ks-search { width: 40px; justify-content: center; padding: 0; }
 .ks-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
 .ks-side[data-folded] .ks-nav { align-items: center; }
