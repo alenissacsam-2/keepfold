@@ -7,7 +7,7 @@ from conftest import events, run
 from keepfold import doctor, flags, taint
 
 DEFAULTS = {
-    flags.night: False,
+    flags.night: True,  # the student edition, which an unset edition reads as
     flags.warm_hook: True,
     flags.prime_rank: "words",
     flags.mcp_tools: "all",
@@ -35,6 +35,23 @@ def test_set_values_are_read(home):
 
 
 @pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("", True),  # unset: on for the student edition
+        ("edition: personal\n", True),
+        ("edition: business\n", False),
+        ("edition: business\napp: {night: true}\n", True),
+        ("app: {night: false}\n", False),
+        ("edition: personal\napp: {night: false}\n", False),
+        ("app: {night: 1}\n", True),  # not a boolean: the default
+    ],
+)
+def test_night_is_on_by_default_except_for_business_and_off_only_when_set_false(home, text, want):
+    cfg(home, text)
+    assert flags.night() is want
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "app: {night: yes please, warm_hook: 1}\nprime: 3\nmcp: [x]\n",
@@ -52,7 +69,7 @@ def test_a_broken_config_fails_closed(home):
     cfg(home, "app:\n\tnight: true\n")  # a tab: unreadable
     assert taint.config_error() is not None
     for fn, want in DEFAULTS.items():
-        assert fn() == want, fn.__name__
+        assert fn() == (False if fn is flags.night else want), fn.__name__  # the night stays off
 
 
 def test_doctor_does_not_warn_on_the_new_keys(home):

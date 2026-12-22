@@ -533,14 +533,17 @@ def serve(
     server = build_server(vault, role, excluded, private=private)
     if role == "owner" and not excluded:  # a forget synced in is applied, in the background
         from keepfold import forget
+        from keepfold.night import tick
 
         forget.sweep_synced(vault, wait=False)
+        server.keepfold.sessions.after_close = tick.queue  # a closed session starts a night tick
     try:
         server.run("stdio")
     except Exception as e:  # nobody sees this process's stderr
         crashlog.record("mcp_server", e)
         raise
     finally:  # stdin closed: the client session ended, so close (and commit) ours now
+        server.keepfold.sessions.after_close = None  # the process ends: no tick to cut off
         if server.keepfold.sessions.current is not None:
             try:
                 server.keepfold.sessions.close(summary="auto-closed: client disconnected")

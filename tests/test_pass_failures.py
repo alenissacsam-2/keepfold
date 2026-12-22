@@ -334,7 +334,8 @@ def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(v
         passes.register("night_a", lambda a, until: None, "again")
     with pytest.raises(ValueError):
         passes.register("not a token", lambda a, until: None, "bad")
-    passes.run_new(app)  # app.night off (the default)
+    monkeypatch.setattr(flags, "night", lambda: False)
+    passes.run_new(app)  # app.night off
     assert ran == [] and lines == []
     monkeypatch.setattr(flags, "night", lambda: True)
     monkeypatch.setattr(server.App, "read_only", lambda self: "too new")
@@ -406,6 +407,8 @@ THREADS = {
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",
+    ("night/tick.py", "passes.run_new"): "one night tick after a session closes (the MCP server "
+    "only, night.tick); its steps through night.health, one tick at a time (passes.TICK)",
     ("forget/resweep.py", "run"): "applies the forgets another device synced in, off the MCP "
     "server's start (sweep_synced, wait=False)",
     (

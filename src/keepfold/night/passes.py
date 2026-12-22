@@ -1,17 +1,20 @@
-"""The hook for the night passes still to come (no scheduler). A pass registers
-with `register(name, fn, label)`; `run_new(app)` runs each registered pass once at the end of the
-app's chat-import step, through `health.step`, only while `app.night` is on, the vault takes
-writes and no Job runs. A pass is called as `fn(app, until)` and must return by `until` (a
+"""The hook for the night passes (no scheduler). A pass registers with `register(name, fn,
+label)`; `run_new(app)` runs each registered pass once at the end of the app's chat-import step
+and when a session closes (night.tick), through `health.step`, only while `app.night` is on, the
+vault takes writes and no Job runs. Two ticks never overlap: one that finds another running
+returns at once. A pass is called as `fn(app, until)` and must return by `until` (a
 `time.monotonic()` deadline, CAP_S away): its cap per tick."""
 
 from __future__ import annotations
 
+import threading
 import time
 
 from keepfold.night import health
 
 CAP_S = 30.0
 _passes: dict = {}  # name -> fn(app, until)
+TICK = threading.Lock()  # held while a tick runs
 
 
 def register(name: str, fn, label: str) -> None:
@@ -37,13 +40,18 @@ def run_new(app) -> None:
         or app.read_only()
     ):
         return
-    for name, fn in list(_passes.items()):
-        if app.stop.is_set() or app.jobs.running():
-            return
-        try:
-            health.step(name, lambda f=fn: f(app, time.monotonic() + CAP_S), app)
-        except Exception as e:  # noqa: BLE001  (the next tick tries again)
-            app.echo(f"keepfold app: the night pass {name} failed ({type(e).__name__})")
+    if not TICK.acquire(blocking=False):
+        return
+    try:
+        for name, fn in list(_passes.items()):
+            if app.stop.is_set() or app.jobs.running():
+                return
+            try:
+                health.step(name, lambda f=fn: f(app, time.monotonic() + CAP_S), app)
+            except Exception as e:  # noqa: BLE001  (the next tick tries again)
+                app.echo(f"keepfold app: the night pass {name} failed ({type(e).__name__})")
+    finally:
+        TICK.release()
 
 
 def _extract(app, until):

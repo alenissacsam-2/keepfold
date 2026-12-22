@@ -388,7 +388,7 @@ Type `/keepfold [mode] [topic]` for a deliberate session. The main modes:
 | `keepfold backup` | Zip the whole vault, history included |
 | `keepfold undo <session>` | Revert one chat's changes |
 | `keepfold exclude add <folder>` | Turn Keepfold off for chats in a folder |
-| `keepfold night on` | *(0.9.0)* Turn on night filing of your chats into topics (`night status` shows it, `night off` stops it) |
+| `keepfold night status` | Night filing of your chats into topics is on unless you turn it off (`night off` stops it, `night run --all` runs every pass now) |
 
 `keepfold --help` lists every command, and [docs/GUIDE.md](docs/GUIDE.md#4-terminal-commands-worth-knowing) explains the useful ones. The MCP tools and event schemas are in [docs/tools.md](docs/tools.md). What stays the same between versions is in [docs/STABILITY.md](docs/STABILITY.md).
 
