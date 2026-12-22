@@ -38,11 +38,11 @@
 
 /* the tiles about the learner as a whole */
 .st4-cross { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
-.st4-fold > summary, .st4-past > summary, .st4-group > summary { list-style: none; cursor: pointer; }
-.st4-fold > summary::-webkit-details-marker, .st4-past > summary::-webkit-details-marker, .st4-group > summary::-webkit-details-marker { display: none; }
+.st4-fold > summary, .st4-past > summary, .st4-group > summary, .st4-endph > summary { list-style: none; cursor: pointer; }
+.st4-fold > summary::-webkit-details-marker, .st4-past > summary::-webkit-details-marker, .st4-group > summary::-webkit-details-marker, .st4-endph > summary::-webkit-details-marker { display: none; }
 /* the one chevron of every disclosure: it turns when the section opens */
-.st4-fold > summary::after, .st4-past > summary::after, .st4-group > summary::after { content: ""; position: absolute; inset-inline-end: 22px; top: 50%; width: 7px; height: 7px; border-inline-end: 2px solid var(--tx2); border-block-end: 2px solid var(--tx2); translate: 0 -70%; rotate: 45deg; transition: rotate var(--duration-press) var(--ease-fold); }
-:is(.st4-fold, .st4-past, .st4-group)[open] > summary::after { rotate: -135deg; }
+.st4-fold > summary::after, .st4-past > summary::after, .st4-group > summary::after, .st4-endph > summary::after { content: ""; position: absolute; inset-inline-end: 22px; top: 50%; width: 7px; height: 7px; border-inline-end: 2px solid var(--tx2); border-block-end: 2px solid var(--tx2); translate: 0 -70%; rotate: 45deg; transition: rotate var(--duration-press) var(--ease-fold); }
+:is(.st4-fold, .st4-past, .st4-group, .st4-endph)[open] > summary::after { rotate: -135deg; }
 .st4-fold { border-radius: calc(28px * var(--brm)); background: var(--tile-bg); box-shadow: var(--tile-ring), var(--tile-rim); color: var(--tx); overflow: hidden; }
 .st4-fold > summary { position: relative; box-sizing: border-box; display: flex; align-items: center; min-height: 52px; padding: 12px 48px 12px 20px; font-size: 15.5px; font-weight: 600; }
 .st4-fold-n { margin-inline-start: 0.3em; } /* a flex item drops its leading space */
@@ -149,6 +149,8 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 /* the stage pills of the companies: text is always the ink (AA on every tint); the stage shows in the tint and the hairline */
 .st4-pill { flex: none; padding: 3px 10px; border-radius: 999px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--tx); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); }
 .st4-pill[data-stage="interview"] { background: color-mix(in srgb, var(--primary) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+.st4-pill[data-stage="offer"], .st4-pill[data-stage="accepted"], .st4-pill[data-stage="joining_letter"] { background: color-mix(in srgb, var(--cat-4) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-4) 45%, transparent); }
+.st4-pill[data-stage="rejected"], .st4-pill[data-stage="withdrawn"] { color: var(--tx2); }
 .st4-pill[data-stage="oa"] { background: color-mix(in srgb, var(--cat-3) 16%, var(--cardbg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-3) 45%, transparent); }
 
 @media (max-width: 1099.98px) {
@@ -314,3 +316,15 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-d > .k-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .st4-d > .k-seg button { flex: none; white-space: nowrap; padding: 0 12px; }
 }
+
+/* companies: a heading per group; an asked list with a toggle; the last note at most two lines */
+.st4-cgroup-h { margin: 0; padding: 10px 24px 4px; }
+.st4-cgroup + .st4-cgroup, .st4-cgroup + .st4-past { border-top: 1px solid var(--hair); }
+.st4-asked { display: block; }
+.st4-more { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+.st4-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* an ended phase: one line, its title and "Ended 5 Dec · 31 of 74 problems" */
+.st4-endph { position: relative; }
+.st4-endph-h { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 12px 48px 12px 24px; font-weight: 560; }
+.st4-endph-s { margin-inline-start: auto; font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (max-width: 559px) { .st4-endph-h { padding-inline: 16px 44px; } .st4-endph-s { margin-inline-start: 0; flex-basis: 100%; } }

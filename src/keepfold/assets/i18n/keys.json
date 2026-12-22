@@ -76,7 +76,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Studying.tsx"
+      "src/dash/home/Studying.tsx",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -414,6 +415,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Accepted": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -785,6 +795,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Applied": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -2165,6 +2184,15 @@
     "plural": false
   },
   "Companies": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Company not recorded": {
     "where": [
       "dash"
     ],
@@ -5399,9 +5427,11 @@
   },
   "Interview": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/study/pathwords.ts",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -5522,6 +5552,15 @@
     "files": [
       "src/SettingsIndex.tsx",
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Joining letter": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -8138,6 +8177,15 @@
     ],
     "plural": false
   },
+  "Not applied": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Not asked again for 6 months.": {
     "where": [
       "app"
@@ -8183,6 +8231,15 @@
       "src/screens/browse.tsx",
       "src/screens/llm.tsx",
       "src/settings/Help.tsx"
+    ],
+    "plural": false
+  },
+  "Not cleared": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -8820,6 +8877,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Offer": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -9511,6 +9577,15 @@
     ],
     "plural": false
   },
+  "Passed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Past AI chats": {
     "where": [
       "app"
@@ -9526,15 +9601,6 @@
     ],
     "files": [
       "src/screens/chat.tsx"
-    ],
-    "plural": false
-  },
-  "Past companies ({n})": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -10288,6 +10354,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Rejected": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -14158,6 +14233,15 @@
     ],
     "plural": false
   },
+  "Upcoming": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Update": {
     "where": [
       "app"
@@ -14378,12 +14462,30 @@
     ],
     "plural": false
   },
+  "Waiting for a result": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Waiting for its next chance to run.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for result": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -15095,6 +15197,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Withdrawn": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/pathwords.ts"
     ],
     "plural": false
   },
@@ -17447,34 +17558,16 @@
     ],
     "plural": false
   },
-  "{kind} done, result not in": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
-  "{kind} failed": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
-  "{kind} passed": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
   "{kind} {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "{kind}: {result}": {
     "where": [
       "dash"
     ],
