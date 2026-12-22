@@ -461,7 +461,9 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             READY,
             click(".ks-side a[href='#brain']"),
             wait(400),  # the Brain's stage dims in over 200 ms: the palette opens after it
-            E("settled", SETTLED),  # (drawn frames finish it: the page's own fades are over before the palette opens)
+            E(
+                "settled", SETTLED
+            ),  # (drawn frames finish it: the page's own fades are over before the palette opens)
             E("opener", "document.activeElement.getAttribute('href')"),
             {**MOD_K},
             U("open", OPEN),

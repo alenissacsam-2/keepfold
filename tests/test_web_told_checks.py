@@ -290,7 +290,9 @@ def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots(
         "toast.error(", ""
     )  # the shell's toast only
     assert (
-        re.search(r"^import \{[^}]*\bRow as KRow\b[^}]*\bState\b[^}]*\} from '../kit';$", t, re.MULTILINE)
+        re.search(
+            r"^import \{[^}]*\bRow as KRow\b[^}]*\bState\b[^}]*\} from '../kit';$", t, re.MULTILINE
+        )
         and "<SettingsRow" not in t
     )  # the kit's Row through one small adapter, not a second row component
     assert (
