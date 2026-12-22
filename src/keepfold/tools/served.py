@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 
 from keepfold import (
     access,
@@ -15,6 +16,7 @@ from keepfold import (
     planner,
     prime,
     prime_specs,
+    reconsolidate,
     review,
     xray,
 )
@@ -24,7 +26,13 @@ from keepfold.prime import LEGEND, NOT_RECORDED, PERSONALITY_HEADINGS, WITHHELD
 from keepfold.reflect import unconfirmed
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import OFFER
-from keepfold.tools.limits import CONTEXT_CAPS, HARVEST_CAP, HARVEST_WAIT, SCOPE_HEADINGS
+from keepfold.tools.limits import (
+    CHAT_IDLE,
+    CONTEXT_CAPS,
+    HARVEST_CAP,
+    HARVEST_WAIT,
+    SCOPE_HEADINGS,
+)
 from keepfold.vault import VaultError
 
 # The cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
@@ -262,6 +270,20 @@ class Served:
                 del self._chat_served[old]
             self._chat_served[cid] = set()
         return self._chat_served[cid]
+
+    def _chat_window(self) -> tuple[str, set[str]]:
+        """(the name of this chat, the ids it was served): what the X-ray holds for this client
+        from the row that opened the chat, else from the last CHAT_IDLE, and the claim ids
+        `_served` keeps for it. The name is the live chat's id, else this session's. A line
+        outside this set is outside the reconsolidation window (reconsolidate).
+        shortcut: an app with no live chat id (Claude Code) shares the time window with another
+        chat it ran in the last CHAT_IDLE; a stricter boundary if a line served to one chat is
+        revised by another."""
+        cid = self._chat[0] if self._chat else None
+        since = (datetime.now(UTC) - timedelta(seconds=CHAT_IDLE)).strftime(xray.TS)
+        rows = xray.rows(self.vault, since)
+        served = reconsolidate.served_ids(rows, self.sessions.client, cid)
+        return cid or self.session.id, served | self._chat_served.get(cid, set())
 
     def _matched(self) -> list[str]:
         """The concepts this session touched or logged: a new concept's area comes from them."""

@@ -172,9 +172,16 @@ def test_revise_retire_reject_and_not_me(root):
         ] == tabs
         gone = await call("keepfold_patch", {**p, "op": "retire", "target": tabs})
         assert gone["error"] == "invalid_argument"
+        # the user's yes: an AI guess would be saved beside the line (test_reconsolidate)
         g = await call(
             "keepfold_patch",
-            {"id": "me/goals", "op": "revise", "target": goal, "text": "Pass the OA with 3/3"},
+            {
+                "id": "me/goals",
+                "op": "revise",
+                "target": goal,
+                "text": "Pass the OA with 3/3",
+                "user_confirmed": True,
+            },
         )
         assert ID.match(g["claim"])
         no = await call("keepfold_patch", {"id": "me/portrait", "op": "retire", "target": vim})

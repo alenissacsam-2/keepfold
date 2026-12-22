@@ -10,7 +10,8 @@ import math
 import re
 from datetime import UTC, date, datetime
 
-from keepfold.events import local_day
+from keepfold import reconsolidate
+from keepfold.events import EventLog, local_day
 from keepfold.index import Index
 from keepfold.topics import is_hub, page_date, page_source
 
@@ -21,6 +22,7 @@ __all__ = [
     "STALE",
     "HUB_WEIGHT",
     "OVERDUE_WEIGHT",
+    "FADED_WEIGHT",
     "RECENT_BOOST",
     "RECENT_DAYS",
     "CURRENT_BOOST",
@@ -30,6 +32,7 @@ __all__ = [
     "is_chat",
     "_chat_page",
     "_today",
+    "Older",
     "older_versions",
     "_import_header",
     "_older_versions",
@@ -51,6 +54,9 @@ STALE = {
 # a topic hub lists pages and says little itself, so it must not outrank the pages it lists
 HUB_WEIGHT = 0.6
 OVERDUE_WEIGHT = 0.8  # a decision still proposed after its review day: nobody confirmed it
+# a decision that said what a line in the user's chat has since been revised away from
+# (retrieval-induced fading: reconsolidate.fade_targets)
+FADED_WEIGHT = 0.8
 RECENT_BOOST, RECENT_DAYS = 0.12, 180  # a dated journal or chat page: up to +12%, fading
 # a query asking how things are now: any dated page, up to +30%, fading faster
 CURRENT_BOOST, CURRENT_DAYS = 0.3, 90
@@ -87,14 +93,30 @@ def _today() -> str:
     return local_day(datetime.now(UTC))
 
 
-def older_versions(index: Index) -> frozenset[str]:
-    """Older versions of an imported page: pages a newer import of the same file replaced: the
-    same `Source:`
-    label, `From:` origin and title on the header line (sources.HEADER) and an older Date
-    (`x-2` is newer than `x` on the same day). A read-time fold, kept while no page changes
-    (`Index.memo`) and, across changes, per page (`Index.folded` parses a page that was
-    added or changed, not every resource body); nothing is stored."""
-    return index.memo("older_versions", lambda: _older_versions(index))
+class Older(frozenset):
+    """The pages `_factors` weighs for being replaced by a newer one: `versions`, older versions
+    of an imported page (STALE_WEIGHT), and `faded`, decisions a revise in the user's chat faded
+    (FADED_WEIGHT). It is the union of both, so `page in older` still means "weighed down"."""
+
+    versions: frozenset[str]
+    faded: frozenset[str]
+
+    def __new__(cls, versions: frozenset[str], faded: frozenset[str] = frozenset()):
+        self = super().__new__(cls, versions | faded)
+        self.versions, self.faded = versions, faded
+        return self
+
+
+def older_versions(index: Index) -> Older:
+    """The pages that score lower for a newer page replacing them. Older versions of an imported
+    page: pages a newer import of the same file replaced: the same `Source:` label, `From:` origin
+    and title on the header line (sources.HEADER) and an older Date (`x-2` is newer than `x` on the
+    same day). A read-time fold, kept while no page changes (`Index.memo`) and, across changes,
+    per page (`Index.folded` parses a page that was added or changed, not every resource body).
+    Faded decisions: a read of the log's change events (`reconsolidate.faded`). Nothing is
+    stored."""
+    versions = index.memo("older_versions", lambda: _older_versions(index))
+    return Older(versions, reconsolidate.faded(EventLog(index.vault).view()))
 
 
 def _import_header(title: str, body: str):
@@ -133,7 +155,8 @@ def _factors(
     """A page's score factors other than 1 after the floors: `quiet`, its harvest.quiet weight
     (0 hides a folded copy even with `chats`), else `chat`, `fusion().chat` for a chat page (`chats`
     lifts both but 0); `status`, STALE_WEIGHT for a STALE status; `older_version`, STALE_WEIGHT
-    for a page in `older` (`older_versions`); `hub`, HUB_WEIGHT for a topic hub; `overdue`,
+    for a page in `older` (`older_versions`); `faded`, FADED_WEIGHT for a decision a revise in the
+    user's chat faded (`older.faded`); `hub`, HUB_WEIGHT for a topic hub; `overdue`,
     OVERDUE_WEIGHT for a proposed decision whose `review_on` is past; `recency`, up to
     1 + RECENT_BOOST for a journal or chat page dated in the last months, or with `current`
     (`is_current` query) up to 1 + CURRENT_BOOST for any dated page."""
@@ -150,8 +173,7 @@ def _factors(
         f["chat"] = fusion_table.fusion().chat
     if (n["kind"], str(n["fields"].get("status"))) in STALE:  # str: a YAML list is unhashable
         f["status"] = STALE_WEIGHT
-    if id in older:
-        f["older_version"] = STALE_WEIGHT
+    f.update(_replaced(id, older))
     if is_hub(n):
         f["hub"] = HUB_WEIGHT
     if _overdue(n):
@@ -162,6 +184,17 @@ def _factors(
         and (recency := _recency(d, current)) is not None
     ):
         f["recency"] = recency
+    return f
+
+
+def _replaced(id: str, older: frozenset[str]) -> dict:
+    """The `older_version` and `faded` factors of a page `older_versions` names: a plain frozenset
+    holds older versions only."""
+    f = {}
+    if id in getattr(older, "versions", older):
+        f["older_version"] = STALE_WEIGHT
+    if id in getattr(older, "faded", ()):
+        f["faded"] = FADED_WEIGHT
     return f
 
 

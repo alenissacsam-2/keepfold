@@ -136,8 +136,10 @@ def test_a_downgraded_goals_revise_says_it_is_saved_not_waiting(vault):
 
     out = serve(vault, body)
     assert out["changed"] is True and "waits" not in out["next"] and "(ask)" in out["next"]
-    goals = (vault / "me" / "goals.md").read_text("utf-8")  # a revise says since when
-    assert re.search(r"\n- Pass the Hyland OA \(since \d{4}-\d\d-\d\d\) \^c-", goals)
+    # the yes did not count, so the guess does not replace the user's line: it is saved beside it
+    assert out["held"] in ("outside", "stable")
+    goals = (vault / "me" / "goals.md").read_text("utf-8")
+    assert re.search(r"\n- Pass the OA \^c-goals\n- Pass the Hyland OA \^c-", goals)
 
 
 def test_a_line_no_turn_says_is_downgraded(vault):
