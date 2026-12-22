@@ -54,11 +54,108 @@ export function drawField(cv: HTMLCanvasElement, W: number, H: number, ink: stri
   }
 }
 
+/** What one frame's passes read: made once per engine, refreshed at the top of each draw (no allocation per frame). */
+type Scene = {
+  ctx: CanvasRenderingContext2D; L: Layout; col: Colors; tier: Uint8Array; halo: HTMLCanvasElement[]; dot: HTMLCanvasElement[]; coralGlow: HTMLCanvasElement;
+  cam: Cam; W: number; H: number; k: number; zr: number; lv: Level; sel: Pick;
+};
+
+// the clusters' places (for the pills) and their halos
+function drawHalos(s: Scene, cx: Float32Array, cy: Float32Array) {
+  const { ctx, L, cam, k, W, H, lv, sel } = s;
+  for (let c = 0; c < L.clusters.length; c++) {
+    const C = L.clusters[c], x = C.x * k + cam.x, y = C.y * k + cam.y, R = C.rad * HALO * k;
+    cx[c] = x; cy[c] = y;
+    if (x + R < 0 || y + R < 0 || x - R > W || y - R > H) continue;
+    ctx.globalAlpha = (lv === 'halo' ? 0.55 : 0.26) * (sel && sel.kind === 'cluster' && sel.i !== c ? 0.5 : 1);
+    ctx.drawImage(s.halo[C.slot], x - R, y - R, 2 * R, 2 * R);
+  }
+}
+
+// the memories: one path per (tier, colour, brightness), so a frame is a few dozen fills
+function drawMemories(s: Scene) {
+  const { ctx, L, cam, k, W, H, zr, tier } = s;
+  for (let tr = 0; tr < 3; tr++) {
+    const am = TIER_ALPHA[tr] * (s.lv === 'halo' ? 0.7 : 1);
+    for (let slot = 0; slot < SLOTS; slot++) {
+      ctx.fillStyle = s.col.slot[slot];
+      for (let b = 0; b < BUCKETS; b++) {
+        const from = L.starts[slot * BUCKETS + b], to = L.starts[slot * BUCKETS + b + 1];
+        if (from === to) continue;
+        ctx.globalAlpha = ALPHAS[b] * am;
+        ctx.beginPath();
+        let any = false;
+        for (let j = from; j < to; j++) {
+          const i = L.order[j];
+          if (tier[i] !== tr) continue;
+          const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
+          if (x < -8 || y < -8 || x > W + 8 || y > H + 8) continue;
+          const r = L.r[i] * zr;
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, TAU);
+          any = true;
+        }
+        if (any) ctx.fill();
+      }
+    }
+  }
+}
+
+// the bigger stars get a soft glow
+function drawBigGlows(s: Scene) {
+  const { ctx, L, cam, k, W, H, zr, tier } = s;
+  for (let j = 0; j < L.bigIdx.length; j++) {
+    const i = L.bigIdx[j];
+    if (tier[i] === 0) continue;
+    const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y, R = L.r[i] * zr * 3;
+    if (x < -R || y < -R || x > W + R || y > H + R) continue;
+    ctx.globalAlpha = 0.16 * TIER_ALPHA[tier[i]];
+    ctx.drawImage(s.dot[L.slot[i]], x - R, y - R, 2 * R, 2 * R);
+  }
+}
+
+// due for review: a hollow ring, 1.5 px
+function drawDueRings(s: Scene) {
+  const { ctx, L, cam, k, W, H, zr, tier } = s;
+  ctx.strokeStyle = s.col.ring; ctx.lineWidth = 1.5;
+  for (let tr = 1; tr < 3; tr++) {
+    ctx.globalAlpha = 0.85 * TIER_ALPHA[tr];
+    ctx.beginPath();
+    for (let j = 0; j < L.dueIdx.length; j++) {
+      const i = L.dueIdx[j];
+      if (tier[i] !== tr) continue;
+      const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
+      if (x < -8 || y < -8 || x > W + 8 || y > H + 8) continue;
+      const r = L.r[i] * zr + 3;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.stroke();
+  }
+}
+
+// kept in the last hour: the one solid coral
+function drawFresh(s: Scene, now: number, stats: { fresh: number }) {
+  const { ctx, L, cam, k, zr, tier } = s;
+  ctx.fillStyle = s.col.coral;
+  for (let j = 0; j < L.keptIdx.length; j++) {
+    const i = L.keptIdx[j];
+    if (tier[i] === 0 || !keptLastHour(L.kept[i], now)) continue;
+    stats.fresh++;
+    const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
+    ctx.globalAlpha = 0.5 * TIER_ALPHA[tier[i]];
+    ctx.drawImage(s.coralGlow, x - 14, y - 14, 28, 28);
+    ctx.globalAlpha = TIER_ALPHA[tier[i]];
+    ctx.beginPath(); ctx.arc(x, y, Math.max(2.4, L.r[i] * zr), 0, TAU); ctx.fill();
+  }
+}
+
 export function createEngine(cv: HTMLCanvasElement, L: Layout, col: Colors, hooks: Hooks, reduced: () => boolean) {
   const ctx = cv.getContext('2d')!;
   const halo = col.slot.map((c) => glow(c, 128)), dot = col.slot.map((c) => glow(c, 32));
   const coralGlow = glow(col.coral, 64);
   const tier = new Uint8Array(L.n).fill(2);
+  const scene: Scene = { ctx, L, col, tier, halo, dot, coralGlow, cam: { k: 1, x: 0, y: 0 }, W: 0, H: 0, k: 1, zr: 1, lv: 'halo', sel: null };
   const cx = new Float32Array(L.clusters.length), cy = new Float32Array(L.clusters.length);
   const ego = { idx: new Int32Array(EGO_MAX), n: 0, text: [] as string[], width: [] as number[], placed: [] as Label[], from: -1 };
   let W = 0, H = 0, dpr = 1, cam: Cam = { k: 1, x: 0, y: 0 }, fitK = 1, safe: Safe = safeArea({ bar: 0, dock: 0, drawer: 0, open: false });
@@ -100,76 +197,12 @@ export function createEngine(cv: HTMLCanvasElement, L: Layout, col: Colors, hook
     ctx.clearRect(0, 0, W, H);
     const lv = level();
     stats.arcs = 0; stats.fresh = 0;
-    // the clusters' places (for the pills) and their halos
-    for (let c = 0; c < L.clusters.length; c++) {
-      const C = L.clusters[c], x = C.x * k + cam.x, y = C.y * k + cam.y, R = C.rad * HALO * k;
-      cx[c] = x; cy[c] = y;
-      if (x + R < 0 || y + R < 0 || x - R > W || y - R > H) continue;
-      ctx.globalAlpha = (lv === 'halo' ? 0.55 : 0.26) * (sel && sel.kind === 'cluster' && sel.i !== c ? 0.5 : 1);
-      ctx.drawImage(halo[C.slot], x - R, y - R, 2 * R, 2 * R);
-    }
-    // the memories: one path per (tier, colour, brightness), so a frame is a few dozen fills
-    for (let tr = 0; tr < 3; tr++) {
-      const am = TIER_ALPHA[tr] * (lv === 'halo' ? 0.7 : 1);
-      for (let s = 0; s < SLOTS; s++) {
-        ctx.fillStyle = col.slot[s];
-        for (let b = 0; b < BUCKETS; b++) {
-          const from = L.starts[s * BUCKETS + b], to = L.starts[s * BUCKETS + b + 1];
-          if (from === to) continue;
-          ctx.globalAlpha = ALPHAS[b] * am;
-          ctx.beginPath();
-          let any = false;
-          for (let j = from; j < to; j++) {
-            const i = L.order[j];
-            if (tier[i] !== tr) continue;
-            const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
-            if (x < -8 || y < -8 || x > W + 8 || y > H + 8) continue;
-            const r = L.r[i] * zr;
-            ctx.moveTo(x + r, y);
-            ctx.arc(x, y, r, 0, TAU);
-            any = true;
-          }
-          if (any) ctx.fill();
-        }
-      }
-    }
-    // the bigger stars get a soft glow
-    for (let j = 0; j < L.bigIdx.length; j++) {
-      const i = L.bigIdx[j];
-      if (tier[i] === 0) continue;
-      const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y, R = L.r[i] * zr * 3;
-      if (x < -R || y < -R || x > W + R || y > H + R) continue;
-      ctx.globalAlpha = 0.16 * TIER_ALPHA[tier[i]];
-      ctx.drawImage(dot[L.slot[i]], x - R, y - R, 2 * R, 2 * R);
-    }
-    // due for review: a hollow ring, 1.5 px
-    ctx.strokeStyle = col.ring; ctx.lineWidth = 1.5;
-    for (let tr = 1; tr < 3; tr++) {
-      ctx.globalAlpha = 0.85 * TIER_ALPHA[tr];
-      ctx.beginPath();
-      for (let j = 0; j < L.dueIdx.length; j++) {
-        const i = L.dueIdx[j];
-        if (tier[i] !== tr) continue;
-        const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
-        if (x < -8 || y < -8 || x > W + 8 || y > H + 8) continue;
-        const r = L.r[i] * zr + 3;
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, TAU);
-      }
-      ctx.stroke();
-    }
-    // kept in the last hour: the one solid coral
-    ctx.fillStyle = col.coral;
-    for (let j = 0; j < L.keptIdx.length; j++) {
-      const i = L.keptIdx[j];
-      if (tier[i] === 0 || !keptLastHour(L.kept[i], now)) continue;
-      stats.fresh++;
-      const x = L.x[i] * k + cam.x, y = L.y[i] * k + cam.y;
-      ctx.globalAlpha = 0.5 * TIER_ALPHA[tier[i]];
-      ctx.drawImage(coralGlow, x - 14, y - 14, 28, 28);
-      ctx.globalAlpha = TIER_ALPHA[tier[i]];
-      ctx.beginPath(); ctx.arc(x, y, Math.max(2.4, L.r[i] * zr), 0, TAU); ctx.fill();
-    }
+    scene.cam = cam; scene.W = W; scene.H = H; scene.k = k; scene.zr = zr; scene.lv = lv; scene.sel = sel;
+    drawHalos(scene, cx, cy);
+    drawMemories(scene);
+    drawBigGlows(scene);
+    drawDueRings(scene);
+    drawFresh(scene, now, stats);
     if (sel && sel.kind === 'cluster') drawArcs(t, fading, k);
     if (lv === 'ego') drawEgo(k);
     ctx.strokeStyle = col.ring; ctx.lineWidth = 1.5;

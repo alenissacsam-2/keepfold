@@ -7,7 +7,7 @@ import { modelPill, sourcesPill } from '../chat/honest';
 import { Btn, Icon, Pill, Tile } from '../kit';
 import { ChatSettings } from '../chat/Settings';
 import {
-  attachFile, cs, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData,
+  attachFile, cs, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
 } from '../chat/state';
 import '../chat/chat.css';
 import { registerAction } from '../palette';
@@ -28,6 +28,62 @@ registerAction({ id: 'new-chat', verb: 'Chat', title: t('New chat'), keywords: '
 
 const KIND_WORD: Record<string, string> = { note: t('Note'), chat: t('Saved chat'), browse: t('Browsing'), file: t('File') };
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+
+// the empty log: what to ask, from the examples that fit what the vault already holds
+function EmptyChat({ missing }: { missing: string[] }) {
+  return (
+    <div className="chat-empty">
+      <p>{t("Ask about anything you've saved or browsed.")}</p>
+      {missing.length > 0 && <p>{t('Until then, Chat can still answer questions like these from what Keepfold already has:')}</p>}
+      <Tile className="chat-starters">
+        <div className="examples">
+          {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
+            <Btn key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Btn>
+          ))}
+        </div>
+      </Tile>
+    </div>
+  );
+}
+
+// the pages the last answer used
+function UsedPages({ used }: { used: Src[] }) {
+  return (
+    <Tile as="section" className="chat-pages" id="chat-pages" tabIndex={-1} aria-label={t('Pages this answer used')}>
+      <p className="label">{t('Pages this answer used')}</p>
+      {used.map((u, i) => (
+        <div key={i} className="cpage-row">
+          <div className="h"><span className="num">{u.n ?? i + 1}</span>{u.title || u.path}</div>
+          <div className="k">{[KIND_WORD[u.kind] || u.kind, u.day].filter(Boolean).join(', ')}</div>
+        </div>
+      ))}
+    </Tile>
+  );
+}
+
+// the side list of past chats, or a line when there are none
+function PastChats({ chats, id }: { chats: ChatItem[]; id: string | null }) {
+  return chats.length ? (
+    <Tile as="section" className="chat-past" aria-label={t('Past chats')}>
+      <p className="label">{t('Past chats')}</p>
+      <ul className="chat-list" aria-label={t('Past chats')}>
+        {chats.map((c) => (
+          <li key={c.id} className={'chat-item' + (c.id === id ? ' on' : '')}>
+            <button type="button" className="chat-open" aria-current={c.id === id ? 'true' : undefined} onClick={() => openChat(c.id)}>
+              <span className="t">{c.title}</span>
+              <span className="d">{daysAgo(c.updated)}</span>
+            </button>
+            <Btn variant="ghost" className="chat-del" aria-label={t('Delete chat: {title}', { title: c.title })} onClick={() => deleteChat(c)}>
+              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+            </Btn>
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  ) : (
+    <section className="chat-past chat-past-none" aria-label={t('Past chats')}><p className="soft small">{t('No chats yet. Ask something to start one.')}</p></section>
+  );
+}
 
 function Chat({ d }: { d: ChatData }) {
   const s = useStore(cs);
@@ -120,59 +176,20 @@ function Chat({ d }: { d: ChatData }) {
               </Fragment>
             ))}
             {s.tail?.fail && <Failed fail={s.tail.fail} />}
-            {!all.length && !s.tail && (
-              <div className="chat-empty">
-                <p>{t("Ask about anything you've saved or browsed.")}</p>
-                {missing.length > 0 && <p>{t('Until then, Chat can still answer questions like these from what Keepfold already has:')}</p>}
-                <Tile className="chat-starters">
-                  <div className="examples">
-                    {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
-                      <Btn key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Btn>
-                    ))}
-                  </div>
-                </Tile>
-              </div>
-            )}
+            {!all.length && !s.tail && <EmptyChat missing={missing} />}
           </div>
           {drop && <p className="drop-line">{t('Drop to attach')}</p>}
         </div>
       </div>
       <aside className="chat-side" id="chat-side">
-        {used && (
-          <Tile as="section" className="chat-pages" id="chat-pages" tabIndex={-1} aria-label={t('Pages this answer used')}>
-            <p className="label">{t('Pages this answer used')}</p>
-            {used.map((u, i) => (
-              <div key={i} className="cpage-row">
-                <div className="h"><span className="num">{u.n ?? i + 1}</span>{u.title || u.path}</div>
-                <div className="k">{[KIND_WORD[u.kind] || u.kind, u.day].filter(Boolean).join(', ')}</div>
-              </div>
-            ))}
-          </Tile>
-        )}
+        {used && <UsedPages used={used} />}
         {lastBot?.quiet && !s.busy && (
           <Tile className="chat-priv" id="chat-quiet">
             <p><Icon icon={Lock} size={18} />{t('Nothing left this computer')}</p>
             <span className="soft">{t('The model runs here; your notes stay here.')}</span>
           </Tile>
         )}
-        {chats.length ? (
-          <Tile as="section" className="chat-past" aria-label={t('Past chats')}>
-            <p className="label">{t('Past chats')}</p>
-            <ul className="chat-list" aria-label={t('Past chats')}>
-              {chats.map((c) => (
-                <li key={c.id} className={'chat-item' + (c.id === s.id ? ' on' : '')}>
-                  <button type="button" className="chat-open" aria-current={c.id === s.id ? 'true' : undefined} onClick={() => openChat(c.id)}>
-                    <span className="t">{c.title}</span>
-                    <span className="d">{daysAgo(c.updated)}</span>
-                  </button>
-                  <Btn variant="ghost" className="chat-del" aria-label={t('Delete chat: {title}', { title: c.title })} onClick={() => deleteChat(c)}>
-                    <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                  </Btn>
-                </li>
-              ))}
-            </ul>
-          </Tile>
-        ) : <section className="chat-past chat-past-none" aria-label={t('Past chats')}><p className="soft small">{t('No chats yet. Ask something to start one.')}</p></section>}
+        <PastChats chats={chats} id={s.id} />
       </aside>
       <Composer />
     </div>

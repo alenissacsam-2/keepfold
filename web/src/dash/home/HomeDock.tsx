@@ -34,6 +34,32 @@ const Need = ({ what, why }: { what: 'llm' | 'setup'; why: string }) => (
   <p className="hm-need-line">{why + ' '}<a href={what === 'llm' ? '/manage#llm' : '/manage#setup'}>{what === 'llm' ? t('Set up a local model') : t('Finish setup')}</a></p>
 );
 
+/** What the answer box shows for the current state: thinking, a failure with its fix, or the answer with its sources. */
+function AnswerBody({ out, pages }: { out: Out; pages: NonNullable<ReturnType<typeof useHome>>['pages'] }) {
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  if (out.k === 'thinking') return <p className="hm-soft">{t('Thinking…')}</p>;
+  if (out.k === 'fail') {
+    const what = out.code === 'no_local_model' ? 'llm' : out.code === 'not_set_up' ? 'setup' : null;
+    return what ? <Need what={what} why={out.message} /> : <p className="hm-need-line">{out.message}</p>;
+  }
+  if (out.k !== 'answer') return null;
+  return (
+    <>
+      <div className="md">{md(out.text, { resolve: (id: string) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
+      {out.src.length > 0 && (
+        <ul className="hm-chips" aria-label={t('Sources')}>
+          {out.src.map((s) => {
+            const p = pages.find((x) => x.path === s.path), label = `${s.n} ${s.title || s.path}`;
+            return <li key={s.n}>{p
+              ? <button type="button" data-user-content aria-label={t('Open source {n}: {title}', { n: String(s.n), title: p.title })} onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{label}</button>
+              : <span data-user-content>{label}</span>}</li>;
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
 // The ask bar of Home and the Brain: Enter asks the app's chat (the answer and its numbered sources open above the bar, on the page
 // the person is on), Ctrl or Meta Enter keeps the line (the call the desktop's quick capture box makes), Escape closes the answer.
 // `frame` words the question for the page (the Brain names the picked cluster). Live only: the snapshot has no dock (App.tsx).
@@ -98,37 +124,13 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     return true;
   }
 
-  const byId = new Map(pages.map((p) => [p.id, p]));
-  const body = (() => {
-    if (out.k === 'thinking') return <p className="hm-soft">{t('Thinking…')}</p>;
-    if (out.k === 'fail') {
-      const what = out.code === 'no_local_model' ? 'llm' : out.code === 'not_set_up' ? 'setup' : null;
-      return what ? <Need what={what} why={out.message} /> : <p className="hm-need-line">{out.message}</p>;
-    }
-    if (out.k !== 'answer') return null;
-    return (
-      <>
-        <div className="md">{md(out.text, { resolve: (id: string) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
-        {out.src.length > 0 && (
-          <ul className="hm-chips" aria-label={t('Sources')}>
-            {out.src.map((s) => {
-              const p = pages.find((x) => x.path === s.path), label = `${s.n} ${s.title || s.path}`;
-              return <li key={s.n}>{p
-                ? <button type="button" data-user-content aria-label={t('Open source {n}: {title}', { n: String(s.n), title: p.title })} onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{label}</button>
-                : <span data-user-content>{label}</span>}</li>;
-            })}
-          </ul>
-        )}
-      </>
-    );
-  })();
   const open = out.k !== 'none';
   const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOut({ k: 'none' }); input.current?.focus(); } };
   return (
     <div className="hm-dockbox" onKeyDown={close} onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}>
       {(open || (focused && need)) && (
         <Tile as="section" className="hm-answer" data-open={open || undefined} aria-label={t('Ask your notes')}>
-          <div aria-live="polite" aria-busy={out.k === 'thinking'}>{open ? body : need}</div>
+          <div aria-live="polite" aria-busy={out.k === 'thinking'}>{open ? <AnswerBody out={out} pages={pages} /> : need}</div>
           {open && (
             <div className="hm-answer-foot">
               <a className="hm-open" href="/manage#chat">{t('Open full chat')}</a>

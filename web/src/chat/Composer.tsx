@@ -33,6 +33,45 @@ function FileChip({ f }: { f: FileLine }) {
   );
 }
 
+// what is attached to the next message: files, referenced notes, a file being read, a file error
+function AttachedChips({ s }: { s: ReturnType<typeof cs.get> }) {
+  return (
+    <div id="chat-files" className="chips">
+      {s.files.map((f) => <FileChip key={f.id} f={f} />)}
+      {s.pages.map((pg) => (
+        <p key={pg.id} className="chip-line">
+          <span>{pg.title}</span>{' '}
+          <Btn variant="ghost" sm aria-label={t('Remove {name}', { name: pg.title })} onClick={() => cs.set({ pages: cs.get().pages.filter((x) => x !== pg) })}>{t('Remove')}</Btn>
+        </p>
+      ))}
+      {s.reading && <p className="help">{t('Reading {name}…', { name: s.reading })}</p>}
+      {s.fileErr && <p className="help" role="alert">{s.fileErr}</p>}
+    </div>
+  );
+}
+
+// the "#" list of notes to reference; the box keeps focus while one is picked
+function PickList({ p, ta, open }: { p: ReturnType<typeof pk.get>; ta: React.RefObject<HTMLTextAreaElement | null>; open: boolean }) {
+  return (
+      <ul id="chat-pk" className="pk-list" role="listbox" aria-label={t('Pages to attach')} hidden={!open}>
+        {p.rows.map((r, i) => (
+          <li
+            key={r.id}
+            id={`chat-pk-${i}`}
+            role="option"
+            className="pk-row"
+            aria-selected={i === p.at}
+            onMouseDown={(e) => e.preventDefault()} // the box keeps focus
+            onClick={() => ta.current && pkPick(ta.current, i)}
+          >
+            <span className="pk-t">{r.title}</span>
+            <span className="pk-k">{r.kind}</span>
+          </li>
+        ))}
+      </ul>
+  );
+}
+
 export function Composer() {
   const s = useStore(cs), p = useStore(pk);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -47,17 +86,7 @@ export function Composer() {
           {t('New text')}
         </Btn>
       )}
-      <div id="chat-files" className="chips">
-        {s.files.map((f) => <FileChip key={f.id} f={f} />)}
-        {s.pages.map((pg) => (
-          <p key={pg.id} className="chip-line">
-            <span>{pg.title}</span>{' '}
-            <Btn variant="ghost" sm aria-label={t('Remove {name}', { name: pg.title })} onClick={() => cs.set({ pages: cs.get().pages.filter((x) => x !== pg) })}>{t('Remove')}</Btn>
-          </p>
-        ))}
-        {s.reading && <p className="help">{t('Reading {name}…', { name: s.reading })}</p>}
-        {s.fileErr && <p className="help" role="alert">{s.fileErr}</p>}
-      </div>
+      <AttachedChips s={s} />
       <div className="crow">
         <button type="button" className="ks-plus" aria-label={t('Attach a file')} onClick={() => pick.current?.click()}>
           <Icon icon={Paperclip} size={20} />
@@ -108,22 +137,7 @@ export function Composer() {
             void attachFile(f);
           }}
         />
-        <ul id="chat-pk" className="pk-list" role="listbox" aria-label={t('Pages to attach')} hidden={!open}>
-          {p.rows.map((r, i) => (
-            <li
-              key={r.id}
-              id={`chat-pk-${i}`}
-              role="option"
-              className="pk-row"
-              aria-selected={i === p.at}
-              onMouseDown={(e) => e.preventDefault()} // the box keeps focus
-              onClick={() => ta.current && pkPick(ta.current, i)}
-            >
-              <span className="pk-t">{r.title}</span>
-              <span className="pk-k">{r.kind}</span>
-            </li>
-          ))}
-        </ul>
+        <PickList p={p} ta={ta} open={open} />
       </div>
     </div>
   );

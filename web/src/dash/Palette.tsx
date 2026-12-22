@@ -55,6 +55,25 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
   return out;
 }
 
+// the result groups, one row each; picking a row (Enter or click) runs it
+function ResultList({ groups, go }: { groups: ReturnType<typeof build>; go: (r: Row) => void }) {
+  return (
+    <Command.List className="pal-list">
+      {groups.map((g) => (
+        <Command.Group key={g.heading} heading={g.heading} className="pal-group">
+          {g.rows.map((r) => (
+            <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
+              <span className="pal-ttl">{r.title}</span>
+              <span className="pal-right">{r.right}</span>
+              {r.sub && <span className="pal-sub" data-user-content>{r.sub}</span>}
+            </Command.Item>
+          ))}
+        </Command.Group>
+      ))}
+    </Command.List>
+  );
+}
+
 export default function Palette({ sections }: { sections: Section[] }) {
   const { open, q: saved, from } = useStore(palette);
   const home = useStore(dash).home;
@@ -137,19 +156,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
                 }
               }}
             />
-            <Command.List className="pal-list">
-              {groups.map((g) => (
-                <Command.Group key={g.heading} heading={g.heading} className="pal-group">
-                  {g.rows.map((r) => (
-                    <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
-                      <span className="pal-ttl">{r.title}</span>
-                      <span className="pal-right">{r.right}</span>
-                      {r.sub && <span className="pal-sub" data-user-content>{r.sub}</span>}
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              ))}
-            </Command.List>
+            <ResultList groups={groups} go={go} />
             {trimmed && !rows.length && <p className="pal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
           </Command>
           <p className="pal-foot">{t('Enter opens, arrows move, Esc closes.')}</p>

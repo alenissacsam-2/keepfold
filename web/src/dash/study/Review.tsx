@@ -17,6 +17,32 @@ type Queue = { cards: Card[]; due: number };
 // the rating is the number sent (1 to 4) and the key that gives it
 const RATES: [number, string][] = [[1, t('Again')], [2, t('Hard')], [3, t('Good')], [4, t('Easy')]];
 
+/** One card: the question, then the answer and the four rates once shown. The caller keys it by card, so it starts hidden. */
+function CardFace({ card, shown, failed, reveal, rate }: { card: Card; shown: boolean; failed: boolean; reveal: () => void; rate: (n: number) => void }) {
+  return (
+    <div className="st4-rv-card">
+      <p className="t-label st4-rv-c" data-user-content>{card.title}</p>
+      <p className="st4-rv-q" data-user-content>{card.question}</p>
+      <div className="st4-rv-a" aria-live="polite">
+        {shown && <p data-user-content={card.answer ? "" : undefined}>{card.answer || t('No saved answer for this one. Think it through, then rate it.')}</p>}
+      </div>
+      {shown
+        ? (
+          <div className="st4-rv-rates" role="group" aria-label={t('How well did you remember it?')}>
+            {RATES.map(([n, word]) => (
+              <button key={n} type="button" className="st4-rate" data-st4-next={n === 3 ? '' : undefined} onClick={() => rate(n)}>
+                <span>{word}</span><kbd className="t-data" aria-hidden="true">{n}</kbd>
+              </button>
+            ))}
+          </div>
+        )
+        : <Btn variant="primary" className="st4-rv-show" data-st4-next="" onClick={reveal}>{t('Show answer')}</Btn>}
+      {failed && <p className="st4-rv-err" role="alert">{t('That did not save. Try again.')}</p>}
+      <p className="t-soft st4-rv-keys">{t('Space shows the answer. Keys 1 to 4 rate it.')}</p>
+    </div>
+  );
+}
+
 /** One run through the cards. Mounted fresh on each open, so it starts at the first card with nothing shown. */
 function Session({ cards, close }: { cards: Card[]; close: () => void }) {
   const [at, setAt] = useState(0), [shown, setShown] = useState(false), [rated, setRated] = useState(0), [failed, setFailed] = useState(false);
@@ -90,26 +116,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
       <span className="st4-rv-bar" aria-hidden="true"><i style={{ width: `${(at / cards.length) * 100}%` }} /></span>
       {card
         ? (
-          <div className="st4-rv-card" key={card.id}>
-            <p className="t-label st4-rv-c" data-user-content>{card.title}</p>
-            <p className="st4-rv-q" data-user-content>{card.question}</p>
-            <div className="st4-rv-a" aria-live="polite">
-              {shown && <p data-user-content={card.answer ? "" : undefined}>{card.answer || t('No saved answer for this one. Think it through, then rate it.')}</p>}
-            </div>
-            {shown
-              ? (
-                <div className="st4-rv-rates" role="group" aria-label={t('How well did you remember it?')}>
-                  {RATES.map(([n, word]) => (
-                    <button key={n} type="button" className="st4-rate" data-st4-next={n === 3 ? '' : undefined} onClick={() => void rate(n)}>
-                      <span>{word}</span><kbd className="t-data" aria-hidden="true">{n}</kbd>
-                    </button>
-                  ))}
-                </div>
-              )
-              : <Btn variant="primary" className="st4-rv-show" data-st4-next="" onClick={() => setShown(true)}>{t('Show answer')}</Btn>}
-            {failed && <p className="st4-rv-err" role="alert">{t('That did not save. Try again.')}</p>}
-            <p className="t-soft st4-rv-keys">{t('Space shows the answer. Keys 1 to 4 rate it.')}</p>
-          </div>
+          <CardFace key={card.id} card={card} shown={shown} failed={failed} reveal={() => setShown(true)} rate={(n) => void rate(n)} />
         )
         : (
           <div className="st4-rv-card st4-rv-end">

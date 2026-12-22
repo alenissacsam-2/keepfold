@@ -1,5 +1,5 @@
 import { Check, Copy, NotebookPen, TriangleAlert } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
@@ -202,6 +202,41 @@ const showPages = () => {
   el?.focus({ preventScroll: true });
 };
 
+/** Under an answer: how sure it is, what changed, what was read, and the flags (a quote no passage holds, a stop). */
+function Evidence({ m, live, nSources, pageLink }: { m: Msg; live: boolean; nSources: number; pageLink: (x: Conflict['new']) => ReactNode }) {
+  const cov = m.coverage, c = m.certainty, hz = m.horizon;
+  const evidence = !live && !m.stopped && c;
+  return (
+    <>
+    {evidence && (
+      <p className="chat-evidence">
+        <span>
+          {c === 'exact' ? t('Exact: counted or quoted from your pages')
+            : c === 'grounded' ? t('From {n} of your pages', { n: String(nSources) })
+              : c === 'thin' ? tr('{thin}: check the sources', { thin: <strong>{t('Thin')}</strong> }) : t('Nothing on record')}
+        </span>
+        {(c === 'thin' || c === 'none') && hz?.first && hz.last && <>{' '}<span className="hz">{t('Your data covers {from} to {to}', { from: monthYear(hz.first), to: monthYear(hz.last) })}</span></>}
+      </p>
+    )}
+    {evidence && (m.conflicts || []).map((x, i) => (
+      <p key={i} className="chat-evidence chat-conflict">
+        {tr('Changed: {new}{newDay} replaces {old}{oldDay}', { new: pageLink(x.new), newDay: withDay(x.new.day), old: pageLink(x.old), oldDay: withDay(x.old.day) })}
+      </p>
+    ))}
+    {cov && !live && (
+      <p className="soft small cov">
+        {cov.also?.length ? t('{matches}. Also searched: {list}', { matches: readLine(cov), list: cov.also.join(', ') }) : readLine(cov)}
+      </p>
+    )}
+    {/* quotes no cited passage holds: the model may have made them up */}
+    {m.unquoted && m.unquoted.length > 0 && !live && (
+      <p className="soft small cov qflag">{t('Quote not found in a cited passage: {quotes}', { quotes: m.unquoted.map((q) => `“${q}”`).join(', ') })}</p>
+    )}
+    {m.stopped && <p className="soft small stopped"><Icon icon={TriangleAlert} size={14} />{t('Stopped before the end.')}</p>}
+    </>
+  );
+}
+
 /** An answer: `live` while it streams (a caret, no Copy, no evidence yet). */
 export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const [shown, setShown] = useState<Src | null>(null);
@@ -247,9 +282,6 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
     const s = [...srcs, ...searched].find((y) => y.path === x.path) || (extra.current[x.path] ??= { path: x.path, kind: 'note', at: 0, len: 0 });
     return <button type="button" className="linkbtn" aria-pressed={isOpen(s)} onClick={() => open(s)}>{x.title || x.path}</button>;
   };
-  const cov = m.coverage;
-  const c = m.certainty, hz = m.horizon;
-  const evidence = !live && !m.stopped && c;
   return (
     <div className="msg bot">
       <span className="av" aria-hidden="true">{AV}</span>
@@ -285,31 +317,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
             {(srcs.length > 0 || searched.length > 0) && <Btn variant="ghost" sm onClick={showPages}>{t('Show the pages')}</Btn>}
           </div>
         )}
-      {evidence && (
-        <p className="chat-evidence">
-          <span>
-            {c === 'exact' ? t('Exact: counted or quoted from your pages')
-              : c === 'grounded' ? t('From {n} of your pages', { n: String(srcs.length) })
-                : c === 'thin' ? tr('{thin}: check the sources', { thin: <strong>{t('Thin')}</strong> }) : t('Nothing on record')}
-          </span>
-          {(c === 'thin' || c === 'none') && hz?.first && hz.last && <>{' '}<span className="hz">{t('Your data covers {from} to {to}', { from: monthYear(hz.first), to: monthYear(hz.last) })}</span></>}
-        </p>
-      )}
-      {evidence && (m.conflicts || []).map((x, i) => (
-        <p key={i} className="chat-evidence chat-conflict">
-          {tr('Changed: {new}{newDay} replaces {old}{oldDay}', { new: pageLink(x.new), newDay: withDay(x.new.day), old: pageLink(x.old), oldDay: withDay(x.old.day) })}
-        </p>
-      ))}
-      {cov && !live && (
-        <p className="soft small cov">
-          {cov.also?.length ? t('{matches}. Also searched: {list}', { matches: readLine(cov), list: cov.also.join(', ') }) : readLine(cov)}
-        </p>
-      )}
-      {/* quotes no cited passage holds: the model may have made them up */}
-      {m.unquoted && m.unquoted.length > 0 && !live && (
-        <p className="soft small cov qflag">{t('Quote not found in a cited passage: {quotes}', { quotes: m.unquoted.map((q) => `“${q}”`).join(', ') })}</p>
-      )}
-      {m.stopped && <p className="soft small stopped"><Icon icon={TriangleAlert} size={14} />{t('Stopped before the end.')}</p>}
+        <Evidence m={m} live={live} nSources={srcs.length} pageLink={pageLink} />
       </div>
     </div>
   );
