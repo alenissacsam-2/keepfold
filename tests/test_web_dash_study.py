@@ -714,7 +714,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
             ),
             E("where", text("#view-study .st4-where")),
             E("phases", text("#view-study .st4-phases li")),
-            E("comp", text("#view-study .st4-comp > ul > li")),
+            E("comp", text("#view-study .st4-cgroup li")),
             E(
                 "pill",
                 "[...document.querySelectorAll('#view-study .st4-comp .st4-pill')].map((p) => [p.textContent, p.dataset.stage])",
@@ -755,16 +755,19 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     assert v["where"] == [
         "Where you are Phase 2 sprint · No steps yet Steps come from your chats. Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due today Copy a prompt to add the steps"
     ]
-    assert v["phases"] == [
-        "1 Phase 1 sprint 21 of 177 steps ticked Ended 10 Nov",
-        "2 Phase 2 sprint No steps yet Now",
-    ]
+    assert (
+        v["phases"]
+        == [
+            "1 Phase 1 sprint Ended 10 Nov · 21 of 177 steps ticked",  # an ended phase: one line, its end first
+            "2 Phase 2 sprint No steps yet Now",
+        ]
+    )
     assert v["comp"] == [
-        "Acme Online test 1 concept OA in 3 days · Interview done, result not in "
+        "Acme OA 1 concept OA in 3 days · Interview: Waiting for result "
         "Asked: Heaps Last note: Asked <b>heaps</b> Acme online test in 3 days Copy mock prompt"
     ]  # the note is text, never markup
-    assert v["pill"] == [["Online test", "oa"], ["Rejected", "applied"]] and v["past"] == [
-        "Past companies (1)",
+    assert v["pill"] == [["OA", "oa"], ["Rejected", "rejected"]] and v["past"] == [
+        "Done 1",
         False,
     ]
     assert v["groups"] == ["Systems 1 of 3 solid", "Networks 1 of 1 solid"]
@@ -1181,7 +1184,8 @@ def test_hostile_text_in_paths_phases_companies_and_concepts_renders_as_text(tmp
         and d[1] == HOSTILE
         and HOSTILE in d[2]
         and d[3] == HOSTILE
-        and d[4] == HOSTILE
+        and d[4]
+        == "OA"  # the chip is the stage in words; the server's stage_word is no longer shown
         and d[5] == HOSTILE
         and d[6] == HOSTILE
         and HOSTILE in d[7]
