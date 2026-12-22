@@ -30,6 +30,28 @@ function overlays(box: HTMLElement): number[][] {
   return out;
 }
 
+// the lens, full view and look-quality controls over the stage
+function StageBar({ s }: { s: ReturnType<typeof bk.get> }) {
+  return (
+    <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
+      <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
+      <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
+      <span className="bk-look-lab t-label" aria-hidden="true">{t('Look quality')}</span>
+      <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
+    </div>
+  );
+}
+
+function ZoomPill({ press }: { press: (key: string) => void }) {
+  return (
+    <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
+      <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
+      <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>
+      <button type="button" aria-label={t('Fit the whole brain')} onClick={() => { unpick(); press(KEY.fit); }}><Icon icon={Maximize} size={18} /></button>
+    </div>
+  );
+}
+
 export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
   const s = useStore(bk);
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
@@ -142,17 +164,8 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
       {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
       {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
-        <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
-        <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
-        <span className="bk-look-lab t-label" aria-hidden="true">{t('Look quality')}</span>
-        <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
-      </div>
-      <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
-        <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
-        <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>
-        <button type="button" aria-label={t('Fit the whole brain')} onClick={() => { unpick(); press(KEY.fit); }}><Icon icon={Maximize} size={18} /></button>
-      </div>
+      <StageBar s={s} />
+      <ZoomPill press={press} />
     </div>
   );
 }

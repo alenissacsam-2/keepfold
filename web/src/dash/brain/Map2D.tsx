@@ -29,6 +29,49 @@ function measure(map: HTMLElement): Safe {
   });
 }
 
+type Selection = { p: Parameters<Engine['setSel']>[0]; near: Int32Array | null; cluster: number; names: { i: number; text: string }[] };
+
+/** What the engine is told for the picked cluster or page: its place, the ego links and the (at most 50) names the lens writes. */
+function engineSelection(D: BrainData, sel: ReturnType<typeof bk.get>['sel']): Selection {
+  const L = D.L;
+  let p: Selection['p'] = null, near: Int32Array | null = null, cluster = -1;
+  const names: Selection['names'] = [];
+  if (sel?.kind === 'cluster') {
+    const c = D.clusterAt.get(sel.id);
+    if (c !== undefined) {
+      p = { kind: 'cluster', i: c }; cluster = c;
+      const mine: number[] = [];
+      for (let i = 0; i < L.n; i++) if (L.cl[i] === c) mine.push(i);
+      for (const i of mine.sort((a, b) => L.r[b] - L.r[a]).slice(0, 50)) names.push({ i, text: String(D.pages[i]?.title) });
+    }
+  } else if (sel?.kind === 'page') {
+    const i = D.at.get(sel.id);
+    if (i !== undefined) {
+      p = { kind: 'page', i }; cluster = L.cl[i];
+      const n = ((D.pages[i]?.links ?? []) as string[]).map((l) => D.at.get(l)).filter((x): x is number => x !== undefined && x !== i);
+      near = Int32Array.from(n);
+      for (const q of [i, ...n].slice(0, 50)) names.push({ i: q, text: String(D.pages[q]?.title) });
+    }
+  }
+  return { p, near, cluster, names };
+}
+
+/** Keys on the map: plus, minus and zero zoom, arrows pan, Escape unpicks. */
+function mapKey(e: Engine | null, ev: React.KeyboardEvent) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || !e) return;
+  const step = 40;
+  if (ev.key === '+' || ev.key === '=') e.zoomBy(1.25);
+  else if (ev.key === '-' || ev.key === '−') e.zoomBy(1 / 1.25);
+  else if (ev.key === '0') e.reset();
+  else if (ev.key === 'ArrowLeft') e.pan(step, 0);
+  else if (ev.key === 'ArrowRight') e.pan(-step, 0);
+  else if (ev.key === 'ArrowUp') e.pan(0, step);
+  else if (ev.key === 'ArrowDown') e.pan(0, -step);
+  else if (ev.key === 'Escape') { if (bk.get().sel) { unpick(); ev.stopPropagation(); } return; }
+  else return;
+  ev.preventDefault();
+}
+
 export default function Map2D({ D }: { D: BrainData }) {
   const s = useStore(bk);
   const L = D.L, phone = useMedia('(max-width: 767.98px)');
@@ -102,26 +145,7 @@ export default function Map2D({ D }: { D: BrainData }) {
   useEffect(() => {
     const e = eng.current;
     if (!e) return;
-    const sel = s.sel;
-    let p: Parameters<Engine['setSel']>[0] = null, near: Int32Array | null = null, cluster = -1;
-    const names: { i: number; text: string }[] = [];
-    if (sel?.kind === 'cluster') {
-      const c = D.clusterAt.get(sel.id);
-      if (c !== undefined) {
-        p = { kind: 'cluster', i: c }; cluster = c;
-        const mine: number[] = [];
-        for (let i = 0; i < L.n; i++) if (L.cl[i] === c) mine.push(i);
-        for (const i of mine.sort((a, b) => L.r[b] - L.r[a]).slice(0, 50)) names.push({ i, text: String(D.pages[i]?.title) });
-      }
-    } else if (sel?.kind === 'page') {
-      const i = D.at.get(sel.id);
-      if (i !== undefined) {
-        p = { kind: 'page', i }; cluster = L.cl[i];
-        const n = ((D.pages[i]?.links ?? []) as string[]).map((l) => D.at.get(l)).filter((x): x is number => x !== undefined && x !== i);
-        near = Int32Array.from(n);
-        for (const q of [i, ...n].slice(0, 50)) names.push({ i: q, text: String(D.pages[q]?.title) });
-      }
-    }
+    const { p, near, cluster, names } = engineSelection(D, s.sel);
     e.setSel(p, p?.kind === 'cluster' ? D.links[p.i] : [], near, names);
     e.setTiers(hits, cluster);
   }, [D, s.sel, hits, L]);
@@ -150,21 +174,7 @@ export default function Map2D({ D }: { D: BrainData }) {
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   }, []);
-  const key = (ev: React.KeyboardEvent) => {
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const e = eng.current, step = 40;
-    if (!e) return;
-    if (ev.key === '+' || ev.key === '=') e.zoomBy(1.25);
-    else if (ev.key === '-' || ev.key === '−') e.zoomBy(1 / 1.25);
-    else if (ev.key === '0') e.reset();
-    else if (ev.key === 'ArrowLeft') e.pan(step, 0);
-    else if (ev.key === 'ArrowRight') e.pan(-step, 0);
-    else if (ev.key === 'ArrowUp') e.pan(0, step);
-    else if (ev.key === 'ArrowDown') e.pan(0, -step);
-    else if (ev.key === 'Escape') { if (bk.get().sel) { unpick(); ev.stopPropagation(); } return; }
-    else return;
-    ev.preventDefault();
-  };
+  const key = (ev: React.KeyboardEvent) => mapKey(eng.current, ev);
   const label = t('Map of {memories} in {clusters}, seen from above. Plus and minus zoom, arrows move, zero resets.', { memories: tn(L.n, '{n} memory', '{n} memories'), clusters: tn(L.clusters.length, '{n} cluster', '{n} clusters') });
   const sel = s.sel, hp = hover ? D.pages[hover.i] : null;
   return (
