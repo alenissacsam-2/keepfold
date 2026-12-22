@@ -1,20 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useMedia } from '../hooks';
 import PhoneTabs from './PhoneTabs';
+import { FOLD, readFold } from './fold';
 import { SearchContext } from './search';
 import Sidebar from './Sidebar';
 import type { Edition, Entry, NavId } from './nav';
-
-// The rail's fold is remembered; until the learner chooses, a wide window is open and a narrow one is folded.
-const FOLD = 'keepfold-rail';
-const readFold = (): 'open' | 'folded' | null => {
-  try {
-    const v = localStorage.getItem(FOLD);
-    return v === 'open' || v === 'folded' ? v : null;
-  } catch {
-    return null; /* storage off */
-  }
-};
 
 type Props = {
   /** which entry this is: `/` is the dashboard, `/manage` the app */

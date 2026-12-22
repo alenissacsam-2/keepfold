@@ -36,6 +36,7 @@ from test_web_skeleton import (  # noqa: F401  (a fixture)
     live,
 )
 
+from keepfold import dashboard
 from keepfold.app import server
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -98,7 +99,7 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
     html = (WEB / "dash.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',
-        '<script type="module" crossorigin src="./dash.js?t={{T}}">',
+        '<script type="module" blocking="render" crossorigin src="./dash.js?t={{T}}">',
     ]
     assert (
         "<style" not in html
@@ -130,6 +131,22 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
         re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 5
     )
     assert len(re.findall(r"url\(data:", css)) == 1 and "url(#" not in css
+
+
+def test_both_pages_paint_a_static_shell_that_a_snapshot_drops():
+    """The rail's outline sits in #root before the script runs, so a page change never shows a bare
+    sky, and the entry script blocks the first paint (a page change keeps the old page until the new
+    one is drawn; without it Chrome drops the cross-page view transition and logs an error). A
+    snapshot has its data inline and draws at once: no shell, no render block."""
+    for name in ("dash.html", "index.html"):
+        html = (WEB / name).read_text(encoding="utf-8")
+        assert html.count("data-static-shell") == 1 and 'aria-hidden="true"' in html, name
+        assert 'blocking="render" crossorigin src=' in html, name
+        assert html.index("data-static-shell") > html.index('id="root"'), name
+    snap = dashboard.render_dash_snapshot({"pages": []})
+    assert "<!--static-shell" not in snap and '<div class="ks" data-static-shell' not in snap
+    assert 'class="ks-ghost' not in snap and "ks-ghost ks-ghost" not in snap
+    assert 'blocking="render"' not in snap
 
 
 def test_no_html_sink_anywhere_in_the_dashboard_source():

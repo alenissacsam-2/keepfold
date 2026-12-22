@@ -61,6 +61,10 @@ class _Server(ThreadingHTTPServer):
     # it would let a second listener take the live port
     allow_reuse_address = os.name != "nt"
 
+    # the listen backlog: socketserver's default 5 refuses a burst (a page load fires about 12
+    # requests at once; a busy handler starves the accept loop) with ConnectionRefused; 64 queues it
+    request_queue_size = 64
+
     def __init__(self, *a, **kw):
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__(*a, **kw)

@@ -29,6 +29,8 @@ _SCRIPT_FONTS = {
     "anek-malayalam": re.compile("[\u0d00-\u0d7f]"),
 }
 _SCRIPT_CLOSE = re.compile(r"</script", re.IGNORECASE)
+# the outline the live page shows until its script draws (web/dash.html); a snapshot has no need
+_STATIC_SHELL = re.compile(r"<!--static-shell.*?<!--/static-shell-->", re.DOTALL)
 
 
 def _sha(script: str) -> str:
@@ -80,7 +82,9 @@ def _escape_script(js: str) -> str:
 
 def _inline_page(page: str, name: str, *, js: str, css: str, csp: str, blob: str) -> str:
     """The page with its `<name>.js` script and `<name>.css` link replaced by the inline code,
-    the CSP meta first in the head, and the data block last in the body."""
+    the CSP meta first in the head, and the data block last in the body. The live page's static
+    shell is dropped: the data is inline, so the page draws at once."""
+    page = _STATIC_SHELL.sub("", page)
     page = re.sub(
         rf'<script\b[^>]*\bsrc="\./{name}\.js[^"]*"[^>]*></script>',
         lambda m: f'<script type="module">{js}</script>',

@@ -321,5 +321,9 @@
     "Claude Code",
     "Claude Desktop",
     "GitHub Copilot CLI"
+  ],
+  "src/screens/how.tsx": [
+    "primary",
+    "secondary"
   ]
 }

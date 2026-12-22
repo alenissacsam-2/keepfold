@@ -8,6 +8,7 @@ import App from './App';
 import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
 import './input';
+import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
 import './parts.css';
@@ -17,6 +18,7 @@ import './shell/shell.css';
 import './shell/tokens.css'; // last: it lays the glass material over the sheets, the dialog, the toast and the chrome above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
+paintStaticShell(); // the shell in the page's HTML takes the rail's chosen width
 startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with
 initGlass(); // Tier 2 glass in Chromium
 startReactions(); // sounds and mascot moods, from data-sound and data-dock

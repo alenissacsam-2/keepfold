@@ -8,7 +8,7 @@ import SettingsIndex from './SettingsIndex';
 import SpaceSlot from './SpaceSlot';
 import './ShellStory';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
-import { api, embedded } from './api';
+import { api, embedded, hooks } from './api';
 import { app, setSpaces } from './state';
 import AppPalette from './AppPalette';
 import EgressDialog from './EgressDialog';
@@ -17,6 +17,8 @@ import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
 import { t } from './i18n';
 import { poll } from './job';
+import { loadSection } from './lifecycle';
+import Reconnecting from './Reconnecting';
 import { openPalette } from './palette';
 import { boot, route, show } from './route';
 import { META, SETTINGS, placeOf } from './sections';
@@ -37,11 +39,20 @@ export default function App() {
   useEffect(() => {
     const off = boot();
     if (embedded()) return off; // the snapshot has no server: nothing is asked
-    void api<{ edition?: string; spaces?: unknown }>('/api/business').then((b) => { setEdition(b.edition); setSpaces(b.spaces); }, () => {});
-    void reviewCount();
-    void egress();
-    void poll(true);
-    receiptsTick();
+    // what the first look asks; again when the app answers after being gone (api.ts), with the page that failed
+    const ask = () => {
+      void api<{ edition?: string; spaces?: unknown }>('/api/business').then((b) => { setEdition(b.edition); setSpaces(b.spaces); }, () => {});
+      void reviewCount();
+      void egress();
+      void poll(true);
+      receiptsTick();
+    };
+    ask();
+    hooks.onBack = () => {
+      const page = route.get().current;
+      if (page && page !== 'settings') void loadSection(page);
+      ask();
+    };
     // the app starts the automatic history import by itself: the job line shows it within 15 s
     const look = () => {
       if (!app.get().gone && !document.hidden) {
@@ -57,6 +68,7 @@ export default function App() {
     document.addEventListener('visibilitychange', vis);
     return () => {
       off();
+      hooks.onBack = () => {};
       clearInterval(t);
       document.removeEventListener('visibilitychange', vis);
     };
@@ -98,7 +110,7 @@ export default function App() {
           capture={embedded() ? undefined : capture}
           sideSlot={<SpaceSlot />}
           sheetExtra={<AppPrivateLock />}
-          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<LocalBadge />} />}
+          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
           notice={gone && (
             <p id="gone" className="gone" role="alert">
               {gone}

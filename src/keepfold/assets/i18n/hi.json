@@ -1123,6 +1123,7 @@
   "Recent saves": "हाल के सेव",
   "Recommended": "सुझाया गया",
   "Recommended. Keepfold uses it whenever it answers on this computer; set it up under Setup, Local model.": "सुझाया गया। इस कंप्यूटर पर जवाब देते समय Keepfold इसे ही इस्तेमाल करता है; इसे सेटअप, लोकल मॉडल में सेट करें।",
+  "Reconnecting…": "फिर से कनेक्ट हो रहा है…",
   "Reference a note": "किसी नोट का हवाला दें",
   "Refresh": "रिफ़्रेश",
   "Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.": "पिछले अपडेट से पहले वाला वर्शन फिर से इंस्टॉल करता है। नए वर्शन ने जो नोट्स बदले थे, वे तब तक सिर्फ़-पढ़ने के लिए खुलते हैं जब तक आप उससे पहले लिया बैकअप रीस्टोर नहीं करते।",
