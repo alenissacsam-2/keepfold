@@ -404,7 +404,10 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
         acked,
         posts,
     ) = out["v"]
-    assert warn == [WARN, ["Got it"], "Got it: Claude Code read 64 pages", True]
+    # DAYS2 is fixed at import: a suite that crosses local midnight before this test reads one more day
+    days = (datetime.now().date() - datetime.fromisoformat(DAYS2).astimezone().date()).days
+    said = WARN.replace("2 days ago", f"{days} days ago")
+    assert warn == [said, ["Got it"], "Got it: Claude Code read 64 pages", True]
     assert other_rows == 0
     assert area == [
         "TEXTAREA",
