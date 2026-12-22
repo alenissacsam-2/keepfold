@@ -23,6 +23,8 @@ __all__ = (
     "SOLID_REST_DAYS",
     "REMEDIATION_MAX_STABILITY",
     "JITTER",
+    "FOLD_VERSION",
+    "IMPORT_SPREAD_DAYS",
     "DEPTH",
     "EVIDENCE_LOG_KINDS",
     "FOLD_KINDS",
@@ -51,6 +53,11 @@ SOLID_GAP_DAYS = 7  # (default) Solid also needs a pass day ≥ 7 days after the
 SOLID_REST_DAYS = 3  # (default) ... and ≥ 3 days after the previous graded day
 REMEDIATION_MAX_STABILITY = 10.0  # wrong-then-fixed is Hard only below this stability
 JITTER = 0.05  # deterministic ± spread of due dates for intervals ≥ 3 d
+# The fold rules in force. 2 (22 Dec 2026): a concept graded only by imports is first due
+# spread over IMPORT_SPREAD_DAYS from the first live event (`_Acc._spread_imported`); 1 is the
+# fold before that, which `fold(..., version=1)` still reproduces.
+FOLD_VERSION = 2
+IMPORT_SPREAD_DAYS = 14
 DEPTH = ("application", "transfer")
 # `log` payload kinds _items folds into learning evidence; keep in step with its checks.
 # The planner's warm-up gap counts only these logs, not always-on ledger lines (touch, need...).

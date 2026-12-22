@@ -15,7 +15,7 @@ from . import items, rating
 from .accumulator import _Acc
 from .items import _ask_fields, _Item, _items, _remap_map, placed
 from .rating import _credit, _retrievability
-from .states import STATES, ConceptState, MistakeState
+from .states import FOLD_VERSION, STATES, ConceptState, MistakeState
 
 __all__ = (
     "fold",
@@ -30,8 +30,12 @@ def fold(
     today: str,
     problem_concepts: dict[str, str | list[str]] | None = None,
     high_retention: set[str] | None = None,
+    version: int = FOLD_VERSION,
 ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
     """Replay events into concept and mistake states as of local day `today`.
+
+    `version` is the fold rules (states.FOLD_VERSION); 1 is the fold before import-only concepts
+    were spread over 14 days.
 
     `problem_concepts` maps a problem id to its concepts (primary first) or just its primary.
 
@@ -40,7 +44,7 @@ def fold(
     """
     events = list(events)
     evs, its, resolver = items._stream(events, problem_concepts)
-    acc = _Acc(problem_concepts)
+    acc = _Acc(problem_concepts, version)
     acc.resolver = resolver
     # a voided grade still settles its ask: a void or a flip must not reopen it for good
     acc.grade_refs = {e.get("ref") for e in events if e.get("kind") == "grade"}

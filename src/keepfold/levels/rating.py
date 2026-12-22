@@ -15,6 +15,7 @@ from fsrs import Card, Rating, Scheduler, State
 from .items import _Item
 from .states import (
     DEPTH,
+    IMPORT_SPREAD_DAYS,
     JITTER,
     REMEDIATION_MAX_STABILITY,
     RETENTION,
@@ -32,6 +33,7 @@ __all__ = (
     "_day_rating",
     "_schedule",
     "_jitter",
+    "_import_offset",
     "_credit",
     "_retrievability",
     "_CURVE",
@@ -184,6 +186,14 @@ def _jitter(concept: str, review_count: int, interval: int) -> int:
         return 0
     u = int(hashlib.sha256(f"{concept}:{review_count}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
     return round(interval * (2 * u - 1) * JITTER)
+
+
+def _import_offset(concept: str) -> int:
+    """Days after the first live event that an import-only concept is first due: a stable hash of
+    its id mod IMPORT_SPREAD_DAYS (sha256, as `_jitter`; never random, never stored)."""
+    return (
+        int(hashlib.sha256(f"{concept}:import".encode()).hexdigest()[:8], 16) % IMPORT_SPREAD_DAYS
+    )
 
 
 def _credit(it: _Item, concept: str) -> _Item:
