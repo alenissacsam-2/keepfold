@@ -1,12 +1,12 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
 import * as m from 'motion/react-m';
-import { LENS, still } from './spring';
+import { SPRING, canMove } from '../motion';
 
 type Item = { id: string; label: string };
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** The pill behind the chosen option of a Seg or Tabs: one element per group that glides between buttons (layoutId, spring `lens`). A key moves it with no glide. */
-export const SegPill = ({ group }: { group: string }) => <m.span layoutId={group} className="k-seg-pill" style={{ borderRadius: 16 }} aria-hidden="true" transition={still() ? { duration: 0 } : LENS} />;
+export const SegPill = ({ group }: { group: string }) => <m.span layoutId={group} className="k-seg-pill" style={{ borderRadius: 16 }} aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />;
 
 /** A segmented control: one choice of two to four, applied at once, a radio group (arrows move and choose, Home and End jump, the chosen one is the only tab stop). */
 export default function Seg({ items, value, onChange, label, id }: { items: Item[]; value: string; onChange: (id: string) => void; label: string; id?: string }) {

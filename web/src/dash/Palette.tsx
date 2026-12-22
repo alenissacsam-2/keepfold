@@ -6,7 +6,7 @@ import { setRecall } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { Icon, Kbd, MoonGlyph, SunGlyph } from '../kit';
+import { Icon, Kbd, MoonGlyph, Pill, SunGlyph } from '../kit';
 import { useTheme } from '../theme';
 import { marked } from '../title';
 import { CSS_EASE, DUR, canMove } from '../motion';
@@ -73,7 +73,7 @@ function build(home: Home, q: string, sections: Section[], theme: { day: boolean
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
           value: 'page:' + p.id, page: true, title: String(p.title ?? p.id), sub: String(p.summary || snippet(x)), words: x.words, icon: FileText, run: () => readerBus.open(p.id, palette.get().from),
-          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <span className="pal-chip">{lobe}</span>}</>),
+          right: (<><span className="pal-kind">{kindWord(String(p.kind))}</span>{lobe && <Pill className="pal-chip">{lobe}</Pill>}</>),
         };
       }),
     });

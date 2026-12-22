@@ -1,15 +1,18 @@
+import { Clock, Hourglass, Replace, type LucideIcon } from 'lucide-react';
 import type { CardSpec } from '../cards';
+import { Pill } from '../kit';
 import { t } from '../i18n';
 
-/* The graph vocabulary's border words (recent, expiring, superseded) as chips on a review card, with the one-line legend that stays on
-   the page while a chip does. Ink only: the border's style carries the word (solid, dotted, dashed), never colour. */
+/* The graph vocabulary's words (recent, expiring, superseded) as kit pills on a review card, with the one-line legend that stays on
+   the page while a pill does. Ink only: an icon and the word, no border (a border means "click me"). */
 export type Vocab = 'recent' | 'expiring' | 'superseded';
 const WORD: Record<Vocab, [string, string]> = {
   recent: [t('Recent'), t('touched in the last 7 days.')],
   expiring: [t('Expiring'), t('past its end date or due for a check within 14 days.')],
   superseded: [t('Replaced'), t('a page says something newer took its place.')],
 };
-export const VocabChip = ({ k }: { k: Vocab }) => <span className="vchip" data-vocab={k}>{WORD[k][0]}</span>;
+const ICON: Record<Vocab, LucideIcon> = { recent: Clock, expiring: Hourglass, superseded: Replace };
+export const VocabChip = ({ k }: { k: Vocab }) => <Pill className="vchip" icon={ICON[k]} data-vocab={k}>{WORD[k][0]}</Pill>;
 
 /** The legend: every chip with what it means; a line of text, so it is always one tap away (none). */
 export const VocabLegend = () => (

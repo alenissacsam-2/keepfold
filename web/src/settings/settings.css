@@ -131,10 +131,6 @@ li + li > .sh-link { margin-top: 2px; }
 .sh-help-list code { font-family: var(--font-code); font-size: 13.5px; }
 @media (max-width: 639.98px) { .sh-help-list dl > div { grid-template-columns: minmax(0, 1fr); } .sh-help { padding-inline: 16px; } .st-foldtrigger { padding-inline: 16px; } }
 
-/* the way back from a sub-page to the settings home */
-.sh-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 12px; padding: 0 14px 0 10px; border-radius: 20px; color: var(--tx); font-size: 14px; font-weight: 560; text-decoration: none; background: var(--onbg); box-shadow: 0 0 0 1px var(--hair); transition: transform var(--duration-press) var(--ease-fold); }
-.sh-back:active { transform: scale(0.97); transition-duration: 80ms; }
-.sh-back:hover { background: var(--cardbg); }
 
 /* a radio dot, shared with Setup's size and runner choices */
 .rdot { display: inline-grid; flex: none; place-items: center; box-sizing: border-box; width: 22px; height: 22px; margin: 2px 0 0; padding: 0; background: var(--cardbg); border: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--color-edge); cursor: pointer; }

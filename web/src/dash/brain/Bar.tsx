@@ -1,5 +1,6 @@
 import { ListFilter, X } from 'lucide-react';
 import { Chip, Icon, Seg } from '../../kit';
+import Tip from '../../Tip';
 import { t, tn } from '../../i18n';
 import { useStore } from '../../store';
 import { PrivateToggle } from '../Notices';
@@ -39,7 +40,7 @@ export default function Bar({ D }: { D: BrainData }) {
             <Chip selected icon={X} aria-label={t('Clear the filter: {what}', { what: active.join(', ') })} onClick={clearFilters}>{active.join(' · ')}</Chip>
           )}
           <PrivateToggle />
-          {due > 0 && <Chip className="bk-due" selected={s.layer === 'due'} title={t('Every concept due today or earlier, in all clusters')} onClick={() => toggleLayer('due')}>{t('{n} due now', { n: due })}</Chip>}
+          {due > 0 && <Tip label={t('Every concept due today or earlier, in all clusters')} side="bottom"><Chip className="bk-due" selected={s.layer === 'due'} onClick={() => toggleLayer('due')}>{t('{n} due now', { n: due })}</Chip></Tip>}
           <div className="bk-seg k-glass">
             <Seg label={t('View')} value={viewOf(s)} onChange={(v) => setView(v as View)} items={choicesOf(s.can3d).map((id) => ({ id, label: WORD[id]() }))} />
           </div>

@@ -371,8 +371,10 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_path, url):
+    # reduced motion keeps the fades (opacity and colours, 120 ms) and drops everything that moves: any other animation or transition is a failure
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))"
+        ".map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     base = connect_payload()
     done = job_ended("Connecting AI apps", "connect", result=DONE)

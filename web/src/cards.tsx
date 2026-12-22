@@ -3,6 +3,7 @@ import { ChevronRight, TerminalSquare } from 'lucide-react';
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Btn, Kbd, Pill, Tile } from './kit';
+import Tip from './Tip';
 import { post } from './actions';
 import { savePulse, toast } from './feedback';
 import { reduced } from './hooks';
@@ -94,7 +95,7 @@ async function later(card: HTMLElement | null, id: string) {
 
 /* ---- the pieces ---- */
 const GUESS_TIP = t('A guess Keepfold made: not confirmed by you');
-export const GuessChip = () => <Pill className="rc-guess" role="img" title={GUESS_TIP} aria-label={GUESS_TIP}>{t('Guess')}</Pill>;
+export const GuessChip = () => <Tip label={GUESS_TIP} side="top"><Pill className="rc-guess" role="img" aria-label={GUESS_TIP}>{t('Guess')}</Pill></Tip>;
 
 // a button's keycap is drawn by CSS (data-key), so it is not part of the button's text: axe and
 // speech control (WCAG 2.5.3) read the label alone; the keys line keeps its words and draws each key as a keycap

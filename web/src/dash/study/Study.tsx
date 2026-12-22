@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ChevronLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Btn, Tile } from '../../kit';
 import { useMedia } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
+import BackLink from '../../shell/BackLink';
 import PageHead from '../../shell/PageHead';
 import Dock from '../../shell/Dock';
 import { copyText } from '../copy';
@@ -38,13 +39,10 @@ export function StudyHead() {
   const { home, paths, open } = useStudy();
   if (!home) return null;
   return (
-    <>
-      {open && <a className="st4-back t-raw" href="#study"><ChevronLeft size={18} aria-hidden="true" />{t('Study')}</a>}
-      <PageHead
-        id="h-study" display={!open} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)} date
-        lock={<PrivateToggle />}
-      />
-    </>
+    <PageHead
+      id="h-study" back={open ? <BackLink href="#study">{t('Study')}</BackLink> : undefined} display={!open} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)} date
+      lock={<PrivateToggle />}
+    />
   );
 }
 
