@@ -440,7 +440,7 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
     )  # an answer that never comes
     # the four settings pages draw the settings skeleton (three panels of rows); the review and wrap-up pages keep the card skeleton
     SK = (
-        (".st-skel .st-panel", ".st-sk", ".st-skel .st-panel")
+        (".st-skel .st-panel", ".k-bone", ".st-skel .st-panel")
         if hash_ in ("setup", "connect", "llm", "browse")
         else (".sk-card", ".sk-bar", ".icard-notch")
     )
@@ -714,8 +714,8 @@ def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_foll
         == "Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect."
     )
     assert (
-        v["connect"] == "Connect 3 apps" and v["inFoot"] is False and v["restart"] is None
-    )  # under the card on a wide screen
+        v["connect"] == "Connect 3 apps" and v["inFoot"] is True and v["restart"] is None
+    )  # the footer primary on a wide screen too (wave B); the restart note stays out of it
     assert (
         v["title"] == "Connect your AI apps"
         and v["mascotInTitle"] is True
