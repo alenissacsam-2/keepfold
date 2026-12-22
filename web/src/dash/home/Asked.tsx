@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Tile } from '../../kit';
 import { t } from '../../i18n';
 import { dapi } from '../api';
 import { readerBus } from '../reader/bus';
+import { MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { clock, initials, since } from './words';
 
@@ -37,6 +37,7 @@ export function asksOf(x: any, known: (id: string) => boolean): Ask[] {
 // AI activity: the latest question an AI app put to Keepfold and the pages it was given, and when each connected app last got a handoff. Live only (the X-ray is the app's); read again when the tab shows.
 export default function Asked() {
   const { byId, studies } = useCtx();
+  const arrive = useArrive();
   const [asks, setAsks] = useState<Ask[] | null>(null);
   useEffect(() => {
     let dead = false;
@@ -48,7 +49,7 @@ export default function Asked() {
   if (studies && !asks?.length) return null; // the student's Home shows no empty box (and none while the answer is on its way)
   const shown = (asks ?? []).slice(0, SHOWN);
   return (
-    <Tile as="section" className="hm-asked" aria-labelledby="asked-h" aria-busy={!asks || undefined}>
+    <MTile as="section" className="hm-asked" aria-labelledby="asked-h" aria-busy={!asks || undefined} {...arrive}>
       <div className="hm-kept-head">
         <h2 id="asked-h" className="t-label">{t('AI activity')}</h2>
         <a className="t-label hm-muted" href="/manage#xray">{t('What AI apps were told')}</a>
@@ -77,6 +78,6 @@ export default function Asked() {
           {asks!.slice(0, HEALTH).map((a) => <li key={a.client}>{t('{app} · {ago}', { app: appName(a.client), ago: since(a.ts) })}</li>)}
         </ul>
       )}
-    </Tile>
+    </MTile>
   );
 }

@@ -163,7 +163,7 @@ def test_the_formula_matches_the_engine_constants(run):
 
 
 def test_a_view_switch_flies_unless_motion_is_reduced(run):
-    assert run["plan"]["still"] == {"ms": 900, "fly": True, "fade": False}
+    assert run["plan"]["still"] == {"ms": 600, "fly": True, "fade": False}
     assert run["plan"]["reduced"] == {"ms": 200, "fly": False, "fade": True}
 
 

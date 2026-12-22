@@ -119,7 +119,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
     tmp_path, big
 ):
     brain = "document.querySelector('.brain-host').kfBrain"
-    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-stagebar .k-chip')];
+    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-stagebar .k-chip:not(.bk-more)')];
       return {{ full: document.querySelector('#brain-stage').hasAttribute('data-full'), w: Math.round(r.width), left: Math.round(r.left), top: Math.round(r.top), win: innerWidth,
         chips: b.map((e) => [e.textContent, e.getAttribute('aria-pressed')]), inert: document.querySelector('.ks-chrome').inert, mode: {brain}.mode, tier: {brain}.quality.tier,
         title: !!document.querySelector('.bk-top') && getComputedStyle(document.querySelector('.bk-top')).display }}; }})()"""
@@ -137,13 +137,17 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {
                 "op": "eval",
                 "as": "sizes",
-                "js": "[...document.querySelectorAll('.bk-stagebar .k-chip, .bk-stagebar [role=radio]')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.height), Math.round(r.width)]; })",
+                "js": "[...document.querySelectorAll('.bk-stagebar .k-chip')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.height), Math.round(r.width)]; })",
             },
+            {"op": "click", "sel": ".bk-more"},
+            {"op": "wait", "ms": 400},
             {
                 "op": "eval",
                 "as": "seg",
-                "js": "[...document.querySelectorAll('.bk-stagebar [role=radio]')].map((e) => e.textContent + ':' + e.getAttribute('aria-checked'))",
+                "js": "[...document.querySelectorAll('.bk-more-pop [role=radio]')].map((e) => e.textContent + ':' + e.getAttribute('aria-checked'))",
             },
+            {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
+            {"op": "wait", "ms": 300},
             # E, from the body: the stage fills the window
             _keydown("e"),
             {"op": "wait", "ms": 500},
@@ -180,20 +184,24 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
                 "js": "(() => { const i = document.querySelector('#bk-filter'); i.focus(); const e = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }); i.dispatchEvent(e); const r = new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }); i.dispatchEvent(r); return [e.defaultPrevented, r.defaultPrevented, document.querySelector('#brain-stage').hasAttribute('data-full')]; })()",
             },
             # the look quality: High, kept under the old Look panel's key; Balanced removes it
-            {"op": "click", "sel": ".bk-stagebar [data-id=high]"},
+            {"op": "click", "sel": ".bk-more"},
+            {"op": "wait", "ms": 400},
+            {"op": "click", "sel": ".bk-more-pop [data-id=high]"},
             {"op": "wait", "ms": 500},
             {
                 "op": "eval",
                 "as": "high",
                 "js": f"[{brain}.quality.tier, localStorage.getItem('keepfold.brain.style')]",
             },
-            {"op": "click", "sel": ".bk-stagebar [data-id=balanced]"},
+            {"op": "click", "sel": ".bk-more-pop [data-id=balanced]"},
             {"op": "wait", "ms": 300},
             {
                 "op": "eval",
                 "as": "balanced",
                 "js": f"[{brain}.quality.tier, localStorage.getItem('keepfold.brain.style')]",
             },
+            {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
+            {"op": "wait", "ms": 300},
             # the List has no stage: the keys do nothing there, and a full view is left when the view changes
             {"op": "click", "sel": ".bk-stagebar .k-chip:nth-child(2)"},
             {"op": "wait", "ms": 200},
@@ -379,19 +387,21 @@ def test_names_end_at_a_word_the_due_chip_says_its_scope_the_filter_frames_its_m
                 "as": "cleared",
                 "js": f"[!!document.querySelector('.bk-matches'), JSON.stringify({brain}.camera)]",
             },
-            # the key: the top clusters fold out, a name picks its cluster
+            # the key: the first visit shows the cluster colours opened (the dots on the stage have names beside them), the fold closes them, a name picks its cluster
             {
                 "op": "eval",
                 "as": "fold0",
-                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), document.querySelectorAll('.bk-top-clusters li').length]",
+                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), [...document.querySelectorAll('.bk-top-clusters .bk-link')].map((e) => e.textContent)]",
             },
             {"op": "click", "sel": ".bk-fold"},
             {"op": "wait", "ms": 200},
             {
                 "op": "eval",
                 "as": "fold1",
-                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), [...document.querySelectorAll('.bk-top-clusters .bk-link')].map((e) => e.textContent)]",
+                "js": "[document.querySelector('.bk-fold').getAttribute('aria-expanded'), document.querySelectorAll('.bk-top-clusters li').length]",
             },
+            {"op": "click", "sel": ".bk-fold"},
+            {"op": "wait", "ms": 200},
             {"op": "click", "sel": ".bk-top-clusters li:nth-child(1) .bk-link"},
             {"op": "until", "js": "!!document.querySelector('#bk-drawer')", "ms": 5000},
             {
@@ -423,6 +433,7 @@ def test_names_end_at_a_word_the_due_chip_says_its_scope_the_filter_frames_its_m
     assert (
         v["cleared"][0] is False and v["cleared"][1] != v["found"][1]
     )  # and back to the whole brain
-    assert v["fold0"] == ["false", 0] and v["fold1"][0] == "true" and len(v["fold1"][1]) == 6
+    assert v["fold0"][0] == "true" and len(v["fold0"][1]) == 6  # opened on the first visit
+    assert v["fold1"] == ["false", 0]
     assert v["card"] == longest  # the biggest cluster first (made_up's first, renamed here)
     assert out["errors"] == [] and out["csp"] == []

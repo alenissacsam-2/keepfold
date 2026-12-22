@@ -1,5 +1,6 @@
-import { Maximize, Maximize2, Minimize2, Minus, Plus, Sparkles } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Popover } from '@base-ui/react/popover';
+import { Ellipsis, Maximize, Maximize2, Minimize2, Minus, Plus, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { announceLater } from '../../feedback';
 import { Chip, Icon, Seg } from '../../kit';
 import { t } from '../../i18n';
@@ -30,14 +31,23 @@ function overlays(box: HTMLElement): number[][] {
   return out;
 }
 
-// the lens, full view and look-quality controls over the stage
-function StageBar({ s }: { s: ReturnType<typeof bk.get> }) {
+// the lens and full view over the stage; the look quality (an engineering choice, picked once) is in the menu at the end, opening upward inside the stage so it wears the night
+function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null }) {
   return (
     <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
       <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
       <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
-      <span className="bk-look-lab t-label" aria-hidden="true">{t('Look quality')}</span>
-      <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
+      <Popover.Root>
+        <Popover.Trigger className="k-chip bk-more" aria-label={t('Look quality')}><Icon icon={Ellipsis} size={18} /></Popover.Trigger>
+        <Popover.Portal container={room}>
+          <Popover.Positioner className="bk-more-pos" side="top" align="start" sideOffset={10} collisionAvoidance={{ side: 'none', align: 'shift' }}>
+            <Popover.Popup className="bk-more-pop" aria-label={t('Look quality')}>
+              <p className="t-label bk-look-lab" aria-hidden="true">{t('Look quality')}</p>
+              <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }
@@ -55,6 +65,8 @@ function ZoomPill({ press }: { press: (key: string) => void }) {
 export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
   const s = useStore(bk);
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
+  const [room, setRoom] = useState<HTMLElement | null>(null); // the stage, for the look-quality menu to open in
+  const stage = useCallback((el: HTMLDivElement | null) => { box.current = el; setRoom(el); }, []);
   const [tip, setTip] = useState<{ id: string; x: number; y: number; site?: any } | null>(null);
   const hits = useHits(D), galaxy = galaxyOf(s.view);
 
@@ -159,12 +171,12 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   const press = (key: string) => host.current?.querySelector<HTMLElement>('[role=application]')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   const w = box.current?.clientWidth ?? 0, i = tip && !tip.site ? D.at.get(tip.id) : undefined;
   return (
-    <div className="bk-stage3d bk-view" ref={box} hidden={hidden} data-look={galaxy ? 'galaxy' : 'brain'}>
+    <div className="bk-stage3d bk-view" ref={stage} hidden={hidden} data-look={galaxy ? 'galaxy' : 'brain'}>
       <div className="brain-host" ref={host} />
       {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
       {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <StageBar s={s} />
+      <StageBar s={s} room={room} />
       <ZoomPill press={press} />
     </div>
   );

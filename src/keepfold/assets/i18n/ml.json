@@ -1247,6 +1247,7 @@
   "Second app": "രണ്ടാമത്തെ ആപ്പ്",
   "Sections": "വിഭാഗങ്ങൾ",
   "See all you kept": "നിങ്ങൾ സൂക്ഷിച്ചതെല്ലാം കാണുക",
+  "See all {n}": "എല്ലാം ({n}) കാണുക",
   "See every line an app was told": "ഒരു ആപ്പിനോട് പറഞ്ഞ ഓരോ വരിയും കാണുക",
   "Seen in past runs: {list}.": "മുൻപ് ഉപയോഗിച്ചത്: {list}.",
   "Select the text and press {keys}.": "ടെക്സ്റ്റ് തിരഞ്ഞെടുത്ത് {keys} അമർത്തൂ.",

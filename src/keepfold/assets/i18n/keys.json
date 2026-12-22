@@ -8515,6 +8515,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/Studying.tsx",
       "src/dash/home/model.ts"
     ],
     "plural": false
@@ -11669,6 +11670,15 @@
     ],
     "plural": false
   },
+  "See all {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "See every line an app was told": {
     "where": [
       "app"
@@ -13862,11 +13872,9 @@
   },
   "Today": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/Kept.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -18514,8 +18522,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx",
-      "src/dash/home/Due.tsx"
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },

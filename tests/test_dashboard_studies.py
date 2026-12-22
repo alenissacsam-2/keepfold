@@ -727,9 +727,13 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # 1,036,213, snapshot 1,242,276 measured, caps +2 KB.
 # pbtn + ptitle (22 Dec: one button system; display titles, palette index): code 1,045,483,
 # snapshot 1,251,546 measured, caps +2 KB.
-# pflows (22 Dec): study ring number, welcome fades: +1,926 B code, caps +2 KB.
-CODE_CAP = 1_051_100
-SNAPSHOT_CAP = 1_257_600
+# phome (22 Dec: Home and Brain; look-quality Popover, layout and number-roll motion): code
+# 1,073,062, snapshot 1,279,125 measured, caps +2 KB. (The Instrument Serif face is still
+# inlined: dropping it from tokens.css frees about 29 KB.)
+# pflows + phome (22 Dec): code 1,075,032, snapshot 1,281,095,
+# Hindi 1,671,565 measured at merge, caps +2 KB.
+CODE_CAP = 1_077_100
+SNAPSHOT_CAP = 1_283_200
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -763,8 +767,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # audit fixes merged (21 Dec: au1-au6), Hindi: 1,628,331 measured, cap +2 KB.
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
-# pflows (22 Dec): study ring number, welcome lead: 1,644,762 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_647_500
+# phome (22 Dec), Hindi: 1,669,624 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_673_700
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

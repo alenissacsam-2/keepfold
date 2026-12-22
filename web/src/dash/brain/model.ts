@@ -1,5 +1,6 @@
 import { fmtDay, STATE_WORD } from '../home/model';
 import { t, tn } from '../../i18n';
+import { shownTitle } from '../../titleText';
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -92,7 +93,7 @@ export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
 
 /** The pages as the engine takes them. */
 export const enginePages = (m: Model) => m.home.pages.map((p) => ({
-  id: p.id, title: p.title, kind: p.kind, cluster: p.cluster, links: p.links, date: p.date, updated: p.updated,
+  id: p.id, title: shownTitle(p.title), kind: p.kind, cluster: p.cluster, links: p.links, date: p.date, updated: p.updated,
   group: kindGroup(p), state: stateOf(m, p.id), r: m.gn.get(p.id)?.r, private: !!p.private,
 }));
 

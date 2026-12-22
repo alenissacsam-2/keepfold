@@ -1248,6 +1248,7 @@
   "Second app": "दूसरा ऐप",
   "Sections": "सेक्शन",
   "See all you kept": "आपने जो रखा, सब देखें",
+  "See all {n}": "सभी {n} देखें",
   "See every line an app was told": "देखें कि ऐप को कौन-कौन सी लाइनें बताई गईं",
   "Seen in past runs: {list}.": "पिछली बार इस्तेमाल हुए: {list}।",
   "Select the text and press {keys}.": "टेक्स्ट चुनें और {keys} दबाएँ।",

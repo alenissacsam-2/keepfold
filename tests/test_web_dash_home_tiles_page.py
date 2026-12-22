@@ -206,7 +206,7 @@ def test_the_snapshot_has_no_needs_card_no_dock_no_ai_tile_and_makes_no_call(tmp
                     "gone",
                     "['.hm-needs', '.ks-dock', '[data-dock]', '.hm-asked', '.hm-answer'].map((s) => document.querySelectorAll(s).length)",
                 ),
-                E("tiles", "document.querySelectorAll('.hm-bento > *').length"),
+                E("tiles", "document.querySelectorAll('.hm-bento .k-tile').length"),
                 E("calls", "window.__calls"),
             ],
             init=[STUB],
@@ -305,7 +305,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
     assert s["errors"] == [] and m["errors"] == []
 
 
-def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, url):
+def test_just_kept_has_no_today_label_and_the_tiles_read_the_pages(tmp_path, url):
     out = run(
         tmp_path,
         url,
@@ -330,7 +330,7 @@ def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, u
     )
     v = out["by"]
     assert (
-        v["kept"][0] == "Just keptToday"
+        v["kept"][0] == "Just kept"
         and v["kept"][1] == 0
         and v["kept"][2].startswith("Limits and continuityConcept, ")
     )
@@ -341,11 +341,11 @@ def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, u
         and v["grew"][3] == 1
     )
     assert (
-        v["stone"] == "rgb(237, 228, 216)" and v["bars"] == "7:1"
-    )  # stone #EDE4D8 by day: today is the one lit bar
+        v["stone"] == "rgb(28, 25, 23)" and v["bars"] == "7:1"
+    )  # the brain tile is charcoal #1C1917 by day too: today is the one lit bar
 
 
-def test_the_night_brain_tile_is_charcoal(tmp_path, url):
+def test_the_brain_tile_is_the_same_charcoal_at_night(tmp_path, url):
     out = run(
         tmp_path,
         url + "&sky=night",
@@ -356,7 +356,7 @@ def test_the_night_brain_tile_is_charcoal(tmp_path, url):
         ],
         init=app(student(), ""),
     )
-    assert out["by"]["stone"] == "rgb(43, 39, 36)"  # #2B2724, warm charcoal (W2 night elevation)
+    assert out["by"]["stone"] == "rgb(28, 25, 23)"  # #1C1917 in both themes (premium pass H9)
 
 
 # ---- untrusted text stays text ----
