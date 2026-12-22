@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { RETRY_MS, WATCH_MS, watchUntilBack, withRetry } from './retry';
 import { app } from './state';
 
 const KEY = 'keepfold.key';
@@ -32,22 +33,76 @@ export function gone(text?: string) {
   app.set({ gone: text ?? (app.get().gone || t('The Keepfold app has stopped. {reopen}', { reopen: reopen() })) });
 }
 
-// a 409 means another job holds the slot: job.ts shows it (poll(true)); set there to avoid a cycle
-export const hooks = { onBusy: () => {} };
+// a 409 means another job holds the slot: job.ts shows it (poll(true)); set there to avoid a cycle.
+// onBack: the app answers again after the banner; App.tsx reloads what failed (set there: it knows the page)
+export const hooks = { onBusy: () => {}, onBack: () => {} };
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+// Requests that failed once and have not settled: the "Reconnecting…" pill shows while there is one.
+let retrying = 0;
+const showReconnecting = () => app.set({ reconnecting: retrying > 0 });
+// Any answer, even an error status, means the app is up; only a refused or reset connection rejects.
+const ping = async () => {
+  await fetch('/api/job', { headers: { 'X-Keepfold-Token': T }, cache: 'no-store' });
+};
+let pending: Promise<void> | null = null;
+let watching = false;
+
+/** A request got no answer. If the app answers a probe (retried `delays` times), only that request failed. If not, the banner
+ *  shows and the page asks again every 5 s: when the app answers, the banner goes and the page reloads what failed. */
+function lost(delays: number[]): Promise<void> {
+  if (app.get().gone) return Promise.resolve(); // already stopped (Quit, a lost key): the banner says so
+  pending ??= (async () => {
+    try {
+      await withRetry(ping, sleep, delays);
+      return;
+    } catch {
+      /* the app is down */
+    }
+    gone();
+    if (watching) return;
+    watching = true;
+    watchUntilBack(() => ping().then(() => true, () => false), sleep, () => {
+      watching = false;
+      app.set({ gone: '' });
+      hooks.onBack();
+    }, WATCH_MS);
+  })().finally(() => { pending = null; });
+  return pending;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-/** `raw`: a GET whose answer is a file (the snapshot download): the blob and the name the app gave it. `quiet`: a failure only throws; it never shows the app-has-stopped banner (a probe that may fail). */
+/** `raw`: a GET whose answer is a file (the snapshot download): the blob and the name the app gave it. `quiet`: a failure only throws; it never retries and never shows the app-has-stopped banner (a probe that may fail).
+ *  A GET that gets no answer is retried after 250, 750 and 1500 ms (the "Reconnecting…" pill shows meanwhile); a POST is never sent twice, since the
+ *  first may have landed. Only when the app also fails a probe does the banner show. */
 export async function api<R = any>(path: string, body?: unknown, raw = false, quiet = false): Promise<R> {
+  const get = body === undefined;
+  const init: RequestInit = get
+    ? { headers: { 'X-Keepfold-Token': T } }
+    : body instanceof Blob // a File goes as its own bytes, named in a header (the import upload)
+      ? { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/octet-stream', 'X-Keepfold-Name': encodeURIComponent((body as File).name || '') }, body }
+      : { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   let r: Response;
+  let failed = false;
+  const failedOnce = () => {
+    if (failed) return;
+    failed = true;
+    retrying++;
+    showReconnecting();
+  };
   try {
-    r = await fetch(path, body === undefined
-      ? { headers: { 'X-Keepfold-Token': T } }
-      : body instanceof Blob // a File goes as its own bytes, named in a header (the import upload)
-        ? { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/octet-stream', 'X-Keepfold-Name': encodeURIComponent((body as File).name || '') }, body }
-        : { method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    r = await withRetry(() => fetch(path, init), sleep, get && !quiet ? RETRY_MS : [], failedOnce);
   } catch {
-    if (!quiet) gone();
+    if (!quiet) {
+      failedOnce();
+      await lost(get ? [] : RETRY_MS);
+    }
     throw new Error('The app is not answering.');
+  } finally {
+    if (failed) {
+      retrying--;
+      showReconnecting();
+    }
   }
   if (raw && r.ok) return { blob: await r.blob(), name: /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '')?.[1] ?? null } as R;
   let data: { error?: string } = {};

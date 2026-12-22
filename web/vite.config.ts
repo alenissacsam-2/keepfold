@@ -26,6 +26,16 @@ export default defineConfig(({ mode }) => ({
         handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|dash|capture-next)\.(?:js|css))"/g, '$1?t={{T}}"'),
       },
     },
+    {
+      // blocking="render" on the entry script: the first paint waits for it, so a page change (/ <-> /manage) keeps the old page on screen
+      // until the new one is drawn. Without it Chrome paints the new page's bare sky first, drops the cross-page view transition
+      // (shell/tokens.css @view-transition) and logs an InvalidStateError each time. Vite drops the attribute from the source html, so it is added here.
+      name: 'keepfold-render-blocking-entry',
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html: string) => html.replace(/<script type="module" crossorigin src="\.\/(next|dash)\.js/g, '<script type="module" blocking="render" crossorigin src="./$1.js'),
+      },
+    },
   ],
   build: {
     outDir: '../src/keepfold/assets/web',

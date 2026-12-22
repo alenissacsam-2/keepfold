@@ -9,6 +9,7 @@ export type Egress = { rows?: EgressRow[]; apps?: number };
 // business), the Needs you count, the Local badge's answer.
 export const app = createStore({
   gone: '',
+  reconnecting: false, // a request failed and is being retried (the page head says so)
   edition: 'student',
   review: 0,
   spaces: [] as Space[], // the Business server's spaces (SpaceSlot shows only with more than one)

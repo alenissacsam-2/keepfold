@@ -6,6 +6,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import DashApp from './dash/App';
+import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
 import './dash/dash.css';
@@ -17,6 +18,7 @@ import './shell/shell.css';
 import './shell/tokens.css'; // last: it lays the glass material over the reader, the palette, the dialog, the toast and the chrome above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
+paintStaticShell(); // the shell in the page's HTML takes the rail's chosen width
 startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with
 initGlass(); // Tier 2 glass in Chromium
 startReactions(); // sounds and mascot moods, from data-sound and data-dock

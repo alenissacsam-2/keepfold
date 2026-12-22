@@ -854,3 +854,21 @@ def test_connections_over_the_cap_are_closed_at_once(home, monkeypatch):
     finally:
         s.shutdown()
         s.server_close()
+
+
+def test_a_burst_of_connections_waits_in_the_listen_backlog(home):
+    """A page load fires about a dozen requests at once; socketserver's default backlog of 5
+    refused the overflow (the shell then showed 'The Keepfold app has stopped'). With the accept
+    loop not running, every connection up to the backlog must still be queued, none refused."""
+    s = server.make_server(None)[0]
+    assert s.request_queue_size >= 64
+    port = s.server_address[1]
+    socks = []
+    try:
+        for _ in range(40):
+            socks.append(socket.create_connection(("127.0.0.1", port), timeout=2))
+    finally:
+        for x in socks:
+            x.close()
+        s.server_close()
+    assert len(socks) == 40

@@ -213,3 +213,18 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 /* the pill's screen-reader words (what automatic call is on, how many AI apps) sit inside it and wrap: anchored to the pill and one word wide, they never push a phone's page sideways */
 .k-pill, .k-pill-btn { position: relative; }
 .k-pill .visually-hidden { white-space: normal; }
+
+/* ---- "Reconnecting…": a request failed and is being tried again (Reconnecting.tsx); late and small, so a quick retry leaves no flash ---- */
+.ks-reconnect { gap: 8px; animation: ks-reconnect-in 160ms ease-out 300ms backwards; }
+.ks-reconnect-ring { flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: k-spin 700ms linear infinite; }
+@keyframes ks-reconnect-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ks-reconnect-ring { animation: none; } }
+
+/* ---- the static shell (index.html, dash.html): the rail's outline and the head's bars, there before the script draws the page and gone when it
+   does (decoration only: still, tinted, no shimmer). The real shell's classes, so it sits where the real one will ---- */
+.ks-ghost { background: var(--fill); border-radius: 14px; }
+.ks-ghost-search, .ks-ghost-item { height: 40px; }
+.ks-ghost-search { margin-top: 52px; } /* the wordmark's row (40) and 12 */
+.ks-side[data-folded] .ks-ghost { width: 40px; }
+.ks-ghost-tab { margin: auto; width: 28px; height: 28px; } /* the 14 px radius makes it round */
+.ks-ghost-title { width: 40%; height: 44px; margin-top: 44px; } /* the date row (34) and 10 */
