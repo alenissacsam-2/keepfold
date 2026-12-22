@@ -104,7 +104,8 @@
     "primary",
     "secondary",
     "f",
-    "b"
+    "b",
+    "quiet"
   ],
   "src/screens/about.tsx": [
     "cleared",
@@ -168,7 +169,8 @@
     "chat-src-{}"
   ],
   "src/chat/Message.tsx": [
-    "Keepfold"
+    "Keepfold",
+    "secondary"
   ],
   "src/screens/chat.tsx": [
     "true"
@@ -307,7 +309,9 @@
     "{}-t {}-d",
     "{}-t",
     "st4-path-m",
-    "st4-path-l"
+    "st4-path-l",
+    "{}-p {}-t {}-d",
+    "{}-p"
   ],
   "src/dash/study/PathDetail.tsx": [
     "off"
