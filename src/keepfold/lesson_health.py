@@ -260,6 +260,15 @@ def _playbooks(vault) -> list:
     return [n for n in read_notes(vault, "note") if PLAYBOOK_TAG in _tags(n.fields)]
 
 
+def filed(vault) -> list:
+    """The `note` pages tagged `playbook` or `playbook-past` (a retired one stays on file): every
+    lesson the owner was ever offered, so a proposal is not made twice."""
+    from keepfold.review import PLAYBOOK_TAG
+
+    tags = {PLAYBOOK_TAG, PLAYBOOK_TAG + "-past"}
+    return [n for n in read_notes(vault, "note") if tags & set(_tags(n.fields))]
+
+
 def retire(core, pid: str, why: str = "") -> dict:
     """The owner's Retire of playbook `pid`, through `core` (an tools.keepfold.Keepfold with
     `app_clicks`, so every write here is the owner's own): one session, so `keepfold undo` takes

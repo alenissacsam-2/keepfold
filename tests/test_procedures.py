@@ -290,3 +290,9 @@ def test_a_voided_event_changes_nothing_and_rates_stay_in_range(world, data):
     assert procedures.dispatch([*evs, extra, void("e0099")], procs, TODAY) == base
     for kind in base.values():
         assert all(0 <= t.rate <= 1 and t.cost >= 0 and t.uses <= t.runs for t in kind.tools)
+
+
+def test_a_kind_keeps_its_runs_with_their_event_ids_and_a_hurt_run_is_not_one():
+    evs = [ev(n, ["skill:impeccable"], verdict="hurt" if n == 3 else None) for n in range(4)]
+    [kind] = procedures.dispatch(evs, [], TODAY).values()
+    assert [r.id for r in kind.members] == ["e0000", "e0001", "e0002"] and kind.runs == 3

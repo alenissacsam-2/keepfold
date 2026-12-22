@@ -8,7 +8,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from keepfold import claims, lesson_candidates, levels, review, xray
+from keepfold import claims, lesson_candidates, lesson_health, levels, procedures, review, xray
 from keepfold import lint as lint_mod
 from keepfold.events import local_day
 from keepfold.index import _wrap
@@ -176,6 +176,7 @@ class TidyTools:
                     if m.status == "open"
                 },
                 label,
+                [procedures.procedure(n.id, n.body) for n in lesson_health.filed(self.vault)],
             )
         )
         if not found:
