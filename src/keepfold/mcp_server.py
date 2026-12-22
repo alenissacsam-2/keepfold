@@ -358,7 +358,9 @@ def build_server(
 
     # inside core_rules, so its rules land on the "five" prime description too
     def shape(profile: str, out: dict) -> None:
-        _shape(profile, out, _study_open(core))
+        _shape(
+            profile, out, _study_open(core), hooks is None and profiles.edition_now() == "student"
+        )
         # no study tools listed in Personal and Business (a team server reads no
         # home folder, so only the local server asks)
         if hooks is None and "tools" in out and (off := profiles.unlisted()):

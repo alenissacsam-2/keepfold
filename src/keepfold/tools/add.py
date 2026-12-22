@@ -28,6 +28,7 @@ from keepfold.tools.limits import (
     PIN_KINDS,
     WIKI_DEFAULTS,
 )
+from keepfold.tools.track_syllabus import SyllabusTools
 from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_private, scan_secrets
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -68,6 +69,10 @@ PLAN_HINT = (
 )
 # A track's path groups plans (a name such as placement); the hint says where it went
 TRACK_PATH_HINT = "No path yet: set fields.path (a short name) to group this plan with others. "
+SYLLABUS_NEXT = (
+    "Filed {n} lessons in order; each is a concept and a step of [[{track}]]. Teach the first "
+    "now: keepfold_log taught {{concept, summary, track: '{track}'}}, then keepfold_ask. "
+)
 # fields.kind spellings seen in a vault, folded to the four an assessment takes
 ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "test"}
 
@@ -228,7 +233,7 @@ def _link_forms(fields: dict) -> None:
         fields["project"] = f"[[{t[0]}]]" if t else str(fields["project"])
 
 
-class AddTools:
+class AddTools(SyllabusTools):
     """keepfold_add and the pages it writes."""
 
     def keepfold_add(
@@ -241,6 +246,7 @@ class AddTools:
         fields: dict[str, Any] | None = None,
         raw_text: str | None = None,
         force: bool = False,
+        syllabus: list[dict[str, Any]] | None = None,
         key: str | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
@@ -257,6 +263,8 @@ class AddTools:
             return self._add_fleeting(title, left)
         if kind == "person":
             return self._add_person(title, fields, left)
+        if syllabus is not None:
+            return self._add_syllabus_track(kind, title, fields, syllabus, force=force, left=left)
         if kind in CATALOG_KINDS:
             nid = self._add_catalog(kind, title, parent, fields, force=force, areas=areas)
         else:  # a page added after the chat read outside text says so (`exposed`)
@@ -275,6 +283,38 @@ class AddTools:
         if isinstance(fields.get("summary"), str):
             fields["summary"] = dates.pin(fields["summary"], today)
         return dates.pin(title, today)
+
+    def _add_syllabus_track(
+        self, kind: str, title: str, fields: dict, syllabus: Any, *, force: bool, left: str
+    ) -> dict[str, Any]:
+        """A track with its units and lessons (`syllabus`), or the lessons added to the open
+        track of that title."""
+        if kind != "track":
+            raise invalid("syllabus is only for kind track.")
+        if self.session.mode == "review":
+            raise VaultError(
+                "read_only_mode",
+                "Review mode cannot add a track; note it and add it in a learn session.",
+            )
+        nid, lessons, appended = self._add_track_syllabus(title, fields, syllabus, force)
+        if appended:
+            hint = self.sessions.note(
+                "patched",
+                change={
+                    "tool": "patch",
+                    "id": nid,
+                    "kind": "track",
+                    "op": "append_to_section",
+                    "target": "syllabus",
+                },
+            )
+            path = self.vault.path_for("track", nid).relative_to(self.vault.root).as_posix()
+            out = {"id": nid, "path": path, "next": self._next(MORE_NEXT) + hint}
+        else:
+            out = self._added("track", nid, title, fields, left)
+        out["syllabus"] = {"lessons": lessons, "appended": appended}
+        out["next"] = SYLLABUS_NEXT.format(n=lessons, track=nid) + out["next"]
+        return out
 
     def _add_fleeting(self, title: str, left: str) -> dict[str, Any]:
         """A fleeting note is one inbox.md line, not a file."""

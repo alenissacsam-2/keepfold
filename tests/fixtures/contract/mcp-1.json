@@ -1,5 +1,6 @@
 {
  "errors": [
+  "ask_first",
   "disk_full",
   "duplicate_suggested",
   "fetch_failed",
@@ -80,7 +81,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -338,6 +340,13 @@
        },
        "type": "array"
       },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
       "target": {
        "type": "string"
       },
@@ -540,7 +549,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -835,6 +845,13 @@
        },
        "type": "array"
       },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
       "target": {
        "type": "string"
       },
@@ -908,6 +925,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"
@@ -1253,7 +1277,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -1556,6 +1581,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"
@@ -1922,7 +1954,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },
@@ -2225,6 +2258,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"
@@ -2570,7 +2610,8 @@
         "void",
         "spot_check",
         "chat_turn",
-        "lesson_outcome"
+        "lesson_outcome",
+        "skill_use"
        ],
        "type": "string"
       },

@@ -90,6 +90,7 @@ class WriteTools:
         fields: dict[str, Any] | None = None,
         raw_text: str | None = None,
         force: bool | None = None,
+        syllabus: list[dict[str, Any]] | None = None,
         user_confirmed: bool | None = None,
         until: str | None = None,
         supersedes: list[str] | None = None,

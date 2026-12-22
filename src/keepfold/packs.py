@@ -71,7 +71,9 @@ USE_TEXT = (
             f"- {TOPIC_LINE}",
             "- Save what matters as it happens: topics and concepts you covered, sources, "
             "decisions, "
-            "dated tests, study plans, insights and facts about the user. Then say in one line "
+            "dated tests, study plans (a subject you teach: one track with its syllabus, each "
+            "lesson logged as taught, each check and answer saved), insights and facts about the "
+            "user. Then say in one line "
             "what "
             "you saved.",
             "- What the user says about themselves is saved as their own words; your guesses stay "

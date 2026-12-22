@@ -253,8 +253,22 @@ class LogTools:
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
             if track:
                 self._add_step(track, cid, t)
+            if summary:
+                self._note_lesson(cid, summary)
         name = self._shown(cid) if cid else render.esc(payload["concept"])
         return self._concept_logged(f"Taught, not yet checked: {name}", cid, made)
+
+    def _note_lesson(self, cid: str, summary: str) -> None:
+        """The lesson's summary, dated, under the concept page's `## Notes` (text, never a number),
+        so the page holds what was taught. The event is already written: a page that refuses the
+        line (no Notes heading, too big, a secret) must not fail the log."""
+        line = f"{local_day(self._now())}: {' '.join(summary.split())}"
+        try:
+            self.vault.append_to_section("concept", cid, "Notes", line)
+        except VaultError:
+            logging.getLogger(__name__).warning(
+                "taught summary not noted on %s", cid, exc_info=True
+            )
 
     def _log_stuck(self, payload: dict, key: str | None) -> _Logged:
         """Where the student is confused: an event on the concept and a mistake page linked to

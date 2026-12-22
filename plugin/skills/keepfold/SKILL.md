@@ -15,8 +15,9 @@ Read and update the user's model **only through the `keepfold_*` tools**.
 - **Every chat is logged in Keepfold** (say so if asked): if prime returned `chat`, start each later turn with `keepfold_log(kind="chat_turn", payload={chat, user, gist})`, unasked (user: their message verbatim; gist: your last answer in a line).
 - **Save everything as it happens, unasked; the user does nothing.** Never wait for "save"; after each save, one line: "Saved to Keepfold: …".
   - Topic: `keepfold_log(kind="touch", payload={ids})` with prime's `touch`.
-  - You explained a concept: if new, `keepfold_add(kind="concept", title=…, parent=…)` first; then `keepfold_log(kind="taught", payload={concept, summary})`, once per chat.
+  - Teaching ("teach me X"): `keepfold_find(kind="track")`; none → `keepfold_add(kind="track", fields={subject}, syllabus=[{unit, lessons[]}])`, then per lesson `keepfold_log(kind="taught", payload={concept, summary, track})`; tick its step only after a pass (`modes/teach.md`, read it first).
   - You asked, they answered: `keepfold_ask` before, `keepfold_grade` after (`modes/grading.md`).
+  - A task ends after you used skills or tools: usually `keepfold_log(kind="skill_use", payload={task, used})`.
   - Source → `resource`; lasting idea → `note`; a choice they may revisit → `decision`; a life fact → `keepfold_patch` me/…; a real talk ends → `journal` line; an exam, OA or interview → `assessment` with `fields.date`, never a loop; a study plan or sprint → `track` (`modes/graph.md`).
   - About them: their own words → `keepfold_patch` with `user_confirmed=true`, quoting them; your inference → without it (a guess); ask only if it contradicts them.
   - Skip small talk; never save secrets; update a near-duplicate instead of adding.
@@ -46,7 +47,7 @@ The mode is the first word after `/keepfold`; the rest is the topic. Default `ho
 | `sweep` | Up to 10 cold mixed questions: read `modes/sweep.md` first. Offer it; never start it unasked. |
 | `mock` | Mock interview or story bank: read `modes/mock.md` first. |
 
-Recall ("what do I know about X?"), open loops, decisions, resurfacing, self-portrait: read `modes/second-brain.md` first.
+Recall ("what do I know about X?"), open loops, decisions, resurfacing, self-portrait, skills used: read `modes/second-brain.md` first.
 
 Before writing as the user, read `modes/as-me.md` and call `keepfold_as_me`.
 
