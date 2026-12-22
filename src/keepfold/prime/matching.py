@@ -12,7 +12,9 @@ from keepfold.textnorm import WORD_RE
 __all__ = [
     "TASK_WORDS",
     "ABBREVIATIONS",
+    "content_words",
     "terms",
+    "stems",
     "owner_first",
 ]
 
@@ -70,13 +72,35 @@ ABBREVIATIONS = {
 }
 
 
+def content_words(text: str) -> list[str]:
+    """The content words of `text` in order, lower case: no stop or task words, none of two
+    letters or fewer."""
+    return [
+        w
+        for w in WORD_RE.findall(text.lower())
+        if len(w) > 2 and w not in STOPWORDS and w not in TASK_WORDS
+    ]
+
+
 def terms(prompt: str) -> set[str]:
     """The prompt's content words prime matches lines by: no stop or task words, study
     abbreviations expanded (a line matches a term it holds as a substring)."""
-    words = WORD_RE.findall(prompt.lower())
-    return {t for t in words if len(t) > 2 and t not in STOPWORDS and t not in TASK_WORDS} | {
-        x for w in words for x in ABBREVIATIONS.get(w, ())
+    return set(content_words(prompt)) | {
+        x for w in WORD_RE.findall(prompt.lower()) for x in ABBREVIATIONS.get(w, ())
     }
+
+
+def stems(text: str) -> frozenset[str]:
+    """`text`'s content words as stems (the first five letters, a plural s cut), study
+    abbreviations expanded: a cue holds when all its stems are among a prompt's.
+    shortcut: crude, as planner.path_concepts._stems; a real stemmer if paraphrases miss."""
+    spelled = [
+        x
+        for w in WORD_RE.findall(text.lower())
+        for e in ABBREVIATIONS.get(w, ())
+        for x in e.split()
+    ]
+    return frozenset(w[:5].rstrip("s") for w in (*content_words(text), *spelled))
 
 
 def owner_first(items: list, section, guess, fixed=lambda x: False) -> list:

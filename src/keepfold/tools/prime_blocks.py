@@ -33,6 +33,8 @@ from keepfold.tools.read import copies
 from keepfold.vault.schema import ENUMS
 
 PRIME_VISITS = 3  # visit items a prime adds
+RESURFACE_SHARED = 2  # words an idea due again shares with the prompt: one ("plan") is noise
+RESURFACE_POOL = 200  # the most overdue ideas kept per day to match the prompt against
 TYPED_KINDS = ("concept", "decision", "assessment", "project")  # what the keyphrase search finds
 # what a message asks for, not what it is about; question words are index.STOPWORDS
 ASK_PHRASES = re.compile(
@@ -84,12 +86,37 @@ def merge_hits(first: list[dict], second: list[dict]) -> list[dict]:
 
 
 def intention_line(og, r: dict) -> str:
-    """One pending intention's line: its title and the cue that makes it due."""
-    return f"- [[{r['id']}]] {origin.tag(og(r['id']))} — " + poison.frame(
-        origin.neutral(render.plain(r["title"], 70))
-        + f" (when: {origin.neutral(render.plain(r['trigger'], 40))})",
-        og(r["id"]),
+    """One pending intention's line: its title and the cue that makes it due; a proposed
+    decision says so. The idea to look at again (`resurface`) has a lead-in and no cue."""
+    title, lead = origin.neutral(render.plain(r["title"], 70)), ""
+    if r.get("resurface"):
+        lead = "Worth a look again: "
+    else:
+        cue = origin.neutral(render.plain(r["trigger"], 40))
+        title += f" (when: {cue}{'; proposed decision' if r['kind'] == 'decision' else ''})"
+    return f"- {lead}[[{r['id']}]] {origin.tag(og(r['id']))} — " + poison.frame(title, og(r["id"]))
+
+
+def resurfaced_idea(core, p: Pick) -> dict | None:
+    """The one idea due to be shown again (loops.resurface) that shares two words with the prompt,
+    was not shown today and is not among the pages the search found (Related has those), as an
+    intention row; None otherwise. The most overdue are kept per day while no page changes."""
+    from keepfold.prime import matching
+
+    due = core.index.memo(
+        f"resurface-{p.today}",
+        lambda: loops.resurface_pages(p.notes, p.today, RESURFACE_POOL, p.evs),
     )
+    seen, want = loops.shown_days(p.evs), matching.stems(p.prompt)
+    for r in due:
+        if (
+            r["id"] in p.notes
+            and r["id"] not in p.said
+            and p.today not in seen.get(r["id"], ())
+            and len(want & matching.stems(f"{r['title']} {r['summary']}")) >= RESURFACE_SHARED
+        ):
+            return {"id": r["id"], "kind": r["kind"], "title": r["title"], "resurface": True}
+    return None
 
 
 @dataclass
@@ -206,8 +233,9 @@ def search(core, p: Pick, semantic, topics) -> None:
 
 
 def put_intentions(core, p: Pick) -> None:
-    """The pending intentions whose cue matches now (loops.active_intentions), at most 2 lines;
-    the owner only. The candidates are kept while no page changes."""
+    """The pending intentions whose cue matches now (loops.active_intentions), then an idea to
+    look at again, at most INTENTION_MAX lines in all; the owner only. The candidates are kept
+    while no page changes."""
     if core.role != "owner":
         return
     notes = p.notes
@@ -218,21 +246,18 @@ def put_intentions(core, p: Pick) -> None:
         p.prompt,
         core.sessions.client,
     )
-    say = len(loops.INTENTION_SAYS) + 1
+    idea = resurfaced_idea(core, p) if len(act) < loops.INTENTION_MAX else None
+    if idea and idea["id"] not in {r["id"] for r in act}:
+        act.append(idea)
+    says = loops.INTENTION_SAYS + (loops.RESURFACE_SAYS if idea else "")
     lines = prime.fit(
         [intention_line(p.og, r) for r in act],
         "intentions",
-        PRIME_CAPS["intentions"] - say,
-        p.left[0] - say,
+        PRIME_CAPS["intentions"] - len(says) - 1,
+        p.left[0] - len(says) - 1,
     )
     if lines:
-        p.put(
-            loops.INTENTION_HEAD,
-            "\n".join(lines),
-            "intentions",
-            PRIME_CAPS["intentions"],
-            loops.INTENTION_SAYS,
-        )
+        p.put(loops.INTENTION_HEAD, "\n".join(lines), "intentions", PRIME_CAPS["intentions"], says)
         p.xr["served"]["intentions"] = [r["id"] for r in act[: len(lines)]]
 
 

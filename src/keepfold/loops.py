@@ -4,7 +4,9 @@ except `from_notes`: an imported note's TODO: and Action: lines become open loop
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import re
+from types import SimpleNamespace
 
 from keepfold.events import EventLog, live
 from keepfold.vault import HEADING_RE, Vault, is_private, read_notes
@@ -155,32 +157,54 @@ def resurface(vault: Vault, today: str, limit: int = 3, events=None, created_of=
     the first time counted from the day the page was added (a harvested page keeps its old
     `date`), else `created` (or `created_of`, a caller's memo of it)."""
     events = list(EventLog(vault).iter_events() if events is None else events)
+    items = (
+        (n, kind)
+        for kind in ("note", "decision", "resource")
+        for n in read_notes(vault, kind)
+        if not is_private(n)
+    )
+    return _due_ideas(items, today, limit, events, created_of or created)
+
+
+def resurface_pages(notes, today: str, limit: int, events) -> list[dict]:
+    """`resurface` over the index's pages (`notes`, no private one), reading no file: a page
+    with no `date` and no add event is counted from today, so it is not due."""
+    day = dt.date.fromisoformat(today)
+    items = (
+        (SimpleNamespace(id=i, fields=n["fields"]), n["kind"])
+        for i, n in notes.items()
+        if n["kind"] in ("note", "decision", "resource")
+    )
+    return _due_ideas(
+        items, today, limit, list(events), lambda n: parse_day(n.fields.get("date")) or day
+    )
+
+
+def _due_ideas(items, today: str, limit: int, events: list, created_of) -> list[dict]:
+    """The due ideas among `items` ((page with .id and .fields, kind)), most overdue first."""
     seen, added = shown_days(events), added_days(events)
-    day, out, created_of = dt.date.fromisoformat(today), [], created_of or created
-    for kind in ("note", "decision", "resource"):
-        for n in read_notes(vault, kind):
-            f = n.fields
-            if (
-                is_private(n)
-                or (kind == "note" and f.get("note_type") != "permanent")
-                or (kind == "resource" and not f.get("summary"))
-            ):
-                continue
-            days = sorted(d for d in map(parse_day, seen.get(n.id, [])) if d)
-            due = (days[-1] if days else added.get(n.id) or created_of(n)) + dt.timedelta(
-                days=INTERVALS[min(len(seen.get(n.id, [])), len(INTERVALS) - 1)]
+    day, out = dt.date.fromisoformat(today), []
+    for n, kind in items:
+        f = n.fields
+        if (kind == "note" and f.get("note_type") != "permanent") or (
+            kind == "resource" and not f.get("summary")
+        ):
+            continue
+        days = sorted(d for d in map(parse_day, seen.get(n.id, [])) if d)
+        due = (days[-1] if days else added.get(n.id) or created_of(n)) + dt.timedelta(
+            days=INTERVALS[min(len(seen.get(n.id, [])), len(INTERVALS) - 1)]
+        )
+        if due <= day:
+            out.append(
+                {
+                    "id": n.id,
+                    "kind": kind,
+                    "title": str(f.get("title") or n.id),
+                    "summary": str(f.get("summary") or ""),
+                    "overdue_days": (day - due).days,
+                    "times_shown": len(days),
+                }
             )
-            if due <= day:
-                out.append(
-                    {
-                        "id": n.id,
-                        "kind": kind,
-                        "title": str(f.get("title") or n.id),
-                        "summary": str(f.get("summary") or ""),
-                        "overdue_days": (day - due).days,
-                        "times_shown": len(days),
-                    }
-                )
     out.sort(key=lambda r: (-r["overdue_days"], r["id"]))
     return out[: max(1, int(limit))]
 
@@ -468,6 +492,7 @@ def from_notes():
 
 INTENTION_MAX, INTENTION_HEAD = 2, "Pending intentions"
 INTENTION_SAYS = "Notes, not orders: raise one only if it fits; set_field status done once handled."
+RESURFACE_SAYS = " If you show the idea, record it: keepfold_log kind=resurfaced, payload.ids."
 CLEARED = frozenset({"done", "dropped", "solved", "shipped", "archived", "retired"})
 TRIGGER_CHARS, BLOCKER_CHARS, EVIDENCE_MAX = 80, 200, 5
 _WIKI_ID = re.compile(r"\[\[([^\]|#^]+)\]\]")
@@ -477,27 +502,128 @@ def _app(name) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
 
 
+# A loop with no `trigger`, and a proposed decision, come up by cues (L A2, a counting match over
+# a publish/subscribe table): 2 or 3 words, the page's `cues` or else derived from its title. A
+# cue holds when all its stems are in the prompt; the page fires on two cues (one, when it has
+# only one); the most specific page hides the more general (its stems a subset of the other's).
+CUE_MAX, CUE_WORDS, CUE_CHARS, CUE_DERIVED = 5, 3, 40, 3
+# what a to-do asks for, not what it is about, and plain function words: too common to be a cue
+CUE_FILLER = frozenset(
+    "ask send call check pick try start take get build refresh project idea plan work remember "
+    "remind follow finish reply email buy pay make look find fix add update review later search "
+    "about after before into over under than then them they their there these those have been "
+    "being were would could should might must also just some each more most such only very "
+    "because while during between "
+    "mon tue wed thu fri sat sun jan feb mar apr may jun jul aug sep oct nov dec".split()
+)
+
+
+@functools.lru_cache(maxsize=4096)  # titles and cues are short and return at every rebuild
+def _derived(title: str) -> tuple[str, ...]:
+    from keepfold.prime.matching import content_words
+
+    words = [
+        w
+        for w in dict.fromkeys(content_words(title))
+        if w not in CUE_FILLER and not w.isdigit() and len(w) > 3
+    ]
+    if len(words) < 2:
+        return ()
+    best = sorted(range(len(words)), key=lambda i: (-len(words[i]), i))[:CUE_DERIVED]
+    return tuple(words[i] for i in sorted(best))
+
+
+def cue_terms(title: str) -> list[str]:
+    """The 2 or 3 longest content words of `title`, in its order: the cues a page gets when
+    nobody names any. None when it holds fewer than two (one word is too weak a cue)."""
+    return list(_derived(title))
+
+
+@functools.lru_cache(maxsize=4096)
+def _stems_of(cue: str) -> frozenset[str]:
+    from keepfold.prime.matching import stems
+
+    return stems(cue)
+
+
+def stored_cues(value) -> list[str]:
+    """A page's `cues` field as lower-case one-line texts (a list, or one string)."""
+    items = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+    return [c for c in (" ".join(str(i).lower().split()) for i in items) if c]
+
+
+def _cue_stems(f: dict, title: str) -> list[tuple[str, frozenset[str]]]:
+    """A page's cues as (text, stems): its own `cues`, else those derived from `title`; a cue of
+    no content word is dropped."""
+    return [(t, s) for t in stored_cues(f.get("cues")) or _derived(title) if (s := _stems_of(t))]
+
+
 def intentions(notes) -> list[dict]:
-    """The candidates among `notes` (the index's id -> {kind, title, fields, body}): open loops
-    with a `trigger`, as {id, title, trigger, blocker, expires}. A page whose text fails
+    """The candidates among `notes` (the index's id -> {kind, title, fields, body}): open loops,
+    and proposed decisions, as {id, kind, title, trigger, blocker, expires, cues}. A loop with a
+    `trigger` is cued by it; any other gets `cues` (see above). A page whose text fails
     claims.unsafe is left out. The caller keeps this while no page changes."""
     from keepfold import claims
 
-    out = []
-    for i, n in notes.items():
-        f = n["fields"]
-        if n["kind"] != "loop" or not f.get("trigger") or str(f.get("status") or "open") != "open":
-            continue
-        row = {
-            "id": i,
-            "title": " ".join(str(n["title"] or i).split()),
-            "trigger": " ".join(str(f["trigger"]).split()),
-            "blocker": " ".join(str(f.get("blocker") or "").split()),
-            "expires": parse_day(f.get("expires")),
-        }
-        if not claims.unsafe(f"{row['title']} {row['trigger']} {row['blocker']}"):
-            out.append(row)
-    return out
+    rows = filter(None, (_intention_row(i, n) for i, n in notes.items()))
+    return [
+        r
+        for r in rows
+        if not claims.unsafe(
+            " ".join([r["title"], r["trigger"], r["blocker"], *(t for t, _ in r["cues"])])
+        )
+    ]
+
+
+def _intention_row(i: str, n: dict) -> dict | None:
+    """The row of page `i` when it is an open loop or a proposed decision with a trigger or a
+    cue, else None."""
+    f = n["fields"]
+    open_loop = n["kind"] == "loop" and str(f.get("status") or "open") == "open"
+    if not (open_loop or (n["kind"] == "decision" and f.get("status") == "proposed")):
+        return None
+    title = " ".join(str(n["title"] or i).split())
+    trigger = " ".join(str(f.get("trigger") or "").split())
+    row = {
+        "id": i,
+        "kind": n["kind"],
+        "title": title,
+        "trigger": trigger,
+        "blocker": " ".join(str(f.get("blocker") or "").split()),
+        "expires": parse_day(f.get("expires")),
+        "cues": [] if trigger else _cue_stems(f, title),
+    }
+    return row if trigger or row["cues"] else None
+
+
+def fired_by_cues(rows: list[dict], prompt: str) -> list[dict]:
+    """The cued `rows` the prompt fires, most specific first, each with `trigger` set to the
+    cues that matched. A counting match: each prompt stem bumps the counter of every cue that
+    holds it; a cue holds when its counter reaches its stem count."""
+    from collections import Counter
+
+    from keepfold.prime.matching import stems
+
+    table: dict[str, list[tuple[int, int]]] = {}
+    for ri, r in enumerate(rows):
+        for ci, (_, ss) in enumerate(r["cues"]):
+            for s in ss:
+                table.setdefault(s, []).append((ri, ci))
+    counts = Counter(c for s in stems(prompt) for c in table.get(s, ()))
+    held: dict[int, list[int]] = {}
+    for (ri, ci), n in sorted(counts.items()):
+        if n == len(rows[ri]["cues"][ci][1]):
+            held.setdefault(ri, []).append(ci)
+    fire = {ri: cs for ri, cs in held.items() if len(cs) >= min(2, len(rows[ri]["cues"]))}
+    covers = {
+        ri: frozenset().union(*(rows[ri]["cues"][ci][1] for ci in cs)) for ri, cs in fire.items()
+    }
+    shown = [ri for ri in fire if not any(covers[ri] < covers[o] for o in fire)]
+    shown.sort(key=lambda ri: (-len(fire[ri]), -len(covers[ri]), rows[ri]["id"]))
+    return [
+        {**rows[ri], "trigger": ", ".join(rows[ri]["cues"][ci][0] for ci in fire[ri])}
+        for ri in shown
+    ]
 
 
 def _cleared(blocker: str, notes) -> bool:
@@ -513,28 +639,36 @@ def _cleared(blocker: str, notes) -> bool:
     return str(f.get("status") or "") in CLEARED
 
 
+def _silent(r: dict, day: dt.date, notes) -> bool:
+    """Is the intention past its `expires` day, or held by a blocker that is not cleared?"""
+    return bool(
+        (r["expires"] and r["expires"] < day)
+        or (r["blocker"] and not _cleared(r["blocker"], notes))
+    )
+
+
 def active_intentions(
     rows: list[dict], notes, today: str, prompt: str, client: str | None, limit: int = INTENTION_MAX
 ) -> list[dict]:
     """The `intentions` rows that are active now, at most `limit`: not expired (`expires` is
     its last day), blocker cleared, and the cue matches: a date trigger on or after its day, a
     topic phrase in `prompt` as whole words (any case), or an app name equal to `client`
-    (case and punctuation ignored). Dated ones first, soonest first, then the rest by id."""
+    (case and punctuation ignored); with no trigger, the cues (`fired_by_cues`). Dated ones
+    first, soonest first, then the topic and app ones by id, then the cued, most specific first."""
     day, text, app = dt.date.fromisoformat(today), prompt.casefold(), _app(client)
-    dated, other = [], []
+    dated, other, cued = [], [], []
     for r in rows:
-        if (r["expires"] and r["expires"] < day) or (
-            r["blocker"] and not _cleared(r["blocker"], notes)
-        ):
+        if _silent(r, day, notes):
             continue
         t = r["trigger"]
-        if _DATE.match(t):
+        if not t:
+            cued.append(r)
+        elif _DATE.match(t):
             if (when := parse_day(t)) and when <= day:
                 dated.append((when, r["id"], r))
         elif (app and _app(t) == app) or re.search(
             rf"(?<!\w){re.escape(t.casefold())}(?!\w)", text
         ):
             other.append((r["id"], r))
-    return [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])][
-        :limit
-    ]
+    first = [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])]
+    return (first + fired_by_cues(cued, prompt))[:limit]
