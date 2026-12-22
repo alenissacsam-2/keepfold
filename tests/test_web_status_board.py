@@ -164,7 +164,7 @@ def test_whats_new_sheet_shows_three_lines_got_it_records_and_the_link_reopens_i
         ],
     )
     clean(out)
-    _, shown, _, full, _, _, posts, _, toasts, _, _, _, reopened, _, _, posts2 = out["v"]
+    _, shown, full, _, posts, _, toasts, _, reopened, _, posts2 = out["v"]
     assert shown["role"] == "dialog" and shown["h2"] == "What’s new in Keepfold 0.6.4"
     assert shown["buttons"] == ["All changes", "Got it"] and shown["icons"] == 2
     assert shown["lines"] == ["Faster <b>lists</b>.", "Dates."]

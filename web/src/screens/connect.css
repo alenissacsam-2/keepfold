@@ -83,3 +83,4 @@
 /* an app's name with its mark */
 .cn-name { display: inline-flex; align-items: center; gap: 10px; }
 .cn-name .app-logo { flex: none; color: var(--tx2); }
+.st-foldh { margin: 0; font: inherit; }

@@ -336,7 +336,7 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
     steps += axe_both([wait(300)]) + axe_both(folds)
     steps += axe_both(
         [
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
         ],
         [key("Escape", "Escape", 27), wait(500)],
@@ -354,7 +354,7 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
         + axe_both(folds[:1])
         + axe_both(
             [
-                click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+                click("#connect-apps .st-head .k-btn"),
                 until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(500)],
@@ -403,7 +403,7 @@ def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_pat
             click("#connect-apps .cn-t[data-id=claude-code] .st-more"),
             wait(500),
             none,
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
             none,
             click("#confirm-ok"),
@@ -571,7 +571,7 @@ def test_screenshots(tmp_path, url):
         connect_payload(),
     )
     dlg = [
-        click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+        click("#connect-apps .st-head .k-btn"),
         until(DIALOG_OPEN),
     ]
     modes(

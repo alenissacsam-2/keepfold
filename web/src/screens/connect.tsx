@@ -469,11 +469,13 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
 function Summary({ connected }: { connected: boolean }) {
   return (
     <Collapsible.Root className="k-tile st-panel st-foldpanel" data-tone="card" id="connect-summary" defaultOpen={!connected}>
-      <Collapsible.Trigger className="st-foldtrigger">
-        <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-        {t('Before you connect an app')}
-      </Collapsible.Trigger>
-      <Collapsible.Panel>
+      <h2 className="st-foldh">
+        <Collapsible.Trigger className="st-foldtrigger">
+          <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+          {t('Before you connect an app')}
+        </Collapsible.Trigger>
+      </h2>
+      <Collapsible.Panel keepMounted>
         <dl className="cn-sum">
           <div><dt>{t('What a connected app can read')}</dt><dd>{t('Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.')}</dd></div>
           <div><dt>{t('What it cannot read')}</dt><dd>{t('Private pages, never, under any profile. Cloud apps also never get your ID numbers unless you turn that off below.')}</dd></div>
