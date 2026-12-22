@@ -545,3 +545,22 @@ def test_export_target_refused_in_the_vault_the_repo_and_excluded_folders(root, 
         export_context.check_target(ex / "sub" / "ctx.md", v)
     ok = tmp_path / "out" / "ctx.md"
     assert export_context.check_target(ok, v) == ok.resolve()
+
+
+def test_codex_text_replaces_the_entry_written_inline_under_mcp_servers():
+    """RS-31: `keepfold = {...}` or dotted `keepfold.k = v` lines under `[mcp_servers]` (and
+    `mcp_servers.keepfold.k = v` lines before any table) are replaced, not refused."""
+    import tomllib
+
+    forms = [
+        '[mcp_servers]\nother = { command = "x" }\nkeepfold = { command = "old" }\n',
+        '[mcp_servers]\nkeepfold.command = "old"\nkeepfold.args = ["a"]\n',
+        'mcp_servers.keepfold.command = "old"\nmodel = "o3"\n',
+    ]
+    for old in forms:
+        text = ai_apps.codex_text(old, ENTRY)
+        d = tomllib.loads(text)
+        assert d["mcp_servers"]["keepfold"] == ENTRY, old
+        assert d.get("model") == tomllib.loads(old).get("model")
+        gone = tomllib.loads(ai_apps.codex_text(text, None))
+        assert "keepfold" not in gone.get("mcp_servers", {})

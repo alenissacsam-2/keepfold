@@ -96,21 +96,30 @@ def backup(path: Path) -> Path | None:
     """Copy `path` to a timestamped backup beside it; None when there is no file yet."""
     if not path.is_file():
         return None
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest, n = path.with_name(f"{path.name}.keepfold-{stamp}.bak"), 1
-    while dest.exists():  # two writes in one second
-        dest, n = path.with_name(f"{path.name}.keepfold-{stamp}-{n}.bak"), n + 1
+    dest = _marker(path, "bak")
     shutil.copy2(path, dest)
+    return dest
+
+
+def _marker(path: Path, ext: str) -> Path:
+    """A free `<path>.keepfold-<stamp>[-n].<ext>` beside `path`."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest, n = path.with_name(f"{path.name}.keepfold-{stamp}.{ext}"), 1
+    while dest.exists():  # two writes in one second
+        dest, n = path.with_name(f"{path.name}.keepfold-{stamp}-{n}.{ext}"), n + 1
     return dest
 
 
 def write(path: Path, text: str) -> Path | None:
     """Back up, then replace `path` atomically (atomic.replace: a temp file beside it, then
     os.replace; a PermissionError is retried, the last one raised). Returns the backup (None:
-    there was no file)."""
+    there was no file: an empty `.keepfold-<stamp>.new` marker beside it tells Undo to delete
+    the file Keepfold created)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     bak = backup(path)
     atomic.replace(path, text)
+    if bak is None:
+        _marker(path, "new").write_bytes(b"")
     return bak
 
 

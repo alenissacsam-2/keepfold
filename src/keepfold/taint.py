@@ -423,17 +423,27 @@ def session_dirs(cwd=None) -> tuple:
 
 # A Bash command that can reach the network, judged from its text alone.
 # shortcut: a word list, not a shell parser. It misses a script or program that fetches by itself
-# (`uv run x.py`, `python -c` without these words, `make`), aliases, functions and commands built
-# from variables or encodings, and UNC paths; it also fires on these words inside quoted text
-# (a commit message). Upgrade to a parser if either side bites.
+# (`uv run x.py`, `make`), aliases, functions and commands built from variables; it flags the
+# encodings and indirections that could hide one (`iex`, `eval`, base64, -EncodedCommand), and it
+# also fires on these words inside quoted text (a commit message). Widened only: a form added
+# here marks more sessions, never fewer. Upgrade to a parser if either side bites.
+_FETCH_VERB = r"(install|add|i|ci|get|update|upgrade|download|exec|dlx|publish|fetch|view)"
 NETWORK = re.compile(
-    r"(?<![\w-])(curl|wget|aria2c|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|"
-    r"Start-BitsTransfer|bitsadmin|certutil|ssh|scp|sftp|ftp|rsync|telnet|nc|ncat|netcat|gh|"
+    r"(?<![\w-])(curl|wget|aria2c?|axel|lynx|w3m|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|"
+    r"Start-BitsTransfer|bitsadmin|certutil|mshta|msiexec|ssh|mosh|scp|sftp|lftp|tftp|ftp|rcp|rsh|"
+    r"rsync|rclone|telnet|nc|ncat|netcat|socat|gh|aws|gcloud|gsutil|kubectl|nslookup|"
+    r"Resolve-DnsName|Test-NetConnection|Enter-PSSession|New-PSSession|yt-dlp|youtube-dl|"
     r"uvx|npx|pnpx|bunx|winget|choco|scoop|brew|apt|apt-get|dnf|yum|pacman|docker|podman|"
-    r"git\s+(push|pull|fetch|clone|ls-remote|submodule)|"
-    r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
-    r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
-    r"HttpClient)(?![\w-])|(https?|ftp)://",
+    r"git(\s+-\S+(\s+[^\s-]\S*)?)*\s+(push|pull|fetch|clone|ls-remote|submodule|remote\s+update)|"
+    rf"(pip3?|pipx|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba|poetry|composer)\s+{_FETCH_VERB}|"
+    r"pipx\s+run|dotnet\s+(restore|add|tool\s+install)|"
+    r"uv\s+(add|sync|lock|pip|tool\s+(install|run)|python\s+install|publish)|"
+    r"urllib|urlopen|httpx|aiohttp|http\.client|smtplib|ftplib|socket|XMLHttpRequest|"
+    r"requests\.(get|post|put|head)|Net\.WebClient|Net\.Sockets|System\.Net|HttpClient|"
+    r"Invoke-Expression|iex|eval|FromBase64String|base64\s+(-d|--decode)|"
+    r"openssl\s+s_client)(?![\w-])|-enc(odedcommand)?\s+\S{6,}|"
+    r"(https?|ftps?|sftp|wss?|smb|ssh|git)://|/dev/(tcp|udp)/|"
+    r"(?<![\w\\])\\\\[\w.$-]+\\",
     re.IGNORECASE,
 )
 

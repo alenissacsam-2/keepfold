@@ -319,7 +319,7 @@ def test_refresh_changes_only_the_block(home, monkeypatch):
     assert "New core." in after and "Old core." not in after
     assert after.split(ai_apps.START)[0] == before.split(ai_apps.START)[0]  # all of it, outside
     assert after.count(ai_apps.START) == after.count(ai_apps.END) == 1
-    assert mcp.read_bytes() == mcp_before and not list(mcp.parent.glob("mcp.json.*"))
+    assert mcp.read_bytes() == mcp_before and not list(mcp.parent.glob("mcp.json.*.bak"))
     (bak,) = rule.parent.glob("keepfold.mdc.keepfold-*.bak")
     assert bak.read_bytes().decode() == before  # one backup, of the file as it was
     assert ai_apps.refresh_rules(ENTRY) == []  # the block is current: nothing is written
@@ -410,3 +410,19 @@ def test_windsurf_writes_devin_desktops_file_and_the_old_builds_file(home):
         "keepfold" not in json.loads(p.read_text("utf-8")).get("mcpServers", {})
         for p in (devin, old)
     )
+
+
+def test_undo_removes_a_file_apply_created(home, monkeypatch):
+    """RS-15: a first Apply that created the config file left no backup, so Undo did nothing;
+    a `.new` marker now lets Undo delete what Keepfold created (after backing it up)."""
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    cfg = home / ".codeium" / "windsurf" / "mcp_config.json"
+    cfg.parent.mkdir(parents=True)  # the app is installed; its config file is not there yet
+    ai_apps.apply_all({"windsurf": True}, ENTRY)
+    assert cfg.is_file() and list(cfg.parent.glob("mcp_config.json.keepfold-*.new"))
+    (u,) = {r["id"]: r for r in ai_apps.describe(ENTRY)}["windsurf"]["undo"]
+    assert u["file"] == str(cfg)
+    (row,) = ai_apps.undo_last("windsurf")
+    assert row["change"] == "removed" and not cfg.exists()
+    (kept,) = cfg.parent.glob("mcp_config.json.keepfold-*.bak")  # the file as Undo found it
+    assert b"keepfold" in kept.read_bytes()

@@ -47,13 +47,29 @@ def _toml_value(v) -> str:
     return json.dumps(v, ensure_ascii=False)
 
 
+def _entry_line(name: str, prefix: str) -> re.Pattern:
+    """A line that starts the entry inline: `<prefix>keepfold = {...}` or `<prefix>keepfold.k =`."""
+    quoted = f"""(?:{name}|"{name}"|'{name}')"""
+    return re.compile(rf"^\s*{prefix}{quoted}\s*[.=]")
+
+
 def _without_server_table(old: str, name: str) -> str:
     """`old` with the `[mcp_servers.<name>]` table and its sub-tables dropped, line by line, so
-    every other byte stays as it was."""
-    keep, skipping, table = [], False, _server_table(name)
+    every other byte stays as it was. The entry written inline is dropped too: `keepfold = {...}`
+    or `keepfold.k = v` lines under `[mcp_servers]`, and `mcp_servers.keepfold... = ` lines before
+    the first table. (An inline `mcp_servers = {...}` holding it stays: `codex_text` refuses.)"""
+    keep, skipping, section = [], False, ""
+    table, servers = _server_table(name), re.compile(r"^\s*\[\s*mcp_servers\s*\]\s*(?:#.*)?$")
+    inline = {
+        "mcp_servers": _entry_line(name, ""),
+        "": _entry_line(name, r"mcp_servers\s*\.\s*"),
+    }
     for line in old.splitlines(keepends=True):
         if _TABLE.match(line):
             skipping = bool(table.match(line))
+            section = "mcp_servers" if servers.match(line) else "other"
+        elif section in inline and inline[section].match(line):
+            continue
         if not skipping:
             keep.append(line)
     return "".join(keep).rstrip("\n")

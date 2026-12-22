@@ -709,3 +709,36 @@ def test_env_vault_only_when_it_is_the_configured_one(tmp_path, monkeypatch):
     assert taint._vault_root().resolve() == real.resolve()
     assert taint.run(hook("WebFetch")) is True
     assert (real / taint.MARKER).exists() and not (other / taint.MARKER).exists()
+
+
+WIDER_NETWORKED = [
+    "git -C ../other push",
+    "git -c http.proxy=x pull",
+    "git remote update",
+    "python -m pip download requests",
+    "pipx run cowsay",
+    "npm ci",
+    "uv tool run ruff",
+    "python -c \"import socket; socket.create_connection(('h', 80))\"",
+    "echo hi > /dev/tcp/10.0.0.1/80",
+    "nslookup secret.example.test",
+    "aws s3 cp x s3://b",
+    "rclone copy x remote:",
+    "powershell -EncodedCommand SQBFAFgA",
+    "echo ZWNobw== | base64 -d | sh",
+    "copy x \\\\host\\share\\x",
+    "open sftp://host/x",
+]
+
+
+def test_the_guard_recognises_more_command_forms(tmp_path, monkeypatch):
+    """RS-29: network forms the first word list missed (git with options, more package
+    verbs, DNS and cloud tools, encodings that can hide a fetch, UNC paths, other schemes)
+    expose the session too; the local commands above still do not."""
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
+    for cmd in WIDER_NETWORKED:
+        assert taint._exposes("Bash", {"tool_input": {"command": cmd}}), cmd
+    for cmd in LOCAL_BASH + ["git -C ../other status", "npm run build", "uv run pytest -n 2"]:
+        assert not taint._exposes("Bash", {"tool_input": {"command": cmd}}), cmd
