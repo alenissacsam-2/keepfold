@@ -351,6 +351,10 @@ class RecallTools:
         out["searched"] = self._searched(
             (), call.keep, "keyword" if call.notice else "keyword + meaning", call.chats
         )
+        if not call.check:  # a weak answer says whether the brain probably holds something
+            from keepfold.semantic import fok  # here: numpy loads on first use
+
+            out["fok"] = fok.of(self.index, call.topic)
         out["next"] = self._next(
             self._absent(
                 out["searched"],

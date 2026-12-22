@@ -185,6 +185,18 @@
  },
  {
   "out": {
+   "fok": {
+    "clues": {
+     "when": "2026-06",
+     "words": [
+      "app",
+      "database",
+      "postgres",
+      "render"
+     ]
+    },
+    "level": "likely"
+   },
    "hits": [
     {
      "ask": "[[use-postgres-for-the-app]] is superseded",

@@ -801,7 +801,7 @@ class LogTools:
         ctx = self._turn_delta(cid, user)
         line, teach = prime_teacher.turn(self, user, self._served(cid))
         ctx = "\n\n".join(x for x in (ctx, line) if x)
-        nudge = delta.nudge(self._chat_turns(cid))
+        nudge = delta.nudge(self._chat_turns(cid), cid in vars(self).get("_encode_chats", ()))
         return {
             "recorded": 1,
             "chat": cid,

@@ -48,6 +48,10 @@ log = logging.getLogger(__name__)
 SETTLE_IDS = 2  # tests or plans a full prime asks about, at most
 CASCADE_ASKS = 3  # plans resting on a changed premise a full prime asks about, at most
 SETTLE_AGAIN_DAYS = 3  # a test or plan asked about is not asked about again for this long
+NEW_GROUND = (
+    " New ground: little in the brain on this. Save what you teach (keepfold_log taught) and "
+    "propose a topic."
+)
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -87,6 +91,30 @@ def _coverage(index) -> str:
     return ", ".join(out) + (
         f", +{len(rows) - COVERAGE_MAX} more sources" if len(rows) > COVERAGE_MAX else ""
     )
+
+
+def _gated_ids(core, p, ids: list[str], semantic) -> list[str]:
+    """`ids` (the pages Related lists) after the familiarity gate (semantic.familiarity): none
+    but the X-ray's pins when no page stands out or the brain has little on the subject, which
+    `p.xr["new_ground"]` then says. Only a prompt with enough content words is gated."""
+    from keepfold.semantic import familiarity
+
+    if len(prime.terms(p.prompt)) < familiarity.MIN_WORDS:
+        return ids
+    got = familiarity.gate(
+        core.index, semantic.embedder_at(core.vault.root), p.prompt, p.hits, p.save
+    )
+    if got.new_ground:
+        p.xr["new_ground"] = True
+    return [i for i in ids if i in p.xs["pin"]] if got.drop_related else ids
+
+
+def _new_ground(core, xr: dict, chat: str | None) -> bool:
+    """Whether the gate found new ground (`_gated_ids`); that chat's later turns get the save
+    reminder sooner (delta.ENCODE_EVERY)."""
+    if chat and xr.get("new_ground"):
+        vars(core).setdefault("_encode_chats", set()).add(chat)
+    return bool(xr.get("new_ground"))
 
 
 def _touched_ids(e: dict) -> list:
@@ -226,6 +254,7 @@ class PrimeTools:
             },
         )
         touch = xr["served"]["hub"]
+        new_ground = _new_ground(self, xr, chat)
         attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
         teach = xr.get("teach")  # the moment; set only for the Student edition (prime_teacher)
         return self._said(
@@ -246,6 +275,7 @@ class PrimeTools:
                     settle=settle,
                     teach=teach,
                     hits=hits,
+                    new_ground=new_ground,
                 ),
             },
         )
@@ -291,6 +321,7 @@ class PrimeTools:
         settle: tuple[list[dict], list[tuple[str, str]]],
         teach: dict | None,
         hits: list[dict],
+        new_ground: bool = False,
     ) -> str:
         """The `next` line of a prime: what the AI app does with the context, what to record, the
         moment's script (keepfold.prime.teacher) and the one ask this chat gets (a test or plan to
@@ -311,6 +342,7 @@ class PrimeTools:
                 "keepfold_patch with user_confirmed=true, your inference without it (saved as "
                 "a "
                 "guess); ask only when it clashes with a line they gave."
+                + (NEW_GROUND if new_ground else "")
                 + offer
                 + (f" {script}" if script else "")
                 + (
@@ -447,7 +479,7 @@ class PrimeTools:
         prime_blocks.put_intentions(self, p)
         prime_blocks.put_playbooks(self, p)
         prime_teacher.put_teacher(self, p)
-        ids = prime_blocks.related_ids(self, p)
+        ids = _gated_ids(self, p, prime_blocks.related_ids(self, p), semantic)
         rel = prime_blocks.put_related_and_lately(self, p, ids)
         prime_blocks.put_visits(self, p, ids[: len(rel)])
         prime_blocks.put_mistakes(self, p)
