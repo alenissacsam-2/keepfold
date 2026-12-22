@@ -1467,8 +1467,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # its Hindi snapshot 1,623,613.
 # audit fixes merged (21 Dec, au1-au6 + scrollbar rules): code 1,032,954,
 # snapshot 1,239,017 measured, caps +2 KB.
-CODE_CAP = 1_035_000
-SNAPSHOT_CAP = 1_241_100
+# W2-5 placement prep (22 Dec: merged companies, one stage chip, grouped list): code
+# 1,036,213, snapshot 1,242,276 measured, caps +2 KB.
+CODE_CAP = 1_038_300
+SNAPSHOT_CAP = 1_244_300
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1500,7 +1502,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # Coursework with its Hindi strings: +4,381 B, 1,607,554 measured, cap +2 KB.
 # W4 merged, Hindi: 1,613,583 measured, cap +2 KB.
 # audit fixes merged (21 Dec: au1-au6), Hindi: 1,628,331 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_630_400
+# W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_634_200
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
