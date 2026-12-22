@@ -13,7 +13,7 @@ type Props = {
 // Esc goes back too, but only when nothing else wants the key: no field, dialog, menu or palette is open
 const free = (e: KeyboardEvent) => !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey
   && !(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable], [role="dialog"], [role="listbox"], [role="menu"]')
-  && !document.querySelector('[data-open], [aria-expanded="true"], .scrim');
+  && !document.querySelector('[data-open], [aria-haspopup][aria-expanded="true"], .scrim');
 
 /** The one back link of every sub-page: a text button at the top left, above the page title (the PageHead's `back`, or the head's
  *  first row), the same size and place on Study's path pages and Vault & Settings' pages. */

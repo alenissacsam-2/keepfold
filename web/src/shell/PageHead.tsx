@@ -36,7 +36,7 @@ export default function PageHead({ title, lead, id, date = true, pill, lock, mas
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
   // the dashboard's pill leads to the same dialog as the app's: a live page links to it, a snapshot (no app) just says it
-  const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage?egress' : undefined} /> : pill;
+  const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage#egress' : undefined} /> : pill;
   return (
     <header className="ks-head">
       {back}

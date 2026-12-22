@@ -422,7 +422,7 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chose
     # the run loads at ?sky=day, so System is the day sky; the device's own dark setting does not decide
     bg = "getComputedStyle(document.body).backgroundColor"
     pick = lambda name: ".ks-theme [aria-label='" + name + "']"  # noqa: E731  (the one theme control: System, Light, Dark)
-    checked = ".ks-theme [aria-checked=\"true\"]"
+    checked = '.ks-theme [aria-checked="true"]'
     out = run_page(
         tmp_path,
         url + "#status",

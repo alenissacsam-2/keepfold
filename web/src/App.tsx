@@ -39,6 +39,7 @@ export default function App() {
   const gone = st.gone;
 
   useEffect(() => {
+    const wantEgress = location.hash === '#egress'; // read before boot, which rewrites an unknown hash
     const off = boot();
     if (embedded()) return off; // the snapshot has no server: nothing is asked
     // what the first look asks; again when the app answers after being gone (api.ts), with the page that failed
@@ -50,13 +51,7 @@ export default function App() {
       receiptsTick();
     };
     ask();
-    // the dashboard's privacy pill leads here (/manage?egress): open What can leave this PC, then drop the mark so a reload does not
-    const link = new URL(location.href);
-    if (link.searchParams.has('egress')) {
-      link.searchParams.delete('egress');
-      history.replaceState(null, '', link.pathname + link.search + link.hash);
-      void openEgress();
-    }
+    if (wantEgress) void openEgress(); // the dashboard's privacy pill led here (/manage#egress): What can leave this PC opens
     hooks.onBack = () => {
       const page = route.get().current;
       if (page && page !== 'settings') void loadSection(page);

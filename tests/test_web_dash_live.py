@@ -595,13 +595,10 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
         "#6295d4",
     ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
-        v["chosen"]
-        == ["dark", "night", None, dark_bg, "Dark", "#6295d4"]
+        v["chosen"] == ["dark", "night", None, dark_bg, "Dark", "#6295d4"]
         and v["sticks"] == dark_bg
     )
-    assert (
-        v["system"] == [None, None, "System"]
-    )  # System removes the key and follows the sky again
+    assert v["system"] == [None, None, "System"]  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"
         and v["legacy_read"][1] is None

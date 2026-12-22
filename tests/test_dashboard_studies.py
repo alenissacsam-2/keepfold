@@ -727,7 +727,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # 1,036,213, snapshot 1,242,276 measured, caps +2 KB.
 # pbtn + ptitle (22 Dec: one button system; display titles, palette index): code 1,045,483,
 # snapshot 1,251,546 measured, caps +2 KB.
-# pframe (22 Dec: the frame; one theme control, the lens, the fold, a back link, scroll memory): code 1,052,192,
+# pframe (22 Dec: the frame; theme control, lens, fold, back link, scroll memory): code 1,052,192,
 # snapshot 1,258,255 measured (up from 1,045,483 and 1,251,546), caps +2 KB.
 CODE_CAP = 1_054_200
 SNAPSHOT_CAP = 1_260_300
@@ -764,7 +764,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # audit fixes merged (21 Dec: au1-au6), Hindi: 1,628,331 measured, cap +2 KB.
 # W2-5 placement prep, Hindi: 1,632,129 measured, cap +2 KB.
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_644_100
+# pframe (22 Dec): 1,648,784 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_650_800
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
