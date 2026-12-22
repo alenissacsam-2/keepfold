@@ -13,7 +13,7 @@ export function splitDayTitle(title: string): DayTitle | null {
 }
 
 export type ChatHead = { mine: boolean };
-const TIMELINE = /^Timeline:[^\n]*\bSource: [^·\n]+/;
+const TIMELINE = /^Timeline:[^\n]*\bSource: [^\xB7\n]+/;
 const HEAD_LINE = /^(?:When|Who): .*$/;
 
 /** A chat page's body without the header lines the importer writes (Timeline, When, Who): what they say is in the page's

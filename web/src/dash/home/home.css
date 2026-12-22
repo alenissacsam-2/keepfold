@@ -124,7 +124,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-star[data-hue="3"] { --hm-hue: var(--cat-4); }
 .hm-star[data-hue="4"] { --hm-hue: var(--cat-5); }
 /* the newest memory is ember for 1.5 s after it lands, then settles to its hue: no halo, nothing lit at rest */
-.hm-star[data-fresh] { animation: hm-fresh 1.5s var(--ease-fold) both; }
+.hm-star[data-fresh] { animation: hm-fresh 300ms var(--ease-fold) 1.2s both; }  /* held ember through the delay (fill both), then a 300 ms settle */
 @keyframes hm-fresh { from { fill: var(--color-vermilion); fill-opacity: 1; } }
 
 /* AI asked */
