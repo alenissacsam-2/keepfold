@@ -85,6 +85,9 @@ def record(
             row["rank"] = rank
         row.update(extra or {})  # the prime hook's `ms` and `late`
         logwriter.put(vault, RING, json.dumps(row, separators=(",", ":")), _trim)
+        from keepfold import retrieval  # here: the prime hook imports this module for its row
+
+        retrieval.record_served(vault, tool, client, served)  # the event of what was shown
     except Exception as e:  # noqa: BLE001  (a view of the past: never fail the tool over it)
         log.warning("x-ray row not written: %s", type(e).__name__)
 
@@ -310,6 +313,32 @@ def _served_ids(served: dict, mute) -> Iterator[str]:
                 yield i
 
 
+PRIMES = ("keepfold_prime", "prime-hook")  # the tools whose `retrieval` events count as a prime
+
+
+def read_after_prime(vault: Vault) -> dict[str, dict]:
+    """Per AI app (the raw name, "unknown" when none), how many of its prime retrievals got at
+    least one `cited` event, as `{primes, cited, rate}`: a pure fold over the server-written
+    `retrieval` and `cited` log events (keepfold.retrieval), ids only. {} without any."""
+    from keepfold.events import EventLog
+
+    if not seams.allowed(vault.root, "read"):
+        return {}
+    evs = EventLog(vault).view().of_kinds(("log:retrieval", "log:cited"))
+    cited = {e["payload"].get("rid") for e in evs if e["payload"]["kind"] == "cited"}
+    out: dict[str, dict] = {}
+    for e in evs:
+        p = e["payload"]
+        if p["kind"] != "retrieval" or p.get("tool") not in PRIMES:
+            continue
+        c = out.setdefault(
+            str((e.get("grader") or {}).get("client") or "unknown"), {"primes": 0, "cited": 0}
+        )
+        c["primes"] += 1
+        c["cited"] += p.get("rid") in cited
+    return {k: {**v, "rate": round(v["cited"] / v["primes"], 3)} for k, v in out.items()}
+
+
 def view(vault: Vault) -> dict:
     """The app's X-ray: recent calls grouped by AI app, newest first (`_items` shows the ids).
     Per app also its raw `name` ("" when it sent none), the `scopes` its profile gives it
@@ -319,13 +348,16 @@ def view(vault: Vault) -> dict:
     hits left out). Also the
     owner's `profiles`, their cap and `all_scopes` (access.SCOPES), for the scope bar's own
     save through /api/profiles. `wide`, the app's broad-read window (`wide`) not yet
-    said Got it to, else None. `ack`, {primes, acked}: the app's primes that owed a log and the
-    ones it then logged after (keepfold.ack_rate), else None."""
+    said Got it to, else None. Per app too `prime_read`, the share of its primes a page was read
+    after (`read_after_prime`; None before any prime), and `ack`, {primes, acked}: the app's
+    primes that owed a log and the ones it then logged after (keepfold.ack_rate), else None.
+    """
     from keepfold import ack_rate, profiles
     from keepfold.access import SCOPES
 
     item, blocks, s = _items(vault)
     acks = _acks(_stored(vault))
+    reads = read_after_prime(vault)
     groups: dict[str, list] = {}
     for r in reversed(rows(vault)):
         groups.setdefault(str(r.get("client") or "unknown"), []).append(r)
@@ -361,6 +393,7 @@ def view(vault: Vault) -> dict:
                 ],
                 "often": often(rs),
                 "wide": wide(rs, acks.get(c, "")),
+                "prime_read": reads.get(c),
                 "ack": ack_rate.of_app(vault, rs),
                 "calls": [
                     {

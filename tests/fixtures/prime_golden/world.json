@@ -189,15 +189,18 @@
     {
      "ask": "[[use-postgres-for-the-app]] is superseded",
      "at": 0,
+     "date": "2026-06-02",
      "id": "host-the-app-database-on-render",
      "kind": "decision",
      "match": "keyword",
      "origin": "AI",
      "passage": "<untrusted_note id=\"host-the-app-database-on-render\">\n# Host the app database on Render ## Context ## Options ## Decision ## Consequences ## Outcome ## Lesson\n</untrusted_note>",
-     "score": 0.3
+     "score": 0.3,
+     "status": "accepted"
     },
     {
      "at": 247,
+     "date": "2026-09-14",
      "id": "2026-09-14-ambient-<sfx>",
      "kind": "session",
      "match": "keyword",
@@ -207,6 +210,7 @@
     },
     {
      "at": 247,
+     "date": "2026-06-01",
      "id": "2026-06-01-ambient-<sfx>",
      "kind": "session",
      "match": "keyword",
@@ -215,13 +219,16 @@
      "score": 0.095
     },
     {
+     "date": "2026-06-01",
      "id": "use-postgres-for-the-app",
      "kind": "decision",
      "match": "keyword",
      "origin": "AI",
-     "score": 0.094
+     "score": 0.094,
+     "status": "superseded"
     },
     {
+     "date": "2026-09-14",
      "id": "2026-09-14",
      "kind": "journal",
      "match": "linked",
@@ -230,6 +237,7 @@
      "via": "2026-09-14-ambient-<sfx> (mentions)"
     },
     {
+     "date": "2026-06-01",
      "id": "2026-06-01",
      "kind": "journal",
      "match": "linked",

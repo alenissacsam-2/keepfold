@@ -89,7 +89,7 @@ def test_related_keeps_its_room_when_the_fixed_blocks_are_full(root, monkeypatch
             root,
             f"notes/motor-{n}.md",
             f"title: Motor {n}\nsummary: {'how the motor works ' * 5}\n",
-            "# Motor\n\nA motor.",
+            f"# Motor\n\nA motor, number {n}.",  # not a copy of its neighbours
         )
     ctx = _prime(root, "how does the motor work", monkeypatch)["context"]
     assert len(ctx) <= PRIME_MAX
@@ -104,7 +104,7 @@ def _motor_pages(root) -> None:
             root,
             f"notes/motor-{n}.md",
             f"title: Motor {n}\nsummary: motor motor motor\n",
-            "motor motor motor " * 9,
+            f"motor motor motor {n} " * 9,  # a body of its own: near copies show once
         )
 
 
@@ -132,7 +132,7 @@ def test_lately_shows_only_pages_that_share_a_word_with_the_prompt(root, monkeyp
             root,
             f"notes/bake-{n}.md",
             f"title: Bake {n}\nsummary: bread bread bread\n",
-            "bread bread bread " * 9,
+            f"bread bread bread {n} " * 9,
         )
     EventLog(Vault(root)).append(
         session="cli",

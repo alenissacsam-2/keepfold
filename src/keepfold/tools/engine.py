@@ -19,6 +19,7 @@ from keepfold import (
     planner,
     profiles,
     render,
+    retrieval,
     seams,
     share,
     taint,
@@ -279,7 +280,7 @@ class Engine:
     # ---- plumbing -------------------------------------------------------------
 
     def _call(self, name: str, fn, kwargs: dict) -> dict:
-        with callgate.running():  # the background loops rest while a call runs
+        with callgate.running(), retrieval.as_role(self.role):  # the background loops rest
             return self._call_in(name, fn, kwargs)
 
     def _call_in(self, name: str, fn, kwargs: dict) -> dict:

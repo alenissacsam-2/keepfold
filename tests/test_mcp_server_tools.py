@@ -84,7 +84,7 @@ def test_reads_need_no_session_and_write_nothing(root):
 
     run(root, body)
     assert events(root) == [] and not list((root / "sessions").glob("*.md"))
-    assert git(root, "status", "--porcelain") == ""
+    assert git(root, "status", "--porcelain", "--", ".", ":(exclude)events") == ""
 
 
 def test_log_ingest_without_resource_names_the_missing_field(root):
