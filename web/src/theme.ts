@@ -27,7 +27,7 @@ export function applyTheme() {
 const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : html.dataset.sky ? html.dataset.sky !== 'night' : day.matches);
 const modeNow = (): ThemeMode => { const t = chosen(); return t === 'day' ? 'light' : t === 'night' ? 'dark' : 'system'; };
 
-// The theme change cross-fades the whole window (a root view transition, motion.ts: 300 ms, 120 ms under reduced motion). While it runs the
+// The theme change cross-fades the whole window (a root view transition, the motion module: 300 ms, 120 ms under reduced motion). While it runs the
 // element transitions are off (class theme-flip, base.css), or every colour would transition inside the new picture and smear; the forced
 // style read makes the flip render under that class.
 // The change itself runs a frame later (the old picture is taken first), so flip returns a promise that settles once it has run.
