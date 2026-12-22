@@ -775,9 +775,7 @@ def test_history_checkboxes_post_both_values_show_saved_disable_the_private_one_
             click(cb),
             wait(400),
             ev("window.__posts.slice(-1)"),
-            ev(
-                "document.querySelector('#g-private [role=switch]').hasAttribute('data-disabled')"
-            ),
+            ev("document.querySelector('#g-private [role=switch]').hasAttribute('data-disabled')"),
             ev(
                 "(() => { const c = document.querySelector('#g-private [role=switch]'); return [c.getAttribute('aria-describedby') === document.querySelector('#g-private .kr-detail').id, document.querySelector('#g-private .kr-detail').textContent]; })()"
             ),

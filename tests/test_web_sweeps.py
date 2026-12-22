@@ -149,30 +149,33 @@ def about_controls():
         "/api/about/goal": {},
         "/api/playbooks/copy": {"ok": True},
     }
-    return slow, [
-        box(
-            "#about-ed-personal", "/api/about/edition", {"edition": "personal"}
-        ),  # an edition card and a pick apply at once (no Save button): one click, one send, never disabled
-        box("#about-pick-learning", "/api/about/picks", {"picks": ["student", "learning"]}),
-        btn(
-            "#about-goals",
-            "Add goal",
-            "/api/about/goal",
-            {"op": "add", "text": "Pass OS"},
-            typ("#about-goal-new", "Pass OS"),
-        ),
-        btn(
-            "#about-goals",
-            "Save",
-            "/api/about/goal",
-            {"op": "revise", "id": "g1", "text": "Clear the GATE exam by Feb 2027"},
-            run(
-                "[...document.querySelectorAll('#about-goals button')].find((b) => b.textContent === 'Edit').click(); 0"
+    return (
+        slow,
+        [
+            box(
+                "#about-ed-personal", "/api/about/edition", {"edition": "personal"}
+            ),  # an edition card and a pick apply at once (no Save button): one click, one send, never disabled
+            box("#about-pick-learning", "/api/about/picks", {"picks": ["student", "learning"]}),
+            btn(
+                "#about-goals",
+                "Add goal",
+                "/api/about/goal",
+                {"op": "add", "text": "Pass OS"},
+                typ("#about-goal-new", "Pass OS"),
             ),
-        ),
-        btn("#about-goals", "Retire", "/api/about/goal", {"op": "retire", "id": "g1"}),
-        btn("#about-playbooks", "Copy ticked playbooks", "/api/playbooks/copy", {"id": "p1"}),
-    ]
+            btn(
+                "#about-goals",
+                "Save",
+                "/api/about/goal",
+                {"op": "revise", "id": "g1", "text": "Clear the GATE exam by Feb 2027"},
+                run(
+                    "[...document.querySelectorAll('#about-goals button')].find((b) => b.textContent === 'Edit').click(); 0"
+                ),
+            ),
+            btn("#about-goals", "Retire", "/api/about/goal", {"op": "retire", "id": "g1"}),
+            btn("#about-playbooks", "Copy ticked playbooks", "/api/playbooks/copy", {"id": "p1"}),
+        ],
+    )
 
 
 def business_controls():

@@ -132,7 +132,9 @@ def test_the_first_answer_is_a_skeleton_shaped_like_a_card(tmp_path, url):
     )
     TD.clean(out)
     cards, anim = out["vals"][2:]
-    assert cards == [[1, 6, "true"]] and anim == "none"  # Status draws one board of six rows (screens/skeleton.tsx); static bars, no shimmer (spec 3.15)
+    assert (
+        cards == [[1, 6, "true"]] and anim == "none"
+    )  # Status draws one board of six rows (screens/skeleton.tsx); static bars, no shimmer (spec 3.15)
 
 
 # ---- X-ray: the Test recall tab ----

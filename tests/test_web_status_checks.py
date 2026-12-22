@@ -139,7 +139,9 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         (
             "uninstall dialog",
             [
-                ev("document.querySelector('#updates .pad button').click(); 0"),  # a bare activation (a screen reader) asks in the dialog; a real click is a short press of the hold button
+                ev(
+                    "document.querySelector('#updates .pad button').click(); 0"
+                ),  # a bare activation (a screen reader) asks in the dialog; a real click is a short press of the hold button
                 until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(400)],

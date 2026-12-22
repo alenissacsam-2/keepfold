@@ -438,7 +438,12 @@ def test_a_toast_over_an_open_dialog_shows_in_it_is_announced_and_its_close_butt
             ),
             # closing the dialog hands the toast back to the page, which keeps showing it
             key("Escape", "Escape", 27),
-            {"op": "until", "js": "!document.querySelector('#egress')", "ms": 4000, "skip": True},  # the fold ends first (an answer-less wait keeps v[N] where it was)
+            {
+                "op": "until",
+                "js": "!document.querySelector('#egress')",
+                "ms": 4000,
+                "skip": True,
+            },  # the fold ends first (an answer-less wait keeps v[N] where it was)
             ev(
                 "[!!document.querySelector('#egress'), [...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page'), (document.querySelector('.toast .toast-msg') || {}).textContent]"
             ),

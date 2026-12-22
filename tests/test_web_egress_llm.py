@@ -565,9 +565,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
         ],
         [key("Escape", "Escape", 27), wait(400)],
     )
-    steps += axe_both(
-        [click("#llm-on [role=switch]"), until("!!document.querySelector('.saved')")]
-    )
+    steps += axe_both([click("#llm-on [role=switch]"), until("!!document.querySelector('.saved')")])
     steps += axe_both(
         [{"op": "viewport", "w": 320, "h": 800}, wait(300)],
         [{"op": "viewport", "w": 1440, "h": 900}],

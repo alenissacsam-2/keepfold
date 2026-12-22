@@ -135,7 +135,12 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
                 "document.documentElement.lang === 'hi' && !!document.querySelector('.ks-side')",
                 20000,
             ),
-            {"op": "until", "js": "!!document.querySelector('main h1')", "ms": 8000, "skip": True},  # the page head draws after the 300 ms skeleton handoff
+            {
+                "op": "until",
+                "js": "!!document.querySelector('main h1')",
+                "ms": 8000,
+                "skip": True,
+            },  # the page head draws after the 300 ms skeleton handoff
             until("document.fonts.status === 'loaded'", 8000),
             ev(
                 "[document.documentElement.lang, document.documentElement.dataset.script, document.documentElement.dir, document.querySelector('.ks-side').textContent, document.querySelector('main h1').textContent, "
