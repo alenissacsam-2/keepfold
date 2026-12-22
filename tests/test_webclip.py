@@ -297,8 +297,8 @@ def test_hidden_text_and_links_never_reach_the_page(v, net):
 def test_canonical_examples():
     c = webclip.canonical
     assert (
-        c("HTTPS://WWW.Example.COM:443/a/b/?p=2&utm_x=1&id=1#frag")
-        == "https://example.com/a/b?id=1&p=2"
+        c("HTTPS://WWW.Example.COM:443/a/b/?b=2&utm_x=1&a=1#frag")
+        == "https://example.com/a/b?a=1&b=2"
     )
     assert c("http://user:pw@example.com:8080/") == "http://example.com:8080"
     assert c("https://example.com/?X-Amz-Date=1&Token=x&q=a+b") == "https://example.com?q=a+b"
@@ -584,9 +584,12 @@ def test_path_secrets_unlisted_parameters_and_emails_never_reach_the_address():
     doc = "https://docs.example.org/document/d/1aB9xQ7ZkLmN0pRsTuVwXyZ12345abcdE/edit"
     assert "1aB9xQ7ZkLmN0pRsTuVwXyZ12345abcdE" not in c(doc)
     assert c(doc) != c(doc.replace("1aB9", "1aB8"))
-    other = c("https://example.org/invite/abc123/join?lang=en&unknown=1&q=me%40example.org")
-    assert "abc123" not in other and "example.org/invite/~" in other
-    assert other.endswith("/join?lang=en") and "unknown" not in other and "%40" not in other
+    other = c("https://example.org/invite/abc123/join?lang=en&t=1&q=me%40example.org")
+    assert "abc123" not in other and "example.org/invite/~" in other and "%40" not in other
+    assert "/join?lang=en&q=~" in other and other.endswith("&t=1")  # the email is a hash
+    assert c("https://f.example.org/view.php?t=1") != c("https://f.example.org/view.php?t=2")
+    readable = "https://example.org/blog/My-Post-About-Python-3-Release-2026"
+    assert c(readable) == readable
     assert "user@example.com" not in c("https://example.org/u/user@example.com/p")
     assert c("https://example.org/a/slug-with-2026-numbers?id=7") == (
         "https://example.org/a/slug-with-2026-numbers?id=7"

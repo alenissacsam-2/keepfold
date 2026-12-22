@@ -8,7 +8,7 @@ A page is `web-<title>`: `Source: Web · Date: <published, else today> · From: 
 then the facts and the clean Markdown. The dedupe key is the canonical address (not the text), so
 `updates` can find the page again when the site changed it, and `keeps_edits` leaves a page the
 owner edited alone. The canonical address (`canonical`) has no fragment, no user info, no tracking
-parameter off a short allow list (`_KEEP`) and no path segment or value that looks like a secret
+or credential parameter, and no path segment or value that looks like a secret
 (`/s/<secret>/`, a token, a UUID, an email; a path secret becomes a short hash, so two secret
 links stay two addresses), so no secret lands in a `From:` line. The
 page's own `<link rel=canonical>` is used only when it names the same site (host and port) as the
@@ -48,9 +48,10 @@ LABEL = "Web"
 NO_TEXT = "no readable text on the page"
 TOO_BIG = "the page text is over 5 MB"
 PDF_SKIPS = ("encrypted", "scanned or no text", "unreadable", "parse timed out")
-# The `From:` line keeps only these parameters (a page's own address, not a login): anything
-# else, a token, session id, signature, email or an unknown name, is dropped.
-_KEEP = frozenset({"id", "p", "page", "v", "q", "lang", "hl", "tab", "view", "title", "oldid"})
+# Tracking and credential names are dropped; any other parameter whose value looks secret keeps a
+# short hash instead (`_hide`), so two pages that differ only there (`?t=1`, `?t=2`) stay two clips.
+_TRACKING = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "ref", "ref_src"})
+_SECRET = lists.SECRET_KEYS | {"api_key", "sid", "sig", "signature"}
 # a path segment after one of these names is a capability link's secret (`/s/<secret>/`)
 _SECRET_AFTER = frozenset(
     {"s", "share", "shared", "invite", "token", "key", "reset", "verify", "confirm", "access"}
@@ -60,18 +61,27 @@ _HASHED = re.compile(r"~[0-9a-f]{8}")  # what `_hide` leaves, so canonical stays
 _EMAIL = re.compile(r"[^@/\s]+@[^@/\s]+\.[^@/\s]+")  # not a `/@handle`
 _UUID_OR_HEX = re.compile(r"[0-9a-fA-F-]{32,}")
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{20,}")
+_SLUG_PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+|\d+")  # a word or a number: `Python-3-Release`
 _DEFAULT_PORT = {"http": 80, "https": 443}
 _UNTITLED = "keepfold untitled pdf"  # the stem `more_sources._doc_items` gives a PDF with no title
 _parser = more_sources._Parser  # tests replace it
 
 
 def _drops(name: str) -> bool:
-    return name.lower() not in _KEEP
+    k = name.lower()
+    return (
+        k in _TRACKING
+        or k in _SECRET
+        or k.startswith(("utm_", "x-amz-"))
+        or any(p in k for p in lists.SECRET_PARTS)
+    )
 
 
 def _looks_secret(text: str) -> bool:
-    """An email, a UUID or hex run, or a long mixed-case token with digits (a Drive file id)."""
-    mixed = bool(_TOKEN.fullmatch(text)) and any(c.isdigit() for c in text)
+    """An email, a UUID or hex run, or a long mixed-case token with digits (a Drive file id), not
+    a readable slug of words and numbers."""
+    slug = all(_SLUG_PART.fullmatch(w) for w in re.split(r"[-_]", text))
+    mixed = bool(_TOKEN.fullmatch(text)) and any(c.isdigit() for c in text) and not slug
     return bool(
         _EMAIL.search(text)
         or _UUID_OR_HEX.fullmatch(text)
@@ -115,9 +125,9 @@ def canonical(url: str) -> str:
         host += f":{port}"
     query = urlencode(
         sorted(
-            (k, v)
+            (k, _hide(v) if _looks_secret(v) and not _HASHED.fullmatch(v) else v)
             for k, v in parse_qsl(u.query, keep_blank_values=True)
-            if not _drops(k) and not _looks_secret(v)
+            if not _drops(k)
         )
     )
     # a page's own claim may hold `<`, so the path is quoted
