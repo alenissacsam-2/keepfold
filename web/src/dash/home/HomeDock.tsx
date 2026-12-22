@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Btn, Tile } from '../../kit';
 import { flash } from '../../eyes';
 import { toast } from '../../feedback';
+import { useStore } from '../../store';
 import { t, tr } from '../../i18n';
 import Dock from '../../shell/Dock';
 import { dapi, dstream } from '../api';
 import { md } from '../md';
-import { readerBus } from '../reader/bus';
+import { readerBus, rd } from '../reader/bus';
 import { useHome } from './ctx';
 import { edition } from './model';
 
@@ -66,6 +67,7 @@ function AnswerBody({ out, pages }: { out: Out; pages: NonNullable<ReturnType<ty
 // `frame` words the question for the page (the Brain names the picked cluster). Live only: the snapshot has no dock (App.tsx).
 export default function HomeDock({ placeholder, frame }: { placeholder?: string; frame?: (text: string) => string } = {}) {
   const home = useHome();
+  const reading = useStore(rd).id != null; // the reader is up: the box says it is about that page
   const memory = !!home && !edition(home).studies;
   const [need, setNeed] = useState<ReactNode>(null);
   const [out, setOut] = useState<Out>({ k: 'none' });
@@ -141,7 +143,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
           )}
         </Tile>
       )}
-      <Dock inputRef={input} placeholder={placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />
+      <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />
     </div>
   );
 }

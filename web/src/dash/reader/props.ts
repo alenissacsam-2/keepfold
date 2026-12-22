@@ -12,12 +12,13 @@ export const typeWord = (p: Page): string => (p.id.startsWith('chat-') ? t('Chat
 
 const STATUS: Record<string, string> = { reference: t('Reference'), active: t('Active'), done: t('Done'), archived: t('Archived') };
 const MACHINE = /_|^(kind|covers|related|sample)$/; // resource_type, covers, related... say nothing a learner reads
+const SHOWN = /^(tags?|links|summary|title)$/i; // the reader already draws these above, as chips, a line and the heading
 const filled = (v: any) => ([] as any[]).concat(v).some((x) => x != null && String(x).trim() !== '');
 
 export type PropRows = { rows: [string, string][]; own: [string, any][]; details: [string, any][] };
 
 export function propRows(p: Page): PropRows {
-  const all = Object.entries((p.props ?? {}) as Record<string, any>).filter(([, v]) => filled(v));
+  const all = Object.entries((p.props ?? {}) as Record<string, any>).filter(([k, v]) => filled(v) && !SHOWN.test(k));
   const get = (k: string) => all.find(([x]) => x === k)?.[1];
   const status = String(get('status') ?? ''), date = String(get('date') ?? '');
   const rows: [string, string][] = [];
