@@ -254,6 +254,12 @@
   .bk[data-full] .bk-bar, .bk[data-full] .bk-legend { bottom: 26px; }
   html:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks::after { display: none; }
 }
+/* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .bk-bar { max-width: calc(100% - 48px); }
+  .bk .bk-legend { bottom: 176px; }
+  .bk[data-full] .bk-legend { bottom: 26px; }
+}
 @media (max-width: 767.98px) {
   .bk-bar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; }
   .bk-bar:not(:has(.bk-stagebar)) { display: none; } /* the map has only the zoom buttons: a phone pinches */
