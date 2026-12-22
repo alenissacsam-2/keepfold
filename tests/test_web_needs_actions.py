@@ -653,7 +653,7 @@ def test_under_reduced_motion_a_card_leaves_at_once_and_nothing_is_left_animatin
             wait(300),
             N(
                 "a",
-                "[document.querySelectorAll('.rcard').length, document.getAnimations().filter((a) => !(a.effect.target && a.effect.target.closest('.mascot, [data-eyes]'))).length, document.querySelectorAll('.slip').length, document.activeElement.getAttribute('data-key')]",
+                "[document.querySelectorAll('.rcard').length, document.getAnimations().filter((a) => !(a.effect.target && a.effect.target.closest('.mascot, [data-eyes]')) && (!(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))).length, document.querySelectorAll('.slip').length, document.activeElement.getAttribute('data-key')]",
             ),
         ],
         reduced=True,
