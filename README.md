@@ -27,7 +27,9 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.14.0, the current release.** Your AI apps get the answer first: pages about your message lead the prime, with dates and decision status. Studying has everything My own life and work has, plus study, and the first run shows each edition. Four new starter procedures, nine rooms in index.md, a company prep pack and a timed online-test paper for placements, and dozens of design fixes.
+> **New in 0.15.0, the current release.** In Studying, your AI apps teach your way: a Teacher card for "teach me" and "I'm stuck", and a whole course's syllabus becomes topics, concepts and steps in one call. The night passes run on their own, search ranks topic pages lower and folds near-copies, placement prep is cleaner, and saves survive a power cut on Mac and Linux.
+>
+> **0.14.0:** Your AI apps get the answer first: pages about your message lead the prime, with dates and decision status. Studying has everything My own life and work has, plus study, and the first run shows each edition. Four new starter procedures, nine rooms in index.md, a company prep pack and a timed online-test paper for placements, and dozens of design fixes.
 >
 > **0.13.0:** Study is organised by learning path: placement prep, each study plan and your coursework get their own page, and you can start one right on the Study page. Coursework keeps credits, grades and attendance and shows your SGPA and how many classes you can still miss per course. Each path shows your study minutes and streak, due questions can be reviewed inside the app, solved problems come back for a re-solve, and `keepfold sheet import` reads a problem sheet.
 >

@@ -1,4 +1,14 @@
 {
+  "0.15.0": {
+    "items": [
+      "In Studying, your AI apps teach your way: they see what you know about a topic, what it rests on and what you were last taught, and they tell \"teach me\" from \"I'm stuck\" from a chat.",
+      "Give a course's units and lessons once and Keepfold makes the topics, concepts and study steps; each taught lesson is kept, dated, on its concept.",
+      "The night passes now run on their own and once when a study session closes, and Status warns if they stop.",
+      "Search ranks topic pages lower and shows near-copies once, and placement prep shows each company once with one clear stage.",
+      "New commands repair the catalog, empty concepts stay out of your study lists, and on Mac and Linux a save survives a power cut."
+    ],
+    "do": []
+  },
   "0.14.0": {
     "items": [
       "Your AI apps now get the answer first: pages about your message come before everything else, with their dates, and a decision says whether its review is overdue.",

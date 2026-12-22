@@ -4,6 +4,34 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+### Added
+
+- In the Studying edition, a connected AI app now teaches your way. It tells "teach me X" from "I don't get X" and ordinary talk, in English and in romanised Hindi and Malayalam. For the first two it gets a Teacher card: what you know about the concept, what it rests on, what you were last taught, and a short script. Ordinary talk gets one line, so the pages about your message keep their room.
+- `keepfold_add` on a track takes a `syllabus` of units and lessons. Each unit becomes an area, each lesson a concept and a linked step, and calling it again on an open track adds more.
+- `keepfold concept move`, `retitle`, `retire` and `remap-inbox` repair the catalog. Each has `--dry-run`, and none changes your levels.
+- `keepfold_log` takes a new kind, `skill_use`: an app records the names of the skills, tools and agents it used on a task. Only names are kept, and Keepfold's own tools and app housekeeping are dropped. This is the base for "how you usually do this".
+- `keepfold night run --all` runs every night pass once.
+- The server logs which pages each answer showed (`retrieval`) and which of them were then read or cited (`cited`), as page ids only. The X-ray shows, per app, how often it read a page prime pointed to, and how often it logged the chat after a prime.
+- An app that reads your brain but never logs the chat now gets one reminder line on its next recall, read, find or context result, at most twice per chat.
+
+### Changed
+
+- In the Studying edition, connected AI apps are told the user is a student and get short steps for teaching, checking and the three moments. Every edition asks apps to log which skills or tools they used.
+- A taught lesson's summary is kept, with its date, under the concept's Notes.
+- Switching between Studying and My own life and work in About you now updates the tool list of AI apps that are already connected, on their next call.
+- Concepts from chats are filed under an area their name fits, or the fullest area of their topic, instead of From chats.
+- A concept page with no text and no lesson behind it stays out of prime, learning paths and the not-started counts until it is taught, asked, graded or given a body, summary or source.
+- The night passes are on by default in the Studying and My own life and work editions (turn them off with `keepfold night off`). Closing a session starts one background run, at most 30 seconds per pass. Doctor, Status and `night status` warn when the passes have not run for over 3 days while unfiled chats piled up.
+- Recall and find rank topic hubs lower, and a proposed decision past its review day a little lower. Near-identical pages show once as "+N copies" in recall and prime. Recall rows carry the page date and, for a decision, its status.
+- Placement prep shows one company written several ways (Yamaha Motor Co., Ltd., Zamp with its domain) as one, and an unrecorded company as "Company not recorded", last. Each company has one stage chip, the furthest reached, and "Not cleared" only when every application ended. Rounds say Passed, Not cleared or Waiting for result. Asked shows 6 names and "+N more", and companies are grouped Upcoming, Waiting for a result, Done and Not applied. An ended phase folds to one line ("Ended 5 Dec · 31 of 74 problems"), and a done track with no end day ends on its last touch.
+
+### Fixed
+
+- On Linux and macOS a save now also flushes its folder, so a power cut right after a save can no longer undo it.
+- Logging an event no longer reads the whole event log first when another process had written to it.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added
