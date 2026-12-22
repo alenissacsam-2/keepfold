@@ -21,6 +21,7 @@ __all__ = [
     "_model_name",
     "fusion",
     "min_cos",
+    "gate_cuts",
     "cosine_counts",
     "MIN_KW_COVER",
 ]
@@ -42,7 +43,9 @@ class Fusion(NamedTuple):
     `update`: the cosine of two about-me lines from which review.collision takes the new one
     as an update of the old; None (a model not measured): it guesses by words alone. `rests`:
     the cosine from which cascade.guess takes a plan as resting on a changed about-me line;
-    None: words alone."""
+    None: words alone. `peak` and `fam`: the cuts of `familiarity.gate`, the best page's cosine
+    minus the fifth's under which no page stands out, and the best cosine under which the brain
+    has little on the subject; None (a model not measured): no gate."""
 
     floor: float
     w_cos: float
@@ -52,6 +55,8 @@ class Fusion(NamedTuple):
     low: float | None = None
     update: float | None = None
     rests: float | None = None
+    peak: float | None = None
+    fam: float | None = None
 
 
 # Per-model fusion weights, on scripts/bench_search.py (fitted on its even-numbered questions,
@@ -79,6 +84,12 @@ class Fusion(NamedTuple):
 # the updates written with no `supersedes` 0.81-0.88 (0.72 is review.COS, kept); EmbeddingGemma 2
 # scores different things up to 0.79 (0.83 with another line as close: review.MARGIN) and those
 # updates 0.84-0.93.
+# `peak` and `fam` (22 Dec, `familiarity.signals`: the best and fifth-best cosine over the pages
+# that are not chats or hubs, the first message of 400 sampled chats against a 6,354-page vault
+# copy, the chat itself left out): bge-small's best cosine is under 0.585 for the lowest 15% of
+# them, and a chat with no topic hub was 3.2 times as likely there as above it (H Experiment 3 found
+# the same cut, 0.585, on title and summary alone); `peak` 0.0153 is the lowest 20% of the best
+# minus the fifth (Experiment 3: 0.0209). EmbeddingGemma 2 is not measured: no gate.
 # `rests` (6 Dec, each changed me/profile or me/goals line of the lifecycle worlds, and the goal
 # lines naming what it dropped, against every plan's "title: summary"): bge-small puts plans that
 # do not rest on the line at most 0.59 (the anti-trap "Clinical skills revision" against the
@@ -86,7 +97,16 @@ class Fusion(NamedTuple):
 # can pass. EmbeddingGemma 2 is not measured: words alone.
 FUSION = {
     "BAAI/bge-small-en-v1.5": Fusion(
-        floor=0.62, w_cos=0.7, w_kw=0.3, chat=0.8, english=True, low=0.56, update=0.72, rests=0.62
+        floor=0.62,
+        w_cos=0.7,
+        w_kw=0.3,
+        chat=0.8,
+        english=True,
+        low=0.56,
+        update=0.72,
+        rests=0.62,
+        peak=0.0153,
+        fam=0.585,
     ),
     "onnx-community/embeddinggemma-2-ONNX": Fusion(
         floor=0.66, w_cos=0.7, w_kw=0.3, chat=0.9, update=0.81
@@ -112,6 +132,13 @@ def fusion(embed=None) -> Fusion:
 def min_cos(embed=None) -> float:
     """The model's cosine floor (`fusion`): under it a page is not similar to the query."""
     return fusion(embed).floor
+
+
+def gate_cuts(embed) -> tuple[float, float] | None:
+    """(`peak`, `fam`) of the embedder's model, or None for a model not measured and for an
+    embedder that names no model (a test's: its cosines mean nothing to a cut)."""
+    row = FUSION.get(getattr(embed, "model", None))
+    return (row.peak, row.fam) if row and row.peak is not None and row.fam is not None else None
 
 
 def cosine_counts(text: str, embed=None) -> bool:
