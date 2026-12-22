@@ -2,6 +2,7 @@ import { CircleAlert, Download } from 'lucide-react';
 import { Btn, Icon, Pill } from '../kit';
 import { PrivateLock } from '../shell/Privacy';
 import { t } from '../i18n';
+import Tip from '../Tip';
 import { useStore } from '../store';
 import { MON } from './home/model';
 import { LIVE } from './mode';
@@ -23,9 +24,13 @@ function UpdateChip() {
   if (!LIVE || !u) return null;
   const installer = u.mode === 'installer';
   const title = installer ? t('Restart to update: Keepfold {version} is ready', { version: u.version }) : t('Restart to update: Keepfold {version} is ready. Status shows the command.', { version: u.version });
-  return installer
-    ? <Btn sm title={title} onClick={() => void applyUpdate()}><Icon icon={Download} size={16} />{t('Restart to update')}</Btn>
-    : <Btn sm title={title} href="/manage#settings/status"><Icon icon={Download} size={16} />{t('Restart to update')}</Btn>;
+  return (
+    <Tip label={title} side="bottom">
+      {installer
+        ? <Btn sm onClick={() => void applyUpdate()}><Icon icon={Download} size={16} />{t('Restart to update')}</Btn>
+        : <Btn sm href="/manage#settings/status"><Icon icon={Download} size={16} />{t('Restart to update')}</Btn>}
+    </Tip>
+  );
 }
 
 /** The notice row above a page: what the data is (loading, old, a snapshot) and the one action that fixes it. It draws nothing

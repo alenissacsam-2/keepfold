@@ -35,9 +35,9 @@ export function PrivacyPill({ onOpen, href, note, busy, id, wordsId, on, childre
     </>
   );
   return onOpen ? (
-    <button type="button" id={id} className="k-pill k-pill-btn" data-on={on} title={note} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={onOpen}>{body}</button>
+    <button type="button" id={id} className="k-pill k-pill-btn k-glass" data-on={on} title={note} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={onOpen}>{body}</button>
   ) : href ? (
-    <a id={id} className="k-pill k-pill-btn" href={href} title={note}>{body}</a>
+    <a id={id} className="k-pill k-pill-btn k-glass" href={href} title={note}>{body}</a>
   ) : (
     <span id={id} className="k-pill" title={note}>{body}</span>
   );
