@@ -15,6 +15,8 @@ No session: do not call `keepfold_start`. `/keepfold help <word>` (for example `
 | `/keepfold review` | Only what is due for a refresh |
 | `/keepfold short` | Tired? At most 5 small steps, your confident misses first |
 | `/keepfold sweep` | 10 mixed cold questions with "how sure? 1–4"; explanations at the end |
+| `/keepfold cards <page or topic>` | Drafts flashcards, shows them, saves only the ones you say yes to |
+| `/keepfold exam <test>` | A practice paper from a dated test's concepts, graded as you answer |
 | `/keepfold mock` | A mock interview (coding, aptitude, HR, project rounds) with a debrief |
 | `/keepfold mock bank` | Drafts STAR stories from your projects; saves one only after you approve it |
 | `/keepfold log` | Records a result you report ("4/5 on the TCS aptitude test") |
