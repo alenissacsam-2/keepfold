@@ -5,9 +5,12 @@ with a `## Tools` list); nothing derived is stored. `runs` reads the events (kep
 `cached_runs`, a foldcache memo like lesson_health's), `fold` turns runs and procedures into one
 `Kind` per kind of task. A tool's rate is (uses + 3) / (runs + 6) when a confirmed procedure
 names it (the procedure counts as 3 pseudo-runs), else uses / runs; its cost is -ln rate. A tool
-is served at rate 0.5 or more, a kind at 3 runs or with a confirmed procedure, else nothing:
-silence beats a confident wrong list. Only the last 90 days count, and a run the owner judged
-`hurt` does not (an outcome-weighted table, as `lesson_health` weighs a playbook).
+a confirmed procedure names is the owner's choice: it is always served, in the order the owner
+wrote, whatever its rate. A tool learned from the runs alone is served at rate 0.5 or more. A
+kind is served at 3 runs or with a confirmed procedure, else nothing: silence beats a confident
+wrong list. An unconfirmed (agent-written) procedure is never passed in, so its `## Tools` lines
+count for nothing. Only the last 90 days count, and a run the owner judged `hurt` does not (an
+outcome-weighted table, as `lesson_health` weighs a playbook).
 """
 
 from __future__ import annotations
@@ -66,6 +69,7 @@ class Tool:
     rate: float  # 0..1, smoothed with the procedure's prior
     cost: float  # -ln rate
     position: int | None  # median place in the runs that used it; None: only the prior names it
+    named: bool = False  # a confirmed procedure's `## Tools` lines name it
 
 
 @dataclass(frozen=True)
@@ -73,14 +77,18 @@ class Kind:
     id: str  # a procedure id, or UNFILED + the task's main stems
     runs: int
     confirmed: bool  # a confirmed procedure names this kind
-    tools: tuple[Tool, ...]  # served tools (rate 0.5 or more), in usual order
+    tools: tuple[Tool, ...]  # served: the procedure's named tools in its order, then log-only
+    #                         tools at rate 0.5 or more in usual order
     seen: tuple[Tool, ...]  # every tool the runs used, most used first; empty under MIN_RUNS runs
     usual: tuple[tuple[str, ...], int] = ((), 0)  # commonest whole sequence and its runs; 10+ runs
 
     def top(self, n: int) -> tuple[Tool, ...]:
-        """The `n` highest-rate tools, kept in usual order."""
-        best = sorted(range(len(self.tools)), key=lambda i: (-self.tools[i].rate, i))[:n]
-        return tuple(self.tools[i] for i in sorted(best))
+        """At most `n` served tools: the named ones first, in written order, then the
+        highest-rate others in usual order."""
+        named = [t for t in self.tools if t.named][:n]
+        rest = [t for t in self.tools if not t.named]
+        best = sorted(range(len(rest)), key=lambda i: (-rest[i].rate, i))[: n - len(named)]
+        return (*named, *(rest[i] for i in sorted(best)))
 
 
 # ---- reading the events and the pages ------------------------------------------------
@@ -201,7 +209,7 @@ def _tools(rs: list[Run], prior: dict[str, str]) -> list[Tool]:
         got = hits.get(k, [])
         rate = (len(got) + PRIOR) / (len(rs) + 2 * PRIOR) if k in prior else len(got) / len(rs)
         spelled = Counter(n for _, n in got)
-        name = min(spelled, key=lambda n: (-spelled[n], len(n), n)) if got else prior[k]
+        name = prior[k] if k in prior else min(spelled, key=lambda n: (-spelled[n], len(n), n))
         at = sorted(a for a, _ in got)
         median = at[(len(at) - 1) // 2] if at else None
         tools.append(
@@ -209,7 +217,7 @@ def _tools(rs: list[Run], prior: dict[str, str]) -> list[Tool]:
                 median is None,
                 median or 0,
                 order.get(k, 0),
-                Tool(name, len(got), len(rs), rate, -math.log(rate) + 0.0, median),
+                Tool(name, len(got), len(rs), rate, -math.log(rate) + 0.0, median, k in prior),
             )
         )
     tools.sort(key=lambda x: (*x[:3], -x[3].rate, x[3].name))
@@ -222,8 +230,11 @@ def _kind(kid: str, rs: list[Run], proc: Procedure | None) -> Kind | None:
     rs = [r for r in rs if r.verdict != "hurt"]
     if len(rs) < MIN_RUNS and not proc:
         return None
-    tools = _tools(rs, {_key(n): n for n in (proc.tools if proc else ())})
-    served = tuple(t for t in tools if t.rate >= MIN_RATE)
+    prior = {_key(n): n for n in (proc.tools if proc else ())}
+    order = {k: i for i, k in enumerate(prior)}
+    tools = _tools(rs, prior)
+    named = sorted((t for t in tools if t.named), key=lambda t: order[_key(t.name)])
+    served = (*named, *(t for t in tools if not t.named and t.rate >= MIN_RATE))
     seen = tuple(sorted((t for t in tools if t.uses), key=lambda t: (-t.uses, t.name)))
     seen = seen if len(rs) >= MIN_RUNS else ()
     if not (served or seen):

@@ -264,14 +264,27 @@ def test_a_confirmed_procedure_with_tools_serves_the_how_block_at_once(root):
     assert len(f"## {HOW}\n{whole}") <= 600
 
 
-def test_observed_counts_are_labelled_and_a_bad_rate_drops_a_tool(root):
+def test_confirmed_tools_under_half_are_shown_in_written_order_with_the_observed_line(root):
     design_book(root)
     for n in range(5):
         skill_use(root, ["skill:impeccable"] + (["skill:humanizer"] if n < 2 else []))
     got = block(prime(root, "design an app for a shop"), HOW)
-    # impeccable 5 of 5; brainstorming (0 + 3) / (5 + 6) = 0.27 is gone; humanizer 2 of 5 is seen
-    assert "Skills, usually in this order, if your host has them: impeccable." in got
+    # the owner wrote brainstorming, impeccable, the preview tool: all stay, in that order, though
+    # brainstorming and the tool were never used and the log puts impeccable first
+    assert "if your host has them: superpowers:brainstorming, impeccable." in got
+    assert "Tools: mcp:Claude_Browser/preview_start." in got
     assert "Seen in past runs (observed): impeccable 5 of 5, humanizer 2 of 5." in got
+    assert "humanizer" not in got.split("Seen")[0]  # seen 2 of 5, not named: not in the Skills line
+
+
+def test_a_log_only_tool_under_half_is_in_the_observed_line_not_the_skills_line(root):
+    design_book(root, "# Design an app\n\n## Cue\nWhen I ask to design an app or a site.\n")
+    for n in range(4):
+        skill_use(root, ["skill:humanizer"] if n == 0 else ["skill:impeccable"])
+    got = block(prime(root, "design an app for a shop"), HOW)
+    assert "if your host has them: impeccable." in got  # 3 of 4: learned from the log, served
+    assert "Seen in past runs (observed): impeccable 3 of 4, humanizer 1 of 4." in got
+    assert "humanizer" not in got.split("Seen")[0]
 
 
 def test_no_tools_and_no_runs_means_no_block_and_the_playbooks_block_is_unchanged(root):
@@ -306,8 +319,11 @@ def test_an_unconfirmed_agent_written_procedure_gets_no_how_block(root):
         )
 
     run(root, agent)
+    for _ in range(4):  # runs filed under the page do not bring it back, nor its tools
+        skill_use(root, ["skill:impeccable"], playbook="design-an-app")
     ctx = prime(root, "design an app for a shop")
     assert HOW not in ctx and "design-an-app" not in block(ctx)
+    assert "brainstorming" not in ctx and "preview_start" not in ctx
 
 
 def test_steps_and_names_in_the_block_are_neutralised(root):

@@ -70,12 +70,40 @@ def test_the_probe_numbers_put_impeccable_and_brainstorming_first_but_serve_no_t
     assert [t.name for t in kind.tools] == []
 
 
-def test_a_confirmed_procedure_that_the_probe_runs_do_not_bear_out_loses_its_weak_tools():
-    proc = Procedure("build", "build an app", ("skill:brainstorming", "skill:impeccable"))
+def test_confirmed_tools_under_half_stay_in_the_written_order_and_log_only_tools_do_not():
+    """The owner's own `## Tools` lines are served whatever their rate (13 of 33 is 0.41), in the
+    order written; a log-only tool under 0.5 is in `seen`, not in `tools`."""
+    proc = Procedure("build", "build an app", ("skill:impeccable", "skill:brainstorming"))
     evs = [{**e, "payload": {**e["payload"], "playbook": "build"}} for e in probe_events()]
     kind = procedures.dispatch(evs, [proc], TODAY)["build"]
-    assert kind.confirmed and kind.tools == ()  # (13 + 3) / 39 = 0.41
-    assert kind.seen[0].name == "skill:impeccable"
+    assert kind.confirmed and names(kind) == ["skill:impeccable", "skill:brainstorming"]
+    assert all(t.named and t.rate < 0.5 for t in kind.tools)
+    assert [t.name for t in kind.seen[:4]] == [
+        "skill:impeccable",
+        "skill:brainstorming",  # a named tool shows the owner's own spelling
+        "skill:humanizer",
+        "skill:dataviz",
+    ]  # humanizer 8 of 33 and dataviz 7 of 33 are seen, never served
+
+
+def test_a_log_only_tool_is_served_at_half_after_the_named_ones():
+    proc = Procedure("p", "lab report", ("skill:docx", "skill:humanizer"))
+    evs = [ev(n, ["skill:dataviz", "skill:docx"], playbook="p") for n in range(4)]
+    evs += [ev(9, ["skill:caveman"], playbook="p")]
+    kind = procedures.dispatch(evs, [proc], TODAY)["p"]
+    # docx and humanizer are named; dataviz is 4 of 5 from the log alone; caveman 1 of 5 is not
+    assert names(kind) == ["skill:docx", "skill:humanizer", "skill:dataviz"]
+    assert [t.named for t in kind.tools] == [True, True, False]
+    assert "skill:caveman" in [t.name for t in kind.seen]
+
+
+def test_a_procedure_not_passed_in_gives_its_tools_no_pass():
+    """An unconfirmed (agent-written) procedure is never passed to `fold`: its runs count as
+    log-only and its `## Tools` lines count for nothing."""
+    evs = [ev(n, ["skill:b"], playbook="agent-page") for n in range(4)]
+    [kind] = procedures.dispatch(evs, [], TODAY).values()
+    assert names(kind) == ["skill:b"] and not kind.confirmed and not kind.tools[0].named
+    assert procedures.dispatch([], [], TODAY) == {}  # its Tools alone serve nothing
 
 
 def test_exactly_half_is_served_and_just_under_is_not():
@@ -99,10 +127,12 @@ def test_a_confirmed_procedure_serves_at_once_and_counts_correct_it():
     assert kind.id == "design-an-app" and kind.confirmed and kind.runs == 0
     assert names(kind) == list(DESIGN.tools)  # the procedure's own order
     assert {t.rate for t in kind.tools} == {0.5}
-    # four runs that never use impeccable: (0 + 3) / (4 + 6) = 0.3, so it drops
+    # four runs that never use impeccable: its rate falls to (0 + 3) / (4 + 6) = 0.3, but the
+    # owner named it, so it stays; the counts only change its rate and cost
     evs = [ev(n, ["skill:brainstorming"], playbook="design-an-app") for n in range(4)]
     kind = procedures.dispatch(evs, [DESIGN], TODAY)["design-an-app"]
-    assert names(kind) == ["skill:brainstorming"] and kind.tools[0].rate == pytest.approx(0.7)
+    assert names(kind) == list(DESIGN.tools)
+    assert kind.tools[0].rate == pytest.approx(0.7) and kind.tools[1].rate == pytest.approx(0.3)
 
 
 def test_the_prior_uses_the_procedures_tools_lines():

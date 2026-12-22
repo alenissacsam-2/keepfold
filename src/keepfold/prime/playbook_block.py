@@ -45,7 +45,7 @@ PLAYBOOK_SAYS = (
 HOW_HEAD, HOW_CHARS, HOW_TOOLS, HOW_SEEN, HOW_STEPS, HOW_STEP_CHARS = (
     "How you usually do this",
     600,
-    4,
+    6,  # shortcut: a procedure naming more is cut here; raise it with HOW_CHARS
     2,
     5,
     70,
