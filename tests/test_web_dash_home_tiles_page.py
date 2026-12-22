@@ -1,22 +1,41 @@
 # ruff: noqa: E501, F811
-"""The dashboard's Home in both editions (web/src/dash/home): the greeting and its line, Needs you one question at a
-time, the bento (Due today, Just kept, Your brain grew, AI activity; People, This week, On this day, Ideas), the dock,
-live under the app's CSP and as a snapshot under the hash-only CSP, in a real headless Chrome or Edge driven by
-tests/shell_driver.cjs. The app's answers are stubbed in the page (window.__stub), so nothing real runs.
-Screenshots: KEEPFOLD_SHOTS=<folder> pytest tests/test_web_dash_home_tiles.py -k screenshots."""
+"""The dashboard Home in the real browser: the question card, greeting, tiles, dock, motion and a11y.
+Part 1 of 2; the shared setup is in _web_dash_home_tiles_helpers.py."""
 
 import json
 import os
 import re
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import PAGES, STUB, E, U, _now_iso, clock_at, run, url  # noqa: F401  (url: a fixture)
-from test_web_dash_home import TODAY, app, rich, snap
-from test_web_shell import click, key, until, wait
-from test_web_skeleton import live  # noqa: F401  (a fixture)
+from _web_dash_helpers import (  # noqa: F401  (a fixture)
+    PAGES,
+    STUB,
+    E,
+    U,
+    _now_iso,
+    clock_at,
+    run,
+    url,
+)
+from _web_dash_home_tiles_helpers import (
+    ASKED,
+    HOME,
+    NEEDS,
+    SET,
+    TOAST,
+    _ago,
+    memory,
+    student,
+)
+from _web_shell_helpers import click, key, until, wait
+from test_app import (  # noqa: F401  (a fixture)
+    fakes,
+)
+from test_web_dash_home import app, snap
+from test_web_skeleton import (  # noqa: F401  (a fixture)
+    live,
+)
 
 pytestmark = [
     pytest.mark.usefixtures("home", "fakes"),
@@ -24,188 +43,11 @@ pytestmark = [
     pytest.mark.xdist_group("browser"),
 ]
 
-TOAST = "(document.querySelector('.toast-msg') || {}).textContent || ''"
-HOSTILE = "Paging exam is on 14 Jan. [Still right?](http://evil.example/x) ![i](http://evil.example/i.png) <img src=x onerror=alert(1)>"
-VIEW = {
-    "count": 4,
-    "today": [
-        {"type": t, "key": k}
-        for t, k in [("pending", "p1"), ("goal", "g1"), ("rule", "r1"), ("conflict", "c1")]
-    ],
-    "pending": [{"key": "p1", "text": HOSTILE, "page": "profile"}],
-    "stale": [
-        {"key": "g1", "id": "g1", "text": "You prefer morning study. Still true?", "page": "goals"}
-    ],
-    "rules": [{"key": "r1", "text": "Use short sentences", "chats": 3, "page": "preferences"}],
-    "conflicts": [{"key": "c1", "left": {"text": "a"}, "right": {"text": "b"}}],
-    "contra": [],
-    "unsafe": [],
-    "outside": [],
-}
-# each answer drops its card from Today's 5 and answers with the new view, as the app does
-NEEDS = f"""
-window.__view = {json.dumps(VIEW)}; window.__posts = [];
-window.__stub['/api/review'] = () => window.__view;
-for (const p of ['/api/review/approve', '/api/review/dismiss', '/api/review/still', '/api/review/retire', '/api/review/rule/approve', '/api/review/rule/dismiss'])
-  window.__stub[p] = (u, o) => {{ const b = JSON.parse(o.body); window.__posts.push([p, b]);
-    window.__view = {{ ...window.__view, count: window.__view.count - 1, today: window.__view.today.filter((c) => c.key !== (b.key || b.id)) }}; return window.__view; }};
-window.__stub['/api/capture'] = (u, o) => {{ window.__posts.push(['/api/capture', JSON.parse(o.body)]); return {{ kind: 'journal', said: 'Added to today’s journal.' }}; }};
-"""
-ASKED = """
-const call = (ts, ids) => ({ ts, tool: 'keepfold_recall', served: [{ block: 'pages', items: ids.map(([id, title]) => ({ id, kind: 'page', title })) }] });
-window.__stub['/api/xray'] = { clients: [
-  { client: 'Claude', calls: [call('2026-12-12T11:20:00', [['notes/limits', 'Limits and continuity'], ['notes/series', 'Series'], ['gone/x', 'Not on Home']])] },
-  { client: 'Gemini', calls: [call('2026-12-12T09:05:00', [['notes/rust', 'Rust ownership']])] },
-] };
-"""
-HOME = "!!document.querySelector('#home .hm-bento')"
+
 CARD = "document.querySelector('.hm-needs')"
+
+
 TEXT = "(document.querySelector('.hm-qtext') || {}).textContent"
-
-
-def _ago(hours: float) -> str:
-    return (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-
-
-def student(**over) -> dict:
-    """The student's home with what the tiles show: a plan, pages kept lately and a brain that grew."""
-    d = rich(day=TODAY)
-    ids = [p["id"] for p in d["pages"]]
-    d["pages"] = [{**p, "links": [i for i in ids if i != p["id"]][:2]} for p in d["pages"]]
-    d["brain"] = {
-        "nodes": {
-            "ids": ids,
-            "added": {
-                ids[0]: _ago(0.03),
-                ids[1]: _ago(2),
-                ids[2]: _ago(30),
-                ids[3]: _ago(100),
-                ids[5]: _ago(24 * 40),
-            },
-        }
-    }
-    d["today"] = [
-        {
-            "kind": "refresh",
-            "id": "notes/limits",
-            "title": "Limits and continuity",
-            "state": "needs_refresh",
-            "why": "Due for review",
-        },
-        {
-            "kind": "unchecked",
-            "id": "notes/series",
-            "title": "Series",
-            "state": "learning",
-            "why": "Taught, not yet checked",
-        },
-        {
-            "kind": "new",
-            "id": "notes/rust",
-            "title": "Rust ownership",
-            "state": "not_started",
-            "why": "Ready to learn",
-        },
-    ]
-    d["brain"]["lobes"] = [{"id": "c1", "slot": 1}, {"id": "c2", "slot": 3}]
-    d["paths"] = [
-        _path(
-            "history",
-            "History",
-            "Module 1",
-            "Reading: causes",
-            TODAY,
-            {"not_started": 5, "learning": 1},
-        ),
-        _path(
-            "economics",
-            "Economics",
-            "Module 2",
-            None,
-            TODAY,
-            {"solid": 1, "learning": 4},
-            next_="Demand curves",
-        ),
-        _path("prep", "Placement prep", "Daily drills", "Mock test 3", "2026-12-10", {}),
-    ]
-    return {**d, **over}
-
-
-def _path(pid, title, phase, step, last_day, counts, next_=None):
-    """A learning path row as dashboard.paths sends it: one active phase, the counts by state, the last study day."""
-    return {
-        "id": pid,
-        "kind": "plan",
-        "title": title,
-        "summary": None,
-        "status": "active",
-        "deadline": None,
-        "days_left": None,
-        "phases": [
-            {
-                "id": pid,
-                "title": phase,
-                "status": "active",
-                "started": TODAY,
-                "ended": None,
-                "done": 0,
-                "left": 0,
-                "section": None,
-                "next": next_,
-            }
-        ],
-        "current": {"phase": pid, "section": None, "step": step},
-        "concepts": [],
-        "counts": counts,
-        "due": 0,
-        "last_day": last_day,
-        "tests": [],
-        "companies": [],
-        "week": [],
-    }
-
-
-def memory(**over) -> dict:
-    """The memory edition's home: people, a week of things kept, a page from this day last year, an idea that came back."""
-    d = student(edition="personal", studies=False, today=[], first_run=False, subjects=[], paths=[])
-    day = lambda n: (datetime.fromisoformat(TODAY) - timedelta(days=n)).strftime("%Y-%m-%d")  # noqa: E731
-
-    def item(n, kind, i):
-        when = day(n)
-        return {
-            "ts": f"{when}T09:30:00+05:30",
-            "day": when,
-            "kind": kind,
-            "id": f"x{i}",
-            "title": "t",
-            "detail": "d",
-            "subject": None,
-        }
-
-    d["feed"] = {
-        "today": [item(0, "note", 1), item(0, "chat", 2), item(0, "note", 3)],
-        "week": [item(2, "journal", 4), item(3, "note", 5), item(3, "chat", 6), item(5, "note", 7)],
-    }
-    d["pages"] = [
-        *d["pages"],
-        {
-            "id": "notes/flat",
-            "title": "First week in the flat",
-            "kind": "note",
-            "cluster": None,
-            "summary": None,
-            "date": "2025-12-12",
-            "body": "",
-            "tags": [],
-            "props": {},
-            "links": [],
-        },
-    ]
-    return {**d, **over}
-
-
-def phone(steps: list, **cfg) -> dict:
-    return {"steps": steps, "width": 390, "height": 844, "dpr": 2, **cfg}
 
 
 # ---- the screenshots (KEEPFOLD_SHOTS=<folder>) ----
@@ -233,7 +75,7 @@ SHOTS = [  # name, home, live, sky, width, height
 )
 @pytest.mark.parametrize("name,make,is_live,sky,w,h", SHOTS, ids=[s[0] for s in SHOTS])
 def test_screenshots(tmp_path, url, name, make, is_live, sky, w, h):
-    from test_web_shell import run_page
+    from _web_shell_helpers import run_page
 
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)
@@ -628,9 +470,6 @@ def test_study_is_absent_for_a_personal_edition_its_hash_falls_back_to_home_and_
     assert out["errors"] == []
 
 
-# ---- the dock ----
-
-SET = "window.__setv = (v) => { const e = document.querySelector('.ks-dock-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); return 1; }; 1"
 CHAT = (
     "window.__chat = () => new Response(new ReadableStream({ start(c) { const e = new TextEncoder(); "
     "for (const l of [{ id: 'c1' }, { t: 'tok', s: 'A limit says where **f(x)** heads, see [[notes/series]]. ' }, { t: 'src', sources: [{ n: 1, title: 'Limits and continuity', path: 'notes/limits.md' }, { n: 2, title: 'Gone', path: 'x.md' }] }]) c.enqueue(e.encode(JSON.stringify(l) + '\\n')); c.close(); } }), { status: 200 });"
@@ -953,7 +792,7 @@ MODES = {
 )
 @pytest.mark.parametrize("mode", list(MODES))
 def test_screenshots_of_the_system_modes(tmp_path, url, mode):
-    from test_web_shell import run_page
+    from _web_shell_helpers import run_page
 
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)
@@ -973,280 +812,3 @@ def test_screenshots_of_the_system_modes(tmp_path, url, mode):
         init=app(student(), NEEDS + ASKED),
     )
     assert out["errors"] == [] and out["csp"] == []
-
-
-def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_colour(tmp_path, url):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(300),
-            click(".hm-due .hm-start"),
-            U("toast", f"({TOAST}).startsWith('Copied /keepfold review')"),
-            E("copied", "window.__copied"),
-            E(
-                "dots",
-                "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)",
-            ),
-        ],
-        init=app(student(), ""),
-    )
-    v = out["by"]
-    assert v["copied"] == ["/keepfold review"]  # a command, never a note's title or text
-    assert (
-        "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]
-    )  # the lobe's own slot, as the Brain draws it
-    assert out["errors"] == [] and out["csp"] == []
-
-
-# ---- the student's bento: Studying now, the start button, no empty box, a long title ----
-
-BOXES = "[...document.querySelectorAll('.hm-bento > *, .hm-tail > *')].map((e) => [e.className.split(' ').find((c) => c.startsWith('hm-')), e.innerText.trim().length > 0])"
-
-
-def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_say_is_not_drawn(
-    tmp_path, url
-):
-    more = [
-        *student()["paths"],
-        *(_path(f"s{i}", f"Path {i}", "Module 1", None, None, {"learning": 1}) for i in range(3)),
-    ]
-    bare = student(
-        subjects=[],
-        paths=[],
-        resurface=[],
-        feed={"today": [], "week": []},
-        pages=[p for p in student()["pages"] if p["kind"] != "person"],
-    )
-    probe = "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText.replace(/\\s+/g, ' ').trim())"
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(300),
-            E("rows", probe),
-            E("more", "(document.querySelector('.hm-studying .hm-more') || {}).textContent"),
-            E("boxes", BOXES),
-        ],
-        init=app(student(paths=more), NEEDS),
-    )
-    v = out["by"]
-    assert v["rows"] == [
-        "20% Economics Module 2 · Demand curves",
-        "0% History Module 1 · Reading: causes",
-        "– Placement prep Daily drills · Mock test 3",
-    ]
-    assert len(v["rows"]) == 3 and v["more"] == "+3 more"
-    assert all(filled for _, filled in v["boxes"])
-    out = run(tmp_path, url, [until(HOME), wait(300), E("boxes", BOXES)], init=app(bare, NEEDS))
-    names = [n for n, _ in out["by"]["boxes"]]
-    assert (
-        names == ["hm-due", "hm-kept", "hm-grew"] and "hm-studying" not in names
-    )  # no plan, no person, no idea, no week: no box for them
-
-
-def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_in_view_on_a_phone_and_a_desk(
-    tmp_path, url
-):
-    probe = "(() => { const b = document.querySelector('.hm-due .hm-start'), r = b.getBoundingClientRect(), s = getComputedStyle(b); return [Math.round(r.height), s.fontWeight, Math.round(r.bottom), b.previousElementSibling.classList.contains('hm-big'), s.backgroundColor]; })()"
-    for w, h in ((390, 844), (1440, 900)):
-        out = run(
-            tmp_path,
-            url + "&sky=day",
-            [until(HOME), wait(400), E("b", probe)],
-            init=app(student(), NEEDS + ASKED),
-            width=w,
-            height=h,
-        )
-        height, weight, bottom, after_count, fill = out["by"]["b"]
-        assert (
-            height >= 44
-            and int(weight) == 600
-            and bottom < h
-            and after_count is True
-            and fill != "rgba(0, 0, 0, 0)"
-        ), (w, out["by"]["b"])
-
-
-def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_title_never_widens_a_phone(
-    tmp_path, url
-):
-    d = student()
-    pages = list(d["pages"])
-    pages[0] = {
-        **pages[0],
-        "title": "Week 50 of 2026 (7 Dec to 13 Dec 2026)",
-    }  # the week of TODAY (12 Dec)
-    pages[1] = {**pages[1], "title": "x" * 90}  # one word with no break, kept lately too
-    pages[2] = {**pages[2], "kind": "person", "title": "p" * 90, "updated": TODAY}
-    d["pages"] = pages
-    d["paths"] = [{**d["paths"][0], "title": "S" * 90}, *d["paths"][1:]]
-    d["resurface"] = [
-        {"id": pages[3]["id"], "title": "r" * 90, "kind": "note", "summary": "m" * 90}
-    ]
-    probe = "[document.querySelector('.hm-kept-item[data-main] .hm-open').textContent, document.querySelector('.hm-kept-item[data-main] .hm-dates').textContent, document.documentElement.scrollWidth, [...document.querySelectorAll('#home *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).slice(0, 8).map((e) => e.tagName + '.' + e.className + ':' + e.scrollWidth + '>' + e.clientWidth)]"
-    out = run(
-        tmp_path,
-        url + "&sky=day",
-        [until(HOME), wait(400), E("p", probe)],
-        init=app(d, NEEDS + ASKED),
-        width=390,
-        height=844,
-    )
-    title, dates, width, wide = out["by"]["p"]
-    assert title == "This week" and dates == "7 Dec to 13 Dec 2026" and width <= 390, wide
-
-
-# ---- review fixes (W1): one duration, an honest button, AI activity, initials, rings, the Needs keys ----
-
-
-def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_says_it_copies(
-    tmp_path, url
-):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(500),
-            E("lead", "document.querySelector('.ks-lead').textContent"),
-            E(
-                "btn",
-                "document.querySelector('.hm-due .hm-start').innerText.replace(/\\s+/g, ' ').trim()",
-            ),
-            E("icon", "!!document.querySelector('.hm-due .hm-start svg')"),
-        ],
-        init=app(student(), NEEDS),
-    )
-    v = out["by"]
-    mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
-    assert v["btn"] == f"Copy review prompt /keepfold review · paste in Claude ({mins} min)"
-    assert v["lead"].endswith("in all. 4 items need your approval.") and v["icon"] is True
-    assert out["errors"] == [] and out["csp"] == []
-
-
-def test_ai_activity_names_apps_in_plain_words_with_two_letter_monograms_and_the_last_handoff(
-    tmp_path, url
-):
-    xray = """
-    const call = (ts) => ({ ts, tool: 'keepfold_recall', served: [{ block: 'pages', items: [{ id: 'notes/limits', kind: 'page', title: 'Limits and continuity' }] }] });
-    window.__stub['/api/xray'] = { clients: [
-      { client: 'local-agent-mode-keepfold', calls: [call('2026-12-12T11:20:00')] },
-      { client: 'Claude Code', calls: [call('2026-12-12T09:05:00')] },
-    ] };
-    """
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(500),
-            E("h", "document.querySelector('#asked-h').textContent"),
-            E(
-                "who",
-                "[...document.querySelectorAll('.hm-ask .t-label')].map((e) => e.textContent)",
-            ),
-            E("mono", "[...document.querySelectorAll('.hm-ai')].map((e) => e.textContent)"),
-            E(
-                "health",
-                "[...document.querySelectorAll('.hm-health li')].map((e) => e.textContent.split(' · ')[0])",
-            ),
-            E("link", "document.querySelector('.hm-asked a').getAttribute('href')"),
-        ],
-        init=app(student(), NEEDS + xray),
-    )
-    v = out["by"]
-    assert v["h"] == "AI activity" and v["link"] == "/manage#xray"
-    assert v["who"][0].startswith("Keepfold local agent asked") and v["who"][1].startswith(
-        "Claude Code asked"
-    )
-    assert v["mono"] == ["KL", "CC"] and v["health"] == ["Keepfold local agent", "Claude Code"]
-    assert out["errors"] == [] and out["csp"] == []
-
-
-def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tmp_path, url):
-    d = student()
-    pages = [dict(p) for p in d["pages"]]
-    for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
-        p.update(kind="person", title=name, updated=TODAY)
-    d["pages"] = pages
-    d["paths"][0]["current"]["step"] = (
-        "Maths (Unit 1, with a very long aside that never closes the bracket at all"
-    )
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(400),
-            E("faces", "[...document.querySelectorAll('.hm-face')].map((e) => e.textContent)"),
-            E("rings", "[...document.querySelectorAll('.hm-pct b')].map((e) => e.textContent)"),
-            E(
-                "rows",
-                "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText)",
-            ),
-        ],
-        init=app(d, NEEDS),
-    )
-    v = out["by"]
-    assert v["faces"][:3] == ["AD", "AN", "AR"] and len(set(v["faces"])) == len(v["faces"])
-    assert all(r.endswith("%") or r == "–" for r in v["rings"]) and v["rings"]
-    for row in v["rows"]:
-        assert row.count("(") == row.count(")"), row
-    assert out["errors"] == [] and out["csp"] == []
-
-
-def test_y_n_and_s_answer_the_needs_you_card_unless_a_field_has_the_key(tmp_path, url):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(400),
-            E(
-                "keys",
-                "[...document.querySelectorAll('.hm-acts .hm-kbd')].map((e) => e.textContent)",
-            ),
-            E("guess", "document.querySelector('.hm-guess').textContent"),
-            key("s", "KeyS", 83),
-            wait(500),
-            E("after_s", "document.querySelector('.hm-needs-h').textContent"),
-            click(".ks-dock-input"),
-            key("y", "KeyY", 89),
-            wait(300),
-            E("typed", "window.__posts.length"),
-            {"op": "eval", "js": "document.activeElement.blur(); 1"},
-            key("y", "KeyY", 89),
-            wait(500),
-            E("posted", "window.__posts.map((p) => p[0])"),
-        ],
-        init=app(student(), NEEDS),
-    )
-    v = out["by"]
-    assert v["keys"] == ["S", "N", "Y"] and "not confirmed by you" in v["guess"]
-    assert v["typed"] == 0 and len(v["posted"]) == 1
-    assert out["errors"] == [] and out["csp"] == []
-
-
-# ---- the backup line: one quiet line, only when the app says no backup exists ----
-
-
-@pytest.mark.parametrize("edition", ["student", "personal"])
-def test_home_shows_the_no_backup_line_only_when_the_app_sends_it(tmp_path, url, edition):
-    shot = os.environ.get("KEEPFOLD_SHOTS")
-    steps = [until(HOME), wait(300)]
-    if shot:
-        Path(shot).mkdir(parents=True, exist_ok=True)
-        steps.append({"op": "shot", "path": str(Path(shot) / f"home-backup-{edition}.png")})
-    steps.append(
-        E("line", "[...document.querySelectorAll('.hm-backup')].map((p) => p.textContent)")
-    )
-    make = student if edition == "student" else memory
-    out = run(
-        tmp_path, url, steps, init=app(make(no_backup="keepfold backup setup"), NEEDS + ASKED)
-    )
-    assert out["by"]["line"] == ["No backup yet. keepfold backup setup"]
-    out = run(tmp_path, url, steps[:2] + [steps[-1]], init=app(make(), NEEDS + ASKED))
-    assert out["by"]["line"] == []

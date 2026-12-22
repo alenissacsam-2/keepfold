@@ -13,10 +13,10 @@ import re
 from pathlib import Path
 
 import pytest
+from _web_dash_helpers import STUB, E, _now_iso, _snap, clean, home_data, run, serve, url  # noqa: F401  (url is a fixture)
+from _web_shell_helpers import click, key, until, wait
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import STUB, E, _now_iso, _snap, clean, home_data, run, serve, url  # noqa: F401  (url is a fixture)
-from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")

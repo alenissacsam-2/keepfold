@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 import pytest
-from test_web_dash import run
+from _web_dash_helpers import run
 from test_web_dash_brain import A, big, demo, snap  # noqa: F401  (fixtures)
 
 

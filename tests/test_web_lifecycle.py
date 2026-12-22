@@ -4,7 +4,7 @@ the Not available board with Try again, a stale reply dropped, focus kept across
 Row, a screen for every section, the 1 s a held toast keeps, every toast said
 through a live region (read from the accessibility tree), the bare activation of a hold-to-confirm
 button, and the job line's pause while the page is not shown. Same driver and helpers as
-test_web_shell.py; skipped without node 22+ or a Chromium browser."""
+_web_shell_helpers.py; skipped without node 22+ or a Chromium browser."""
 
 import json
 import os
@@ -12,8 +12,7 @@ import re
 from pathlib import Path
 
 import pytest
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     FIRST_POLL,
     FOCUSED,
     GOT,
@@ -33,6 +32,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 

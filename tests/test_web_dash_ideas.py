@@ -1,14 +1,14 @@
 # ruff: noqa: E501
 """The data of the dashboard tests that need every page kind (`ready()`: loops, plans, assessments, applications, history), and
 the check that the dash bundle holds no d3. The Ideas tab it was written for left the dashboard; its hostile-text check moved to
-test_web_dash_home_tiles.py (Due today and Ideas you came back to) and test_web_dash_study.py."""
+test_web_dash_home_tiles_*.py (Due today and Ideas you came back to) and test_web_dash_study_*.py."""
 
 import re
 from pathlib import Path
 
 import pytest
+from _web_dash_helpers import STUB, E, _now_iso, _snap, clean, home_data, run, serve, url  # noqa: F401  (url is a fixture)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import STUB, E, _now_iso, _snap, clean, home_data, run, serve, url  # noqa: F401  (url is a fixture)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")

@@ -5,7 +5,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-// The thirteen page bodies the app draws, in the boot's order (tests/test_web_shell.py pins them). Titles and ledes are the
+// The thirteen page bodies the app draws, in the boot's order (tests/test_web_shell_jobs.py pins them). Titles and ledes are the
 // words of the page. Chat, Needs you and Wrap-up are places of their own; the other ten are the sub-pages of Vault & Settings.
 export const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business', 'appearance'] as const;
 export type SectionId = (typeof SECTIONS)[number];

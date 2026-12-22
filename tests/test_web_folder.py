@@ -2,7 +2,7 @@
 """W3b-folder: Dashboard and notes folder and "Test the newest backup" in the React build, in a
 real headless Chrome or Edge under the app's CSP. Ports the old tests (test_app_js.py :3179
 reconnect, :3227 labels, :3248 backups line, :3273 change folder, :1826 sweep) and adds the row's
-states. The route and the CLI are tested in test_app.py. Same driver as test_web_shell.py; skipped
+states. The route and the CLI are tested in test_app.py. Same driver as _web_shell_helpers.py; skipped
 without node 22+ or a Chromium browser."""
 
 import json
@@ -11,9 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
-from a11y_harness import AXE, check_a11y
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
     TOASTS,
@@ -26,6 +24,8 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
+from a11y_harness import AXE, check_a11y
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]

@@ -19,12 +19,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from _web_dash_helpers import STUB, E, U, _snap, serve, url  # noqa: F401  (a fixture)
+from _web_dash_helpers import run as _run
+from _web_shell_helpers import click, until, wait
 from a11y_harness import check_a11y
 from browser_harness import _init
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import STUB, E, U, _snap, serve, url  # noqa: F401  (a fixture)
-from test_web_dash import run as _run
-from test_web_shell import click, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 from keepfold import dashboard, taint

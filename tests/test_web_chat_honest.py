@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""What Chat says about where things go, in a real headless browser (see test_web_chat.py for the page stub):
+"""What Chat says about where things go, in a real headless browser (see _web_chat_helpers.py for the page stub):
 the two pills state the real setting (local model, cloud processing on, no model; the sources that are on), and
 "Nothing left this computer" shows only when the egress record, the one the "What can leave this PC" dialog
 reads, shows no automatic call after the question was sent."""
@@ -7,9 +7,9 @@ reads, shows no automatic call after the question was sent."""
 import json
 
 import pytest
+from _web_chat_helpers import CHAT_STUB, GROUP, SLOW, Run
+from _web_shell_helpers import live, url, wait  # noqa: F401  (url and live are fixtures)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_chat import CHAT_STUB, GROUP, SLOW, Run
-from test_web_shell import live, url, wait  # noqa: F401  (url and live are fixtures)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 

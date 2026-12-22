@@ -7,13 +7,13 @@ test files; skipped without node 22+ or a Chromium browser. KEEPFOLD_SHOTS=<fold
 import os
 from pathlib import Path
 
+import _web_status_helpers as ST
+import _web_told_helpers as TD
 import pytest
 import test_web_about as AB
 import test_web_folder as FO
-import test_web_status as ST
-import test_web_told as TD
+from _web_shell_helpers import READY, click, ev, live, run_page, until, url, wait  # noqa: F401  (url and live are fixtures)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import READY, click, ev, live, run_page, until, url, wait  # noqa: F401  (url and live are fixtures)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/status-pages-shots"))
