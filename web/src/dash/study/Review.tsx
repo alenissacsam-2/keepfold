@@ -113,7 +113,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
         {card && <span className="t-data st4-rv-n">{t('Card {i} of {n}', { i: at + 1, n: cards.length })}</span>}
         <Dialog.Close className="st4-rv-x" aria-label={t('Close review')}><X size={20} aria-hidden="true" /></Dialog.Close>
       </div>
-      <span className="st4-rv-bar" aria-hidden="true"><i style={{ width: `${(at / cards.length) * 100}%` }} /></span>
+      <span className="st4-rv-bar" aria-hidden="true"><i style={{ transform: `scaleX(${at / cards.length})` }} /></span>
       {card
         ? (
           <CardFace key={card.id} card={card} shown={shown} failed={failed} reveal={() => setShown(true)} rate={(n) => void rate(n)} />

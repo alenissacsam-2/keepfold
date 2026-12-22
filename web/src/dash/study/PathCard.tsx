@@ -17,9 +17,9 @@ export default function PathCard({ p, today }: { p: PathRow; today: string }) {
   const lines = [whereLine(p), nextLine(p, today), metaLine(p)].filter((x): x is string => !!x);
   return (
     <Tile as="li" className="st4-path" data-ended={ended || undefined} data-kind={p.kind}>
-      <a className="st4-path-a" href={pathHref(p.id)} aria-labelledby={`${uid}-t ${uid}-d`}>
+      <a className="st4-path-a" href={pathHref(p.id)} aria-labelledby={c.total ? `${uid}-p ${uid}-t ${uid}-d` : `${uid}-t ${uid}-d`}>
         <span className="st4-path-top">
-          {c.total ? <Ring value={c.solidPct} size={44} label={t('{pct}% solid', { pct: c.solidPct })} /> : <Ring value={0} size={44} />}
+          <span className="st4-ringbox">{c.total ? <Ring value={c.solidPct} size={44} label={t('{pct}% solid', { pct: c.solidPct })} /> : <Ring value={0} size={44} />}{c.total > 0 && <b id={`${uid}-p`} className="st4-pct t-data">{c.solidPct}%</b>}</span>
           <span id={`${uid}-t`} className="t-title st4-path-t" data-user-content>{pathTitle(p)}</span>
           <ChevronRight className="st4-path-chev" size={20} aria-hidden="true" />
         </span>{' '}

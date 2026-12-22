@@ -29,6 +29,16 @@ registerAction({ id: 'new-chat', verb: 'Chat', title: t('New chat'), keywords: '
 const KIND_WORD: Record<string, string> = { note: t('Note'), chat: t('Saved chat'), browse: t('Browsing'), file: t('File') };
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
 
+/** A picked example fills the box; the composer shows it once (a 300 ms ring) so the person knows to press Enter. */
+function pulseComposer() {
+  const dock = document.querySelector('.chat-dock');
+  if (!dock) return;
+  dock.removeAttribute('data-picked');
+  void (dock as HTMLElement).offsetWidth; // restart the animation on a second pick
+  dock.setAttribute('data-picked', '');
+  dock.addEventListener('animationend', () => dock.removeAttribute('data-picked'), { once: true });
+}
+
 // the empty log: what to ask, from the examples that fit what the vault already holds
 function EmptyChat({ missing }: { missing: string[] }) {
   return (
@@ -38,7 +48,7 @@ function EmptyChat({ missing }: { missing: string[] }) {
       <Tile className="chat-starters">
         <div className="examples">
           {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
-            <Btn key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Btn>
+            <Btn key={x} onClick={() => { cs.set({ draft: x, focus: true }); pulseComposer(); }}>{x}</Btn>
           ))}
         </div>
       </Tile>
@@ -61,12 +71,23 @@ function UsedPages({ used }: { used: Src[] }) {
   );
 }
 
-// the side list of past chats, or a line when there are none
+// once a chat has an answer the missing board folds to one line
+function MissingNote() {
+  return (
+    <p className="chat-note soft small">
+      {t('Answers come from your lists until setup is done.')}{' '}
+      <Btn variant="quiet-link" onClick={() => show('setup', true)}>{t('Set up')}</Btn>
+    </p>
+  );
+}
+
+// the side list of past chats; the card shows from the start, with a line inside when there are none
 function PastChats({ chats, id }: { chats: ChatItem[]; id: string | null }) {
-  return chats.length ? (
+  return (
     <Tile as="section" className="chat-past" aria-label={t('Past chats')}>
       <p className="label">{t('Past chats')}</p>
-      <ul className="chat-list" aria-label={t('Past chats')}>
+      {!chats.length && <p className="soft small chat-past-none">{t('No chats yet. Ask something to start one.')}</p>}
+      <ul className="chat-list" aria-label={t('Past chats')} hidden={!chats.length}>
         {chats.map((c) => (
           <li key={c.id} className={'chat-item' + (c.id === id ? ' on' : '')}>
             <button type="button" className="chat-open" aria-current={c.id === id ? 'true' : undefined} onClick={() => openChat(c.id)}>
@@ -80,8 +101,6 @@ function PastChats({ chats, id }: { chats: ChatItem[]; id: string | null }) {
         ))}
       </ul>
     </Tile>
-  ) : (
-    <section className="chat-past chat-past-none" aria-label={t('Past chats')}><p className="soft small">{t('No chats yet. Ask something to start one.')}</p></section>
   );
 }
 
@@ -155,7 +174,7 @@ function Chat({ d }: { d: ChatData }) {
         <ChatSettings />
       </div>
       <div className="chat-main">
-        {missing.length > 0 && <Missing keys={missing} why={d.llm_error ? t('The local model is not used: {why}', { why: d.llm_error }) : null} />}
+        {missing.length > 0 && (all.length ? <MissingNote /> : <Missing keys={missing} quiet={!!s.draft.trim()} why={d.llm_error ? t('The local model is not used: {why}', { why: d.llm_error }) : null} />)}
         <div
           className="chat-sheet"
           data-drop={drop}

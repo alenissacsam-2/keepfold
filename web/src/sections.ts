@@ -15,7 +15,7 @@ type Meta = { title: string; lede: string; icon: LucideIcon };
 export const META: Record<SectionId, Meta> = {
   tonight: { title: t('Today’s wrap-up'), icon: Sunset, lede: t('Close the day: what happened, what waits for you, what comes tomorrow.') },
   setup: { title: t('Setup'), icon: SlidersHorizontal, lede: t('Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.') },
-  chat: { title: t('Chat'), icon: MessageSquare, lede: t('Talk with a model on this computer about your notes, saved AI chats, mistakes and browsing. Each answer shows the pages it used.') },
+  chat: { title: t('Chat'), icon: MessageSquare, lede: t('Ask your notes. Answers show the pages they used.') },
   status: { title: t('Status'), icon: Activity, lede: t('Each part of Keepfold on this computer, and what to do when one needs you.') },
   review: { title: t('Needs you'), icon: Inbox, lede: t('Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.') },
   xray: { title: t('What AI apps were told'), icon: ScrollText, lede: t('What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.') },

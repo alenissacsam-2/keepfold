@@ -1,5 +1,5 @@
-/* Quick capture (R17, R3b): one paper slip in the hotkey window (560 x 120 CSS px): paper ground, a crease-rule border, the typed line on a ruled
-   underline. Tokens come from theme.css. No notch: the window is too short for the rod-hole. */
+/* Quick capture (R17, R3b): the hotkey window (560 x 120 CSS px): the sheet ground, a crease-rule border, the typed line on a rule underneath. Tokens come from theme.css.
+   No notch: the window is too short for it. */
 body.capture {
   height: 100vh;
   overflow: hidden;

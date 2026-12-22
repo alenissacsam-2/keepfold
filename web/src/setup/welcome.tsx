@@ -335,7 +335,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
         ))}
       </Panel>
       <p className="help wg-later">{t('Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.')}</p>
-      {apps.some((x) => !x.connected) && !pin && <div className="pad inline"><ConnectButton d={d} todo={todo} /></div>}
+      
       <ClaudeSteps d={d} /><WgJob step={2} />
     </>
   );
@@ -406,7 +406,7 @@ function StepTry({ d }: { d: D }) {
 }
 
 const TITLES = [t('What brings you to Keepfold?'), t('Connect your AI apps'), t('Bring in what you already have'), t('Try it: three prompts')];
-const LEADS = [t('Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.'),
+const LEADS = [t('Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.'),
   t('Keepfold found these. Pick the ones you want to know you.'), t('This gives Keepfold your past. It can wait.')];
 
 /** A GET that never raises the app-gone banner: the answer counts only as an object, else it throws and the caller stays quiet (a non-200 throws in api()). */
@@ -414,6 +414,12 @@ async function probe<R>(path: string): Promise<R> {
   const j = await api<R>(path, undefined, false, true);
   if (!j || typeof j !== 'object') throw new Error('no usable answer');
   return j;
+}
+
+/** The step's one primary action takes focus: Connect while apps wait to be connected, else Next. */
+function focusAction() {
+  const c = document.getElementById('wg-connect') as HTMLButtonElement | null;
+  (c && !c.disabled ? c : document.getElementById('wg-next'))?.focus();
 }
 
 export default function WelcomeDialog() {
@@ -445,8 +451,23 @@ export default function WelcomeDialog() {
   // after a step change focus goes to Next, as on open (a Back that just hid, or a control the old screen held, loses it)
   useEffect(() => {
     const a = document.activeElement;
-    if (s.open && (a === document.body || (a && body.current?.contains(a)) || (a as HTMLElement | null)?.id === 'wg-back')) document.getElementById('wg-next')?.focus();
+    if (s.open && (a === document.body || (a && body.current?.contains(a)) || (a as HTMLElement | null)?.id === 'wg-back')) focusAction();
   }, [step]);
+  // scroll fades: a 24 px fade at an edge that has more to scroll (the body's top and bottom), read from the scroll position
+  useEffect(() => {
+    const el = body.current?.parentElement, inner = body.current;
+    if (!el || !inner) return;
+    const fade = () => {
+      el.toggleAttribute('data-fade-t', el.scrollTop > 2);
+      el.toggleAttribute('data-fade-b', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+    };
+    fade();
+    el.addEventListener('scroll', fade, { passive: true });
+    const ro = new ResizeObserver(fade);
+    ro.observe(el);
+    ro.observe(inner);
+    return () => { el.removeEventListener('scroll', fade); ro.disconnect(); };
+  }, [s.open, step, d]);
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
   const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : LEADS[step - 1];
   const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);
@@ -471,7 +492,8 @@ export default function WelcomeDialog() {
           {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
           {step < WG_N && <Button variant="quiet" id="wg-skip" data-nodone="" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>}
           <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
-          <Button id="wg-next" data-nodone="" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
+          <Button id="wg-next" data-nodone="" variant={connectPending ? 'quiet' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
+          {connectPending && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
         </>
       }>
       <div className="wg-body" id="wg-body" ref={body}>

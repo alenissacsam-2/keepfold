@@ -230,5 +230,32 @@ html[data-sky="night"] .msg.you .bub, :root[data-theme="dark"] .msg.you .bub { b
 /* ---- W5: soft fact badges, the starters card, the quiet empty Past chats, the "#" button ---- */
 .chat-bar .k-pill { background: var(--fill); box-shadow: none; } /* a fact, not a button: no ring */
 .chat-starters.k-tile { padding: 12px; }
-.chat-past-none { padding: 0 4px; }
-.chat-past-none p { margin: 0; }
+
+/* ---- premium pass: typing dots, the folded setup note, example prompts, the copy swap ---- */
+/* three dots in turn, opacity only (1.2 s loop); under reduced motion they sit still at the middle strength */
+.thinking { display: flex; align-items: center; gap: 10px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--tx2); animation: chat-dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes chat-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: 0.6; } }
+.chat-note { margin: 0 0 14px; }
+.chat-note .k-btn { display: inline; min-height: 0; height: auto; padding: 0; }
+/* an example prompt wraps on word breaks, balanced, never mid-word; the grid turns to one column before a line breaks twice */
+.examples { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.examples .k-btn { line-height: 1.35; text-wrap: balance; overflow-wrap: break-word; }
+.chat-past-none { margin: 4px 0 0; }
+/* the copy button swaps its icon with a scale and blur cross-fade, both icons mounted */
+.cp svg { transition: opacity var(--duration-icon), filter var(--duration-icon), scale var(--duration-icon) var(--ease-fold); }
+.cp[data-done="false"] .cp-done, .cp[data-done="true"] .cp-copy { opacity: 0; filter: blur(4px); scale: 0.25; }
+@media (prefers-reduced-motion: reduce) {
+  .cp svg { transition: opacity var(--duration-reduced); }
+  .cp[data-done="false"] .cp-done, .cp[data-done="true"] .cp-copy { filter: none; scale: 1; }
+}
+/* the delete cross rests at half strength where a pointer can hover (touch shows it already) */
+@media (hover: hover) { .chat-del.k-btn { opacity: 0.5; } .chat-item:hover .chat-del, .chat-item:focus-within .chat-del, .chat-del:focus-visible { opacity: 1; } }
+/* a picked example: the composer rings once, 300 ms; reduced motion shows the ring without the fade */
+.chat-dock[data-picked] { animation: chat-picked 300ms var(--ease-fold) 1; }
+@keyframes chat-picked { from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tx) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .chat-dock[data-picked] { animation: none; } }

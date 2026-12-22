@@ -365,7 +365,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
     tmp_path, url, base
 ):
     """:1106 (screen 2): the app found is ticked; one Connect asks with Connect's plan and confirm, then applies the ticked ones; connected and open, Restart asks first
-    and runs the server's restart job; Next is outline while the Connect button is the body's one primary."""
+    and runs the server's restart job; Connect is the footer's one primary while Next is a ghost."""
     p = wg_variant(base, vault=1)
     done = wg_variant(base, vault=1, connect=1)
     plan = {"rows": [{"change": "add", "label": "X", "file": "C:\\x\\mcp.json"}]}
@@ -431,9 +431,9 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
     assert (
         v[0][:4] == ["Step 2 of 4", True, True, "true"]
         and v[0][5] == "primary"
-        and v[0][4] == "secondary"
+        and v[0][4] == "ghost"
         and v[0][6] == "Connect 1 app"
-    )  # one primary in the body: Next steps back
+    )  # one primary in the footer, Connect: Next steps back to a ghost
     assert v[1] == ["Connect 0 apps", True]
     assert (
         v[2] == ["Apply these changes?", True] and v[3] == []
