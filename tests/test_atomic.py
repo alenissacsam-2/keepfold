@@ -21,6 +21,7 @@ def test_replace_fsyncs_and_retries(tmp_path, monkeypatch):
 
     monkeypatch.setattr(atomic.os, "replace", flaky)
     monkeypatch.setattr(atomic.os, "fsync", lambda fd: synced.append(fd))
+    monkeypatch.setattr(atomic, "sync_dir", lambda p: None)  # counted in test_atomic_dirsync
     monkeypatch.setattr(atomic.time, "sleep", sleeps.append)
     assert atomic.replace(path, "new\n") is True
     assert path.read_bytes() == b"new\n" and len(calls) == 3 and len(synced) == 1

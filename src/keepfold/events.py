@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
 from keepfold import seams, tombstone
+from keepfold.atomic import sync_dir
 from keepfold.vault import (
     ID_RE,
     MAX_EVENT_BYTES,
@@ -949,6 +950,8 @@ class EventLog:
                 if f.write(line) != len(line):
                     raise OSError(errno.ENOSPC, "short write")
                 os.fsync(f.fileno())
+                if size == 0:  # a new file: its name must reach the disk too
+                    sync_dir(path)
             except OSError as e:
                 try:  # drop a half-written line, as the file was before this append
                     f.truncate(size)
