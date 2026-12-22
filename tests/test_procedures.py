@@ -296,3 +296,13 @@ def test_a_kind_keeps_its_runs_with_their_event_ids_and_a_hurt_run_is_not_one():
     evs = [ev(n, ["skill:impeccable"], verdict="hurt" if n == 3 else None) for n in range(4)]
     [kind] = procedures.dispatch(evs, [], TODAY).values()
     assert [r.id for r in kind.members] == ["e0000", "e0001", "e0002"] and kind.runs == 3
+
+
+def test_tool_name_reads_one_tools_line_and_a_kind_carries_its_newest_task():
+    assert procedures.tool_name("- skill: impeccable - use for: polish") == "skill:impeccable"
+    assert procedures.tool_name("* mcp:figma") == "mcp:figma"
+    assert procedures.tool_name("- skill: keepfold") is None  # plumbing
+    assert procedures.tool_name("- use the force") is None
+    events = [ev(n, ["skill:a"], task=f"tidy desk {n}", day=f"2026-12-{10 + n}") for n in range(3)]
+    [kind] = procedures.dispatch(events, [], TODAY).values()
+    assert kind.task == "tidy desk 2"

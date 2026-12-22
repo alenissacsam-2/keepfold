@@ -221,6 +221,7 @@ class HomeRoutes:
                 {"id": i, "title": t, "summary": s, "ticked": i in ticks}
                 for i, (t, s, _) in templates().items()
             ],
+            "how": self._how(),
         }
 
     def about_edition(self, body: dict) -> dict:
