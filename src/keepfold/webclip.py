@@ -105,6 +105,16 @@ def _safe_path(path: str) -> str:
     return "/".join(out)
 
 
+def _safe_query(query: str) -> str:
+    """`query` sorted, without tracking or credential names, a secret-looking value hashed."""
+    pairs = parse_qsl(query, keep_blank_values=True)
+    return urlencode(sorted((k, _safe_value(v)) for k, v in pairs if not _drops(k)))
+
+
+def _safe_value(v: str) -> str:
+    return _hide(v) if _looks_secret(v) and not _HASHED.fullmatch(v) else v
+
+
 def canonical(url: str) -> str:
     """The address a clip is known by (see the module docstring); ValueError for anything that
     is not an http or https address with a site name. Idempotent."""
@@ -123,13 +133,7 @@ def canonical(url: str) -> str:
             host = host[4:]
     if port and port != _DEFAULT_PORT[u.scheme]:
         host += f":{port}"
-    query = urlencode(
-        sorted(
-            (k, _hide(v) if _looks_secret(v) and not _HASHED.fullmatch(v) else v)
-            for k, v in parse_qsl(u.query, keep_blank_values=True)
-            if not _drops(k)
-        )
-    )
+    query = _safe_query(u.query)
     # a page's own claim may hold `<`, so the path is quoted
     path = quote(_safe_path(u.path.rstrip("/")), safe=webfetch.PATH_SAFE)
     return f"{u.scheme}://{host}{path}" + (f"?{query}" if query else "")
