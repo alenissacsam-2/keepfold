@@ -35,7 +35,8 @@
     "memory"
   ],
   "src/EgressDialog.tsx": [
-    "egress-{}"
+    "egress-{}",
+    "egress-g-{}"
   ],
   "src/HistoryRows.tsx": [
     "h-{}-{}"
@@ -139,7 +140,9 @@
     "cn-need",
     "keepfold-skill.zip",
     "pack-{}",
-    "pf-{}-{}"
+    "pf-{}-{}",
+    "primary",
+    "secondary"
   ],
   "src/screens/llm.tsx": [
     "llm-need",
@@ -332,5 +335,8 @@
   ],
   "src/shell/PageHead.tsx": [
     "/manage#egress"
+  ],
+  "src/logos.tsx": [
+    "rotate({} 12 12)"
   ]
 }

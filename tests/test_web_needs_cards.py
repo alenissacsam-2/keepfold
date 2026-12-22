@@ -492,7 +492,7 @@ def test_guess_chip_on_inferred_lines_and_the_lead_counts_them(tmp_path, url):
         ["//forget: tabs", []],
         ["Uses tabs", chip],
     ]
-    assert n["lead"] == "6 need you. Clear them and the box sleeps. 4 are guesses."
+    assert n["lead"] == "6 need you. 4 are guesses."
     assert n["round"] == ["17px", True]  # a capsule
     clean(out)
 

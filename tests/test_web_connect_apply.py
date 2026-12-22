@@ -87,7 +87,9 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
     assert (
         note == "4 found, 2 connected" and "tabular-nums" in tab
     )  # today's text, in tabular figures
-    assert band == [["Apply…", True]] and primaries == 1  # Apply… is the board's one primary
+    assert (
+        band == [["Apply…", False]] and primaries == 0
+    )  # Apply… leads only once a box differs from what is connected
     assert all(a["input"] == f"cb-{a['id']}" for a in apps)
     d = by["claude-desktop"]  # stale: the half glyph and "Out of date", never "Connected" beside it
     assert (d["label"], d["checked"], d["tag"], d["glyph"]) == (
@@ -234,7 +236,7 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
             click("#connect-apps .cn-nest [role=checkbox]"),
             wait(100),
             ev(POSTS),
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.querySelector('.dialog-body .cn-chg').tabIndex, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .k-btn')].map((b) => b.textContent)]"
@@ -308,11 +310,11 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
         connect_payload(),
         [
             # Cancel and Esc: the plan was asked, nothing applied
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
             click("#confirm-no"),
             wait(500),
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
             key("Escape", "Escape", 27),
             wait(500),
@@ -325,7 +327,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = {rows: []}; 0",
                 "skip": True,
             },
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             wait(500),
             ev(TOASTS),
             # a failed plan is an error toast
@@ -334,7 +336,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = " + json.dumps(boom) + "; 0",
                 "skip": True,
             },
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             wait(500),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-torn')"),
@@ -344,7 +346,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = {move: true}; window.__stub['/api/app/move'] = {ok: true}; 0",
                 "skip": True,
             },
-            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
+            click("#connect-apps .st-head .k-btn"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, [...document.querySelectorAll('.dialog-body p')].map((p) => p.textContent), document.querySelector('#confirm-ok').textContent]"

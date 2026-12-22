@@ -47,6 +47,24 @@ const ping = async () => {
 };
 let pending: Promise<void> | null = null;
 let watching = false;
+let stopWatch: (() => void) | null = null;
+
+/** True while the page is asking the app whether it is back (the banner may offer Try again). */
+export const isWatching = () => watching;
+
+/** Try again: ask the app now. When it answers, the banner goes and the page reloads what failed; if not, the banner stays. */
+export async function tryAgain(): Promise<boolean> {
+  try {
+    await ping();
+  } catch {
+    return false;
+  }
+  stopWatch?.();
+  watching = false;
+  app.set({ gone: '' });
+  hooks.onBack();
+  return true;
+}
 
 /** A request got no answer. If the app answers a probe (retried `delays` times), only that request failed. If not, the banner
  *  shows and the page asks again every 5 s: when the app answers, the banner goes and the page reloads what failed. */
@@ -59,10 +77,11 @@ function lost(delays: number[]): Promise<void> {
     } catch {
       /* the app is down */
     }
+    const was = watching;
+    watching = true; // before the banner draws, so it can offer Try again
     gone();
-    if (watching) return;
-    watching = true;
-    watchUntilBack(() => ping().then(() => true, () => false), sleep, () => {
+    if (was) return;
+    stopWatch = watchUntilBack(() => ping().then(() => true, () => false), sleep, () => {
       watching = false;
       app.set({ gone: '' });
       hooks.onBack();

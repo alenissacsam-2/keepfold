@@ -319,7 +319,7 @@ def test_tonight_full_passes_the_accessibility_harness(tmp_path, monkeypatch, ro
             "events": events,
         },
     )
-    ready = "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && document.querySelectorAll('#night .wu-state').length >= 2 && !!document.querySelector('.wu-wait .rcard')"
+    ready = "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && document.querySelectorAll('#night .k-state').length >= 2 && !!document.querySelector('.wu-wait .rcard')"
     _a11y(
         tmp_path,
         monkeypatch,
@@ -490,7 +490,7 @@ def test_screenshots(tmp_path, url):
             "#tonight",
             full,
             until(
-                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .wu-state').length >= 2",
+                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .k-state').length >= 2",
                 8000,
             ),
         ),
@@ -576,7 +576,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
 ):
     """W4 4: imports join the headline numbers; a chat import reads "1 chat imported from Claude" with its title;
     with something waiting in About you the card says how many need you (not "Done for today"), with its heading and
-    its Open Needs you button inside; routine steps sit under a collapsed System activity; the steps are tinted."""
+    its Open Needs you button inside; the night steps sit under one "n of m jobs ran" line."""
     rv = view(pending=[pending(1), pending(2), pending(3)], today=[], count=0, more=3)
     counts = {"added": 4, "changed": 1, "chat_turns": 7, "recorded": 3, "imported": 2}
     out = play(
@@ -588,22 +588,17 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
             stub("/api/receipts", {"receipts": _w4_receipts(), "undo_for": 3600}),
             {"op": "reload"},
-            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .wu-state')", 8000),
+            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .k-state')", 8000),
             wait(300),
-            N("headline", "document.querySelector('.wu-new').textContent"),
             N("figs", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
             N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),
             N("five", "(() => { const c = document.querySelector('.wu-wait'); return [c.querySelector('h2').textContent, c.querySelector('.wu-clear').textContent, c.querySelector('.wu-acts .k-btn').textContent, c.querySelector('.wu-acts .k-btn').dataset.variant]; })()"),
             N("outside", "[...document.querySelectorAll('#night .wu-row .wu-t')].map((x) => x.textContent)"),
             N("fold", "(() => { const t = document.querySelector('#night .rc-shown button'); return [t.textContent, t.getAttribute('aria-expanded')]; })()"),
-            click("#night .rc-shown button"),
-            until("!!document.querySelector('#night .rc-panel .wu-row')"),
-            N("routine", "[...document.querySelectorAll('#night .rc-panel .wu-t')].map((x) => x.textContent)"),
-            N("tints", "(() => { const bg = (w) => { const c = getComputedStyle([...document.querySelectorAll('#night .wu-state')].find((s) => s.textContent === w)); return c.color + c.fontWeight; }; return [bg('Done'), bg('Failed'), getComputedStyle(document.querySelector('#today .wu-pulse')).height]; })()"),
+            N("bars", "getComputedStyle(document.querySelector('#today .wu-pulse')).height"),
         ],
     )  # fmt: skip
     n = out["n"]
-    assert n["headline"] == "5 things recorded today"  # 3 by AI apps and 2 by imports
     assert n["figs"][-1] == "2things imported"
     assert n["saves"] == [
         ["1 chat imported from Claude.", ["Trip plan <b>x</b>"], 0],
@@ -616,13 +611,17 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
         "Open Needs you",
         "primary",
     ]
-    assert n["outside"] == ["File into topics", "Read chats"]  # the failed step stays in view
-    assert n["fold"] == ["System activity", "false"]
-    assert n["routine"] == ["Live import", "Forgetting", "Rollup pages"]
-    done, failed, bars = n["tints"]
-    assert (
-        done != failed and float(bars[:-2]) >= 90
-    )  # the word is quiet text; a failure is inked and bolder
+    # the steps sit under one line that says how many ran; it starts open because a step failed
+    assert n["outside"] == [
+        "File into topics",
+        "Read chats",
+        "Live import",
+        "Forgetting",
+        "Rollup pages",
+    ]
+    assert n["fold"] == ["4 of 5 jobs ran", "true"]
+    bars = n["bars"]
+    assert float(bars[:-2]) >= 90
     clean(out)
 
 

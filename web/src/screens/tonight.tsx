@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Btn, Pill, Tile } from '../kit';
+import { Btn, Pill, State, Tile } from '../kit';
 import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
 import { fmt, t, tn, tr } from '../i18n';
 import { loadSection, peekSection, putSection } from '../lifecycle';
 import { Fold } from '../cards';
+import Tip from '../Tip';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
 import type { Screen } from '../screens';
@@ -55,7 +56,6 @@ function Row({ title, value, sub, actions, id }: { title: ReactNode; value?: Rea
 }
 
 type Mood = 'ok' | 'warn' | 'bad' | 'off';
-const State = ({ s, word }: { s: Mood; word: string }) => <Pill className="wu-state" data-s={s}>{word}</Pill>;
 
 const Quiet = ({ children }: { children: ReactNode }) => <p className="wu-quiet">{children}</p>;
 
@@ -71,30 +71,40 @@ function Today({ d }: { d: any }) {
       </Panel>
     );
   }
+  const busy = d.pulse.flatMap((x: any, i: number) => (x.n || i === d.hour ? [i] : []));
+  let lo = Math.max(0, Math.min(...busy) - 1), hi = Math.min(23, Math.max(...busy) + 1); // the busy hours with an hour of room, at least 8 cells
+  if (hi - lo < 7) { hi = Math.min(23, lo + 7); lo = Math.max(0, hi - 7); }
+  const hours: any[] = d.pulse.slice(lo, hi + 1);
+  const first = lo;
+  const cols = { gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` };
   const figs: [number, string][] = [
     [c.added, tn(c.added, 'page added', 'pages added')], [c.changed, tn(c.changed, 'page changed', 'pages changed')],
     [c.chat_turns, tn(c.chat_turns, 'chat turn', 'chat turns')], [c.recorded, tn(c.recorded, 'thing recorded by AI apps', 'things recorded by AI apps')],
     ...(c.imported ? [[c.imported, tn(c.imported, 'thing imported', 'things imported')] as [number, string]] : []),
   ];
+  const shown = figs.filter(([n]) => n > 0); // a count of zero is no news
   return (
     <Panel id="today" title={t('Today')} note={dayWords(d.day)} wide>
-      <div className="wu-pulse k-bars-row">
-        {d.pulse.map((x: any, i: number) => {
+      <div className="wu-pulse k-bars-row" style={cols}>
+        {hours.map((x: any, k: number) => {
+          const i = first + k;
           const label = t('{from}–{to}: {events}', { from: x.from, to: x.to, events: tn(x.n, '{n} event', '{n} events') });
-          return <b key={i} data-l={x.level} data-lit={i === d.hour || undefined} role="img" aria-label={label} title={label} aria-current={i === d.hour ? 'time' : undefined} />;
+          return <Tip key={i} label={label} side="bottom"><b data-l={x.level} data-lit={i === d.hour || undefined} role="img" aria-label={label} aria-current={i === d.hour ? 'time' : undefined} /></Tip>;
         })}
       </div>
-      <div className="wu-ticks" aria-hidden="true">
-        {[0, 6, 12, 18].map((h) => <span key={h} style={{ gridColumn: h + 1 }}>{d.pulse[h]?.from.slice(0, 2) ?? h}</span>)}
+      <div className="wu-ticks" aria-hidden="true" style={cols}>
+        {hours.map((x: any, k: number) => (first + k) % 3 === 0 && <span key={k} style={{ gridColumn: k + 1 }}>{x.from.slice(0, 2)}</span>)}
       </div>
-      <ul className="wu-figs">
-        {figs.map(([n, l]) => (
-          <li key={l}>
-            <span className="wu-n t-data">{n}</span>
-            <span className="wu-l">{l}</span>
-          </li>
-        ))}
-      </ul>
+      {shown.length === 0 ? <Quiet>{t('Nothing from AI apps today.')}</Quiet> : (
+        <ul className="wu-figs">
+          {shown.map(([n, l]) => (
+            <li key={l}>
+              <span className="wu-n t-display">{n}</span>
+              <span className="wu-l">{l}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {d.sources.length > 0 && (
         <ul className="wu-chips">
           {d.sources.map((s: any) => <li key={s.source}><Pill>{`${sourceName(s.source)}: ${s.n}`}</Pill></li>)}
@@ -109,7 +119,7 @@ function Kept({ d }: { d: any }) {
   const day = useMemo(() => byHour(d.learned), [d.learned]);
   const total = d.learned.reduce((k: number, g: any) => k + g.rows.length, 0);
   return (
-    <Panel id="kept-today" title={t('Kept today')} note={total}>
+    <Panel id="kept-today" title={t('Kept today')} note={total || undefined}>
       {total === 0 && <Quiet>{t('No AI app saved anything today.')}</Quiet>}
       {day.map((h) => (
         <section key={h.hour} className="wu-hour" aria-label={h.hour}>
@@ -160,9 +170,8 @@ const PASS_LABEL: Record<string, string> = {
   extract: t('Read chats'),
 };
 
-// the routine steps: while they are fine they sit under "System activity"; a failure or a wait stays in the list
-const ROUTINE = ['live_import', 'forget', 'rollups'];
-const routine = (p: any) => ROUTINE.includes(p.name) && !p.fails && !p.waiting;
+// a step that ran and is not failing or waiting; the steps sit under one line, which starts open when one fails or waits
+const ran = (p: any) => p.last_ok != null && !p.fails && !p.waiting;
 
 function passRow(p: any) {
   const [s, word, sub]: [Mood, string, string] = p.fails
@@ -217,8 +226,7 @@ function Night({ d }: { d: any }) {
         )}
         {c.health && c.health.passes ? (
           <>
-            {c.health.passes.filter((p: any) => !routine(p)).map(passRow)}
-            {c.health.passes.some(routine) && <Fold label={t('System activity')}>{c.health.passes.filter(routine).map(passRow)}</Fold>}
+            {c.health.passes.length > 0 && <Fold defaultOpen={c.health.passes.some((p: any) => p.fails || p.waiting)} label={t('{done} of {total} jobs ran', { done: String(c.health.passes.filter(ran).length), total: String(c.health.passes.length) })}>{c.health.passes.map(passRow)}</Fold>}
           </>
         ) : <State s="bad" word={t('Step health is not available right now.')} />}
       </Panel>
@@ -260,14 +268,12 @@ function Tonight({ d }: { d: any }) {
   // a review answer replaces the view's `review` and draws again
   const cx = useMemo(() => ({ commit: (r: unknown) => putSection('tonight', { ...(peekSection('tonight') as object), review: r }) }), []);
   const paused: { label: string }[] = rv.paused || [];
-  const recorded = (Number(d.counts?.recorded) || 0) + (Number(d.counts?.imported) || 0); // AI apps' writes and the imports'
   const items = todayCards(rv, makers(cx)).map(chipped).map(item);
   const about = Number(rv.groups?.about_you) || 0; // the same count Needs you's About you queue holds
   const tidy = Number(rv.groups?.tidy) || 0; // filing suggestions: they wait in Needs you too, so "nothing needs you" would be false
   const toNeeds: 'primary' | 'ghost' = about + tidy > 0 ? 'primary' : 'ghost'; // the button leads when something waits
   return (
     <div className="wu">
-      {recorded > 0 && <Pill as="p" className="wu-new">{tn(recorded, '{n} thing recorded today', '{n} things recorded today')}</Pill>}
       <Today d={d} />
       <div className="wu-cols">
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">

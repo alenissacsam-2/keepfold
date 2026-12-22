@@ -13,26 +13,26 @@ export const isSection = (s: string): s is SectionId => (SECTIONS as readonly st
 
 type Meta = { title: string; lede: string; icon: LucideIcon };
 export const META: Record<SectionId, Meta> = {
-  tonight: { title: t('Today’s wrap-up'), icon: Sunset, lede: t('Close the day: what happened, what waits for you, what comes tomorrow.') },
-  setup: { title: t('Setup'), icon: SlidersHorizontal, lede: t('Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.') },
+  tonight: { title: t('Today’s wrap-up'), icon: Sunset, lede: t('What happened today, what waits for you, what is due tomorrow.') },
+  setup: { title: t('Setup'), icon: SlidersHorizontal, lede: t('Get Keepfold working here, one step at a time. Skip any step.') },
   chat: { title: t('Chat'), icon: MessageSquare, lede: t('Ask your notes. Answers show the pages they used.') },
-  status: { title: t('Status'), icon: Activity, lede: t('Each part of Keepfold on this computer, and what to do when one needs you.') },
-  review: { title: t('Needs you'), icon: Inbox, lede: t('Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.') },
-  xray: { title: t('What AI apps were told'), icon: ScrollText, lede: t('What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.') },
-  connect: { title: t('Connect AI apps'), icon: Plug, lede: t('Tick each AI app that should use Keepfold. Apply adds Keepfold to the ticked ones and removes it from the others, after showing exactly which files change. Every file is backed up first.') },
-  llm: { title: t('Local model'), icon: Cpu, lede: t('An optional small AI that runs on this computer. Chat answers with it, and the browse import uses it to sort your browsing into topics. Nothing is sent anywhere.') },
-  browse: { title: t('Browsing'), icon: Globe, lede: t('Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.') },
+  status: { title: t('Status'), icon: Activity, lede: t('How each part of Keepfold is doing, and what to do about a problem.') },
+  review: { title: t('Needs you'), icon: Inbox, lede: t('Lines about you that wait for your click.') },
+  xray: { title: t('What AI apps were told'), icon: ScrollText, lede: t('The pages and lines each AI app was served.') },
+  connect: { title: t('Connect AI apps'), icon: Plug, lede: t('Choose the AI apps that use Keepfold. Files are backed up first.') },
+  llm: { title: t('Local model'), icon: Cpu, lede: t('An optional small AI that runs on this computer. Nothing is sent.') },
+  browse: { title: t('Browsing'), icon: Globe, lede: t('Your browsing, kept here. This page shows counts only.') },
   vault: { title: t('Dashboard and notes folder'), icon: FolderOpen, lede: t('Your notes folder, its dashboard, backups and health checks.') },
-  about: { title: t('About you'), icon: UserRound, lede: t('What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.') },
-  appearance: { title: t('Appearance & sound'), icon: Palette, lede: t('How Keepfold looks, reads and sounds on this computer: theme, language, sounds, the mascot and the quick capture key.') },
-  business: { title: t('Business'), icon: Building2, lede: t('Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.') },
+  about: { title: t('About you'), icon: UserRound, lede: t('What you use Keepfold for, and your goals.') },
+  appearance: { title: t('Appearance & sound'), icon: Palette, lede: t('Theme, language, sounds, the mascot and the capture key.') },
+  business: { title: t('Business'), icon: Building2, lede: t('Run a team server, join one, or stay on your own for now.') },
 };
 
 // A page of the app is a section body, or the Vault & Settings index. Sub-pages live at #settings/<id>; the bare ids
 // (#setup, #xray, #status ...) of the old rail still open the same page.
 export const SUBS: SectionId[] = ['setup', 'connect', 'llm', 'browse', 'about', 'business', 'status', 'xray', 'vault', 'appearance'];
 export type PageId = SectionId | 'settings';
-export const SETTINGS = { title: t('Vault & Settings'), lede: t('Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.') };
+export const SETTINGS = { title: t('Vault & Settings'), lede: t('Your notes, your AI apps, and how Keepfold looks and sounds.') };
 export const isSub = (id: PageId | null): id is SectionId => !!id && (SUBS as string[]).includes(id);
 
 /** Which sidebar place a page lights: Chat, Needs you and Wrap-up are their own, everything else is Vault & Settings. */

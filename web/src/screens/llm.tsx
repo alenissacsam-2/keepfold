@@ -1,4 +1,5 @@
 import { Collapsible } from '@base-ui/react/collapsible';
+import { AppLogo } from '../logos';
 import { Progress } from '@base-ui/react/progress';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
@@ -40,10 +41,10 @@ function Runner({ d }: { d: Data }) {
   const ollama = d.ollama ?? null;
   return (
     <Panel title={t('Runner')} id="llm-runner">
-      <SettingsRow state={<State s={ollama === null ? 'off' : 'ok'} />} label="Ollama"
+      <SettingsRow state={<State s={ollama === null ? 'off' : 'ok'} />} label={<span className="cn-name"><AppLogo id="ollama" />Ollama</span>}
         value={ollama === null ? RSTATE[d.ollama_state ?? ''] ?? d.ollama_state : tn(ollama.length, '{n} model', '{n} models')}
         detail={t('Recommended. Keepfold uses it whenever it answers on this computer; set it up under Setup, Local model.')} />
-      <SettingsRow state={<State s={d.lms ? 'ok' : 'off'} />} label="LM Studio" value={d.lms ? t('found') : t('not found')}
+      <SettingsRow state={<State s={d.lms ? 'ok' : 'off'} />} label={<span className="cn-name"><AppLogo id="lmstudio" />LM Studio</span>} value={d.lms ? t('found') : t('not found')}
         detail={d.lms || t('The alternative runner, with its own model library.')}
         actions={d.lms ? undefined : <ExtLink href="https://lmstudio.ai/download" name={t('Get LM Studio, opens a website')}>{t('Get LM Studio')}</ExtLink>} />
       <SettingsRow state={<State s={d.server_port ? 'ok' : 'off'} />} label="LM Studio server" value={d.server_port ? t('on, port {port}', { port: String(d.server_port) }) : t('off')} detail={t('Starts by itself when a model loads.')} />

@@ -326,7 +326,7 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
             uw("!!document.querySelector('#gone')", 4000),
             uw("!document.querySelector('#welcome')", 6000),
             ev(
-                "[!!document.querySelector('#welcome'), ['.ks-chrome', '#jobline', '.ks-wrap > div'].map((s) => !!document.querySelector(s).closest('[inert]')), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#welcome'), ['.ks-chrome', '#jobline', '.ks-wrap > div:not(.gone-bar)'].map((s) => !!document.querySelector(s).closest('[inert]')), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
             ev(posted("/api/app/welcome")),
         ],

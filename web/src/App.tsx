@@ -12,6 +12,7 @@ import { api, embedded, hooks } from './api';
 import { app, setSpaces } from './state';
 import AppPalette from './AppPalette';
 import EgressDialog, { openEgress } from './EgressDialog';
+import GoneBanner from './GoneBanner';
 import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
@@ -115,11 +116,7 @@ export default function App() {
           sideSlot={<SpaceSlot />}
           sheetExtra={<AppPrivateLock />}
           head={meta && <PageHead back={isSub(current) ? <BackLink href="#settings" onGo={() => show('settings', true)}>{SETTINGS.title}</BackLink> : undefined} title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
-          notice={gone && (
-            <p id="gone" className="gone" role="alert">
-              {gone}
-            </p>
-          )}
+          notice={gone && <GoneBanner text={gone} />}
           after={<><Announcer /><JobLine /></>}
         >
           {current === 'settings' ? <SettingsIndex /> : current && <Section id={current} />}

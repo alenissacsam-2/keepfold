@@ -198,9 +198,9 @@ export function ReviewCard({ c }: { c: CardSpec }) {
 }
 
 /** A small fold inside a card ("Show the 4 chats"): the trigger is a quiet text button, the panel opens by a grid row going 0fr to 1fr. */
-export function Fold({ label, children }: { label: string; children: ReactNode }) {
+export function Fold({ label, children, defaultOpen }: { label: string; children: ReactNode; defaultOpen?: boolean }) {
   return (
-    <Collapsible.Root className="rc-shown">
+    <Collapsible.Root className="rc-shown" defaultOpen={defaultOpen}>
       <Collapsible.Trigger className="rc-link rc-fold-t">
         <ChevronRight className="rc-chev" size={16} strokeWidth={1.8} aria-hidden="true" />
         {label}

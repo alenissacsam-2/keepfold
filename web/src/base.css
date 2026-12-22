@@ -53,12 +53,16 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
   .jobline:not([data-determinate]) .job-bar::after { animation: none !important; transform: none; }
 }
 
-/* ---- gone banner (X1) ---- */
-.gone {
-  position: relative; margin: 16px 0 0; padding: 12px 16px 12px 24px; background: var(--color-sheet);
-  border: 1px solid var(--color-edge); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+/* ---- gone banner (X1): an icon, one sentence, Try again; a raised glass bar, no paper edge ---- */
+.gone-bar {
+  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px 10px 16px; border: 1px solid var(--color-edge);
+  border-radius: var(--radius-card); background: var(--color-sheet); box-shadow: var(--shadow-card);
 }
-.gone::before, .toast-torn { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 8px; background: var(--color-ink); clip-path: var(--torn); }
+.gone-bar > svg { flex: none; }
+.gone { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
+.gone-bar .k-btn { flex: none; }
+@media (max-width: 599.98px) { .gone-bar { flex-wrap: wrap; } .gone { flex-basis: calc(100% - 40px); } }
+.toast-torn { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 8px; background: var(--color-ink); clip-path: var(--torn); } /* the error toast's edge: the toast is pkit's */
 .readonly { margin: 0; padding: 8px 16px; background: var(--color-sheet); border-bottom: 1px solid var(--color-edge); }
 
 /* ---- toast (X2) ---- */
@@ -103,7 +107,7 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 /* ---- forced colours: system colours, a visible border for the current item, nothing by background alone ---- */
 @media (forced-colors: active) {
   .slip { forced-color-adjust: none; background: Highlight; }
-  .gone::before, .toast-torn, .job-bar::after { forced-color-adjust: none; background: CanvasText; }
+  .toast-torn, .job-bar::after { forced-color-adjust: none; background: CanvasText; }
   .hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; }
 }
 

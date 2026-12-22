@@ -36,7 +36,7 @@ export const Clear = () => (
     <div>
       <h2 id="rq-clear-h" className="t-title">{t('Done for today')}</h2>
       <p>{t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>
-      <Btn variant="primary" onClick={() => show('tonight', true)}>{t('Open today’s wrap-up')}</Btn>
+      <Btn variant="ghost" onClick={() => show('tonight', true)}>{t('Open today’s wrap-up')}</Btn>
     </div>
   </Tile>
 );
@@ -116,7 +116,7 @@ function Needs({ d }: { d: any }) {
   const chips = [...specs, ...later].some((c) => vocabOf(c));
   return (
     <div>
-      {about.length > 0 && <p className="rq-lead t-raw">{about.length === 1 ? tr('{n} needs you. Clear it and the box sleeps.', { n: <b>{about.length}</b> }) : tr('{n} need you. Clear them and the box sleeps.', { n: <b>{about.length}</b> })}{Number(d.guesses) > 0 && ` ${tn(Number(d.guesses), '{n} is a guess', '{n} are guesses')}.`}</p>}
+      {about.length > 0 && <p className="rq-lead t-raw">{about.length === 1 ? tr('{n} needs you.', { n: <b>{about.length}</b> }) : tr('{n} need you.', { n: <b>{about.length}</b> })}{Number(d.guesses) > 0 && ` ${tn(Number(d.guesses), '{n} is a guess', '{n} are guesses')}.`}</p>}
       {lines.length > 0 && (
         <Tile as="section" id="forget-receipt" className="rq-receipt" aria-labelledby="forget-receipt-h">
           <h2 id="forget-receipt-h" className="t-label">{t('Forgotten')}</h2>

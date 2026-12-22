@@ -320,6 +320,8 @@ class Stmt(NamedTuple):
 
 _SENT = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])")
 _BULLET = anchor._BULLET
+# metadata lines (`Source: Calendar · Date: …`, `Timeline: …`, `When: … Who: …`) are never claims
+_META = re.compile(r"^(?:Timeline|Source|Topics|When|Who|Date|Up): ")
 
 
 def line_hash(text: str) -> str:
@@ -333,8 +335,8 @@ def _size(text: str) -> int:
 
 def _read(body: str) -> list[tuple[str, list | None]]:
     """The lines of `body` that may hold a statement, each with its `**Me:**` turn (the list of
-    that turn's lines, as origin.me_turns cuts it) or None: no heading, quote, table, code or
-    fenced line."""
+    that turn's lines, as origin.me_turns cuts it) or None: no heading, quote, table, code,
+    metadata or fenced line."""
     out, fence, turn = [], False, None
     for ln in body.splitlines():
         s = ln.strip()
@@ -350,6 +352,7 @@ def _read(body: str) -> list[tuple[str, list | None]]:
         if (
             not s
             or s.startswith(("#", ">", "|"))
+            or _META.match(s)
             or (ln.startswith(("    ", "\t")) and not _BULLET.match(ln))
         ):
             continue

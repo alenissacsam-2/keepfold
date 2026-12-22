@@ -283,7 +283,7 @@ def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, 
 EYES = "document.querySelector('[data-eyes] svg').dataset.state"
 
 
-INERT = "['.ks-chrome', '.ks-wrap > div', '#jobline'].map((s) => document.querySelector(s).inert)"
+INERT = "['.ks-chrome', '.ks-wrap > div:not(.gone-bar)', '#jobline'].map((s) => document.querySelector(s).inert)"
 
 
 @pytest.mark.slow
@@ -300,7 +300,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
             READY,
             until("!!document.querySelector('#gone')"),
             ev(
-                "[document.querySelector('#gone').getAttribute('role'), document.querySelector('#gone').textContent, document.querySelector('main .ks-wrap').firstElementChild.id]"
+                "[document.querySelector('#gone').getAttribute('role'), document.querySelector('#gone').textContent, document.querySelector('main .ks-wrap').firstElementChild.querySelector('#gone').id]"
             ),
             ev(INERT),
             wait(300),

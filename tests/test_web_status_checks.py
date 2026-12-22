@@ -186,7 +186,7 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
 @pytest.mark.xdist_group("browser")
 def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
     """Under prefers-reduced-motion: reduce, document.getAnimations() is empty once an action settles (Check again, a checkbox, the select,
-    a dialog, Got it, the connects list, a busy button)."""
+    a dialog, Got it on the What's new sheet (first: it covers the page), the connects list, a busy button)."""
     p = payload(
         rows=[ROW_STALE],
         whats_new={"show": [NEWS], "current": NEWS},
@@ -206,6 +206,10 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             stub("/api/app/hotkey", HOTKEY),
         ),
         [
+            until("!!document.querySelector('#whats-new')"),
+            click("#whats-new .dsheet-foot .k-btn[data-variant=primary]"),
+            wait(500),
+            none,
             click("#computer .st-head button"),
             wait(500),
             none,
@@ -222,9 +226,6 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             wait(500),
             none,
             click("#row-history .kr-acts button:nth-child(1)"),
-            wait(500),
-            none,
-            click("#whats-new .k-btn[data-variant=primary]"),
             wait(500),
             none,
         ],

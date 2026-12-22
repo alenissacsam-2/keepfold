@@ -87,11 +87,15 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
                 "[...document.querySelectorAll('.wu-chips .k-pill')].map((c) => [c.textContent, getComputedStyle(c).borderRadius])",
             ),
             N("note", "document.querySelector('#today .wu-note').textContent"),
-            N("new", "document.querySelector('.wu-new').textContent"),
         ],
     )
     n = out["n"]
-    assert len(n["cells"]) == 24 and all(c[0] == "img" for c in n["cells"])
+    assert (
+        len(n["cells"]) == 12
+        and all(  # the strip runs from the first busy hour to the last, with room, at least 8 hours
+            c[0] == "img" for c in n["cells"]
+        )
+    )
     assert (
         n["cells"][9] == ["img", "09:00–10:00: 40 events", "4"]
         and n["cells"][1][1] == "01:00–02:00: 3 events"
@@ -103,8 +107,8 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         True,
         True,
     ]  # the level is the bar's height, so it reads without hue
-    assert n["geo"] == [24, 1]  # one baseline
-    assert n["ticks"] == ["00", "06", "12", "18"]
+    assert n["geo"] == [12, 1]  # one baseline
+    assert n["ticks"] == ["00", "03", "06", "09"]
     assert n["figs"] == [
         ["26", "pages added"],
         ["1", "page changed"],
@@ -114,7 +118,6 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
     assert (
         n["chips"] == [["Claude: 5", "17px"], ["ChatGPT: 2", "17px"]] and n["note"] == "Sun 6 Dec"
     )
-    assert n["new"] == "3 things recorded today"
     clean(out)
 
 
@@ -146,10 +149,10 @@ NIGHT_READ = """(() => { const boards = [...document.querySelectorAll('#s-tonigh
   const n = of('Night shift'), w = of('This week');
   if (!n) return null;
   return { note: n.querySelector('.wu-note').textContent,
-    rows: [...n.querySelectorAll('.wu-row')].map((r) => [r.querySelector('.wu-t').textContent, (r.querySelector('.wu-v:not(:has(.wu-state))') || {}).textContent || null,
-      (r.querySelector('.wu-state') || {}).textContent || null, (r.querySelector('.wu-s') || {}).textContent || null]),
+    rows: [...n.querySelectorAll('.wu-row')].map((r) => [r.querySelector('.wu-t').textContent, (r.querySelector('.wu-v:not(:has(.k-state))') || {}).textContent || null,
+      (r.querySelector('.k-state') || {}).textContent || null, (r.querySelector('.wu-s') || {}).textContent || null]),
     empty: [...n.querySelectorAll('.wu-quiet')].map((p) => p.textContent),
-    buttons: [...n.querySelectorAll('button')].map((b) => [b.childNodes[0].textContent, b.getAttribute('aria-disabled')]),
+    buttons: [...n.querySelectorAll("button:not(.rc-fold-t)")].map((b) => [b.childNodes[0].textContent, b.getAttribute('aria-disabled')]),
     week: w ? w.querySelector('.wu-quiet').textContent : null, weekEls: w ? [...w.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()).filter((t) => !['section', 'div', 'h2', 'span', 'p'].includes(t)) : [] }; })()"""
 
 
@@ -178,7 +181,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
             rec("/api/night/undo", {"ok": True, "undone": 3, "kept": 1}),
             {"op": "reload"},
             until(
-                "!!document.querySelector('#night') && document.querySelectorAll('#night .wu-state').length >= 4",
+                "!!document.querySelector('#night') && document.querySelectorAll('#night .k-state').length >= 4",
                 8000,
             ),
             N("before", NIGHT_READ),
@@ -538,7 +541,7 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_tile_is_empty
             ),
             N(
                 "texts",
-                "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-quiet, .wu-state')].map((p) => p.textContent)]).filter((x) => x[1].length)",
+                "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-quiet, .k-state')].map((p) => p.textContent)]).filter((x) => x[1].length)",
             ),
         ],
     )
@@ -554,7 +557,7 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_tile_is_empty
 HANG = {"op": "eval", "js": "window.__stub['%s'] = () => new Promise(() => {}); 0", "skip": True}
 
 
-STATES = "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-state')].map((x) => x.textContent)]).filter((x) => x[1].length)"
+STATES = "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.k-state')].map((x) => x.textContent)]).filter((x) => x[1].length)"
 
 
 def test_night_shift_and_saves_show_loading_and_failure_with_the_same_state_pill(tmp_path, url):
@@ -590,7 +593,7 @@ def test_night_shift_and_saves_show_loading_and_failure_with_the_same_state_pill
             stub("/api/receipts", bad),
             {"op": "reload"},
             until(
-                "[...document.querySelectorAll('#s-tonight .wu-state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .wu-state')].some((x) => x.textContent.startsWith('Loading'))",
+                "[...document.querySelectorAll('#s-tonight .k-state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .k-state')].some((x) => x.textContent.startsWith('Loading'))",
                 8000,
             ),
             N(
@@ -667,4 +670,40 @@ def test_the_sidebar_badge_follows_the_count_the_screen_draws(tmp_path, url):
     assert (
         out["n"]["badge"] == "Needs you, 2 waiting" and out["n"]["after"] == "Needs you, 1 waiting"
     )
+    clean(out)
+
+
+def test_today_hides_a_count_of_zero_and_says_so_once_and_kept_today_shows_no_zero(tmp_path, url):
+    """Wrap-up W2 and W5: only the counts above zero are drawn; with none, one sentence says so; an empty Kept today has no 0 note."""
+    quiet = {"added": 0, "changed": 2, "chat_turns": 0, "recorded": 0}
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight(counts=quiet, sources=[])),
+            *QUIET,
+            {"op": "reload"},
+            until("!!document.querySelector('.wu-figs')", 8000),
+            N("some", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
+            N("note", "!!document.querySelector('#kept-today .wu-note')"),
+        ],
+    )
+    n = out["n"]
+    assert n["some"] == ["2pages changed"] and n["note"] is False
+    clean(out)
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight(counts={**quiet, "changed": 0}, sources=[])),
+            *QUIET,
+            {"op": "reload"},
+            until("!!document.querySelector('#today .wu-quiet')", 8000),
+            N(
+                "none",
+                "[!!document.querySelector('.wu-figs'), document.querySelector('#today .wu-quiet').textContent]",
+            ),
+        ],
+    )
+    assert out["n"]["none"] == [False, "Nothing from AI apps today."]
     clean(out)
