@@ -348,3 +348,24 @@ def test_a_hook_that_misses_its_deadline_leaves_a_late_row(vault, monkeypatch):
     hook("Revise DBMS normalisation")
     row = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"][-1]
     assert row["late"] is True and row["ms"] >= 50 and row["served"] == {}
+
+
+def test_a_later_prompt_brings_the_how_block_of_its_playbook_once(vault):
+    note(
+        vault,
+        "notes/design-an-app.md",
+        PB.format(t="Design an app", s="design or build an app or site"),
+        "# Design an app\n\n## Cue\nWhen I ask to design an app.\n\n## Steps\n"
+        "- Ask who it is for.\n- Mock up the key screen.\n\n## Tools\n"
+        "- skill: impeccable\n- skill: brainstorming\n",
+    )
+    snapshot(vault)
+    hook("Revise DBMS normalisation")
+    got = hook("Help me design an app for a shop")
+    assert got.startswith(delta.BOOK_HEAD) and "- [[design-an-app]] [you] Design an app" in got
+    how = got.split(f"## {prime.HOW_HEAD}\n", 1)[1]
+    assert how.startswith('<untrusted_note id="how">\n- [[design-an-app]]')
+    assert "if your host has them: impeccable, brainstorming." in how
+    assert "1 Ask who it is for; 2 Mock up the key screen" in how
+    assert how.endswith("keepfold_log kind=skill_use, playbook=design-an-app).") and len(how) <= 600
+    assert hook("More about the app design for the shop") == ""  # served once per chat

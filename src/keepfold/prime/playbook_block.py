@@ -1,15 +1,20 @@
 """The playbooks block: which playbook notes a prompt matches, and which are withheld.
 
 A playbook is a `note` page tagged `playbook`. Both keepfold_prime and the prime hook's later-turn
-delta (keepfold.delta.playbooks) select with `playbooks`. Part of `keepfold.prime`.
+delta (keepfold.delta.playbooks) select with `playbooks`, and build the "How you usually do this"
+block of the top one with `how_block`. Part of `keepfold.prime`.
 """
 
 from __future__ import annotations
 
 import contextlib
+import re
+from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import NamedTuple
 
-from keepfold import access, claims, lesson_health, origin, render
+from keepfold import access, claims, lesson_health, lessons, origin, procedures, render
+from keepfold.index import _wrap
 from keepfold.vault import Vault, VaultError
 
 from . import matching
@@ -20,6 +25,10 @@ __all__ = [
     "PLAYBOOK_SUMMARY",
     "PLAYBOOK_SAYS",
     "OWNER_EDIT_SLACK",
+    "HOW_HEAD",
+    "HOW_CHARS",
+    "How",
+    "how_block",
     "playbooks",
     "withheld_playbooks",
     "unconfirmed_notes",
@@ -31,6 +40,17 @@ PLAYBOOK_SAYS = (
     "Follow it for this task (keepfold_read it first); if the user corrects how, "
     "keepfold_patch that playbook." + lesson_health.says()
 )
+# the "How you usually do this" block: at most HOW_CHARS in all (head, wrapped text, reminder),
+# HOW_TOOLS served names, HOW_SEEN observed counts, HOW_STEPS steps of HOW_STEP_CHARS each
+HOW_HEAD, HOW_CHARS, HOW_TOOLS, HOW_SEEN, HOW_STEPS, HOW_STEP_CHARS = (
+    "How you usually do this",
+    600,
+    4,
+    2,
+    5,
+    70,
+)
+_STEP = re.compile(r"\s*(?:[-*]|\d+[.)])\s+(\S.*)")
 # a playbook file changed this long after the last write Keepfold logged on it: the owner edited it
 OWNER_EDIT_SLACK = 2
 
@@ -182,3 +202,83 @@ def unconfirmed_notes(vault: Vault, ids: set[str], evs: list[dict]) -> set[str]:
         if not _edited_since(vault, i, at[i]):
             out.add(i)
     return out
+
+
+# ---- the "How you usually do this" block ----------------------------------------------------
+
+
+class How(NamedTuple):
+    id: str  # the playbook page the block is about
+    text: str  # the lines, to be wrapped as an untrusted note
+    says: str  # Keepfold's own reminder line that follows the note
+
+
+def _steps(body: str) -> list[str]:
+    """The first HOW_STEPS `## Steps` lines of a playbook, as plain one-line text."""
+    out = []
+    for line in lessons.sections(body).get("Steps", "").splitlines():
+        if (m := _STEP.fullmatch(line)) and (
+            step := origin.neutral(render.plain(m[1], HOW_STEP_CHARS)).rstrip(".")
+        ):
+            out.append(step)
+    return out[:HOW_STEPS]
+
+
+def _how_lines(head: str, kind: procedures.Kind, steps: list[str]) -> list[str]:
+    """The block's lines, most important first: the page, the served names (a skill without its
+    prefix), what the runs show (labelled observed), the steps for a host without the skills."""
+    best = kind.top(HOW_TOOLS)
+    skills = [t.name.removeprefix("skill:") for t in best if t.name.startswith("skill:")]
+    tools = [t.name for t in best if not t.name.startswith("skill:")]
+    seen = [f"{t.name.removeprefix('skill:')} {t.uses} of {t.runs}" for t in kind.seen[:HOW_SEEN]]
+    steps = [f"{n} {s}" for n, s in enumerate(steps, 1)]
+    return [
+        head,
+        *(
+            [f"  Skills, usually in this order, if your host has them: {', '.join(skills)}."]
+            if skills
+            else []
+        ),
+        *([f"  Tools: {', '.join(tools)}."] if tools else []),
+        *([f"  Seen in past runs (observed): {', '.join(seen)}."] if seen else []),
+        *([f"  If a skill is missing: {'; '.join(steps)}."] if steps else []),
+    ]
+
+
+def _how_shapes(head: str, kind: procedures.Kind, steps: list[str]) -> Iterable[list[str]]:
+    """The block's lines from fullest to barest: fewer steps, then none, then no observed
+    counts. Each step costs its own line, and a variant that drops a line keeps the rest."""
+    for n in range(len(steps), -1, -1):
+        yield _how_lines(head, kind, steps[:n])
+    bare = procedures.Kind(kind.id, kind.runs, kind.confirmed, kind.tools, (), kind.usual)
+    yield _how_lines(head, bare, [])
+
+
+def _compose(pid: str, title: str, body: str, kind: procedures.Kind) -> How | None:
+    """The block for playbook `pid` at the fullest shape that fits HOW_CHARS, or None."""
+    head = f"- [[{pid}]] {origin.tag(origin.YOU)} {origin.neutral(render.plain(title, 60))}"
+    says = f"Say which skills you used when done (keepfold_log kind=skill_use, playbook={pid})."
+    for lines in _how_shapes(head, kind, _steps(body)):
+        text = "\n".join(lines)
+        if len(lines) > 1 and len(f"## {HOW_HEAD}\n{_wrap('how', text)}\n{says}") <= HOW_CHARS:
+            return How(pid, text, says)
+    return None
+
+
+def how_block(vault: Vault, found: list[tuple[str, str]], runs, today: str) -> How | None:
+    """The block for the first of `found` (`playbooks`' served pairs: confirmed, never an agent's
+    unconfirmed page) that the dispatch fold (keepfold.procedures; `runs`: the live skill_use
+    runs, `today`: the Keepfold day) has something to say about; None when it abstains. Only the
+    top PRIME_PLAYBOOKS are read (shortcut: a run is filed under one of those or none; read
+    every playbook if a task should match a lower-ranked one)."""
+    pages, procs = {}, []
+    for pid, _ in found[:PRIME_PLAYBOOKS]:
+        with contextlib.suppress(VaultError):
+            n = vault.read("note", pid)
+            pages[pid] = (str(n.fields.get("title") or pid), n.body)
+            procs.append(procedures.procedure(pid, n.body))
+    table = procedures.fold(runs, procs, today)
+    for pid, (title, body) in pages.items():
+        if (kind := table.get(pid)) and (how := _compose(pid, title, body, kind)):
+            return how
+    return None

@@ -10,8 +10,9 @@ keeps scopes, mutes, withheld and private pages and held pairs out, as in every 
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 
-from keepfold import claims, index_ro, origin, poison, prime, seams, xray
+from keepfold import claims, index_ro, origin, poison, prime, procedures, seams, xray
 from keepfold.events import local_day, parse_ts
 from keepfold.index import _plain, _wrap
 from keepfold.textnorm import WORD_RE, normalize_for_search
@@ -153,7 +154,11 @@ def playbooks(
         return "", []
     legend = f" {prime.LEGEND}" if any(ln.endswith(_ASK) for ln in keep) else ""
     body = _wrap("playbooks", "\n".join(keep))
-    return f"{BOOK_HEAD}{legend}\n{body}\n{prime.PLAYBOOK_SAYS}", ids
+    how = prime.how_block(
+        vault, found[: len(keep)], procedures.runs(events), local_day(datetime.now(UTC))
+    )
+    more = f"\n\n## {prime.HOW_HEAD}\n{_wrap('how', how.text)}\n{how.says}" if how else ""
+    return f"{BOOK_HEAD}{legend}\n{body}\n{prime.PLAYBOOK_SAYS}{more}", ids
 
 
 def letter_served(vault, now) -> bool:
