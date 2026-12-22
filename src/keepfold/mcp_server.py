@@ -29,6 +29,7 @@ from keepfold import (
     prefetch,
     profiles,
     seams,
+    standing_context,
     taint,
     tools5,
     vault_format,
@@ -341,6 +342,14 @@ def build_server(
             logging.getLogger(__name__).exception("core rules for instructions failed")
             return ""
 
+    # the pilot (mcp.standing): the profile, preferences and contract of apps on its allowlist
+    def standing_instructions(client: str) -> str:
+        try:
+            return standing_context.instructions(core, client or core.sessions.client or "")
+        except Exception:  # a broken vault keeps the plain instructions
+            logging.getLogger(__name__).exception("standing context for instructions failed")
+            return ""
+
     async def index_after_handshake(ctx, call_next):  # Keepfold.start_index
         if ctx.method != "initialize":
             core.start_index()
@@ -352,6 +361,8 @@ def build_server(
         if role == "owner":
             add_middleware(server, core_rules)
             add_instructions(server, core_instructions)  # outside add_profile: after _shape
+            if hooks is None:  # a team server's apps get no personal blocks
+                add_instructions(server, standing_instructions)
         _add_resources(server, core, private, _serial)
     if hooks is not None:
         add_instructions(server, hooks.instructions)

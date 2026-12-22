@@ -319,8 +319,9 @@ def view(vault: Vault) -> dict:
     hits left out). Also the
     owner's `profiles`, their cap and `all_scopes` (access.SCOPES), for the scope bar's own
     save through /api/profiles. `wide`, the app's broad-read window (`wide`) not yet
-    said Got it to, else None."""
-    from keepfold import profiles
+    said Got it to, else None. `ack`, {primes, acked}: the app's primes that owed a log and the
+    ones it then logged after (keepfold.ack_rate), else None."""
+    from keepfold import ack_rate, profiles
     from keepfold.access import SCOPES
 
     item, blocks, s = _items(vault)
@@ -360,6 +361,7 @@ def view(vault: Vault) -> dict:
                 ],
                 "often": often(rs),
                 "wide": wide(rs, acks.get(c, "")),
+                "ack": ack_rate.of_app(vault, rs),
                 "calls": [
                     {
                         "ts": r.get("ts"),
