@@ -15,17 +15,18 @@ answers; a page the owner unfiled or undid, or a card set aside or left alone, i
 again (`left_alone`). Private pages are not in the index, and record refuses them. The gate
 an embedder already in memory, or the PC idle for titles.IDLE_S and plugged in, when
 the pass loads one itself as background work (`semantic.background`), never a download; else
-the tick waits and says why (WAIT_IDLE, WAIT_MODEL). A tick files at most CAP chats and stops
-between batches at its deadline."""
+the tick waits and says why (WAIT_IDLE, WAIT_MODEL). A tick files at most CAP chats, the ones
+most needed first (work_order), and stops between batches at its deadline."""
 
 from __future__ import annotations
 
 import time
 from collections import Counter
+from datetime import UTC, datetime
 
-from keepfold import topics, undo
+from keepfold import topics, undo, work_order
 from keepfold.catalog import Catalog
-from keepfold.events import EventLog
+from keepfold.events import EventLog, local_day
 from keepfold.index import Index
 from keepfold.night import cards, record
 from keepfold.night.ledger import Ledger
@@ -104,6 +105,13 @@ def projects_hub(t: topics.Tree, events=()) -> str | None:
     )
 
 
+def _by_need(vault: Vault, idx, events, sure: list) -> list:
+    """The sure band by need (work_order), page id breaking a tie: the CAP a tick takes goes to
+    the chats most likely needed next."""
+    need = work_order.load(vault, idx.catalog, events, local_day(datetime.now(UTC)))
+    return need.order(sorted(sure, key=lambda s: s[0]), of=lambda s: s[0])
+
+
 def file_chats(
     vault: Vault, embed, *, until: float | None = None, ledger: Ledger | None = None, now=None
 ) -> Counter:
@@ -149,7 +157,7 @@ def file_chats(
                 rest.append((p, a))
             else:
                 sure.append((p, [hub]))
-        todo = sure[:CAP]
+        todo = _by_need(vault, idx, events, sure)[:CAP]
         for i in range(0, len(todo), record.BATCH):
             if until is not None and time.monotonic() >= until:
                 break

@@ -18,8 +18,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import callgate, quarantine, seams, vecstore
+from keepfold import callgate, quarantine, seams, vecstore, work_order
 from keepfold._lazynp import lazy_np
+from keepfold.events import EventLog, local_day
 from keepfold.index import Index
 from keepfold.topics import page_date
 
@@ -142,6 +143,7 @@ class _Pass:
     cache: dict = field(default_factory=dict)  # id -> (manifest, full, chunk starts, vectors)
     stack: object = None  # the copy stacked into one matrix, or None to stack it again
     conn: object = None  # the open store; None for a dry run or a store that would not open
+    need: object = None  # work_order.Need of a `newest` pass, loaded when its queues are ordered
 
 
 @dataclass
@@ -193,7 +195,8 @@ def vectors(
     missing chunk 0 of no other page is embedded in this call (the browse import needs the hub
     members only; recall and `keepfold model build` embed the rest). With `save=False` (a dry
     run) nothing is written and the in-memory cache is left as it was. With `newest` (`build`)
-    chunk 0 goes newest page first (`_newest`) and, with `save_every`, is saved as it goes too.
+    the pages go most needed first, me/ pages and a near test's concepts before them, a tie
+    newest first (`_newest`, work_order); with `save_every` it is saved as it goes too.
     With `keep` False (`fill_later`'s thread) the process's copy (`_MEM`) is only read, never
     replaced, and None is returned. `out` (a dict) gets `missing`: whether a page still lacks
     a chunk.
@@ -297,6 +300,18 @@ def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
     return day, mtime
 
 
+def _by_need(fill_pass: _Pass, ids: list[str]) -> list[str]:
+    """`ids` the most needed first (work_order): me/ pages and the concepts of a near test go
+    first, and a tie keeps the order given."""
+    if fill_pass.need is None:
+        index = fill_pass.index
+        today = local_day(datetime.now(UTC))
+        events = EventLog(index.vault).iter_events()
+        fill_pass.need = work_order.load(index.vault, index.catalog, events, today)
+    me = (i for i in ids if fill_pass.pages[i][0].replace("\\", "/").startswith("me/"))
+    return fill_pass.need.order(ids, first=me)
+
+
 def _vectors(fill_pass: _Pass):
     """The fill pass behind `vectors`: drop what went, embed the missing chunk 0s, then the
     other chunks, save, and publish the stacked matrix."""
@@ -337,6 +352,7 @@ def _missing_heads(fill_pass: _Pass) -> list[str]:
     if fill_pass.newest:  # the keys first, a rest for a running tool call every few pages
         order = {i: _newest(fill_pass.index, fill_pass.pages, i) for i in callgate.paced(todo, 4)}
         todo.sort(key=order.__getitem__, reverse=True)
+        todo = _by_need(fill_pass, todo)
     return todo
 
 
@@ -377,11 +393,12 @@ def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
 
 def _pending_tails(fill_pass: _Pass) -> list[str]:
     """The pages whose chunks are not all built."""
-    return [
+    pending = [
         i
         for i in callgate.paced(fill_pass.pages)
         if i in fill_pass.cache and not fill_pass.cache[i][1]
     ]
+    return _by_need(fill_pass, pending) if fill_pass.newest else pending
 
 
 def _count_tail_work(fill_pass: _Pass, pending: list[str]) -> tuple[int, dict]:
@@ -530,7 +547,8 @@ def search_vectors(index: Index, embed, dim: int, save: bool = True):
 
 def fill_later(index: Index, embed, dim: int) -> threading.Thread | None:
     """Embed the pages' missing chunks on a thread, as background work (`background()`: half
-    the cores, below-normal priority): chunk 0 newest page first, then the rest, saved every
+    the cores, below-normal priority): chunk 0 of the most needed page first (work_order: me/
+    pages and a near test's concepts, then by need), then the rest in that order, saved every
     FILL_SAVE_S, so the next search scores them. One thread per store at a time (None when one
     runs). It works on a copy of the index's page tables: the caller's refresh may change the
     index meanwhile."""
