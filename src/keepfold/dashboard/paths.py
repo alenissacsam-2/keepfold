@@ -7,6 +7,7 @@ text goes through `render.plain`, like every other row, and a path holds no priv
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -14,10 +15,12 @@ from datetime import date, timedelta
 from keepfold import levels, planner
 from keepfold.planner import Activity
 from keepfold.planner.paths import COURSEWORK, PLACEMENT, Company, LearningPath, Phase
+from keepfold.planner.placement import furthest_stage
 from keepfold.render import plain
 
 WEEK_DAYS = 7
-TITLE_CUT, STEP_CUT, SUMMARY_CUT = 120, 200, 160
+TITLE_CUT, STEP_CUT, SUMMARY_CUT, NOTE_CUT = 120, 200, 160, 110
+_LIST_MARK = re.compile(r"^(?:[-*+>]|\d+[.)])\s+")
 
 
 @dataclass
@@ -81,6 +84,14 @@ def _coursework(path: LearningPath) -> dict:
 def _text(value: str | None, cut: int = STEP_CUT) -> str | None:
     """Note text as plain text, None when nothing is left."""
     return (plain(value, cut) or None) if value else None
+
+
+def _note(value: str | None) -> str | None:
+    """A student's note as one plain line: no list marker, cut at a word."""
+    text = plain(_LIST_MARK.sub("", value.strip()), 4 * NOTE_CUT) if value else ""
+    if len(text) > NOTE_CUT:
+        text = text[:NOTE_CUT].rsplit(" ", 1)[0].rstrip(" ,;:.(") + "…"
+    return text or None
 
 
 def _phase_row(phase: Phase) -> dict:
@@ -172,17 +183,20 @@ def _round_row(test_id: str, company: Company, inputs: PathInputs) -> dict:
         "days_left": row["days_left"],
         "outcome": row["outcome"],
         "status": ("result" if result else "waiting") if taken else "upcoming",
-        "note": _text(company.notes.get(test_id)),
+        "note": _note(company.notes.get(test_id)),
     }
 
 
 def _company_row(company: Company, inputs: PathInputs) -> dict:
     rounds = [_round_row(t, company, inputs) for t in company.tests if t in inputs.tests]
+    taken = [r["kind"].lower() for r in rounds if r["status"] != "upcoming" and r["kind"]]
+    statuses = [inputs.applications.get(a["id"], a)["stage"] for a in company.applications]
     return {
+        "stage": furthest_stage(statuses, taken, bool(rounds)),
         "rounds": rounds,
         "asked": [plain(a, TITLE_CUT) for a in company.asked],
         "last_note": next((r["note"] for r in reversed(rounds) if r["note"]), None),
-        "company": plain(company.name) or company.name,
+        "company": plain(company.name),
         "applications": [_application_row(a, inputs) for a in company.applications],
         "tests": [t for t in company.tests if t in inputs.tests],
         "concepts": company.concepts,

@@ -1,7 +1,7 @@
 """The `night` group: the night passes (reading chats, filing them into topics).
 
 `on` and `off` set whether the app runs them with its chat import (`app.night` in the config),
-`status` shows each pass, and `run` does one pass now in the foreground.
+`status` shows each pass, and `run` does one pass (or every pass, `--all`) now in the foreground.
 """
 
 from __future__ import annotations
@@ -101,10 +101,13 @@ def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     rows = {p["name"]: p for p in health.view(v.root)["passes"]}
     facts = [_night_pass_facts(name, rows.get(name) or {}) for name in passes._passes]
     if json_out:
-        echo_json({"on": on, "passes": facts})
+        found = health.gap(v.root)
+        echo_json({"on": on, "passes": facts, "gap": health.gap_text(found) if found else None})
         return
     for f in facts:
         _print_night_pass(f, on)
+    if found := health.gap(v.root):
+        typer.echo(health.gap_text(found))
     if not on:
         typer.echo(
             "The night passes are off; `keepfold night on` turns them on (they run "
@@ -138,6 +141,33 @@ def night_off() -> None:
     typer.echo("Night passes: off.")
 
 
+def _run_pass(a, name: str, *, cap: bool) -> dict:
+    """One pass in the foreground through health.step. The file pass skips its idle gate (the owner
+    asked); it has no deadline for a single `--pass` and CAP_S under `--all`, like every pass."""
+    import math
+
+    from keepfold.night import file as night_file
+    from keepfold.night import health, passes
+
+    until, fn = time.monotonic() + passes.CAP_S, passes._passes[name]
+    if name == night_file.PASS:
+        out = health.step(name, lambda: night_file.run(a, until if cap else math.inf, now=True), a)
+    else:
+        out = health.step(name, lambda: fn(a, until), a)
+    return out if isinstance(out, dict) else {}
+
+
+def _say_result(out: dict, filed: list, *, prefix: str = "") -> None:
+    """What one pass did: its counts, or what it waits for, then the filings (file pass)."""
+    if out.get("waiting"):
+        wait = next((k for k in out if k.startswith("wait_")), "waiting")
+        typer.echo(f"{prefix}Waiting for {NIGHT_WAIT.get(wait, wait)}.")
+        return
+    typer.echo(f"{prefix}{_night_counts(out)}")
+    for it in filed:
+        typer.echo(f"  {it.get('page')} -> {', '.join(it.get('hubs') or [])}")
+
+
 @night_app.command("run")
 @cli_command
 def night_run(
@@ -145,43 +175,39 @@ def night_run(
         str,
         typer.Option("--pass", help="The pass to run: file (into topics) or extract (read chats)."),
     ] = "file",
+    all_: Annotated[
+        bool, typer.Option("--all", help="Run every pass once, 30 seconds each, not one.")
+    ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Run one night pass now, in the foreground.
+    """Run one night pass now, in the foreground, or every pass with --all.
 
     Works whether the night passes are on or off; the file pass loads the search model if it is not
     in memory. Prints what it did."""
-    import math
-
     from keepfold.events import EventLog
-    from keepfold.night import file as night_file
-    from keepfold.night import health, passes
+    from keepfold.night import passes
     from keepfold.vault import VaultError
 
-    if pass_ not in passes._passes:
+    if not all_ and pass_ not in passes._passes:
         raise VaultError(
             "invalid_argument",
             f"No night pass {pass_!r}; the passes are {', '.join(passes._passes)}.",
         )
     v = open_vault(vault)
-    a, n0 = _night_app(v), len(list(EventLog(v).iter_events()))
-    if pass_ == night_file.PASS:
-        out = health.step(pass_, lambda: night_file.run(a, math.inf, now=True), a)
-    else:
-        out = health.step(
-            pass_, lambda: passes._passes[pass_](a, time.monotonic() + passes.CAP_S), a
-        )
-    out = out if isinstance(out, dict) else {}
-    if out.get("waiting"):
-        wait = next((k for k in out if k.startswith("wait_")), "waiting")
-        typer.echo(f"Waiting for {NIGHT_WAIT.get(wait, wait)}.")
-        return
-    typer.echo(_night_counts(out))
-    filed = [
-        it
-        for e in list(EventLog(v).iter_events())[n0:]
-        if (e.get("payload") or {}).get("kind") == "filed"
-        for it in e["payload"].get("items") or ()
-    ]
-    for it in filed:
-        typer.echo(f"  {it.get('page')} -> {', '.join(it.get('hubs') or [])}")
+    a = _night_app(v)
+    for name in list(passes._passes) if all_ else [pass_]:
+        n0 = len(list(EventLog(v).iter_events()))
+        try:
+            out = _run_pass(a, name, cap=all_)
+        except Exception as e:  # noqa: BLE001  (--all goes on; health.step recorded it)
+            if not all_:
+                raise
+            typer.echo(f"{name}: failed ({type(e).__name__})")
+            continue
+        filed = [
+            it
+            for e in list(EventLog(v).iter_events())[n0:]
+            if (e.get("payload") or {}).get("kind") == "filed"
+            for it in e["payload"].get("items") or ()
+        ]
+        _say_result(out, filed, prefix=f"{name}: " if all_ else "")

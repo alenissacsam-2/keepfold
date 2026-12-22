@@ -41,6 +41,7 @@ from keepfold.events import (
     void_event,
 )
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
+from keepfold.skill_use import skill_use_payload
 from keepfold.tools import prime_teacher
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
@@ -146,6 +147,7 @@ class LogTools:
             "spot_check",
             "chat_turn",
             "lesson_outcome",
+            "skill_use",
         ],
         payload: dict[str, Any],
         key: str | None = None,
@@ -201,6 +203,7 @@ class LogTools:
             "reconfirm": lambda: self._log_reconfirm(payload, key),
             "spot_check": lambda: self._log_spot_check(payload, key),
             "lesson_outcome": lambda: self._log_lesson_outcome(payload, key),
+            "skill_use": lambda: self._log_skill_use(payload, key),
             "voice_sample": lambda: self._log_voice_sample(payload),
         }
         logged = handlers.get(kind, lambda: self._log_problem(payload, key))()
@@ -352,6 +355,13 @@ class LogTools:
         pl = lesson_outcome_payload(self.vault, payload, hidden=self.index._private)
         self._append("log", {"payload": pl}, key)
         return f"Lesson outcome: {render.esc(pl['playbook'])} {pl['verdict']}"
+
+    def _log_skill_use(self, payload: dict, key: str | None) -> str:
+        """The names of the skills, tools and agents an app used on one task."""
+        self._refresh_index()
+        pl = skill_use_payload(self.vault, payload, hidden=self.index._private)
+        self._append("log", {"payload": pl}, key)
+        return f"Skill use: {len(pl['used'])} logged"
 
     def _log_voice_sample(self, payload: dict) -> _Logged:
         """A writing sample goes to voice/, not the event log. `via` is server-stamped

@@ -172,6 +172,9 @@ def world(root, monkeypatch):
     cat.add("concept", "Heap top-k", "dsa.arrays", [], [], False, [])
     cat.add("concept", "Dijkstra", "dsa.arrays", [], ["heap-top-k"], False, [])
     cat.add("concept", "Sorting", "dsa.arrays", [], [], False, [])
+    for cid in ("heap-top-k", "dijkstra", "sorting"):  # a bare concept is pending (W2-3): unserved
+        page = v.path_for("concept", cid)  # a test fixture's page text, as the owner would write it
+        page.write_bytes(page.read_bytes() + f"\nWhat {cid} is, in a line.\n".encode())
     return v
 
 

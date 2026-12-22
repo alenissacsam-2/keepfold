@@ -91,11 +91,13 @@ test('where you are: a finished path (every phase done, nothing current) and a b
   assert.equal(whereYouAre(byId('coursework')).n, 0);
 });
 
-test('companies: open ones first, closed ones apart; none for a path without companies', () => {
-  const c = companiesOf(byId('placement'));
-  assert.deepEqual([c.open.map((x) => x.company), c.past.map((x) => x.company)], [['Acme'], ['Zeta']]);
-  assert.deepEqual(companiesOf(byId('civics')), { open: [], past: [] });
-  assert.deepEqual(companiesOf({ id: 'x' }), { open: [], past: [] });
+test('companies: grouped upcoming (nearest first), waiting, done, not applied; none for a path without companies', () => {
+  const names = (cs) => cs.map((x) => x.company);
+  const g = companiesOf(byId('placement'));
+  assert.deepEqual([names(g.upcoming), names(g.waiting), names(g.done), names(g.idle)], [['Dyna', 'Acme'], [''], ['Zeta'], ['Pi']]);
+  const none = { upcoming: [], waiting: [], done: [], idle: [] };
+  assert.deepEqual(companiesOf(byId('civics')), none);
+  assert.deepEqual(companiesOf({ id: 'x' }), none);
 });
 
 test('topics of a path count only the path concepts; none when the path has no concepts', () => {
