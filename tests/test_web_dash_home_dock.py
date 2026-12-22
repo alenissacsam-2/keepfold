@@ -1,18 +1,18 @@
 # ruff: noqa: E501, F811
 """The Home dock's chat (web/src/dash/home/HomeDock.tsx): the old quick chat's checks, on the dock. The answer streams as
 text whatever the chunks, a question is asked once and not in the middle of a composition, and every failure says
-what went wrong in the server's words with the page that fixes it. Same driver and stubs as test_web_dash_home_tiles."""
+what went wrong in the server's words with the page that fixes it. Same driver and stubs as _web_dash_home_tiles_helpers."""
 
 import json
 import os
 import random
 
 import pytest
+from _web_dash_helpers import E, U, run, url  # noqa: F401  (url: a fixture)
+from _web_dash_home_tiles_helpers import HOME, SET, student
+from _web_shell_helpers import click, key, until, wait
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import E, U, run, url  # noqa: F401  (url: a fixture)
 from test_web_dash_home import app
-from test_web_dash_home_tiles import HOME, SET, student
-from test_web_shell import click, key, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = [

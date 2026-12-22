@@ -3,20 +3,16 @@
  is the once-only sweep of test_app_js.py::test_every_control_sends_once_shows_busy_and_says_what_happened for the screens that sweep
 did not reach in the new build: Connect, About you, Business and What AI apps were told (Status, Browsing, Local model, Notes folder,
 Chat and Setup have theirs). is test_app_js.py::test_no_old_words_in_visible_text over every section. Same driver and helpers as
-test_web_shell.py; skipped without node 22+ or a Chromium browser."""
+_web_shell_helpers.py; skipped without node 22+ or a Chromium browser."""
 
 import json
 import re
 
 import pytest
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_about import ABOUT, BIZ, chip
-from test_web_about import page as about_page
-from test_web_about import setup as about_setup
-from test_web_browse import FULL as BROWSE_FULL
-from test_web_browse import OPEN1, PAGER, pages, run, typ
-from test_web_connect import DEFAULTS, PLAN, connect_payload, cpage
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_browse_helpers import FULL as BROWSE_FULL
+from _web_browse_helpers import OPEN1, PAGER, pages, run, typ
+from _web_connect_helpers import DEFAULTS, PLAN, connect_payload, cpage
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     STUB,
     click,
     ev,
@@ -24,11 +20,15 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     run_page,
     url,
 )
-from test_web_status import FULL as STATUS_FULL
-from test_web_status import REC, fnstub, stub
-from test_web_told import CLAUDE, VIEW
-from test_web_told import page as told_page
-from test_web_told import setup as told_setup
+from _web_status_helpers import FULL as STATUS_FULL
+from _web_status_helpers import REC, fnstub, stub
+from _web_told_helpers import CLAUDE, VIEW
+from _web_told_helpers import page as told_page
+from _web_told_helpers import setup as told_setup
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
+from test_web_about import ABOUT, BIZ, chip
+from test_web_about import page as about_page
+from test_web_about import setup as about_setup
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 

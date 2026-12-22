@@ -11,12 +11,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from _web_dash_helpers import STUB, URL, E, U, run, type_text
+from _web_shell_helpers import click, run_page, until
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_home import _note, _sites
-from test_web_dash import STUB, URL, E, U, run, type_text
 from test_web_dash_brain import B, demo, tab  # noqa: F401  (demo: a fixture)
 from test_web_dash_home import APP, rich
-from test_web_shell import click, run_page, until
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 from web_data import OLD_PLACES, OLD_WORDS
 
@@ -246,7 +246,7 @@ def url(live):
 
 
 def app(home=None, extra: str = "") -> list:
-    from test_web_dash import serve
+    from _web_dash_helpers import serve
 
     return [STUB, serve(home if home is not None else rich()) + APP + extra]
 

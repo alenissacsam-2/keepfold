@@ -2,8 +2,8 @@
 """Setup, Connect, Local model and Browsing pages. Tests what they add (the circulation ledger, the
 paste card and its first-call line, Setup's first call and the one sentence about what can leave, Browsing's import lifecycle, the
 skeletons) in a real headless Chrome or Edge under the app's CSP, and takes the screenshots (KEEPFOLD_SHOTS=<folder>: phone 390 x 844
-at 3x, light and dark, and one desktop 1440 x 900). The old tests of the four screens stay in test_web_setup, test_web_connect,
-test_web_browse and test_web_egress. Same driver and helpers as test_web_shell.py."""
+at 3x, light and dark, and one desktop 1440 x 900). The old tests of the four screens stay in test_web_setup_*.py, test_web_connect_*.py,
+test_web_browse_*.py and test_web_egress_*.py. Same driver and helpers as _web_shell_helpers.py."""
 
 import copy
 import json
@@ -12,17 +12,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_browse import CHROME, COMET, HISTORY, view
-from test_web_browse import page as bpage
-from test_web_browse import setup as bsetup
-from test_web_connect import connect_payload, cpage, tgt
-from test_web_egress import clean
-from test_web_egress import page as epage
-from test_web_egress import setup as esetup
-from test_web_setup import base, setup_init, variant  # noqa: F401  (base is a fixture)
-from test_web_setup import page as spage
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_browse_helpers import CHROME, COMET, HISTORY, view
+from _web_browse_helpers import page as bpage
+from _web_browse_helpers import setup as bsetup
+from _web_connect_helpers import connect_payload, cpage, tgt
+from _web_egress_helpers import clean
+from _web_egress_helpers import page as epage
+from _web_egress_helpers import setup as esetup
+from _web_setup_helpers import base, setup_init, variant  # noqa: F401  (base is a fixture)
+from _web_setup_helpers import page as spage
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     click,
     ev,
     live,
@@ -30,7 +29,8 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
-from test_web_status import fnstub, stub
+from _web_status_helpers import fnstub, stub
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/settings-pages-shots"))
@@ -433,7 +433,7 @@ def test_an_ended_import_says_its_state_in_one_chip_and_one_sentence_with_a_one_
     ("hash_", "count"), [("setup", 3), ("connect", 3), ("llm", 3), ("browse", 3)]
 )
 def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, hash_, count):
-    from test_web_shell import READY, STUB, run_page
+    from _web_shell_helpers import READY, STUB, run_page
 
     slow = (
         "window.__stub['/api/" + hash_ + "'] = () => new Promise(() => {}); 0"
@@ -657,8 +657,8 @@ def test_debug_connect_overflow(tmp_path, url):
 
 # ---- the welcome guide as the mockup ----
 
-from test_web_egress import llm_payload  # noqa: E402
-from test_web_setup import NEXT, wg_page, wg_variant  # noqa: E402
+from _web_egress_helpers import llm_payload  # noqa: E402
+from _web_setup_helpers import NEXT, wg_page, wg_variant  # noqa: E402
 
 
 def apps3(v):

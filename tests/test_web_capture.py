@@ -10,9 +10,9 @@ import re
 from pathlib import Path
 
 import pytest
+from _web_shell_helpers import ev, key, run_page, until, wait
 from a11y_harness import check_a11y
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import ev, key, run_page, until, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 from keepfold.app import server

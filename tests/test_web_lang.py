@@ -3,11 +3,11 @@
 English one lang=en, and the accessibility harness stays clean. Fixture pages are built here (the reader opens from the address)."""
 
 import pytest
+from _web_dash_helpers import STUB, E, U, clean, run, url  # noqa: F401  (a fixture)
+from _web_dash_library_helpers import RDR, P, app, lib_home, page
+from _web_shell_helpers import until
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture)
-from test_web_dash import STUB, E, U, clean, run, url  # noqa: F401  (a fixture)
-from test_web_dash_library import RDR, P, app, lib_home, page
-from test_web_shell import until
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")

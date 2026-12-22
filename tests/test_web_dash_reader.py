@@ -1,17 +1,15 @@
 # ruff: noqa: E501, F811
 """The reader's trust rules on the dashboard's new frame (Home's Just kept tile opens it): a hostile note stays text with no
 element and no href, a relock or a live removal closes an open page at once, and the snapshot's reader makes no request. They
-carry the checks of the old Library and reader tests, whose page left the dashboard (the data is test_web_dash_library's)."""
+carry the checks of the old Library and reader tests, whose page left the dashboard (the data is test_web_dash_library_*.py's)."""
 
 import json
 import os
 from pathlib import Path
 
 import pytest
-from a11y_harness import check_a11y
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import STUB, E, U, clean, run, url  # noqa: F401  (url is a fixture)
-from test_web_dash_library import (
+from _web_dash_helpers import STUB, E, U, clean, run, url  # noqa: F401  (url is a fixture)
+from _web_dash_library_helpers import (
     EVIL,
     HOSTILE,
     RELOCK,
@@ -23,7 +21,9 @@ from test_web_dash_library import (
     page,
     snap,
 )
-from test_web_shell import click, until, wait
+from _web_shell_helpers import click, until, wait
+from a11y_harness import check_a11y
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = [

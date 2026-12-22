@@ -6,10 +6,10 @@ from pathlib import Path
 
 import anyio
 import pytest
+from _web_shell_helpers import ev, run_page, until
 from conftest import run
 from mcp import Client
 from mcp.client.extension import advertise
-from test_web_shell import ev, run_page, until
 
 from keepfold.mcp_resources import CARD_URI
 from keepfold.mcp_server import build_server

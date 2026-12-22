@@ -1,14 +1,13 @@
 # ruff: noqa: E501, F811
 """The shared stubs and fixture data of the dashboard's Home tests: a rich home, the answers of a quiet app (`APP`), a
-snapshot, and the chat stream. The tests themselves are test_web_dash_home_tiles.py and test_web_dash_home_dock.py;
+snapshot, and the chat stream. The tests themselves are test_web_dash_home_tiles_*.py and test_web_dash_home_dock.py;
 the Study, Library and cutover tests import these helpers too."""
 
 import json
 from pathlib import Path
 
 import pytest
-from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_dash import (
+from _web_dash_helpers import (
     PAGES,
     STUB,
     _now_iso,
@@ -18,7 +17,8 @@ from test_web_dash import (
     serve,
     url,  # noqa: F401  (a fixture)
 )
-from test_web_shell import click, key, until, wait
+from _web_shell_helpers import click, key, until, wait
+from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")

@@ -1,6 +1,6 @@
 """Report a problem: the issue forms, the redaction helper, the text Status's Copy details and
 `keepfold doctor --report` share (no paths, user name or notes) and its GET route. Status's
-buttons are test_web_status."""
+buttons are test_web_status_*.py."""
 
 import re
 import shutil

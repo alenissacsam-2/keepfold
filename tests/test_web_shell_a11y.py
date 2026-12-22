@@ -2,10 +2,10 @@
 """The shared shell in the browser: axe over both entries, and the glass tiers (the sidebar, dock and tab bar are the only glass)."""
 
 import pytest
+from _web_dash_helpers import READY, STUB, URL, home_data, serve
+from _web_shell_helpers import ev, run_page, wait
 from a11y_harness import check_a11y
 from test_app import call, fakes  # noqa: F401
-from test_web_dash import READY, STUB, URL, home_data, serve
-from test_web_shell import ev, run_page, wait
 from test_web_skeleton import live  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")

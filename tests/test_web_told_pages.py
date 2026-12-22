@@ -1,23 +1,12 @@
 # ruff: noqa: E501, F811
-"""W3b-told: "What AI apps were told" in the React build (web/src/screens/xray.tsx), in a real headless
-Chrome or Edge under the app's CSP. Ports the old tests (test_xray.py test_the_xray_page,
-test_xray_trace.py test_the_trace_compare_and_warning_page and test_compare_columns_stack_on_a_narrow_window,
-test_app_js.py's /api/xray welcome tick stays the welcome guide's) and adds the kept state, the folding calls,
-the chips' tooltips, the sources and the accessibility harness over each state. Same driver and helpers as
-test_web_shell.py; skipped without node 22+ or a Chromium browser."""
+"""What AI apps were told (X-ray) in the real browser: the call pages, trace, compare and rules.
+Part 1 of 2; the shared setup is in _web_told_helpers.py."""
 
 import json
-import os
-import re
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from datetime import datetime
 
 import pytest
-from a11y_harness import AXE, check_a11y
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
-    READY,
-    STUB,
+from _web_shell_helpers import (  # noqa: F401  (a fixture)
     TIMEZONES,
     TOASTS,
     click,
@@ -25,171 +14,44 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     ev,
     key,
     live,
-    run_page,
     until,
     until_skip,
     url,
     wait,
 )
-from test_web_status import REC, fnstub, stub
+from _web_status_helpers import fnstub, stub
+from _web_told_helpers import (  # noqa: F401  (fixtures)
+    CLAUDE,
+    COMPARED,
+    DAYS2,
+    DRY,
+    EMPTY_VIEW,
+    ENGINES,
+    FULL,
+    MYSTERY,
+    ONE,
+    PINNED_VIEW,
+    POSTS,
+    PRIVATE,
+    PROFILES,
+    READY_X,
+    TRACED,
+    VIEW,
+    _three_hours_ago_at_the_test,
+    clean,
+    enter,
+    page,
+    setup,
+    typ,
+)
+from test_app import (  # noqa: F401  (a fixture)
+    fakes,
+)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "web" / "src"
-SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/w3btold-shots"))
-TS = "%Y-%m-%dT%H:%M:%SZ"
-NOW = datetime.now(UTC)
-HOURS3 = (NOW - timedelta(hours=3)).strftime(TS)
-DAYS2 = (NOW - timedelta(days=2)).strftime(TS)
 
-ENGINES = {
-    "id": "engines",
-    "kind": "page",
-    "title": "<b>Engines</b>",
-    "pinned": False,
-    "muted": False,
-}
-PRIVATE = {"kind": "page", "title": "a private page", "token": "t1", "pinned": False, "muted": True}
-PROFILE = {"id": "me/profile", "kind": "me", "title": "Profile"}
-LINE = {
-    "id": "^c-abcde",
-    "kind": "claim",
-    "title": "Uses Pipenv for every project.",
-    "where": "preferences · Coding",
-    "pinned": False,
-    "muted": False,
-}
-RACING = {**LINE, "id": "^c-fghij", "title": "Weekend motor racing fan."}
-CALL = {
-    "ts": HOURS3,
-    "tool": "keepfold_prime",
-    "chars": 900,
-    "served": [{"block": "related", "items": [ENGINES]}],
-    "trimmed": [{"block": "profile", "items": [PROFILE]}],
-}
-EMPTY_CALL = {"ts": HOURS3, "tool": "keepfold_context", "chars": 0, "served": [], "trimmed": []}
-PROFILES = {"profiles": [{"match": "claude", "scopes": ["all"]}], "unknown": ["core"]}
-WIDE = {"n": 64, "day": DAYS2[:10], "end": DAYS2}
-CLAUDE = {
-    "client": "Claude Code",
-    "name": "claude-code",
-    "total": 4,
-    "scopes": ["all"],
-    "rule": "claude",
-    "shared": ["Claude Desktop"],
-    "often": [{**ENGINES, "count": 3}],
-    "wide": WIDE,
-    "calls": [CALL, EMPTY_CALL],
-}
-MYSTERY = {
-    "client": "mystery-app",
-    "name": "mystery-app",
-    "total": 1,
-    "scopes": ["core"],
-    "rule": None,
-    "shared": [],
-    "often": [],
-    "wide": None,
-    "calls": [],
-}
-UNNAMED = {
-    "client": "unknown",
-    "name": "",
-    "total": 2,
-    "scopes": ["core"],
-    "rule": None,
-    "shared": [],
-    "often": [],
-    "wide": None,
-    "calls": [],
-}
-VIEW = {
-    "pinned": [],
-    "muted": [PRIVATE],
-    "profiles": PROFILES,
-    "profiles_max": 30,
-    "all_scopes": ["all", "core", "coding", "personal"],
-    "clients": [CLAUDE, MYSTERY],
-}
-PINNED_VIEW = {**VIEW, "pinned": [{**ENGINES, "pinned": True}]}
-DRY = {"served": [{"block": "related", "items": [ENGINES]}], "trimmed": [], "chars": 420}
-TRACED = {
-    "calls": 3,
-    "hits": [
-        {**LINE, "tool": "keepfold_prime", "ts": HOURS3, "words": ["pipenv"]},
-        {**ENGINES, "tool": "keepfold_find", "ts": HOURS3, "words": ["python", "setup"]},
-        {"title": "a private page", "kind": "page", "tool": "keepfold_read", "ts": HOURS3},
-        {**PROFILE, "tool": "keepfold_prime", "ts": HOURS3, "words": ["python"]},
-    ],
-}
-COMPARED = {
-    "a": {
-        "served": [
-            {"block": "preferences", "items": [RACING]},
-            {"block": "related", "items": [ENGINES]},
-        ],
-        "trimmed": [],
-        "chars": 640,
-        "withheld": [],
-    },
-    "b": {
-        "served": [{"block": "related", "items": [ENGINES]}],
-        "trimmed": [{"block": "profile", "items": [PROFILE]}],
-        "chars": 210,
-        "withheld": ["coding", "personal"],
-    },
-}
+
 ACKED = {**VIEW, "clients": [{**CLAUDE, "wide": None}, MYSTERY]}
-EMPTY_VIEW = {**VIEW, "muted": [], "clients": []}
-ONE = {**VIEW, "muted": [], "clients": [{**CLAUDE, "wide": None}]}
-FULL = {**VIEW, "pinned": [{**LINE, "pinned": True}], "clients": [CLAUDE, MYSTERY, UNNAMED]}
-READY_X = "!!document.querySelector('#xray-pinned')"
-
-
-@pytest.fixture(autouse=True)
-def _three_hours_ago_at_the_test():
-    """The app counts a call's age against the clock at the test, not at import: in a suite that runs for over an hour, an import-time
-    stamp would read "4 hours ago". Restamp the three-hour-old calls and hits in place, so every dict that holds them sees it."""
-    ts = (datetime.now(UTC) - timedelta(hours=3)).strftime(TS)
-    for d in (CALL, EMPTY_CALL, *TRACED["hits"]):
-        d["ts"] = ts
-
-
-def setup(view=None, *more, **routes) -> list[str]:
-    """Init scripts for the What AI apps were told page: the stubbed answers, then the recorder."""
-    init = [
-        STUB,
-        stub("/api/xray", view if view is not None else VIEW),
-        stub("/api/job", {"job": None}),
-    ]
-    init += [stub(k, v) for k, v in routes.items()]
-    return init + list(more) + [REC]
-
-
-def page(tmp_path, url, init, steps, **cfg) -> dict:
-    out = run_page(
-        tmp_path, url + "#xray", [READY, until(READY_X, 8000), *steps], init=init, limit=150, **cfg
-    )
-    out["v"] = out["vals"][2:]  # the answers of the steps given
-    return out
-
-
-def clean(out):
-    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0, (
-        out["errors"],
-        out["csp"],
-    )
-
-
-def typ(sel: str, text: str) -> dict:
-    """Type into a React field: the native setter, then an input event (a controlled field only listens to it)."""
-    return ev(
-        f"(() => {{ const e = document.querySelector({json.dumps(sel)}); e.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, {json.dumps(text)}); e.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})()"
-    )
-
-
-def enter(ctrl=False) -> dict:
-    return {"op": "key", "key": "Enter", "code": "Enter", "vk": 13, "mod": 2 if ctrl else 0}
 
 
 def press(scope: str, text: str) -> dict:
@@ -199,12 +61,13 @@ def press(scope: str, text: str) -> dict:
     )
 
 
-POSTS = "window.__posts"
 BOARDS = "[...document.querySelectorAll('#s-xray h2')].map((h) => h.textContent)"
-BOARD = "[...document.querySelectorAll('#s-xray section.st-panel')].find((b) => b.querySelector('h2').textContent === %s)"
-BTNS = "(e) => [...e.querySelectorAll('button')].map((b) => b.textContent)"
+
+
 ROWS = """(() => [...document.querySelectorAll('#s-xray .kr-row')].map((r) => [r.querySelector('.kr-label').textContent,
   [...r.querySelectorAll('.kr-acts button')].map((b) => b.textContent)]))()"""
+
+
 CHIPS = """(() => [...document.querySelectorAll('#s-xray #xray-app-%d .k-chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed'), c.getAttribute('aria-disabled'),
   c.getAttribute('title'), c.getAttribute('aria-description')]))()"""
 
@@ -370,9 +233,11 @@ def test_the_xray_page(tmp_path, url):
 # ---- the warning, Trace a reply, Compare two apps (test_xray_trace.py's page test) ----
 
 WARN = "Claude Code read 64 pages in 15 minutes 2 days ago. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect."
-SLOW = "() => new Promise((r) => setTimeout(() => r(%s), 500))"
+
+
 SLOWER = "() => new Promise((r) => setTimeout(() => r(%s), 2500))"  # long enough for a busy check on a loaded machine
-APP0 = "#xray-app-0"
+
+
 TRACE_HITS = """(() => [...document.querySelectorAll('#xray-app-0 .xout .kr-row')].map((r) => [r.querySelector('.kr-label').textContent,
   [...r.querySelectorAll('.kr-detail .block')].map((s) => s.textContent), [...r.querySelectorAll('button')].map((b) => b.textContent),
   [...r.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))]))()"""
@@ -384,7 +249,11 @@ def notes_of(sel: str) -> str:
 
 COLS = """(() => [...document.querySelectorAll('#xray-compare .xcol')].map((c) => [c.querySelector('h3').textContent, c.querySelector('.help').textContent,
   [...c.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent.replace(/only .*$/, ''), [...r.querySelectorAll('.xtag')].map((t) => t.textContent)])]))()"""
+
+
 SELECTS = "[...document.querySelectorAll('#xray-compare .st-select')].map((s) => [s.id, s.getAttribute('aria-label'), s.textContent])"
+
+
 SHOW = "document.querySelector('#xray-compare .xline > .k-btn').disabled"
 
 
@@ -621,7 +490,6 @@ CALLS = """(() => [...document.querySelectorAll('#xray-app-0 .xcall')].map((c) =
     [...c.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent, r.querySelector('.kr-val').textContent, (r.querySelector('.kr-detail') || {}).textContent || null,
       [...r.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])]),
     [...c.querySelectorAll('.pad')].map((p) => p.textContent)]; }))()"""
-TRIG = "#xray-app-0 .xcall:nth-of-type(%d) .xcall-trigger"
 
 
 @pytest.mark.slow
@@ -834,6 +702,8 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
 # ---- an app with no name, the chips' tooltips, the rule limit ----
 
 TIP = "[...document.querySelectorAll('.tip')].map((t) => t.textContent)"
+
+
 LONG = "Keepfold keeps at most 1 rules. Remove one under Connect, Agent profiles, then try again."
 
 
@@ -1016,293 +886,3 @@ def test_chips_fields_and_compare_columns_lay_out_as_the_spec_says(tmp_path, url
     )  # 40 px tall (the hit-area minimum), fully round
     assert chip[2] != chip[4]  # pressed and not pressed differ by fill
     assert chip[5] == "dashed" and chip[7] == "none"
-
-
-# ---- motion: the result unfolds; under reduced motion nothing animates ----
-
-ANIMS = "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_action(
-    tmp_path, url
-):
-    init = setup(
-        VIEW,
-        fnstub("/api/xray/dryrun", SLOW % json.dumps(DRY)),
-        stub("/api/xray/pin", PINNED_VIEW),
-        stub("/api/xray/trace", TRACED),
-        stub("/api/xray/compare", COMPARED),
-    )
-    steps = [
-        typ("#xray-dry-0", "car motor"),
-        click("#xray-dry-0 + .k-btn"),
-        wait(80),
-        ev(ANIMS),
-        until("!!document.querySelector('#xray-app-0 .xout')"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).animationName"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).transformOrigin"),
-    ]
-    out = page(tmp_path, url, init, steps)
-    clean(out)
-    busy, name, origin = out["v"][-4], out["v"][-2], out["v"][-1]
-    assert "xsweep" in busy  # the line sweeps under the field while it is busy
-    assert (
-        name == "unfold" and origin.split()[1] == "0px"
-    )  # the sheet unfolds from its top edge (the live animation is a 220 ms blink: read the style)
-    none = ev(ANIMS)
-    steps = [
-        typ("#xray-dry-0", "car motor"),
-        click("#xray-dry-0 + .k-btn"),
-        until("!!document.querySelector('#xray-app-0 .xout')"),
-        wait(400),
-        none,  # the result
-        typ("#xray-trace-0", "pipenv"),
-        click("#xray-trace-0 + .k-btn"),
-        wait(800),
-        none,
-        typ("#xray-cmp-prompt", "motors"),
-        click("#xray-compare .xline > .k-btn"),
-        wait(800),
-        none,
-        click(".xcall-trigger"),
-        wait(400),
-        none,
-        click("#xray-cmp-b"),
-        until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-        wait(300),
-        none,
-        key("Escape", "Escape", 27),
-        wait(300),
-        none,
-        ev("document.querySelector('#xray-app-0 .xcall .kr-row button').click(); 0"),
-        wait(500),
-        none,
-        {"op": "move", "sel": "#xray-app-0 .k-chip[aria-disabled=true]"},
-        wait(900),
-        none,
-        {"op": "moveaway"},
-        wait(300),
-        none,
-    ]
-    out = page(tmp_path, url, init, steps, reduced=True)
-    clean(out)
-    lists = [v for v in out["v"] if isinstance(v, list)]
-    assert lists and all(v == [] for v in lists), lists
-
-
-# ---- accessibility: every state through the harness, then each open thing through axe in light and dark ----
-
-LONGTEXT = "x" * 90 + "/" + "y" * 60
-BIG = {
-    **CLAUDE,
-    "often": [
-        {**ENGINES, "title": LONGTEXT, "count": 1},
-        {**LINE, "title": "A very long line about you " * 8, "count": 2},
-    ],
-    "calls": [
-        {**CALL, "served": [{"block": "related", "items": [{**ENGINES, "title": LONGTEXT}]}]}
-    ],
-}
-STATES = {
-    "everything": (FULL, {}),
-    "no-calls": (EMPTY_VIEW, {}),
-    "nothing-pinned": ({**VIEW, "muted": []}, {}),
-    "one-app": (ONE, {}),
-    "long-text": ({**VIEW, "clients": [BIG, MYSTERY]}, {}),
-}
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("state", list(STATES))
-def test_every_xray_state_passes_the_accessibility_harness(tmp_path, url, state):
-    p, extra = STATES[state]
-    report = check_a11y(url + "#xray", tmp_path, ready_js=READY_X, init=setup(p, **extra))
-    assert report["problems"] == [], report["problems"]
-
-
-AXE_RUN = "axe.run(document, {resultTypes: ['violations']}).then((x) => x.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(';')))"
-DARK = {
-    "op": "media",
-    "features": [
-        {"name": "prefers-color-scheme", "value": "dark"},
-        {"name": "prefers-reduced-motion", "value": "no-preference"},
-    ],
-}
-LIGHT = {
-    "op": "media",
-    "features": [
-        {"name": "prefers-color-scheme", "value": "light"},
-        {"name": "prefers-reduced-motion", "value": "no-preference"},
-    ],
-}
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
-    """Each thing that opens or appears on the page: an open call, a busy field, the dry run's, the trace's and the compare's results,
-    a chip's tooltip, the compare select's list."""
-    init = setup(
-        FULL,
-        fnstub("/api/xray/dryrun", SLOW % json.dumps(DRY)),
-        stub("/api/xray/trace", TRACED),
-        stub("/api/xray/compare", COMPARED),
-    )
-    steps = [ev(AXE.read_text(encoding="utf-8")) | {"skip": True}]
-    for _name, open_steps, close_steps in [
-        ("open call", [click("#xray-app-0 .xcall-trigger"), wait(300)], []),
-        (
-            "busy field",
-            [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .k-btn"), wait(120)],
-            [wait(700)],
-        ),
-        ("dry run result", [], []),
-        (
-            "trace result",
-            [
-                typ("#xray-trace-0", "pipenv"),
-                click("#xray-trace-0 + .k-btn"),
-                until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
-                wait(300),
-            ],
-            [],
-        ),
-        (
-            "compare result",
-            [
-                typ("#xray-cmp-prompt", "motors"),
-                click("#xray-compare .xline > .k-btn"),
-                until("!!document.querySelector('#xray-compare .xcol')"),
-                wait(300),
-            ],
-            [],
-        ),
-        (
-            "chip tooltip",
-            [
-                # hover: after earlier clicks a script focus() is not focus-visible, and a tooltip opens on that only
-                {"op": "move", "sel": "#xray-app-0 .k-chip[aria-disabled=true]"},
-                until("!!document.querySelector('.tip')"),
-            ],
-            [{"op": "moveaway"}, until_skip("!document.querySelector('.tip')"), wait(200)],
-        ),
-        (
-            "select list",
-            [
-                click("#xray-cmp-a"),
-                until("!!document.querySelector('.st-popup[data-open] .st-item')"),
-                wait(300),
-            ],
-            [key("Escape", "Escape", 27), wait(300)],
-        ),
-    ]:
-        for scheme, mode in (("light", LIGHT), ("dark", DARK)):
-            if scheme == "light":
-                steps += open_steps
-            steps += [mode, wait(150), ev(AXE_RUN)]
-        steps += [LIGHT] + close_steps
-    out = page(tmp_path, url, init, steps)
-    clean(out)
-    found = [v for v in out["v"] if isinstance(v, list)]
-    assert len(found) == 14 and all(v == [] for v in found), found
-
-
-# ---- the source: text only, one fetch path, the plainest kit ----
-
-
-def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots():
-    for f in (SRC / "screens" / "xray.tsx", SRC / "xray.css", SRC / "ago.ts"):
-        t = f.read_text(encoding="utf-8")
-        for bad in (
-            "innerHTML",
-            "dangerouslySetInnerHTML",
-            "eval(",
-            "outerHTML",
-            "insertAdjacentHTML",
-            "document.write",
-            "fetch(",
-            "<style",
-            "N/A",
-            'style="',
-            "transition: none",
-        ):
-            assert bad not in t, (f.name, bad)
-        for ch in ("·", "→", "↻", "◐", "•"):
-            assert ch not in t, (f.name, repr(ch))
-    t = (SRC / "screens" / "xray.tsx").read_text(encoding="utf-8")
-    assert (
-        "api(" not in t and "post(" in t and "loadSection('xray')" in t
-    )  # the one lifecycle and the shared post
-    assert "toast(" not in t.replace("toast.ok(", "").replace(
-        "toast.error(", ""
-    )  # the shell's toast only
-    assert (
-        "import { Row as KRow, State } from '../kit'" in t and "<SettingsRow" not in t
-    )  # the kit's Row through one small adapter, not a second row component
-    assert (
-        re.search(r"^import .* from '../kit';$", t, re.MULTILINE)
-        and "Collapsible" in t
-        and "Select" in t
-        and "Tooltip" in t
-    )  # Base UI parts
-    css = (SRC / "xray.css").read_text(encoding="utf-8")
-    assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL).replace(
-        '[id^="xray-"]', ""
-    )  # tokens only, no hex
-    assert "!important" not in css and "prefers-reduced-motion" in css
-
-
-# ---- screenshots: KEEPFOLD_SHOTS=<folder> (default D:/tmp/pt/w3btold-shots), light and dark at 1440 and 320 px ----
-
-SHOT_STATES = {
-    "everything": (FULL, [wait(300)]),
-    "results": (
-        FULL,
-        [
-            click("#xray-app-0 .xcall-trigger"),
-            typ("#xray-dry-0", "car motor"),
-            click("#xray-dry-0 + .k-btn"),
-            until("!!document.querySelector('#xray-app-0 .xout')"),
-            typ("#xray-trace-0", "You use Pipenv."),
-            click("#xray-trace-0 + .k-btn"),
-            until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
-            typ("#xray-cmp-prompt", "car motor"),
-            click("#xray-compare .xline > .k-btn"),
-            until("!!document.querySelector('#xray-compare .xcol')"),
-            wait(500),
-        ],
-    ),
-    "empty": (EMPTY_VIEW, [wait(300)]),
-    "one-app": (ONE, [wait(300)]),
-}
-
-
-@pytest.mark.skipif(
-    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
-)
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("state", list(SHOT_STATES))
-def test_screenshots_of_the_xray_states(tmp_path, url, state):
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    p, pre = SHOT_STATES[state]
-    init = setup(
-        p,
-        stub("/api/xray/dryrun", DRY),
-        stub("/api/xray/trace", TRACED),
-        stub("/api/xray/compare", COMPARED),
-    )
-    steps = list(pre)
-    for scheme in ("light", "dark"):
-        for w, h in ((1440, 2400), (320, 5200)):
-            steps += [
-                {"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]},
-                {"op": "viewport", "w": w, "h": h},
-                wait(400),
-                {"op": "shot", "path": str(SHOTS / f"xray-{state}-{scheme}-{w}.png")},
-            ]
-    out = page(tmp_path, url, init, steps)
-    clean(out)

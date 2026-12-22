@@ -17,8 +17,7 @@ import os
 from pathlib import Path
 
 import pytest
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     CTRL_K,
     SECTION_IDS,
     STUB,
@@ -31,6 +30,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 
 from keepfold import i18n
 

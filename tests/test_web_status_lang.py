@@ -7,8 +7,8 @@ from __future__ import annotations
 import json
 
 import pytest
+from _web_shell_helpers import READY, STUB, click, ev, live, run_page, until, url  # noqa: F401  (url and live are fixtures)
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_shell import READY, STUB, click, ev, live, run_page, until, url  # noqa: F401  (url and live are fixtures)
 
 from keepfold import i18n
 from keepfold.app import desktop

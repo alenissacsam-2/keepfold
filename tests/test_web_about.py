@@ -2,7 +2,7 @@
 """W3d-you: About you (web/src/screens/about.tsx) and Business (web/src/screens/business.tsx) in the React build, in a real
 headless Chrome or Edge under the app's CSP. Ports the old test (test_app_js.py :3551, now with aria-checked on the edition
 chips and btn-primary for the old `btn lit`) and's (:760, the rail shows Business only for the business edition). test_edition.py and
-test_home_picks.py cover the routes and stay as they are. Same driver and helpers as test_web_browse.py; skipped without node 22+ or a
+test_home_picks.py cover the routes and stay as they are. Same driver and helpers as _web_browse_helpers.py; skipped without node 22+ or a
 Chromium browser."""
 
 import json
@@ -11,10 +11,8 @@ import re
 from pathlib import Path
 
 import pytest
-from a11y_harness import check_a11y
-from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_web_browse import POSTS, clean, press, run, typ, wt
-from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+from _web_browse_helpers import POSTS, clean, press, run, typ, wt
+from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
     TOASTS,
@@ -27,7 +25,9 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
-from test_web_status import REC, stub
+from _web_status_helpers import REC, stub
+from a11y_harness import check_a11y
+from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]

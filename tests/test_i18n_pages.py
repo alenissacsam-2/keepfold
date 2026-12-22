@@ -10,8 +10,8 @@ import json
 import re
 
 import pytest
+from _dashboard_helpers import _dash_parts, _fonts_in
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
-from test_dashboard import _dash_parts, _fonts_in
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 from keepfold import dashboard, i18n

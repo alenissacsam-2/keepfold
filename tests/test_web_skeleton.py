@@ -1,7 +1,7 @@
 """The built React page (web/, committed in src/keepfold/assets/web) under the app's real CSP.
 `/manage` serves it with the app header and the {{T}}/{{REOPEN}}/{{READONLY}} templating; the page
 keeps the key and opens on the section /api/status names (the shell itself is tested in
-test_web_shell.py); the old pages and their routes are gone; the dashboard snapshot's inlining is
+test_web_shell_*.py); the old pages and their routes are gone; the dashboard snapshot's inlining is
 tested here against the build's own escapes; the committed build is not stale; the bundle holds no
 eval. The page tests run in a real headless Chrome or Edge (a small
 CDP driver in node) and are skipped without node 22+ or a Chromium browser."""
