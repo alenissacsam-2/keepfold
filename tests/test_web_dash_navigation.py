@@ -126,9 +126,9 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
         if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))
     ] == ["api.ts"]
     css = (WEB / "dash.css").read_text(encoding="utf-8")
-    # five fonts, then the sky's inline noise tile (a data: URI: the dashboard CSP has no 'self'); nothing fetched
+    # four fonts (Mona Sans latin and latin-ext, Anek Devanagari and Malayalam; the Brain title face is gone), then the sky's inline noise tile (a data: URI: the dashboard CSP has no 'self'); nothing fetched
     assert (
-        re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 5
+        re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 4
     )
     assert len(re.findall(r"url\(data:", css)) == 1 and "url(#" not in css
 
