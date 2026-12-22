@@ -1,10 +1,10 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
-// A tooltip for an icon-only control. The control keeps its full accessible name; the tip is for
-// sighted users only. `side` is where it opens (the rail's items open to the right; the dashboard's
-// header buttons open below).
-export default function Tip({ label, children, side = 'right' }: { label: string; children: ReactElement; side?: 'right' | 'bottom' }) {
+// A tooltip for a control. The control keeps its full accessible name; the tip is for sighted users only
+// (it replaces a native `title`, which shows late, unstyled and never on a keyboard). `side` is where it opens (the rail's
+// items open to the right; header buttons open below). Delay and the instant hand-over between neighbours come from the page's Tooltip.Provider.
+export default function Tip({ label, children, side = 'right' }: { label: ReactNode; children: ReactElement; side?: 'top' | 'right' | 'bottom' }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger render={children} />

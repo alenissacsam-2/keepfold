@@ -52,15 +52,10 @@
   box-sizing: border-box; display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin: 0 2px; padding: 0 5px; border: 0; border-radius: 6px; font: inherit;
   font-size: 11px; font-weight: 620; font-stretch: 87.5%; font-variant-numeric: tabular-nums; line-height: 1; color: var(--em); background: rgb(186 78 54 / 0.12); cursor: pointer; vertical-align: 2px;
 }
-.cite[aria-pressed="true"], .src-pill[aria-pressed="true"] { color: var(--color-eye); background: var(--color-ink); }
-.cite[aria-pressed="true"] .num, .src-pill[aria-pressed="true"] .tag { color: inherit; }
+.cite[aria-pressed="true"] { color: var(--color-eye); background: var(--color-ink); }
+.cite[aria-pressed="true"] .num, .src-pill[aria-pressed="true"] .tag, .src-pill[aria-pressed="true"] .num { color: inherit; }
 .chat-src { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.src-pill {
-  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 28px; padding: 4px 10px; border: 0; border-radius: 10px; font: inherit; font-size: 12.5px; font-weight: 560;
-  color: var(--tx); background: var(--fill); text-align: left;
-}
-button.src-pill { cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
+/* a source is a kit Chip (the page opens in the reader) or, for a file, a kit Pill: only the number and the kind are styled here */
 .src-pill .num { font-stretch: 87.5%; color: var(--em); }
 .src-pill .tag { padding: 0; border: 0; border-radius: 0; background: none; color: var(--tx2); }
 .chat-evidence { margin: 8px 0 0; font-size: var(--text-xs); color: var(--tx); }
@@ -201,7 +196,7 @@ button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
 @media (forced-colors: active) {
   .msg.you .bub { border: 1px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
   .msg.you .bub * { color: CanvasText; background: transparent; }
-  .cite[aria-pressed="true"], .src-pill[aria-pressed="true"] { border: 2px solid Highlight; }
+  .cite[aria-pressed="true"] { border: 2px solid Highlight; }
   .chat-item.on .chat-open { outline: 2px solid Highlight; }
   .pk-row[aria-selected="true"] { outline: 2px solid Highlight; }
   .chat-cb { forced-color-adjust: none; box-shadow: none; border: 1px solid ButtonText; }

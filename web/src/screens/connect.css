@@ -1,7 +1,7 @@
 /* Connect AI apps: tags, the nested private row, "What this changes", the file list in the confirm, pack parts, the profiles table, the
    ledger. Token-only. One animation (a changed state fading in) drops itself under reduced motion. */
 .cn-t[data-off] .kr-label { color: var(--tx2); }
-.cn-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 14px; box-shadow: 0 0 0 1px var(--hair2); font-size: 13.5px; white-space: nowrap; }
+.cn-tag { display: inline-flex; align-items: center; white-space: nowrap; } /* wraps a kit State: a glyph and a word, no border */
 @keyframes cn-fade { from { opacity: 0; } to { opacity: 1; } }
 .cn-fade { animation: cn-fade var(--duration-icon) ease-out; }
 @media (prefers-reduced-motion: reduce) { .cn-fade { animation: none; } }

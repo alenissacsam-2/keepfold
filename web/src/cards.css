@@ -38,9 +38,7 @@
 .rc-help { margin: 14px 0 0; max-width: 62ch; font-size: 13.5px; }
 .rc-help .k-kbd { margin-inline: 1px; }
 @media (hover: none) { .rc-help { display: none; } }
-.vchip { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 24px; padding: 0 10px; border: 1px solid var(--color-edge); border-radius: 12px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--tx); vertical-align: 1px; }
-.vchip[data-vocab="expiring"] { border-style: dotted; border-width: 2px; }
-.vchip[data-vocab="superseded"] { border-style: dashed; }
+.vchip { vertical-align: 1px; } /* a kit Pill: icon and word, no border */
 .vline { display: block; margin-top: 10px; }
 .rc-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 20px 0 0; max-width: 62ch; font-size: 13.5px; line-height: 1.5; }
 .rc-legend .vchip { margin-right: 4px; }

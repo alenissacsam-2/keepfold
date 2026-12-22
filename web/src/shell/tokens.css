@@ -169,7 +169,9 @@
   --sky-dusk-1: #ede3ea; --sky-dusk-2: #cfc6da; --sky-dusk-3: #b0aed2;
   --sky-night-1: #060508; --sky-night-2: #09080c; --sky-night-3: #131217;
   /* Light: ember is a glow and a button fill; minerals are for cards only, always beside a text label, in this order */
-  --ember-glow: 0 0 12px rgb(255 91 54 / 0.6);
+  --ember-rgb: 255 91 54; /* the ember light as channels, for the glows and the kept pulse */
+  --ember-glow: 0 0 12px rgb(var(--ember-rgb) / 0.6);
+  --rim-light: rgb(255 255 255 / 0.3); /* the upper-left rim of glass; the night sets it lower */
   --primary: #ba4e36;          /* the primary button fill, with --on-primary (white, 4.96:1) */
   --on-primary: #ffffff;
   --ember-bar: color-mix(in srgb, var(--color-vermilion) 50%, var(--primary)); /* the lit bar: halfway from ember light to the button fill, one ramp (3.8:1 on the day tile, 4.4:1 on the night one) */
@@ -249,6 +251,7 @@
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
   --glass-bg: rgb(30 28 35 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
+  --rim-light: rgb(255 255 255 / 0.14);
   --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
   --bevel-a: rgb(255 255 255 / 0.30);
   --bevel-b: rgb(255 255 255 / 0.05);
@@ -290,7 +293,8 @@
     --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
     --glass-bg: rgb(30 28 35 / 0.8);
     --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
-    --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
+    --rim-light: rgb(255 255 255 / 0.14);
+  --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
     --bevel-a: rgb(255 255 255 / 0.30);
     --bevel-b: rgb(255 255 255 / 0.05);
     --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);

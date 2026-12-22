@@ -3,7 +3,8 @@ import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
-import { Btn, Icon, Tile } from '../kit';
+import { Btn, Chip, Icon, Pill, Tile } from '../kit';
+import Tip from '../Tip';
 import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
 import { Md } from './Md';
@@ -275,11 +276,13 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const srcs = m.sources || [], searched = m.searched || [];
   const pill = (s: Src, label: string, i: number) => (
     s.kind === 'file'
-      ? <span key={i} className="src-pill" data-n={s.n}>{s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND.file}</span></span>
+      ? <Pill key={i} className="src-pill" data-n={s.n}>{s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND.file}</span></Pill>
       : (
-        <button key={i} type="button" className="src-pill" data-n={s.n} aria-pressed={isOpen(s)} title={t('Show the passage')} onClick={() => open(s)}>
-          {s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND[s.kind] || s.kind}</span>
-        </button>
+        <Tip key={i} label={t('Show the passage')} side="top">
+          <Chip className="src-pill" data-n={s.n} selected={isOpen(s)} onClick={() => open(s)}>
+            {s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND[s.kind] || s.kind}</span>
+          </Chip>
+        </Tip>
       )
   );
   const pageLink = (x: Conflict['new']) => {

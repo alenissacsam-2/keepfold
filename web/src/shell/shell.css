@@ -46,7 +46,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
 .ks-sheet .ks-item[aria-current="page"] { background: var(--onbg); box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -8px var(--drop); }
 .ks-lens {
   position: absolute; left: 12px; right: 12px; top: 0; height: 40px; border-radius: 14px; pointer-events: none; background: var(--onbg);
-  box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -8px var(--drop); transform: translateY(var(--lens-y, 0px));
+  box-shadow: inset 1px 1px 0 var(--rim-light), 0 0 0 1px var(--hair), 0 6px 14px -8px var(--drop); transform: translateY(var(--lens-y, 0px));
   transition: transform 280ms var(--ease-fold), opacity 120ms var(--ease-fold);
 }
 .ks-lens[data-off] { opacity: 0; }
@@ -120,7 +120,7 @@ html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-p
 .ks-dock-input::placeholder { color: var(--tx2); opacity: 1; }
 .ks-dock-input:focus-visible { outline: none; }
 /* the dock's own focus mark (the field draws none): a 1.5 px ink edge at 60% and a soft 4 px halo at 10%, 3:1 against the dock; forced colours get a real outline */
-.ks-dock { --dock-focus: inset 1px 1px 0 rgb(255 255 255 / 0.30), inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent), 0 12px 32px -12px var(--drop); }
+.ks-dock { --dock-focus: inset 1px 1px 0 var(--rim-light), inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent), 0 12px 32px -12px var(--drop); }
 .ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: var(--dock-focus); }
 @media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } }
 .ks-hint { flex: none; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
@@ -145,12 +145,19 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 }
 .ks-tab:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-tab[aria-current] { color: var(--tx); }
-/* the active tab: the same neutral lit pill as the rail's lens (white by day, white at 12% at night), behind the icon and the label */
-.ks-tab[aria-current]::before { content: ""; position: absolute; inset: 8px 6px; z-index: -1; border-radius: 22px; background: var(--onbg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18); }
+/* the active tab: the same neutral lit pill as the rail's lens (white by day, white at 12% at night), behind the icon and the label. One span (PhoneTabs.tsx
+   places it from the active tab's box) glides along the bar with a transform; a key press, a resize and the first paint jump */
+.ks-tabs-lens {
+  position: absolute; top: 8px; bottom: 8px; left: 0; width: calc(var(--lens-w, 0px) - 12px); border-radius: 22px; pointer-events: none; background: var(--onbg);
+  box-shadow: inset 0 1px 0 var(--rim-light); transform: translateX(calc(var(--lens-x, 0px) + 6px));
+  transition: transform 280ms var(--ease-fold), opacity 120ms var(--ease-fold);
+}
+.ks-tabs-lens[data-off] { opacity: 0; }
+.ks-tabs-lens[data-snap], html[data-input="key"] .ks-tabs-lens { transition: none; }
 .ks-tab-n { position: absolute; top: 4px; left: calc(50% + 6px); }
 .ks-keep { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-keep:active { transform: scale(0.97); transition-duration: 80ms; }
-.ks-keep svg { stroke-width: 2; }
+.ks-keep svg { stroke-width: 2; color: var(--em); } /* the + is the keep action: ember ink on a neutral circle, the phone's one ember mark */
 
 /* ---- the phone's sheets (You, quick capture): glass from the bottom edge (tokens.css lays the material) ---- */
 .scrim.ks-sheet-scrim { z-index: 55; }
@@ -205,8 +212,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 @media (forced-colors: active) {
   .ks-item[aria-current="page"] { border: 2px solid Highlight; box-shadow: none; }
   .ks-tab[aria-current] { border-top: 2px solid Highlight; }
-  .ks-tab[aria-current]::before { display: none; }
-  .ks-lens, .ks-theme-pill { display: none; }
+  .ks-lens, .ks-tabs-lens, .ks-theme-pill { display: none; }
   .ks-theme button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .ks-send { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; box-shadow: none; }
   .ks-dot { forced-color-adjust: none; background: Highlight; box-shadow: none; }
@@ -252,15 +258,14 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 .ks-ghost-tab { margin: auto; width: 28px; height: 28px; } /* the 14 px radius makes it round */
 .ks-ghost-title { width: 40%; height: 44px; margin-top: 44px; } /* the date row (34) and 10 */
 
-/* ---- the back link (BackLink.tsx): one style on every sub-page, a text button above the title. Study's path page still draws its own
-   .st4-back anchor: this rule makes the two the same ---- */
-.ks-back, :root .st4-back {
+/* ---- the back link (BackLink.tsx): one style on every sub-page (Study's paths and Vault & Settings), a text button above the title ---- */
+.ks-back {
   position: relative; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: 0 0 4px -6px; padding: 0 10px 0 2px; border-radius: 10px;
   color: var(--color-ink-2); font-size: 14px; font-weight: 560; text-decoration: none;
 }
-.ks-back svg, :root .st4-back svg { flex: none; width: 14px; height: 14px; }
-.ks-back::after, :root .st4-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */
-@media (hover: hover) { .ks-back:hover, :root .st4-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.ks-back svg { flex: none; width: 14px; height: 14px; }
+.ks-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */
+@media (hover: hover) { .ks-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---- a night page (nav.ts `night`, Shell.tsx): the sky is night whatever the hour or theme, and the tokens are the night set (tokens.css) ---- */
 html[data-page-night] :is(.sky-dawn, .sky-day, .sky-dusk) { opacity: 0 !important; }

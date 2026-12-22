@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
-import { Badge, FoldGlyph, Icon, SearchGlyph, UnfoldGlyph } from '../kit';
+import { Badge, FoldGlyph, Icon, Kbd, SearchGlyph, UnfoldGlyph } from '../kit';
 import Logo from '../Logo';
 import Tip from '../Tip';
 import { t } from '../i18n';
@@ -24,8 +24,8 @@ type Props = {
   slot?: ReactNode;
 };
 
-type RowProps = { item: NavItem; here: Entry; current: NavId | null; folded: boolean; badge?: number; onNavigate: (id: NavId) => void };
-export function Row({ item, here, current, folded, badge, onNavigate }: RowProps) {
+type RowProps = { item: NavItem; here: Entry; current: NavId | null; folded: boolean; badge?: number; /** the digit that opens it (the dashboard's 1 to n) */ key1?: string; onNavigate: (id: NavId) => void };
+export function Row({ item, here, current, folded, badge, key1, onNavigate }: RowProps) {
   const on = item.id === current;
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
     if (item.entry !== here || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // another entry, or a new-tab click: the link does it
@@ -42,7 +42,8 @@ export function Row({ item, here, current, folded, badge, onNavigate }: RowProps
       {!!badge && <span className="visually-hidden">{t(', {n} waiting', { n: badge })}</span>}
     </a>
   );
-  return folded ? <Tip label={badge ? t('{name}, {n} waiting', { name: item.label, n: badge }) : item.label} side="right">{link}</Tip> : link;
+  const name = badge ? t('{name}, {n} waiting', { name: item.label, n: badge }) : item.label;
+  return folded ? <Tip label={key1 ? <>{name}<Kbd>{key1}</Kbd></> : name} side="right">{link}</Tip> : link;
 }
 
 /** The floating glass sidebar: wordmark, search, the places, then Vault & Settings and the theme control. Folds to an icon rail.
@@ -51,6 +52,9 @@ export function Row({ item, here, current, folded, badge, onNavigate }: RowProps
 export default function Sidebar({ here, edition, current, folded, onFold, onSearch, onNavigate, review = 0, live, slot }: Props) {
   const shown = places(edition).filter((it) => live || it.entry === 'dash');
   const Fold = folded ? UnfoldGlyph : FoldGlyph;
+  // the dashboard's digit keys open its own sections in order (Home 1, Brain 2, Study 3): only there, and only for them
+  const dashIds = shown.filter((it) => it.entry === 'dash').map((it) => it.id);
+  const digit = (it: NavItem) => (here === 'dash' && it.entry === 'dash' ? String(dashIds.indexOf(it.id) + 1) : undefined);
   const side = useRef<HTMLElement>(null);
   const lens = useRef<HTMLSpanElement>(null);
   const place = (glide: boolean) => {
@@ -74,7 +78,7 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
       <span ref={lens} className="ks-lens" aria-hidden="true" data-off="" />
       <div className="ks-brand">{folded ? <Logo variant="mark" size={28} on="ink" label={t('Keepfold')} /> : <b>{t('Keepfold')}</b>}</div>
       {folded ? (
-        <Tip label={t('Search or do')} side="right">
+        <Tip label={<>{t('Search or do')}<Kbd>{t('Ctrl K')}</Kbd></>} side="right">
           <button type="button" className="ks-search" aria-label={t('Search or do')} aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} /></button>
         </Tip>
       ) : (
@@ -84,7 +88,7 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
       )}
       {!folded && slot}
       <nav className="ks-nav" aria-label={t('Sections')}>
-        {shown.map((it) => <Row key={it.id} item={it} here={here} current={current} folded={folded} badge={it.id === 'review' ? review : undefined} onNavigate={onNavigate} />)}
+        {shown.map((it) => <Row key={it.id} item={it} here={here} current={current} folded={folded} badge={it.id === 'review' ? review : undefined} key1={digit(it)} onNavigate={onNavigate} />)}
       </nav>
       <div className="ks-foot">
         {live && <Row item={ITEMS.settings} here={here} current={current} folded={folded} onNavigate={onNavigate} />}

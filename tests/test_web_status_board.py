@@ -202,7 +202,7 @@ def test_the_whats_new_sheet_closes_at_once_under_reduced_motion(tmp_path, url):
 
 # ---- Uninstall Keepfold…: only in the Mac and Linux app, asks first, holds to confirm ----
 
-UNINSTALL = "[...document.querySelectorAll('#updates button')].map((b) => b.textContent).includes('Uninstall Keepfold…')"
+UNINSTALL = "[...document.querySelectorAll('#updates button')].map((b) => b.textContent).includes('Hold to uninstall Keepfold')"
 
 
 @pytest.mark.slow
@@ -211,8 +211,8 @@ UNINSTALL = "[...document.querySelectorAll('#updates button')].map((b) => b.text
     "mode,removed", [("installer", True), ("dev", True), ("app", True), ("app", False)]
 )
 def test_uninstall_button_only_in_the_mac_and_linux_app(tmp_path, url, mode, removed):
-    """Updates ends with Uninstall Keepfold… only in app mode; it asks first in the dialog (the notes folder and settings are kept),
-    Cancel has focus, and only a 600 ms hold starts the job; removed, the page says so and goes inert; not removed, the note stays up as an error."""
+    """Updates ends with a Hold to uninstall Keepfold button only in app mode; a bare activation (a screen reader's click) asks in the dialog
+    first (the notes folder and settings are kept) with Cancel focused, and a 1.2 s hold starts the job with no dialog; removed, the page says so and goes inert; not removed, the note stays up as an error."""
     note = "Keepfold was not removed. Remove it in a terminal: sudo apt remove keepfold"
     res = (
         {"removed": True, "steps_failed": False}
@@ -227,7 +227,7 @@ def test_uninstall_button_only_in_the_mac_and_linux_app(tmp_path, url, mode, rem
     steps = [ev(UNINSTALL)]
     if mode == "app":
         steps += [
-            click("#updates .pad button"),
+            {**ev("document.querySelector('#updates .pad button').click(); 0"), "skip": True},
             until(DIALOG_OPEN),
             until_skip(
                 "document.activeElement.id === 'confirm-no'"
@@ -235,11 +235,15 @@ def test_uninstall_button_only_in_the_mac_and_linux_app(tmp_path, url, mode, rem
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('#confirm-ok').textContent, document.querySelector('.dialog-body').textContent, document.activeElement.id, window.__posts.length]"
             ),
-            click("#confirm-ok"),
+            click("#confirm-no"),
+            until_skip("document.querySelector('.dialog') === null"),
+            {"op": "down", "sel": "#updates .pad button"},
             wait(300),
-            ev("window.__posts.length"),  # a click is not a hold
-            {"op": "down", "sel": "#confirm-ok"},
-            wait(800),
+            {"op": "up"},
+            wait(200),
+            ev("window.__posts.length"),  # let go early: nothing is sent
+            {"op": "down", "sel": "#updates .pad button"},
+            wait(1500),
             {"op": "up"},
             until("window.__posts.length === 1", 3000),
             until("!!document.querySelector('#gone') || (" + TOASTS + ").length > 0", 6000),
@@ -378,7 +382,7 @@ BODY = "(() => { const b = document.querySelector('.body'); return b && [b.datas
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
-    """A page opened with no section is never blank: Status shows at once with its two placeholder sheets, then fills; Status's first answer
+    """A page opened with no section is never blank: Status shows its placeholder sheet after 300 ms (Handoff), then fills; Status's first answer
     moves a fresh page to the app's choice (Setup until it is done); a tab that used another section last stays there."""
     bare = url.split("#")[0]
     init = setup(None, fnstub("/api/status", SLOW_STATUS % json.dumps(payload(land="setup"))))
@@ -387,6 +391,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         bare,
         [
             until("!!document.querySelector('.body')"),
+            until_skip("document.querySelectorAll('.body .st-panel').length === 1", 3000),  # the skeleton shows after 300 ms (Handoff), the shell alone before
             ev(BODY),
             ev("location.hash"),
             until("location.hash === '#settings/setup'", 6000),
@@ -405,7 +410,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         0,
         out["vals"][4],
     )
-    assert loading == ["loading", 3, "true"] and hash0 == "#settings/status"
+    assert loading == ["loading", 1, "true"] and hash0 == "#settings/status"
     assert (h1, kept) == ("Setup", "setup") and asked == [
         "GET /api/status",
         "GET /api/status",
@@ -435,7 +440,7 @@ def test_check_again_asks_every_probe_afresh_and_dims_the_board_while_it_runs(tm
             "/api/status",
             "(o) => new Promise((r) => setTimeout(() => r("
             + json.dumps(payload())
-            + "), window.__slow ? 800 : 0))",
+            + "), window.__slow ? 1500 : 0))",
         ),
     )
     out = page(
@@ -445,11 +450,11 @@ def test_check_again_asks_every_probe_afresh_and_dims_the_board_while_it_runs(tm
         [
             ev("window.__slow = true; 0"),
             click("#computer .st-head button"),
-            wait(300),
+            wait(800),  # the dim starts after 300 ms and runs 160 ms
             ev(
                 "[document.querySelector('.body').getAttribute('aria-busy'), getComputedStyle(document.querySelector('.body')).opacity, document.querySelector('#computer .st-head button').getAttribute('aria-busy'), window.__urls.filter((u) => u.includes('/api/status'))]"
             ),
-            wait(1200),
+            wait(1500),
             ev(
                 "[document.querySelector('.body').getAttribute('aria-busy'), document.querySelector('#computer .st-head button').getAttribute('aria-busy')]"
             ),
@@ -523,11 +528,11 @@ def test_every_status_button_sends_once_shows_busy_and_turns_a_failure_into_an_e
             click(sel),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
-            ev("!!document.querySelector('.toast-torn')"),
+            ev("document.querySelector('.toast').dataset.type"),
         ],
     )
     clean(out)
-    assert out["v"][-2] == ["Nope, it failed."] and out["v"][-1] is True
+    assert out["v"][-2] == ["Nope, it failed."] and out["v"][-1] == "error"
 
 
 @pytest.mark.slow
@@ -539,9 +544,9 @@ def test_every_status_button_sends_once_shows_busy_and_turns_a_failure_into_an_e
 def test_the_status_checkboxes_post_on_change_show_the_saved_mark_and_undo_a_failure(
     tmp_path, url, row, path
 ):
-    """Checkbox rows: a Base UI checkbox named by its label, described by the line under it; after the POST the Saved mark shows
+    """Switch rows: a Base UI switch named by its label, described by the line under it; after the POST the Saved mark shows
     for 1.5 s and is announced; a failed POST puts the box back and gives an error toast."""
-    cb = f"{row} [role=checkbox]"
+    cb = f"{row} [role=switch]"
     init = setup(payload(), stub(path, {"enabled": False}))
     info = f"(() => {{ const c = document.querySelector('{cb}'); const d = document.getElementById(c.getAttribute('aria-describedby')); return [c.getAttribute('aria-checked'), c.getAttribute('aria-labelledby') && document.getElementById(c.getAttribute('aria-labelledby')).textContent, d && d.textContent.slice(0, 30)]; }})()"
     out = page(

@@ -24,8 +24,8 @@
 .rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; color: var(--color-ink-soft); }
 .rd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .ic-swap { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; }
-.ic-swap svg { position: absolute; inset: 0; opacity: 0; transition: opacity var(--duration-icon); }
-.ic-swap svg[data-on] { opacity: 1; }
+.ic-swap svg { position: absolute; inset: 0; opacity: 0; scale: 0.25; filter: blur(4px); transition: opacity 200ms var(--ease-fold), scale 200ms var(--ease-fold), filter 200ms var(--ease-fold); }
+.ic-swap svg[data-on] { opacity: 1; scale: 1; filter: none; }
 .reader h3:not(.rd-md *) { margin: 20px 0 8px; font-size: var(--text-sm); font-weight: 700; line-height: var(--leading-heading); text-wrap: balance; }
 .reader ul:not(.rd-md *) { margin: 0; padding: 0; list-style: none; }
 .reader li:not(.rd-md *) { padding: 2px 0; overflow-wrap: anywhere; }

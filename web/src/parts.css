@@ -47,6 +47,7 @@
 .k-pop[data-ending-style], .pop[data-ending-style], .tip[data-ending-style] {
   opacity: 0; transform: scale(0.96); transition-duration: var(--dur-pop-out, 110ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1));
 }
+.tip .k-kbd { margin-inline-start: 8px; vertical-align: middle; } /* the rail's tip: a name, then its key */
 .tip[data-instant] { transition-duration: 0ms; } /* moving along a toolbar: the next tip is there at once (App.tsx's Tooltip.Provider timeout) */
 html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -84,3 +85,18 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
 @media (hover: hover) { .k-sel:not(:disabled):hover { background: color-mix(in srgb, var(--field-bg, var(--fill)), var(--tx) 4%); } }
 @media (prefers-reduced-motion: reduce) { .k-sel-chev { transition: none; } .k-sel[data-popup-open] .k-sel-chev { transform: none; } }
 @media (forced-colors: active) { .k-sel { border: 1px solid CanvasText; box-shadow: none; } }
+
+/* ---- scroll-edge fades (R-02): a list that scrolls inside a card or a sheet fades out at the edge that has more behind it, and the fade is gone at
+   the ends. A scroll-driven animation moves two lengths that a mask reads, so nothing runs in script. Only the inner scrollers wear it: a mask would clip
+   the shadow of a surface (the popup, the dialog, the reader), and the browsers without scroll timelines simply show the hard cut. ---- */
+@property --edge-t { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --edge-b { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes edge-t { to { --edge-t: 24px; } }
+@keyframes edge-b { from { --edge-b: 24px; } to { --edge-b: 0px; } }
+@supports (animation-timeline: scroll()) {
+  :is(.dsheet-body, .pal-list, .apal-list, .cn-chg, .chg-list) {
+    animation: edge-t linear both, edge-b linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 24px, calc(100% - 24px) 100%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+  }
+}

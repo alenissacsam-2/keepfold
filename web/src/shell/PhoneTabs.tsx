@@ -1,7 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, GridGlyph, Icon, PlusGlyph, SearchGlyph } from '../kit';
 import { t } from '../i18n';
+import { canMove } from '../motion';
 import QuickCapture from './QuickCapture';
 import ThemeControl from './ThemeControl';
 import { ITEMS, hrefOf, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
@@ -41,9 +42,33 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
     onNavigate(it.id);
   };
   const youOn = rest.some((it) => it.id === current);
+  // one lit pill under the active tab; it glides from tab to tab. The first paint, a key press, reduced motion and a resize jump instead.
+  const bar = useRef<HTMLElement>(null);
+  const lens = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  const place = (glide: boolean) => {
+    const box = bar.current, l = lens.current;
+    const on = box?.querySelector<HTMLElement>('.ks-tab[aria-current]');
+    if (!box || !l) return;
+    l.toggleAttribute('data-off', !on);
+    if (!on) return;
+    const snap = !glide || !placed.current || !canMove();
+    l.toggleAttribute('data-snap', snap);
+    l.style.setProperty('--lens-x', `${on.offsetLeft}px`);
+    l.style.setProperty('--lens-w', `${on.offsetWidth}px`);
+    placed.current = true;
+    if (snap) requestAnimationFrame(() => requestAnimationFrame(() => l.removeAttribute('data-snap')));
+  };
+  useLayoutEffect(() => place(true), [current, youOn, !!capture, live, edition]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => place(false));
+    if (bar.current) ro.observe(bar.current);
+    return () => ro.disconnect();
+  }, []);
   return (
     <>
-      <nav className="ks-tabs k-glass" aria-label={t('Sections')} data-capture={capture ? '' : undefined}>
+      <nav ref={bar} className="ks-tabs k-glass" aria-label={t('Sections')} data-capture={capture ? '' : undefined}>
+        <span ref={lens} className="ks-tabs-lens" aria-hidden="true" data-off="" />
         {tab(tabs[0])}
         {tab(tabs[1])}
         {capture && (

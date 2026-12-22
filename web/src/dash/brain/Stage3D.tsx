@@ -3,6 +3,7 @@ import { Ellipsis, Maximize, Maximize2, Minimize2, Minus, Plus, Sparkles } from 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { announceLater } from '../../feedback';
 import { Chip, Icon, Seg } from '../../kit';
+import Tip from '../../Tip';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import type { BrainData } from './data';
@@ -35,8 +36,8 @@ function overlays(box: HTMLElement): number[][] {
 function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null }) {
   return (
     <div className="bk-stagebar k-glass" role="group" aria-label={t('Stage options')}>
-      <Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" title={t('Memory lens (R)')} onClick={toggleLens}>{t('Memory lens')}</Chip>
-      <Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" title={t('Full view (E), Esc leaves')} onClick={toggleFull}>{t('Full view')}</Chip>
+      <Tip label={t('Memory lens (R)')} side="top"><Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" onClick={toggleLens}>{t('Memory lens')}</Chip></Tip>
+      <Tip label={t('Full view (E), Esc leaves')} side="top"><Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" onClick={toggleFull}>{t('Full view')}</Chip></Tip>
       <Popover.Root>
         <Popover.Trigger className="k-chip bk-more" aria-label={t('Look quality')}><Icon icon={Ellipsis} size={18} /></Popover.Trigger>
         <Popover.Portal container={room}>

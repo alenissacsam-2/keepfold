@@ -4,9 +4,6 @@
 /* the heading takes focus on a move between the overview and a path (a new page); it is no control, so no box */
 #h-study:focus, #h-study:focus-visible { outline: none; }
 
-/* the detail's back link: first stop of the panel; the sky is behind it, so full ink */
-.st4-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-inline-start: -6px; padding-inline: 6px 12px; border-radius: 22px; font-size: 14.5px; font-weight: 600; text-decoration: none; }
-.st4-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- the overview: the path cards ---- */
 .st4-paths { margin-top: 6px; }

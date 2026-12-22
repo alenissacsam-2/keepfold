@@ -1,7 +1,7 @@
 import { Crosshair, Gem, X } from 'lucide-react';
 import { isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Btn, Chip, Pill, State } from '../../kit';
-import { byKey } from '../../kit/spring';
+import { keyInput } from '../../motion';
 import Tip from '../../Tip';
 import { toast } from '../../feedback';
 import { useStore } from '../../store';
@@ -216,8 +216,8 @@ export default function Reader() {
   if (id != null) last.current = id;
   useEffect(() => {
     if (id != null || last.current == null) return setLeaving(false);
-    setLeaving(!byKey());
-    const done = setTimeout(() => { last.current = null; setLeaving(false); }, byKey() ? 0 : 200);
+    setLeaving(!keyInput());
+    const done = setTimeout(() => { last.current = null; setLeaving(false); }, keyInput() ? 0 : 200);
     return () => clearTimeout(done);
   }, [id]);
   const sid = id ?? (leaving ? last.current : null);
