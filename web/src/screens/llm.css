@@ -1,21 +1,19 @@
-/* Local model: one tile per installed chat model, as a radio group. The head is the radio: a dot, the model's name and its size.
-   Under it the state line (Downloaded, In use), the pull's bar when it downloads, and the chosen tile's actions. Token-only;
-   the bar sweeps once a 1.6 s cycle and stands still under reduced motion. */
+/* Local model: one kit ChoiceCard per installed chat model, as a radio group: the name and its size, then the state line (Downloaded, In use).
+   Under the card sit the pull's bar when it downloads and, for the chosen one, its actions. Token-only; the bar sweeps once a 1.6 s cycle
+   and stands still under reduced motion. */
 .lm-hw { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 0 16px; font-size: 1.0625rem; color: var(--tx); }
 .lm-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
-.k-tile.lm-card { padding: 0 0 14px; }
-.lm-on { box-shadow: 0 0 0 2px var(--tx); }
-.lm-head { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 24px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.lm-head:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
-.lm-head-off { cursor: default; }
-.lm-head .rdot { margin: 0; }
+.lm-card { display: flex; flex-direction: column; gap: 12px; }
+.k-tile.lm-card { padding: 16px 18px; }
+.lm-head { gap: 8px; width: 100%; }
+.lm-top { display: flex; align-items: baseline; gap: 14px; width: 100%; padding-inline-end: 28px; box-sizing: border-box; }
 .lm-name { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 .callno { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
-.lm-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 24px 0; }
+.lm-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .lm-dl { display: inline-flex; align-items: center; gap: 8px; font-weight: 560; }
 .lm-use { color: var(--tx2); }
-.lm-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
-.lm-pull { padding: 14px 24px 0; }
+.lm-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-pull { padding: 0; }
 .lm-track { display: block; position: relative; height: 6px; overflow: hidden; background: var(--bar); border-radius: 3px; }
 .lm-fill { display: block; height: 100%; background: var(--color-ink); border-radius: 3px; }
 .lm-bar[data-indeterminate] .lm-fill { width: 30%; animation: lm-sweep 1.6s ease-in-out infinite; }
@@ -25,6 +23,5 @@
 .lm-foot { margin: 0 0 4px; font-size: 1.0625rem; color: var(--tx); }
 .lm-runners { margin-bottom: 20px; }
 .lm-runners .st-panel { margin-top: 8px; margin-bottom: 0; }
-@media (forced-colors: active) { .lm-fill { forced-color-adjust: none; background: Highlight; } .lm-track { background: GrayText; forced-color-adjust: none; } .lm-on { outline: 3px solid CanvasText; } }
-@media (max-width: 599.98px) { .lm-head { padding-inline: 16px; } .lm-state, .lm-acts, .lm-pull { padding-inline: 16px; } }
+@media (forced-colors: active) { .lm-fill { forced-color-adjust: none; background: Highlight; } .lm-track { background: GrayText; forced-color-adjust: none; } }
 

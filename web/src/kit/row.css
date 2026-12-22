@@ -29,6 +29,7 @@
 .k-box[data-checked] { background: var(--color-ink); box-shadow: none; }
 .k-box[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .k-box-i { display: grid; place-items: center; animation: k-pop 160ms var(--ease-fold); } /* the check scales in, .6 to 1 */
+@media (prefers-reduced-motion: reduce) { .k-box-i { animation-name: k-fade-in; } } /* reduced motion: the check only fades */
 .k-box-i[hidden] { display: none; }
 .k-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 

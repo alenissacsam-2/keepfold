@@ -256,7 +256,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
                 "[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Test').click(); 0"
             ),
             wait(400),
-            click("#llm-on [role=checkbox]"),
+            click("#llm-on [role=switch]"),
             until("window.__posts.length >= 3"),
             wait(800),
             ev("[window.__posts, " + TOASTS + "]"),
@@ -305,12 +305,12 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
             wait(400),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),
-            click("#llm-on [role=checkbox]"),
+            click("#llm-on [role=switch]"),
             wait(400),
             ev(
                 "["
                 + TOASTS
-                + ", document.querySelector('#llm-on [role=checkbox]').getAttribute('aria-checked'), !!document.querySelector('#llm-on .saved')]"
+                + ", document.querySelector('#llm-on [role=switch]').getAttribute('aria-checked'), !!document.querySelector('#llm-on .saved')]"
             ),
         ],
         stub("/api/llm/settings", boom),
@@ -565,9 +565,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
         ],
         [key("Escape", "Escape", 27), wait(400)],
     )
-    steps += axe_both(
-        [click("#llm-on [role=checkbox]"), until("!!document.querySelector('.saved')")]
-    )
+    steps += axe_both([click("#llm-on [role=switch]"), until("!!document.querySelector('.saved')")])
     steps += axe_both(
         [{"op": "viewport", "w": 320, "h": 800}, wait(300)],
         [{"op": "viewport", "w": 1440, "h": 900}],
@@ -588,7 +586,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
 @pytest.mark.xdist_group("browser")
 def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, url):
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|backgroundColor|color|borderColor|outlineColor|fill|stroke)$/.test(p)))).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     sized = "(o) => ({name: 'qwen3.5:9b', bytes: 6e9, size: 'about 6 GB', source: 'ollama.com'})"
     out = llm_page(
@@ -611,7 +609,7 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             wait(500),
             none,
-            click("#llm-on [role=checkbox]"),
+            click("#llm-on [role=switch]"),
             wait(500),
             none,
             click("#llm-download .k-btn[data-variant=primary]"),

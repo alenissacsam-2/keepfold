@@ -683,7 +683,7 @@ def test_the_goal_editing_row_passes_the_harness(tmp_path, url):
     assert report["problems"] == [], report["problems"]
 
 
-ANIMS = "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+ANIMS = "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|backgroundColor|color|borderColor|outlineColor|fill|stroke)$/.test(p)))).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
 
 
 @pytest.mark.slow

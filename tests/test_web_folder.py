@@ -759,32 +759,30 @@ def test_export_snapshot_downloads_in_the_browser_runs_a_job_on_the_desktop_and_
 def test_history_checkboxes_post_both_values_show_saved_disable_the_private_one_while_off_and_undo_a_failure(
     tmp_path, url
 ):
-    cb = "#g-on [role=checkbox]"
+    cb = "#g-on [role=switch]"
     out = page(
         tmp_path,
         url,
         setup(None, **{"/api/vault/git": {}}),
         [
             ev(
-                "[...document.querySelectorAll('#history .kr-row')].map((r) => [r.id, r.querySelector('.kr-label').textContent, r.querySelector('[role=checkbox]').getAttribute('aria-checked'), r.querySelector('[role=checkbox]').hasAttribute('data-disabled')])"
+                "[...document.querySelectorAll('#history .kr-row')].map((r) => [r.id, r.querySelector('.kr-label').textContent, r.querySelector('[role=switch]').getAttribute('aria-checked'), r.querySelector('[role=switch]').hasAttribute('data-disabled')])"
             ),
-            click("#g-private [role=checkbox]"),
+            click("#g-private [role=switch]"),
             until("!!document.querySelector('.saved')"),
             ev(POSTS),
             ev("document.querySelector('#announce').textContent"),
             click(cb),
             wait(400),
             ev("window.__posts.slice(-1)"),
+            ev("document.querySelector('#g-private [role=switch]').hasAttribute('data-disabled')"),
             ev(
-                "document.querySelector('#g-private [role=checkbox]').hasAttribute('data-disabled')"
-            ),
-            ev(
-                "(() => { const c = document.querySelector('#g-private [role=checkbox]'); return [c.getAttribute('aria-describedby') === document.querySelector('#g-private .kr-detail').id, document.querySelector('#g-private .kr-detail').textContent]; })()"
+                "(() => { const c = document.querySelector('#g-private [role=switch]'); return [c.getAttribute('aria-describedby') === document.querySelector('#g-private .kr-detail').id, document.querySelector('#g-private .kr-detail').textContent]; })()"
             ),
             fnstub_step("/api/vault/git", "() => ({status: 400, json: {error: 'No.'}})"),
             click(cb),
             until("(" + TOASTS + ").includes('No.')"),
-            ev("document.querySelector('#g-on [role=checkbox]').getAttribute('aria-checked')"),
+            ev("document.querySelector('#g-on [role=switch]').getAttribute('aria-checked')"),
         ],
     )
     clean(out)
@@ -820,7 +818,7 @@ def test_git_off_at_load_disables_the_private_checkbox(tmp_path, url):
         setup(vault(git={"enabled": False, "private_browsing": True})),
         [
             ev(
-                "[document.querySelector('#g-on [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#g-private [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#g-private [role=checkbox]').hasAttribute('data-disabled')]"
+                "[document.querySelector('#g-on [role=switch]').getAttribute('aria-checked'), document.querySelector('#g-private [role=switch]').getAttribute('aria-checked'), document.querySelector('#g-private [role=switch]').hasAttribute('data-disabled')]"
             )
         ],
     )
@@ -935,7 +933,7 @@ def test_the_open_field_the_test_result_and_the_saved_mark_pass_axe_in_light_and
         ),
         (
             "saved mark",
-            [click("#g-on [role=checkbox]"), until("!!document.querySelector('.saved')")],
+            [click("#g-on [role=switch]"), until("!!document.querySelector('.saved')")],
         ),
     ]:
         for scheme, mode in (("light", LIGHT), ("dark", DARK)):
@@ -962,7 +960,7 @@ def test_the_open_field_the_test_result_and_the_saved_mark_pass_axe_in_light_and
 @pytest.mark.xdist_group("browser")
 def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|backgroundColor|color|borderColor|outlineColor|fill|stroke)$/.test(p)))).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     out = page(
         tmp_path,
@@ -980,7 +978,7 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             click("#vault-change .k-btn[data-variant=ghost]"),
             wait(500),
             none,
-            click("#g-on [role=checkbox]"),
+            click("#g-on [role=switch]"),
             wait(500),
             none,
             click(TEST_BTN),

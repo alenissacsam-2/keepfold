@@ -139,7 +139,9 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         (
             "uninstall dialog",
             [
-                click("#updates .pad button"),
+                ev(
+                    "document.querySelector('#updates .pad button').click(); 0"
+                ),  # a bare activation (a screen reader) asks in the dialog; a real click is a short press of the hold button
                 until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(400)],
@@ -166,7 +168,7 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         ),
         (
             "saved mark",
-            [click("#chat-import [role=checkbox]"), until("!!document.querySelector('.saved')")],
+            [click("#chat-import [role=switch]"), until("!!document.querySelector('.saved')")],
             [],
         ),
     ]:
@@ -193,7 +195,7 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
         update={**UPDATE, "previous": "0.6.3"},
     )
     none = ev(
-        "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|backgroundColor|color|borderColor|outlineColor|fill|stroke)$/.test(p)))).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     out = page(
         tmp_path,
@@ -213,7 +215,7 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             click("#computer .st-head button"),
             wait(500),
             none,
-            click("#chat-import [role=checkbox]"),
+            click("#chat-import [role=switch]"),
             wait(500),
             none,
             click(GO_BACK),

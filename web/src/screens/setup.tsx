@@ -1,9 +1,8 @@
 import { Collapsible } from '@base-ui/react/collapsible';
-import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { State, Row as SettingsRow } from '../kit';
+import { ChoiceCard, State, Row as SettingsRow } from '../kit';
 import { Button, ExtLink, Lit, Pre, Steps } from '../settings/ui';
 import { job, post } from '../actions';
 import { announce, confirmDialog, savePulse, toast } from '../feedback';
@@ -121,14 +120,9 @@ function ConnectStep({ d, on, todo }: { d: D; on: D[]; todo: D[] }) {
 /* ---- Local model ---- */
 function RadioRow({ o, rec, have }: { o: D; rec: boolean; have: boolean }) {
   return (
-    <Radio.Root value={o.id} data-id={o.id} className="rrow">
-      <span className="rdot"><Radio.Indicator className="rdot-i" /></span>
-      <span className="rbody">
-        <span className="rline"><span className="rname">{o.label}</span><span className="num">{o.size}</span>{rec && <Tag>{t('Recommended')}</Tag>}{have && <span className="rdone"><Filled />{t('downloaded')}</span>}</span>
-        <span className="rnote soft">{o.tradeoff}</span>
-        {!rec && <span className="rnote soft">{LARGER}</span>}
-      </span>
-    </Radio.Root>
+    <ChoiceCard value={o.id} data-id={o.id}
+      heading={<span className="rline"><span className="rname">{o.label}</span><span className="num">{o.size}</span>{rec && <Tag>{t('Recommended')}</Tag>}{have && <span className="rdone"><Filled />{t('downloaded')}</span>}</span>}
+      detail={<><span className="block">{o.tradeoff}</span>{!rec && <span className="block">{LARGER}</span>}</>} />
   );
 }
 
@@ -182,11 +176,11 @@ function LlmStep({ d }: { d: D }) {
       <SettingsRow label={t('This computer')} value={md.hardware.label} detail={t('The size a model can use well depends on this.')} />
       <div className="pad">
         <RadioGroup className="rlist" aria-label={t('Model size')} value={model} onValueChange={(v) => ui.set({ model: v as string })}>
-          <RadioRow o={rec} rec have={rec.have.ollama || rec.have.lmstudio} />
+          <div className="k-choices"><RadioRow o={rec} rec have={rec.have.ollama || rec.have.lmstudio} /></div>
           <Collapsible.Root open={open} onOpenChange={(o) => { ui.set({ more: o }); if (!o && larger) ui.set({ model: md.recommend }); }}>
             <Collapsible.Trigger className="st-more" id="m-more-trigger"><ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />{t('More sizes')}</Collapsible.Trigger>
             <Collapsible.Panel id="m-more">
-              {md.options.filter((o: D) => o.id !== md.recommend).map((o: D) => <RadioRow key={o.id} o={o} rec={false} have={o.have.ollama || o.have.lmstudio} />)}
+              <div className="k-choices">{md.options.filter((o: D) => o.id !== md.recommend).map((o: D) => <RadioRow key={o.id} o={o} rec={false} have={o.have.ollama || o.have.lmstudio} />)}</div>
             </Collapsible.Panel>
           </Collapsible.Root>
         </RadioGroup>
@@ -194,10 +188,8 @@ function LlmStep({ d }: { d: D }) {
       <div className="pad">
         <div className="runners">
           <span id="runner-l" className="soft">{t('Runner:')}</span>
-          <RadioGroup className="rline-h" aria-labelledby="runner-l" value={runner} onValueChange={(v) => ui.set({ runner: v as string })}>
-            {runners.map(([id, label, ok]) => (
-              <label key={id} className="rlab"><Radio.Root value={id} data-id={id} disabled={!ok} className="rdot"><Radio.Indicator className="rdot-i" /></Radio.Root>{ok ? label : t('{name} (not found)', { name: label })}</label>
-            ))}
+          <RadioGroup className="k-choices" aria-labelledby="runner-l" value={runner} onValueChange={(v) => ui.set({ runner: v as string })}>
+            {runners.map(([id, label, ok]) => <ChoiceCard key={id} value={id} data-id={id} disabled={!ok} heading={ok ? label : t('{name} (not found)', { name: label })} />)}
           </RadioGroup>
         </div>
         <div className="inline">

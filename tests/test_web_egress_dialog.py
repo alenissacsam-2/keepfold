@@ -437,7 +437,13 @@ def test_a_toast_over_an_open_dialog_shows_in_it_is_announced_and_its_close_butt
                 "[document.getElementById('alert-sheet').textContent, document.querySelector('#egress .toast-ic') !== null]"
             ),
             # closing the dialog hands the toast back to the page, which keeps showing it
-            *ESC,
+            key("Escape", "Escape", 27),
+            {
+                "op": "until",
+                "js": "!document.querySelector('#egress')",
+                "ms": 4000,
+                "skip": True,
+            },  # the fold ends first (an answer-less wait keeps v[N] where it was)
             ev(
                 "[!!document.querySelector('#egress'), [...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page'), (document.querySelector('.toast .toast-msg') || {}).textContent]"
             ),
@@ -769,7 +775,7 @@ def test_no_movement_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_under
 ):
     # reduced motion keeps the fades (opacity and colours, 120 ms) and drops everything that moves: any other animation or transition is a failure
     none = ev(
-        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty))"
+        "document.getAnimations().filter((a) => !/^edge-[tb]$/.test(a.animationName || '')).filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|backgroundColor|color|borderColor|outlineColor|fill|stroke)$/.test(p))))"
         ".map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
     )
     out = page(

@@ -42,7 +42,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-btn[data-done]::before { background: currentColor; clip-path: polygon(11% 54%, 21% 43%, 39% 61%, 79% 21%, 89% 32%, 39% 82%); animation: k-pop 160ms var(--ease-fold); }
 @keyframes k-spin { to { rotate: 360deg; } }
 @keyframes k-pop { from { opacity: 0; scale: 0.6; } }
-@media (prefers-reduced-motion: reduce) { .k-btn[aria-busy="true"]::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .k-btn[aria-busy="true"]::before { animation: none; } .k-btn[data-done]::before { animation-name: k-fade-in; } } /* a check fades in, no scale */
 .k-btn:disabled, .k-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 /* a caption under a button: one quiet line, left-aligned with it (the Brain inspector's pattern) */
 .k-cap { margin: 6px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--tx2); text-wrap: pretty; }
@@ -62,6 +62,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
 .k-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .k-chip-ck { flex: none; animation: k-pop 150ms var(--ease-fold); }
+@media (prefers-reduced-motion: reduce) { .k-chip-ck { animation-name: k-fade-in; } }
 @media (hover: hover) {
   .k-chip:not(:disabled, [aria-pressed="true"]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
   .k-chip[aria-pressed="true"]:not(:disabled):hover { filter: brightness(1.15); }
