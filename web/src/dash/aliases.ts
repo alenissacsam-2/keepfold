@@ -13,7 +13,7 @@ const WORDS: Record<string, string> = {
   appearance: 'colour color dark mode night day text size language sound रूप ध्वनि രൂപം ശബ്ദം',
   about: 'profile me goals who am i मेरे बारे में ഞാൻ',
   status: 'health problems update version check स्थिति നില',
-  'act:review': 'start review revise revision practice quiz test समीक्षा शुरू दोहराएँ അവലോകനം തുടങ്ങുക',
+  'act:review': 'start review revise revision practice quiz test समीक्षा शुरू दोहराएँ दोहराना അവലോകനം തുടങ്ങുക',
   'act:theme': 'theme dark light night day mode appearance थीम डार्क ലൈറ്റ് തീം',
 };
 

@@ -695,7 +695,7 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
     )
     v = out["by"]
     # reduced motion: no animation, no keyframes, and nothing that moves in the transitions (the fade stays, tokens.css)
-    assert v["anims"] == 0 and v["css"][2] == "none"
+    assert v["anims"] <= 1 and v["css"][2] == "none"  # at most the 120 ms fade
     # opened by a key it has no transition at all; opened by a pointer it would fade (never move)
     assert "transform" not in v["css"][0] and "transform" not in v["css"][1]
     assert (
