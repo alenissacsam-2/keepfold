@@ -1,11 +1,10 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { AppLogo } from '../logos';
 import { Progress } from '@base-ui/react/progress';
-import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { State, Tile, Row as SettingsRow } from '../kit';
+import { ChoiceCard, State, Tile, Row as SettingsRow } from '../kit';
 import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
@@ -119,9 +118,6 @@ function Model({ d }: { d: Data }) {
       <Button disabled={none} aria-describedby={none ? 'llm-need' : undefined} onClick={() => job('/api/llm/test', {})}>{t('Test')}</Button>
     </>
   );
-  const dot = (
-    <span className="rdot"><Radio.Indicator className="rdot-i" /></span>
-  );
   return (
     <>
       {choices.length > 0 && (
@@ -129,24 +125,25 @@ function Model({ d }: { d: Data }) {
           {choices.map((c, i) => {
             const on = sel === String(i), inUse = i === at;
             return (
-              <Tile key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
-                <Radio.Root value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={`lm-n-${i}`} aria-describedby={c.size ? `lm-s-${i}` : undefined}>
-                  {dot}
-                  <span className="lm-name" id={`lm-n-${i}`}>{c.model}</span>
-                  {c.size && <span className="callno" id={`lm-s-${i}`}>{c.size}</span>}
-                </Radio.Root>
-                <div className="lm-state">
-                  <span className="lm-dl"><Check size={16} strokeWidth={2} aria-hidden="true" />{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
-                  {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
-                </div>
+              <div key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
+                <ChoiceCard value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={`lm-n-${i}`} aria-describedby={`${c.size ? `lm-s-${i} ` : ''}lm-t-${i}`}>
+                  <span className="lm-top">
+                    <span className="lm-name" id={`lm-n-${i}`}>{c.model}</span>
+                    {c.size && <span className="callno" id={`lm-s-${i}`}>{c.size}</span>}
+                  </span>
+                  <span className="lm-state" id={`lm-t-${i}`}>
+                    <span className="lm-dl"><Check size={16} strokeWidth={2} aria-hidden="true" />{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
+                    {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
+                  </span>
+                </ChoiceCard>
                 {pull && pullName === c.model && <PullBar j={pull} name={pullName} />}
                 {on && <div className="lm-acts">{acts}</div>}
-              </Tile>
+              </div>
             );
           })}
           {pull && !choices.some((c) => c.model === pullName) && (
             <Tile className="lm-card">
-              <div className="lm-head lm-head-off"><span className="rdot" aria-hidden="true" /><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>
+              <div className="lm-top"><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>
               <PullBar j={pull} name={pullName} />
             </Tile>
           )}

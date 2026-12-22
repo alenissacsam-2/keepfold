@@ -133,10 +133,6 @@ li + li > .sh-link { margin-top: 2px; }
 
 
 /* a radio dot, shared with Setup's size and runner choices */
-.rdot { display: inline-grid; flex: none; place-items: center; box-sizing: border-box; width: 22px; height: 22px; margin: 2px 0 0; padding: 0; background: var(--cardbg); border: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--color-edge); cursor: pointer; }
-.rdot[data-disabled] { opacity: 0.5; cursor: not-allowed; }
-.rdot-i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
-@media (forced-colors: active) { .rdot-i { forced-color-adjust: none; background: CanvasText; } }
 
 /* the What's new sheet: three one-line items with an icon, or the full changelog */
 #whats-new .pad { padding: 0 0 20px; }
