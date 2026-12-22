@@ -30,7 +30,7 @@ function ClusterCard({ D, c }: { D: BrainData; c: number }) {
         <i className="bk-dot" aria-hidden="true" style={dot(C.slot)} />
         <h2 id="bk-card-h" className="t-title bk-card-h" lang={langOf(C.title)}>{C.title}</h2>
       </div>
-      <p className="bk-card-meta">{tn(C.n, '{n} memory', '{n} memories')}{due > 0 && <>, {t('{n} due today', { n: due })}</>}</p>
+      <p className="bk-card-meta">{tn(C.n, '{n} memory', '{n} memories')}{due > 0 && <>, {t('{n} due now', { n: due })}</>}</p>
       <p className="t-label bk-label">{t('Recent')}</p>
       <ul className="bk-recent">
         {recent.map((i) => {

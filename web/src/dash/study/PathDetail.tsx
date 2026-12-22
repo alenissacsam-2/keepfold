@@ -58,7 +58,7 @@ function WhereTile({ p, today }: { p: PathRow; today: string }) {
       )}
       <p className="t-soft">
         {p.last_day ? t('Last studied {day}', { day: dayWord(p.last_day, today) }) : t('Not studied yet')}
-        {!!p.due && <> · <b className="st4-due">{t('{n} due today', { n: p.due })}</b></>}
+        {!!p.due && <> · <b className="st4-due">{t('{n} due now', { n: p.due })}</b></>}
       </p>
       {bare && <Btn variant="secondary" className="st4-add" onClick={() => void copyText(`/keepfold plan ${bare.id}`)} data-sound="keep">{t('Copy a prompt to add the steps')}</Btn>}
     </Tile>

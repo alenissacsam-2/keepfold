@@ -80,13 +80,13 @@ export function nextLine(p: PathRow, today: string): string | null {
   return p.last_day ? t('Last studied {day}', { day: dayWord(p.last_day, today) }) : t('Not studied yet');
 }
 
-/** "4 companies · 12 concepts · 3 due today". */
+/** "4 companies · 12 concepts · 3 due now". */
 export function metaLine(p: PathRow): string {
   const total = countsLine(p).total, open = (p.companies || []).filter((c) => !c.closed).length, due = p.due ?? 0;
   return [
     open ? tn(open, '{n} company', '{n} companies') : '',
     total ? tn(total, '{n} concept', '{n} concepts') : t('No concepts yet'),
-    due ? t('{n} due today', { n: due }) : '',
+    due ? t('{n} due now', { n: due }) : '',
   ].filter(Boolean).join(' · ');
 }
 

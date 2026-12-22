@@ -116,7 +116,7 @@ TEXT, MARK = 4.5, 3.0
 PAIRS = [
     ("light", "ink", "sheet", TEXT, 17.83),
     ("light", "eye", "ink", TEXT, 16.28),
-    ("light", "ink-soft", "sheet", TEXT, 9.13),
+    ("light", "ink-soft", "sheet", TEXT, 10.03),
     ("light", "ink-faint", "sheet", TEXT, 5.29),
     ("light", "edge", "sheet", MARK, None),
     ("light", "vermilion", "sheet", MARK, 3.04),
@@ -405,3 +405,11 @@ def test_text_placed_straight_on_the_sky_takes_ink_never_the_soft_inks():
     for _, s, d in _blocks(css):
         if re.search(r"\.ks-(?:lead|date|hero-text|top)\b", s):
             assert not soft.search(d.get("color", "")), (s, d["color"])
+
+
+def test_soft_ink_reads_4_5_to_1_on_the_darkest_stop_of_every_light_sky():
+    """RS-10: ink-soft was 4.34:1 on the dusk horizon (#b0aed2). Every light phase's darkest stop now carries it."""
+    sky = _find(":root")
+    for phase in ("dawn", "day", "dusk"):
+        for n in (1, 2, 3):
+            assert ratio(LIGHT["ink-soft"], sky[f"--sky-{phase}-{n}"]) >= TEXT, (phase, n)

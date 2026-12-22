@@ -508,7 +508,7 @@ def test_the_overview_lists_the_paths_as_links_active_first_and_dims_the_finishe
         [
             "Phase 2 sprint · No steps yet",
             "Next: Acme online test in 3 days",
-            "1 company · 4 concepts · 1 due today",
+            "1 company · 4 concepts · 1 due now",
             "3-day streak",
         ],
         "#study/placement",
@@ -753,7 +753,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         and "Copy review prompt" in v["gauge"]
     )
     assert v["where"] == [
-        "Where you are Phase 2 sprint · No steps yet Steps come from your chats. Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due today Copy a prompt to add the steps"
+        "Where you are Phase 2 sprint · No steps yet Steps come from your chats. Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due now Copy a prompt to add the steps"
     ]
     assert (
         v["phases"]
@@ -977,10 +977,10 @@ def test_a_placement_path_with_no_tracks_says_no_sprint_yet_and_every_action_cop
     v = out["by"]
     assert v["phases"] == ["Phases No sprint yet. Copy a prompt to add the steps"]
     assert v["where"] == [
-        "Where you are No sprint yet Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due today"
+        "Where you are No sprint yet Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due now"
     ]
     assert (
-        v["lead"] == "1 company · 4 concepts · 1 due today."
+        v["lead"] == "1 company · 4 concepts · 1 due now."
         and v["mock"] == "Copy mock prompt for Acme"
     )
     assert v["copied"] == [

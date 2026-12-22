@@ -127,7 +127,11 @@
   .bk[data-picked] .bk-tools { margin-right: 0; }
   .bk-tools { align-items: stretch; width: 100%; }
   .bk-filter { width: 100%; }
-  .bk-row { justify-content: space-between; }
+  /* the view chips, the lock and the due chip: one row that scrolls sideways (the view switch first), never a stack of rows over the canvas */
+  .bk-row { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .bk-row::-webkit-scrollbar { display: none; }
+  .bk-row > * { flex: none; }
+  .bk-row .bk-seg { order: -1; }
   .bk-zoom, .bk .bk-legend { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }

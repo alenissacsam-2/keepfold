@@ -2080,8 +2080,7 @@
     "other": "{n} दिन"
   },
   "{n} days ago": "{n} दिन पहले",
-  "{n} due in all": "कुल {n} देय",
-  "{n} due today": "आज {n} देय",
+  "{n} due now": "अभी {n} देय",
   "{n} event | {n} events": {
     "one": "{n} इवेंट",
     "other": "{n} इवेंट"
