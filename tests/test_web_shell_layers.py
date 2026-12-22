@@ -157,8 +157,9 @@ def _axe_script() -> str:
     return AXE.read_text(encoding="utf-8")
 
 
-AXE_RUN = """axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
-  .map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.map((n) => n.target.join(' ')).join(' | ')))"""
+# axe audits the settled page: an entrance fade still running under load reads every text as low contrast
+AXE_RUN = """(document.getAnimations().forEach((a) => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); }), axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
+  .map((v) => v.id + ' (' + v.impact + '): ' + v.nodes.map((n) => n.target.join(' ')).join(' | '))))"""
 
 
 @pytest.mark.slow

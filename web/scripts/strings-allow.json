@@ -151,6 +151,8 @@
     "LM Studio server",
     "lm-n-{}",
     "lm-s-{}",
+    "lm-t-{}",
+    "{}lm-t-{}",
     "off",
     "ok",
     "ollama.com/library",

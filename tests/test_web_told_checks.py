@@ -169,7 +169,8 @@ def test_every_xray_state_passes_the_accessibility_harness(tmp_path, url, state)
     assert report["problems"] == [], report["problems"]
 
 
-AXE_RUN = "axe.run(document, {resultTypes: ['violations']}).then((x) => x.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(';')))"
+# axe audits the settled page: an entrance fade still running under load reads every text as low contrast
+AXE_RUN = "(document.getAnimations().forEach((a) => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); }), axe.run(document, {resultTypes: ['violations']}).then((x) => x.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(';'))))"
 
 
 DARK = {
