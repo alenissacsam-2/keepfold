@@ -3014,10 +3014,12 @@
   },
   "Dark": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/screens/appearance.tsx"
+      "src/screens/appearance.tsx",
+      "src/shell/ThemeControl.tsx"
     ],
     "plural": false
   },
@@ -4420,16 +4422,6 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
-  "Follow the system theme": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/Sidebar.tsx"
     ],
     "plural": false
   },
@@ -6854,10 +6846,12 @@
   },
   "Light": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/screens/appearance.tsx"
+      "src/screens/appearance.tsx",
+      "src/shell/ThemeControl.tsx"
     ],
     "plural": false
   },
@@ -12964,23 +12958,19 @@
   },
   "Switch to the day theme": {
     "where": [
-      "app",
       "dash"
     ],
     "files": [
-      "src/dash/Palette.tsx",
-      "src/shell/Sidebar.tsx"
+      "src/dash/Palette.tsx"
     ],
     "plural": false
   },
   "Switch to the night theme": {
     "where": [
-      "app",
       "dash"
     ],
     "files": [
-      "src/dash/Palette.tsx",
-      "src/shell/Sidebar.tsx"
+      "src/dash/Palette.tsx"
     ],
     "plural": false
   },
@@ -12995,10 +12985,12 @@
   },
   "System": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/screens/appearance.tsx"
+      "src/screens/appearance.tsx",
+      "src/shell/ThemeControl.tsx"
     ],
     "plural": false
   },
@@ -13477,10 +13469,12 @@
   },
   "Theme": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/screens/appearance.tsx"
+      "src/screens/appearance.tsx",
+      "src/shell/ThemeControl.tsx"
     ],
     "plural": false
   },

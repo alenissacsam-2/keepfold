@@ -1,11 +1,10 @@
-import { Monitor } from 'lucide-react';
-import type { MouseEvent, ReactNode } from 'react';
-import { Badge, FoldGlyph, Icon, MoonGlyph, SearchGlyph, SunGlyph, UnfoldGlyph } from '../kit';
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { Badge, FoldGlyph, Icon, SearchGlyph, UnfoldGlyph } from '../kit';
 import Logo from '../Logo';
 import Tip from '../Tip';
 import { t } from '../i18n';
-import { useTheme } from '../theme';
 import { ITEMS, hrefOf, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
+import ThemeControl from './ThemeControl';
 
 type Props = {
   here: Entry;
@@ -24,24 +23,6 @@ type Props = {
   /** a slot under the search row (the Business space picker) */
   slot?: ReactNode;
 };
-
-// The sky toggle: one button flips day and night; beside it a second one follows the system theme (pressed while it does), drawn in every mode.
-export function SkyToggle() {
-  const { day, mode, set, toggle } = useTheme();
-  return (
-    <>
-      <button type="button" className="ks-skytog" aria-label={day ? t('Switch to the night theme') : t('Switch to the day theme')} data-sound="tap" onClick={toggle}>
-        <span data-on={day || undefined}><Icon icon={SunGlyph} size={16} /></span>
-        <span data-on={!day || undefined}><Icon icon={MoonGlyph} size={16} /></span>
-      </button>
-      <Tip label={t('Follow the system theme')} side="right">
-        <button type="button" className="ks-iconbtn" aria-label={t('Follow the system theme')} aria-pressed={mode === 'system'} data-sound="tap" onClick={() => set('system')}>
-          <Icon icon={Monitor} size={16} />
-        </button>
-      </Tip>
-    </>
-  );
-}
 
 type RowProps = { item: NavItem; here: Entry; current: NavId | null; folded: boolean; badge?: number; onNavigate: (id: NavId) => void };
 export function Row({ item, here, current, folded, badge, onNavigate }: RowProps) {
@@ -64,12 +45,33 @@ export function Row({ item, here, current, folded, badge, onNavigate }: RowProps
   return folded ? <Tip label={badge ? t('{name}, {n} waiting', { name: item.label, n: badge }) : item.label} side="right">{link}</Tip> : link;
 }
 
-/** The floating glass sidebar: wordmark, search, the places, then Vault & Settings and the sky toggle. Folds to an icon rail. */
+/** The floating glass sidebar: wordmark, search, the places, then Vault & Settings and the theme control. Folds to an icon rail.
+ *  One lens (the lit pill behind the active place) glides between the rows: it is placed from the active row's own box, so it
+ *  follows the places and the settings row at the foot alike, and a resize moves it without a glide. */
 export default function Sidebar({ here, edition, current, folded, onFold, onSearch, onNavigate, review = 0, live, slot }: Props) {
   const shown = places(edition).filter((it) => live || it.entry === 'dash');
   const Fold = folded ? UnfoldGlyph : FoldGlyph;
+  const side = useRef<HTMLElement>(null);
+  const lens = useRef<HTMLSpanElement>(null);
+  const place = (glide: boolean) => {
+    const box = side.current, l = lens.current;
+    if (!box || !l) return;
+    const on = box.querySelector<HTMLElement>('.ks-item[aria-current="page"]');
+    l.toggleAttribute('data-off', !on);
+    if (!on) return;
+    l.toggleAttribute('data-snap', !glide);
+    l.style.setProperty('--lens-y', `${on.getBoundingClientRect().top - box.getBoundingClientRect().top}px`);
+    if (!glide) requestAnimationFrame(() => requestAnimationFrame(() => l.removeAttribute('data-snap')));
+  };
+  useLayoutEffect(() => place(true), [current, folded, live, edition, !!slot]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => place(false));
+    if (side.current) ro.observe(side.current);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <aside className="ks-side k-glass" data-folded={folded || undefined}>
+    <aside ref={side} className="ks-side k-glass" data-folded={folded || undefined}>
+      <span ref={lens} className="ks-lens" aria-hidden="true" data-off="" />
       <div className="ks-brand">{folded ? <Logo variant="mark" size={28} on="ink" label={t('Keepfold')} /> : <b>{t('Keepfold')}</b>}</div>
       {folded ? (
         <Tip label={t('Search or do')} side="right">
@@ -87,7 +89,7 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
       <div className="ks-foot">
         {live && <Row item={ITEMS.settings} here={here} current={current} folded={folded} onNavigate={onNavigate} />}
         <div className="ks-ctl">
-          <SkyToggle />
+          <ThemeControl />
           <Tip label={folded ? t('Unfold the sidebar') : t('Fold the sidebar')} side="right">
             <button type="button" className="ks-fold" aria-label={folded ? t('Unfold the sidebar') : t('Fold the sidebar')} aria-expanded={!folded} onClick={onFold}>
               <Icon icon={Fold} />

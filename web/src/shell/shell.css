@@ -1,7 +1,7 @@
 /* The shell: the glass sidebar, the main column, the page head, the dock and the phone tab bar. Token-only (tokens.css).
    Desktop values are from the approved mockup (sidebar 246 px, 16 px off three edges, radius 28; main column from 278 px;
    dock 700 x 62, radius 31, 26 px from the bottom). Glass is floating chrome only; content is matte. Only transform and
-   opacity ever animate; reduced motion turns it all off (tokens.css). */
+   opacity ever animate; reduced motion keeps the fades (tokens.css). */
 .ks { --ks-left: 278px; --ks-pad: 40px; min-height: 100dvh; color: var(--tx); }
 .ks[data-folded] { --ks-left: 104px; }
 :root { --ks-bottom: 0px; --ks-clear: 40px; }
@@ -9,6 +9,8 @@
    off the bottom: the dock (62 + 26) plus 48 px of air on a desktop with a dock, the tab bar and the home-bar inset plus 48 px on a phone */
 html:has(.ks-dock) { --ks-bottom: 100px; --ks-clear: 136px; }
 [hidden] { display: none !important; }
+/* a focused or scrolled-to control never lands under the dock or the tab bar */
+html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
 
 /* ---- the sidebar ---- */
 .ks-side {
@@ -31,29 +33,45 @@ html:has(.ks-dock) { --ks-bottom: 100px; --ks-clear: 136px; }
 .ks-item {
   position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 14px;
   background: transparent; color: var(--tx); font: inherit; font-size: 14.5px; font-weight: 520; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-fold);
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold);
 }
 .ks-item svg { color: var(--tx2); flex: none; }
-.ks-item:hover:not([aria-current="page"]) { background: var(--fill); }
+@media (hover: hover) { .ks-item:hover:not([aria-current="page"]) { background: var(--fill); } }
 .ks-item:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-item .k-badge { margin-left: auto; }
-/* the active row is a neutral lit pill, never ember */
-.ks-item[aria-current="page"] { background: var(--onbg); box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -10px rgb(40 30 70 / 0.4); font-weight: 620; }
+/* the active row is a neutral lit pill, never ember. In the sidebar one lens (Sidebar.tsx places it from the active row's box) glides between the rows
+   with a transform; the phone's More sheet, which has no lens, lights the row itself. A key press, a resize and the first paint jump instead of gliding */
+.ks-item[aria-current="page"] { font-weight: 620; }
 .ks-item[aria-current="page"] svg { color: var(--tx); }
+.ks-sheet .ks-item[aria-current="page"] { background: var(--onbg); box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -8px var(--drop); }
+.ks-lens {
+  position: absolute; left: 12px; right: 12px; top: 0; height: 40px; border-radius: 14px; pointer-events: none; background: var(--onbg);
+  box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -8px var(--drop); transform: translateY(var(--lens-y, 0px));
+  transition: transform 280ms var(--ease-fold), opacity 120ms var(--ease-fold);
+}
+.ks-lens[data-off] { opacity: 0; }
+.ks-lens[data-snap], html[data-input="key"] .ks-lens { transition: none; }
+.ks-side[data-folded] .ks-lens { left: 16px; right: 16px; }
 .ks-side[data-folded] .ks-item { width: 40px; justify-content: center; padding: 0; }
 .ks-side[data-folded] .ks-item-label { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
-.ks-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--cardbg); }
+/* the count (a badge, or a dot when folded) is ink, not ember: the one ember light of a view is memory moving, and a count is not */
+.ks-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); box-shadow: 0 0 0 2px var(--cardbg); }
+:is(.ks-side, .ks-tabs, .ks-sheet) .k-badge { background: var(--tx); color: var(--color-eye); }
 .ks-foot { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--hair); }
 .ks-side[data-folded] .ks-foot { align-items: center; }
 .ks-ctl { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 4px 0 8px; }
 .ks-side[data-folded] .ks-ctl { flex-direction: column; padding: 0; }
-.ks-skytog { display: inline-flex; box-sizing: border-box; padding: 3px; border: 0; border-radius: 18px; background: var(--fill); color: var(--tx2); cursor: pointer; }
-.ks-skytog span { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 15px; }
-.ks-skytog span[data-on] { background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair); }
-.ks-side[data-folded] .ks-skytog { flex-direction: column; }
+/* the one theme control (ThemeControl.tsx): System, Light, Dark as icon segments; one pill glides under the chosen one (a key press jumps) */
+.ks-theme { position: relative; display: inline-flex; box-sizing: border-box; padding: 3px; border-radius: 19px; background: var(--fill); }
+.ks-side[data-folded] .ks-theme { flex-direction: column; }
+.ks-theme button { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: transparent; color: var(--tx2); cursor: pointer; transition: color 120ms var(--ease-fold); }
+.ks-theme button::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px touch target */
+.ks-theme button[aria-checked="true"] { color: var(--tx); }
+.ks-theme-pill { position: absolute; left: 3px; top: 3px; width: 32px; height: 32px; border-radius: 16px; background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair); transform: translateX(calc(var(--i, 0) * 32px)); transition: transform 280ms var(--ease-fold); }
+.ks-side[data-folded] .ks-theme-pill { transform: translateY(calc(var(--i, 0) * 32px)); }
+html[data-input="key"] .ks-theme-pill { transition: none; }
 .ks-fold, .ks-iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx2); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-.ks-fold:active, .ks-iconbtn:active, .ks-skytog:active { transform: scale(0.97); transition-duration: 80ms; }
-.ks-iconbtn[aria-pressed="true"] { background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair); } /* the sky toggle's system button while the theme follows the system */
+.ks-fold:active, .ks-iconbtn:active, .ks-theme button:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-side :focus-visible, .ks-tabs :focus-visible, .ks-dock :focus-visible, .ks-sheet :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ---- the main column: centred, 1080 wide, room under it for the dock ---- */
@@ -95,7 +113,7 @@ html[data-sky="night"] .ks-mascot::after { background: radial-gradient(closest-s
   --ga: 0.9; position: fixed; bottom: 26px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
   width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); height: 62px; padding: 0 9px 0 11px; border-radius: 31px; translate: -50% 0; view-transition-name: ks-dock;
 }
-html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock { --ga: 0.88; }
+html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-page-night] .ks-dock { --ga: 0.88; }
 .ks-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-plus svg { stroke-width: 2; }
 .ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; }
@@ -120,15 +138,15 @@ html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock { --ga: 0.88;
   grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; height: 70px; border-radius: 35px; view-transition-name: ks-tabs;
 }
 .ks-tabs[data-capture] { grid-template-columns: 1fr 1fr 84px 1fr 1fr; }
-html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88; }
+html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-page-night] .ks-tabs { --ga: 0.88; }
 .ks-tab {
   position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; align-self: stretch; min-height: 44px; padding: 0; border: 0; background: transparent;
   color: var(--tx2); font: inherit; font-size: 11px; font-weight: 560; text-decoration: none; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
 }
 .ks-tab:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-tab[aria-current] { color: var(--tx); }
-/* the active tab: a soft ember pill behind the icon and the label (a tint, so the label keeps the full ink) */
-.ks-tab[aria-current]::before { content: ""; position: absolute; inset: 8px 6px; z-index: -1; border-radius: 22px; background: color-mix(in srgb, var(--color-vermilion) 18%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18); }
+/* the active tab: the same neutral lit pill as the rail's lens (white by day, white at 12% at night), behind the icon and the label */
+.ks-tab[aria-current]::before { content: ""; position: absolute; inset: 8px 6px; z-index: -1; border-radius: 22px; background: var(--onbg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18); }
 .ks-tab-n { position: absolute; top: 4px; left: calc(50% + 6px); }
 .ks-keep { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-keep:active { transform: scale(0.97); transition-duration: 80ms; }
@@ -151,7 +169,8 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 .ks-sheet .ks-item svg { color: var(--color-ink-soft); }
 .ks-sheet-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 12px; }
 .ks-sheet-list + .ks-sheet-acts { border-top: 1px solid var(--hair); justify-content: space-between; }
-.ks-sheet .ks-skytog { color: var(--color-ink-soft); }
+.ks-sheet .ks-theme button { color: var(--color-ink-soft); }
+.ks-sheet .ks-theme button[aria-checked="true"] { color: var(--color-ink); }
 .ks-capture-box { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--color-ink); font: inherit; resize: none; }
 .ks-capture-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
@@ -190,7 +209,8 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
   .ks-item[aria-current="page"] { border: 2px solid Highlight; box-shadow: none; }
   .ks-tab[aria-current] { border-top: 2px solid Highlight; }
   .ks-tab[aria-current]::before { display: none; }
-  .ks-skytog span[data-on] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .ks-lens, .ks-theme-pill { display: none; }
+  .ks-theme button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .ks-send { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; box-shadow: none; }
   .ks-dot { forced-color-adjust: none; background: Highlight; box-shadow: none; }
 }
@@ -201,7 +221,8 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 .ks-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .ks-state { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 60ch; }
 .k-chip-icon { padding: 0; width: 40px; justify-content: center; border-radius: 50%; }
-.k-chip-icon[data-compact] { width: 32px; height: 32px; min-height: 32px; } /* the toolbar size of the Private lock (shell/Privacy.tsx) */
+.k-chip-icon[data-compact] { position: relative; width: 32px; height: 32px; min-height: 32px; } /* the toolbar size of the Private lock (shell/Privacy.tsx) */
+.k-chip-icon[data-compact]::after { content: ""; position: absolute; inset: -4px; } /* a 40 px touch target */
 .ks-date { white-space: nowrap; }
 .ks-acts { display: inline-flex; align-items: center; gap: 8px; }
 .ks-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -233,3 +254,32 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 .ks-side[data-folded] .ks-ghost { width: 40px; }
 .ks-ghost-tab { margin: auto; width: 28px; height: 28px; } /* the 14 px radius makes it round */
 .ks-ghost-title { width: 40%; height: 44px; margin-top: 44px; } /* the date row (34) and 10 */
+
+/* ---- the back link (BackLink.tsx): one style on every sub-page, a text button above the title. Study's path page still draws its own
+   .st4-back anchor: this rule makes the two the same ---- */
+.ks-back, :root .st4-back {
+  position: relative; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: 0 0 4px -6px; padding: 0 10px 0 2px; border-radius: 10px;
+  color: var(--color-ink-2); font-size: 14px; font-weight: 560; text-decoration: none;
+}
+.ks-back svg, :root .st4-back svg { flex: none; width: 14px; height: 14px; }
+.ks-back::after, :root .st4-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */
+@media (hover: hover) { .ks-back:hover, :root .st4-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* ---- a night page (nav.ts `night`, Shell.tsx): the sky is night whatever the hour or theme, and the tokens are the night set (tokens.css) ---- */
+html[data-page-night] :is(.sky-dawn, .sky-day, .sky-dusk) { opacity: 0 !important; }
+html[data-page-night] .sky-night { opacity: 1 !important; }
+
+/* ---- the sidebar's fold (swap.ts sets html[data-vt="fold"]): the rail and the dock morph to their new size in 260 ms, the labels go first and
+   the narrow rail comes in as the panel closes, the page cross-fades in 200 ms. Reduced motion: fades only ---- */
+html[data-vt="fold"]::view-transition-group(ks-side), html[data-vt="fold"]::view-transition-group(ks-dock) { animation-duration: 260ms; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+html[data-vt="fold"]::view-transition-old(ks-side), html[data-vt="fold"]::view-transition-new(ks-side) { height: 100%; object-fit: none; object-position: left top; }
+html[data-vt="fold"]::view-transition-old(ks-side) { animation: ks-vt-out 140ms ease-out both; }
+html[data-vt="fold"]::view-transition-new(ks-side) { animation: ks-vt-fade 180ms ease-out 80ms both; }
+html[data-vt="fold"]::view-transition-old(root), html[data-vt="fold"]::view-transition-new(root) { animation-duration: 200ms; }
+@keyframes ks-vt-out { to { opacity: 0; } }
+@keyframes ks-vt-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-vt="fold"]::view-transition-group(ks-side), html[data-vt="fold"]::view-transition-group(ks-dock) { animation: none; } /* no movement: the rail and the dock jump */
+  html[data-vt="fold"]::view-transition-old(root), html[data-vt="fold"]::view-transition-new(root) { animation-duration: var(--duration-reduced); }
+  html[data-vt="fold"]::view-transition-old(ks-side), html[data-vt="fold"]::view-transition-new(ks-side) { animation-delay: 0ms; animation-duration: var(--duration-reduced); }
+}

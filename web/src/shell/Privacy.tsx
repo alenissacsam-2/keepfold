@@ -8,6 +8,8 @@ import { t } from '../i18n';
 type PillProps = {
   /** the privacy pill is a button when something opens from it (the app's "What can leave this PC" dialog) */
   onOpen?: () => void;
+  /** where the pill leads when this page has no dialog of its own (the dashboard: the app's page, which opens it) */
+  href?: string;
   /** words only a screen reader and a tooltip carry (what automatic call is on): the visible words never change */
   note?: string;
   busy?: boolean;
@@ -21,8 +23,8 @@ type PillProps = {
 };
 
 /** The privacy pill, the same on `/` and on every `/manage` page: a lock and "Kept on this computer" (just "Local" on a phone),
- *  neutral in style. A click opens what can leave this PC where the page has that dialog; otherwise it is a plain statement. */
-export function PrivacyPill({ onOpen, note, busy, id, wordsId, on, children }: PillProps) {
+ *  neutral in style. A click opens what can leave this PC (here, or on the app's page); only a snapshot, which has no app, is a plain statement. */
+export function PrivacyPill({ onOpen, href, note, busy, id, wordsId, on, children }: PillProps) {
   const phone = useMedia('(max-width: 767.98px)');
   const body = (
     <>
@@ -34,6 +36,8 @@ export function PrivacyPill({ onOpen, note, busy, id, wordsId, on, children }: P
   );
   return onOpen ? (
     <button type="button" id={id} className="k-pill k-pill-btn" data-on={on} title={note} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={onOpen}>{body}</button>
+  ) : href ? (
+    <a id={id} className="k-pill k-pill-btn" href={href} title={note}>{body}</a>
   ) : (
     <span id={id} className="k-pill" title={note}>{body}</span>
   );

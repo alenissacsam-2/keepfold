@@ -331,7 +331,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 /* ---- premium pass ---- */
 /* the ring carries its number, as Home's does */
 .st4-ringbox { position: relative; display: grid; flex: none; place-items: center; }
-.st4-ringbox > .st4-pct { position: absolute; font-size: 10px; font-weight: 650; letter-spacing: -0.02em; }
+.st4-ringbox > .st4-pct { position: absolute; font-size: 10px; font-weight: 650; }
 /* one path: its card runs the full width, the title on the left and where you are on the right; the tiles below align to the top */
 @media (min-width: 720px) {
   .st4-path-list:has(> li:only-child) { grid-template-columns: minmax(0, 1fr); }

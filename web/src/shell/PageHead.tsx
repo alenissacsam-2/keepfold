@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { dateLine, useNow } from './phase';
 import { PrivacyPill } from './Privacy';
 import { SearchContext } from './search';
+import { LIVE } from '../dash/mode';
 
 type Props = {
   /** the h1: a greeting on Home (see `greeting`), the page's name elsewhere */
@@ -25,16 +26,20 @@ type Props = {
   aside?: ReactNode;
   /** the big title (56 px) a page with one subject has, instead of the 36 px greeting */
   display?: boolean;
+  /** a sub-page's BackLink, the head's first row */
+  back?: ReactNode;
 };
 
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
-export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display }: Props) {
+export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display, back }: Props) {
   const now = useNow();
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
-  const showPill = pill === undefined ? <PrivacyPill /> : pill;
+  // the dashboard's pill leads to the same dialog as the app's: a live page links to it, a snapshot (no app) just says it
+  const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage#egress' : undefined} /> : pill;
   return (
     <header className="ks-head">
+      {back}
       {(date || showPill || lock) && (
         <div className="ks-top">
           {date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}

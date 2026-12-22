@@ -3,6 +3,7 @@ import { createStore, useStore } from '../store';
 import { ALL, sectionsFor, type Section } from './sections';
 import { LIVE } from './mode';
 import { dash } from './store';
+import { arrive, leave } from '../shell/scroll';
 
 // Sections, as the old dashboard script's show(): replaceState (never pushState); hashchange shows the section;
 // boot reads the hash, else Home; the page scrolls to the top on a change. Study alone has a sub-address, #study/<path id>:
@@ -41,14 +42,17 @@ export function show(name: string) {
   const keep = next === 'study' && head === 'study' ? sub : null;
   const cur = route.get();
   const changed = next !== cur.current || keep !== cur.sub;
-  if (changed) route.set({ current: next, sub: keep });
+  if (changed) {
+    leave(`${cur.current}/${cur.sub ?? ''}`); // where this place was scrolled to, for a way back (shell/scroll.ts)
+    route.set({ current: next, sub: keep });
+  }
   const hash = '#' + next + (keep != null ? '/' + rest : '');
   try {
     if (location.hash !== hash) history.replaceState(null, '', hash); // an old name is rewritten even on the place it lands on
   } catch {
     /* a file URL may refuse */
   }
-  if (changed) window.scrollTo(0, 0);
+  if (changed) arrive(`${next}/${keep ?? ''}`); // the top, or where this place was left on a way back
 }
 
 export const useSections = (): Section[] => sectionsFor(useStore(dash).home);

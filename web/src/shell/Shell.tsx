@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useMedia } from '../hooks';
 import PhoneTabs from './PhoneTabs';
 import { FOLD, readFold } from './fold';
 import { SearchContext } from './search';
 import Sidebar from './Sidebar';
-import type { Edition, Entry, NavId } from './nav';
+import { ITEMS, type Edition, type Entry, type NavId } from './nav';
+import { foldView } from './swap';
 
 type Props = {
   /** which entry this is: `/` is the dashboard, `/manage` the app */
@@ -43,9 +44,27 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
   const wide = useMedia('(min-width: 1100px)');
   const [pref, setPref] = useState(readFold);
   const folded = pref ? pref === 'folded' : !wide;
+  // a night stage (the Brain) puts the whole page in the night set, whichever sky or theme is on: the rail, the dock and the List
+  // keep the stage's colours, so the page never flips to day when the view changes (tokens.css, data-page-night)
+  const night = !!current && !!ITEMS[current].night;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-page-night', night);
+    return () => document.documentElement.removeAttribute('data-page-night');
+  }, [night]);
+  // a change of place fades the page in (180 ms, 120 under reduced motion; a key press changes it at once). Only opacity: a transform on
+  // the column would make it the containing block of the Brain's fixed stage for the length of the fade
+  const wrap = useRef<HTMLDivElement>(null);
+  const seen = useRef(current);
+  useLayoutEffect(() => {
+    if (seen.current === current) return;
+    seen.current = current;
+    if (document.documentElement.dataset.input === 'key') return;
+    const slow = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    wrap.current?.animate?.({ opacity: [0, 1] }, { duration: slow ? 180 : 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [current]);
   const fold = () => {
     const next = folded ? 'open' : 'folded';
-    setPref(next);
+    foldView(() => setPref(next));
     try {
       localStorage.setItem(FOLD, next);
     } catch {
@@ -60,7 +79,7 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
         <PhoneTabs here={here} edition={edition} current={current} onNavigate={onNavigate} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
       </div>
       <main id="main" className="ks-main" aria-busy={busy || undefined}>
-        <div className="ks-wrap">
+        <div ref={wrap} className="ks-wrap">
           {notice}
           <div inert={inert}>
             {head}

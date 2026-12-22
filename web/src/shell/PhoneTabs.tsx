@@ -3,7 +3,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, GridGlyph, Icon, PlusGlyph, SearchGlyph } from '../kit';
 import { t } from '../i18n';
 import QuickCapture from './QuickCapture';
-import { SkyToggle } from './Sidebar';
+import ThemeControl from './ThemeControl';
 import { ITEMS, hrefOf, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
 
 type Props = {
@@ -73,7 +73,7 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
                 <Icon icon={SearchGlyph} /><span className="ks-item-label">{t('Search or do')}</span>
               </button>
             </div>
-            <div className="ks-sheet-acts"><span className="ks-acts"><SkyToggle />{extra}</span></div>
+            <div className="ks-sheet-acts"><span className="ks-acts"><ThemeControl />{extra}</span></div>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

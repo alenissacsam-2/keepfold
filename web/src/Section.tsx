@@ -1,15 +1,12 @@
 import { t } from './i18n';
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
-import { Icon } from './kit';
 import { Button, Panel } from './settings/ui';
 import { embedded } from './api';
 import { SCREENS } from './screens';
 import { QueueSkeleton, WrapSkeleton } from './screens/skeleton';
 import PageSkeleton from './settings/Skeleton';
 import { useSection } from './lifecycle';
-import { ArrowLeft } from 'lucide-react';
-import { show } from './route';
-import { SETTINGS, isSub, type SectionId } from './sections';
+import type { SectionId } from './sections';
 
 // where keyboard focus was inside the body: by id, a radio by name=value, else aria-label or text, and
 // which of the same-named controls (app.js focusKey and put())
@@ -67,11 +64,6 @@ export default function Section({ id }: { id: SectionId }) {
   }
   return (
     <section id={`s-${id}`}>
-      {isSub(id) && (
-        <a className="sh-back" href="#settings" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); show('settings', true); }}>
-          <Icon icon={ArrowLeft} size={16} />{SETTINGS.title}
-        </a>
-      )}
       {body}
     </section>
   );

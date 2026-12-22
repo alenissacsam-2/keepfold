@@ -1,6 +1,7 @@
 import { api, embedded } from './api';
 import { hashOf, isSection, parseHash, type PageId } from './sections';
 import { createStore } from './store';
+import { leave } from './shell/scroll';
 
 // Hash routes, as app.js's show/showNow (INVENTORY 2.0): a click is pushState and moves focus to
 // the page's h1; anything else is replaceState and leaves focus alone. A page is a section body or the settings index (sections.ts).
@@ -17,7 +18,9 @@ export function show(s: string, focus = false) {
   }
   const hash = hashOf(id);
   if (location.hash !== hash) history[focus ? 'pushState' : 'replaceState'](null, '', hash);
-  route.set({ current: id, focusSeq: focus ? route.get().focusSeq + 1 : route.get().focusSeq });
+  const next = { current: id, focusSeq: focus ? route.get().focusSeq + 1 : route.get().focusSeq };
+  if (focus) leave(route.get().current); // the page's scroll is remembered for a way back (shell/scroll.ts)
+  route.set(next);
 }
 
 // the story page keeps its own hash: no route is chosen there

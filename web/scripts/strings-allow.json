@@ -329,5 +329,8 @@
   "src/screens/how.tsx": [
     "primary",
     "secondary"
+  ],
+  "src/shell/PageHead.tsx": [
+    "/manage#egress"
   ]
 }

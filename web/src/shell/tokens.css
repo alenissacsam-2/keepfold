@@ -191,9 +191,10 @@
 :root[data-sky="dusk"] { --color-kraft: #cfc6da; }
 
 /* Night: matte charcoal, lit from inside. The sky is night (solar.ts sets html[data-sky="night"]; a user who chose Dark
-   forces it), or before any script runs the system decides: the same values again under prefers-color-scheme with
+   forces it), a night page is on (Shell.tsx sets html[data-page-night] on the Brain, whatever the sky), or before any script runs the system decides: the same values again under prefers-color-scheme with
    scripting off. tests/test_web_tokens.py asserts the two blocks (and .stage's data set) stay identical. */
 :root[data-sky="night"],
+:root[data-page-night],
 :root[data-theme="dark"] {
   --color-ink: #f4f2f7;
   --color-ink-2: #d9d5e0;
