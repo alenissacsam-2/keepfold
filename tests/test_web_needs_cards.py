@@ -254,11 +254,11 @@ def test_unsorted_chat_cards_show_titles_as_text_post_the_answers_and_keep_a_car
                 "rowh",
                 "Math.round(document.querySelector('.rc-radio').getBoundingClientRect().height)",
             ),
-            click(".rc-pick:nth-child(1) .rc-radio:nth-child(2)"),
+            click(".rc-pick:nth-child(1) .rc-radio:nth-of-type(2)"),
             until(
                 "document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]').length === 1"
             ),
-            click(".rc-pick:nth-child(2) .rc-radio:nth-child(4)"),
+            click(".rc-pick:nth-child(2) .rc-radio:nth-of-type(4)"),
             until(
                 "document.querySelectorAll('.rc-radios [role=radio][aria-checked=true]').length === 2"
             ),
