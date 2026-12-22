@@ -1,7 +1,8 @@
 """The process entry: `keepfold` takes the cheapest path for what it was asked to do.
 
-The hooks (`taint`, `prime-hook`) and `keepfold mcp` run without importing the CLI (typer and
-each command's modules cost about half a second every time), so a prompt or a connect stays fast.
+The hooks (`taint`, `prime-hook`, `skill-hook`) and `keepfold mcp` run without importing the CLI
+(typer and each command's modules cost about half a second every time), so a prompt or a connect
+stays fast.
 The helpers they use live in `keepfold.taint` and are called as `taint.X`, so a test can patch
 them there.
 """
@@ -78,6 +79,8 @@ def main() -> None:
             quiet = True
         if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
             return  # waits for the next call that does more
+    if sys.argv[1:2] == ["skill-hook"]:  # after every Skill and Agent call: no CLI import
+        raw = taint.read_stdin()
     taint.cap_blas()
     from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
 
@@ -85,9 +88,14 @@ def main() -> None:
         raise SystemExit(code)
     # `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
-    if raw is not None:
-        taint.run(raw)
-        return  # exit 0, nothing on stdout
+    if raw is not None:  # taint's, or skill-hook's: nothing on stdout, exit 0
+        if sys.argv[1:2] == ["skill-hook"]:
+            from keepfold import skill_hook
+
+            skill_hook.run(raw)
+        else:
+            taint.run(raw)
+        return
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
         if taint.joined_team():  # the plugin's hook primes from the team, as `business hook`
             try:

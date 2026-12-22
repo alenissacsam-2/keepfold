@@ -56,7 +56,7 @@ def hook(tool):
 def test_hooks_json_matcher():
     cfg = json.loads((ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     assert cfg["hooks"]["SessionEnd"][0]["hooks"][0]["command"] == "keepfold session sweep; exit 0"
-    (post,) = cfg["hooks"]["PostToolUse"]
+    post, _skill = cfg["hooks"]["PostToolUse"]  # the taint entry, then the skill-hook one
     assert post["hooks"][0]["command"] == "keepfold taint; exit 0"
     m = re.compile(post["matcher"])  # Claude Code tests it as an unanchored JS RegExp
     assert all(m.search(t) for t in [*OUTSIDE, "Read", "Bash", "Task", "Agent"])  # run decides

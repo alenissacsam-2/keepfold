@@ -1,0 +1,77 @@
+"""`keepfold skill-hook`: the plugin's PostToolUse hook for Claude Code's `Skill` and `Agent` tools.
+
+In: one JSON payload on stdin. Out: nothing, ever, and exit 0: any error is logged (crashlog)
+and swallowed, so a hook never costs the chat. It appends one `skill_use` event (keepfold.skill_use,
+the check `keepfold_log` applies) holding only `skill:<name>` or `agent:<type>`: never the tool's
+input text or arguments. The event is stamped by `EventLog.append` like any other (id, ts, day,
+source tutor, grader.client claude-code).
+
+It does nothing for a chat that typed `//off` (prime_hook.OFF), a client's excluded folder or a
+missing vault. `task` stays empty: the prime hook's per-chat state (STATE, SERVED) holds session
+ids and served page ids, never prompt text, and this hook does not start storing it.
+"""
+
+from __future__ import annotations
+
+import json
+
+from keepfold import prime_hook
+from keepfold.taint import excluded, session_dirs
+
+CLIENT = "claude-code"
+# the seconds to wait for the vault lock; busy past it, the event is skipped (the hook's
+# timeout in plugin/hooks/hooks.json is far longer)
+LOCK_WAIT = 1.0
+AGENT_DEFAULT = "general-purpose"  # what Claude Code runs when an Agent call names no type
+
+
+def _name(tool, tool_input) -> str | None:
+    """`skill:<name>` or `agent:<type>` for a Skill or Agent call, else None; only that one
+    field of the input is read."""
+    if not isinstance(tool_input, dict):
+        return None
+    if tool == "Skill":
+        skill = tool_input.get("skill")
+        return f"skill:{skill}" if isinstance(skill, str) and skill else None
+    if tool == "Agent":
+        kind = tool_input.get("subagent_type")
+        return f"agent:{kind if isinstance(kind, str) and kind else AGENT_DEFAULT}"
+    return None
+
+
+def _append(root, name: str) -> None:
+    """The checked `skill_use` event for `name`, one fsynced append under the vault lock."""
+    from keepfold.events import EventLog
+    from keepfold.skill_use import skill_use_payload
+    from keepfold.vault import Vault
+
+    vault = Vault(root)
+    payload = skill_use_payload(vault, {"used": [name]})  # plumbing or a bad name raises
+    with vault.lock(LOCK_WAIT):
+        EventLog(vault).append(
+            session="cli",
+            kind="log",
+            source="tutor",
+            fields={"payload": payload},
+            grader={"client": CLIENT, "model": None},
+        )
+
+
+def run(raw: str) -> None:
+    """Handle one hook payload; prints nothing and never raises."""
+    try:
+        hook = json.loads(raw)
+        name = _name(hook.get("tool_name"), hook.get("tool_input"))
+        sid, cwd = hook.get("session_id"), hook.get("cwd")
+        if name is None or not (isinstance(sid, str) and prime_hook.SID_RE.fullmatch(sid)):
+            return
+        if excluded(*session_dirs(cwd if isinstance(cwd, str) else None)):
+            return
+        root = prime_hook.root_for()
+        if root is None or not root.is_dir() or (root / prime_hook.OFF / sid).is_file():
+            return
+        _append(root, name)
+    except Exception as e:  # noqa: BLE001  (garbage stdin, a busy vault, plumbing: never the chat's)
+        from keepfold import crashlog
+
+        crashlog.record("skill_hook", e)
