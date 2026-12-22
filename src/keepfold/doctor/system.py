@@ -83,7 +83,7 @@ def check_onedrive(root: Path) -> tuple[str, str, str, str]:
             f"{root} is inside {synced}",
             f"Move the vault out of {synced}; sync can break the lock and atomic writes, "
             "and silently copies private pages and voice samples to the cloud. For a "
-            "phone and laptop, see \"Phone and laptop\" in docs/GUIDE.md.",
+            "phone and laptop, see the recipe in docs/GUIDE.md.",
         )
     return (
         "PASS",
