@@ -559,24 +559,35 @@ def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
     return _Arms(cosine_kept, keyword_kept, phonetic_kept)
 
 
-def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str, float]]:
-    """(every hit's unweighted score, the final scores) of a keyword-only query. A weight is at
-    most `_w_max`, so past the k-th best score no later hit can enter: the hits are weighed best
-    unweighted score first and the walk stops there."""
+def _unweighted_scores(scoring: _Scoring, arms: _Arms) -> dict[str, float]:
+    """Each keyword or phonetic hit's weighted sum of the arms, before the page weights."""
     cosine_kept, keyword_kept, phonetic_kept = arms
     w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
-    final_score, own_ids = scoring.final_score, scoring.own_ids
-    unweighted = {
+    if not (cosine_kept or phonetic_kept):  # the common case: no union, no zero terms
+        return {i: w_kw * v for i, v in keyword_kept.items()}
+    return {
         i: w_cos * cosine_kept.get(i, 0.0)
         + w_kw * keyword_kept.get(i, 0.0)
         + w_ph * phonetic_kept.get(i, 0.0)
         for i in keyword_kept.keys() | phonetic_kept.keys()
     }
+
+
+def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str, float]]:
+    """(every hit's unweighted score, the final scores) of a keyword-only query. A weight is at
+    most `_w_max`, so past the k-th best score no later hit can enter: the hits are weighed best
+    unweighted score first and the walk stops there."""
+    final_score, own_ids = scoring.final_score, scoring.own_ids
+    unweighted = _unweighted_scores(scoring, arms)
     heap_size = scoring.limit + len(own_ids)
     max_weight = page_weights._w_max(scoring.quiet, scoring.asks_current) * (1 + 1e-9)
     top_heap: list[float] = []
     score: dict[str, float] = {}
-    for i in sorted(unweighted, key=unweighted.__getitem__, reverse=True):
+    # a page `keep` refuses scores 0 whatever its rank, so only the others are put in order
+    # (a typed prime search keeps a few kinds of a broad match: the sort is over them only)
+    keep = scoring.keep
+    kept = unweighted if keep is None else [i for i in unweighted if keep(i)]
+    for i in sorted(kept, key=unweighted.__getitem__, reverse=True):
         if len(top_heap) >= heap_size and unweighted[i] * max_weight < top_heap[0]:
             break
         if (sc := final_score(i, unweighted[i])) > 0:

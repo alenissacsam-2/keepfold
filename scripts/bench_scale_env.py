@@ -103,14 +103,17 @@ def _memory() -> dict:
     }
 
 
-def _lat(fn, items) -> dict:
-    """One warm-up call, then each item timed: p50 and p95 in ms."""
+def _lat(fn, items, between=None) -> dict:
+    """One warm-up call, then each item timed: p50 and p95 in ms. `between()` runs after each
+    call, untimed (a chat's next call comes seconds later, not at once)."""
     fn(items[0])
     xs = []
     for x in items[1:]:
         t = time.perf_counter()
         fn(x)
         xs.append((time.perf_counter() - t) * 1000)
+        if between:
+            between()
     return {
         "p50_ms": statistics.median(xs),
         "p95_ms": statistics.quantiles(xs, n=20)[18],
