@@ -9,6 +9,7 @@ from typing import Any
 from keepfold import (
     claims,
     loops,
+    reconsolidate,
     review,
 )
 from keepfold.events import local_day
@@ -38,9 +39,12 @@ class ReviewClicks:
         *,
         until: str | None = None,
         clicked: bool = False,
+        window: dict | None = None,
     ) -> dict[str, Any]:
         """Revise or retire a live claim (`target` its id), or reject a proposed line
-        (`target` its text) into `## Not me`. `until` dates the `## Past` line."""
+        (`target` its text) into `## Not me`. `until` dates the `## Past` line. `window` ({chat,
+        faded}): the revise reconsolidates a line this chat was served, so its change event is
+        `op: reconsolidate` and names them."""
         if not target.strip():
             raise invalid(
                 f"{op} needs target: "
@@ -56,6 +60,8 @@ class ReviewClicks:
             else:
                 claim, line, kept = self._move_to_past(nid, op, target, day, until=until, line=line)
         change = {"tool": "patch", "id": nid, "kind": "me", "op": op, "target": target}
+        if window:
+            change.update(op=reconsolidate.OP, **window)
         if kept:
             change.update(self._stamp_since(*kept))
         if line is not None and nid in review.GUARDED:  # the revised line Keepfold wrote

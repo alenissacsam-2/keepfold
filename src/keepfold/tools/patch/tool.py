@@ -26,6 +26,7 @@ from keepfold.tools.limits import (
     PIN_KINDS,
     STEER_PAGES,
 )
+from keepfold.tools.patch.reconsolidation import HELD_BESIDE
 from keepfold.vault import VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -69,12 +70,15 @@ class _Patch:
     contract: bool = False  # a teaching-contract line
     harvesting: bool = False
     day: str = ""
-    update: dict | None = None  # the live line this one may update (review.collision)
+    update: dict | None = None  # the live line this one may update (review.collision), or the
+    # line a held revise was saved beside
     shown: dict | None = None  # `update` as this client may see it
     changed: bool = True
     ask: str = ""
     replaced: list[dict] = field(default_factory=list)  # the live lines the new one retires
     claim: str | list[str] | None = None  # the claim id(s) written
+    window: dict | None = None  # {chat, faded} when a revise reconsolidates a line this chat saw
+    held: str = ""  # why a revise was saved beside the old line instead: "outside" or "stable"
 
     @property
     def clicked(self) -> bool:
@@ -207,6 +211,7 @@ class PatchTool:
             self._pin_text,
             self._guard_contract,
             self._guard_harvest,
+            self._reconsolidate,
             self._claim_operation,
             self._gate_lesson,
             self._find_collision,
@@ -392,6 +397,7 @@ class PatchTool:
                 call.user_confirmed,
                 until=call.until,
                 clicked=call.clicked,
+                window=call.window,
             ),
             call.text,
         )
@@ -421,7 +427,7 @@ class PatchTool:
             call.sup = self._proposed_supersedes(
                 call.nid, call.text
             )  # Approve: the proposal's own pair
-        update = (
+        update = call.update or (
             review.collision(self.vault, call.nid, call.text, call.day)
             if call.op == "append_to_section"
             and call.kind == "me"
@@ -670,8 +676,10 @@ class PatchTool:
             **({"claim": call.claim} if call.claim else {}),
             **({"supersedes": [s["claim"] for s in call.sup]} if call.sup else {}),
             **({"replaced": [self._line_ref(x["retire"]) for x in gone]} if gone else {}),
+            **({"held": call.held} if call.held else {}),
             "summary": f"{call.op} {call.target!r} on {call.kind} {call.nid}",
-            "next": (SUPERSEDES_NEXT if call.sup else "")
+            "next": HELD_BESIDE.get(call.held, "")
+            + (SUPERSEDES_NEXT if call.sup else "")
             + (REPLACED_NEXT if gone else "")
             + (ASK_TICK_NEXT if call.ask and call.changed else "")
             + self._next(MORE_NEXT)

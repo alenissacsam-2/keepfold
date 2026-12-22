@@ -18,6 +18,7 @@ import functools
 import hashlib
 import os
 import re
+from collections import Counter
 from types import SimpleNamespace
 from typing import NamedTuple
 
@@ -432,9 +433,9 @@ def _claim_ids(change: dict) -> list:
 
 
 def written_days(events) -> dict[tuple[str, str], str]:
-    """(page, claim id) -> the day a change event first wrote that line (an append or a
-    revise, not voided): where a line has no `(since …)` stamp, the day it began to hold. A pure
-    fold of the log; nothing is stored."""
+    """(page, claim id) -> the day a change event first wrote that line (an append, a
+    revise or a reconsolidate, not voided): where a line has no `(since …)` stamp, the day it
+    began to hold. A pure fold of the log; nothing is stored."""
     events = list(events)
     voided = _voided(events)
     out: dict[tuple[str, str], str] = {}
@@ -444,7 +445,7 @@ def written_days(events) -> dict[tuple[str, str], str]:
             not isinstance(c, dict)
             or e.get("id") in voided
             or not e.get("day")
-            or c.get("op") not in ("append_to_section", "revise")
+            or c.get("op") not in ("append_to_section", "revise", "reconsolidate")
         ):
             continue
         for cid in _claim_ids(c):
@@ -758,15 +759,10 @@ def resolve(vault, item, today: str | None = None) -> str:
     )
 
 
-def half_lived(rows: list[dict], events, today: str) -> set[str]:
-    """The ids of the live `rows` (`tiers`) older than their page's HALF_LIFE on `today`: the
-    latest of the line's change event day, a yes `reconfirm` (not voided) and a `(confirmed DAY)`
-    or `(since DAY)` stamp is more than the page's days back. A line with none of these has no
-    known age and a line with its own `(until …)` day keeps that expiry: neither is in the set.
-    A fold at read time; nothing is stored."""
-    events = list(events)
+def _yes_days(events: list) -> dict[str, str]:
+    """claim id -> the latest day of a yes `reconfirm` (not voided) that names it."""
     voided = _voided(events)
-    yes: dict = {}
+    yes: dict[str, str] = {}
     for e in events:
         pl = e.get("payload")
         if (
@@ -777,22 +773,105 @@ def half_lived(rows: list[dict], events, today: str) -> set[str]:
             and e.get("id") not in voided
         ):
             yes[pl.get("claim")] = max(yes.get(pl.get("claim"), ""), str(e.get("day") or ""))
+    return yes
+
+
+def _last_held(r: dict, yes: dict[str, str]) -> str:
+    """The latest day known for claim row `r` (`tiers`): its `(confirmed DAY)` or `(since DAY)`
+    stamp, its change event's day or a yes `reconfirm`; "" when it has none."""
+    return max(
+        [
+            *_CONFIRMED_DAY.findall(r["text"]),
+            since(r["text"]) or "",
+            str(r["day"] or ""),
+            yes.get(r["id"], ""),
+        ]
+    )
+
+
+def _days_before(today: str, days: int) -> str:
+    return (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()
+
+
+def half_lived(rows: list[dict], events, today: str) -> set[str]:
+    """The ids of the live `rows` (`tiers`) older than their page's HALF_LIFE on `today`: the
+    latest of the line's change event day, a yes `reconfirm` (not voided) and a `(confirmed DAY)`
+    or `(since DAY)` stamp is more than the page's days back. A line with none of these has no
+    known age and a line with its own `(until …)` day keeps that expiry: neither is in the set.
+    A fold at read time; nothing is stored."""
+    events = list(events)
+    yes = _yes_days(events)
     out = set()
     for r in rows:
         days = HALF_LIFE.get(r["page"])
         if days is None or re.search(r"\(until\b", r["text"]):
             continue
-        last = max(
-            [
-                *_CONFIRMED_DAY.findall(r["text"]),
-                since(r["text"]) or "",
-                str(r["day"] or ""),
-                yes.get(r["id"], ""),
-            ]
-        )
-        if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
+        last = _last_held(r, yes)
+        if last and last < _days_before(today, days):
             out.add(r["id"])
     return out
+
+
+# A line's family is the line, the lines it replaced and the lines that replaced it. Its
+# volatility is how often it was revised lately; a line unrevised for VOLATILE_DAYS that has held
+# STABLE_DAYS is stable, and an AI app's guess does not replace a stable line of the user's.
+VOLATILE_DAYS = 90
+STABLE_DAYS = 30
+
+
+def _replacements(events: list):
+    """(day, old, new) for each change (not voided) that put claim `new` in the place of `old`,
+    both (page, claim id): a revise or reconsolidate (its target), a line added with
+    `supersedes`."""
+    voided = _voided(events)
+    for e in events:
+        c = _change_of(e)[1]
+        if not isinstance(c, dict) or e.get("id") in voided or c.get("kind") != "me":
+            continue
+        if not isinstance(new := c.get("claim"), str):
+            continue
+        if c.get("op") in ("revise", "reconsolidate"):
+            olds = [(c.get("id"), str(c.get("target") or "").strip().lstrip("^"))]
+        else:
+            olds = [
+                (s.get("page"), s.get("claim"))
+                for s in c.get("supersedes") or []
+                if isinstance(s, dict)
+            ]
+        for old in olds:
+            yield str(e.get("day") or ""), old, (c.get("id"), new)
+
+
+def revisions(events, today: str) -> dict[tuple[str, str], int]:
+    """(page, claim id) -> how many revisions of its family fall in the last VOLATILE_DAYS: the
+    family's volatility. A line never revised is not in the result (0). A pure fold of the log;
+    nothing is stored."""
+    root: dict = {}
+
+    def find(x):
+        while root.get(x, x) != x:
+            root[x] = root.get(root[x], root[x])
+            x = root[x]
+        return x
+
+    cut, recent = _days_before(today, VOLATILE_DAYS), []
+    for day, old, new in _replacements(list(events)):
+        root.setdefault(new, new)
+        root[find(old)] = find(new)
+        if day >= cut:
+            recent.append(new)
+    counts = Counter(find(n) for n in recent)
+    return {k: counts[find(k)] for k in list(root)}
+
+
+def stable(r: dict, events, today: str) -> bool:
+    """Is live claim row `r` (`tiers`) stable: no revision of its family in VOLATILE_DAYS and held
+    at least STABLE_DAYS. A line with no known day counts as held: it was there before the log."""
+    events = list(events)
+    last = _last_held(r, _yes_days(events))
+    return not revisions(events, today).get((r["page"], r["id"]), 0) and (
+        not last or last <= _days_before(today, STABLE_DAYS)
+    )
 
 
 def late_relay(r: dict) -> bool:
