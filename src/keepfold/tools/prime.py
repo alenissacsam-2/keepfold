@@ -201,8 +201,10 @@ class PrimeTools:
         if tags.off(prompt) or (related_only and self._chat and self._chat[0] in self._chats_off()):
             # a full prime is a new chat; related_only goes on with the current one
             self._go_off(self._chat[0] if related_only and self._chat else None)
+            self._owed.primed(None)
             return {"context": "", "next": OFF_LINE}
         chat = self._chat_log(prompt, new=not related_only)
+        self._owed.primed(chat)
         self._prime_close_ambient(related_only)
         tagged = self._tags(prompt, hooked=related_only)
         parts, xr, hits = self._prime_picked(prompt, related_only)
@@ -218,7 +220,10 @@ class PrimeTools:
             xr["trimmed"],
             len(context),
             # the ids the AI app is asked about: `_asked_lately` reads them back, not the X-ray
-            extra={"asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])]},
+            extra={
+                "asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])],
+                **({"chat": chat} if chat else {}),  # what keepfold.ack_rate counts primes by
+            },
         )
         touch = xr["served"]["hub"]
         attempt, offer = self._prime_attempt_or_offer(prompt, parts, hits, related_only)
