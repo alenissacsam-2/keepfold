@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from keepfold.secret_rules import log_exc
@@ -219,3 +219,54 @@ def view(root: Path | None) -> dict:
             for n in dict.fromkeys([*PASSES, *have])
         ]
     }
+
+
+GAP_DAYS = 3  # no night pass run for longer than this is a gap
+
+
+def gap(root: Path | None, today: date | None = None) -> tuple[str | None, int] | None:
+    """(the day of the newest night pass run, None when none ran yet; the unfiled chats) when the
+    passes are on and have not run for more than GAP_DAYS days while the unfiled chats grew by
+    cards.REGROW or more since that run; else None. The chats the last file run left are the
+    baseline, so a vault whose backlog never moved is not a gap. shortcut: the baseline leaves out
+    chats the owner set aside, so a vault with very many of them can warn early."""
+    from keepfold import flags
+    from keepfold.night import passes
+
+    if root is None or not (root / ".keepfold").is_dir() or not flags.night():
+        return None
+    rows = []
+    if (led := _ledger(root, False)) is not None:
+        try:
+            rows = [r for r in led.runs() if r["pass"] in passes._passes]
+        finally:
+            led.close()
+    day = rows[0]["day"] if rows else None
+    if day and ((today or date.today()) - date.fromisoformat(day)).days <= GAP_DAYS:
+        return None
+    from keepfold.night import cards  # heavy imports: only past the cheap checks
+
+    last = next((r["counts"] for r in rows if r["pass"] == "file"), {})
+    unfiled = _unfiled_chats(root)
+    backlog = sum(last.get(k, 0) for k in ("left", "below", "coding"))
+    return (day, unfiled) if unfiled - backlog >= cards.REGROW else None
+
+
+def _unfiled_chats(root: Path) -> int:
+    """The chats no topic holds: the file pass's rule (topics.chat_app)."""
+    from keepfold import topics
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+    from keepfold.vault import Vault
+
+    idx = Index(Vault(root), Catalog.load(Vault(root)))
+    return sum(
+        topics.chat_app(idx._notes[p]["kind"], idx._notes[p]["body"]) is not None
+        for p in topics.unfiled(idx, topics.tree(idx))
+    )
+
+
+def gap_text(found: tuple[str | None, int]) -> str:
+    """The one line for a `gap` (doctor, `keepfold night status`)."""
+    day, chats = found
+    return f"Night passes have not run {f'since {day}' if day else 'yet'}; {chats} chats unfiled"

@@ -486,12 +486,14 @@ def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):
 
     at = ["--vault", str(vault)]
     out = call("status", *at)
-    assert "File into topics (file): off" in out and "last run: never" in out
-    assert "keepfold night on" in out
+    assert "File into topics (file): on" in out and "last run: never" in out  # on unless set false
+    call("off")
+    assert flags.night() is False
+    out = call("status", *at)
+    assert "(file): off" in out and "keepfold night on" in out
     call("on")
     assert flags.night() is True and "(file): on" in call("status", *at)
     call("off")
-    assert flags.night() is False
     monkeypatch.setattr(semantic, "_embedder", Dims())  # the search model, in memory
     out = call("run", *at)
     assert "filed 1, unsure 1, left 1" in out and "loose-0 -> a-x-1" in out
