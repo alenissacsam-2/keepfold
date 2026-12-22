@@ -134,6 +134,18 @@ def _run() -> None:
         wait = min(wait * 2, RETRY_S[1]) if failed else RETRY_S[0]
 
 
+def _land_rows(vault: Vault, rel: str, rows: list[Row]) -> None:
+    """Write `rows` (all of file `rel`) under the vault lock: the queued calls run, or the lines
+    join the file, which its `trim` caps."""
+    if rel == CALLS:
+        for r in rows:
+            r[2]()
+        return
+    path = vault.root / rel
+    old = path.read_text("utf-8").splitlines() if path.is_file() else []
+    vault.write_text(path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)])) + "\n")
+
+
 def _write(batch: list[Row]) -> tuple[set[int], str, set]:
     """Write `batch` (one vault lock per vault): the ids of the rows written or dropped, the
     type of a passing error that left rows for a retry ("" when none did), and the roots of the
@@ -159,19 +171,9 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
                 with _cv:  # a row `rewrite` replaced or dropped meanwhile is not written
                     live = {id(r) for r in _rows}
                 for rel, rows in files.items():
-                    if not (rows := [r for r in rows if id(r) in live]):
-                        continue
-                    if rel == CALLS:
-                        for r in rows:
-                            r[2]()
+                    if rows := [r for r in rows if id(r) in live]:
+                        _land_rows(vault, rel, rows)
                         done.update(id(r) for r in rows)
-                        continue
-                    path = vault.root / rel
-                    old = path.read_text("utf-8").splitlines() if path.is_file() else []
-                    vault.write_text(
-                        path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)])) + "\n"
-                    )
-                    done.update(id(r) for r in rows)
 
         try:  # as the newest row's caller: a vault's rows come from callers who may write it
             [r for rows in files.values() for r in rows][-1][4].copy().run(land)
