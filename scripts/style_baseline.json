@@ -157,7 +157,7 @@
    "long_functions": 1
   },
   "src/keepfold/events.py": {
-   "cognitive": 6,
+   "cognitive": 5,
    "cyclomatic": 2,
    "nested_blocks": 1,
    "positional_args": 2

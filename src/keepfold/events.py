@@ -1132,39 +1132,21 @@ LESSON_VERDICTS = ("helped", "hurt", "no_effect", "confounded")  # Harness²'s f
 _LESSON_KEYS = ("playbook", "verdict", "evidence")
 
 
-def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
-    """The checked payload of a `lesson_outcome` log event, shared by `keepfold_log` and
-    `keepfold lessons outcome`. Only playbook, verdict and evidence are read; every other key,
-    each server-stamped name included, is refused. An unknown id, a page that is no playbook (a
-    `note` tagged `playbook`) and a private page all get one message, so a reply never says a
-    private page exists. `hidden`: ids the caller's view may not name (the MCP index's
-    `_private`: under a private parent, or withheld from this app), read the same way."""
+def playbook_id(vault: Vault, ref, hidden, what: str, required: bool = False) -> str | None:
+    """The bare id of the playbook `ref` names (`cv-bullets` or `[[cv-bullets]]`) for the log
+    kind `what`; None when `ref` is None and not `required`. An unknown id, a page that is no
+    playbook (a `note` tagged `playbook`) and a private or `hidden` page all get one message,
+    so a reply never says a private page exists."""
     from keepfold.review import PLAYBOOK_TAG  # review imports this module
 
-    if not isinstance(p, dict):
-        raise invalid("payload must be an object.")
-    if extra := [k for k in p if k not in _LESSON_KEYS]:
-        name = str(extra[0])[:40]
-        raise invalid(
-            f"lesson_outcome takes only {', '.join(_LESSON_KEYS)}; '{name}' is not "
-            "allowed." + (" The server fills it." if name in SERVER_FIELDS else "")
-        )
-    ref = p.get("playbook")
+    if ref is None and not required:
+        return None
     pid = ref.strip().removeprefix("[[").removesuffix("]]") if isinstance(ref, str) else None
     if not pid or not ID_RE.fullmatch(pid):
         raise invalid(
-            "lesson_outcome needs payload.playbook: the id of a playbook page, "
+            f"{what} needs payload.playbook: the id of a playbook page, "
             "such as cv-bullets or [[cv-bullets]]."
         )
-    verdict = p.get("verdict")
-    if not isinstance(verdict, str) or verdict not in LESSON_VERDICTS:
-        raise invalid(f"lesson_outcome needs payload.verdict: {', '.join(LESSON_VERDICTS)}.")
-    evidence = p.get("evidence")
-    if evidence is not None:
-        _check_text("evidence", evidence, 300)
-        if "\n" in evidence.strip() or "\r" in evidence.strip():
-            raise invalid("evidence must be one line.")
-        evidence = evidence.strip()
     try:
         n = vault.read("note", pid)
         tags = n.fields.get("tags")
@@ -1179,6 +1161,34 @@ def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
         raise invalid(
             f"No playbook '{pid}'; use the id of a playbook page (a note tagged playbook)."
         )
+    return pid
+
+
+def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
+    """The checked payload of a `lesson_outcome` log event, shared by `keepfold_log` and
+    `keepfold lessons outcome`. Only playbook, verdict and evidence are read; every other key,
+    each server-stamped name included, is refused. An unknown id, a page that is no playbook (a
+    `note` tagged `playbook`) and a private page all get one message, so a reply never says a
+    private page exists. `hidden`: ids the caller's view may not name (the MCP index's
+    `_private`: under a private parent, or withheld from this app), read the same way."""
+    if not isinstance(p, dict):
+        raise invalid("payload must be an object.")
+    if extra := [k for k in p if k not in _LESSON_KEYS]:
+        name = str(extra[0])[:40]
+        raise invalid(
+            f"lesson_outcome takes only {', '.join(_LESSON_KEYS)}; '{name}' is not "
+            "allowed." + (" The server fills it." if name in SERVER_FIELDS else "")
+        )
+    verdict = p.get("verdict")
+    if not isinstance(verdict, str) or verdict not in LESSON_VERDICTS:
+        raise invalid(f"lesson_outcome needs payload.verdict: {', '.join(LESSON_VERDICTS)}.")
+    evidence = p.get("evidence")
+    if evidence is not None:
+        _check_text("evidence", evidence, 300)
+        if "\n" in evidence.strip() or "\r" in evidence.strip():
+            raise invalid("evidence must be one line.")
+        evidence = evidence.strip()
+    pid = playbook_id(vault, p.get("playbook"), hidden, "lesson_outcome", required=True)
     return {
         "kind": "lesson_outcome",
         "playbook": pid,
