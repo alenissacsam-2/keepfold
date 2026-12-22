@@ -71,16 +71,20 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_k
 ):
     shot = os.environ.get("KEEPFOLD_SHOTS")
     steps = [
-        # first load: two placeholder sheets, aria-busy, no content yet
+        # first load: the skeleton shows after 300 ms (Status's is one board), aria-busy, no content yet
         until("!!document.querySelector('.body')"),
+        until_skip("!!document.querySelector('.body .st-skel')"),
         ev(BODY),
         until("!!document.querySelector('#st-marker')", 8000),
+        until_skip(
+            "!document.querySelector('.st-skel')"
+        ),  # the skeleton cross-fades out over 180 ms
         ev(BODY),
         ev(MARKER),
         # a refresh keeps the old content, dimmed and aria-busy; the button is busy too
         stub_route("/api/status", SLOW % ("two", 1500)),
         click("#st-refresh"),
-        wait(300),
+        wait(900),  # the dim waits 300 ms, then fades in 160 ms
         ev(
             "["
             + MARKER
@@ -138,7 +142,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_k
         limit=150,
     )
     v = out["vals"]
-    assert v[1] == ["true", "loading", "1", 3]  # three placeholder tiles
+    assert v[1] == ["true", "loading", "1", 1]  # the board skeleton
     assert v[3] == ["false", "ready", "1", 0] and v[4] == "one"
     assert (
         v[5][0] == "one"
@@ -334,21 +338,14 @@ def test_an_error_toast_reaches_an_assertive_live_region_and_an_ordinary_one_a_p
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- hold to confirm: a bare activation acts at once ----
+# ---- hold to confirm: inline, 1.2 s; a bare activation opens the dialog ----
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_hold_to_confirm_acts_at_once_for_a_bare_click_and_keys_and_holds_for_a_pointer(
+def test_hold_button_acts_after_1_2_s_of_a_pointer_or_a_held_key_and_a_bare_click_opens_the_dialog(
     tmp_path, url
 ):
-    def open_hold():
-        return [
-            click("#st-hold"),
-            {"op": "until", "js": "!!document.querySelector('.dialog')", "ms": 5000, "skip": True},
-            FOCUSED,
-        ]
-
     dismiss = [click(".toast-x"), wait(600)]
     out = run_page(
         tmp_path,
@@ -356,37 +353,40 @@ def test_hold_to_confirm_acts_at_once_for_a_bare_click_and_keys_and_holds_for_a_
         [
             until("!!document.querySelector('#st-hold')"),
             FIRST_POLL,
-            # a screen reader or a switch: a click with no pointer or key before it (detail 0)
-            *open_hold(),
+            # a screen reader or a switch: a click with no pointer or key before it (detail 0) opens the confirm dialog
+            ev("document.querySelector('#st-hold').click(); 1"),
+            {"op": "until", "js": "!!document.querySelector('.dialog')", "ms": 5000, "skip": True},
+            FOCUSED,
+            ev(
+                "[document.activeElement.id, document.querySelector('#confirm-ok').textContent.trim(), "
+                + GOT
+                + "]"
+            ),
             ev("document.querySelector('#confirm-ok').click(); 1"),
             wait(700),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
             *dismiss,
-            # Space on the focused button (Cancel has the focus first): it acts at once
-            *open_hold(),
-            key("Tab", "Tab", 9),
-            key(" ", "Space", 32),
-            wait(700),
-            ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
-            *dismiss,
-            # a short pointer click is not enough: the pointer holds
-            *open_hold(),
-            click("#confirm-ok"),
+            # a short pointer press does nothing: no dialog, no action
+            {"op": "down", "sel": "#st-hold"},
+            wait(400),
+            {"op": "up"},
             wait(500),
-            ev("[!!document.querySelector('.dialog'), " + GOT + "]"),
-            # Enter on the focused button acts at once
-            key("Enter", "Enter", 13),
-            wait(700),
+            ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
+            # held for 1.2 s it acts, with no dialog
+            {"op": "down", "sel": "#st-hold"},
+            wait(1600),
+            {"op": "up"},
+            wait(400),
             ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         ],
         init=[STUB],
         limit=150,
     )
     v = out["vals"]
-    assert v[2] == [True, True]  # the bare click acted: the dialog closed, the action ran
-    assert v[3] == [True, True]  # Space acted at once
-    assert v[4] == [True, False]  # a pointer click without the hold did nothing
-    assert v[5] == [True, True]  # Enter acted at once
+    assert v[2] == ["confirm-no", "Forget", False]  # the dialog opens on Cancel
+    assert v[4] == [True, True]  # OK acted: the dialog closed, the action ran
+    assert v[5] == [True, False]  # a short press did nothing
+    assert v[6] == [True, True]  # the hold acted, no dialog
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

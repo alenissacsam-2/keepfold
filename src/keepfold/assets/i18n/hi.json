@@ -119,7 +119,6 @@
   "Ask or keep anything…": "कुछ भी पूछें या रखें…",
   "Ask or keep in {cluster}…": "{cluster} में पूछें या रखें…",
   "Ask to confirm": "पूछकर पक्का करें",
-  "Ask to confirm and hold": "पूछकर पक्का करें और रोकें",
   "Ask your notes": "अपने नोट्स से पूछें",
   "Asked, not graded": "पूछा गया, ग्रेड नहीं हुआ",
   "Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.": "चैट से एक काल्पनिक नोट्स फ़ोल्डर के बारे में 60 सवाल पूछता है और जवाबों को स्कोर करता है। आपके अपने नोट्स और ब्राउज़िंग इस्तेमाल नहीं होते।",
@@ -336,7 +335,6 @@
   "Decisions": "फ़ैसले",
   "Delayed": "देर से",
   "Delete": "हटाएँ",
-  "Delete all chats": "सारी चैट हटाएँ",
   "Delete all chats?": "सारी चैट हटाएँ?",
   "Delete chat: {title}": "चैट हटाएँ: {title}",
   "Delete this chat?": "यह चैट हटाएँ?",
@@ -1071,7 +1069,6 @@
   "Playbook": "प्लेबुक",
   "Portrait": "पोर्ट्रेट",
   "Preferences": "पसंद",
-  "Press and hold, or press Enter": "दबाकर रखें, या Enter दबाएँ",
   "Privacy": "प्राइवेसी",
   "Private items stay hidden.": "निजी आइटम छिपे रहते हैं।",
   "Private notes and browsing": "निजी नोट्स और ब्राउज़िंग",
@@ -1519,7 +1516,6 @@
   "Unfold the sidebar": "साइडबार फैलाएँ",
   "Uninstall": "अनइंस्टॉल करें",
   "Uninstall Keepfold?": "Keepfold अनइंस्टॉल करें?",
-  "Uninstall Keepfold…": "Keepfold अनइंस्टॉल करें…",
   "Unlock Private": "निजी अनलॉक करें",
   "Unlock Private to see their titles.": "उनके टाइटल देखने के लिए निजी अनलॉक करें।",
   "Unmute": "अनम्यूट करें",
@@ -2516,5 +2512,9 @@
   "Reference": "संदर्भ",
   "Settings": "सेटिंग",
   "Type": "प्रकार",
-  "Your messages only": "सिर्फ़ आपके संदेश"
+  "Your messages only": "सिर्फ़ आपके संदेश",
+  "Hold to delete": "हटाने के लिए दबाए रखें",
+  "Hold to delete all chats": "सारी चैट हटाने के लिए दबाए रखें",
+  "Hold to forget": "भूलने के लिए दबाए रखें",
+  "Hold to uninstall Keepfold": "Keepfold अनइंस्टॉल करने के लिए दबाए रखें"
 }

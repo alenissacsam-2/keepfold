@@ -23,11 +23,12 @@
 }
 
 /* the checkbox: 22 px squircle, a hairline ring, ink when on; the 40 px hit area is the label around it */
-.k-box { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: var(--cardbg); box-shadow: 0 0 0 1.5px var(--color-edge); color: var(--color-eye); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-.k-box:active { transform: scale(0.97); }
+.k-box { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: var(--cardbg); box-shadow: 0 0 0 1.5px var(--color-edge); color: var(--color-eye); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold); }
+.k-box:not([data-disabled]):active { transform: scale(0.97); transition-duration: 80ms; }
+@media (hover: hover) { .k-box:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 6%); } }
 .k-box[data-checked] { background: var(--color-ink); box-shadow: none; }
 .k-box[data-disabled] { opacity: 0.5; cursor: not-allowed; }
-.k-box-i { display: grid; place-items: center; }
+.k-box-i { display: grid; place-items: center; animation: k-pop 160ms var(--ease-fold); } /* the check scales in, .6 to 1 */
 .k-box-i[hidden] { display: none; }
 .k-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 

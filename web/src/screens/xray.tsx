@@ -1,9 +1,8 @@
 import { Collapsible } from '@base-ui/react/collapsible';
-import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Row as KRow, State } from '../kit';
+import { Chip as KitChip, Row as KRow, State, TabPanel, Tabs } from '../kit';
 import { Panel, Empty, Choices, Button, Pick as Picker } from '../settings/ui';
 import { show } from '../route';
 import { post } from '../actions';
@@ -130,8 +129,7 @@ function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolea
   };
   // the reason is the button's description too (aria-description), so it is read without a tooltip
   const btn = (
-    <button type="button" className="k-chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
-      onClick={click}>{label}</button>
+    <KitChip selected={pressed} aria-disabled={why ? true : undefined} aria-description={why} onClick={click}>{label}</KitChip>
   );
   if (!why) return btn;
   return (
@@ -486,12 +484,8 @@ function Xray({ d: got }: { d: Data }) {
   if (!none) hadPins = true;
   return (
     <X.Provider value={ctx}>
-      <Tabs.Root value={xrayTab.v} onValueChange={(v) => { xrayTab.v = String(v); touch(); }}>
-        <Tabs.List className="xtab-list" aria-label={t('What to look at')}>
-          <Tabs.Tab value="apps" className="r3-tab">{t('AI apps')}</Tabs.Tab>
-          <Tabs.Tab value="recall" className="r3-tab">{t('Test recall')}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="apps">
+      <Tabs value={xrayTab.v} onChange={(v) => { xrayTab.v = v; touch(); }} label={t('What to look at')} items={[{ id: 'apps', label: t('AI apps') }, { id: 'recall', label: t('Test recall') }]}>
+        <TabPanel value="apps">
           <Panel id="xray-pinned" title={t('Pinned and muted')} note={String(d.pinned.length + d.muted.length)}>
             {none
               ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
@@ -505,9 +499,9 @@ function Xray({ d: got }: { d: Data }) {
                 <Empty kind="first" action={<Button onClick={() => show('connect', true)}>{t('Connect an AI app')}</Button>}>{t('When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.')}</Empty>
               </Panel>
             )}
-        </Tabs.Panel>
-        <Tabs.Panel value="recall"><Recall apps={d.clients} /></Tabs.Panel>
-      </Tabs.Root>
+        </TabPanel>
+        <TabPanel value="recall"><Recall apps={d.clients} /></TabPanel>
+      </Tabs>
     </X.Provider>
   );
 }

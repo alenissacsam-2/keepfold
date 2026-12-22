@@ -51,22 +51,39 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 /* on the ember fill a darker tag keeps white text above 4.5:1 (a white tag lightened the fill to 3.4:1) */
 .k-btn[data-variant="primary"] .k-t { background: rgb(0 0 0 / 0.24); }
 
-/* ---- Chip (a choice) and Pill (a fact) ---- */
-.k-chip, .k-pill {
-  box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: 17px;
+/* ---- Chip (a choice you can click) and Pill (a fact: an icon and words, no border, no fill; a border always means "click me") ---- */
+.k-chip {
+  box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 12px; border: 0; border-radius: 20px;
   background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair2); font: inherit; font-size: 13.5px; font-weight: 560; white-space: nowrap; text-decoration: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold), color 120ms var(--ease-fold), filter 120ms var(--ease-fold);
 }
-.k-chip { min-height: 40px; height: auto; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-.k-chip:active { transform: scale(0.97); transition-duration: 80ms; }
+.k-chip:not(:disabled):active { transform: scale(0.97); transition-duration: 80ms; }
 .k-chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
+.k-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.k-chip-ck { flex: none; animation: k-pop 150ms var(--ease-fold); }
+@media (hover: hover) {
+  .k-chip:not(:disabled, [aria-pressed="true"]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
+  .k-chip[aria-pressed="true"]:not(:disabled):hover { filter: brightness(1.15); }
+}
+.k-pill { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; color: var(--tx2); font-size: 13.5px; font-weight: 560; }
 
 /* ---- Badge ---- */
 .k-badge { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
 
-/* ---- Seg: a segmented pill ---- */
+/* ---- Seg and Tabs: the one pick-one look. A track; one pill (.k-seg-pill, moved by motion's layoutId) glides behind the chosen button ---- */
 .k-seg { display: inline-flex; box-sizing: border-box; height: 40px; padding: 4px; border-radius: 20px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); }
-.k-seg button { min-width: 40px; padding: 0 16px; border: 0; border-radius: 16px; background: transparent; color: var(--tx2); font: inherit; font-size: 13.5px; font-weight: 560; cursor: pointer; }
-.k-seg button[aria-checked="true"] { background: var(--onbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair); }
+.k-seg > button {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; padding: 0 16px; border: 0; border-radius: 16px; background: transparent; color: var(--tx2);
+  font: inherit; font-size: 13.5px; font-weight: 560; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: color 120ms var(--ease-fold), transform var(--duration-press) var(--ease-fold);
+}
+.k-seg > button:not(:disabled):active { transform: scale(0.97); transition-duration: 80ms; }
+.k-seg > button:is([aria-checked="true"], [aria-selected="true"]) { color: var(--tx); }
+.k-seg > button:disabled, .k-seg > button[data-disabled] { opacity: 0.45; cursor: not-allowed; }
+.k-seg-pill { position: absolute; inset: 0; border-radius: 16px; background: var(--onbg); box-shadow: 0 0 0 1px var(--hair); }
+.k-seg-t { position: relative; }
+@media (hover: hover) { .k-seg > button:not(:disabled, [aria-checked="true"], [aria-selected="true"]):hover { color: var(--tx); } }
 
 /* ---- Ring ---- */
 .k-ring { flex: none; color: var(--tx); }
@@ -84,16 +101,85 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-bars-days span[data-lit] { color: var(--tx); font-weight: 650; }
 
 @media (forced-colors: active) {
-  .k-tile, .k-chip, .k-pill, .k-btn[data-variant="secondary"] { border: 1px solid CanvasText; box-shadow: none; }
+  .k-tile, .k-chip, .k-pill-btn, .k-btn[data-variant="secondary"] { border: 1px solid CanvasText; box-shadow: none; }
   .k-btn[data-variant="primary"] { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; box-shadow: none; }
   .k-btn[data-variant="danger"] { border: 1px solid CanvasText; box-shadow: none; }
   .k-btn[data-done]::before { forced-color-adjust: none; background: ButtonText; }
-  .k-chip[aria-pressed="true"], .k-seg button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .k-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .k-seg-pill { forced-color-adjust: none; background: Highlight; box-shadow: none; }
+  .k-seg > button:is([aria-checked="true"], [aria-selected="true"]) { color: HighlightText; }
   .k-badge { border: 1px solid CanvasText; }
   .k-bars-row b[data-lit] { forced-color-adjust: none; }
   .k-bars-row b { background: GrayText; } .k-bars-row b[data-lit] { background: Highlight; box-shadow: none; }
 }
 
-/* a Pill that opens something (the privacy pill): the same neutral capsule, never ember, whatever is on */
-.k-pill-btn { border: 0; font: inherit; font-size: 13.5px; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+/* a Pill that opens something (the privacy pill): a neutral capsule you can click, never ember, whatever is on */
+.k-pill-btn { height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: 17px; background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair2); font: inherit; font-size: 13.5px; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .k-pill-btn:active { transform: scale(0.97); transition-duration: 80ms; }
+
+/* ---- Switch: a setting that applies at once. Track 44x26, thumb 22. The thumb springs across (a small overshoot) and squashes once mid-way, on a pointer only ---- */
+.k-sw {
+  position: relative; box-sizing: border-box; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--color-edge);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 150ms var(--ease-fold), box-shadow 150ms var(--ease-fold);
+}
+.k-sw::after { content: ""; position: absolute; inset: -7px -4px; } /* the look stays 26 px, the hit area is 40 */
+.k-sw-thumb { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 22px; height: 22px; border-radius: 11px; background: var(--tx2); transition: translate 250ms var(--ease-fold), scale 120ms var(--ease-fold), background-color 150ms var(--ease-fold); }
+.k-sw[data-checked] { background: var(--tx); box-shadow: none; }
+.k-sw[data-checked] .k-sw-thumb { translate: 18px 0; background: var(--cardbg); }
+html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
+.k-sw:not([data-disabled]):active .k-sw-thumb { scale: 0.94; }
+.k-sw[data-squash] .k-sw-thumb { animation: k-sw-squash 250ms var(--ease-fold); }
+@keyframes k-sw-squash { 50% { scale: 1.12 0.92; } }
+.k-sw[data-disabled] { opacity: 0.45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .k-sw-thumb { transition: background-color 150ms var(--ease-fold); } .k-sw[data-squash] .k-sw-thumb { animation: none; } }
+@media (forced-colors: active) {
+  .k-sw { border: 1px solid CanvasText; box-shadow: none; }
+  .k-sw-thumb { forced-color-adjust: none; background: CanvasText; }
+  .k-sw[data-checked] { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .k-sw[data-checked] .k-sw-thumb { background: HighlightText; }
+}
+
+/* ---- Status: an icon and a word, soft ink; a failure is the one in full ink ---- */
+.k-status { display: inline-flex; align-items: center; gap: 6px; color: var(--tx2); font-size: 13.5px; font-weight: 520; }
+.k-status svg { flex: none; }
+.k-status[data-s="bad"] { color: var(--tx); font-weight: 650; }
+
+/* ---- ChoiceCard: the chosen one gets a 2 px ink ring, a check badge in the corner and a 4 % tint ---- */
+.k-choice {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; border: 0; border-radius: calc(20px * var(--brm));
+  background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--duration-press) var(--ease-fold), box-shadow 120ms var(--ease-fold), background-color 120ms var(--ease-fold);
+}
+.k-choice:not([data-disabled]):active { transform: scale(0.97); transition-duration: 80ms; }
+.k-choice-name { font-size: 15px; font-weight: 650; padding-inline-end: 24px; }
+.k-choice-detail { color: var(--tx2); font-size: 13.5px; line-height: 1.4; text-wrap: pretty; }
+.k-choice-badge { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--tx); color: var(--cardbg); opacity: 0; scale: 0.6; transition: opacity 150ms var(--ease-fold), scale 150ms var(--ease-fold); }
+.k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); box-shadow: 0 0 0 2px var(--tx); }
+.k-choice[data-checked] .k-choice-badge { opacity: 1; scale: 1; }
+.k-choice[data-disabled] { cursor: not-allowed; color: var(--tx2); }
+@media (hover: hover) { .k-choice:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 3%); } }
+@media (prefers-reduced-motion: reduce) { .k-choice-badge { scale: 1; transition: opacity 120ms var(--ease-fold); } }
+@media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+
+/* ---- Kbd: a keycap, one key each ---- */
+.k-kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair), inset 0 -1px 0 var(--hair2); color: var(--tx2); font: inherit; font-size: 12px; font-weight: 560; line-height: 1; }
+@media (forced-colors: active) { .k-kbd { border: 1px solid CanvasText; box-shadow: none; } }
+
+/* ---- HoldBtn: hold to confirm. The fill runs left to right over 1.2 s (linear) while held and back in 200 ms when let go ---- */
+.k-hold { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.k-hold-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--em) 20%, transparent); clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-fold); }
+.k-hold[data-phase="holding"] .k-hold-fill, .k-hold[data-phase="done"] .k-hold-fill { clip-path: inset(0); }
+.k-hold[data-phase="holding"] .k-hold-fill { transition: clip-path 1.2s linear; }
+.k-hold-t { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+@media (forced-colors: active) { .k-hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; } }
+
+/* ---- Skeleton: static tinted bars (no shimmer) in the shape of the page, shown by Handoff after 300 ms and cross-faded out ---- */
+.k-bone { display: block; max-width: 100%; border-radius: 7px; background: var(--fill); }
+.k-hand { position: relative; }
+.k-hand-new { animation: k-fade-in 180ms var(--ease-fold); }
+.k-hand-old { position: absolute; inset: 0 0 auto 0; pointer-events: none; animation: k-fade-out 180ms var(--ease-fold) forwards; }
+@keyframes k-fade-in { from { opacity: 0; } }
+@keyframes k-fade-out { to { opacity: 0; } }
+@media (forced-colors: active) { .k-bone { border: 1px solid GrayText; background: transparent; } }
+.k-seg[role="tablist"] { margin-bottom: 16px; } /* Tabs sit above their panel */
+.k-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }

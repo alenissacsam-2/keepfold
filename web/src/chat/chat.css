@@ -183,16 +183,6 @@ button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
 .field > label:not(.check), .field > .lbl, legend.lbl { display: block; margin: 0 0 4px; padding: 0; font-weight: 600; }
 .field .help { margin-top: 4px; }
 .ctl { display: flex; align-items: center; gap: 8px; }
-.sel {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-width: 160px; min-height: 44px; padding: 0 14px; font: inherit; color: var(--tx);
-  background: var(--cardbg); border: 0; border-radius: 22px; box-shadow: 0 0 0 1px var(--hair2); cursor: pointer;
-}
-.sel-pos { z-index: 45; }
-.sel-pop { box-sizing: border-box; min-width: var(--anchor-width); padding: 6px; color: var(--tx); background: var(--cardbg); border-radius: 18px; box-shadow: var(--cardsh), 0 0 0 1px var(--hair2); }
-.sel-pop:focus { outline: none; }
-.sel-item { position: relative; display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 4px 12px 4px 36px; border-radius: 12px; cursor: pointer; }
-.sel-item[data-highlighted] { background: var(--fill); }
-.sel-ck { position: absolute; left: 12px; display: grid; }
 .sl { width: min(240px, 100%); }
 .sl-ctl { display: flex; align-items: center; height: 44px; touch-action: none; }
 .sl-track { position: relative; width: 100%; height: 4px; background: var(--hair2); border-radius: 2px; }
@@ -214,7 +204,6 @@ button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
   .cite[aria-pressed="true"], .src-pill[aria-pressed="true"] { border: 2px solid Highlight; }
   .chat-item.on .chat-open { outline: 2px solid Highlight; }
   .pk-row[aria-selected="true"] { outline: 2px solid Highlight; }
-  .sel-item[data-highlighted] { outline: 2px solid Highlight; }
   .chat-cb { forced-color-adjust: none; box-shadow: none; border: 1px solid ButtonText; }
   .chat-cb[data-checked] { border-width: 3px; background: Canvas; color: CanvasText; }
   .sl-thumb { forced-color-adjust: none; background: ButtonText; border-color: Canvas; }
@@ -228,7 +217,6 @@ button.src-pill:active { transform: scale(0.97); transition-duration: 80ms; }
 html[data-sky="night"] .msg.you .bub, :root[data-theme="dark"] .msg.you .bub { background: var(--stone); color: var(--tx); box-shadow: 0 0 0 1px var(--hair2), inset 0 1px 0 rgb(255 255 255 / 0.08); }
 
 /* ---- W5: soft fact badges, the starters card, the quiet empty Past chats, the "#" button ---- */
-.chat-bar .k-pill { background: var(--fill); box-shadow: none; } /* a fact, not a button: no ring */
 .chat-starters.k-tile { padding: 12px; }
 .chat-past-none { padding: 0 4px; }
 .chat-past-none p { margin: 0; }

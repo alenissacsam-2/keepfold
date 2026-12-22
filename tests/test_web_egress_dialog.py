@@ -429,7 +429,7 @@ def test_a_toast_over_an_open_dialog_shows_in_it_is_announced_and_its_close_butt
             ev("document.getElementById('st-error').click(); 0"),
             wait(400),
             ev(
-                "[document.getElementById('alert-sheet').textContent, document.querySelector('#egress .toast-torn') !== null]"
+                "[document.getElementById('alert-sheet').textContent, document.querySelector('#egress .toast-ic') !== null]"
             ),
             # closing the dialog hands the toast back to the page, which keeps showing it
             *ESC,

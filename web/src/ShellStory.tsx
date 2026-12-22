@@ -2,7 +2,7 @@ import { t } from './i18n';
 import { Dialog } from '@base-ui/react/dialog';
 import { useRef, useState } from 'react';
 import DialogSheet from './DialogSheet';
-import { Row, State, Tile } from './kit';
+import { HoldBtn, Row, State, Tile } from './kit';
 import { Button, Choices, Panel, Pre, Steps } from './settings/ui';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
 import { setRecall, useEyes } from './eyes';
@@ -27,7 +27,7 @@ function Feedback() {
       </Button>
       <SavedMark on={on} />
       <Button id="st-confirm" onClick={() => confirmDialog({ title: t('Apply these changes?'), ok: t('Apply'), run: () => toast(t('Applied.')), body: <p>{t('Keepfold will change these files.')}</p> })}>{t('Ask to confirm')}</Button>
-      <Button id="st-hold" onClick={() => confirmDialog({ title: t('Forget this chat?'), ok: t('Forget'), hold: true, run: () => toast(t('Forgotten.')), body: <p>{t('The chat is removed from your notes.')}</p> })}>{t('Ask to confirm and hold')}</Button>
+      <HoldBtn id="st-hold" onHold={() => toast(t('Forgotten.'))} onOpen={() => confirmDialog({ title: t('Forget this chat?'), ok: t('Forget'), cancelFirst: true, run: () => toast(t('Forgotten.')), body: <p>{t('The chat is removed from your notes.')}</p> })}>{t('Hold to forget')}</HoldBtn>
       <Button id="st-busy" onClick={() => { document.body.dataset.busy = String(Number(document.body.dataset.busy ?? 0) + 1); return new Promise((r) => setTimeout(r, 700)); }}>{t('Do something slow')}</Button>
       <Button id="st-recall" onClick={() => setRecall(true)}>{t('Start a recall')}</Button>
       <Button id="st-recall-off" onClick={() => setRecall(false)}>{t('End the recall')}</Button>

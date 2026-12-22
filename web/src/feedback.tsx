@@ -2,7 +2,7 @@ import { t } from './i18n';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Toast } from '@base-ui/react/toast';
 import { animate } from 'motion';
-import { Check, X } from 'lucide-react';
+import { Check, CircleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { app } from './state';
 import Btn from './kit/Btn';
@@ -18,11 +18,8 @@ let heldAt = 0; // when the hold began (0: not held); Base UI's timer is paused 
 const live = createStore({ on: false }); // a visible toast is being read already
 type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void] };
 
-/** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text. */
-export function toast(msg: string, o: ToastOpts = {}) {
-  if (current) manager.close(current); // one message at a time
-  // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
-  const timeout = o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length);
+function add(msg: string, o: ToastOpts, timeout: number, data?: { p: number }): string {
+  if (current) manager.close(current); // one message at a time; the old one fades while the new one rises
   endsAt = Date.now() + timeout;
   if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
   const id: string = manager.add({
@@ -32,6 +29,7 @@ export function toast(msg: string, o: ToastOpts = {}) {
     // with focusable buttons inside. Our own live regions (below) say every toast, an error assertively.
     priority: 'low',
     timeout,
+    data,
     actionProps: o.action ? { children: o.action[0], onClick: () => { manager.close(id); o.action?.[1](); } } : undefined,
     onClose: () => {
       if (current === id) {
@@ -44,9 +42,39 @@ export function toast(msg: string, o: ToastOpts = {}) {
   current = id;
   live.set({ on: true });
   say(msg, o.kind === 'error');
+  return id;
+}
+
+/** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text. */
+export function toast(msg: string, o: ToastOpts = {}) {
+  // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
+  add(msg, o, o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length));
 }
 toast.error = (msg: string) => toast(msg, { kind: 'error' });
 toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
+
+/** A toast that shows progress and then turns into its result in place: `const p = toast.progress('Downloading…'); p.set(0.4, 'Downloading 40%'); p.done('Ready')` (or `p.fail('Failed')`).
+ *  Its bar fills left to right; it stays until `done` or `fail`. Said to assistive tech at 25, 50, 75 and 100 % only. */
+toast.progress = (msg: string) => {
+  const id = add(msg, {}, 0, { p: 0 });
+  let said = 0;
+  const end = (m: string, kind: 'ok' | 'error') => {
+    const timeout = kind === 'error' ? 6000 : 3000;
+    endsAt = Date.now() + timeout;
+    manager.update(id, { title: m, type: kind, timeout, data: undefined });
+    say(m, kind === 'error');
+  };
+  return {
+    set(p: number, label?: string) {
+      const f = Math.min(1, Math.max(0, p));
+      manager.update(id, { data: { p: f }, ...(label ? { title: label } : {}) });
+      const q = Math.floor(f * 4);
+      if (q > said) { said = q; if (label) say(label); }
+    },
+    done: (m: string) => end(m, 'ok'),
+    fail: (m: string) => end(m, 'error'),
+  };
+};
 
 // A toast being held (pointer over it, focus in it) keeps at least 1 s once let go: app.js's
 // toastHold, Math.max(1000, toastEnd - Date.now()). Base UI pauses and resumes its timer itself;
@@ -74,14 +102,18 @@ function ToastList() {
   const { toasts } = Toast.useToastManager();
   return toasts.map((ti) => (
     <Toast.Root key={ti.id} toast={ti} className="toast">
-      {ti.type === 'error' && <span className="toast-torn" aria-hidden="true" />}
       <Toast.Content className="toast-body">
+        {ti.type === 'error' && <CircleAlert className="toast-ic" size={18} strokeWidth={1.75} aria-hidden="true" />}
         <Toast.Title className="toast-msg" />
         {ti.actionProps && <Toast.Action className="k-btn" data-variant="secondary" data-sm="" />}
         <Toast.Close className="toast-x" aria-label={t('Close the message')} aria-hidden={false}>
           <X size={16} strokeWidth={1.75} aria-hidden="true" />
         </Toast.Close>
       </Toast.Content>
+      {typeof (ti.data as { p?: number } | undefined)?.p === 'number' && (
+        <span className="toast-bar" style={{ '--p': (ti.data as { p: number }).p } as React.CSSProperties} role="progressbar" aria-label={String(ti.title ?? '')}
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((ti.data as { p: number }).p * 100)} />
+      )}
     </Toast.Root>
   ));
 }
@@ -194,92 +226,12 @@ export function SavedMark({ on }: { on: boolean }) {
   ) : null;
 }
 
-/* ---- confirm (R14): one alert dialog for the page. Hold to confirm (600 ms) only where a caller
-   says so: delete chats, uninstall, Forget and Remove actions. The hold is for a pointer: Enter or Space on the focused button, and a
-   bare click from a switch or a screen reader, confirm at once. cancelFirst: Cancel takes focus first without a hold ---- */
-export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; hold?: boolean; cancelFirst?: boolean };
+/* ---- confirm (R14): one alert dialog for the page. An irreversible action is a HoldBtn (kit) that confirms by being held; this dialog is
+   its screen-reader path and the confirm of everything else. cancelFirst: Cancel takes focus first ---- */
+export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; cancelFirst?: boolean };
 const cf = createStore({ spec: null as ConfirmSpec | null });
 export const confirmDialog = (spec: ConfirmSpec) => cf.set({ spec });
 export const closeConfirm = () => cf.set({ spec: null });
-export const HOLD_MS = 600;
-
-function HoldButton({ label, done }: { label: string; done: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const run = useRef({ raf: 0, fire: 0, t0: 0 });
-  const touched = useRef(false); // a pointer went down on this button: its click is not a bare activation
-  const stop = () => {
-    const r = run.current;
-    cancelAnimationFrame(r.raf);
-    clearTimeout(r.fire);
-    r.t0 = 0;
-    ref.current?.style.setProperty('--hold', '0');
-  };
-  const start = () => {
-    const r = run.current;
-    if (r.t0) return;
-    r.t0 = performance.now();
-    const tick = () => {
-      ref.current?.style.setProperty('--hold', String(Math.min(1, (performance.now() - r.t0) / HOLD_MS)));
-      r.raf = requestAnimationFrame(tick);
-    };
-    tick();
-    r.fire = window.setTimeout(() => {
-      stop();
-      done();
-    }, HOLD_MS);
-  };
-  useEffect(() => stop, []);
-  const key = (e: React.KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
-  return (
-    <button
-      ref={ref}
-      id="confirm-ok"
-      type="button"
-      className="k-btn hold"
-      data-variant="primary"
-      aria-describedby="hold-hint"
-      onPointerDown={(e) => {
-        touched.current = true;
-        if (e.button !== 0) return;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        start();
-      }}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onKeyDown={(e) => {
-        if (!key(e)) return;
-        e.preventDefault();
-        // the plain way for a keyboard: Enter or Space acts at once (Cancel has the focus first, so a stray key never gets here)
-        if (!e.repeat) {
-          stop();
-          done();
-        }
-      }}
-      onKeyUp={(e) => {
-        if (!key(e)) return;
-        e.preventDefault(); // Space would click on release
-      }}
-      onBlur={() => {
-        stop();
-        touched.current = false;
-      }}
-      onClick={(e) => {
-        e.preventDefault();
-        // a bare activation (a screen reader or a switch sends a click with no pointer or key before
-        // it, detail 0): the dialog is already the confirmation, so it acts at once. The pointer
-        // keeps the 600 ms hold; a key acts at once (onKeyDown).
-        if (e.detail === 0 && !touched.current) {
-          stop();
-          done();
-        }
-        touched.current = false;
-      }}
-    >
-      <span className="hold-fill" aria-hidden="true" />
-      <span className="hold-label">{label}</span>
-    </button>
-  );
-}
 
 /* One confirm for the page. While a sheet is open the confirm is drawn inside the sheet's popup (DialogSheet passes
    inSheet), so Base UI sees one dialog nested in the other: two unrelated modals would fight over focus without end. */
@@ -298,7 +250,7 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
     <AlertDialog.Root open={!!spec} onOpenChange={(o) => !o && closeConfirm()}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="scrim" />
-        <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.hold || s?.cancelFirst ? 'confirm-no' : 'confirm-ok')}>
+        <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.cancelFirst ? 'confirm-no' : 'confirm-ok')}>
           {s && (
             <>
               <AlertDialog.Title className="dialog-title">{s.title}</AlertDialog.Title>
@@ -306,17 +258,12 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                 {s.body}
               </AlertDialog.Description>
               <div className="dialog-actions">
-                {s.hold && <span id="hold-hint" className="hold-hint">{t('Press and hold, or press Enter')}</span>}
                 <AlertDialog.Close id="confirm-no" className="k-btn" data-variant="secondary">
                   {t('Cancel')}
                 </AlertDialog.Close>
-                {s.hold ? (
-                  <HoldButton label={s.ok} done={() => { closeConfirm(); s.run(); }} />
-                ) : (
-                  <Btn id="confirm-ok" variant="primary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
-                    {s.ok}
-                  </Btn>
-                )}
+                <Btn id="confirm-ok" variant="primary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
+                  {s.ok}
+                </Btn>
               </div>
             </>
           )}

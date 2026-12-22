@@ -118,7 +118,6 @@
   "Ask or keep anything…": "എന്തും ചോദിക്കൂ അല്ലെങ്കിൽ സൂക്ഷിക്കൂ…",
   "Ask or keep in {cluster}…": "{cluster}-ൽ ചോദിക്കൂ അല്ലെങ്കിൽ സൂക്ഷിക്കൂ…",
   "Ask to confirm": "സ്ഥിരീകരണം ചോദിക്കുക",
-  "Ask to confirm and hold": "സ്ഥിരീകരണം ചോദിച്ച് നിർത്തിവയ്ക്കുക",
   "Ask your notes": "നോട്ടുകളോട് ചോദിക്കൂ",
   "Asked, not graded": "ചോദിച്ചു, ഗ്രേഡ് ചെയ്തില്ല",
   "Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.": "ചാറ്റിനോട് ഒരു സാങ്കൽപ്പിക നോട്ട്സ് ഫോൾഡർ സംബന്ധിച്ച 60 ചോദ്യങ്ങൾ ചോദിച്ച് ഉത്തരങ്ങൾക്ക് സ്കോർ നൽകും. നിങ്ങളുടെ സ്വന്തം നോട്ടുകളും ബ്രൗസിങ്ങും ഉപയോഗിക്കില്ല.",
@@ -335,7 +334,6 @@
   "Decisions": "തീരുമാനങ്ങൾ",
   "Delayed": "വൈകി",
   "Delete": "ഡിലീറ്റ് ചെയ്യുക",
-  "Delete all chats": "എല്ലാ ചാറ്റുകളും ഡിലീറ്റ് ചെയ്യുക",
   "Delete all chats?": "എല്ലാ ചാറ്റുകളും ഡിലീറ്റ് ചെയ്യട്ടേ?",
   "Delete chat: {title}": "ചാറ്റ് ഡിലീറ്റ് ചെയ്യുക: {title}",
   "Delete this chat?": "ഈ ചാറ്റ് ഡിലീറ്റ് ചെയ്യട്ടേ?",
@@ -1070,7 +1068,6 @@
   "Playbook": "പ്ലേബുക്ക്",
   "Portrait": "പോർട്രെയ്റ്റ്",
   "Preferences": "ഇഷ്ടങ്ങൾ",
-  "Press and hold, or press Enter": "അമർത്തിപ്പിടിക്കുക, അല്ലെങ്കിൽ Enter അമർത്തുക",
   "Privacy": "സ്വകാര്യത",
   "Private items stay hidden.": "സ്വകാര്യ ഇനങ്ങൾ മറച്ചുതന്നെ നിൽക്കും.",
   "Private notes and browsing": "സ്വകാര്യ നോട്ടുകളും ബ്രൗസിങ്ങും",
@@ -1518,7 +1515,6 @@
   "Unfold the sidebar": "സൈഡ്ബാർ വികസിപ്പിക്കുക",
   "Uninstall": "അൺഇൻസ്റ്റാൾ ചെയ്യുക",
   "Uninstall Keepfold?": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യട്ടേ?",
-  "Uninstall Keepfold…": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യുക…",
   "Unlock Private": "സ്വകാര്യം അൺലോക്ക് ചെയ്യുക",
   "Unlock Private to see their titles.": "അവയുടെ ടൈറ്റിലുകൾ കാണാൻ സ്വകാര്യം അൺലോക്ക് ചെയ്യൂ.",
   "Unmute": "അൺമ്യൂട്ട്",
@@ -2515,5 +2511,9 @@
   "Reference": "റഫറൻസ്",
   "Settings": "ക്രമീകരണങ്ങൾ",
   "Type": "തരം",
-  "Your messages only": "നിങ്ങളുടെ സന്ദേശങ്ങൾ മാത്രം"
+  "Your messages only": "നിങ്ങളുടെ സന്ദേശങ്ങൾ മാത്രം",
+  "Hold to delete": "ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to delete all chats": "എല്ലാ ചാറ്റുകളും ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to forget": "മറക്കാൻ അമർത്തിപ്പിടിക്കുക",
+  "Hold to uninstall Keepfold": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക"
 }

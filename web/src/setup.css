@@ -10,7 +10,7 @@
 .csteps .how li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 12px; }
 .how.prompts { padding: 0; list-style: none; }
 .st-in.wide { flex: 1 1 24ch; width: auto; min-width: 0; max-width: none; }
-.st-field-row .st-select { flex: none; }
+.st-field-row .k-sel { flex: none; }
 @media (max-width: 599.98px) { .st-in.wide { flex-basis: 100%; } }
 a.k-btn { text-decoration: none; }
 a.k-btn[data-variant="ghost"] { text-decoration: underline; }

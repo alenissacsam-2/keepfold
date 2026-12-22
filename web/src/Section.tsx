@@ -1,10 +1,10 @@
 import { t } from './i18n';
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
-import { Icon } from './kit';
+import { Handoff, Icon } from './kit';
 import { Button, Panel } from './settings/ui';
 import { embedded } from './api';
 import { SCREENS } from './screens';
-import { QueueSkeleton, WrapSkeleton } from './screens/skeleton';
+import { ChatSkeleton, QueueSkeleton, StatusSkeleton, WrapSkeleton } from './screens/skeleton';
 import PageSkeleton from './settings/Skeleton';
 import { useSection } from './lifecycle';
 import { ArrowLeft } from 'lucide-react';
@@ -17,8 +17,12 @@ const focusKey = (e: Element) => (e.id ? '#' + e.id : e.getAttribute('name') ? `
   : e.getAttribute('aria-label') || e.textContent || '');
 type Spot = { tag: string; key: string; n: number };
 
-// the first answer: tiles shaped like the page that comes (Needs you and the wrap-up have their own shapes)
-const Loading = ({ id }: { id: SectionId }) => (id === 'review' ? <QueueSkeleton /> : id === 'tonight' ? <WrapSkeleton /> : <PageSkeleton />);
+// the first answer: tiles shaped like the page that comes (Needs you, the wrap-up, Chat and Status have their own shapes)
+const SHAPE: Partial<Record<SectionId, () => React.JSX.Element>> = { review: QueueSkeleton, tonight: WrapSkeleton, chat: ChatSkeleton, status: StatusSkeleton };
+const Loading = ({ id }: { id: SectionId }) => {
+  const Shape = SHAPE[id] ?? PageSkeleton;
+  return <Shape />;
+};
 
 // The body of one page: the page's screen (screens.ts) under the one lifecycle (lifecycle.ts). The h1 and the lede are the
 // shell's page head (App.tsx); a page with no server (embedded) draws no body, as a screen would ask the app for one.
@@ -61,7 +65,7 @@ export default function Section({ id }: { id: SectionId }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) spot.current = null;
         }}
       >
-        {entry.has ? screen(entry.data) : <Loading id={id} />}
+        <Handoff key={id} ready={entry.has} skeleton={<Loading id={id} />}>{entry.has ? screen(entry.data) : null}</Handoff>
       </div>
     );
   }

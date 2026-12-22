@@ -162,7 +162,7 @@ function Model({ d }: { d: Data }) {
           actions={none ? acts : undefined} />
         <SettingsRow id="llm-on" label={t('Use the local model')}
           detail={t('On: Keepfold may start LM Studio and load the chosen model, and the browse import asks it for short summaries of your private pages. Off: the browse import uses rules and the search model only; Chat still uses a model that is already running.')}
-          check={{ checked: d.enabled === true, onChange: async (v) => {
+          check={{ switch: true, checked: d.enabled === true, onChange: async (v) => {
             const r = await post('/api/llm/settings', { enabled: v });
             if (!r) return false;
             toast.ok(v ? t('Local model on.') : t('Local model off.'));

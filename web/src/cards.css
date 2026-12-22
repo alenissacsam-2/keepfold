@@ -36,9 +36,8 @@
 
 /* the keys line under the card, and the words of the chips under the page */
 .rc-help { margin: 14px 0 0; max-width: 62ch; font-size: 13.5px; }
-.rc-help .keycap { margin-inline: 1px; }
+.rc-help .k-kbd { margin-inline: 1px; }
 @media (hover: none) { .rc-help { display: none; } }
-.keycap { display: inline-block; box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); font: inherit; font-size: 12px; font-weight: 560; line-height: 20px; text-align: center; color: var(--tx); }
 .vchip { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 24px; padding: 0 10px; border: 1px solid var(--color-edge); border-radius: 12px; font-size: 12.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--tx); vertical-align: 1px; }
 .vchip[data-vocab="expiring"] { border-style: dotted; border-width: 2px; }
 .vchip[data-vocab="superseded"] { border-style: dashed; }
@@ -85,7 +84,7 @@ html[data-input="key"] .rc-panel { transition: none; }
   .rc-unfold { animation: none; }
 }
 @media (forced-colors: active) {
-  .rc-diff, .keycap, .rc-acts .k-btn[data-key]::after { border: 1px solid CanvasText; }
+  .rc-diff, .rc-acts .k-btn[data-key]::after { border: 1px solid CanvasText; }
   .radio-dot { forced-color-adjust: none; background: Highlight; }
 }
 .rc-acts .k-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }

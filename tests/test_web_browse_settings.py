@@ -62,7 +62,7 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
         [
             ev(BOARDS),
             ev(
-                "[...document.querySelectorAll('#b-privacy .st-select')].map((b) => [b.id, b.getAttribute('aria-label'), b.textContent])"
+                "[...document.querySelectorAll('#b-privacy .k-sel')].map((b) => [b.id, b.getAttribute('aria-label'), b.textContent])"
             ),
             ev(
                 "[...document.querySelectorAll('#b-privacy [role=checkbox]')].map((c) => [document.getElementById(c.getAttribute('aria-labelledby')).textContent, c.getAttribute('aria-checked')])"
@@ -71,8 +71,8 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
                 "[...document.querySelectorAll('#b-privacy textarea')].map((t) => [t.id, t.rows, t.labels[0].textContent, document.getElementById(t.getAttribute('aria-describedby')).textContent, t.value])"
             ),
             click("#b-aud-adult"),
-            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
+            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            ev("[...document.querySelectorAll('.k-pop-item')].map((i) => i.textContent)"),
             key("Escape", "Escape", 27),
             wait(200),
             ev(
@@ -150,15 +150,15 @@ def test_privacy_save_posts_the_form_says_saved_and_reloads(tmp_path, url):
             ev("[document.querySelector('#b-vis .saved') === null, " + POSTS + ".length]"),
             click("#b-local [role=checkbox]"),
             click("#b-aud-adult"),
-            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            click(".st-item[data-opt=cloud]"),
-            wt("!document.querySelector('.st-popup[data-open]')"),
+            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            click(".k-pop-item[data-opt=cloud]"),
+            wt("!document.querySelector('.k-pop[data-open]')"),
             click("#b-aud-drugs"),
-            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             wait(200),
             key("ArrowUp", "ArrowUp", 38),
             key("Enter", "Enter", 13),
-            wt("!document.querySelector('.st-popup[data-open]')"),
+            wt("!document.querySelector('.k-pop[data-open]')"),
             typ("#b-deny", "ads.example.net\ntracker.example.org"),
             typ("#b-allow", "only.example.com"),
             typ("#b-private", "diary.example.net"),
@@ -206,7 +206,7 @@ def test_a_failed_save_says_why_and_keeps_the_edits(tmp_path, url):
             click("#b-privacy [aria-label='Save: Privacy']"),
             wt("(" + TOASTS + ").includes('domain list is too long')"),
             ev("document.querySelector('#b-deny').value"),
-            ev("document.querySelector('.toast-torn') !== null"),
+            ev("document.querySelector('.toast-ic') !== null"),
         ],
     )
     clean(out)
@@ -238,9 +238,9 @@ def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only
         [
             ev("document.querySelector('#c-base') === null"),
             click("#c-provider"),
-            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
-            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
-            click(".st-item[data-opt=custom]"),
+            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            ev("[...document.querySelectorAll('.k-pop-item')].map((i) => i.textContent)"),
+            click(".k-pop-item[data-opt=custom]"),
             wt("!!document.querySelector('#c-base')"),
             ev("document.querySelector('label[for=c-base]').textContent"),
             typ("#c-base", "http://example.com"),

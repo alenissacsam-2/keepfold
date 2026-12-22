@@ -38,8 +38,6 @@
 .wu-s { margin: 2px 0 0; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
 .wu-v { flex: none; font-size: 13.5px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
 .wu-line { display: block; }
-.wu-state { height: auto; padding: 0; background: none; box-shadow: none; border: 0; font-size: 13.5px; color: var(--tx2); } /* a status word, not a button */
-.wu-state[data-s="bad"], .wu-state[data-s="warn"] { color: var(--tx); font-weight: 650; }
 
 /* kept today: the hours of the day, each with its items in time order */
 .wu-hour { margin: 0 0 12px; }

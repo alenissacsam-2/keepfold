@@ -1,6 +1,7 @@
 import { Crosshair, Gem, X } from 'lucide-react';
 import { isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Btn, Chip, Pill, State } from '../../kit';
+import { byKey } from '../../kit/spring';
 import Tip from '../../Tip';
 import { toast } from '../../feedback';
 import { useStore } from '../../store';
@@ -209,8 +210,19 @@ export default function Reader() {
   const { home } = useStore(dash);
   const el = useRef<HTMLElement>(null), h2 = useRef<HTMLHeadingElement>(null);
   const top = 0; // the reader docks to the top of the window: the shell has no header bar
+  // it stays mounted for its exit (200 ms, shorter than the 280 ms enter) and shows the page it was on; a key closes it at once
+  const last = useRef(id);
+  const [leaving, setLeaving] = useState(false);
+  if (id != null) last.current = id;
+  useEffect(() => {
+    if (id != null || last.current == null) return setLeaving(false);
+    setLeaving(!byKey());
+    const done = setTimeout(() => { last.current = null; setLeaving(false); }, byKey() ? 0 : 200);
+    return () => clearTimeout(done);
+  }, [id]);
+  const sid = id ?? (leaving ? last.current : null);
   const m = home ? modelOf(home) : null;
-  const p = id && m ? m.pages.get(id) : undefined, n = id && m ? m.gn.get(id) : undefined;
+  const p = sid && m ? m.pages.get(sid) : undefined, n = sid && m ? m.gn.get(sid) : undefined;
   const there = !!(p || n);
   useLayer(id != null, readerBus.close);
   useEffect(() => {
@@ -226,13 +238,13 @@ export default function Reader() {
     el.current?.scrollTo({ top: 0 });
     h2.current?.focus({ preventScroll: true });
   }, [id, there]);
-  if (id == null || !home || !m || !there) return null;
+  if (sid == null || !home || !m || !there) return null;
   const lobe = p ? m.clusters.get(p.cluster ?? '') : null, d = p ? String(p.date || p.updated || '') : '';
   const vault = String(home.vault_name ?? '');
   const sw = p ? regionColor(home, p.cluster) : null;
   const head: ChatHead | null = p ? splitChatHead(String(p.body ?? '')).head : null;
   return (
-    <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} style={{ top }}>
+    <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} style={{ top }} data-leaving={id == null ? '' : undefined}>
       <div className="rd-head">
         <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
         <Tip label={t('Close the reader (Esc)')} side="bottom">

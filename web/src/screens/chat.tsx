@@ -4,10 +4,11 @@ import { daysAgo } from '../ago';
 import { Bot, Failed, Missing, User } from '../chat/Message';
 import { Composer } from '../chat/Composer';
 import { modelPill, sourcesPill } from '../chat/honest';
-import { Btn, Icon, Pill, Tile } from '../kit';
+import { Btn, HoldBtn, Icon, Pill, Tile } from '../kit';
+import Tip from '../Tip';
 import { ChatSettings } from '../chat/Settings';
 import {
-  attachFile, cs, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
+  attachFile, cs, deleteChat, followEnd, onScroll, openChat, removeChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
 } from '../chat/state';
 import '../chat/chat.css';
 import { registerAction } from '../palette';
@@ -73,9 +74,11 @@ function PastChats({ chats, id }: { chats: ChatItem[]; id: string | null }) {
               <span className="t">{c.title}</span>
               <span className="d">{daysAgo(c.updated)}</span>
             </button>
-            <Btn variant="ghost" className="chat-del" aria-label={t('Delete chat: {title}', { title: c.title })} onClick={() => deleteChat(c)}>
-              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-            </Btn>
+            <Tip label={t('Hold to delete')} side="bottom">
+              <HoldBtn variant="ghost" className="chat-del" aria-label={t('Delete chat: {title}', { title: c.title })} onHold={() => void removeChat(c)} onOpen={() => deleteChat(c)}>
+                <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              </HoldBtn>
+            </Tip>
           </li>
         ))}
       </ul>

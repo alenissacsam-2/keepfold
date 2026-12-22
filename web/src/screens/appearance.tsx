@@ -62,7 +62,7 @@ function Feel() {
         actions={<Seg label={t('Sound')} value={mode} items={SOUND_MODES.map((m) => ({ id: m, label: soundName(m) }))} onChange={(m) => { setSoundMode(m as SoundMode); play('keep'); }} />} />
       <SettingsRow id="row-fidget" label={t('Let the mascot fidget')}
         detail={t('On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.')}
-        check={{ checked: fidget, onChange: (v) => setFidget(v), quiet: true }} />
+        check={{ switch: true, checked: fidget, onChange: (v) => setFidget(v), quiet: true }} />
     </>
   );
 }

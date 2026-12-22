@@ -1,15 +1,14 @@
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Popover } from '@base-ui/react/popover';
-import { Select } from '@base-ui/react/select';
 import { Slider } from '@base-ui/react/slider';
-import { Check, ChevronsUpDown, Settings2 } from 'lucide-react';
+import { Check, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { job } from '../actions';
-import { Btn } from '../kit';
+import { Btn, HoldBtn, Select } from '../kit';
 import { SavedMark, useSaved } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { cs, deleteAll, saveSetting, type Settings } from './state';
+import { cs, deleteAll, removeAll, saveSetting, type Settings } from './state';
 import type { Job } from '../job';
 
 /* Chat settings (INVENTORY R3): a Base UI Popover from a top-bar button, the same controls in the
@@ -26,26 +25,7 @@ function Pick<V extends string | number>({ id, label, items, value, onChange, ma
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div className="ctl">
-        <Select.Root items={items} value={value} onValueChange={(v) => v != null && onChange(v)}>
-          <Select.Trigger id={id} className="sel">
-            <Select.Value />
-            <Select.Icon><ChevronsUpDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner className="sel-pos" sideOffset={4} alignItemWithTrigger={false}>
-              <Select.Popup className="sel-pop">
-                <Select.List>
-                  {items.map((i) => (
-                    <Select.Item key={i.value} value={i.value} className="sel-item">
-                      <Select.ItemIndicator className="sel-ck"><Check size={16} strokeWidth={1.75} aria-hidden="true" /></Select.ItemIndicator>
-                      <Select.ItemText>{i.label}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
+        <Select id={id} value={value} onChange={onChange} groups={[{ items }]} />
         {mark}
       </div>
     </div>
@@ -142,7 +122,7 @@ function Body({ set }: { set: Settings }) {
         <Check1 id="chat-keep" label={t('Keep chat history')} checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
         <p className="help">{t('Off: new chats are forgotten when the app stops; nothing is written.')}</p>
       </div>
-      <div className="field"><Btn onClick={deleteAll}>{t('Delete all chats')}</Btn></div>
+      <div className="field"><HoldBtn onHold={() => void removeAll()} onOpen={deleteAll}>{t('Hold to delete all chats')}</HoldBtn></div>
       <div className="field">
         <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
         <p className="help">{t('Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>

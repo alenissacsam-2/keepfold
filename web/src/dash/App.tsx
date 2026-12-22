@@ -4,6 +4,7 @@ import Mascot from '../Mascot';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useEyes } from '../eyes';
 import { t } from '../i18n';
+import { Bone, Handoff } from '../kit';
 import { useStore } from '../store';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
@@ -55,11 +56,14 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
   );
 }
 
-// Before the first data: shapes laid out like a page (a title, three tiles), never a lone spinner. Decoration only.
+// Before the first data: shapes laid out like Home (the greeting, two rows of tiles), never a lone spinner. Decoration only; Handoff shows it after 300 ms.
+const TILE = 'calc(24px * var(--brm))';
 const Skeleton = () => (
   <div className="ks-skel" aria-hidden="true">
-    <span className="ks-skel-h" />
-    <div className="ks-skel-row"><span /><span /><span /></div>
+    <Bone w="min(360px, 70%)" h={44} r={16} />
+    <Bone w="min(260px, 50%)" h={16} />
+    <div className="ks-skel-row"><Bone h={172} r={TILE} /><Bone h={172} r={TILE} /><Bone h={172} r={TILE} /></div>
+    <div className="ks-skel-row" data-wide=""><Bone h={140} r={TILE} /><Bone h={140} r={TILE} /></div>
   </div>
 );
 
@@ -87,7 +91,7 @@ export default function DashApp() {
   }, [loaded]);
   const edition = home && (['personal', 'business'].includes(String(home.edition)) || home.studies === false) ? 'memory' : 'student';
   return (
-    <Tooltip.Provider>
+    <Tooltip.Provider delay={500} timeout={300}>
       <ToastProvider>
         <a
           className="skip"
@@ -116,8 +120,9 @@ export default function DashApp() {
           dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
           after={<Announcer />}
         >
-          {!home && <Skeleton />}
-          {home && <div id="dash" data-pages={home.pages.length}>{sections.map((s) => <Panel key={s} id={s} current={s === cur} />)}</div>}
+          <Handoff ready={!!home} skeleton={<Skeleton />}>
+            {home && <div id="dash" data-pages={home.pages.length}>{sections.map((s) => <Panel key={s} id={s} current={s === cur} />)}</div>}
+          </Handoff>
         </Shell>
         <Reader />
         <Palette sections={sections} />

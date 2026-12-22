@@ -1,7 +1,7 @@
 /* First run, screen 1: one card per edition with what it gives you. The cards are the radios of "What will you use Keepfold for?".
    Business is not open yet, so its card is shown and cannot be picked. */
-import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
+import { ChoiceCard } from '../kit';
 import { t } from '../i18n';
 import { EDITIONS } from '../state';
 
@@ -33,14 +33,14 @@ export default function EditionCards({ value, onChange }: { value: string; onCha
         {EDITIONS.map(([id, name]) => {
           const soon = id === 'business';
           return (
-            <Radio.Root key={id} value={id} disabled={soon} className="wg-ed" data-sound="tap" aria-labelledby={`wg-ed-${id}-n`} aria-describedby={`wg-ed-${id}-d`}>
+            <ChoiceCard key={id} value={id} disabled={soon} className="wg-ed" aria-labelledby={`wg-ed-${id}-n`} aria-describedby={`wg-ed-${id}-d`}>
               <span className="wg-ed-top">
                 <span className="wg-ed-name t-title" id={`wg-ed-${id}-n`}>{name}</span>
                 {soon && <span className="t-label wg-ed-soon">{t('After 1.0')}</span>}
               </span>
               <span className="wg-ed-lead" id={`wg-ed-${id}-d`}>{LEAD[id]}</span>
               {LINES[id].map((l) => <span className="wg-ed-line" key={l}>{l}</span>)}
-            </Radio.Root>
+            </ChoiceCard>
           );
         })}
       </RadioGroup>

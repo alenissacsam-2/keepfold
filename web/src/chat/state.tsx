@@ -133,33 +133,33 @@ async function reloadChats() {
     /* the page says so */
   }
 }
-export function deleteChat(c: ChatItem) {
-  confirmDialog({
-    title: t('Delete this chat?'), ok: t('Delete'), hold: true,
-    body: <p>{t('“{title}” is deleted from this computer. This cannot be undone.', { title: c.title })}</p>,
-    run: async () => {
-      if (!(await post('/api/chat/delete', { id: c.id }))) return;
-      if (st().id === c.id) {
-        dropFiles();
-        cs.set({ id: null, msgs: [], remembers: 0, tail: null });
-      }
-      void loadSection('chat');
-    },
-  });
+/* Deleting is irreversible, so its buttons are a HoldBtn: held, it runs removeChat or removeAll. A bare activation (a screen reader)
+   opens the confirm dialog instead (deleteChat, deleteAll), which runs the same thing. */
+export async function removeChat(c: ChatItem) {
+  if (!(await post('/api/chat/delete', { id: c.id }))) return;
+  if (st().id === c.id) {
+    dropFiles();
+    cs.set({ id: null, msgs: [], remembers: 0, tail: null });
+  }
+  void loadSection('chat');
 }
-export function deleteAll() {
-  confirmDialog({
-    title: t('Delete all chats?'), ok: t('Delete'), hold: true,
-    body: <p>{t('Every saved chat is deleted from this computer. This cannot be undone.')}</p>,
-    run: async () => {
-      const r = await post<{ deleted: number }>('/api/chat/delete', { all: true });
-      if (!r) return;
-      toast.ok(tn(r.deleted, 'Deleted {n} chat.', 'Deleted {n} chats.', { n: String(r.deleted) }));
-      cs.set({ id: null, msgs: [], remembers: 0, tail: null });
-      void loadSection('chat');
-    },
-  });
+export async function removeAll() {
+  const r = await post<{ deleted: number }>('/api/chat/delete', { all: true });
+  if (!r) return;
+  toast.ok(tn(r.deleted, 'Deleted {n} chat.', 'Deleted {n} chats.', { n: String(r.deleted) }));
+  cs.set({ id: null, msgs: [], remembers: 0, tail: null });
+  void loadSection('chat');
 }
+export const deleteChat = (c: ChatItem) => confirmDialog({
+  title: t('Delete this chat?'), ok: t('Delete'), cancelFirst: true,
+  body: <p>{t('“{title}” is deleted from this computer. This cannot be undone.', { title: c.title })}</p>,
+  run: () => removeChat(c),
+});
+export const deleteAll = () => confirmDialog({
+  title: t('Delete all chats?'), ok: t('Delete'), cancelFirst: true,
+  body: <p>{t('Every saved chat is deleted from this computer. This cannot be undone.')}</p>,
+  run: removeAll,
+});
 
 /* ---- settings and the Chat test ---- */
 export async function saveSetting(body: object): Promise<boolean> {

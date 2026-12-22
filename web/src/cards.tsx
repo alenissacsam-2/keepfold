@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight, TerminalSquare } from 'lucide-react';
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Btn, Pill, Tile } from './kit';
+import { Btn, Kbd, Pill, Tile } from './kit';
 import { post } from './actions';
 import { savePulse, toast } from './feedback';
 import { reduced } from './hooks';
@@ -101,7 +101,7 @@ export const GuessChip = () => <Pill className="rc-guess" role="img" title={GUES
 const KEY_WORD = { y: t('approve'), n: t('dismiss'), r: t('retire'), s: t('later') } as const;
 /** The keys line: only the keys the focused card answers to (`keys`), and J and K when the queue has a card to move to. */
 export function KeysHelp({ keys, moves }: { keys: readonly string[]; moves: boolean }) {
-  const K = ({ k }: { k: string }) => <kbd className="keycap">{k}</kbd>;
+  const K = ({ k }: { k: string }) => <Kbd>{k}</Kbd>;
   const parts = [
     ...(moves ? [tr('{j} and {k} move between cards', { j: <K k="J" />, k: <K k="K" /> })] : []),
     ...(['y', 'n', 'r', 's'] as const).filter((k) => keys.includes(k)).map((k) => tr('{key} {what}', { key: <K k={k.toUpperCase()} />, what: KEY_WORD[k] })),

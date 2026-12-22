@@ -5,19 +5,21 @@
      time     the exact time of `value`: the title attribute, and a Tooltip on keyboard focus after 500 ms
      state    a <State/> shown before the label
      actions  buttons (at most one primary per panel)
-     check    { checked, onChange(next), disabled?, id?, quiet? }: a checkbox row. onChange may return a promise; once it settles
+     check    { checked, onChange(next), disabled?, id?, quiet?, switch? }: a checkbox row. onChange may return a promise; once it settles
               without false the Saved mark shows for 1.5 s. false puts the box back. quiet: no Saved mark.
+              switch: a setting that applies at once draws a Switch at the right, not a checkbox (a batch applied later keeps the checkbox).
      id       DOM id of the row */
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SavedMark, useSaved } from '../feedback';
+import Switch from './Switch';
 import './row.css';
 
 export type RowProps = {
   label: ReactNode; detail?: ReactNode; value?: ReactNode; time?: string; state?: ReactNode; actions?: ReactNode; id?: string;
-  check?: { checked: boolean; onChange: (next: boolean) => unknown; disabled?: boolean; id?: string; quiet?: boolean };
+  check?: { checked: boolean; onChange: (next: boolean) => unknown; disabled?: boolean; id?: string; quiet?: boolean; switch?: boolean };
 };
 
 /** The checkbox every page uses: a squircle box that fills with ink. */
@@ -61,25 +63,31 @@ export default function Row({ id, state, label, detail, value, time, actions, ch
   const text = useRef<HTMLSpanElement>(null);
   const [on, setOn] = useState(check?.checked ?? false);
   useEffect(() => setOn(check?.checked ?? false), [check?.checked]);
-  const head = check ? (
+  const flip = async (next: boolean) => {
+    setOn(next);
+    if ((await check!.onChange(next)) === false) setOn(!next);
+    else if (!check!.quiet) save(text.current);
+  };
+  const aria = { 'aria-labelledby': `${uid}-l`, 'aria-describedby': detail ? `${uid}-d` : undefined };
+  const asSwitch = !!check?.switch;
+  const swId = check?.id ?? `${uid}-sw`;
+  const head = check && !asSwitch ? (
     <label className="kr-label kr-check">
-      <Box id={check.id} checked={on} disabled={check.disabled} aria-labelledby={`${uid}-l`} aria-describedby={detail ? `${uid}-d` : undefined}
-        onChange={async (next) => {
-          setOn(next);
-          if ((await check.onChange(next)) === false) setOn(!next);
-          else if (!check.quiet) save(text.current);
-        }} />
+      <Box id={check.id} checked={on} disabled={check.disabled} {...aria} onChange={flip} />
       <span id={`${uid}-l`} ref={text}>{label}</span>
       <SavedMark on={saved} />
     </label>
+  ) : asSwitch ? (
+    <label className="kr-label kr-check" htmlFor={swId}><span id={`${uid}-l`} ref={text}>{label}</span><SavedMark on={saved} /></label>
   ) : <span className="kr-label">{label}</span>;
   const hasValue = value != null && value !== '';
   return (
     <div className="kr-row" id={id} data-has-state={state ? '' : undefined}>
       <div className="kr-head">{state && <span className="kr-state">{state}</span>}{head}</div>
       {detail && <div className="kr-detail" id={`${uid}-d`}>{detail}</div>}
-      {(hasValue || actions) && (
+      {(hasValue || actions || asSwitch) && (
         <div className="kr-side">
+          {asSwitch && <Switch id={swId} checked={on} disabled={check!.disabled} {...aria} onChange={flip} />}
           {hasValue && <span className="kr-v"><Value value={value} time={time} /></span>}
           {actions && <div className="kr-acts">{actions}</div>}
         </div>
