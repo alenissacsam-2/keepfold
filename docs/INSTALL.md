@@ -241,7 +241,7 @@ Claude Code starts the first `keepfold` on your PATH. If that is a different cop
 
 The plugin finds your vault through `~/.keepfold/config.yaml`. It calls the `keepfold` command by name, so `keepfold` must be on your PATH (step 3).
 
-Besides the server and the `/keepfold` skill, the plugin adds a few hooks (small commands Claude Code runs by itself). On the first message of each chat, in every project, one adds a short Keepfold context that matches the message: your profile summary, matching preferences and your teaching contract. So the first reply of a chat can take a few seconds longer. The same context comes back when a long chat is compacted, resumed or cleared, and just before a compaction Claude is reminded to save what matters. Another closes Keepfold sessions when Claude Code exits, another notes when Claude has read the web, and a last one records only the name (never the text) of each skill or agent Claude runs. [PRIVACY.md](PRIVACY.md) has the details. To turn all of it off, type `/plugin disable keepfold@keepfold`.
+Besides the server and the `/keepfold` skill, the plugin adds a few hooks (small commands Claude Code runs by itself). On the first message of each chat, in every project, one adds a short Keepfold context that matches the message: your profile summary, matching preferences and your teaching contract. So the first reply of a chat can take a few seconds longer. The same context comes back when a long chat is compacted, resumed or cleared, and just before a compaction Claude is reminded to save what matters. Another closes Keepfold sessions when Claude Code exits, another notes when Claude has read the web, and a last one records only the name (never the text) of each skill or agent Claude runs: a `skill_use` event holding `skill:<name>` or `agent:<type>`, with the first playbook the chat was shown as its task kind, if one was shown. [PRIVACY.md](PRIVACY.md) has the details. To turn all of it off, type `/plugin disable keepfold@keepfold`.
 
 To keep Keepfold out of one folder (a client's repository, code you cloned), run `keepfold exclude add <folder>`. New Claude Code chats in that folder or under it get no Keepfold context, and Keepfold's tools there refuse every call, reads included. This stops Keepfold's tools only: an agent with file access can still open your vault's files ([PRIVACY.md](PRIVACY.md#what-the-ai-model-sees)). `keepfold exclude list` shows the folders and `keepfold exclude remove <folder>` lifts one. The Chat tab is not affected.
 
@@ -281,6 +281,8 @@ If `keepfold` shows as failed, read the MCP logs. On Windows they are in `%APPDA
 
 - **With the sample vault:** ask "what do you know about me?" Claude reads Sam's profile and goals. Then type `/keepfold` for a short study session on loops or recursion.
 - **With an empty vault:** tell Claude about yourself ("I'm on the payments team" or "I'm studying for a statistics exam in May"), or say "remember that I prefer short answers". Claude records what you tell it. What it only guesses about you waits in `inbox.md` as unconfirmed until you agree.
+
+**Night passes.** While the app is open, the night passes read your chats and file them into topics. They are on by default in the Studying and My own life and work editions, and the My team or company edition runs them only when you turn them on (`keepfold night on`, or `app.night` in `~/.keepfold/config.yaml`).
 
 ## 9. Using it with Obsidian
 
