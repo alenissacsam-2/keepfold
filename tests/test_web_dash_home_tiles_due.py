@@ -39,7 +39,7 @@ pytestmark = [
 ]
 
 
-def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_colour(tmp_path, url):
+def test_start_review_copies_the_command_only_and_a_due_row_carries_no_colour_dot(tmp_path, url):
     out = run(
         tmp_path,
         url,
@@ -51,22 +51,20 @@ def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_col
             E("copied", "window.__copied"),
             E(
                 "dots",
-                "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)",
+                "document.querySelectorAll('.hm-due-rows .hm-dot, .hm-due-rows i').length",
             ),
         ],
         init=app(student(), ""),
     )
     v = out["by"]
     assert v["copied"] == ["/keepfold review"]  # a command, never a note's title or text
-    assert (
-        "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]
-    )  # the lobe's own slot, as the Brain draws it
+    assert v["dots"] == 0  # a colour dot with no word beside it said nothing (premium pass 3.13)
     assert out["errors"] == [] and out["csp"] == []
 
 
 # ---- the student's bento: Studying now, the start button, no empty box, a long title ----
 
-BOXES = "[...document.querySelectorAll('.hm-bento > *, .hm-tail > *')].map((e) => [e.className.split(' ').find((c) => c.startsWith('hm-')), e.innerText.trim().length > 0])"
+BOXES = "[...document.querySelectorAll('.hm-bento .k-tile, .hm-tail > *')].map((e) => [e.className.split(' ').find((c) => c.startsWith('hm-')), e.innerText.trim().length > 0])"
 
 
 def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_say_is_not_drawn(
@@ -99,8 +97,8 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
     v = out["by"]
     assert v["rows"] == [
         "20% Economics Module 2 · Demand curves",
-        "0% History Module 1 · Reading: causes",
-        "– Placement prep Daily drills · Mock test 3",
+        "History Not started · Module 1 · Reading: causes",
+        "Placement prep Not started · Daily drills · Mock test 3",
     ]
     assert len(v["rows"]) == 3 and v["more"] == "+3 more"
     assert all(filled for _, filled in v["boxes"])
@@ -232,7 +230,9 @@ def test_ai_activity_names_apps_in_plain_words_with_two_letter_monograms_and_the
     assert out["errors"] == [] and out["csp"] == []
 
 
-def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tmp_path, url):
+def test_people_wear_two_letter_initials_and_a_path_with_no_progress_says_not_started_with_no_ring(
+    tmp_path, url
+):
     d = student()
     pages = [dict(p) for p in d["pages"]]
     for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
@@ -258,7 +258,10 @@ def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tm
     )
     v = out["by"]
     assert v["faces"][:3] == ["AD", "AN", "AR"] and len(set(v["faces"])) == len(v["faces"])
-    assert all(r.endswith("%") or r == "–" for r in v["rings"]) and v["rings"]
+    assert all(
+        r.endswith("%") and r != "0%" for r in v["rings"]
+    )  # a ring only where there is progress
+    assert len(v["rings"]) + sum("Not started" in r for r in v["rows"]) == len(v["rows"])
     for row in v["rows"]:
         assert row.count("(") == row.count(")"), row
     assert out["errors"] == [] and out["csp"] == []

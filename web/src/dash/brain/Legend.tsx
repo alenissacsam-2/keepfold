@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../../store';
+import { route } from '../route';
 import { Chip, Icon } from '../../kit';
 import { langOf, t } from '../../i18n';
 import type { BrainData } from './data';
@@ -11,6 +12,9 @@ import { bk, pick, toggleLayer, type Layer, type View } from './store';
 // (the same layer as the "N due in all" chip in the top bar). The map has its coral dot and hollow ring; the 3D views add the websites, and say how to move.
 // Beside them a folded list of the eight biggest clusters, each a button that picks it (the names are on the stage only as far as they fit).
 const TOP = 8;
+// The first visit shows the cluster colours opened, so the dots on the stage have their names beside them; after that the key starts folded.
+const SEEN = 'keepfold.brain.legend';
+const seenBefore = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } };
 const CHIPS: { id: Exclude<Layer, null>; word: () => string; key: string; three?: boolean }[] = [
   { id: 'recent', word: () => t('Kept in the last hour'), key: 'bk-key-coral' },
   { id: 'due', word: () => t('Due'), key: 'bk-key-ring' },
@@ -18,7 +22,9 @@ const CHIPS: { id: Exclude<Layer, null>; word: () => string; key: string; three?
 ];
 
 export default function Legend({ D, view }: { D: BrainData; view: View }) {
-  const { layer, lens, sel } = useStore(bk), three = view === 'brain' || view === 'galaxy', [open, setOpen] = useState(false);
+  const { layer, lens, sel } = useStore(bk), three = view === 'brain' || view === 'galaxy', [open, setOpen] = useState(() => !seenBefore());
+  const onBrain = useStore(route).current === 'brain'; // the page is mounted while Home shows: the first visit is the first time it is on screen
+  useEffect(() => { if (onBrain) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked: it opens each time */ } }, [onBrain]);
   const top = [...D.L.clusters].sort((a, b) => b.n - a.n).slice(0, TOP);
   return (
     <div className="bk-legend k-tile" role="group" aria-label={t('Key')}>
@@ -33,7 +39,7 @@ export default function Legend({ D, view }: { D: BrainData; view: View }) {
           {top.map((c) => (
             <li key={c.id}>
               <button type="button" className="bk-link" aria-pressed={sel?.id === c.id} onClick={() => pick({ kind: 'cluster', id: c.id })}>
-                <i className="bk-dot" aria-hidden="true" style={{ ['--dot' as string]: `var(--bk-c${c.slot})` }} /><span lang={langOf(c.title)}>{c.title}</span>
+                <i className="bk-dot" aria-hidden="true" style={{ ['--dot' as string]: `var(--bk-c${c.slot})` }} /><span lang={langOf(c.title)}>{c.title}</span><em>{c.n}</em>
               </button>
             </li>
           ))}

@@ -1,0 +1,40 @@
+import { createContext, useContext, useEffect, useRef, type MutableRefObject } from 'react';
+import * as m from 'motion/react-m';
+import { Tile } from '../../kit';
+import { useReduced } from '../../hooks';
+
+// Live updates that pop (the premium pass, 3.17): while Home is open its data refreshes in place. A tile or a row that arrives fades in
+// (a row from 6 px above); the ones around it glide to their new places with a layout animation (translation only, never a stretch).
+// What is on the page when Home first draws never animates. Under reduced motion only the fade stays; a key press animates nothing.
+// shortcut: this spring and these times stand in for the motion tokens (motion.ts, pmotion's block); swap them for those when that file lands.
+const GLIDE = { type: 'spring', visualDuration: 0.3, bounce: 0.1 } as const;
+const FADE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
+
+// true once Home has drawn its first frame: a tile that mounts after that arrived by a live update
+const Settled = createContext<MutableRefObject<boolean>>({ current: false });
+
+/** Wraps the page body: from the first frame on, what mounts is an arrival. */
+export function useSettled() {
+  const ref = useRef(false);
+  useEffect(() => { ref.current = true; return () => { ref.current = false; }; }, []);
+  return ref;
+}
+export const SettledProvider = Settled.Provider;
+
+const byKey = () => document.documentElement.dataset.input === 'key';
+
+/** The motion props of a tile or row: layout glide, and the fade or rise of an arrival. */
+export function useArrive(rise = false) {
+  const settled = useContext(Settled), reduced = useReduced();
+  const arriving = settled.current && !byKey();
+  return {
+    layout: reduced ? false : ('position' as const),
+    initial: arriving ? { opacity: 0, y: reduced || !rise ? 0 : -6 } : false,
+    animate: { opacity: 1, y: 0 },
+    transition: { layout: GLIDE, opacity: FADE, y: { duration: 0.22, ease: FADE.ease } },
+  };
+}
+
+export const MTile = m.create(Tile);
+export const MLi = m.li;
+export const MDiv = m.div;

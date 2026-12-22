@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Tile } from '../../kit';
 import { t, tn } from '../../i18n';
 import { readerBus } from '../reader/bus';
+import { MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { peopleOf } from './glance';
 import { initials } from './words';
@@ -12,11 +12,12 @@ const FACES = 4;
 // what shows here is what the dashboard may show.
 export default function People() {
   const { home, studies } = useCtx();
+  const arrive = useArrive();
   const people = useMemo(() => peopleOf(home), [home]);
   const top = people[0];
   if (studies && !top) return null; // the student's Home shows no empty box
   return (
-    <Tile as="section" className="hm-people" aria-labelledby="people-h">
+    <MTile as="section" className="hm-people" aria-labelledby="people-h" {...arrive}>
       <h2 id="people-h" className="t-label">{t('People')}</h2>
       {top ? (
         <>
@@ -25,6 +26,6 @@ export default function People() {
           <p className="hm-when" data-user-content>{top.summary || tn(people.length, '{n} person in your brain', '{n} people in your brain')}</p>
         </>
       ) : <p className="hm-soft">{t('The people you keep notes about show up here.')}</p>}
-    </Tile>
+    </MTile>
   );
 }

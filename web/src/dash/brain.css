@@ -29,14 +29,15 @@
 /* ---- the top: title and counts at the left, the filter and the Map and List switch at the right ---- */
 .bk-top { position: absolute; z-index: 4; top: 0; left: var(--ks-left); right: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 30px 24px 0 40px; pointer-events: none; }
 .bk-top > * { pointer-events: auto; }
-.bk-h1 { margin: 0; font-size: 46px; color: var(--tx); }
+.bk-h1 { margin: 0; font-size: 40px; color: var(--tx); } /* the page title style (t-display: Mona Sans, 120% wide, 760); the one typeface of the page */
 .bk-h1:focus { outline: none; }
 .bk-h1:focus-visible { outline: none; }
 .bk-sub { margin: 8px 0 0; font-size: 15.5px; color: var(--tx); font-variant-numeric: tabular-nums; }
-.bk-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
+.bk-title { flex: none; }
+.bk-tools { display: flex; flex: 0 1 auto; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
 .bk[data-picked] .bk-tools { margin-right: 392px; } /* the card is at the right: the tools stay clear of it */
-.bk-filter { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 400px; max-width: 100%; height: 46px; padding: 0 8px 0 16px; border-radius: 23px; color: var(--tx2); }
-.bk-filter:focus-within { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 2px var(--focus-ring); }
+.bk-filter { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: min(400px, 100%); height: 46px; padding: 0 8px 0 16px; border-radius: 23px; color: var(--tx2); }
+.bk-filter:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .bk-filter input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 15px; }
 .bk-filter input::placeholder { color: var(--tx2); opacity: 1; }
 .bk-filter input:focus-visible { outline: none; }
@@ -76,7 +77,7 @@
 .bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 208px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; animation: bk-card-in 180ms var(--ease-fold) backwards; }
 @keyframes bk-card-in { from { opacity: 0; translate: 0 6px; } }
 .bk-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx2); cursor: pointer; }
-.bk-x:hover { background: var(--fill); }
+@media (hover: hover) { .bk-x:hover { background: var(--fill); } }
 .bk-card-head { display: flex; align-items: center; gap: 11px; padding-right: 36px; }
 .bk-card-head .bk-dot { width: 13px; height: 13px; box-shadow: 0 0 12px var(--dot); }
 .bk-card-h { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
@@ -86,7 +87,7 @@
 .bk-recent li + li { border-top: 1px solid var(--hair); }
 .bk-recent-row { box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 10px 0; border: 0; background: none; color: var(--tx); font: inherit; font-size: 14.5px; font-weight: 520; text-align: left; cursor: pointer; }
 .bk-recent-row span { min-width: 0; overflow-wrap: anywhere; }
-.bk-recent-row:hover span { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .bk-recent-row:hover span { text-decoration: underline; text-underline-offset: 3px; } }
 .bk-recent-row em { flex: none; font-style: normal; font-size: 13px; font-stretch: var(--w-data); color: var(--tx2); }
 .bk-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .bk-link { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 40px; padding: 6px 11px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx); font: inherit; font-size: 13px; cursor: pointer; }
@@ -104,7 +105,6 @@
 
 /* ---- the List ---- */
 .bk-list { position: absolute; z-index: 2; top: 150px; right: 0; bottom: 0; left: var(--ks-left); box-sizing: border-box; overflow-y: auto; padding: 0 40px 120px; overscroll-behavior: contain; }
-.bk[data-picked] .bk-list { right: 376px; padding-right: 24px; }
 .bk-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .bk .bk-table { padding: 0; overflow: clip; }
 .bk-table table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
@@ -114,8 +114,15 @@
 .bk-table th[aria-sort] button { color: var(--tx); text-decoration: underline; text-underline-offset: 4px; }
 .bk-table tr[data-picked] td { background: var(--fill); }
 .bk-table tr[data-cluster] td:first-child { font-weight: 620; }
-.bk-name { padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.bk-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bk-name { padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; overflow-wrap: break-word; }
+/* a pick in the List: the card floats over the table's right side, which stays where it is; the filter row keeps clear of it, the tools stay on the page's top row */
+@media (min-width: 768px) {
+  .bk[data-view="list"][data-picked] .bk-tools { margin-right: 0; }
+  .bk[data-view="list"][data-picked] .bk-card { top: 150px; max-height: calc(100dvh - 262px); }
+  .bk[data-picked] .bk-presets { margin-right: 376px; }
+}
+.bk-table td:first-child { min-width: 16ch; } /* a name breaks between words; a long unbroken one still wraps inside its cell */
+@media (hover: hover) { .bk-name:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .bk-in { display: inline-flex; align-items: center; gap: 7px; }
 .bk-empty, .bk-more { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px; border-top: 1px solid var(--hair); color: var(--tx2); }
 .bk-more { color: var(--tx2); }
@@ -135,7 +142,6 @@
   .bk-zoom, .bk .bk-legend { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }
-  .bk[data-picked] .bk-list { right: 0; padding-right: 16px; }
   .bk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bk-table tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 12px 16px; border-top: 1px solid var(--hair); }
   .bk-table td { padding: 0; border: 0; }
@@ -200,12 +206,13 @@
 .bk-key-note { flex-basis: 100%; text-align: center; }
 /* B5: the due count is a switch too: a pointer, a hover and the focus ring of every chip */
 .bk-due { cursor: pointer; }
-.bk-due:hover:not([aria-pressed="true"]) { background: var(--bar); }
+@media (hover: hover) { .bk-due:hover:not([aria-pressed="true"]) { background: var(--bar); } }
 /* B4: a name that does not fit fades out instead of snapping, and counts wait for the cluster to be looked at close */
 .bk-pill[data-hidden]:not([data-focus]) { opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease-fold), visibility 0s 160ms; }
 .bk-map[data-level="halo"] .bk-pill em { display: none; }
 /* B6: pointing at a cluster name rings it in the cluster's colour, as a picked one is */
-.bk-pill:hover:not([data-focus]), .bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); }
+@media (hover: hover) { .bk-pill:hover:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); } }
+.bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot); }
 .bk-legend .bk-key { padding: 0 11px; font-size: 12px; white-space: nowrap; }
 
 /* W3: the filter says how many match, a sorted column has a chevron, counts keep to a line, the key folds out the top clusters */
@@ -218,15 +225,19 @@
 .bk-fold svg { margin-left: 6px; }
 .bk-top-clusters { display: grid; grid-template-columns: 1fr 1fr; flex-basis: 100%; gap: 4px 6px; margin: 4px 0 0; padding: 0; list-style: none; }
 .bk-top-clusters .bk-link { width: 100%; min-height: 40px; text-align: left; }
-.bk-top-clusters .bk-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-top-clusters .bk-link span { min-width: 0; overflow-wrap: anywhere; } /* the whole name: it is the legend of a colour */
+.bk-top-clusters .bk-link em { flex: none; margin-inline-start: auto; font-style: normal; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .bk-top-clusters .bk-link[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--dot); }
 
 /* ---- the stage's own options (the Memory lens, the full view, the look quality) in a glass pill beside the zoom pill; the 3D views only ---- */
 .bk-stagebar { position: absolute; left: 88px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100% - 88px - 392px); padding: 4px 12px 4px 4px; border-radius: 28px; }
 .bk-stagebar .k-chip { min-height: 44px; padding-inline: 16px; }
-.bk-stagebar .bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
-.bk-stagebar .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
-.bk-look-lab { margin: 0 -4px 0 4px; white-space: nowrap; }
+.bk-more { display: grid; place-items: center; min-width: 44px; padding-inline: 0; } /* the menu at the end of the bar: the look quality (an engineering choice, made once) */
+.bk-more-pos { z-index: 8; }
+.bk-more-pop { box-sizing: border-box; padding: 12px 14px 8px; border-radius: 24px; color: var(--tx); }
+.bk-look-lab { margin: 0 0 6px 4px; white-space: nowrap; }
+.bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
+.bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
 @media (hover: hover) and (pointer: fine) { .bk-stagebar .k-chip[aria-pressed="false"]:hover { background: var(--bar); } }
 /* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's tools
    and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
@@ -236,7 +247,7 @@
   .bk[data-full] .bk-zoom, .bk[data-full] .bk-stagebar, .bk[data-full] .bk-legend { bottom: 26px; }
   html:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks::after { display: none; }
 }
-@media (max-width: 767.98px) { .bk-stagebar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; } .bk-look-lab { display: none; } }
+@media (max-width: 767.98px) { .bk-stagebar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; } }
 /* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
 .bk[data-full] { z-index: 40; }
 .bk[data-full] .bk-top, .bk[data-full] .bk-legend { display: none; }
@@ -244,10 +255,11 @@
 .bk[data-full] .bk-stagebar { max-width: calc(100% - 88px - 24px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
 @media (max-width: 767.98px) { .bk[data-full] .bk-stagebar { bottom: 16px; } }
-/* the title: Instrument Serif italic (bundled in tokens.css); Devanagari and Malayalam fall to their own faces, which have no italic to slant */
-.bk-h1 { font-family: var(--font-title); font-style: italic; font-weight: 400; font-size: 56px; }
-html[data-script="indic"] .bk-h1 { font-style: normal; font-size: 46px; }
-@media (max-width: 767.98px) { .bk-h1 { font-size: 38px; } html[data-script="indic"] .bk-h1 { font-size: 32px; } }
 /* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits low, left of the ask bar */
 :root:has(#brain-stage[data-view="list"]) .ks-asof { display: none; }
 @media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { bottom: 36px; } }
+
+/* Switching the view (the premium pass, 4.4): the Brain and the Galaxy are one scene that morphs in the engine (600 ms, ease in and out); to or from the
+   List the page cross-fades in 200 ms. A key (V) switches at once, and reduced motion keeps the fade. */
+.bk-list, .bk-map, .bk-stage3d:not([hidden]) { animation: bk-fade 200ms var(--ease-fold) backwards; }
+html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }

@@ -10,7 +10,7 @@ import { needsQueue } from './needsView';
 // Needs you, one question at a time, from the same view the Needs you page reads (GET /api/review), answered through the same calls.
 // Answering slides the next question in (home.css); when none is left the card fades away. Live only: the snapshot has no app to ask.
 const errText = (e: unknown) => (e as Error).message || t('The app is not answering.');
-const CLOSE_MS = 240;
+const CLOSE_MS = 120; // the fade (home.css); the page under it then glides up, each tile on its own layout animation (arrive.tsx)
 
 export default function Needs() {
   const [view, setView] = useState<unknown>(null);

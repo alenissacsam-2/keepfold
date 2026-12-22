@@ -83,7 +83,7 @@
   // radius in brain radii; GAL_FIB: the share of a fibre's light kept in the galaxy; MORPH_MS: the morph
   // and the flight; FADE_MS: the crossfade of reduced motion.
   const GAL_PHASE = 'r.y + r.z * t', GAL_AT = 'vec3(c.x + cos(a) * r.x, c.y + r.x * (c.w * cos(a) + r.w * sin(a)), c.z + sin(a) * r.x)';
-  const ORW = 1024, GAL_SPAN = 2.2, GAL_FIB = 0.5, MORPH_MS = 900, FADE_MS = 200;
+  const ORW = 1024, GAL_SPAN = 2.2, GAL_FIB = 0.5, MORPH_MS = 600, FADE_MS = 200;
   // The galaxy's look (drawn while uMorph > 0): GAL_RINGS: the most orbit rings of a system (one per quartile of
   // its planets); GAL_HAZE: a system's haze radius as a multiple of its own; GAL_UNIT: floats an instance of the
   // look's draws holds; SUN_PX: a sun's glow, half-extent in px from its smallest to its biggest system;

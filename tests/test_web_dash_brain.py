@@ -510,9 +510,9 @@ def test_the_filter_takes_slash_narrows_the_map_and_the_list_and_esc_clears_and_
     assert v["ph"] == "Filter the map…" and v["slash"] == "bk-filter"
     assert v["typed"] == ["data structures", 5]  # the five other clusters step back
     assert (
-        v["rows"][0] == ["Data structures", ""]
+        v["rows"][0] == ["Data structures", "—"]
         and len(v["rows"]) > 50
-        and all(r[1] in ("", "Data structures") for r in v["rows"])
+        and all(r[1] in ("—", "Data structures") for r in v["rows"])
     )  # the cluster and its memories, nothing of the others
     assert v["chips"][:3] == ["All", "Clusters", "Concepts"]
     assert v["esc"] == ["", True]
