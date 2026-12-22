@@ -43,7 +43,7 @@ from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
-from keepfold import chat_import, fact_harvest, harvest, planner, review, tags, undo
+from keepfold import chat_import, fact_harvest, harvest, planner, review, tags, undo, work_order
 from keepfold import safety_net as sn
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
@@ -285,7 +285,8 @@ def _run(vault, now, until, guard, ledger, *, batch) -> Counter:
 
 
 def _todo(vault: Vault, led: Ledger, at: float) -> list[tuple]:
-    """(path, sig, extract row, proposals row) of each chat page not settled, newest first."""
+    """(path, sig, extract row, proposals row) of each chat page not settled: pinned and most needed
+    first (work_order), a chat never read before one read again, then newest first."""
     led.seed(vault, PASS)
     rows = {r["item"]: r for r in led.items(PASS)}
     qrows = {r["item"]: r for r in led.items(proposals.PASS)}
@@ -300,7 +301,13 @@ def _todo(vault: Vault, led: Ledger, at: float) -> list[tuple]:
         if not _waits(r, sig, at) or (_wants(r) and not _waits(q, sig, at, (proposals.EXT,))):
             todo.append((path, sig, r, q))
     todo.sort(key=lambda x: _newest(*x[:2]), reverse=True)
-    return todo
+    if not todo:
+        return todo
+    need = work_order.load(
+        vault, Catalog.load(vault), EventLog(vault).iter_events(), local_day(datetime.now(UTC))
+    )
+    never_read = {x[0].stem: 2.0 for x in todo if x[2] is None}
+    return need.order(todo, gain=never_read, of=lambda x: x[0].stem)
 
 
 class _Chats:

@@ -5,7 +5,7 @@ claim status, the cascade or forget, and it is never a fact's truth (PLAN-1.0)."
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date
 
 # Half-life in days: an untouched page counts half as fresh after 30 days. A month is the span
@@ -25,9 +25,8 @@ def forgotten(last_day: str, today: str) -> float:
     return 1.0 - 0.5 ** (age / HALF_LIFE_DAYS)
 
 
-def last_touched(events: Iterable[Mapping]) -> dict[str, str]:
-    """page id -> the newest `day` of an event that touched, read or edited it."""
-    out: dict[str, str] = {}
+def touches(events: Iterable[Mapping]) -> Iterator[tuple[str, str]]:
+    """(page id, day) of every event that touched, read or edited a page."""
     for e in events:
         p, day = e.get("payload"), e.get("day")
         if not isinstance(p, Mapping) or not isinstance(day, str):
@@ -38,6 +37,14 @@ def last_touched(events: Iterable[Mapping]) -> dict[str, str]:
         elif e.get("kind") == "change" and isinstance(p.get("change"), Mapping):
             ids = [p["change"].get("id")]
         for i in ids:
-            if isinstance(i, str) and day > out.get(i, ""):
-                out[i] = day
+            if isinstance(i, str):
+                yield i, day
+
+
+def last_touched(events: Iterable[Mapping]) -> dict[str, str]:
+    """page id -> the newest `day` of an event that touched, read or edited it."""
+    out: dict[str, str] = {}
+    for i, day in touches(events):
+        if day > out.get(i, ""):
+            out[i] = day
     return out

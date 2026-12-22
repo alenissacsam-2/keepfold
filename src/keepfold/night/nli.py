@@ -66,6 +66,7 @@ from keepfold import (
     origin,
     review,
     topics,
+    work_order,
 )
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
@@ -872,7 +873,8 @@ class _Tick:
         return self.memo[i]
 
     def _todo(self) -> list[str] | None:
-        """The changed, eligible pages, newest first; None when dating them ran out of time."""
+        """The changed, eligible pages, the most needed first (work_order) and newest first among
+        equals; None when dating them ran out of time."""
         dated = {}
         try:
             for n, i in enumerate(self.changed):
@@ -883,7 +885,8 @@ class _Tick:
                     dated[i] = topics.page_date(i, note.get("fields") or {}, note["body"])
         except _Late:
             return None
-        return sorted(dated, key=lambda i: (dated[i], i), reverse=True)
+        newest = sorted(dated, key=lambda i: (dated[i], i), reverse=True)
+        return work_order.load(self.vault, self.idx.catalog, self.evs, self.today).order(newest)
 
     def _prepare(self) -> None:
         """What the visits read and count: the graph, the open flags and today's budgets."""
