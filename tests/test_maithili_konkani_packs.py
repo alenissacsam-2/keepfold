@@ -4,15 +4,21 @@ Bhojpuri (the gate: `test_deva_gate.py`; Hindi, Marathi and Nepali reading as be
 marker and on no other, the dates they read, and Maithili `काल्हि`, which is both yesterday and
 tomorrow (the verb says which)."""
 
+import shutil
 import unicodedata
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
+from conftest import note
 
-from keepfold import dates, langpack, nli_model, reldates
+from keepfold import dates, kokstem, langpack, nli_model, reldates, semantic
+from keepfold.catalog import Catalog
 from keepfold.chat import watch_answers
+from keepfold.index import Index
 from keepfold.night import nli
 from keepfold.semantic import query_words
+from keepfold.vault import Vault
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
@@ -180,3 +186,39 @@ def test_konkani_negators_watch_and_form():
     assert nli._core(f"{yes} ना", True)[1] and not nli._core(yes, True)[1]
     assert watch_answers.asks_watch("फाटलो हप्तो हांवें कितें पळयलें", TODAY) is not None
     assert nli_model.form_of("म्हजो फोन घरांत ना") == "kok-deva"
+
+
+# ---- Konkani case endings (kokstem) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("word", "stem"),
+    [("लग्नाक", "लग्न"), ("गांवांत", "गांव"), ("शिवपाचें", "शिवप")],
+)
+def test_a_konkani_word_is_cut_to_its_stem(word, stem):
+    assert kokstem.stem(word) == stem
+
+
+def test_a_word_whose_stem_would_be_under_four_letters_stays_whole():
+    for word in ("घरांत", "अंत", "मेसाची"):
+        assert kokstem.stem(word) == word
+
+
+def test_a_konkani_query_looks_for_the_stem_of_each_word_too():
+    got = query_words._terms("लग्नाक घालपाक कितें शिवपाचें आसा")
+    assert got == ['("लग्नाक"* OR "लग्न"*)', '("घालपाक"* OR "घालप"*)', '("शिवपाचें"* OR "शिवप"*)']
+
+
+def test_a_query_with_no_konkani_marker_keeps_its_words_whole():
+    assert query_words._terms("लग्नाक घालपाक") == ['"लग्नाक"*', '"घालपाक"*']
+
+
+def test_a_konkani_page_is_found_by_the_inflected_word_only_in_a_konkani_query(tmp_path, home):
+    """The bench's held-out h-kok-03: the page says `लग्न`, the question `लग्नाक`."""
+    root = tmp_path / "vault"
+    shutil.copytree(Path(__file__).parent / "fixtures" / "vault_mini", root)
+    note(root, "notes/lagn.md", 'title: "मामाचें लग्न"\n', "# मामाचें लग्न\n\nलग्न दिसेंबरांत आसा.")
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    assert [h["id"] for h in semantic.recall(idx, "लग्नाक कितें आसा", None, hops=0)] == ["lagn"]
+    assert semantic.recall(idx, "लग्नाक तारीख", None, hops=0) == []  # no marker: no stem

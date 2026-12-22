@@ -23,8 +23,8 @@ def words(pack: dict):
     for field, value in pack.items():
         if field in ("@meta", "script", "digits"):
             continue
-        for ws in value.values() if isinstance(value, dict) else [value]:
-            if isinstance(ws, list):
+        for part, ws in value.items() if isinstance(value, dict) else [(None, value)]:
+            if isinstance(ws, list) and part != "roman":  # the Latin-letter words: tested below
                 yield from ((field, w) for w in ws)
 
 
@@ -126,3 +126,13 @@ def test_the_pack_is_in_the_index_fingerprint():
     assert {"weekdays", "yesterday", "tomorrow", "next", "last"} <= set(
         langpack.index_fields()["mni"]["dates"]
     )
+
+
+def test_romanised_stopwords_leave_a_query_typed_in_latin_letters():
+    assert query_words._words("amasung physics natte algebra") == ["physics", "algebra"]
+    assert query_words._words("physics algebra amasung") == ["physics", "algebra"]
+
+
+def test_a_romanised_meitei_word_stays_in_a_query_that_is_not_meitei():
+    assert query_words._words("the amasung algebra") == ["amasung", "algebra"]  # an English word
+    assert query_words._words("is natte physics") == ["natte", "physics"]  # as is that of "is"

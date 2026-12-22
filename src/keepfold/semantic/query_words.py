@@ -8,7 +8,7 @@ from __future__ import annotations
 import functools
 import re
 
-from keepfold import idaffix, langpack
+from keepfold import idaffix, kokstem, langpack
 from keepfold.index import STOPWORDS, han_terms
 from keepfold.textnorm import HAN_RE, RUN_RE, WORD_RE, normalize_for_search
 
@@ -55,7 +55,7 @@ QUESTION_WORDS |= frozenset(
 # or Hinglish question, so it leaves only a query that is in that pack (`_roman_engaged`). The
 # Latin packs (Swahili, Indonesian, Vietnamese) add theirs only to a query in their language
 # (`_tables`); Sinhala's romanised words stay read everywhere, as before.
-ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te", "ur")
+ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te", "ur", "sat", "mni")
 # Urdu's romanised stopwords and frames are Roman Hindi's too (ka, kya, mein, "ke baare mein"), so
 # only its own markers (`langpack.roman_own`: imtihan, jumeraat) show a query is Urdu
 # a pack is engaged by this many distinct words of its romanised vocabulary (markers, stopwords
@@ -247,4 +247,5 @@ def _quoted(words) -> list[str]:
 
 def _terms(query: str) -> list[str]:
     words, codes = _split(query)
-    return idaffix.terms(words, _quoted, engaged="id" in codes)
+    quote = kokstem.quoting(_quoted) if "kok" in codes else _quoted
+    return idaffix.terms(words, quote, engaged="id" in codes)

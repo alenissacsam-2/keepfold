@@ -526,7 +526,11 @@ def _latin(w: str, assam: bool = False) -> str:
 
 @functools.lru_cache(maxsize=1 << 16)
 def _skeleton(w: str, assam: bool = False) -> str:
-    return fold(_latin(w, assam))
+    """A page word's stored skeleton. A Meitei word of under VARIANT_MIN letters ("ni", "fi", "t":
+    its words are one or two syllables) is left out of the sound column, where it would meet the
+    same few letters of every other language's query."""
+    skeleton = fold(_latin(w, assam))
+    return skeleton if w[0] < "\uaae0" or len(skeleton) >= VARIANT_MIN else ""
 
 
 _PUNCT = dict.fromkeys((0x0964, 0x0965, 0x1C7E, 0x1C7F), " ")  # danda, double danda, mucaad
@@ -885,7 +889,7 @@ def _column(s: str, assam: bool = False) -> tuple[str, list[str]]:
     if s.isascii():
         return "", []
     skel = functools.partial(_skeleton, assam=True) if assam else _skeleton
-    skeletons = " ".join(map(skel, _words(s))) if INDIC.search(s) else ""
+    skeletons = " ".join(filter(None, map(skel, _words(s)))) if INDIC.search(s) else ""
     keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
     if URDU.search(s):
         skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
