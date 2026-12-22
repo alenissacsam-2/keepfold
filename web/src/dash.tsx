@@ -6,7 +6,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import DashApp from './dash/App';
-import './input'; // html[data-input]: a key or a pointer (motion.ts, base.css)
+import './input'; // html[data-input]: a key or a pointer (the input module, base.css)
 import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
