@@ -387,19 +387,19 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
         url + "#status",
         [
             READY,
-            until("!!document.querySelector('.ks-skytog')"),
+            until("!!document.querySelector('.ks-theme')"),
             ev(look),
-            click(".ks-skytog[aria-label^='Switch to the night']"),
+            click(".ks-theme [aria-label='Dark']"),
             ev(
                 "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("
                 + look
                 + "))))"
             ),
-            click(".ks-iconbtn[aria-label='Follow the system theme']"),
+            click(".ks-theme [aria-label='System']"),
             looks([None, None, False]),
             ev(look),
             ev(
-                "document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]').getAttribute('aria-pressed')"
+                "document.querySelector('.ks-theme [aria-checked=\"true\"]').getAttribute('aria-label')"
             ),
             {"op": "viewport", "w": 390, "h": 844},
             until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
@@ -423,8 +423,8 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
     assert v[2] == [None, None, False]  # following the system
     assert v[3] == ["dark", "night", False]  # chosen; the flip class is gone a frame later
     assert (
-        v[4] == [None, None, False] and v[5] == "true"
-    )  # System removes the key; the button stays, pressed
+        v[4] == [None, None, False] and v[5] == "System"
+    )  # System removes the key; the control shows System checked
     assert v[8] == ["dark", "night", False] and v[9] == ["System:false", "Light:false", "Dark:true"]
     assert v[10] == [None, None, False]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0

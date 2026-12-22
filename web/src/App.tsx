@@ -11,7 +11,7 @@ import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded, hooks } from './api';
 import { app, setSpaces } from './state';
 import AppPalette from './AppPalette';
-import EgressDialog from './EgressDialog';
+import EgressDialog, { openEgress } from './EgressDialog';
 import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
@@ -21,8 +21,10 @@ import { loadSection } from './lifecycle';
 import Reconnecting from './Reconnecting';
 import { openPalette } from './palette';
 import { boot, route, show } from './route';
-import { META, SETTINGS, placeOf } from './sections';
+import { META, SETTINGS, isSub, placeOf } from './sections';
 import { useStore } from './store';
+import BackLink from './shell/BackLink';
+import { arrive } from './shell/scroll';
 import PageHead from './shell/PageHead';
 import Shell from './shell/Shell';
 
@@ -48,6 +50,13 @@ export default function App() {
       receiptsTick();
     };
     ask();
+    // the dashboard's privacy pill leads here (/manage?egress): open What can leave this PC, then drop the mark so a reload does not
+    const link = new URL(location.href);
+    if (link.searchParams.has('egress')) {
+      link.searchParams.delete('egress');
+      history.replaceState(null, '', link.pathname + link.search + link.hash);
+      void openEgress();
+    }
     hooks.onBack = () => {
       const page = route.get().current;
       if (page && page !== 'settings') void loadSection(page);
@@ -78,7 +87,7 @@ export default function App() {
   useEffect(() => {
     if (!focusSeq) return;
     document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    arrive(current); // the top, or where this page was left on a way back (shell/scroll.ts)
   }, [focusSeq]);
 
   const meta = current === 'settings' ? SETTINGS : current ? META[current] : null;
@@ -110,7 +119,7 @@ export default function App() {
           capture={embedded() ? undefined : capture}
           sideSlot={<SpaceSlot />}
           sheetExtra={<AppPrivateLock />}
-          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
+          head={meta && <PageHead back={isSub(current) ? <BackLink href="#settings" onGo={() => show('settings', true)}>{SETTINGS.title}</BackLink> : undefined} title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
           notice={gone && (
             <p id="gone" className="gone" role="alert">
               {gone}

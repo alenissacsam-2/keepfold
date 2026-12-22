@@ -727,8 +727,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # 1,036,213, snapshot 1,242,276 measured, caps +2 KB.
 # pbtn + ptitle (22 Dec: one button system; display titles, palette index): code 1,045,483,
 # snapshot 1,251,546 measured, caps +2 KB.
-CODE_CAP = 1_047_500
-SNAPSHOT_CAP = 1_253_600
+# pframe (22 Dec: the frame; one theme control, the lens, the fold, a back link, scroll memory): code 1,052,192,
+# snapshot 1,258,255 measured (up from 1,045,483 and 1,251,546), caps +2 KB.
+CODE_CAP = 1_054_200
+SNAPSHOT_CAP = 1_260_300
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():

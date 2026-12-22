@@ -58,7 +58,7 @@ def _colors(d: dict[str, str]) -> dict[str, str]:
     return {k[len("--color-") :]: v for k, v in d.items() if k.startswith("--color-")}
 
 
-NIGHT_SELECTOR = ':root[data-sky="night"], :root[data-theme="dark"]'
+NIGHT_SELECTOR = ':root[data-sky="night"], :root[data-page-night], :root[data-theme="dark"]'
 LIGHT = _colors(_find("@theme static"))
 DARK = {**LIGHT, **_colors(_find(NIGHT_SELECTOR))}
 SYSTEM_DARK = _find(

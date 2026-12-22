@@ -197,13 +197,13 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_
     )  # the first row of the settings list
     # the count is a badge in the row; the name is "Needs you, 3 waiting" and the row says it once
     assert r[4] == ["Needs you3, 3 waiting", "3", False]
-    # folded: icon only, a plain 8 px ember dot on the icon's corner, the same name
+    # folded: icon only, a plain 8 px ink dot on the icon's corner (a count is not memory moving, so it is never ember), the same name
     assert r[7] == [
         True,
         "Needs you, 3 waiting",
         40,
         "8px",
-        "rgb(186, 78, 54)",
+        "rgb(23, 21, 28)",
     ]  # the name is the label and the hidden count
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -421,20 +421,21 @@ def test_the_tab_bar_replaces_the_sidebar_under_768_with_no_sideways_scroll_and_
 def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chosen(tmp_path, url):
     # the run loads at ?sky=day, so System is the day sky; the device's own dark setting does not decide
     bg = "getComputedStyle(document.body).backgroundColor"
-    toggle = ".ks-skytog"
+    pick = lambda name: ".ks-theme [aria-label='" + name + "']"  # noqa: E731  (the one theme control: System, Light, Dark)
+    checked = ".ks-theme [aria-checked=\"true\"]"
     out = run_page(
         tmp_path,
         url + "#status",
         [
             READY,
             ev("[document.documentElement.dataset.theme || null, " + bg + "]"),
-            click(toggle),
+            click(pick("Dark")),
             wait(400),
             ev(
                 "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), "
                 + bg
                 + ", document.querySelector('"
-                + toggle
+                + checked
                 + "').getAttribute('aria-label')]"
             ),
             # the legacy key is read, never written
@@ -449,7 +450,7 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chose
                 + bg
                 + "]"
             ),
-            click(toggle),
+            click(pick("Light")),
             wait(400),
             ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme')]"),
         ],
@@ -466,7 +467,7 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chose
         "night",
         None,
         night_bg,
-        "Switch to the day theme",
+        "Dark",
     ]  # one key; data-theme only once chosen
     assert v[5] == ["dark", None, "night", night_bg]  # the legacy key is read, not written
     assert v[6] == ["light", "day"]

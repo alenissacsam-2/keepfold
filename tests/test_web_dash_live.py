@@ -521,8 +521,9 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     stage = "(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()"
-    # the sidebar's sky toggle names the theme it would switch to; the system button is always there and is pressed while the theme follows the system
-    label = "[document.querySelector('.ks-skytog').getAttribute('aria-label'), document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]').getAttribute('aria-pressed')]"
+    # the sidebar's one theme control: System, Light, Dark; the checked one is the mode in force (System follows the sky)
+    label = "document.querySelector('.ks-theme [aria-checked=\"true\"]').getAttribute('aria-label')"
+    pick = lambda name: click(f".ks-theme [aria-label='{name}']")  # noqa: E731
     out = run(
         tmp_path,
         url,
@@ -539,7 +540,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             scheme("light"),
             U("light", "matchMedia('(prefers-color-scheme: light)').matches"),
             wait(300),
-            click(".ks-skytog"),
+            pick("Dark"),
             wait(300),
             E(
                 "chosen",
@@ -549,7 +550,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"),
             wait(300),
             E("sticks", bg),
-            click(".ks-iconbtn[aria-label='Follow the system theme']"),
+            pick("System"),
             wait(300),
             E(
                 "system",
@@ -567,7 +568,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
                 "legacy_read",
                 f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]",
             ),
-            click(".ks-skytog"),
+            pick("Dark"),
             wait(300),
             E(
                 "legacy_write",
@@ -584,22 +585,22 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     assert v["start"] == [
         None,
         light_bg,
-        ["Switch to the night theme", "true"],
+        "System",
         "#6295d4",
     ]  # follows the sky (day); the stage takes the dark data set
     assert v["sys_dark"] == [
         None,
         dark_bg,
-        ["Switch to the day theme", "true"],
+        "System",
         "#6295d4",
     ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
         v["chosen"]
-        == ["dark", "night", None, dark_bg, ["Switch to the day theme", "false"], "#6295d4"]
+        == ["dark", "night", None, dark_bg, "Dark", "#6295d4"]
         and v["sticks"] == dark_bg
     )
     assert (
-        v["system"][:2] == [None, None] and v["system"][2][1] == "true"
+        v["system"] == [None, None, "System"]
     )  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"

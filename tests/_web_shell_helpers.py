@@ -188,7 +188,7 @@ def _settle(dark: bool) -> dict:
     js = (
         "matchMedia('(prefers-color-scheme: dark)').matches === "
         + ("true" if dark else "false")
-        + " && document.querySelector('.ks-skytog') !== null"
+        + " && document.querySelector('.ks-theme') !== null"
     )
     return {"op": "until", "js": js, "ms": 5000, "skip": True}
 
