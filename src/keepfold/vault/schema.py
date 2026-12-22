@@ -13,6 +13,7 @@ __all__ = [
     "CHAT_ARCHIVE",
     "SET_FIELD_WHITELIST",
     "TOOL_PROPS",
+    "CUED_KINDS",
     "ENUMS",
     "HEADING_RE",
     "UNCHECKED_RE",
@@ -51,6 +52,9 @@ SET_FIELD_WHITELIST = {
     "loop": {"status", "due", "summary", "blocker"},  # blocker: "" clears an intention's
 }
 TOOL_PROPS = {"keepfold_status", "keepfold_next"}
+# kinds whose page may hold `cues`: a frontmatter list of words that bring it up in a chat
+# (text the writer chose, not a derived number); a plain loop or proposed decision is cued
+CUED_KINDS = ("loop", "decision")
 ENUMS = {
     ("problem", "status"): {"todo", "attempted", "solved"},
     # taken: the test is done and the result is not out yet; only pending counts as coming up

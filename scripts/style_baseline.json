@@ -237,7 +237,7 @@
    "long_functions": 1
   },
   "src/keepfold/loops.py": {
-   "cognitive": 3,
+   "cognitive": 2,
    "cyclomatic": 3,
    "long_functions": 2,
    "positional_args": 1

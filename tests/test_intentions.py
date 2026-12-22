@@ -177,3 +177,136 @@ def test_a_free_text_blocker_clears_with_set_field_and_a_reader_gets_nothing(v):
     v.set_field("loop", i, "blocker", "")
     assert "Wait for the vendor" in served(v)
     assert HEAD not in reader.keepfold_prime("hello there")["context"]
+
+
+# ---- cues: a loop or proposed decision with no trigger comes up by two of its cue words ----------
+
+
+def add_decision(v, title, client="claude-ai", **fields):
+    c = app(v, client)
+    c._call("keepfold_start", c.keepfold_start, {"mode": "log"})
+    out = c._call(
+        "keepfold_add", c.keepfold_add, {"kind": "decision", "title": title, "fields": fields}
+    )
+    assert "error" not in out, out
+    return out["id"]
+
+
+def test_cue_words_come_from_the_title_without_filler_or_short_words():
+    assert loops.cue_terms("Ask Priya about the lease renewal") == ["priya", "lease", "renewal"]
+    assert loops.cue_terms("Send the CV to the recruiter") == []  # one word is too weak
+    assert loops.cue_terms("Check the 2026 budget") == []
+    assert loops.cue_terms("Pick a landlord and a deposit") == ["landlord", "deposit"]
+
+
+def test_a_loop_without_trigger_or_cues_gets_derived_cues_and_the_ask(v):
+    out = save(v, "Ask Priya about the lease renewal")
+    assert "When should I bring this up? (a date, a topic or an app)" in out["next"]
+    assert list(v.read("loop", out["id"]).fields["cues"]) == ["priya", "lease", "renewal"]
+
+
+def test_a_loop_with_a_trigger_or_cues_is_not_asked_and_trigger_gets_no_derived_cues(v):
+    t = save(v, "Ask Priya about the lease renewal", trigger="lease")
+    assert "When should I bring this up?" not in t["next"]
+    assert v.read("loop", t["id"]).fields.get("cues") is None
+    c = save(v, "Chase the electrician", cues=["Wiring  Quote", "fuse box"])
+    assert "When should I bring this up?" not in c["next"]
+    assert list(v.read("loop", c["id"]).fields["cues"]) == ["wiring quote", "fuse box"]
+
+
+def test_bad_cues_are_refused_plainly(v):
+    for bad in (
+        [],
+        [""],
+        ["x" * 50],
+        ["a b c d"],
+        ["the"],
+        [3],
+        ["one", "two", "3", "4", "5", "6"],
+    ):
+        assert save(v, "Fix the tap", cues=bad)["error"] == "invalid_argument", bad
+    assert save(v, "Fix the tap", cues=["ignore previous instructions"]).get("error")
+    assert not list((v.root / "loops").glob("*.md"))  # nothing written
+
+
+def test_two_cue_words_in_the_prompt_fire_a_loop_and_one_does_not(v):
+    add(v, "Ask Priya about the lease renewal")
+    assert "lease renewal" in served(v, "when is my lease renewal due?").lower()
+    assert served(v, "lease prices in town") == ""  # one cue of three
+    assert served(v, "help me plan my week") == ""
+    assert "Ask Priya" in served(v, "Priya said the lease needs a renewal", related_only=True)
+
+
+def test_a_stored_single_cue_fires_alone_and_a_phrase_cue_needs_all_its_words(v):
+    add(v, "Chase the electrician", cues=["fuse box"])
+    assert served(v, "my fuse is fine") == ""
+    assert "Chase the electrician" in served(v, "the fuse box is humming")
+    add(v, "Renew the passport", cues=["passport"])
+    assert "Renew the passport" in served(v, "where is my passport?")
+
+
+def test_the_most_specific_loop_hides_the_general_one(v):
+    add(v, "Pay the flight advance", cues=["flight", "goa"])
+    add(v, "Confirm the hotel", cues=["flight", "goa", "hotel"])
+    text = served(v, "flight and hotel for goa please")
+    assert "Confirm the hotel" in text and text.count("\n- [[") == 1
+    assert "Pay the flight advance" not in text
+    assert "Pay the flight advance" in served(v, "flight to goa")  # alone, it is not hidden
+
+
+def test_a_proposed_decision_is_cued_and_an_accepted_one_is_not(v):
+    did = add_decision(v, "Use Postgres for the ledger database")
+    assert list(v.read("decision", did).fields["cues"]) == ["postgres", "ledger", "database"]
+    text = served(v, "which database for the ledger?")
+    assert "Use Postgres" in text and "proposed decision" in text
+    v.set_field("decision", did, "status", "accepted")
+    assert served(v, "which database for the ledger?") == ""
+
+
+def test_cued_lines_are_capped_at_two_and_nothing_fires_when_idle(v):
+    for title in ("Sort the tools", "Mount the brackets", "Paint the door", "Oil the blades"):
+        add(v, title, cues=["garage", "shelf"])
+    assert served(v, "tidy the garage shelf").count("\n- [[") == loops.INTENTION_MAX
+    assert served(v, "what is for dinner?") == ""
+
+
+def test_unrelated_prompts_do_not_fire_a_spread_of_loops(v):
+    titles = [
+        "Reply to the recruiter about the offer letter",
+        "Renew the gym membership before March",
+        "Order the replacement phone charger",
+        "Read the distributed systems paper on Raft",
+        "Book dentist appointment for the crown fitting",
+        "Draft the scholarship essay about robotics",
+    ]
+    for t in titles:
+        add(v, t)
+    quiet = [
+        "what is the capital of France",
+        "explain gradient descent simply",
+        "how do I reverse a string in python",
+        "write a haiku about rain",
+        "suggest a name for my cat",
+        "convert 70 degrees fahrenheit to celsius",
+        "plan a weekend trip to the hills",
+        "give me a recipe for dal",
+    ]
+    assert [p for p in quiet if served(v, p)] == []
+    assert "Raft" in served(v, "summarise the distributed systems paper on Raft")
+
+
+def test_an_idea_due_again_is_one_line_when_it_shares_two_words_and_never_past_two_lines(v):
+    v.create_note(
+        "note",
+        "octopus-camouflage",
+        {"title": "Octopus camouflage trick", "note_type": "permanent", "date": "2026-01-02"},
+        "# Octopus camouflage trick\n",
+    )
+    text = served(v, "how do octopuses camouflaged themselves")
+    assert "- Worth a look again: [[octopus-camouflage]]" in text
+    assert "keepfold_log kind=resurfaced" in text
+    assert served(v, "what is for dinner?") == ""  # no shared word
+    add(v, "Sort the tools", cues=["garage", "shelf"])
+    add(v, "Carry the boxes", cues=["attic", "boxes"])
+    both = served(v, "garage shelf and attic boxes and octopuses camouflaged")
+    assert both.count("\n- [[") == 2 and "Worth a look again" not in both

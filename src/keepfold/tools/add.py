@@ -30,6 +30,7 @@ from keepfold.tools.limits import (
 )
 from keepfold.tools.track_syllabus import SyllabusTools
 from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_private, scan_secrets
+from keepfold.vault.schema import CUED_KINDS
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -56,6 +57,11 @@ AREAS_LEFT = "Saved without the areas: only a concept takes areas. "
 NO_DATE = (
     "No date yet: ask the user for it, then keepfold_patch set_field date (YYYY-MM-DD); "
     "a date only in the text is never seen. "
+)
+# a loop with no trigger or cues comes up only by words from its title
+CUE_ASK = (
+    "When should I bring this up? (a date, a topic or an app) Ask the user; until then it "
+    "comes up by the words of its title. "
 )
 # Wrong-kind hints: the page is still written, so "prepare stories for interviews" can stay a
 # loop. Where a model reads an exam or a sprint as a loop, project or note, the answer says so.
@@ -207,6 +213,43 @@ def _cue_line(name: str, limit: int, value: Any) -> str:
     if why := claims.unsafe(line):
         raise invalid(f"{name} cannot hold {why}.")
     return line
+
+
+def _cue_words(value: Any) -> list[str]:
+    """`fields.cues` (a list of words, or one string) as 1 to CUE_MAX lower-case one-line cues of
+    up to CUE_WORDS words, each with a content word; a refusal says what to give."""
+    items = value if isinstance(value, list) else [value]
+    cues = (
+        list(dict.fromkeys(loops.stored_cues(items)))
+        if all(isinstance(i, str) for i in items)
+        else []
+    )
+    if (
+        not 0 < len(cues) <= loops.CUE_MAX
+        or any(len(c) > loops.CUE_CHARS or len(c.split()) > loops.CUE_WORDS for c in cues)
+        or not all(map(prime.matching.stems, cues))
+    ):
+        raise invalid(
+            f"cues must be 1 to {loops.CUE_MAX} words or short phrases (up to {loops.CUE_WORDS} "
+            f"words, {loops.CUE_CHARS} characters), each a topic that should bring this up."
+        )
+    if why := claims.unsafe(" ".join(cues)):
+        raise invalid(f"cues cannot hold {why}.")
+    return cues
+
+
+def _checked_cues(fields: dict) -> dict:
+    """`fields` with a given `cues` checked and cleaned (`_cue_words`)."""
+    return fields if fields.get("cues") is None else {**fields, "cues": _cue_words(fields["cues"])}
+
+
+def _derived_cues(kind: str, title: str, fields: dict) -> dict:
+    """`fields` with the keyword fallback as `cues`, for a loop or decision that names no cue or
+    trigger and whose title holds enough words; written once, so the page shows why it fires."""
+    named = fields.get("cues") or fields.get("trigger")
+    if kind in CUED_KINDS and not named and (cues := loops.cue_terms(title)):
+        return {**fields, "cues": cues}
+    return fields
 
 
 def _check_options(fields: dict) -> None:
@@ -385,6 +428,11 @@ class AddTools(SyllabusTools):
             + _track_path_hint(kind, fields)
             + self._track_subject_hint(kind, fields)
             + (NO_DATE if kind == "assessment" and not fields.get("date") else "")
+            + (
+                CUE_ASK
+                if kind == "loop" and not (fields.get("trigger") or fields.get("cues"))
+                else ""
+            )
         )
         if kind == "application" and access.scope_page(self._scopes(), "profile"):
             left += eligible_next(self.vault, fields, local_day(self._now()))
@@ -529,6 +577,7 @@ class AddTools(SyllabusTools):
         body = _note_body(kind, title, fields)
         if kind in WIKI_DEFAULTS:
             fields = {"kind": kind, **fields}
+        fields = _derived_cues(kind, title, fields)
         if exposed:  # server-stamped: never in ADD_FIELDS, so never from tool input
             fields = {**fields, "exposed": True}
         self._store_note(kind, nid, {"title": title, **fields}, body, raw_text)
@@ -745,6 +794,7 @@ class AddTools(SyllabusTools):
                 raise invalid(f"{name} must be a date like 2026-11-30.")
         if kind == "loop":
             fields = self._cue_fields(fields)
+        fields = _checked_cues(fields)  # only a loop or decision may hold `cues` (ADD_FIELDS)
         if kind == "decision":  # follow up REVIEW_DAYS after the decision
             _check_options(fields)
             review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)

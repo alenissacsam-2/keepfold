@@ -76,6 +76,7 @@ ADD_FIELDS = {
         "review_on",
         "options",
         "chosen",
+        "cues",
     },
     # open loops; never in levels or the planner
     "loop": {
@@ -90,6 +91,7 @@ ADD_FIELDS = {
         "blocker",
         "expires",
         "evidence",
+        "cues",
     },  # a pending intention's cues
     # a study plan or sprint: steps are `- [ ] ` lines under ## Steps (planner.plans)
     "track": {
