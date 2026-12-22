@@ -157,7 +157,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 .ks-tab-n { position: absolute; top: 4px; left: calc(50% + 6px); }
 .ks-keep { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-keep:active { transform: scale(0.97); transition-duration: 80ms; }
-.ks-keep svg { stroke-width: 2; color: var(--em); } /* the + is the keep action: ember ink on a neutral circle, the phone's one ember mark */
+.ks-keep svg { stroke-width: 2; }
 
 /* ---- the phone's sheets (You, quick capture): glass from the bottom edge (tokens.css lays the material) ---- */
 .scrim.ks-sheet-scrim { z-index: 55; }
