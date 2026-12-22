@@ -21,7 +21,7 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 
 **Commands.** Every command that `keepfold --help` lists keeps its name, and its existing options keep working. New commands and options may be added. Not promised: commands that `--help` hides, and `keepfold eval` and `keepfold agent-text`, which measure and test Keepfold itself.
 
-**What other apps run.** Keepfold writes commands into other apps' settings: `keepfold mcp` (with `--vault`) starts the MCP server, and `keepfold prime-hook` and `keepfold taint` (some with `--client`) are hooks. The Claude Code plugin also runs `keepfold session sweep`. These names and options do not change in 1.x, because renaming them would break the apps you connected.
+**What other apps run.** Keepfold writes commands into other apps' settings: `keepfold mcp` (with `--vault`) starts the MCP server, and `keepfold prime-hook` and `keepfold taint` (some with `--client`) are hooks. The Claude Code plugin also runs `keepfold session sweep` and `keepfold skill-hook`. These names and options do not change in 1.x, because renaming them would break the apps you connected.
 
 **The rules-file block.** Keepfold writes one block into the rules files of some AI apps. It sits between these two lines, which do not change:
 
