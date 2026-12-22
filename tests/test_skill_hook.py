@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import events
+from conftest import events, note
 
 from keepfold import entry, prime_hook, skill_hook, taint
 
@@ -49,6 +49,43 @@ def test_a_skill_call_appends_one_stamped_event_with_the_name_only(vault):
     assert e["payload"] == {"kind": "skill_use", "used": ["skill:impeccable"]}
     assert e["grader"]["client"] == "claude-code" and e["id"] and e["ts"] and e["day"]
     assert "secret plan text" not in json.dumps(events(vault))
+
+
+def serve(root, sid, ids):
+    (root / ".keepfold").mkdir(exist_ok=True)
+    (root / prime_hook.SERVED).write_bytes(json.dumps({sid: {"n": 1, "ids": ids}}).encode())
+
+
+def test_the_first_served_playbook_is_set_on_the_event(vault):
+    note(vault, "notes/cv-bullets.md", "title: cv\nkind: note\ntags: [playbook]\n", "# cv")
+    note(vault, "notes/plain.md", "title: plain\nkind: note\ntags: [idea]\n", "# plain")
+    note(vault, "notes/diary.md", "title: d\nkind: note\ntags: [playbook]\nprivate: true\n", "# d")
+    serve(vault, "chat-1", ["^c-abc", "plain", "gone", "diary", "cv-bullets"])
+    skill_hook.run(payload())
+    [e] = uses(vault)
+    assert e["payload"] == {
+        "kind": "skill_use",
+        "used": ["skill:impeccable"],
+        "playbook": "cv-bullets",
+    }
+
+
+def test_served_non_playbook_missing_and_private_pages_are_ignored(vault):
+    note(vault, "notes/plain.md", "title: plain\nkind: note\ntags: [idea]\n", "# plain")
+    note(vault, "notes/diary.md", "title: d\nkind: note\ntags: [playbook]\nprivate: true\n", "# d")
+    serve(vault, "chat-1", ["plain", "gone", "diary"])
+    skill_hook.run(payload())
+    skill_hook.run(payload(sid="other-chat"))  # no entry for this chat
+    assert [e["payload"] for e in uses(vault)] == [
+        {"kind": "skill_use", "used": ["skill:impeccable"]}
+    ] * 2
+
+
+def test_a_corrupt_served_sidecar_still_logs_the_event(vault):
+    (vault / ".keepfold").mkdir(exist_ok=True)
+    (vault / prime_hook.SERVED).write_bytes(b"{nope")
+    skill_hook.run(payload())
+    assert len(uses(vault)) == 1
 
 
 def test_an_agent_call_appends_one_event(vault):

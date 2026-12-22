@@ -8,7 +8,9 @@ source tutor, grader.client claude-code).
 
 It does nothing for a chat that typed `//off` (prime_hook.OFF), a client's excluded folder or a
 missing vault. `task` stays empty: the prime hook's per-chat state (STATE, SERVED) holds session
-ids and served page ids, never prompt text, and this hook does not start storing it.
+ids and served page ids, never prompt text, and this hook does not start storing it. Instead
+`playbook` is the first page the chat's prime served that is a playbook (events.playbook_id's
+check: a note tagged playbook, not private), so the event has a task kind; none served, none set.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ CLIENT = "claude-code"
 # the seconds to wait for the vault lock; busy past it, the event is skipped (the hook's
 # timeout in plugin/hooks/hooks.json is far longer)
 LOCK_WAIT = 1.0
+SERVED_TRIES = 12  # served ids read per event, to look for a playbook
 AGENT_DEFAULT = "general-purpose"  # what Claude Code runs when an Agent call names no type
 
 
@@ -39,14 +42,35 @@ def _name(tool, tool_input) -> str | None:
     return None
 
 
-def _append(root, name: str) -> None:
+def _playbook(vault, sid: str) -> str | None:
+    """The first id in the chat's SERVED entry that is a playbook, else None; at most
+    SERVED_TRIES ids are read, and a missing sidecar or page counts as no playbook."""
+    from keepfold.events import ID_RE, playbook_id
+    from keepfold.vault import VaultError
+
+    try:
+        ids = prime_hook._sessions(vault.root).get(sid, {}).get("ids", [])
+    except OSError, ValueError:
+        return None
+    for i in [i for i in ids if isinstance(i, str) and ID_RE.fullmatch(i)][:SERVED_TRIES]:
+        try:
+            return playbook_id(vault, i, frozenset(), "skill_use")
+        except VaultError:
+            continue
+    return None
+
+
+def _append(root, sid: str, name: str) -> None:
     """The checked `skill_use` event for `name`, one fsynced append under the vault lock."""
     from keepfold.events import EventLog
     from keepfold.skill_use import skill_use_payload
     from keepfold.vault import Vault
 
     vault = Vault(root)
-    payload = skill_use_payload(vault, {"used": [name]})  # plumbing or a bad name raises
+    # plumbing or a bad name raises
+    payload = skill_use_payload(
+        vault, {"used": [name], **({"playbook": pb} if (pb := _playbook(vault, sid)) else {})}
+    )
     with vault.lock(LOCK_WAIT):
         EventLog(vault).append(
             session="cli",
@@ -70,7 +94,7 @@ def run(raw: str) -> None:
         root = prime_hook.root_for()
         if root is None or not root.is_dir() or (root / prime_hook.OFF / sid).is_file():
             return
-        _append(root, name)
+        _append(root, sid, name)
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy vault, plumbing: never the chat's)
         from keepfold import crashlog
 
