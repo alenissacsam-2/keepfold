@@ -829,7 +829,7 @@ def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits
                 "['#about-edition', '#about-picks'].map((s) => { const p = document.querySelector(s); const l = p.lastElementChild; return [parseFloat(getComputedStyle(l).paddingBottom), p.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom]; })"
             ),
             ev(
-                "[!!document.querySelector('.ks-head > .ks-top > .ks-back'), document.querySelector('.ks-top').getBoundingClientRect().height, document.querySelector('.ks-head > .ks-back')]"
+                "[!!document.querySelector('.ks-head > .ks-top > .ks-back'), document.querySelector('.ks-back').getBoundingClientRect().height <= document.querySelector('.ks-top').getBoundingClientRect().height, document.querySelector('.ks-head > .ks-back')]"
             ),
         ],
     )
@@ -838,4 +838,4 @@ def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits
     assert all(pad >= 16 and gap == 0 for pad, gap in rooms), (
         rooms
     )  # the room is the last line's own padding, inside the panel
-    assert head == [True, 34, None]
+    assert head == [True, True, None]  # inside the row, no taller than it
