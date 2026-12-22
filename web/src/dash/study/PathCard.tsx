@@ -1,6 +1,7 @@
 import { Fragment, useId } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { Ring, Tile } from '../../kit';
+import { Btn, Ring, Tile } from '../../kit';
+import { copyText } from '../copy';
 import { t, tn } from '../../i18n';
 import type { PathRow } from '../store';
 import { cardStreak, countsLine } from './paths';
@@ -12,7 +13,8 @@ import { isEnded, metaLine, nextLine, pathTitle, stepsOf, stepsTicked, whereLine
 
 export const pathHref = (id: string) => `#study/${encodeURIComponent(id)}`;
 
-export default function PathCard({ p, today }: { p: PathRow; today: string }) {
+/** `review`: the only path on the page, so its card carries the Start review row (the same copy as the path page's). */
+export default function PathCard({ p, today, review }: { p: PathRow; today: string; review?: boolean }) {
   const uid = useId(), c = countsLine(p), s = stepsOf(p), ended = isEnded(p), streak = cardStreak(p);
   const lines = [whereLine(p), nextLine(p, today), metaLine(p)].filter((x): x is string => !!x);
   return (
@@ -31,6 +33,12 @@ export default function PathCard({ p, today }: { p: PathRow; today: string }) {
           {streak > 0 && <>{' '}<span className="st4-path-s">{tn(streak, '{n}-day streak', '{n}-day streak')}</span></>}
         </span>
       </a>
+      {review && !ended && (
+        <div className="st4-path-row">
+          <Btn variant="secondary" size="sm" aria-describedby={`${uid}-rc`} onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
+          <span id={`${uid}-rc`} className="k-cap">{t('/keepfold review · paste in Claude')}</span>
+        </div>
+      )}
     </Tile>
   );
 }

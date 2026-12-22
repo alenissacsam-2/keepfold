@@ -83,7 +83,7 @@ export function Composer() {
       {s.pill && (
         <Btn variant="primary" sm className="new-text" onClick={jumpToEnd}>
           <Icon icon={ArrowDown} size={16} />
-          {t('New text')}
+          {t('Jump to latest')}
         </Btn>
       )}
       <AttachedChips s={s} />

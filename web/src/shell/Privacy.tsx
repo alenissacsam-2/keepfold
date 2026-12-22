@@ -58,7 +58,7 @@ export function PrivateLock({ on, busy, onToggle, compact }: LockProps) {
   const label = on ? t('Hide private items') : t('Show private items');
   return (
     <Tip label={label} side="bottom">
-      <button type="button" className="k-chip k-chip-icon" data-compact={compact || undefined} aria-label={label} aria-pressed={on} aria-busy={busy || undefined} data-sound="tap" onClick={onToggle}>
+      <button type="button" className="k-chip k-chip-icon" data-compact={compact || undefined} aria-label={label} aria-pressed={on} aria-busy={busy || undefined} onClick={onToggle}>
         <Icon icon={on ? LockOpen : LockGlyph} size={16} />
       </button>
     </Tip>

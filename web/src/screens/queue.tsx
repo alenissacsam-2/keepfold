@@ -95,7 +95,7 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
           <ol>
             {next.slice(0, LIST_MAX).map((i) => (
               <li key={items[i].id}>
-                <button type="button" className="rq-row" data-sound="tap" onClick={() => go(i)}>
+                <button type="button" className="rq-row" onClick={() => go(i)}>
                   {!shared && <span className="rq-row-k">{items[i].kind}</span>}
                   <span className="rq-row-t">{items[i].title}</span>
                 </button>

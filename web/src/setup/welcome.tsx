@@ -247,7 +247,7 @@ const Loading = () => <Note>{t('Loading…')}</Note>;
 function StepYou({ d }: { d: D }) {
   const s = useStore(wg);
   const now = wgEdition(s);
-  const asks = wgAsks(d, s.picks), e = d.embed;
+  const asks = wgAsks(d, s.picks), e = d.embed, sw = d.switches;
   const enter = (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' && !ev.nativeEvent.isComposing) { ev.preventDefault(); void wgNext(); } };
   return (
     <>
@@ -276,6 +276,11 @@ function StepYou({ d }: { d: D }) {
           <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? t('The folder’s new location') : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
         </Field>
       )}
+      <div className="wg-sec">
+        {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
+          label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+        {sw && <Tick sw id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
+        </div>
       {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
         label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
       <WgJob step={1} />
@@ -376,7 +381,6 @@ function StepTry({ d }: { d: D }) {
   const said = [k.a && tn(k.a.n, '{client} asked Keepfold about you at {time} and got {n} line.', '{client} asked Keepfold about you at {time} and got {n} lines.', { client: k.a.client, time: wgHM(k.a.ts) }), null,
     k.b && tn(k.b.n, '{client} asked Keepfold and got {n} line. A second app knows you.', '{client} asked Keepfold and got {n} lines. A second app knows you.', { client: k.b.client })];
   const prompts = WG_TRY[s.picks[0]] || WG_TRY.any;
-  const sw = d.switches;
   const row = (i: number) => (
     <div className="wgp" key={i}>
       <div className="wgp-head"><span className="soft">{where[i]}</span>{said[i] && <Landed text={said[i]!} ts={i === 0 ? k.a!.ts : k.b!.ts} />}</div>
@@ -397,9 +401,6 @@ function StepTry({ d }: { d: D }) {
       {!a && <p className="pad help">{t('This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.')}</p>}
       <p className="pad help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
       <ClaudeSteps d={d} />
-      {sw && sw.autostart.supported && <Tick id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-        label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
-      {sw && <Tick id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
       <WgJob step={4} />
     </>
   );
@@ -473,9 +474,10 @@ export default function WelcomeDialog() {
   const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);
   const pin = !!connectPending && narrow; // on a phone the restart note and Connect are pinned in the foot
   const label = t('Step {n} of {total}', { n: step, total: WG_N });
-  const mascot = s.pose;
+  // a transient pose (wake, saving) wins; at rest each step has its own: curious (scanning eyes) on 1, listening on 2, happy once step 3 saved or the call landed
+  const mascot: MascotState = s.pose !== 'idle' ? s.pose : (['recall', 'idle', 'saving', s.ticks.b ? 'saving' : 'idle'] as const)[step - 1];
   return (
-    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={<><Mascot state={mascot} size={79} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
+    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={<><Mascot state={mascot} size={79} force={step === 2 ? { listen: true } : undefined} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
       head={
         <div className="wg-head">
           <div className="wg-top">

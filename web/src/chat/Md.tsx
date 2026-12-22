@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useRef, type ReactElement, type ReactNode } from 'react';
 import { md } from '../dash/md';
 import { langOf, t } from '../i18n';
 
@@ -37,9 +37,32 @@ function withCaret(n: ReactNode): ReactNode {
   return cloneElement(el, undefined, ...kids, CARET);
 }
 
+/** A streaming answer: each chunk that arrived since the last draw is its own span, so it fades in once (opacity only, 120 ms in chat.css).
+ *  `cuts` are the character offsets where earlier draws ended; the spans stay for the whole stream, so a fade is never cut short. */
+function fadeChunks(blocks: ReactNode[], seen: { cuts: number[]; total: number }): ReactNode[] {
+  const cuts = seen.total ? [...seen.cuts, seen.total] : seen.cuts; // the last draw's end is this draw's first cut
+  let pos = 0;
+  const walk = (n: ReactNode): ReactNode => {
+    if (typeof n === 'string') {
+      const start = pos;
+      pos += n.length;
+      const at = [0, ...cuts.filter((c) => c > start && c < pos).map((c) => c - start), n.length];
+      return at.slice(0, -1).map((a, i) => <span key={start + a} className="ch">{n.slice(a, at[i + 1])}</span>);
+    }
+    if (!isValidElement(n) || n.type === 'code' || n.type === 'pre' || n.type === 'button' || (n as ReactElement<{ className?: string }>).props.className === 'caret') return n;
+    const el = n as ReactElement<{ children?: ReactNode }>;
+    return cloneElement(el, undefined, ...Children.toArray(el.props.children).map(walk));
+  };
+  const out = blocks.map(walk);
+  if (pos > seen.total) { if (seen.total) seen.cuts.push(seen.total); seen.total = pos; }
+  return out;
+}
+
 export function Md({ text, cite, open, caret }: { text: string; cite: Cite; open?: string | null; caret?: boolean }) {
-  const blocks = md(text).map((b) => chips(b, cite, open));
+  const seen = useRef({ cuts: [] as number[], total: 0 });
+  let blocks = md(text).map((b) => chips(b, cite, open));
   if (caret) {
+    blocks = fadeChunks(blocks, seen.current);
     if (blocks.length) blocks[blocks.length - 1] = withCaret(blocks[blocks.length - 1]);
     else blocks.push(CARET);
   }

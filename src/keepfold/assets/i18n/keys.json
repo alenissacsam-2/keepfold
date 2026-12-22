@@ -136,6 +136,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/PathCard.tsx",
       "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
@@ -5731,6 +5732,15 @@
     ],
     "plural": false
   },
+  "Jump to latest": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Jun": {
     "where": [
       "dash"
@@ -7678,15 +7688,6 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
-  "New text": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -11295,24 +11296,6 @@
     ],
     "plural": false
   },
-  "Save picks": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
-  "Save picks: What brings you here": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
   "Save this decision from your chats?": {
     "where": [
       "app"
@@ -11373,15 +11356,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Save: What you use Keepfold for": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -12604,6 +12578,7 @@
       "src/dash/Palette.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/Due.tsx",
+      "src/dash/study/PathCard.tsx",
       "src/dash/study/PathDetail.tsx"
     ],
     "plural": false

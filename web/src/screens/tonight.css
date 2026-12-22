@@ -60,3 +60,8 @@
   .wu-pulse b { forced-color-adjust: none; background: GrayText; }
   .wu-pulse b[data-lit] { background: Highlight; }
 }
+
+/* a receipt's app mark sits before its line; the job count under Night shift is ink (ember is for memory moving) */
+.wu-app { display: inline-flex; align-items: center; gap: 8px; }
+.wu-app .app-logo { flex: none; color: var(--tx2); }
+#night .rc-fold-t { color: var(--tx); }

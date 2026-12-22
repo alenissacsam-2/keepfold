@@ -45,7 +45,7 @@ export default function PageHead({ title, lead, id, date = true, pill, lock, mas
           {date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}
           <div className="ks-pills">
             {phone && onSearch && (
-              <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" data-sound="tap" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>
+              <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>
             )}
             {lock}
             {showPill}

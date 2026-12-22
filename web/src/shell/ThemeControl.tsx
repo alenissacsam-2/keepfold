@@ -32,7 +32,7 @@ export default function ThemeControl() {
       <span className="ks-theme-pill" aria-hidden="true" />
       {MODES.map((m, i) => (
         <Tip key={m.id} label={m.label()} side="right">
-          <button type="button" role="radio" aria-checked={m.id === mode} aria-label={m.label()} tabIndex={m.id === mode ? 0 : -1} data-sound="tap" onClick={() => set(m.id)} onKeyDown={(e) => key(e, i)}>
+          <button type="button" role="radio" aria-checked={m.id === mode} aria-label={m.label()} tabIndex={m.id === mode ? 0 : -1} onClick={() => set(m.id)} onKeyDown={(e) => key(e, i)}>
             <Icon icon={m.icon} size={16} />
           </button>
         </Tip>

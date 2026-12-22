@@ -47,7 +47,7 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
         {tab(tabs[0])}
         {tab(tabs[1])}
         {capture && (
-          <button type="button" className="ks-keep" aria-label={t('Keep a thought')} aria-haspopup="dialog" data-sound="tap" onClick={() => setKeep(true)}><Icon icon={PlusGlyph} size={22} /></button>
+          <button type="button" className="ks-keep" aria-label={t('Keep a thought')} aria-haspopup="dialog" onClick={() => setKeep(true)}><Icon icon={PlusGlyph} size={22} /></button>
         )}
         {tabs[2] && tab(tabs[2])}
         <button type="button" className="ks-tab" aria-haspopup="dialog" aria-expanded={you} aria-current={youOn ? 'true' : undefined} onClick={() => setYou(true)}>

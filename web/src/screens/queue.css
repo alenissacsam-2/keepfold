@@ -40,7 +40,8 @@
 
 /* loading: tiles of soft bars (skeleton.tsx) */
 .rq-sk { display: flex; flex-direction: column; gap: 12px; max-width: 62ch; }
-.wu > .rq-sk { max-width: none; }
+.wu > .rq-sk, .rq-next.rq-sk { max-width: none; }
+.rq-sk-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* the two queues: a switch under the lead, and the batch line over the Tidy chats queue */
 .rq-tabs { margin: 0 0 16px; }

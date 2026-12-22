@@ -96,6 +96,9 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-bars-row b { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
 .k-bars-row b[data-lit] { background: var(--tx); }
 .k-bars-row b[data-lit][data-zero] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tx); }
+.k-bars-n { display: flex; gap: 6px; margin-bottom: 4px; }
+.k-bars-n span { flex: 1; min-height: 1.2em; text-align: center; font-size: 11.5px; font-weight: 560; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.k-bars-n span[data-lit] { color: var(--tx); }
 .k-bars-days { display: flex; gap: 6px; margin-top: 6px; }
 .k-bars-days span { flex: 1; text-align: center; font-size: 11px; font-weight: 520; color: var(--tx2); }
 .k-bars-days span[data-lit] { color: var(--tx); font-weight: 650; }

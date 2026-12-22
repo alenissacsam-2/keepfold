@@ -4,8 +4,8 @@ Import from `../kit` (`import { Tile, Btn } from '../kit'`). Every piece is a fe
 Glass is for floating chrome only (the shell's sidebar, dock, tab bar, sheets): the kit has none. Press scale .97, one lit thing per screen.
 
 - `Tile`: a matte card. Props: `tone` ('card' | 'brain'), `as` ('div' | 'section' | 'article' | 'li'), any div attribute. "brain" is the stone tile that holds the brain picture.
-- `Btn`: a 44 px pill button, or a link when it has an `href`. Props: `variant` ('primary' | 'secondary' | 'ghost'), `sm` (40 px), any button or anchor attribute. Put `data-sound` on it ("keep" on a confirm, "skip" on a dismiss, "tap" on a toggle). Inside a `Btn`, a `<span className="k-t">3</span>` draws a small count tag (the shortcut or number on the button).
-- `Chip`: a choice chip for filters and picks of many. Props: `icon` (a lucide icon), `selected` (pressed: ink fill and a check that scales in, unless it has its own icon), any button attribute. It carries `data-sound="tap"`.
+- `Btn`: a 44 px pill button, or a link when it has an `href`. Props: `variant` ('primary' | 'secondary' | 'ghost'), `sm` (40 px), any button or anchor attribute. Put `data-sound` on it ("keep" on a confirm, "skip" on a dismiss). Inside a `Btn`, a `<span className="k-t">3</span>` draws a small count tag (the shortcut or number on the button).
+- `Chip`: a choice chip for filters and picks of many. Props: `icon` (a lucide icon), `selected` (pressed: ink fill and a check that scales in, unless it has its own icon), any button attribute.
 - `Pill`: a fact: an icon and words in soft ink, no border and no fill (a border always means "you can click this"). Props: `icon`, `as` ('span' | 'p'). A clickable pill is `k-pill k-pill-btn` on a button (the privacy pill).
 - `Status`: an icon and a word for a system status (`s`: ok, off, warn, bad; `word`). Failed is the one in full ink. For a learning state use `State` (shape and word).
 - `Badge`: a count in an ember capsule. Props: any span attribute (the children are the number).
