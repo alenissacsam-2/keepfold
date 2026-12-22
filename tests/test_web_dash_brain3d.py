@@ -2,7 +2,7 @@
 """The Brain page's 3D stage (web/src/dash/brain/Stage3D.tsx and the engine, brain3d.js, bundled into dash.js): the page opens on the
 brain, the view switch offers Brain, Galaxy and List, the galaxy is the same engine in its other look, the key's chips and the due chip
 are switches, a pick on the stage opens the card, the zoom buttons are 44 px, and the snapshot runs under the hash CSP with no request.
-Skipped without node 22+ or a Chromium browser; under reduced motion the map shows instead (tests/test_brain_peel.py)."""
+Skipped without node 22+ or a Chromium browser; under reduced motion the 3D stage still shows, with no flights (tests/test_brain_peel.py); the map shows only where WebGL2 is missing."""
 
 import json
 import os
@@ -302,7 +302,7 @@ def test_shots_of_the_dark_galaxy_and_the_dark_brain(tmp_path, big):
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_list_sits_on_the_day_sky_in_light_and_the_night_in_dark_and_the_clusters_tab_has_its_own_columns(
+def test_the_list_keeps_the_night_in_light_and_in_dark_and_the_clusters_tab_has_its_own_columns(
     tmp_path, big
 ):
     probe = """(() => { const st = getComputedStyle(document.querySelector('#brain-stage')), tb = document.querySelector('.bk-table'), rgb = (s) => (s.match(/[\\d.]+/g) || []).map(Number);
@@ -332,7 +332,7 @@ def test_the_list_sits_on_the_day_sky_in_light_and_the_night_in_dark_and_the_clu
     dark = run(tmp_path, snap(tmp_path, big), steps, scheme="dark")
     a, c = light["by"]["all"], light["by"]["clusters"]
     assert a["view"] == "list" and a["bg"] == "none"  # the stage's night is not under the List
-    assert a["table"] > 0.7  # the porcelain table, not the night's charcoal
+    assert a["table"] < 0.1  # the night's charcoal table: no flip to the day sky (B2)
     assert dark["by"]["all"]["table"] < 0.1  # in the user's dark theme the List is dark too
     assert (
         a["heads"] == ["Name", "Cluster", "Kind", "Kept", "Next review"]

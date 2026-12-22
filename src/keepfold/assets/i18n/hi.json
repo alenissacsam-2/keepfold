@@ -1678,6 +1678,11 @@
   "Your Gemini prompts, from Google Takeout.": "आपके Gemini प्रॉम्प्ट, Google Takeout से।",
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": "आपके Spotify के साल: घंटे, टॉप आर्टिस्ट, ट्रैक और पॉडकास्ट; हर प्ले का कुछ नहीं।",
   "Your brain": "आपका ब्रेन",
+  "Your test is today.": "आपकी परीक्षा आज है।",
+  "Your test is in {n} day. | Your test is in {n} days.": {
+    "one": "आपकी परीक्षा {n} दिन में है।",
+    "other": "आपकी परीक्षा {n} दिन में है।"
+  },
   "Your brain grew": "आपका ब्रेन बढ़ा",
   "Your browsing pages are for you only: open them in Obsidian.": "आपके ब्राउज़िंग पेज सिर्फ़ आपके लिए हैं: उन्हें Obsidian में खोलें।",
   "Your choice: Keepfold keeps no history of your notes folder, so undo is off.": "आपका चुनाव: Keepfold आपके नोट्स फ़ोल्डर की कोई हिस्ट्री नहीं रखता, इसलिए अनडू बंद है।",

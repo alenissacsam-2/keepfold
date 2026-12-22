@@ -77,6 +77,12 @@
   --color-data-7: #00887b;  /* teal */
   --color-data-8: #7163b2;  /* lilac */
   --color-stage: #050505;   /* the brain stage: near-black in both themes, a window into the scene; the chrome around it keeps the theme */
+  /* the stage's night, the same in both themes (not --color-*: the light and dark blocks have no part in it) */
+  --stage-card: rgb(29 27 34);       /* the matte card on the stage */
+  --stage-ground-in: #111a30;        /* the 3D ground: deep blue at the middle */
+  --stage-ground-out: #070b16;       /* darker at the edges (the engine's COLORS.stage) */
+  --stage-coral: #ff7a57;            /* a memory kept in the last hour */
+  --stage-hl: rgb(255 255 255 / 0.3); /* the lit top-left edge of a glass pill on the stage */
 
   /* One face. Hierarchy comes from scale and width (--w-*); Hindi and Malayalam fall through to Anek. */
   --font-sans: "Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
@@ -453,7 +459,7 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 :root .ks-side { --ga: 0.8; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* the Brain's controls float over a canvas stage: a denser tint and no blur, because the stage is a canvas (a blur of it costs a layer for nothing) and
    the budget is three backdrop-filter surfaces in view (the Brain page counted five) */
-:root :is(.bk-filter, .bk-seg, .bk-stagebar, .bk-zoom, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root :is(.bk-filter, .bk-seg, .bk-bar, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
 :root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 60%, transparent), transparent); }
 

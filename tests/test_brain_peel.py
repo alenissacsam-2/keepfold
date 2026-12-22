@@ -134,7 +134,7 @@ def _jumps(seen, target):  # every sample at rest or at the target: no frame in 
 
 @pytest.mark.xdist_group("browser")
 def test_peel_spread_and_click_pulses(tmp_path, demo_page):  # noqa: F811
-    reduced = False  # reduced motion shows the map, not the engine (the test below)
+    reduced = False  # the reduced-motion run is the test below
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
@@ -184,8 +184,8 @@ def test_peel_spread_and_click_pulses(tmp_path, demo_page):  # noqa: F811
 
 
 @pytest.mark.xdist_group("browser")
-def test_reduced_motion_shows_the_map_not_the_engine(tmp_path, demo_page):  # noqa: F811
-    """Under reduced motion the Brain page draws the 2D map and never makes the 3D engine (the page's fallback)."""
+def test_reduced_motion_keeps_the_3d_engine_and_the_view_switch(tmp_path, demo_page):  # noqa: F811
+    """Under reduced motion the Brain page still makes the 3D engine (it flies no camera and swaps views with a fade); the map is for a page with no WebGL2."""
     out = engine_run(
         tmp_path,
         demo_page,
@@ -200,4 +200,4 @@ def test_reduced_motion_shows_the_map_not_the_engine(tmp_path, demo_page):  # no
         reduced=True,
     )
     assert out["errors"] == []
-    assert out["probe"] == {"map": True, "engine": False, "views": ["Map", "List"]}
+    assert out["probe"] == {"map": False, "engine": True, "views": ["Brain", "Galaxy", "List"]}

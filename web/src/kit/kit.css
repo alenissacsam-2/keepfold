@@ -93,12 +93,16 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 /* ---- Bars: today is the ink bar (an ink outline while it is empty), the rest quiet; no ember at rest ---- */
 .k-bars { display: block; }
 .k-bars-row { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
-.k-bars-row b { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
+.k-bars-row b { position: relative; flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
+.k-bars[data-counts] .k-bars-row { margin-top: 18px; } /* room for the count over the tallest bar */
+.k-bars-n { position: absolute; bottom: calc(100% + 3px); left: -4px; right: -4px; text-align: center; font-style: normal; font-size: 12px; font-weight: 560; font-variant-numeric: tabular-nums; color: var(--tx2); }
+.k-bars-row b[data-lit] .k-bars-n { color: var(--tx); font-weight: 700; }
 .k-bars-row b[data-lit] { background: var(--tx); }
 .k-bars-row b[data-lit][data-zero] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tx); }
 .k-bars-days { display: flex; gap: 6px; margin-top: 6px; }
 .k-bars-days span { flex: 1; text-align: center; font-size: 11px; font-weight: 520; color: var(--tx2); }
 .k-bars-days span[data-lit] { color: var(--tx); font-weight: 650; }
+.k-bars-days span[data-lit]::after { content: ""; display: block; width: 4px; height: 4px; margin: 2px auto 0; border-radius: 50%; background: var(--tx); } /* today: a dot under the letter */
 
 @media (forced-colors: active) {
   .k-tile, .k-chip, .k-pill-btn, .k-btn[data-variant="secondary"] { border: 1px solid CanvasText; box-shadow: none; }

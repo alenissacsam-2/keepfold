@@ -95,6 +95,7 @@ export default function Map2D({ D }: { D: BrainData }) {
     const el = box.current!, c = cv.current!, cs = getComputedStyle(el), read = (v: string) => cs.getPropertyValue(v).trim() || '#888';
     const widths: number[] = [];
     const onPlace = (cx: Float32Array, cy: Float32Array, level: Level, settled: boolean) => {
+      el.toggleAttribute('data-moving', !settled); // the names hint the compositor only while they move
       const k = eng.current?.cam.k ?? 1, labels: Label[] = []; // the list is only filled (and so only costs) when the camera has settled
       for (let i = 0; i < L.clusters.length; i++) {
         const p = pills.current[i];
@@ -228,10 +229,12 @@ export default function Map2D({ D }: { D: BrainData }) {
         </button>
       ))}
       {!L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
-        <button type="button" aria-label={t('Zoom in')} onClick={() => eng.current?.zoomBy(1.25)}><Icon icon={Plus} size={18} /></button>
-        <button type="button" aria-label={t('Zoom out')} onClick={() => eng.current?.zoomBy(1 / 1.25)}><Icon icon={Minus} size={18} /></button>
-        <button type="button" aria-label={t('Fit the map')} onClick={() => eng.current?.reset()}><Icon icon={Maximize} size={18} /></button>
+      <div className="bk-bar k-glass">
+        <div className="bk-zoom" role="group" aria-label={t('Zoom')}>
+          <button type="button" aria-label={t('Zoom in')} onClick={() => eng.current?.zoomBy(1.25)}><Icon icon={Plus} size={18} /></button>
+          <button type="button" aria-label={t('Zoom out')} onClick={() => eng.current?.zoomBy(1 / 1.25)}><Icon icon={Minus} size={18} /></button>
+          <button type="button" aria-label={t('Fit the map')} onClick={() => eng.current?.reset()}><Icon icon={Maximize} size={18} /></button>
+        </div>
       </div>
     </div>
   );

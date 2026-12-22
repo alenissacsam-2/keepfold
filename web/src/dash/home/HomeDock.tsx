@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Btn, Tile } from '../../kit';
+import { flash } from '../../eyes';
 import { toast } from '../../feedback';
 import { t, tr } from '../../i18n';
 import Dock from '../../shell/Dock';
@@ -90,6 +91,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     try {
       const r = await dapi('/api/capture', { text });
       toast.ok(r.said || t('Kept.'));
+      flash('saving', 1000); // the mascot's happy eyes
       return true;
     } catch (e) {
       toast.error((e as Error).message);

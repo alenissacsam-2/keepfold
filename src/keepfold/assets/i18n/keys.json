@@ -16076,6 +16076,24 @@
     ],
     "plural": false
   },
+  "Your test is in {n} day. | Your test is in {n} days.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Lead.tsx"
+    ],
+    "plural": true
+  },
+  "Your test is today.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Lead.tsx"
+    ],
+    "plural": false
+  },
   "Your timed papers show here as a trend for each section.": {
     "where": [
       "dash"

@@ -1,9 +1,9 @@
-/** A small bar chart, one lit bar. `values` are 0 to 100 (bar height in %); `lit` is the index of the bar that is drawn in ink (today); `tips` are the hover values. */
-export default function Bars({ values, lit, labels, label, tips }: { values: number[]; lit?: number; labels?: string[]; label?: string; tips?: string[] }) {
+/** A small bar chart, one lit bar. `values` are 0 to 100 (bar height in %); `lit` is the index of the bar that is drawn in ink (today); `tips` are the hover values; `counts` writes each non-zero value above its bar (12 px, the chart's label already names every one for a screen reader). */
+export default function Bars({ values, lit, labels, label, tips, counts }: { values: number[]; lit?: number; labels?: string[]; label?: string; tips?: string[]; counts?: number[] }) {
   return (
-    <div className="k-bars" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <div className="k-bars" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} data-counts={counts ? '' : undefined}>
       <div className="k-bars-row">
-        {values.map((v, i) => <b key={i} data-lit={i === lit || undefined} data-zero={v <= 0 || undefined} title={tips?.[i]} style={{ height: `${Math.max(6, Math.min(100, v))}%` }} />)}
+        {values.map((v, i) => <b key={i} data-lit={i === lit || undefined} data-zero={v <= 0 || undefined} title={tips?.[i]} style={{ height: `${Math.max(6, Math.min(100, v))}%` }}>{counts && counts[i] > 0 && <i className="k-bars-n" aria-hidden="true">{counts[i]}</i>}</b>)}
       </div>
       {labels && <div className="k-bars-days" translate="no">{labels.map((l, i) => <span key={i} data-lit={i === lit || undefined}>{l}</span>)}</div>}
     </div>

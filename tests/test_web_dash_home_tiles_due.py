@@ -187,7 +187,9 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
     mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
     assert v["btn"] == "Start review"  # the caption sits under the button, never inside it
     assert v["cap"] == f"/keepfold review · paste in Claude ({mins} min)"
-    assert v["lead"].endswith("in all. 4 items need your approval.") and v["icon"] is True
+    # the first open of the day adds the quiet test line (H13)
+    lead = v["lead"].removesuffix(" Your test is in 2 days.")
+    assert lead.endswith("in all. 4 items need your approval.") and v["icon"] is True
     assert out["errors"] == [] and out["csp"] == []
 
 
