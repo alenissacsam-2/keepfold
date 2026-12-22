@@ -14,6 +14,7 @@ import io
 import re
 import threading
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -99,6 +100,7 @@ class Catalog:
         )
         self.entries: dict[str, Entry] = {}
         self.adopted = False  # set by add()
+        self._batching = False  # inside batch(): add() neither reloads nor saves
         self._index()
 
     # ---- loading --------------------------------------------------------------
@@ -159,6 +161,20 @@ class Catalog:
         """Fresh, private data from disk; every writer calls this before it edits."""
         self._data = copy.deepcopy(Catalog.load(self.vault)._data)
         self._index()
+
+    @contextmanager
+    def batch(self):
+        """Many `add`s under one vault lock with one reload and one save, so a syllabus's 60
+        lessons do not parse and rewrite catalog.yaml 60 times. The catalog is saved even when an
+        add fails, so the notes already made stay listed."""
+        with self.vault.lock():
+            self._reload()
+            self._batching = True
+            try:
+                yield
+            finally:
+                self._batching = False
+                self._save()
 
     def _save(self) -> None:
         buf = io.StringIO()
@@ -288,7 +304,8 @@ class Catalog:
         if not slug:
             raise VaultError("invalid_argument", "The title needs at least one letter or digit.")
         with self.vault.lock():
-            self._reload()
+            if not self._batching:
+                self._reload()
             # a concept note made by hand with no catalog entry: adopt it from its frontmatter
             adopt = (
                 kind == "concept"
@@ -333,7 +350,7 @@ class Catalog:
             prefix = f"{parent}." if kind == "area" else ""
             base = (prefix + slug)[:81].rstrip("-.")
             # adopting registers the existing note as is, so near-duplicates are not checked
-            dups = [] if adopt else self._near_duplicates(kind, [title, *aliases], parent)
+            dups = [] if adopt or force else self._near_duplicates(kind, [title, *aliases], parent)
             if base in self.entries and base not in dups:
                 dups.append(base)
             if dups and not force:
@@ -354,7 +371,10 @@ class Catalog:
             if not adopt:
                 self._materialise(e)
             self._attach(_node_of(e), parent)
-            self._save()
+            if self._batching:
+                self._index()
+            else:
+                self._save()
         self.adopted = adopt  # read by callers to say "adopted" instead of "added"
         return id
 

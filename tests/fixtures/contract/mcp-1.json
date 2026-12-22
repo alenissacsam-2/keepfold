@@ -338,6 +338,13 @@
        },
        "type": "array"
       },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
       "target": {
        "type": "string"
       },
@@ -835,6 +842,13 @@
        },
        "type": "array"
       },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
       "target": {
        "type": "string"
       },
@@ -908,6 +922,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"
@@ -1556,6 +1577,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"
@@ -2225,6 +2253,13 @@
       },
       "raw_text": {
        "type": "string"
+      },
+      "syllabus": {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
       },
       "title": {
        "type": "string"

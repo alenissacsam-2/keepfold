@@ -12,6 +12,7 @@ QUIZ_MAX = 20
 WHY_MAX = 200
 QUESTION_MAX = 500  # a self_report's `question`
 STUCK_TITLE = 60  # the title of the mistake a `stuck` log opens
+SYLLABUS_MAX = 60  # lessons one keepfold_add of a track takes in its `syllabus`
 
 # Note formats: the frontmatter keepfold_add accepts per note kind
 ADD_FIELDS = {
