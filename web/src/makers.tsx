@@ -1,7 +1,6 @@
-import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Btn } from './kit';
+import { Btn, ChoiceCard } from './kit';
 import { post } from './actions';
 import { t, tn } from './i18n';
 import { act, Fold, GuessChip, ReviewCard, type Act, type CardSpec, type Cx } from './cards';
@@ -227,12 +226,9 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
               {c.rows.map((r: X, i: number) => (
                 <div className="rc-pick" key={r.id}>
                   <p className="rc-pick-t" id={`${uid}-${i}`}>{r.title}</p>
-                  <RadioGroup className="rc-radios" name={`pick-${c.pid}-${i}`} aria-labelledby={`${uid}-${i}`} value={picks[r.id] ?? null} onValueChange={(v) => setPicks((p) => ({ ...p, [r.id]: String(v) }))}>
-                    {[...r.hubs.map((x: X) => [x.id, x.title]), ['none', t('None of these')]].map(([v, t]: string[]) => (
-                      <label className="rc-radio" key={v}>
-                        <Radio.Root value={v} className="radio"><Radio.Indicator className="radio-dot" /></Radio.Root>
-                        <span>{t}</span>
-                      </label>
+                  <RadioGroup className="rc-radios k-choices" name={`pick-${c.pid}-${i}`} aria-labelledby={`${uid}-${i}`} value={picks[r.id] ?? null} onValueChange={(v) => setPicks((p) => ({ ...p, [r.id]: String(v) }))}>
+                    {[...r.hubs.map((x: X) => [x.id, x.title]), ['none', t('None of these')]].map(([v, label]: string[]) => (
+                      <ChoiceCard key={v} value={v} className="rc-radio" heading={label} />
                     ))}
                   </RadioGroup>
                 </div>
