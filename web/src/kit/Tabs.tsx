@@ -9,7 +9,7 @@ export function Tabs({ items, value, onChange, label, children }: { items: { id:
     <BaseTabs.Root value={value} onValueChange={(v) => onChange(String(v))}>
       <BaseTabs.List className="k-seg" aria-label={label}>
         {items.map((it) => (
-          <BaseTabs.Tab key={it.id} value={it.id} data-sound="tap">
+          <BaseTabs.Tab key={it.id} value={it.id}>
             {it.id === value && <SegPill group={group} />}
             <span className="k-seg-t">{it.label}</span>
           </BaseTabs.Tab>

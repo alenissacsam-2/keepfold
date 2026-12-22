@@ -14,8 +14,8 @@ import { AUDIENCE, Field, Filled, Pick, TextInput } from './common';
 import { check, guided, reload, setGuide, setOpened, ui, upload, type Guide } from './state';
 
 /** A tick row for a local choice (nothing is saved on a tick, so no Saved mark): the box, its label, a value and a detail. */
-export function Tick({ id, label, value, detail, checked, onChange }: { id: string; label: ReactNode; value?: ReactNode; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
-  return <SettingsRow id={id} label={label} value={value} detail={detail} check={{ checked, onChange, quiet: true }} />;
+export function Tick({ id, label, value, detail, checked, onChange, sw }: { id: string; label: ReactNode; value?: ReactNode; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void; sw?: boolean }) {
+  return <SettingsRow id={id} label={label} value={value} detail={detail} check={{ checked, onChange, quiet: true, switch: sw }} />;
 }
 
 /* ---- the cards ---- */

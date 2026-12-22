@@ -352,7 +352,7 @@ def test_screen_one_without_a_vault_runs_the_vault_job_first_enter_is_next_and_a
     )
     clean(out)
     assert (
-        out["v"][0] == [True, "boom /api/setup/vault", True]
+        out["v"][0] == [True, "boom /api/setup/vault", False]  # the torn stripe is gone (T-wave B)
         and out["v"][1]["count"] == "Step 1 of 4"
         and out["v"][2] == []
         and out["v"][3] == ""
@@ -609,6 +609,12 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         p,
         [
             act(f"window.__stub['/api/xray'] = {json.dumps(one)}; 0"),
+            # the two decisions are switches on step 1 now; the second is turned off there
+            act(
+                "window.__sw = [document.querySelector('#wg-autostart [role=switch]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=switch]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-autostart .kr-label, #wg-updates .kr-label')].map((l) => l.textContent)]; 0"
+            ),
+            click("#wg-updates [role=switch]"),
+            wait(200),
             NEXT,
             wait(300),
             NEXT,
@@ -621,7 +627,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
             ev("document.querySelector('#wg-desc').textContent"),
             ev(rows),
             ev(
-                "[!!__btn('#wg-body', 'Show what X got'), document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=checkbox]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-body .kr-label')].map((l) => l.textContent), document.querySelector('#wg-body').textContent.includes('Keepfold cannot see the chat’s text, only its own calls')]"
+                "[!!__btn('#wg-body', 'Show what X got'), window.__sw[0], window.__sw[1], window.__sw[2], document.querySelector('#wg-body').textContent.includes('Keepfold cannot see the chat’s text, only its own calls')]"
             ),
             ev("document.querySelector('#announce-sheet').textContent"),
             act(f"window.__stub['/api/xray'] = {json.dumps(two)}; 0"),
@@ -635,8 +641,6 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
                 "document.querySelector('#wg-body').textContent.includes('A second app already knows you.')"
             ),
             ev("document.querySelector('#wg-bar').getAttribute('aria-valuenow')"),
-            click("#wg-updates [role=checkbox]"),
-            wait(200),
             ev(
                 "window.__posts.filter((p) => p[0] === '/api/app/autostart' || p[0] === '/api/app/update-check').length"
             ),
@@ -701,15 +705,15 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         url,
         q,
         [
+            ev(
+                "document.querySelector('#wg-autostart [role=switch]').getAttribute('aria-checked')"
+            ),
             NEXT,
             wait(300),
             NEXT,
             wait(300),
             NEXT,
             wait(800),
-            ev(
-                "document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked')"
-            ),
             NEXT,
             wait(900),
             ev(posted("/api/app/autostart")),

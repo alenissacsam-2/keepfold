@@ -419,7 +419,9 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     ]  # weakest first
     assert (
         v["week"]
-        == ["This week on this path 77 min this week 3-day streak Mon Tue Wed Thu Fri Sat Sun"]
+        == [
+            "This week on this path 77 min this week 3-day streak 10 25 18 7 12 5 Mon Tue Wed Thu Fri Sat Sun"
+        ]
         and v["back"] == "Study"
     )
     assert v["sections"] == ["gauge", "where", "phases", "companies", "concepts", "week"]

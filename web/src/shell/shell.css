@@ -161,7 +161,8 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 }
 .ks-sheet[data-starting-style], .ks-sheet[data-ending-style] { opacity: 0; transform: translateY(24px); }
 .ks-sheet[data-ending-style] { transition-duration: var(--duration-sheet-out); }
-.ks-grab { flex: none; align-self: center; width: 36px; height: 4px; margin: 4px 0 8px; border-radius: 2px; background: var(--hair2); }
+.ks-grab { flex: none; align-self: center; box-sizing: content-box; width: 36px; height: 4px; margin: -6px 0 -2px; padding: 10px 24px; border-radius: 2px; background: var(--hair2); background-clip: content-box; touch-action: none; }
+.ks-grip { touch-action: none; }
 .ks-sheet-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--w-title); line-height: var(--leading-heading); }
 .ks-sheet-title:focus { outline: none; }
 .ks-sheet-list { display: flex; flex-direction: column; gap: 2px; }

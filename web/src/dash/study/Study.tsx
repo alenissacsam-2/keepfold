@@ -80,7 +80,7 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
         {paths.length
           ? (
             <>
-              <ul className="st4-path-list">{paths.map((p) => <PathCard key={p.id} p={p} today={today} />)}</ul>
+              <ul className="st4-path-list">{paths.map((p) => <PathCard key={p.id} p={p} today={today} review={paths.length === 1} />)}</ul>
               <Btn variant="secondary" className="st4-new" onClick={() => startPath('plan', '/keepfold plan')} data-sound="keep"><Plus size={16} aria-hidden="true" />{t('Start a new path')}</Btn>
             </>
           )

@@ -164,7 +164,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
         and g["streaming"][1][0] >= g["streaming"][1][1] - 48
         and g["streaming"][2] is False
     )
-    assert g["scrolledUp"] == [400, True, "New text"]
+    assert g["scrolledUp"] == [400, True, "Jump to latest"]
     assert g["jumped"][0][0] >= g["jumped"][0][1] - 48 and g["jumped"][1] is False
     assert g["stopped"] == ["Send", True, "chat-input"]
     assert g["copied"][0] == "Hello more" and g["copied"][1] == "Copied"

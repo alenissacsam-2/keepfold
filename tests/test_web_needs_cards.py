@@ -120,7 +120,7 @@ def test_a_command_line_card_says_an_ai_app_wrote_it_in_both_themes(tmp_path, ur
     assert n["keys"][0] == [
         ["R", "primary", "skip"],
         ["Y", "secondary", "keep"],
-        ["S", "ghost", "tap"],
+        ["S", "ghost", "skip"],
     ]
     clean(out)
 
@@ -493,7 +493,7 @@ def test_guess_chip_on_inferred_lines_and_the_lead_counts_them(tmp_path, url):
         ["Uses tabs", chip],
     ]
     assert n["lead"] == "6 need you. 4 are guesses."
-    assert n["round"] == ["17px", True]  # a capsule
+    assert n["round"] == ["0px", True]  # plain text beside the title, not a bordered capsule (T6)
     clean(out)
 
 

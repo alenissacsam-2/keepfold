@@ -45,6 +45,8 @@
 .thinking { margin: 0; color: var(--tx2); font-stretch: var(--w-data); }
 .caret { display: inline-block; width: 8px; height: 17px; margin-left: 3px; vertical-align: -3px; border-radius: 2px; background: var(--tx); animation: chat-caret 1s steps(1) infinite; }
 @keyframes chat-caret { 50% { opacity: 0; } }
+.md .ch { animation: chat-chunk var(--duration-reduced, 120ms) linear both; }
+@keyframes chat-chunk { from { opacity: 0; } }
 .chat-mem { align-self: center; padding-top: 4px; font-size: var(--text-xs); color: var(--tx); }
 
 /* citations [n] inside the text, and the pills of the pages the answer used */

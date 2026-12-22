@@ -10,6 +10,7 @@ import Tip from '../Tip';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
 import type { Screen } from '../screens';
+import { AppLogo } from '../logos';
 import { receiptText, sourceName } from '../receiptText';
 import { shownTitle } from '../titleText';
 import { byHour } from './hours';
@@ -235,6 +236,7 @@ function Night({ d }: { d: any }) {
 }
 
 /* ---- Saves: the day's receipts, each with Undo until it is undone ---- */
+const APP = /^(claude|chatgpt|gemini|cursor|codex|openai|lmstudio|ollama)/; // the sources that have a mark; the rest (imported, the night shift) stay plain
 type Rcpt = Receipt & { time: string; lines: string[] };
 function Saves({ dep }: { dep: unknown }) {
   const [s, setS] = useState<{ rs?: Rcpt[]; err?: string }>({});
@@ -254,7 +256,7 @@ function Saves({ dep }: { dep: unknown }) {
   else if (!s.rs.length) body = <Quiet>{t('Nothing saved today.')}</Quiet>;
   else {
     body = s.rs.map((r) => (
-      <Row key={r.id} title={receiptText(r)} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
+      <Row key={r.id} title={APP.test(r.client) ? <span className="wu-app"><AppLogo id={r.client} />{receiptText(r)}</span> : receiptText(r)} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
         sub={r.lines.length ? r.lines.map((l, i) => <span key={i} className="wu-line">{shownTitle(l)}</span>) : null}
         actions={r.undone ? null : <Btn sm aria-label={t('Undo: {text}', { text: receiptText(r) })} onClick={() => undoReceipt(r)}>{t('Undo')}</Btn>} />
     ));

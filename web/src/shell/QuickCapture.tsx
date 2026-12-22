@@ -4,6 +4,7 @@ import { Btn } from '../kit';
 import { toast } from '../feedback';
 import { reduced } from '../hooks';
 import { t } from '../i18n';
+import { useSheetDrag } from './sheetDrag';
 import './quickcapture.css';
 
 type Props = { open: boolean; onClose: () => void; capture: (text: string) => Promise<void> };
@@ -14,6 +15,7 @@ const KEPT_MS = 300; // the ember fill, then the sheet closes
 export default function QuickCapture({ open, onClose, capture }: Props) {
   const [busy, setBusy] = useState(false), [kept, setKept] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const grip = useSheetDrag(onClose);
   const keep = async () => {
     const text = box.current?.value.trim() ?? '';
     if (!text || busy) return;
@@ -37,8 +39,8 @@ export default function QuickCapture({ open, onClose, capture }: Props) {
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim ks-sheet-scrim" />
         <Dialog.Popup className="ks-sheet" initialFocus={() => box.current}>
-          <span className="ks-grab" aria-hidden="true" />
-          <Dialog.Title render={<h2 />} className="ks-sheet-title">{t('Keep a thought')}</Dialog.Title>
+          <span className="ks-grab" aria-hidden="true" {...grip} />
+          <Dialog.Title render={<h2 />} className="ks-sheet-title ks-grip" {...grip}>{t('Keep a thought')}</Dialog.Title>
           <textarea
             ref={box} className="ks-capture-box" rows={4} aria-label={t('Keep a thought')} placeholder={t('Write it or paste it.')}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void keep(); } }}

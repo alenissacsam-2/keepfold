@@ -126,7 +126,7 @@ const press = (a: Act) => (e: MouseEvent<HTMLElement>) => {
 };
 
 const VARIANT = { y: 'primary', n: 'secondary', r: 'ghost', s: 'ghost' } as const;
-const SOUND = { y: 'keep', n: 'skip', r: 'skip', s: 'tap' } as const;
+const SOUND = { y: 'keep', n: 'skip', r: 'skip', s: 'skip' } as const;
 
 /** A review card: a matte tile with its kind, text, why, diff, related pages and answers. */
 export function ReviewCard({ c }: { c: CardSpec }) {

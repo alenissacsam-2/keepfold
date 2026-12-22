@@ -10,7 +10,7 @@ import { EDITIONS } from '../state';
 import '../about.css';
 
 /* R9 About you (INVENTORY R9, S-5). Goal text, playbook titles and summaries (and, in how.tsx, task words and tool names) are untrusted: they are set as text, never as markup.
-   Each board's Save is the quiet button until the board has unsaved edits, then the board's primary (aboutLit). A save's answer may
+   The edition and the picks apply at once. A save's answer may
    carry picks, goals and edition: it replaces the cached section answer (putSection), so nothing asks the app a second time. */
 type Goal = { id: string; text: string };
 type Playbook = { id: string; title: string; summary: string; ticked?: boolean };
@@ -30,41 +30,40 @@ async function aboutDo(path: string, body: unknown, said?: string): Promise<bool
   return true;
 }
 
-// quiet until the board has unsaved edits, then primary
-const lit = (dirty: boolean) => (dirty ? 'primary' : 'quiet');
-
+// A pick applies the moment it is made (no Save button); a refused save puts the old choice back.
 function Edition({ d }: { d: Data }) {
   const [ed, setEd] = useState(d.edition);
-  const same = ed === d.edition;
-  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save: What you use Keepfold for')}
-    onClick={() => aboutDo('/api/about/edition', { edition: ed }, t('Saved. Home changes the next time you open it.'))}>{t('Save')}</Button>;
+  const pick = async (v: string) => {
+    const old = ed;
+    setEd(v);
+    if (!(await aboutDo('/api/about/edition', { edition: v }, t('Saved. Home changes the next time you open it.')))) setEd(old);
+  };
   return (
-    <Panel title={t('What you use Keepfold for')} id="about-edition" action={save}>
+    <Panel title={t('What you use Keepfold for')} id="about-edition">
       <p className="abt-help">{t('This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.')}</p>
       <div className="abt-chips">
-        <Choices kind="one" cards label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
+        <Choices kind="one" cards label={t('What will you use Keepfold for?')} value={ed} onChange={(v) => void pick(v)}
           options={EDITIONS.map(([id, label]) => ({ value: id, label, id: 'about-ed-' + id }))} />
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>
-      <div className="abt-foot" />
     </Panel>
   );
 }
 
 function Picks({ d }: { d: Data }) {
   const [picks, setPicks] = useState(d.picks);
-  const same = picks.length === d.picks.length && picks.every((p, i) => p === d.picks[i]);
-  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save picks: What brings you here')}
-    onClick={() => aboutDo('/api/about/picks', { picks }, t('Saved.'))}>{t('Save picks')}</Button>;
+  const toggle = async (id: string, on: boolean) => {
+    const old = picks, next = on ? [...picks, id] : picks.filter((p) => p !== id);
+    setPicks(next);
+    if (!(await aboutDo('/api/about/picks', { picks: next }, t('Saved.')))) setPicks(old);
+  };
   return (
-    <Panel title={t('What brings you here')} id="about-picks" action={save}>
+    <Panel title={t('What brings you here')} id="about-picks">
       <p className="abt-help">{t('Your picks only choose the order of Home. AI apps never see them.')}</p>
       <div className="abt-chips">
-        <Choices kind="many" label={t('What brings you to Keepfold?')} value={picks}
-          onToggle={(id, on) => setPicks(on ? [...picks, id] : picks.filter((p) => p !== id))}
+        <Choices kind="many" label={t('What brings you to Keepfold?')} value={picks} onToggle={(id, on) => void toggle(id, on)}
           options={WG_PICKS.map(([id, label]) => ({ value: id, label, id: 'about-pick-' + id }))} />
       </div>
-      <div className="abt-foot" />
     </Panel>
   );
 }

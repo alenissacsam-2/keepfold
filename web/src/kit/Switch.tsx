@@ -8,7 +8,7 @@ type Props = { checked: boolean; onChange: (next: boolean) => void; disabled?: b
 export default function Switch({ checked, onChange, ...rest }: Props) {
   const [squash, setSquash] = useState(false);
   return (
-    <BaseSwitch.Root className="k-sw" checked={checked} data-squash={squash || undefined} data-sound="tap" {...rest}
+    <BaseSwitch.Root className="k-sw" checked={checked} data-squash={squash || undefined} {...rest}
       onCheckedChange={(next) => { setSquash(!still()); onChange(next); }}>
       <BaseSwitch.Thumb className="k-sw-thumb" onAnimationEnd={() => setSquash(false)} />
     </BaseSwitch.Root>

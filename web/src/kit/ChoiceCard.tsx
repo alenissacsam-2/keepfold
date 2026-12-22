@@ -11,7 +11,7 @@ export default function ChoiceCard({ heading, detail, children, className, ...re
   const uid = useId();
   const cls = `k-choice${className ? ' ' + className : ''}`;
   return (
-    <Radio.Root className={cls} data-sound="tap" aria-labelledby={heading ? `${uid}-n` : undefined} aria-describedby={detail ? `${uid}-d` : undefined} {...rest}>
+    <Radio.Root className={cls} aria-labelledby={heading ? `${uid}-n` : undefined} aria-describedby={detail ? `${uid}-d` : undefined} {...rest}>
       {heading && <span className="k-choice-name" id={`${uid}-n`}>{heading}</span>}
       {detail && <span className="k-choice-detail" id={`${uid}-d`}>{detail}</span>}
       {children}

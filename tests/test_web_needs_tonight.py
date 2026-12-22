@@ -116,7 +116,8 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         ["3", "things recorded by AI apps"],
     ]
     assert (
-        n["chips"] == [["Claude: 5", "17px"], ["ChatGPT: 2", "17px"]] and n["note"] == "Sun 6 Dec"
+        n["chips"] == [["Claude: 5", "0px"], ["ChatGPT: 2", "0px"]]
+        and n["note"] == "Sun 6 Dec"  # status text, not a bordered pill (T6)
     )
     clean(out)
 
@@ -149,8 +150,8 @@ NIGHT_READ = """(() => { const boards = [...document.querySelectorAll('#s-tonigh
   const n = of('Night shift'), w = of('This week');
   if (!n) return null;
   return { note: n.querySelector('.wu-note').textContent,
-    rows: [...n.querySelectorAll('.wu-row')].map((r) => [r.querySelector('.wu-t').textContent, (r.querySelector('.wu-v:not(:has(.k-state))') || {}).textContent || null,
-      (r.querySelector('.k-state') || {}).textContent || null, (r.querySelector('.wu-s') || {}).textContent || null]),
+    rows: [...n.querySelectorAll('.wu-row')].map((r) => [r.querySelector('.wu-t').textContent, (r.querySelector('.wu-v:not(:has(.k-status))') || {}).textContent || null,
+      (r.querySelector('.k-status') || {}).textContent || null, (r.querySelector('.wu-s') || {}).textContent || null]),
     empty: [...n.querySelectorAll('.wu-quiet')].map((p) => p.textContent),
     buttons: [...n.querySelectorAll("button:not(.rc-fold-t)")].map((b) => [b.childNodes[0].textContent, b.getAttribute('aria-disabled')]),
     week: w ? w.querySelector('.wu-quiet').textContent : null, weekEls: w ? [...w.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()).filter((t) => !['section', 'div', 'h2', 'span', 'p'].includes(t)) : [] }; })()"""
@@ -181,7 +182,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
             rec("/api/night/undo", {"ok": True, "undone": 3, "kept": 1}),
             {"op": "reload"},
             until(
-                "!!document.querySelector('#night') && document.querySelectorAll('#night .k-state').length >= 4",
+                "!!document.querySelector('#night') && document.querySelectorAll('#night .k-status').length >= 4",
                 8000,
             ),
             N("before", NIGHT_READ),
@@ -541,7 +542,7 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_tile_is_empty
             ),
             N(
                 "texts",
-                "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-quiet, .k-state')].map((p) => p.textContent)]).filter((x) => x[1].length)",
+                "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.wu-quiet, .k-status')].map((p) => p.textContent)]).filter((x) => x[1].length)",
             ),
         ],
     )
@@ -557,7 +558,7 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_tile_is_empty
 HANG = {"op": "eval", "js": "window.__stub['%s'] = () => new Promise(() => {}); 0", "skip": True}
 
 
-STATES = "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.k-state')].map((x) => x.textContent)]).filter((x) => x[1].length)"
+STATES = "[...document.querySelectorAll('#s-tonight .wu-panel')].map((b) => [b.querySelector('h2').textContent, [...b.querySelectorAll('.k-status')].map((x) => x.textContent)]).filter((x) => x[1].length)"
 
 
 def test_night_shift_and_saves_show_loading_and_failure_with_the_same_state_pill(tmp_path, url):
@@ -593,7 +594,7 @@ def test_night_shift_and_saves_show_loading_and_failure_with_the_same_state_pill
             stub("/api/receipts", bad),
             {"op": "reload"},
             until(
-                "[...document.querySelectorAll('#s-tonight .k-state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .k-state')].some((x) => x.textContent.startsWith('Loading'))",
+                "[...document.querySelectorAll('#s-tonight .k-status')].length >= 2 && ![...document.querySelectorAll('#s-tonight .k-status')].some((x) => x.textContent.startsWith('Loading'))",
                 8000,
             ),
             N(

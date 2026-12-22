@@ -29,7 +29,7 @@ export function WeekTile({ days, today, title, streak = 0 }: { days: { day: stri
       {timed && streak > 0 && <p className="t-data t-soft st4-streak">{tn(streak, '{n}-day streak', '{n}-day streak')}</p>}
       <Bars
         values={bars.values} lit={bars.lit} labels={labels}
-        tips={days!.map((d, i) => `${labels[i]}: ${unit(d)}`)}
+        tips={days!.map((d, i) => `${labels[i]}: ${unit(d)}`)} counts={days!.map((d) => (timed ? d.minutes ?? 0 : d.answers))}
         label={timed
           ? t('Active minutes each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].minutes ?? 0}`).join(', ') })
           : t('Graded answers each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].answers}`).join(', ') })}

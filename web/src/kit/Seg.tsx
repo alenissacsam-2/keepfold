@@ -23,7 +23,7 @@ export default function Seg({ items, value, onChange, label, id }: { items: Item
   return (
     <div ref={box} id={id} className="k-seg" role="radiogroup" aria-label={label}>
       {items.map((it, i) => (
-        <button key={it.id} type="button" role="radio" aria-checked={it.id === value} tabIndex={it.id === value ? 0 : -1} data-id={it.id} data-sound="tap"
+        <button key={it.id} type="button" role="radio" aria-checked={it.id === value} tabIndex={it.id === value ? 0 : -1} data-id={it.id}
           onClick={() => onChange(it.id)} onKeyDown={(e) => move(e, i)}>
           {it.id === value && <SegPill group={group} />}
           <span className="k-seg-t">{it.label}</span>

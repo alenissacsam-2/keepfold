@@ -6,12 +6,14 @@ import './tonight.css';
    static bars (no shimmer). Each one keeps the real page's grid, so the content lands where the bars were and nothing jumps. */
 const Lines = ({ n }: { n: number }) => <>{Array.from({ length: n }, (_, i) => <Bone key={i} w={i % 2 ? '70%' : '90%'} />)}</>;
 
-/** Needs you: usually one card (a line that waits, or the sleeping mascot's empty card). */
+/** Needs you: the real page's shape, a position line, the card (kind, title, two lines, three answers) and the "Up next" list beside it. */
 export const QueueSkeleton = () => (
   <div className="rq" aria-hidden="true">
     <div className="rq-main">
-      <Tile className="rq-sk"><Bone w="6rem" h={12} /><Bone w="85%" h={22} /><Lines n={2} /><Bone w="12rem" h={44} r={22} /></Tile>
+      <p className="rq-pos"><Bone w="5rem" h={12} /><Bone w="3rem" h={12} /></p>
+      <Tile className="rq-sk"><Bone w="6rem" h={12} /><Bone w="85%" h={22} /><Lines n={2} /><div className="rq-sk-acts"><Bone w="7rem" h={44} r={22} /><Bone w="7rem" h={44} r={22} /><Bone w="5rem" h={44} r={22} /></div></Tile>
     </div>
+    <Tile className="rq-next rq-sk"><Bone w="5rem" h={12} />{[0, 1, 2].map((i) => <Bone key={i} h={36} />)}</Tile>
   </div>
 );
 
