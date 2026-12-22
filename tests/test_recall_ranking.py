@@ -273,3 +273,27 @@ def test_the_xray_shows_per_app_the_share_of_primes_a_read_followed(root):
         "codex": {"primes": 1, "cited": 0, "rate": 0.0},
     }
     assert xray.view(v)["clients"] == []  # no ring row yet: nothing to attach it to
+
+
+def test_research_log_false_writes_no_rows_and_an_unreadable_config_none(root, monkeypatch):
+    """research.log: false in config.yaml turns the research rows off; a config Keepfold cannot
+    read turns them off too (privacy choices fail closed); a missing key keeps them on."""
+    from keepfold import flags, taint
+
+    monkeypatch.setattr(taint, "config_error", lambda: None)
+    monkeypatch.setattr(taint, "config", lambda: {"research": {"log": False}})
+    assert flags.research_log() is False
+    monkeypatch.setattr(taint, "config", dict)
+    assert flags.research_log() is True
+    monkeypatch.setattr(taint, "config_error", lambda: "unreadable")
+    assert flags.research_log() is False
+
+    monkeypatch.setattr(flags, "research_log", lambda: False)
+
+    async def body(call):
+        await call("keepfold_recall", {"query": "vehicle"})
+        await call("keepfold_prime", {"prompt": "tell me about automobile engines"})
+
+    run(root, body)
+    assert fold(root, "retrieval") == [] and fold(root, "cited") == []
+    assert not (root / ".keepfold" / "research").exists()

@@ -19,6 +19,15 @@ def night() -> bool:
     return v if isinstance(v, bool) else edition() != "business"
 
 
+def research_log() -> bool:
+    """`research.log`: the retrieval and cited rows under .keepfold/research (docs/RESEARCH.md).
+    On unless set to false; an unreadable config turns them off (its privacy choices fail
+    closed)."""
+    if taint.config_error():
+        return False
+    return _get(taint.config().get("research"), "log") is not False
+
+
 def warm_hook() -> bool:
     """`app.warm_hook`: the warm hook, on unless set to false."""
     return _get(taint.config().get("app"), "warm_hook") is not False

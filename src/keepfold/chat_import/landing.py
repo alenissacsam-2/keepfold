@@ -298,7 +298,7 @@ def _save_skill_use(writer: Writer, c: Chat, cid: str, source: str, title: str) 
         )
     except (OSError, ValueError, VaultError) as e:
         # debug: a resumed chat's changed names hit the key rule on every pass
-        log.warning("chat import: skill use of %s not saved (%s)", cid, getattr(e, "code", "x"))
+        log.debug("chat import: skill use of %s not saved (%s)", cid, getattr(e, "code", "x"))
 
 
 def _mark(writer: Writer, job: _Job, plan: _Plan) -> None:

@@ -27,7 +27,7 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
-from keepfold import atomic, logwriter, seams
+from keepfold import atomic, flags, logwriter, seams
 from keepfold.vault import Vault
 
 log = logging.getLogger(__name__)
@@ -102,7 +102,7 @@ def record(
     vault: Vault, tool: str, client: str | None, ids: list[str], mode: str | None = None
 ) -> None:
     ids = [i for i in dict.fromkeys(ids) if isinstance(i, str)][:KEEP]
-    if not ids:
+    if not ids or not flags.research_log():  # research.log: false turns the rows off
         return
     rid = secrets.token_hex(8)  # not a ULID: its import would slow the prime hook
     body = {"kind": "retrieval", "tool": tool, "rid": rid, "ids": ids}
@@ -133,7 +133,7 @@ def _recent(vault: Vault, window_s: float) -> list[dict]:
 def cite(vault: Vault, client: str | None, id: str, how: str, window_s: float) -> None:
     """A `cited` row for page `id` against the latest answer in the window that showed it;
     nothing when none did. Once per (answer, page, how) in a process."""
-    if _ROLE.get() != "owner":
+    if _ROLE.get() != "owner" or not flags.research_log():
         return
     try:
         rid = next((r["rid"] for r in reversed(_recent(vault, window_s)) if id in r["ids"]), None)

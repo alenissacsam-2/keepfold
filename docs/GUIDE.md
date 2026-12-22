@@ -620,7 +620,7 @@ Keepfold keeps two kinds of row in the `.keepfold/research/` folder of your note
 - **`retrieval`**: the pages one answer showed, in the order shown. It comes from the prime, recall, context and find tools. A row holds a random answer id and up to 20 page ids.
 - **`cited`**: a shown page that you read within 10 minutes of the answer, or that a logged chat or a taught summary links to within 6 hours.
 
-The rows hold ids only: never your query and never note text. The server writes them, and an AI app cannot add to or change them. Each month's file keeps at most 50,000 rows. This build has no setting that turns these rows off.
+The rows hold ids only: never your query and never note text. The server writes them, and an AI app cannot add to or change them. Each month's file keeps at most 50,000 rows. To turn them off, set `log: false` under `research:` in `~/.keepfold/config.yaml`; a config file Keepfold cannot read turns them off too.
 
 ### Import a syllabus
 
