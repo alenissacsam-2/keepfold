@@ -11,7 +11,10 @@ track's `[[concept]]` links and its `subject`. A syllabus-made test has none of 
 learner adds them, and the sheet then says how.
 
 Note text is untrusted: plain (no links, images, HTML, controls), Markdown-escaped on render, and
-a line that reads like an instruction or a command is left out (claims.unsafe, claims.command)."""
+a line that reads like an instruction or a command is left out (claims.unsafe, claims.command).
+
+A topic sheet (`topic=`) is the same page for a concept, area or domain, with no test and no date:
+the concepts are the ones the name holds."""
 
 from __future__ import annotations
 
@@ -89,19 +92,8 @@ def _missed(v: Vault) -> dict[str, list[dict]]:
     return out
 
 
-def sheet(
-    v: Vault,
-    test_id: str | None = None,
-    today: date | str | None = None,
-    now: datetime | None = None,
-) -> dict:
-    """The cram sheet (module docstring): {test: {id, title, date, days}, concepts: [...weakest
-    first, at most MAX_CONCEPTS], linked, left_out, made}. VaultError when there is no test."""
-    day = (
-        date.fromisoformat(str(today)[:10])
-        if today
-        else date.fromisoformat(local_day(now or datetime.now(UTC)))
-    )
+def _pick_test(v: Vault, test_id: str | None, day: date) -> dict:
+    """The named assessment, else the nearest pending public one from `day`."""
     rows = planner.assessments(v)
     if test_id:
         a = next((r for r in rows if r["id"] == test_id), None)
@@ -111,38 +103,85 @@ def sheet(
                 f"No assessment '{test_id}'; list them with "
                 "`keepfold recall`, or add one with `keepfold log assessment`.",
             )
-    else:
-        a = next((r for r in planner._upcoming(v, day) if not r["private"]), None)
-        if a is None:
-            raise VaultError(
-                "not_found",
-                "No pending test dated today or later. Add one with "
-                "`keepfold log assessment <id> --outcome pending --date YYYY-MM-DD "
-                "--kind exam`.",
-            )
-    d = planner._day(a["date"]) if a["date"] else None
-    catalog = Catalog.load(v)
-    states, _ = planner.current_states(v, day.isoformat(), catalog)
-    hide, questions, missed = planner.hidden(v, catalog), planner.last_questions(v), _missed(v)
-    ids = _test_concepts(v, catalog, v.read("assessment", a["id"])) - hide
-    out = []
-    for c in ids:
-        st, title = states.get(c), _clean(catalog.entries[c].title, 80)
-        state = st.state if st else "not_started"
-        out.append(
-            {
-                "id": c,
-                "title": title,
-                "state": state,
-                "level": levels.LABEL[state],
-                "retrievability": st.retrievability if st else None,
-                "gist": _gist(v, c),
-                "missed": missed.get(c, [])[-MISSED:][::-1],
-                "prompt": _clean(questions[c], 300)
-                if c in questions
-                else f"Explain {title} from memory, then check your note.",
-            }
+        return a
+    a = next((r for r in planner._upcoming(v, day) if not r["private"]), None)
+    if a is None:
+        raise VaultError(
+            "not_found",
+            "No pending test dated today or later. Add one with "
+            "`keepfold log assessment <id> --outcome pending --date YYYY-MM-DD "
+            "--kind exam`, or cram a topic with `keepfold cram --topic <name>`.",
         )
+    return a
+
+
+def _topic_concepts(catalog: Catalog, topic: str, hide: set[str]) -> tuple[str, set[str]]:
+    """(the topic's title, its visible concepts). A private or unknown topic reads the same."""
+    ids = {c for c in planner._concepts(catalog, topic) if c in catalog.entries} - hide
+    entry = catalog.entries.get(str(topic).rpartition(":")[2].strip())
+    if not ids:
+        raise VaultError(
+            "not_found",
+            f"No concepts found for topic '{topic}'. Name a concept, an area or a domain "
+            "(`keepfold find`), or cram a dated test.",
+        )
+    return (entry.title if entry else str(topic)), ids
+
+
+def _row(v: Vault, catalog: Catalog, c: str, facts: tuple) -> dict:
+    """One concept's line on the sheet; `facts` is (states, last questions, missed answers)."""
+    states, questions, missed = facts
+    st, title = states.get(c), _clean(catalog.entries[c].title, 80)
+    state = st.state if st else "not_started"
+    return {
+        "id": c,
+        "title": title,
+        "state": state,
+        "level": levels.LABEL[state],
+        "retrievability": st.retrievability if st else None,
+        "gist": _gist(v, c),
+        "missed": missed.get(c, [])[-MISSED:][::-1],
+        "prompt": _clean(questions[c], 300)
+        if c in questions
+        else f"Explain {title} from memory, then check your note.",
+    }
+
+
+def sheet(
+    v: Vault,
+    test_id: str | None = None,
+    today: date | str | None = None,
+    now: datetime | None = None,
+    topic: str | None = None,
+) -> dict:
+    """The cram sheet (module docstring): {test: {id, title, date, days}, concepts: [...weakest
+    first, at most MAX_CONCEPTS], linked, left_out, made}; with `topic`, `test` names the topic
+    (no date) and `topic` is true. VaultError when there is no test or no such topic."""
+    if topic and test_id:
+        raise VaultError("invalid_argument", "Give a test or --topic, not both.")
+    day = (
+        date.fromisoformat(str(today)[:10])
+        if today
+        else date.fromisoformat(local_day(now or datetime.now(UTC)))
+    )
+    catalog = Catalog.load(v)
+    hide = planner.hidden(v, catalog)
+    if topic:
+        title, ids = _topic_concepts(catalog, topic, hide)
+        head = {"id": None, "title": _clean(title, 120), "date": None, "days": None}
+    else:
+        a = _pick_test(v, test_id, day)
+        d = planner._day(a["date"]) if a["date"] else None
+        head = {
+            "id": a["id"],
+            "title": _clean(a.get("title") or planner.label(a), 120),
+            "date": d.isoformat() if d else None,
+            "days": (d - day).days if d else None,
+        }
+        ids = _test_concepts(v, catalog, v.read("assessment", a["id"])) - hide
+    states, _ = planner.current_states(v, day.isoformat(), catalog)
+    facts = (states, planner.last_questions(v), _missed(v))
+    out = [_row(v, catalog, c, facts) for c in ids]
     out.sort(
         key=lambda x: (
             -1.0 if x["retrievability"] is None else x["retrievability"],
@@ -151,12 +190,8 @@ def sheet(
         )
     )
     return {
-        "test": {
-            "id": a["id"],
-            "title": _clean(a.get("title") or planner.label(a), 120),
-            "date": d.isoformat() if d else None,
-            "days": (d - day).days if d else None,
-        },
+        "test": head,
+        "topic": bool(topic),
         "concepts": out[:MAX_CONCEPTS],
         "linked": len(out),
         "left_out": max(0, len(out) - MAX_CONCEPTS),
@@ -175,11 +210,11 @@ def _when(days: int | None) -> str:
 def render_md(s: dict) -> str:
     """The sheet as a printable Markdown page: note text escaped (render.esc), no HTML."""
     t, e = s["test"], render.esc
+    when = "" if s.get("topic") else f"**{t['date'] or 'No date'}** · {_when(t['days'])} · "
     lines = [
         f"# Cram sheet: {e(t['title'])}",
         "",
-        f"**{t['date'] or 'No date'}** · {_when(t['days'])} · "
-        f"{len(s['concepts'])} of {s['linked']} concepts, weakest first",
+        f"{when}{len(s['concepts'])} of {s['linked']} concepts, weakest first",
         "",
     ]
     if not s["concepts"]:

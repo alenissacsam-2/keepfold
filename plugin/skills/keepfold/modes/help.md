@@ -72,7 +72,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `pocket export` (`--limit`, `--out`) | Write the cards due now to `Pocket review.md`, to answer on a phone |
 | `pocket import [file]` | Log the grades you filled in (again, hard, good, easy); each card once |
 | `syllabus <file>` | Propose topics and dated exams, quizzes and deadlines from a syllabus (.pdf, .docx, .ics, .md, .txt); nothing is saved until you click Create in Review |
-| `cram [test]` (`--out`, `--json`) | A one-page cram sheet for a dated test: its concepts, weakest first; changes nothing |
+| `cram [test]` (`--topic`, `--out`, `--json`) | A one-page cram sheet for a dated test, or for a topic with `--topic <name>`: its concepts, weakest first; changes nothing |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |

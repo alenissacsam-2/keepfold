@@ -1,5 +1,5 @@
-"""Review away from the screen: `cram` (a one-page sheet for a dated test) and the `pocket`
-group (a file of due cards to answer on a phone, and its import).
+"""Review away from the screen: `cram` (a one-page sheet for a dated test or a topic) and the
+`pocket` group (a file of due cards to answer on a phone, and its import).
 """
 
 from __future__ import annotations
@@ -53,19 +53,23 @@ def cram_cmd(
         str | None,
         typer.Argument(help="The test's page id (default: the nearest pending test from today)."),
     ] = None,
+    topic: Annotated[
+        str | None,
+        typer.Option(help="Cram a concept, area or domain by name, with no dated test."),
+    ] = None,
     out: Annotated[
         Path | None, typer.Option(help="Write the sheet to this file instead of printing it.")
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Print a one-page cram sheet for a dated test.
+    """Print a one-page cram sheet for a dated test, or for a topic with --topic.
 
     Lists its concepts, weakest first. Changes nothing."""
     from keepfold import cram as cram_mod
 
     v = open_vault(vault)
-    s = cram_mod.sheet(v, test)
+    s = cram_mod.sheet(v, test, topic=topic)
     text = cram_mod.render_json(s) if as_json else cram_mod.render_md(s)
     if out is None:
         typer.echo(text, nl=False)
