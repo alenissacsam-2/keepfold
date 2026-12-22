@@ -414,9 +414,9 @@ class PrimeTools:
         since = (self._now() - timedelta(days=SETTLE_AGAIN_DAYS)).strftime(xray.TS)
         return {
             i
-            for r in xray.rows(self.vault, since)
-            if r.get("tool") == "keepfold_prime" and isinstance(r.get("asked"), list)
-            for i in r["asked"]
+            for c in xray.calls(self.vault, since)
+            if c.row.get("tool") == "keepfold_prime" and isinstance(c.row.get("asked"), list)
+            for i in c.row["asked"]
             if isinstance(i, str)
         }
 

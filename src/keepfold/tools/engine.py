@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextvars
 import functools
+import gc
 import itertools
 import threading
 import time
@@ -53,6 +54,15 @@ from keepfold.vault import Vault, VaultError, invalid
 # pages), unless a file was written through this process since: an outside edit (Obsidian)
 # shows at most this late (tests: 0, conftest, as they write pages directly)
 RESCAN_S = 1.5
+
+# a gen-2 pass over a 50k vault's heap (index, notes, caches: ~400k objects) pauses a call by
+# 150-250 ms, about once a minute of calls. After its GC_FREEZE_CALL-th call (the index is built
+# and the first prime has filled its caches) a core whose index holds GC_FREEZE_PAGES pages or
+# more freezes the heap: what is alive then leaves the collector's walk. A cycle among those
+# objects, dropped later, is never freed; the index and its caches live as long as the server
+GC_FREEZE_PAGES = 2000
+GC_FREEZE_CALL = 3
+
 
 _SEEN_AT: dict[tuple[str, str], float] = {}  # (vault, client) -> monotonic time of its SEEN write
 SCAN_MARK = 3  # how many leading parts of Keepfold._rescan_mark decide that files are rescanned
@@ -129,6 +139,7 @@ class Engine:
         # session (visits served); `_prime_stored`: its result is in the cache now
         self.cache = None
         self._prime_seen = self._prime_stored = False
+        self._calls = 0  # tool calls answered: the GC freeze comes after the GC_FREEZE_CALL-th
         if build:  # dry_prime builds its own, read-only index
             threading.Thread(target=self._build_index, name="keepfold-index", daemon=True).start()
         # (tool, key, business mode) -> (first result, whether an event holds the key)
@@ -281,7 +292,17 @@ class Engine:
 
     def _call(self, name: str, fn, kwargs: dict) -> dict:
         with callgate.running(), retrieval.as_role(self.role):  # the background loops rest
-            return self._call_in(name, fn, kwargs)
+            out = self._call_in(name, fn, kwargs)
+        self._calls += 1
+        index = self._index  # None on a server that refuses every tool
+        if (
+            self._calls == GC_FREEZE_CALL
+            and index is not None
+            and len(index._notes) >= GC_FREEZE_PAGES
+        ):
+            gc.collect()
+            gc.freeze()
+        return out
 
     def _call_in(self, name: str, fn, kwargs: dict) -> dict:
         ctx = kwargs.pop("ctx", None)

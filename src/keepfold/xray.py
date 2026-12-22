@@ -28,6 +28,7 @@ import re
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 from keepfold import atomic, logwriter, seams
 from keepfold.textnorm import MARKS, normalize_for_search
@@ -122,6 +123,72 @@ def rows(vault: Vault, since: str = "") -> list[dict]:
         if isinstance(r, dict):
             out.append(r)
     return out
+
+
+def block_ids(blocks) -> set[str]:
+    """The ids of a row's `served` or `trimmed` {block: [ids]}, whatever its shape."""
+    return {
+        i
+        for v in (blocks.values() if isinstance(blocks, dict) else ())
+        for i in (v if isinstance(v, list) else ())
+        if isinstance(i, str)
+    }
+
+
+class Call(NamedTuple):
+    """One ring row as `calls` hands it out: read only, the same object for the same line.
+    `stamp` the line's leading ts (None when the line does not lead with one), `claims` the
+    claim ids (no `^`) its `served` names."""
+
+    stamp: str | None
+    row: dict
+    claims: tuple[str, ...]
+
+
+_PARSED: dict[str, dict[str, Call | None]] = {}  # vault root -> {line: its parse, None if no row}
+_PARSED_VAULTS = 8
+
+
+def calls(vault: Vault, since: str = "") -> list[Call]:
+    """`rows` for readers that only look: each line is parsed once and kept while it stays in
+    the ring (a ring that gains a row per call re-parses only that row), so prime's two reads
+    cost a split and a lookup per line. The parse is of the line's text alone (no time zone;
+    a caller turns `stamp` into a local day itself); the cache holds this ring's lines only and
+    is rebuilt on every call, so a rewritten file can never be answered from the past. Rows are
+    shared: do not change them."""
+    if not seams.allowed(vault.root, "read"):  # the rows quote what was served
+        return []
+    logwriter.flush(vault)  # this process's queued rows first
+    key, old = str(vault.root), _PARSED.get(str(vault.root), {})
+    new: dict[str, Call | None] = {}
+    out = []
+    for line in atomic.read_text(vault.root / RING).splitlines():
+        if line not in new:  # a line twice in the ring is one parse, still two rows
+            new[line] = old[line] if line in old else _parse(line)
+        if (c := new[line]) is not None and not _older(c, since):
+            out.append(c)
+    if len(_PARSED) >= _PARSED_VAULTS and key not in _PARSED:
+        _PARSED.clear()
+    _PARSED[key] = new
+    return out
+
+
+def _parse(line: str) -> Call | None:
+    try:
+        r = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(r, dict):
+        return None
+    at = len(_TS_AT)
+    stamp = line[at : at + 20] if line.startswith(_TS_AT) else None
+    claims = tuple(i[1:] for i in block_ids(r.get("served")) if i.startswith("^"))
+    return Call(stamp, r, claims)
+
+
+def _older(c: Call, since: str) -> bool:
+    """Is this row's leading stamp before `since`? (a row without one is never skipped)"""
+    return bool(since) and c.stamp is not None and c.stamp < since
 
 
 def _stored(vault: Vault) -> dict:

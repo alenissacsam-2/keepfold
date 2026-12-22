@@ -7,6 +7,7 @@ from __future__ import annotations
 from keepfold import claims
 from keepfold.render import plain
 from keepfold.vault import is_private, read_notes
+from keepfold.xray import block_ids as xray_ids
 
 from . import limits
 
@@ -22,16 +23,6 @@ __all__ = (
 def known_texts(vault) -> dict:
     """(page, id) -> text of every claim line, any status: what `kept_cover` compares with."""
     return {(r["page"], r["id"]): r["text"] for r in claims.rows(vault)}
-
-
-def xray_ids(blocks) -> set[str]:
-    """The ids of an X-ray row's `served` or `trimmed` {block: [ids]}, whatever its shape."""
-    return {
-        i
-        for v in (blocks.values() if isinstance(blocks, dict) else ())
-        for i in (v if isinstance(v, list) else ())
-        if isinstance(i, str)
-    }
 
 
 def _private(vault) -> set[str]:

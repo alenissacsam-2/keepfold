@@ -92,7 +92,24 @@ def _read() -> tuple[dict, str | None]:
         import copy
 
         return copy.deepcopy(p), None
-    return _load(_config_path())
+    path = _config_path()
+    try:  # a prime reads it ~9 times: the file is parsed again only when it changed
+        st = path.stat()
+    except OSError:
+        return _load(path)  # missing or unreadable: not kept
+    global _LOADED
+    key = (str(path), st.st_mtime_ns, st.st_size, st.st_ino)  # write_config's replace: a new inode
+    if _LOADED[0] != key:
+        data, err = _load(path)
+        if err is not None:
+            return data, err  # a broken file is not kept: the next call reads it again
+        _LOADED = (key, data)
+    import copy
+
+    return copy.deepcopy(_LOADED[1]), None  # callers may change what they get
+
+
+_LOADED: tuple[tuple | None, dict] = (None, {})
 
 
 def _load(path: Path) -> tuple[dict, str | None]:
@@ -100,7 +117,8 @@ def _load(path: Path) -> tuple[dict, str | None]:
     from ruamel.yaml import YAML, YAMLError  # keepfold.vault loads it anyway
 
     try:
-        data = YAML(typ="safe").load(_read_text(path)) or {}
+        text = _read_text(path)  # before the parser is built: a missing file costs nothing more
+        data = YAML(typ="safe").load(text) or {}
     except FileNotFoundError:
         return {}, None
     except (OSError, ValueError, YAMLError) as e:
