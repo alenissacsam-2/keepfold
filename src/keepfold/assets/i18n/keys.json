@@ -11254,9 +11254,7 @@
       "src/ShellStory.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx",
-      "src/screens/browse.tsx",
-      "src/screens/connect.tsx",
-      "src/screens/llm.tsx"
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -11329,33 +11327,6 @@
     ],
     "files": [
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Save: Model for background work": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/llm.tsx"
-    ],
-    "plural": false
-  },
-  "Save: Privacy": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Save: What cloud AI apps see": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -14177,6 +14148,9 @@
       "src/ShellStory.tsx",
       "src/actions.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
+      "src/screens/llm.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -17763,6 +17737,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": false
+  },
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "{found} found, {on} connected": {
     "where": [

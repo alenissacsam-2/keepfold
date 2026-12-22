@@ -30,19 +30,20 @@ type Props = {
   back?: ReactNode;
 };
 
-/** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
+/** The top of a page: the date line (or, with no date line, the back link) and the privacy pill, then the title and its one line, the mascot at the right on Home. */
 export default function PageHead({ title, lead, id, date = true, pill, lock, mascot, aside, display, back }: Props) {
   const now = useNow();
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
   // the dashboard's pill leads to the same dialog as the app's: a live page links to it, a snapshot (no app) just says it
   const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage#egress' : undefined} /> : pill;
+  const backInTop = !!back && !date; // no date line: the back link takes its place, so the top row is the same height with or without it
   return (
     <header className="ks-head">
-      {back}
-      {(date || showPill || lock) && (
+      {!backInTop && back}
+      {(date || showPill || lock || backInTop) && (
         <div className="ks-top">
-          {date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}
+          {backInTop ? back : date ? <span className="t-label t-raw ks-date">{dateLine(now, !phone)}</span> : <span />}
           <div className="ks-pills">
             {phone && onSearch && (
               <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>

@@ -808,3 +808,34 @@ def test_screenshots(tmp_path, url, state):
             ]
     out = page(tmp_path, url, init, steps, section=section)
     clean(out)
+
+
+# ---- the first panels end with room under their last line; the head is as high with a back link ----
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits_in_the_top_row(
+    tmp_path, url
+):
+    """N2: the description under the three choice cards and the chips of the picks end with space before the panel edge, so nothing is cut
+    at it. N6: the back link is the top row's own item (a row of one height), so the title does not jump when it shows."""
+    out = page(
+        tmp_path,
+        url,
+        setup(),
+        [
+            ev(
+                "['#about-edition', '#about-picks'].map((s) => { const p = document.querySelector(s); const l = p.lastElementChild; return [parseFloat(getComputedStyle(l).paddingBottom), p.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom]; })"
+            ),
+            ev(
+                "[!!document.querySelector('.ks-head > .ks-top > .ks-back'), document.querySelector('.ks-top').getBoundingClientRect().height, document.querySelector('.ks-head > .ks-back')]"
+            ),
+        ],
+    )
+    clean(out)
+    rooms, head = out["v"]
+    assert all(pad >= 16 and gap == 0 for pad, gap in rooms), (
+        rooms
+    )  # the room is the last line's own padding, inside the panel
+    assert head == [True, 34, None]

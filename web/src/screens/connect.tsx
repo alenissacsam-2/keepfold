@@ -207,15 +207,22 @@ function Apps({ d }: { d: Data }) {
 function Seen({ d }: { d: Data }) {
   const [ids, setIds] = useState(d.hide_ids);
   useEffect(() => setIds(d.hide_ids), [d.hide_ids]);
-  const save = async () => {
-    if (await post('/api/privacy', { hide_ids: ids })) {
-      toast.ok(t('Saved.'));
-      void reload();
-    }
+  const put = async (v: boolean) => {
+    if (!(await post('/api/privacy', { hide_ids: v }))) return false;
+    void reload();
+    return true;
+  };
+  // the switch applies at once; the toast's Undo puts the old value back
+  const flip = async (v: boolean) => {
+    const was = ids;
+    if (!(await put(v))) return false;
+    setIds(v);
+    toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { setIds(was); void put(was); }] });
+    return true;
   };
   return (
-    <Panel title={t('What cloud AI apps see')} id="connect-see" action={<Button variant="primary" aria-label={t('Save: What cloud AI apps see')} onClick={save}>{t('Save')}</Button>}>
-      <SettingsRow label={t('Hide ID numbers from cloud AI apps')} check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
+    <Panel title={t('What cloud AI apps see')} id="connect-see">
+      <SettingsRow label={t('Hide ID numbers from cloud AI apps')} check={{ id: 'c-ids', switch: true, checked: ids, onChange: flip }}
         detail={t('On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.')} />
     </Panel>
   );
@@ -419,7 +426,7 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
                       </>
                     ) : (
                       <td colSpan={2} className="cn-go">
-                        <Button variant="primary" aria-label={t('Connect {name}', { name: a.label })} disabled={blocked} aria-describedby={blocked ? 'cn-need' : undefined} onClick={() => connect(a)}>{t('Connect')}</Button>
+                        <Button aria-label={t('Connect {name}', { name: a.label })} disabled={blocked} aria-describedby={blocked ? 'cn-need' : undefined} onClick={() => connect(a)}>{t('Connect')}</Button>
                       </td>
                     )}
                   </tr>
@@ -454,7 +461,7 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
       <p className="pad soft">{t('For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.')}</p>
       <div className="cn-paste inset" ref={ref}>
         <pre data-user-content tabIndex={0} aria-label={t('Instructions for your agent')}>{d.instructions}</pre>
-        <CopyButton label={t('Copy for your agent')} variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
+        <CopyButton label={t('Copy for your agent')} text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
       </div>
       <div role="status" className="cn-watch">
         {got ? <Lit>{t('{client} connected. {heard}', { client: got.client, heard: heard(got) })}</Lit>

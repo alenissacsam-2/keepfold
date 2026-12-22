@@ -266,6 +266,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 }
 .ks-back svg { flex: none; width: 14px; height: 14px; }
 .ks-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */
+.ks-top > .ks-back { margin: 0 0 0 -6px; } /* in the top row (PageHead): the row sets the height */
 @media (hover: hover) { .ks-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---- a night page (nav.ts `night`, Shell.tsx): the sky is night whatever the hour or theme, and the tokens are the night set (tokens.css) ---- */

@@ -65,7 +65,7 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
                 "[...document.querySelectorAll('#b-privacy .k-sel')].map((b) => [b.id, b.getAttribute('aria-label'), b.textContent])"
             ),
             ev(
-                "[...document.querySelectorAll('#b-privacy [role=checkbox]')].map((c) => [document.getElementById(c.getAttribute('aria-labelledby')).textContent, c.getAttribute('aria-checked')])"
+                "[...document.querySelectorAll('#b-privacy [role=switch]')].map((c) => [document.getElementById(c.getAttribute('aria-labelledby')).textContent, c.getAttribute('aria-checked')])"
             ),
             ev(
                 "[...document.querySelectorAll('#b-privacy textarea')].map((t) => [t.id, t.rows, t.labels[0].textContent, document.getElementById(t.getAttribute('aria-describedby')).textContent, t.value])"
@@ -131,86 +131,106 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
     assert hide is False
 
 
-# ---- Privacy: Save posts as today, then Saved and a reload ----
+# ---- Privacy: every change applies at once; Undo puts it back; a refused one is put back with its reason ----
+
+BLUR = "document.activeElement.blur(); true"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_privacy_save_posts_the_form_says_saved_and_reloads(tmp_path, url):
-    """The checkboxes and lists are a form: nothing posts, and no Saved mark shows, until Save. Save posts every category's choice, both
-    switches and the three lists as one body, toasts Saved. and asks the section again."""
+def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tmp_path, url):
+    """There is no Save: a switch or a category pick posts the whole form the moment it changes and says Saved (a toast with Undo); a domain
+    list posts when its field loses focus with a change in it (a click on the next control is that). The section is asked again after each save."""
     init = setup(SCANNED, LOCKED, **{"/api/browse/settings": {"ok": True}})
+    base = {
+        "visible_to_claude": False,
+        "private_mcp": False,
+        "audience": AUDIENCE,
+        "deny": "ads.example.net\ntracker.example.org",
+        "allow": "",
+        "private": "",
+    }
     out = page(
         tmp_path,
         url,
         init,
         [
-            click("#b-vis [role=checkbox]"),
+            ev("document.querySelectorAll('#b-privacy button.k-btn[data-variant=primary]').length"),
+            typ("#b-deny", "ads.example.net\ntracker.example.org"),
             wait(250),
-            ev("[document.querySelector('#b-vis .saved') === null, " + POSTS + ".length]"),
-            click("#b-local [role=checkbox]"),
+            ev(POSTS + ".length"),  # typing posts nothing
+            click(
+                "#b-vis [role=switch]"
+            ),  # leaving the field posts the list, then the switch posts
+            wt("(" + TOASTS + ").includes('Saved.')"),
+            ev(POSTS),
+            ev("document.querySelector('#b-vis .saved') !== null"),
             click("#b-aud-adult"),
             wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             click(".k-pop-item[data-opt=cloud]"),
             wt("!document.querySelector('.k-pop[data-open]')"),
-            click("#b-aud-drugs"),
-            wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
-            wait(200),
-            key("ArrowUp", "ArrowUp", 38),
-            key("Enter", "Enter", 13),
-            wt("!document.querySelector('.k-pop[data-open]')"),
-            typ("#b-deny", "ads.example.net\ntracker.example.org"),
+            wait(300),
+            click("#b-local [role=switch]"),
+            wait(300),
             typ("#b-allow", "only.example.com"),
-            typ("#b-private", "diary.example.net"),
-            ev(URLS + ".filter((u) => u === 'GET /api/browse').length"),
-            click("#b-privacy [aria-label='Save: Privacy']"),
-            wt("(" + TOASTS + ").includes('Saved.')"),
+            run(BLUR),
             wait(300),
             ev(POSTS),
             ev(URLS + ".filter((u) => u === 'GET /api/browse').length"),
         ],
     )
     clean(out)
-    quiet, aud_before, posts, aud_after = out["v"]
-    assert quiet == [True, 0]
-    assert posts == [
-        [
-            "/api/browse/settings",
-            {
-                "visible_to_claude": True,
-                "private_mcp": True,
-                "audience": {**AUDIENCE, "adult": "cloud", "drugs": "skip"},
-                "deny": "ads.example.net\ntracker.example.org",
-                "allow": "only.example.com",
-                "private": "diary.example.net",
-            },
-        ]
+    v = out["v"]
+    assert v[0] == 0  # no Save button, no primary
+    assert v[1] == 0
+    on = {**base, "visible_to_claude": True}
+    assert v[2] == [["/api/browse/settings", base], ["/api/browse/settings", on]]
+    assert v[3] is True
+    cloud = {**on, "audience": {**AUDIENCE, "adult": "cloud"}}
+    mcp = {**cloud, "private_mcp": True}
+    assert v[4] == [
+        ["/api/browse/settings", b]
+        for b in (base, on, cloud, mcp, {**mcp, "allow": "only.example.com"})
     ]
-    assert aud_after == aud_before + 1
+    assert v[5] >= 5
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_a_failed_save_says_why_and_keeps_the_edits(tmp_path, url):
-    init = setup(
-        FULL,
-        LOCKED,
-        fnstub("/api/browse/settings", "{status: 400, json: {error: 'domain list is too long'}}"),
-    )
+def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts(tmp_path, url):
+    init = setup(SCANNED, LOCKED, **{"/api/browse/settings": {"ok": True}})
     out = page(
         tmp_path,
         url,
         init,
         [
+            click("#b-vis [role=switch]"),
+            wt("(" + TOASTS + ").includes('Saved.')"),
+            click(".toast .k-btn"),  # Undo
+            wait(400),
+            ev(
+                "[document.querySelector('#b-vis [role=switch]').getAttribute('aria-checked'), window.__posts.map((p) => p[1].visible_to_claude)]"
+            ),
+            run(
+                "window.__stub['/api/browse/settings'] = {status: 400, json: {error: 'domain list is too long'}}; 0"
+            ),
             typ("#b-deny", "edited.example.net"),
-            click("#b-privacy [aria-label='Save: Privacy']"),
+            run(BLUR),
             wt("(" + TOASTS + ").includes('domain list is too long')"),
             ev("document.querySelector('#b-deny').value"),
             ev("document.querySelector('.toast-ic') !== null"),
+            click("#b-local [role=switch]"),
+            wait(400),
+            ev("document.querySelector('#b-local [role=switch]').getAttribute('aria-checked')"),
         ],
     )
     clean(out)
-    assert out["v"][-2] == "edited.example.net" and out["v"][-1] is True
+    v = out["v"]
+    assert v[0] == ["false", [True, False]]  # the switch is off again and the old value was posted
+    assert (
+        v[1] == "edited.example.net" and v[2] is True
+    )  # the edit stays, with the reason in an error toast
+    assert v[3] == "false"  # a refused switch goes back
 
 
 # ---- Cloud model: the switch refreshes the badge; provider and base URL; the key variable; one OS ----
@@ -620,17 +640,6 @@ def test_receiver_and_actions_post_what_they_did_before(tmp_path, url):
 # ---- the every-control sweep (test_app_js.py :1826, the browse section) ----
 
 SWEEP = {
-    "Save: Privacy": (
-        "/api/browse/settings",
-        {
-            "visible_to_claude": False,
-            "private_mcp": False,
-            "audience": AUDIENCE,
-            "deny": "ads.example.net",
-            "allow": "",
-            "private": "",
-        },
-    ),
     "Save: Cloud model": (
         "/api/browse/cloud",
         {"cloud_processing": False, "provider": "", "model": "", "base_url": "", "api_key_env": ""},

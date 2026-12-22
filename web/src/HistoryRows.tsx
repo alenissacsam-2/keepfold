@@ -4,7 +4,7 @@
    Counts and states only: a profile row never shows a page, a title or an address. */
 import { t, tn } from './i18n';
 import { Row, State } from './kit';
-import { Button } from './settings/ui';
+import { Button, lead as leads } from './settings/ui';
 import { job } from './actions';
 import { toast } from './feedback';
 import { loadSection } from './lifecycle';
@@ -48,7 +48,8 @@ function Profile({ s, from }: { s: Source; from: string }) {
   );
 }
 
-export default function HistoryRows({ hist, from }: { hist?: History | null; from: string }) {
+/** `lead` (the default) makes Import the primary button; a page whose one primary is elsewhere passes false. */
+export default function HistoryRows({ hist, from, lead = true }: { hist?: History | null; from: string; lead?: boolean }) {
   if (!hist || !hist.available) return <p className="pad soft">{t('Not available in this version yet.')}</p>;
   const intro = <p className="pad soft">{t('Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.')}</p>;
   if (!hist.sources.length) {
@@ -68,7 +69,7 @@ export default function HistoryRows({ hist, from }: { hist?: History | null; fro
       <p className="hrow-help">{t('Unticked profiles are also left out of the automatic imports.')}</p>
       <div className="hrow-foot">
         <Button onClick={() => job('/api/browse/scan', { from })}>{t('Scan (counts only)')}</Button>
-        <Button variant="primary" onClick={() => importTicked(hist, from)}>{t('Import my past history')}</Button>
+        <Button variant={leads(lead)} onClick={() => importTicked(hist, from)}>{t('Import my past history')}</Button>
         <span className="hrow-sub">{hist.imported ? t('Last import {date}.', { date: hist.imported }) : t('Never imported.')}</span>
       </div>
     </>

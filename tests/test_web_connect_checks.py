@@ -430,7 +430,7 @@ def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_pat
             click("#connect-profiles [role=checkbox]"),
             wait(500),
             none,
-            click("#connect-see [role=checkbox]"),
+            click("#connect-see [role=switch]"),
             wait(300),
             none,
         ],

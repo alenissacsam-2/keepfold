@@ -21,6 +21,10 @@
   "(the first {cut} are searched)": "(ആദ്യത്തെ {cut} എണ്ണം തിരയും)",
   "(this part of the page is empty now)": "(പേജിന്റെ ഈ ഭാഗം ഇപ്പോൾ ശൂന്യമാണ്)",
   "{done} of {total} jobs ran": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി",
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "one": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി, {n} എണ്ണം നോക്കേണ്ടതുണ്ട്",
+    "other": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി, {n} എണ്ണം നോക്കേണ്ടതുണ്ട്"
+  },
   "{n} need you.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്.",
   "{n} needs you.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്.",
   "+{n}": "+{n}",
@@ -1211,9 +1215,6 @@
   "Save to your brain": "നിങ്ങളുടെ ബ്രെയിനിലേക്ക് സേവ് ചെയ്യുക",
   "Save your work in it first.": "ആദ്യം അതിൽ നിങ്ങളുടെ ജോലി സേവ് ചെയ്യൂ.",
   "Save: Cloud model": "സേവ് ചെയ്യുക: ക്ലൗഡ് മോഡൽ",
-  "Save: Model for background work": "സേവ് ചെയ്യുക: ബാക്ക്ഗ്രൗണ്ട് ജോലിക്കുള്ള മോഡൽ",
-  "Save: Privacy": "സേവ് ചെയ്യുക: സ്വകാര്യത",
-  "Save: What cloud AI apps see": "സേവ് ചെയ്യുക: ക്ലൗഡ് AI ആപ്പുകൾ എന്തു കാണുന്നു",
   "Save: {text}": "സേവ് ചെയ്യുക: {text}",
   "Saved": "സേവ് ചെയ്തു",
   "Saved AI chats": "സേവ് ചെയ്ത AI ചാറ്റുകൾ",

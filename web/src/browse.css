@@ -5,6 +5,8 @@
 .bro-area { display: block; box-sizing: border-box; width: 100%; max-width: 62ch; padding: 10px 14px; border: 0; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; line-height: 1.5; resize: vertical; }
 .bro-area:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .bro-help { margin: 8px 0 0; max-width: 62ch; font-size: 13.5px; color: var(--tx2); }
+/* the cloud form's Save, under the fields it saves, at the fields' edge */
+.st-panel .bro-foot { display: flex; justify-content: flex-end; padding-top: 0; }
 .bro-step { padding: 0 24px; }
 .bro-step .bro-help { margin: 12px 0 4px; }
 .st-in.bro-32 { width: 32ch; }

@@ -22,6 +22,10 @@
   "(the first {cut} are searched)": "(पहले {cut} में खोजा जाता है)",
   "(this part of the page is empty now)": "(पेज का यह हिस्सा अब खाली है)",
   "{done} of {total} jobs ran": "{total} में से {done} काम चले",
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "one": "{total} में से {done} काम चले, {n} को देखना है",
+    "other": "{total} में से {done} काम चले, {n} को देखना है"
+  },
   "{n} need you.": "आपको {n} पर ध्यान देना है।",
   "{n} needs you.": "आपको {n} पर ध्यान देना है।",
   "+{n}": "+{n}",
@@ -1212,9 +1216,6 @@
   "Save to your brain": "अपने ब्रेन में सेव करें",
   "Save your work in it first.": "पहले उसमें अपना काम सेव करें।",
   "Save: Cloud model": "सेव करें: क्लाउड मॉडल",
-  "Save: Model for background work": "सेव करें: बैकग्राउंड के काम के लिए मॉडल",
-  "Save: Privacy": "सेव करें: प्राइवेसी",
-  "Save: What cloud AI apps see": "सेव करें: क्लाउड AI ऐप क्या देखते हैं",
   "Save: {text}": "सेव करें: {text}",
   "Saved": "सेव हुआ",
   "Saved AI chats": "सेव की गई AI चैट",

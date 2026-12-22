@@ -181,8 +181,14 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
             ),
             rec("/api/night/undo", {"ok": True, "undone": 3, "kept": 1}),
             {"op": "reload"},
+            until("!!document.querySelector('#night .rc-fold-t')", 8000),
+            N(
+                "fold",
+                "[document.querySelector('#night .rc-fold-t').textContent, document.querySelector('#night .rc-fold-t').getAttribute('aria-expanded')]",
+            ),  # the job list is closed, even with a step failing, and says how many need a look
+            click("#night .rc-fold-t"),
             until(
-                "!!document.querySelector('#night') && document.querySelectorAll('#night .k-status').length >= 4",
+                "document.querySelectorAll('#night .k-status').length >= 4",
                 8000,
             ),
             N("before", NIGHT_READ),
@@ -205,6 +211,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
         ],
     )
     n = out["n"]
+    assert n["fold"] == ["1 of 4 jobs ran, 2 need a look", "false"]
     b = n["before"]
     assert (
         b["note"] == "Sat 5 Dec" and b["week"] == week and b["weekEls"] == []

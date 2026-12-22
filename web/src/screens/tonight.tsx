@@ -171,8 +171,14 @@ const PASS_LABEL: Record<string, string> = {
   extract: t('Read chats'),
 };
 
-// a step that ran and is not failing or waiting; the steps sit under one line, which starts open when one fails or waits
+// a step that ran and is not failing or waiting; the steps sit under one line, closed until the owner opens it
 const ran = (p: any) => p.last_ok != null && !p.fails && !p.waiting;
+
+// the one line the job list sits behind: closed always, and it says how many need a look, so a failing step is never hidden
+function jobsLine(passes: any[]): string {
+  const done = String(passes.filter(ran).length), total = String(passes.length), look = passes.filter((p) => p.fails || p.waiting).length;
+  return look ? tn(look, '{done} of {total} jobs ran, {n} needs a look', '{done} of {total} jobs ran, {n} need a look', { done, total }) : t('{done} of {total} jobs ran', { done, total });
+}
 
 function passRow(p: any) {
   const [s, word, sub]: [Mood, string, string] = p.fails
@@ -227,7 +233,7 @@ function Night({ d }: { d: any }) {
         )}
         {c.health && c.health.passes ? (
           <>
-            {c.health.passes.length > 0 && <Fold defaultOpen={c.health.passes.some((p: any) => p.fails || p.waiting)} label={t('{done} of {total} jobs ran', { done: String(c.health.passes.filter(ran).length), total: String(c.health.passes.length) })}>{c.health.passes.map(passRow)}</Fold>}
+            {c.health.passes.length > 0 && <Fold label={jobsLine(c.health.passes)}>{c.health.passes.map(passRow)}</Fold>}
           </>
         ) : <Status s="bad" word={t('Step health is not available right now.')} />}
       </Panel>

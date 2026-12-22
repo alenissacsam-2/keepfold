@@ -2,6 +2,9 @@
    off (tokens.css) and the one animation here drops itself. */
 .abt-help { margin: 0; padding: 4px 24px 0; max-width: 62ch; font-size: 14px; color: var(--tx2); }
 .abt-chips { padding: 12px 24px 0; }
+/* the last line of a panel keeps room under it, so the panel edge never touches text or chips (a panel has no padding of its own) */
+.st-panel > :is(.abt-help, .abt-chips):last-child { padding-bottom: 20px; }
+.abt-chips + .abt-help { padding-top: 12px; }
 .abt-foot { padding: 6px 24px 10px; }
 .abt-goal { overflow-wrap: anywhere; }
 .abt-in { width: 100%; max-width: none; }

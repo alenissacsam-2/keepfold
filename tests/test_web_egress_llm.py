@@ -261,7 +261,9 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             wait(800),
             ev("[window.__posts, " + TOASTS + "]"),
             ev("window.__posts.length = 0; 0"),
-            click("[aria-label='Save: Model for background work']"),
+            click("#llm-bg"),  # the background model applies the moment it is picked
+            until_skip("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
+            click(".k-pop-item[data-opt='qwen3.5:4b']"),
             wait(400),
             ev("[window.__posts, " + TOASTS + "]"),
         ],
@@ -288,7 +290,8 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
     ]
     assert "Local model on." in v[9][1]
     assert (
-        v[11][0] == [["/api/llm/settings", {"background_model": ""}]] and v[11][1][-1] == "Saved."
+        v[11][0] == [["/api/llm/settings", {"background_model": "qwen3.5:4b"}]]
+        and v[11][1][-1] == "Saved."
     )
 
 
@@ -400,7 +403,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         llm_payload(),
         [
             ev(SROWS % "#llm-download"),
-            click("#llm-download .k-btn[data-variant=primary]"),
+            click("#llm-download .kr-acts .k-btn"),
             until_skip(  # filled, and 24 characters wide (the width settles after a layout pass)
                 "document.querySelector('#llm-pull').value !== '' && document.querySelector('#llm-pull').getBoundingClientRect().width >= 200"
             ),
@@ -443,7 +446,9 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         rows[0]["label"] == "This computer"
         and rows[0]["value"] == "8 GB of graphics memory (NVIDIA): Qwen 3.5 2B suits it"
     )
-    assert rows[0]["buttons"] == [["Use qwen3.5:2b (about 2 GB)", "primary", None]]
+    assert rows[0]["buttons"] == [
+        ["Use qwen3.5:2b (about 2 GB)", "secondary", None]
+    ]  # models are installed: the one primary of the page is not a download
     assert (
         v[1][0] == "qwen3.5:2b"
         and v[1][1] == "llm-pull"
@@ -612,7 +617,7 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             click("#llm-on [role=switch]"),
             wait(500),
             none,
-            click("#llm-download .k-btn[data-variant=primary]"),
+            click("#llm-download .kr-acts .k-btn"),
             wait(300),
             click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),

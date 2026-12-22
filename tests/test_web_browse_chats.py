@@ -456,7 +456,7 @@ def test_no_title_url_or_search_reaches_the_page_locked_or_unlocked_except_chat_
             press("#b-chats", "Unlock Private"),
             wt("(" + TOASTS + ").includes('Private items stay hidden.')"),
             ev(LEAKS),
-            press("#b-privacy", "Save"),
+            click("#b-vis [role=switch]"),  # a privacy change applies at once
             wt("(" + TOASTS + ").includes('Saved.')"),
             press("#b-actions", "Process now"),
             wait(300),
@@ -601,7 +601,8 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
 
 # ---- motion: under reduced motion nothing animates after any action ----
 
-ANIMS = "document.getAnimations().map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
+# reduced motion keeps the fades (opacity and colours) and drops everything that moves: any other animation or transition is a failure
+ANIMS = "document.getAnimations().filter((a) => !(a instanceof CSSTransition) || !/^(opacity|background-color|color|border-color|outline-color|fill|stroke)$/.test(a.transitionProperty)).map((a) => a.animationName || a.transitionProperty || a.constructor.name)"
 
 
 @pytest.mark.slow
@@ -624,7 +625,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
         url,
         init,
         [
-            click("#b-vis [role=checkbox]"),
+            click("#b-vis [role=switch]"),
             wait(400),
             none,
             click("#b-aud-health"),
@@ -635,7 +636,9 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             wait(300),
             none,
             typ("#b-deny", "x.example.net"),
-            click("#b-privacy [aria-label='Save: Privacy']"),
+            run(
+                "document.activeElement.blur(); true"
+            ),  # the list applies when its field loses focus
             wt("(" + TOASTS + ").includes('Saved.')"),
             wait(400),
             none,
@@ -781,7 +784,9 @@ def test_a_toast_close_button_is_never_tabbable_inside_an_aria_hidden_subtree(tm
         init,
         [
             typ("#b-deny", "edited.example.net"),
-            click("#b-privacy [aria-label='Save: Privacy']"),
+            run(
+                "document.activeElement.blur(); true"
+            ),  # the list applies when its field loses focus
             wt("(" + TOASTS + ").includes('domain list is too long')"),
             wait(300),
             ev("document.querySelector('.toast-x').closest('[aria-hidden=true]') === null"),
