@@ -48,6 +48,8 @@ The first run asks one question, "What will you use Keepfold for?", and you can 
 | Tools your AI apps are offered | all | all except `keepfold_start`, `keepfold_ask`, `keepfold_grade`, `keepfold_end` | the same as My own life and work |
 | Business screen in the app | no | no | yes: run the team server on this computer, join a team, or just you for now |
 
+Studying is the only edition with the study layer: the Study page and `/keepfold cards` and `/keepfold exam` are there, and the other two editions leave those out. Every edition keeps the same notes and history.
+
 Switching never touches your notes or history. It changes what Home and the app show and which tools `tools/list` names (a tool called by name still works), so switching back brings everything back as it was. The team server is a separate package (`keepfold-business`); Keepfold never installs it by itself.
 
 ---
@@ -67,8 +69,19 @@ Type these in a Claude chat. The word after `/keepfold` is the mode; anything af
 | `/keepfold sweep` | 10 one-line cold questions mixed across subjects, each with "how sure? 1–4"; explanations at the end | Checking what you really remember |
 | `/keepfold mock` | A mock interview: coding phases, aptitude, HR and project rounds, then a debrief. Weak topics come back in your plan for 14 days. | Before an OA or interview |
 | `/keepfold mock bank` | Drafts STAR stories from your projects; saves one only after you approve the exact text | Preparing HR answers |
+| `/keepfold cards <page or topic>` | Drafts up to 10 flashcards from a page (or a topic's best page) and saves only the ones you say yes to; each card is one question with one answer | After a lesson, to turn your own notes into cards |
+| `/keepfold exam <test>` | A practice paper for a dated test: at most 10 questions, weakest concepts first, asked one at a time and marked at the end. It is practice, not the official exam | A week or so before a test |
 | `/keepfold log` | You report results ("got 4/5 on the TCS aptitude test"); it records them | After a test outside Claude |
 | `/keepfold week` | This week's numbers, and how often you were right at each "how sure" level (1–4) over all your answers; a level with fewer than 10 answers says "not enough answers yet". It is only a mirror: it never changes your plan. | Weekly check |
+
+#### The teacher moments
+
+The teaching contract (`keepfold brief` prints it) tells the chat how to teach you. Three moments change what the chat does:
+- **"Teach me X"** (or "let's study X"): the chat finds your study plan for X, or makes one for a whole subject. It asks one cold question first, with how sure you are (1 to 4), teaches only the gap, checks with one new question, and saves what it taught.
+- **"I don't get X", "why does...", "stuck"**: the chat says in one line what it thinks you are missing, explains only that part with a new example, and records the sticking point. It offers a check and never forces one.
+- **Ordinary talk**: the chat answers what you asked. It fixes a wrong statement that your card's Watch line names, mentions at most one due item, once, and only when it fits. It never starts a quiz or a lesson unasked.
+
+The full wording is in `skills/keepfold/modes/teach.md`.
 
 A concept's page in the reader shows how long your answers to it usually take; timing is only shown, never used to grade or schedule.
 
@@ -205,6 +218,16 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold exclude add <folder>` | Turns Keepfold off in a folder (e.g. a work repo) |
 | `keepfold brain` | Runs this notes folder's brain, the one small background program that your AI apps and Keepfold's hooks share. It is on by default and starts by itself the first time an AI app connects, so you never need to run it. It keeps your notes loaded so every app answers fast, and it stops by itself after 20 minutes with no one connected. It listens only on this computer. To turn it off, set `KEEPFOLD_NO_BRAIN=1` (or `KEEPFOLD_BRAIN=0`) in the environment of your AI app or terminal: each app then runs its own copy of Keepfold, which is slower to start and uses more memory when you have many apps open, but gives the same answers. `--private` always runs its own copy. |
 | `keepfold index rebuild` | Builds the search index of your notes folder again from the pages. Use it if search seems out of date or `keepfold doctor` says the index is stale. `--vectors` also makes the meaning-search files again (no model needed). Your pages are not changed. |
+| `keepfold sheet` | Problem sheets: a list of problems kept as a track |
+| `keepfold paths [path]` | Your learning paths: where you are in each, or one path in detail |
+| `keepfold catalog` | Keeps `catalog.yaml` in step with the notes |
+| `keepfold session` | Closes orphan sessions (chats that never ended) |
+| `keepfold replay` | Recomputes every state and rewrites `keepfold_status` and `keepfold_next` |
+| `keepfold access` | Lists the act-as-me reads from the access log, oldest first |
+| `keepfold retire-key <key id>` | Gives up on a forget key that is gone for good |
+| `keepfold migrate` | Moves what Cortex (0.6.1 and older) left behind into Keepfold |
+| `keepfold vault` | A vault as a whole (used for a team vault's release) |
+| `keepfold mcp` | Serves the Keepfold MCP tools over stdio; your AI apps start it for you |
 | `keepfold kill` | Emergency stop for anything that acts as you |
 
 `keepfold --help` lists everything.
@@ -580,6 +603,24 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
 ### Review on your phone
 
 `keepfold pocket export` writes the cards due now to `Pocket review.md` in your notes folder (`--limit` for fewer, `--out` for another place). Open it in any notes app or Obsidian mobile: each card is a question with its answer folded away. Fill in `Grade:` (again, hard, good or easy; 1 to 4 also work) and, if you like, `When:` in your own words. Back at the computer, `keepfold pocket import` logs each graded card as an ordinary answer. A blank grade is skipped, a card from another export or one Keepfold does not know is refused, and importing the same file twice logs nothing new. The time you write in `When:` is kept as your claim; Keepfold stamps the answer with the time of the import.
+
+### Phone and laptop
+
+Keepfold's vault lives on one computer. There are two ways to use it from a phone.
+
+- **Pocket export, no sync.** On the laptop run `keepfold pocket export` and copy `Pocket review.md` to the phone. Fill in the grades there, copy the file back, and run `keepfold pocket import`. Nothing else moves between the devices.
+- **The vault in a synced folder.** Keep the notes folder in a folder that Syncthing moves between your devices, or that you keep in git with a remote you control. Use one device at a time: Keepfold locks the vault while it writes, but the sync tool does not know that lock, so two devices writing at once can leave a conflict copy. Let the sync finish before you open Keepfold on the other device. `keepfold doctor` names any conflict copy, and `keepfold sync resolve` settles the easy ones.
+
+Never put the vault in OneDrive, Dropbox, Google Drive or iCloud. Those tools can copy private pages to the cloud and break Keepfold's lock, and `keepfold doctor` warns about them. The vault's pre-push hook also refuses an ordinary `git push`, on purpose ([PRIVACY.md](PRIVACY.md#your-data)), so a git sync is a step you set up yourself.
+
+### What Keepfold logs for research
+
+Keepfold keeps two kinds of row in the `.keepfold/research/` folder of your notes folder, one file a month, so that the project can study how recall works. Nothing leaves your computer.
+
+- **`retrieval`**: the pages one answer showed, in the order shown. It comes from the prime, recall, context and find tools. A row holds a random answer id and up to 20 page ids.
+- **`cited`**: a shown page that you read within 10 minutes of the answer, or that a logged chat or a taught summary links to within 6 hours.
+
+The rows hold ids only: never your query and never note text. The server writes them, and an AI app cannot add to or change them. Each month's file keeps at most 50,000 rows. This build has no setting that turns these rows off.
 
 ### Import a syllabus
 
