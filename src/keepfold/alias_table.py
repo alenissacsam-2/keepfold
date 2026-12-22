@@ -1,31 +1,39 @@
-"""Alias table: short, romanised and shorthand words ("dp", "dukaan") to the pages they name.
+"""Alias table: short, romanised and shorthand words ("dukaan", initials) to the page they name.
 
-Built per index generation from the pages' exact normalised keys (titles, ids, `aliases:`, the
-catalog's aliases, a Latin reading of a script title, the initials of a multi-word title).
-Pages join one class (a union-find) only through an equal title, id or alias key or an identical
-body, never through a fuzzy or cosine edge. One pass over a prompt (`expanded`) finds the longest
+Built per index generation from the pages' exact normalised keys: titles and ids (an equal one
+joins a union-find class), `aliases:` and the catalog's aliases, a Latin reading of a script title
+and the initials of a multi-word title (these only name a page, never join one: two pages that
+share an alias are two classes, so the alias is ambiguous). Pages share a class only through an
+equal title or id or an identical body, never through a fuzzy or cosine edge. A page's keys are
+worked out once per (title, aliases) and kept, so a changed page costs its own keys, and bodies
+are read only by the store's per-page folds. One pass over a prompt (`expanded`) finds the longest
 exact phrases in a trie of the keys and appends the title of each class's cheapest member to the
-query for ranking. A cache in memory; nothing is written to a note or to the vault.
+query. A phrase adds a title only when it names exactly one class (ambiguity abstains), is not a
+run inside another class's title, and is not one or two common words. An initials key needs a
+query word of 2 to 5 letters that is not a common word. A cache in memory; nothing is written to
+a note or to the vault.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
-from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, lru_cache
 
-from keepfold import translit
+from keepfold import pending, translit
 from keepfold.index import STOPWORDS, aliases
 from keepfold.textnorm import normalize_for_search
 
 MAX_TITLES = 3  # titles appended to one query
 MAX_CLASS = 10  # a class of more titles holds unrelated pages: it is dropped
-MAX_CLASSES_PER_KEY = 6  # a key of more classes ("api") is too common to name one page
-COMMON_SHARE = 0.03  # a one-word key in this share of the pages' bodies ("map", "like") names none
+BROAD_KINDS = ("area", "domain")  # a page of these kinds is the dearest member of its class
+COMMON_SHARE = 0.03  # a word in this share of the pages is common ("map", "like", "top")...
 COMMON_MIN = 10  # ...of at least this many pages
 _WORD = re.compile(r"\w+", re.UNICODE)
+_ACRONYM = re.compile(r"\b[A-Z]{2,}\b")
+_INITIALS = re.compile(r"[a-z]{2,5}")
 _END = "\0"  # the trie key that marks a finished phrase
 
 
@@ -38,13 +46,57 @@ def _script(text: str) -> bool:
     return not text.isascii()
 
 
+def _key(phrase: str) -> str | None:
+    """The normalised words of `phrase` as one key; None for one too short or all stopwords."""
+    words = _words(phrase)
+    key = " ".join(words)
+    return None if len(key) < 2 or all(w in STOPWORDS for w in words) else key
+
+
+@lru_cache(maxsize=50_000)
+def _keys_of(i: str, title: str, names: tuple[str, ...]) -> tuple:
+    """(title and id keys, alias keys, Latin reading, initials, acronyms) of one page. Kept by
+    content, so a page whose title and aliases did not change is not worked out again."""
+    own = {k for p in (title, i.replace("-", " ")) if (k := _key(p))}
+    named = {k for p in names if (k := _key(p))} - own
+    latin = _key(translit.to_latin(title)) if _script(title) else None
+    words = _words(title)
+    initials = "".join(w[0] for w in words) if 2 <= len(words) <= 5 else None
+    shout = {w.casefold() for p in (title, *names) for w in _ACRONYM.findall(p)}
+    return tuple(sorted(own)), tuple(sorted(named)), latin, initials, frozenset(shout)
+
+
+def _hindustani() -> frozenset[str]:
+    """Roman Hindi function words (imported at the call: the semantic package imports this file)."""
+    from keepfold.semantic.keyword_arm import _HINDUSTANI
+
+    return _HINDUSTANI
+
+
+def _bare_body(title: str, body: str) -> bool | None:
+    """The body half of `pending.bare`, as a per-page fold (None: the page has a body)."""
+    return True if pending.bare(title, {}, body) else None
+
+
+def _body_hash(title: str, body: str) -> bytes | None:
+    text = body.strip()
+    return hashlib.sha1(text.encode()).digest() if len(text) >= 40 else None
+
+
 @dataclass
 class AliasTable:
     parent: dict[str, str] = field(default_factory=dict)  # union-find over page ids
     title: dict[str, str] = field(default_factory=dict)
-    keys: dict[str, set[str]] = field(default_factory=dict)  # phrase -> page ids
+    broad: set[str] = field(default_factory=set)  # ids of the area and domain pages
+    runs: dict[str, str] = field(default_factory=dict)  # page id -> " its title words "
+    keys: dict[str, set[str]] = field(default_factory=dict)  # title, id or alias key -> page ids
+    latin: dict[str, set[str]] = field(default_factory=dict)  # Latin reading of a script title
+    initials: dict[str, set[str]] = field(default_factory=dict)
     trie: dict = field(default_factory=dict)
-    common: frozenset = frozenset()  # words too common in the bodies to be a one-word key
+    acronyms: set[str] = field(default_factory=set)  # words written in capitals in a title
+    vocab: Callable = lambda terms: (0, {})  # `Index.vocab`: (pages, {word: pages that hold it})
+    _df: dict[str, int] = field(default_factory=dict)
+    _pages: int = 0
 
     def find(self, i: str) -> str:
         while self.parent[i] != i:
@@ -67,20 +119,16 @@ class AliasTable:
         """The most titles any class holds (`MAX_CLASS` caps what is served)."""
         return max((len(m) for m in self.classes.values()), default=0)
 
-    def _add_phrase(self, phrase: str, page: str, union: bool) -> None:
-        words = _words(phrase)
-        if not words or len(" ".join(words)) < 2:
+    def _add(self, tier: dict[str, set[str]], key: str | None, page: str, join: bool) -> None:
+        if key is None:
             return
-        if all(w in STOPWORDS or (len(words) == 1 and w in self.common) for w in words):
-            return
-        key = " ".join(words)
-        pages = self.keys.setdefault(key, set())
-        if union:
+        pages = tier.setdefault(key, set())
+        if join:
             for other in pages:
                 self.union(other, page)
         pages.add(page)
         node = self.trie
-        for w in words:
+        for w in key.split():
             node = node.setdefault(w, {})
         node[_END] = key
 
@@ -100,86 +148,112 @@ class AliasTable:
                 i += 1
         return out
 
+    def _common(self, word: str) -> bool:
+        """Is `word` one many pages hold, so that it names no page (a capital-written one is an
+        acronym, never common)? A function word of English or of Roman Hindi ("ka", "hai") always
+        is. The share comes from the index's word counts, asked per word once."""
+        if word in STOPWORDS or word in _hindustani():
+            return True
+        if word in self.acronyms:
+            return False
+        if word not in self._df:
+            self._pages, got = self.vocab([word])
+            self._df[word] = got.get(word, 0)
+        return self._df[word] > max(COMMON_MIN, COMMON_SHARE * self._pages)
+
+    def _class_of(self, phrase: str) -> str | None:
+        """The one class `phrase` names, or None to abstain. A tier of keys that were typed
+        (title, id, alias) beats the Latin reading, which beats initials; the first tier that has
+        the phrase decides, and a tier with more than one class abstains."""
+        for tier in (self.keys, self.latin, self.initials):
+            if pages := tier.get(phrase):
+                break
+        else:
+            return None
+        roots = {self.find(i) for i in pages}
+        if len(roots) != 1 or len(self.classes[root := next(iter(roots))]) > MAX_CLASS:
+            return None
+        if tier is self.initials and not _INITIALS.fullmatch(phrase):
+            return None
+        words = phrase.split()
+        if len(words) <= 2 and all(self._common(w) for w in words):
+            return None
+        needle = f" {phrase} "
+        if any(needle in run and self.find(i) != root for i, run in self.runs.items()):
+            return None  # a run inside another page's title ("top k" in "Heaps and top-k")
+        return root
+
     def titles_for(self, query: str) -> list[str]:
         """Up to MAX_TITLES titles (longest phrase first) for the classes the query names."""
-        members = self.classes
         wants_script = _script(query)
         out, seen = [], set()
         for phrase in sorted(self.phrases_in(query), key=lambda p: -len(p)):
-            roots = {self.find(i) for i in self.keys[phrase]}
-            roots = {r for r in roots if len(members[r]) <= MAX_CLASS}
-            if len(roots) > MAX_CLASSES_PER_KEY:
+            root = self._class_of(phrase)
+            if root is None or root in seen or len(out) >= MAX_TITLES:
                 continue
-            for root in sorted(roots):
-                best = min(
-                    members[root],
-                    key=lambda i: (_script(self.title[i]) != wants_script, len(self.title[i]), i),
-                )
-                if set(phrase.split()) <= set(_words(self.title[best])):
-                    continue  # the title's own words are in the query: the keyword arm has them
-                if root not in seen and len(out) < MAX_TITLES:
-                    seen.add(root)
-                    out.append(self.title[best])
+            best = min(
+                self.classes[root],
+                key=lambda i: (
+                    i in self.broad,
+                    _script(self.title[i]) != wants_script,
+                    len(self.title[i]),
+                    i,
+                ),
+            )
+            if set(phrase.split()) <= set(_words(self.title[best])):
+                continue  # the title's own words are in the query: the keyword arm has them
+            seen.add(root)
+            out.append(self.title[best])
         return out
 
 
-def _skipped(n: dict) -> bool:
+def _skipped(index, i: str, n: dict, bare: dict) -> bool:
     """A page that never enters the table: a topic hub, an empty concept or a chat."""
-    from keepfold import pending
-    from keepfold.semantic.page_weights import is_chat
+    from keepfold.semantic.page_weights import _chat_page
     from keepfold.topics.hub_tree import is_hub
 
-    if is_hub(n) or is_chat(n):
+    if is_hub(n) or _chat_page(index, i, n):
         return True
-    return n["kind"] == "concept" and pending.bare(n["title"], n["fields"], n["body"])
+    return n["kind"] == "concept" and i in bare and pending.bare(n["title"], n["fields"], "")
 
 
-def _body_hash(body: str) -> str | None:
-    text = " ".join(_words(body))
-    return hashlib.sha1(text.encode()).hexdigest() if len(text) >= 40 else None
-
-
-def _page_keys(i: str, n: dict, catalog) -> tuple[list[str], list[str]]:
-    """(keys that join classes, lookup-only keys) of one page."""
-    title = str(n["title"])
-    entry = catalog.entries.get(i) if catalog is not None else None
-    joining = [title, i.replace("-", " "), *aliases(n["fields"]), *(entry.aliases if entry else [])]
-    lookup = []
-    if _script(title):
-        lookup.append(translit.to_latin(title))
-    initials = "".join(w[0] for w in _words(title))
-    if 2 <= len(_words(title)) <= 5:
-        lookup.append(initials)
-    return joining, lookup
-
-
-def _common_words(index) -> frozenset[str]:
-    """The words that are in more than COMMON_SHARE of the pages' bodies."""
-    seen, pages = Counter(), 0
-    for _, n in index.iter_notes():
-        pages += 1
-        seen.update(set(_words(n["body"])))
-    cut = max(COMMON_MIN, COMMON_SHARE * pages)
-    return frozenset(w for w, c in seen.items() if c > cut)
+def _same_bodies(index, table: AliasTable, notes) -> list[list[str]]:
+    """The ids of the table's pages that share one body (long enough to mean something), from
+    the store's per-page hash folds of the kinds the table holds."""
+    by_hash: dict[bytes, list[str]] = {}
+    for kind in {notes[i]["kind"] for i in table.parent}:
+        for i, h in index.folded(f"alias_body_{kind}", kind, _body_hash).items():
+            if i in table.parent:
+                by_hash.setdefault(h, []).append(i)
+    return [ids for ids in by_hash.values() if len(ids) > 1]
 
 
 def build(index) -> AliasTable:
-    table = AliasTable(common=_common_words(index))
-    private = index._private
-    by_body: dict[str, str] = {}
-    for i, n in index.iter_notes():
-        if i in private or _skipped(n):
+    table = AliasTable(vocab=index.vocab)
+    notes = index._notes
+    bare = index.folded("alias_bare", "concept", _bare_body)
+    catalog = index.catalog
+    for i, n in notes.items():
+        if _skipped(index, i, n, bare):
             continue
-        table.parent[i], table.title[i] = i, str(n["title"])
-        joining, lookup = _page_keys(i, n, index.catalog)
-        for phrase in joining:
-            table._add_phrase(phrase, i, union=True)
-        for phrase in lookup:
-            table._add_phrase(phrase, i, union=False)
-        if (h := _body_hash(n["body"])) is not None:
-            if h in by_body:
-                table.union(by_body[h], i)
-            by_body.setdefault(h, i)
+        entry = catalog.entries.get(i) if catalog is not None else None
+        names = (*aliases(n["fields"]), *(entry.aliases if entry else ()))
+        title = str(n["title"])
+        own, named, latin, initials, shout = _keys_of(i, title, tuple(map(str, names)))
+        table.parent[i], table.title[i] = i, title
+        table.runs[i] = f" {' '.join(_words(title))} "
+        if n["kind"] in BROAD_KINDS:
+            table.broad.add(i)
+        table.acronyms |= shout
+        for key in own:
+            table._add(table.keys, key, i, join=True)
+        for key in named:
+            table._add(table.keys, key, i, join=False)
+        table._add(table.latin, latin, i, join=False)
+        table._add(table.initials, initials, i, join=False)
+    for first, *rest in _same_bodies(index, table, notes):
+        for other in rest:
+            table.union(first, other)
     table.classes  # noqa: B018  (the first read folds the classes: do it in the build)
     return table
 
