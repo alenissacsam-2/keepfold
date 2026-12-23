@@ -547,3 +547,20 @@ html[data-wash]::view-transition-new(root) { mask-image: radial-gradient(closest
   html[data-vt="theme"]::view-transition-group(*), html[data-vt="theme"]::view-transition-old(*), html[data-vt="theme"]::view-transition-new(*) { animation-duration: var(--duration-reduced); }
   html[data-vt="screen"]::view-transition-old(root), html[data-vt="screen"]::view-transition-new(root) { animation-duration: var(--duration-reduced); } /* a change of place is a 120 ms fade */
 }
+
+/* ======== Appearance choices (Appearance page; prefs.ts puts each on <html> as a data attribute, only when it is not the default) ========
+   An accent changes only the ember tokens: the light, the words and the button fill, in both themes. tests/test_web_prefs.py measures each: the fill takes the white
+   label (4.5:1 and over), the words are 4.5:1 and over on the day card (#fffdfb) and 5.5:1 and over on the night card (#1e1c23). Each rule beats the theme blocks by its
+   selector (the night rule by :is()), so the order of the sections does not matter. Ember is the default and has no rule. Corners: the radius tokens by hierarchy; the
+   squircle multiplier and the kit controls are prefs.css. */
+html[data-accent="tide"] { --primary: #3a72c3; --color-vermilion: #4596ff; --color-vermilion-ink: #3970c2; --ember-rgb: 69 150 255; }
+html[data-accent="tide"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #4596ff; --color-vermilion-ink: #5e97ec; }
+html[data-accent="moss"] { --primary: #38804f; --color-vermilion: #47b16b; --color-vermilion-ink: #367e4e; --ember-rgb: 71 177 107; }
+html[data-accent="moss"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #47b16b; --color-vermilion-ink: #5da572; }
+html[data-accent="plum"] { --primary: #a85398; --color-vermilion: #dc63c6; --color-vermilion-ink: #a85398; --ember-rgb: 220 99 198; }
+html[data-accent="plum"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #dc63c6; --color-vermilion-ink: #d078be; }
+html[data-accent="graphite"] { --primary: #727181; --color-vermilion: #9795ac; --color-vermilion-ink: #716f80; --ember-rgb: 151 149 172; }
+html[data-accent="graphite"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #9795ac; --color-vermilion-ink: #9593a4; }
+
+html[data-corners="soft"] { --radius-card: 14px; --radius-control: 9px; --radius-drawer: 7px; --radius-sheet: 16px; --radius-chip: 10px; }
+html[data-corners="square"] { --radius-card: 4px; --radius-control: 3px; --radius-drawer: 2px; --radius-sheet: 5px; --radius-chip: 3px; }

@@ -1,0 +1,44 @@
+/* The look choices of Appearance (prefs.ts puts each on <html> as a data attribute, only when it is not the default): text size, density, the squircle
+   multiplier and the kit controls' corners, motion, and the page's own pieces. The colour tokens (the accents) and the radius tokens are in shell/tokens.css,
+   where every token lives. Token-only: a choice changes a token or a size, never a colour written on a screen. */
+
+/* ---- the accent colours and the corner radii are tokens, so they sit in shell/tokens.css (the last section there) ---- */
+
+/* ---- text size: --ts scales the rem tokens through the root size and every size written in pixels (vite.config.ts rewrites each font-size: Npx to
+   calc(Npx * var(--ts, 1)) when it builds the CSS). Not CSS zoom: zoom makes getBoundingClientRect and clientWidth disagree, which breaks every hit test and
+   every glide that reads a box (the Brain, the palette, the sheets) ---- */
+html[data-text="90"] { --ts: 0.9; font-size: 90%; }
+html[data-text="115"] { --ts: 1.15; font-size: 115%; }
+html[data-text="130"] { --ts: 1.3; font-size: 130%; }
+
+/* ---- density: the room inside tiles, rows and tables; a hit area stays 40 px ---- */
+html[data-density="compact"] .k-tile { padding: 14px 18px; }
+html[data-density="compact"] .kr-row { padding-block: 9px; }
+html[data-density="compact"] .st-head { padding-block: 12px 8px; }
+html[data-density="compact"] .bk-table :is(th, td) { padding-block: 7px; }
+html[data-density="compact"] .st-panel { margin-bottom: 10px; }
+
+/* ---- corners: the squircle multiplier (the radius tokens are in shell/tokens.css), then the kit's own controls ---- */
+html[data-corners="soft"] { --brm: 1; }
+html[data-corners="square"] { --brm: 0.12; }
+html[data-corners="soft"] :is(.k-btn, .k-chip, .k-seg, .k-seg button, .k-seg-pill, .k-sel, .st-in, .k-pill-btn, .k-box) { border-radius: 10px; }
+html[data-corners="square"] :is(.k-btn, .k-chip, .k-seg, .k-seg button, .k-seg-pill, .k-sel, .st-in, .k-pill-btn, .k-box) { border-radius: 3px; }
+
+/* ---- motion: Reduced and Off turn on every rule written for prefers-reduced-motion (prefs.ts); Off also makes what is left instant ---- */
+html[data-motion="off"] :is(*, *::before, *::after) { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+html[data-motion="off"]::view-transition-group(*), html[data-motion="off"]::view-transition-old(*), html[data-motion="off"]::view-transition-new(*) { animation-duration: 1ms !important; }
+
+/* ---- the Appearance page's own pieces: the accent swatches and the Brain's preview ---- */
+.ap-swatches { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+.ap-sw { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: transform var(--dur-press) var(--ease-out); }
+.ap-sw::before { content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); }
+.ap-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--tx); }
+.ap-sw:active { transform: scale(var(--press-scale)); }
+.ap-sw:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.ap-look { display: flex; width: fit-content; margin-top: 8px; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--sky-night-1); }
+.ap-look i { display: block; width: 12px; height: 12px; background: var(--sw); }
+.ap-look[data-shape="dot"] i { border-radius: 50%; }
+.ap-look[data-shape="square"] i { border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6); }
+.ap-events { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .ap-sw { transition: none; } }
+@media (forced-colors: active) { .ap-sw[aria-checked="true"] { outline: 2px solid Highlight; } .ap-sw::before { forced-color-adjust: none; } .ap-look { border: 1px solid CanvasText; } }

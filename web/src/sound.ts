@@ -1,8 +1,8 @@
 
 // Keepfold's sounds, made in code (Web Audio): no audio files, nothing to fetch, so the static dashboard's
 // default-src 'none' is no obstacle. Five short sounds, one DynamicsCompressor on the master bus, an
-// AudioContext made only after the first user gesture, and three modes (Off, Subtle, Tactile). Silent while
-// the page is hidden. reactions.ts plays them from data-sound attributes.
+// AudioContext made only after the first user gesture, three modes (Off, Subtle, Tactile), a volume and a
+// choice of which of the five play. Silent while the page is hidden. reactions.ts plays them from data-sound attributes.
 
 export type SoundName = 'tap' | 'keep' | 'skip' | 'voice' | 'error';
 export type SoundMode = 'off' | 'subtle' | 'tactile';
@@ -26,6 +26,10 @@ export const SOUNDS: Record<SoundName, Voice[]> = {
 /** Tactile adds a 4 ms click at the front of the pressing sounds, so a press has an edge. */
 export const CLICK: Voice = { kind: 'noise', from: 4200, to: 4200, at: 0, dur: 0.004, peak: 0.5 };
 const CLICKED = new Set<SoundName>(['tap', 'keep', 'skip']);
+/** The five, in the order Appearance lists them: the ones a person chooses between. */
+export const SOUND_NAMES: SoundName[] = ['keep', 'skip', 'tap', 'voice', 'error'];
+/** The volume steps Appearance offers, as a share of the mode's level. */
+export const VOLUMES = [0.25, 0.5, 0.75, 1] as const;
 /** Master level per mode, before the compressor. */
 export const LEVEL: Record<SoundMode, number> = { off: 0, subtle: 0.4, tactile: 0.8 };
 
@@ -35,7 +39,7 @@ export const soundMs = (name: SoundName) => Math.round(Math.max(...SOUNDS[name].
 const ATTACK = 0.003;
 const FLOOR = 0.0001; // an exponential ramp cannot reach 0
 
-type Io = { make: () => AudioContext; hidden: () => boolean; mode: () => SoundMode };
+type Io = { make: () => AudioContext; hidden: () => boolean; mode: () => SoundMode; volume?: () => number; plays?: (name: SoundName) => boolean };
 
 export function createEngine(io: Io) {
   let ctx: AudioContext | null = null;
@@ -106,11 +110,11 @@ export function createEngine(io: Io) {
     audible: () => io.mode() !== 'off' && gestured && !io.hidden(),
     /** Play a sound; false when it stayed silent (Off, a hidden page, or no gesture yet). */
     play(name: SoundName): boolean {
-      if (!this.audible()) return false;
+      if (!this.audible() || (io.plays && !io.plays(name))) return false;
       const mode = io.mode();
       const c = ensure();
       if (c.state === 'suspended') void c.resume();
-      master.gain.setValueAtTime(LEVEL[mode], c.currentTime);
+      master.gain.setValueAtTime(LEVEL[mode] * (io.volume?.() ?? 1), c.currentTime);
       const t0 = c.currentTime + 0.005;
       for (const v of SOUNDS[name]) voice(c, v, t0);
       if (mode === 'tactile' && CLICKED.has(name)) voice(c, CLICK, t0);
@@ -151,16 +155,43 @@ export const watchSoundMode = (f: () => void) => {
   };
 };
 
+// ---- the volume and the sounds that play: kept beside the mode, as one JSON object that holds only what differs from the default (full volume, all five) ----
+
+const OPTS_KEY = 'keepfold-sound-opts';
+type Opts = { volume: number; off: SoundName[] };
+let opts: Opts | null = null;
+/** The options a stored string holds: a bad volume is full, an unknown sound name is dropped. */
+export function parseOpts(raw: string | null): Opts {
+  let o: { volume?: unknown; off?: unknown } = {};
+  try { const p = JSON.parse(raw || 'null'); if (p && typeof p === 'object') o = p; } catch { /* bad JSON: the defaults */ }
+  const volume = (VOLUMES as readonly number[]).includes(o.volume as number) ? (o.volume as number) : 1;
+  return { volume, off: Array.isArray(o.off) ? SOUND_NAMES.filter((n) => (o.off as unknown[]).includes(n)) : [] };
+}
+const optsNow = (): Opts => (opts ??= (() => { try { return parseOpts(localStorage.getItem(OPTS_KEY)); } catch { return parseOpts(null); } })());
+function keepOpts(next: Opts) {
+  opts = next;
+  try {
+    if (next.volume === 1 && !next.off.length) localStorage.removeItem(OPTS_KEY);
+    else localStorage.setItem(OPTS_KEY, JSON.stringify({ ...(next.volume === 1 ? {} : { volume: next.volume }), ...(next.off.length ? { off: next.off } : {}) }));
+  } catch { /* storage off: the choice lasts until the page closes */ }
+  subs.forEach((f) => f());
+}
+export const getSoundVolume = (): number => optsNow().volume;
+export const setSoundVolume = (volume: number) => keepOpts({ ...optsNow(), volume });
+/** Whether this sound is one of the ones that play (the mode and the volume are separate). */
+export const soundPlays = (name: SoundName): boolean => !optsNow().off.includes(name);
+export const setSoundPlays = (name: SoundName, on: boolean) => keepOpts({ ...optsNow(), off: SOUND_NAMES.filter((n) => (n === name ? !on : !soundPlays(n))) });
+
 // ---- the app's engine ----
 
-const engine = createEngine({ make: () => new AudioContext(), hidden: () => document.hidden, mode: getSoundMode });
+const engine = createEngine({ make: () => new AudioContext(), hidden: () => document.hidden, mode: getSoundMode, volume: getSoundVolume, plays: soundPlays });
 /**
  * Play a sound once the press has painted. The first call builds an AudioContext (about 100 ms on a computer with no audio device,
  * and audio work after it can hold the next frame), so doing it inside the click handler made the first chip press miss the
  * 200 ms interaction budget. Same answer as the engine's: false when it stays silent.
  */
 export function play(name: SoundName): boolean {
-  if (!engine.audible()) return false;
+  if (!engine.audible() || !soundPlays(name)) return false;
   requestAnimationFrame(() => setTimeout(() => engine.play(name), 0)); // after the frame that shows the press, not before it
   return true;
 }

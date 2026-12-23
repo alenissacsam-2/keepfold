@@ -15,7 +15,7 @@ from keepfold.app import desktop
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 HI = {
-    "Look, language and sound": "रूप, भाषा और आवाज़",
+    "Look": "रूप",
     "Language": "भाषा",
     "machine draft": "मशीनी मसौदा",
 }
@@ -62,11 +62,11 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             ),
             click(".k-pop-item[lang=hi]"),
             until(
-                "document.documentElement.lang === 'hi' && !!document.querySelector('#appearance')?.textContent.includes('रूप, भाषा और आवाज़')",
+                "document.documentElement.lang === 'hi' && !!document.querySelector('#appearance')?.textContent.includes('रूप')",
                 20000,
             ),
             ev(
-                "[document.documentElement.lang, !!document.querySelector('#appearance')?.textContent.includes('रूप, भाषा और आवाज़')]"
+                "[document.documentElement.lang, !!document.querySelector('#appearance')?.textContent.includes('रूप')]"
             ),
         ],
         init=init,

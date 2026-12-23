@@ -13,8 +13,24 @@ import { fileURLToPath } from 'node:url';
 // hash-only CSP: a shared chunk could not be inlined. The hashed fonts are the same files in both.
 const DASH = (mode: string) => mode === 'dash';
 
+// Text size (Appearance, prefs.css): every font size written in pixels is scaled by --ts, which <html> sets (1 by default), so one choice reaches the
+// text the kit sets in pixels as well as the rem tokens. A plain PostCSS plugin, no package: it rewrites `font-size: 14px` and the size inside a `font` shorthand.
+const PX = /(^|\s)(\d*\.?\d+)px(?=\s|\/|$)/;
+const scaleText = {
+  postcssPlugin: 'keepfold-text-scale',
+  Declaration: {
+    'font-size'(d: { value: string }) {
+      if (!d.value.includes('--ts') && /^\d*\.?\d+px$/.test(d.value)) d.value = `calc(${d.value} * var(--ts, 1))`;
+    },
+    font(d: { value: string }) {
+      if (!d.value.includes('--ts') && PX.test(d.value)) d.value = d.value.replace(PX, (_m, pre, n) => `${pre}calc(${n}px * var(--ts, 1))`);
+    },
+  },
+};
+
 export default defineConfig(({ mode }) => ({
   base: './',
+  css: { postcss: { plugins: [scaleText] } },
   plugins: [
     react(),
     tailwindcss(),
