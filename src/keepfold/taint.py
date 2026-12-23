@@ -93,14 +93,16 @@ def _read() -> tuple[dict, str | None]:
 
         return copy.deepcopy(p), None
     path = _config_path()
-    try:  # a prime reads it ~9 times: the file is parsed again only when it changed
-        st = path.stat()
-    except OSError:
-        return _load(path)  # missing or unreadable: not kept
+    # a prime reads it ~9 times: the small file is read each time and parsed again only when its
+    # text changed (a stat key missed a same-size rewrite within one mtime tick)
+    try:
+        text = _read_text(path)
+    except OSError, ValueError:  # missing, unreadable or not UTF-8
+        return _load(path)  # _load says why; not kept
     global _LOADED
-    key = (str(path), st.st_mtime_ns, st.st_size, st.st_ino)  # write_config's replace: a new inode
+    key = (str(path), text)
     if _LOADED[0] != key:
-        data, err = _load(path)
+        data, err = _load(path, text)
         if err is not None:
             return data, err  # a broken file is not kept: the next call reads it again
         _LOADED = (key, data)
@@ -112,12 +114,13 @@ def _read() -> tuple[dict, str | None]:
 _LOADED: tuple[tuple | None, dict] = (None, {})
 
 
-def _load(path: Path) -> tuple[dict, str | None]:
-    """`_read`'s answer for the file at `path` (the config, or its .bak)."""
+def _load(path: Path, text: str | None = None) -> tuple[dict, str | None]:
+    """`_read`'s answer for the file at `path` (the config, or its .bak); `text`: already read."""
     from ruamel.yaml import YAML, YAMLError  # keepfold.vault loads it anyway
 
     try:
-        text = _read_text(path)  # before the parser is built: a missing file costs nothing more
+        if text is None:
+            text = _read_text(path)  # before the parser is built: a missing file costs nothing more
         data = YAML(typ="safe").load(text) or {}
     except FileNotFoundError:
         return {}, None

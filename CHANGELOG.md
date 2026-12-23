@@ -21,6 +21,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Home sizes its cards to their content and rolls a count when it changes. Brain uses one typeface, a single bottom bar with a key that folds away, round stars and a halo behind cluster names. It turns slowly when idle and stays 3D under Reduce motion.
 - Wrap-up, Needs you, Status and Settings are calmer: one-line page intros, status as words, a What's new sheet, app logos in Connect AI apps and a clearer "What can leave this PC" dialog. Night shift opens folded, with a count of what ran.
 - Chat streams its answer in soft fades, shows a typing indicator and has a "Jump to latest" button. Study shows clear counts, and its Start review stays inside the path card.
+- The welcome guide has one next step per screen ("Connect and continue", or Skip for now), shows each app's logo and says "your AI app" instead of "app A".
 - Reduce motion keeps colour and opacity fades but stops everything that moves.
 - On a phone, the Brain tools wrap onto two lines instead of being cut off, and the update chip no longer covers the dock.
 - Prime answers within 200 ms at the 95th percentile on a 50,000-page vault.

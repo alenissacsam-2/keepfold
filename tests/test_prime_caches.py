@@ -153,6 +153,12 @@ def test_the_config_is_parsed_again_when_its_file_changes(home):
     path.write_text("exclude: [c]\n", encoding="utf-8")  # in place, the same size
     os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
     assert taint.config()["exclude"] == ["c"]
+    st = path.stat()
+    path.write_text(
+        "exclude: [e]\n", encoding="utf-8"
+    )  # the same size within one mtime tick (a coarse clock)
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert taint.config()["exclude"] == ["e"]
 
     path.write_text("exclude: [\n", encoding="utf-8")  # broken: never kept
     assert taint.config() == {} and taint.config_error()

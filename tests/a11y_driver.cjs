@@ -90,6 +90,9 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
 
   const axePass = async (name) => {
     // axe audits the settled page: an entrance caught at its first frame (a busy runner draws late) reads as hidden or keeps its unforced colours
+    // and nothing starts a fade while axe reads it: a timed change (the Brain key folding to its chip) or a media switch on a slow runner
+    // would be measured mid-way. A constructed sheet is CSSOM, so the page CSP allows it; it stays for the later passes.
+    await ev("(() => { if (!window.__still) { const s = new CSSStyleSheet(); s.replaceSync('*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; window.__still = 1; } return 0; })()");
     await ev("document.getAnimations().forEach((a) => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); })");
     // a contrast failure names the colours axe measured and whether forced colours reached the element
     const r = await ev('axe.run(document, {resultTypes: ["violations"], elementRef: true}).then((x) => x.violations.map((v) => ({' +
