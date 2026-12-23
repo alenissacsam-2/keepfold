@@ -215,7 +215,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv:focus { outline: none; }
 .st4-rv[data-starting-style] { opacity: 0; transform: scale(0.97); }
 .st4-rv[data-ending-style] { opacity: 0; transition-duration: var(--duration-press); }
-.st4-rv-in { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.st4-rv-in { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: clip; } /* clip: the card's 6px slide-in must not grow the dialog's scroll area, or a scrollbar flashes in and moves the X */
 .st4-rv-top { display: flex; align-items: center; gap: 12px; padding: 14px 12px 12px 24px; }
 .st4-rv-t { margin: 0; }
 .st4-rv-n { margin-inline-start: auto; font-size: 13px; color: var(--tx2); }

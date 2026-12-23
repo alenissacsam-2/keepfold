@@ -83,6 +83,7 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
             *OPEN,
             E("button", "document.querySelector('.st4-review button').innerText"),
             E("cap", TXT(".st4-review .k-cap")),
+            wait(300),  # the dialog scales in for 200 ms; measure the X once it has settled
             E("x0", X_LEFT),
             E("n", TXT(".st4-rv-n")),
             E("title", TXT(".st4-rv-c")),
