@@ -1,0 +1,40 @@
+{
+ "mcpServers": {
+  "figma": {
+   "type": "http",
+   "url": "https://mcp.figma.invalid/mcp?key=URL-SECRET-VALUE"
+  },
+  "magicui": {
+   "command": "npx",
+   "args": [
+    "-y",
+    "magicui-mcp"
+   ],
+   "env": {
+    "API_TOKEN": "sk-FAKE-SECRET-VALUE-1234"
+   }
+  },
+  "keepfold": {
+   "command": "keepfold",
+   "args": [
+    "mcp"
+   ]
+  }
+ },
+ "projects": {
+  "C:/Dev/x": {
+   "mcpServers": {
+    "shadcn": {
+     "command": "npx",
+     "args": [
+      "shadcn@latest",
+      "mcp"
+     ],
+     "headers": {
+      "Authorization": "Bearer HEADER-SECRET-VALUE"
+     }
+    }
+   }
+  }
+ }
+}

@@ -103,7 +103,8 @@ DESCRIPTIONS = {
     "!= < <= > >= ~); no query lists passing pages. kind=resurface: ideas due "
     "to be shown again (limit default 3); log shown ones with keepfold_log "
     "kind=resurfaced. kind=timeline: pages around one page's date (query: id "
-    "or words; ±3 days or since/until; max 12). keepfold_recall finds by "
+    "or words; ±3 days or since/until; max 12). kind=skill: the user's skills for a kind "
+    "of task (query: 'motion design'). keepfold_recall finds by "
     "meaning.",
     "keepfold_recall": "What the user knows or thinks about something: pages by meaning; "
     "imported chat pages rank lower unless chats=true. since/until, source "

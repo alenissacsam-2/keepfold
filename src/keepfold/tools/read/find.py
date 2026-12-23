@@ -84,6 +84,7 @@ class FindTools:
             "journal",
             "loop",
             "track",
+            "skill",
             "due",
             "ready",
             "weak",
@@ -129,6 +130,8 @@ class FindTools:
                 f"where does not work with kind={kind}; drop where, or use "
                 "another kind (resurface and timeline take none)."
             )
+        if kind == "skill":  # the owner's skills and MCP servers for a kind of task
+            return self._find_skills(query, limit)
         if kind == "resurface":  # ideas due to be shown again; query is not used
             return self._resurface(3 if limit is None else limit)
         if kind == "timeline":
@@ -142,6 +145,14 @@ class FindTools:
         listing = where is not None and not (query or "").strip()
         found = self._find_hits(query, kind, keep, limit, listing=listing)
         return self._find_result(query, kind, found, listing=listing)
+
+    def _find_skills(self, query: str, limit: int | None) -> dict[str, Any]:
+        """keepfold_find(kind="skill"): the skills the owner has for the kind of task `query`
+        names (keepfold.toolkit), by meaning when a model is set up, else by the rules and words."""
+        from keepfold import semantic
+        from keepfold.toolkit import serve
+
+        return serve.answer(self, query, limit, semantic.embedder_at(self.vault.root))
 
     def _with_paths(self, hits: list[dict]) -> list[dict]:
         """Track rows carry `path`: the id of the learning path the track is a phase of."""

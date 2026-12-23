@@ -126,6 +126,16 @@ def _touched_ids(e: dict) -> list:
     return (p.get("ids") if e.get("kind") == "log" and p.get("kind") == "touch" else None) or []
 
 
+def _xray_extra(settle: tuple, chat: str | None, xr: dict) -> dict:
+    """The X-ray row's own keys: `asked` (the ids the AI app is asked about; `_asked_lately` reads
+    them back), `chat` (what ack_rate counts primes by) and `toolkit` (the skills shown)."""
+    return {
+        "asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])],
+        **({"chat": chat} if chat else {}),
+        **({"toolkit": xr["toolkit"]} if xr.get("toolkit") else {}),
+    }
+
+
 def _cache_hit(core, got: tuple, notes: dict) -> tuple[list[str], dict, list[dict]]:
     """A prime the brain's cache holds: a hit skips only the computation, so the exposures the
     miss made (a visit or an outside page served exposes the session) are made again."""
@@ -248,10 +258,7 @@ class PrimeTools:
             xr["trimmed"],
             len(context),
             # the ids the AI app is asked about: `_asked_lately` reads them back, not the X-ray
-            extra={
-                "asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])],
-                **({"chat": chat} if chat else {}),  # what keepfold.ack_rate counts primes by
-            },
+            extra=_xray_extra(settle, chat, xr),
         )
         touch = xr["served"]["hub"]
         new_ground = _new_ground(self, xr, chat)
@@ -478,6 +485,7 @@ class PrimeTools:
         prime_blocks.search(self, p, semantic, topics)
         prime_blocks.put_intentions(self, p)
         prime_blocks.put_playbooks(self, p)
+        prime_blocks.put_toolkit(self, p)
         prime_teacher.put_teacher(self, p)
         ids = _gated_ids(self, p, prime_blocks.related_ids(self, p), semantic)
         rel = prime_blocks.put_related_and_lately(self, p, ids)

@@ -182,6 +182,7 @@ def marker(core) -> tuple:
       block), ~/.keepfold/config.yaml (flags, privacy), the models folder (a download changes
       the preset `semantic.active` picks) and the vector stores' files (a filling store changes
       what a search finds).
+    - the toolkit snapshot (`.keepfold/toolkit.json`), which the toolkit block reads.
     - the handoff folder (a note left since is served, not kept from).
     shortcut: a hit does not scan the page files, which at 10k pages cost 0.1 to 1 s a call
     (`RESCAN_S`); a page an outside editor (Obsidian, a sync) changed since the entry was made
@@ -189,6 +190,7 @@ def marker(core) -> tuple:
     The prefetch and a miss scan as they always did."""
     from keepfold import catalog, prime, profiles, semantic, taint
     from keepfold.browse import store
+    from keepfold.toolkit import store as toolkit
 
     idx, v = core.index, core.vault
     idx.gen  # noqa: B018  (polls the store for other processes' commits)
@@ -202,6 +204,7 @@ def marker(core) -> tuple:
         prime.stats(v),
         _stat(v.root / profiles.PATH),
         _stat(v.root / catalog.CATALOG),
+        _stat(v.root / toolkit.PATH),  # the skills and MCP servers the toolkit block lists
         _stat(v.root / prime.HANDOFF_DIR),
         _stat(v.root / store.PATH),
         _stat(v.root / f"{store.PATH}-wal"),

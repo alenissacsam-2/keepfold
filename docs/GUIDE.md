@@ -618,6 +618,13 @@ Never put the vault in OneDrive, Dropbox, Google Drive or iCloud. Those tools ca
 
 About you has a **How I work** panel. Each of your playbooks shows its `## Tools` list, which your AI apps are told to reach for in that order, and the skills and agents AI apps logged when they did that kind of task (for example "impeccable 13 of 33"). **Use these tools** keeps what was seen as your own list; **Add tool** and **Remove** edit it. A kind of task with no playbook shows only the counts: copy a starter playbook, or approve a suggested one in Review, to give it a list. Only your clicks change these lists; an AI app cannot.
 
+### Your skills and design taste
+
+`keepfold toolkit scan` lists the skills and MCP servers of your AI apps (Claude Code and its plugins, Codex, `~/.agents`) in your vault: names, descriptions and where each came from, never a skill's text or a key. After that any AI app that asks Keepfold how to do a task, such as "design a landing page", "make a motion graphics video" or "security review", is told which of your skills fit, the ones you use most first, with their repo, plus the taste you confirmed (liquid glass, where you get components) and one question about a taste it is unsure of. It asks you once whether to use those skills, and saves your answer as a normal line on `me/preferences.md`. For a kind you have no skill for ("compose music") it says so and asks whether to look for one.
+
+- `keepfold toolkit list --kind design` shows what is told; `keepfold toolkit tag NAME design motion` sets a skill's kinds; `keepfold toolkit decline NAME design` stops it being served for that kind (or write "Never use NAME for design" in your preferences).
+- `keepfold toolkit taste --save` puts new taste questions in Review; `keepfold toolkit report` shows how often each skill was served and how often it was then used. A skill nobody logged a use of is "unmeasured", not good or bad: an AI app with no hook only logs a use when it follows the server's instructions.
+
 ### What Keepfold logs for research
 
 Keepfold keeps two kinds of row in the `.keepfold/research/` folder of your notes folder, one file a month, so that the project can study how recall works. Nothing leaves your computer.

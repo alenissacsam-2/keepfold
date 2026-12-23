@@ -1,0 +1,68 @@
+{
+ "version": 2,
+ "plugins": {
+  "marketing-skills@marketingskills": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\marketing-skills",
+    "version": "1.4.0"
+   }
+  ],
+  "sales-skills@sales-skills": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\sales-skills",
+    "version": "2.0.1"
+   }
+  ],
+  "superpowers@claude-plugins-official": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\superpowers",
+    "version": "7.0.2"
+   }
+  ],
+  "anthropic-skills@anthropic": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\anthropic-skills",
+    "version": "1.0.0"
+   }
+  ],
+  "ui-ux-pro-max@ui-ux-pro-max": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\ui-ux-pro-max",
+    "version": "2.1.0"
+   }
+  ],
+  "frontend-design@claude-plugins-official": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\frontend-design",
+    "version": "1.0.0"
+   }
+  ],
+  "keepfold@keepfold": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\keepfold",
+    "version": "0.18.1"
+   }
+  ],
+  "mastery-tutor@mastery-tutor": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\mastery-tutor",
+    "version": "1.0.0"
+   }
+  ],
+  "marketing-extras@marketingskills": [
+   {
+    "scope": "user",
+    "installPath": "Z:\\elsewhere\\marketing-extras",
+    "version": "1.4.0"
+   }
+  ]
+ }
+}
