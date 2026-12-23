@@ -20,6 +20,7 @@ Glass is for floating chrome only (the shell's sidebar, dock, tab bar, sheets): 
 - `Handoff` and `Bone`: loading in three beats: nothing for 300 ms, then the skeleton (static `Bone` bars in the shape of the page) for at least 300 ms, then the content fades in over it (180 ms). `<Handoff ready skeleton={<…/>}>{content}</Handoff>`.
 
 Popups (menus, popovers, lists, tooltips): give a Base UI popup the class `k-pop` (items `k-pop-item`) and it opens from its trigger (origin-aware), 160 ms in and 110 ms out, with no animation when a key opened it; reduced motion keeps the fade. `.pop` and `.tip` share the motion (parts.css).
+- `Roll`: a number whose digits roll to the new value (the old digit leaves up 40% and fades, the new one rises, 450 ms; tabular figures). Props: `value`, `prefix`, `suffix`. The first value is drawn at once; a key or reduced motion keeps the fade only.
 - `Ring`: a progress ring. Props: `value` (0 to 100), `size` (38), `hot` (the one ember ring), `label` (an accessible name; without it the ring is decoration).
 - `Bars`: a small bar chart with one lit bar. Props: `values` (0 to 100), `lit` (index), `labels` (a short word under each bar), `label` (an accessible name).
 - `Icon`: a lucide icon at 18 px, stroke 1.8, hidden from assistive tech. Props: `icon`, `size`, `className`.

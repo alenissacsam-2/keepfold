@@ -87,14 +87,16 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 @media (hover: hover) { .k-seg > button:not(:disabled, [aria-checked="true"], [aria-selected="true"]):hover { color: var(--tx); } }
 
 /* ---- Ring ---- */
+.k-roll { font-variant-numeric: tabular-nums; } /* Roll: one box a digit, so the digits stack while one leaves and one comes in */
+.k-roll-d { position: relative; display: inline-block; }
 .k-ring { flex: none; color: var(--tx); }
 .k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
-.k-ring-arc { stroke: currentColor; }
+.k-ring-arc { stroke: currentColor; transition: stroke-dasharray var(--dur-number) var(--ease-out); } /* a new value draws the arc on from the old one; a key or reduced motion snaps it (tokens.css) */
 
 /* ---- Bars: today is the ink bar (an ink outline while it is empty), the rest quiet; no ember at rest ---- */
 .k-bars { display: block; }
 .k-bars-row { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
-.k-bars-row b { position: relative; flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
+.k-bars-row b { position: relative; flex: 1; transform-origin: bottom; border-radius: 4px 4px 2px 2px; background: var(--bar); }
 .k-bars[data-counts] .k-bars-row { margin-top: 18px; } /* room for the count over the tallest bar */
 .k-bars-n { position: absolute; bottom: calc(100% + 3px); left: -4px; right: -4px; text-align: center; font-style: normal; font-size: 12px; font-weight: 560; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .k-bars-row b[data-lit] .k-bars-n { color: var(--tx); font-weight: 700; }

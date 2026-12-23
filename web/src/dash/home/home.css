@@ -127,8 +127,6 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm .hm-grew[data-tone] { --stone: #1c1917; --tx: var(--star); --tx2: var(--star-soft); color: var(--star); } /* the design system's charcoal; no token holds it yet */
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-roll { font-variant-numeric: tabular-nums; }
-.hm-roll-d { position: relative; display: inline-block; }
 .hm-grew-n { margin: 8px 0 0; font-size: 84px; line-height: 0.9; }
 .hm-grew-s { position: relative; z-index: 1; margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }

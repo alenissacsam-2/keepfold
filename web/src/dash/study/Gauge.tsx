@@ -1,3 +1,4 @@
+import { Roll } from '../../kit';
 import { SEGMENTS } from './model';
 
 // The readiness gauge: SEGMENTS ticks over 270 degrees, the first `lit` in ember and the last of them glowing, the big number (a percent, or a count) in the
@@ -9,7 +10,7 @@ const tick = (i: number) => {
 };
 const TICKS = Array.from({ length: SEGMENTS }, (_, i) => tick(i));
 
-export default function Gauge({ big, lit, label, word }: { big: string; lit: number; label: string; word: string }) {
+export default function Gauge({ big, unit = '', lit, label, word }: { big: number; unit?: string; lit: number; label: string; word: string }) {
   return (
     <div className="st4-dial" role="img" aria-label={label}>
       <svg viewBox="0 0 236 236" aria-hidden="true" focusable="false">
@@ -18,7 +19,7 @@ export default function Gauge({ big, lit, label, word }: { big: string; lit: num
         ))}
       </svg>
       <div className="st4-num" aria-hidden="true">
-        <div><b className="t-display">{big}</b><small>{word}</small></div>
+        <div><b className="t-display"><Roll value={big} suffix={unit} /></b><small>{word}</small></div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Btn, Pill, Status, Tile } from '../kit';
+import { Btn, Pill, Roll, Status, Tile } from '../kit';
 import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
@@ -100,7 +100,7 @@ function Today({ d }: { d: any }) {
         <ul className="wu-figs">
           {shown.map(([n, l]) => (
             <li key={l}>
-              <span className="wu-n t-display">{n}</span>
+              <span className="wu-n t-display"><Roll value={Number(n)} /></span>
               <span className="wu-l">{l}</span>
             </li>
           ))}
