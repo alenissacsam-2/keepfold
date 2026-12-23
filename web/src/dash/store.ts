@@ -66,9 +66,9 @@ let polling = false;
 const GROUP_WORD: Record<string, string> = {
   Journal: t('Journal'), 'About you': t('About you'), 'Study sessions': t('Study sessions'), 'Tests and applications': t('Tests and applications'),
   'Projects, decisions and loops': t('Projects, decisions and loops'), People: t('People'), 'YouTube and NotebookLM': t('YouTube and NotebookLM'),
-  'Unsorted chats': t('Unsorted chats'), Browsing: t('Browsing'),
+  'Unsorted chats': t('Unsorted chats'), Browsing: t('Browsing'), Unfiled: t('Unfiled'),
 };
-const word = (c: any) => (c.kind === 'group' && GROUP_WORD[c.title] ? { ...c, title: GROUP_WORD[c.title] } : c);
+const word = (c: any) => ((c.kind === 'group' || c.kind === 'unfiled') && GROUP_WORD[c.title] ? { ...c, title: GROUP_WORD[c.title] } : c);
 // A page's day title ("Journal 2026-12-22") reads "Journal, Tue 22 Dec" from here on: display only, the note keeps its title.
 // A page list already drawn comes back as it is, so the search index and the backlinks (keyed by the list) survive a poll.
 const drawn = new WeakSet<Page[]>();

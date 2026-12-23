@@ -151,6 +151,10 @@
   .bk-zoom, .bk .bk-legend { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }
+  /* the List's header is as tall as its words need (Indic scripts wrap the title and the tools onto more lines): the page is a column, so the list starts below it and never under it (I4) */
+  .bk[data-view="list"] { display: flex; flex-direction: column; }
+  .bk[data-view="list"] .bk-top { position: relative; flex: none; left: auto; right: auto; }
+  .bk[data-view="list"] .bk-list { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; }
   .bk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bk-table tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 12px 16px; border-top: 1px solid var(--hair); }
   .bk-table td { padding: 0; border: 0; }
@@ -183,7 +187,7 @@
 
 /* an empty brain says how to fill it; the dashboard's notice row (stale, loading) stays reachable above the stage */
 .bk-none { position: absolute; top: 50%; left: 50%; z-index: 2; max-width: 36ch; margin: 0; translate: -50% -50%; text-align: center; color: var(--tx2); }
-:root[data-on-brain] .ks-notice { position: fixed; z-index: 7; bottom: 168px; left: calc(var(--ks-left) + 24px); margin: 0; }
+:root[data-on-brain] .ks-wrap > .ks-notice { position: fixed; z-index: 7; bottom: 168px; left: calc(var(--ks-left) + 24px); margin: 0; }
 
 /* touch and pointer: every control is 40 px or more, scrollbars wear the stage, rows and names answer a hover */
 .bk-card-meta .bk-link { min-height: 40px; margin-block: -4px; }
@@ -273,9 +277,11 @@
 .bk[data-full] .bk-bar { max-width: calc(100% - 48px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
 @media (max-width: 767.98px) { .bk[data-full] .bk-bar { bottom: 16px; } }
-/* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits on the free line under the title */
+/* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out */
 :root[data-brain-list] .ks-asof { display: none; }
-@media (min-width: 768px) { :root[data-brain-list] .ks-notice { top: 106px; bottom: auto; left: calc(var(--ks-left) + 40px); } } /* the free line under the title, never on the ask bar or the rows (N5) */
+/* the List shows the notice in its own filter row (Notices inline), at the row's end: a float would cover the title or the rows in a language that sets its lines taller (I5) */
+:root[data-brain-list][data-on-brain] .ks-wrap > .ks-notice { display: none; }
+.bk-presets .ks-notice { margin: 0 0 0 auto; }
 
 /* Switching the view (the premium pass, 4.4): the Brain and the Galaxy are one scene that morphs in the engine (600 ms, ease in and out); to or from the
    List the page cross-fades in 200 ms. A key (V) switches at once, and reduced motion keeps the fade. */

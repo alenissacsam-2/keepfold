@@ -26,7 +26,8 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
   box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; margin-top: 12px; padding: 0 8px 0 12px; border: 0; border-radius: 16px;
   background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--tx2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
-.ks-search .k-kbd { margin-inline-start: auto; } /* the kit keycap (R5), pushed to the end of the row */
+.ks-search span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long translation cuts with an ellipsis, never wraps in the 40 px pill (I1) */
+.ks-search .k-kbd { flex: none; margin-inline-start: auto; } /* the kit keycap (R5), pushed to the end of the row */
 .ks-side[data-folded] .ks-search { width: 40px; justify-content: center; padding: 0; }
 .ks-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
 .ks-side[data-folded] .ks-nav { align-items: center; }
@@ -116,7 +117,7 @@ html[data-sky="night"] .ks-mascot::after { background: radial-gradient(closest-s
 html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-page-night] .ks-dock { --ga: 0.88; }
 .ks-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-plus svg { stroke-width: 2; }
-.ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; }
+.ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; text-overflow: ellipsis; }
 .ks-dock-input::placeholder { color: var(--tx2); opacity: 1; }
 .ks-dock-input:focus-visible { outline: none; }
 /* the dock's own focus mark (the field draws none): a 1.5 px ink edge at 60% and a soft 4 px halo at 10%, 3:1 against the dock; forced colours get a real outline */

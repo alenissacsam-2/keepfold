@@ -791,6 +791,24 @@
     ],
     "plural": false
   },
+  "Analyse data": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Answer a question from data, and check the answer before I trust it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Answer length": {
     "where": [
       "app"
@@ -1479,6 +1497,7 @@
     "files": [
       "src/chat/Settings.tsx",
       "src/dash/Palette.tsx",
+      "src/dash/search.ts",
       "src/dash/store.ts",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
@@ -1513,6 +1532,24 @@
     ],
     "files": [
       "src/titleText.ts"
+    ],
+    "plural": false
+  },
+  "Build an app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Build an app in small steps that always run, from a plan to shipping.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -1780,6 +1817,7 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/reader/props.ts",
+      "src/dash/search.ts",
       "src/palette.ts",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
@@ -3119,6 +3157,15 @@
     ],
     "plural": false
   },
+  "Debug with me": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Dec": {
     "where": [
       "dash"
@@ -3202,6 +3249,15 @@
       "src/chat/state.tsx"
     ],
     "plural": true
+  },
+  "Design an app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
   },
   "Details": {
     "where": [
@@ -3524,6 +3580,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Draft emails, posts and notes so they sound like me, not like a template.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -4032,6 +4097,24 @@
     ],
     "plural": false
   },
+  "Explain a topic so I really follow it, starting from what I already know.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Explain at my level": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Explain back: {title}": {
     "where": [
       "dash"
@@ -4316,6 +4399,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Find the cause of a bug step by step instead of guessing at fixes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -4773,6 +4865,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get me ready for a job or internship interview with practice, not a lecture.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -5638,6 +5739,15 @@
     "files": [
       "src/dash/study/pathwords.ts",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Interview prep": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -7303,6 +7413,15 @@
     ],
     "plural": false
   },
+  "Look back at my week and set up the next one in about fifteen minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Look quality": {
     "where": [
       "dash"
@@ -7348,6 +7467,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": true
+  },
+  "Make slides": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
   },
   "Makes the team folder {root}, starts the server and shows the link for the first admin. Other people join with its address.": {
     "where": [
@@ -11117,6 +11245,24 @@
     ],
     "plural": false
   },
+  "Review code my way": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Review my code the way I like it reviewed, in a fixed order.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Review {n} due with a question": {
     "where": [
       "dash"
@@ -11141,6 +11287,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Rollup": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/search.ts"
     ],
     "plural": false
   },
@@ -11204,6 +11359,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Run a focused study session on one topic, with quizzing instead of rereading.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -12107,6 +12271,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Shape an app or a screen from a clear brief to a design I can build.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -13020,6 +13193,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Study session": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -14182,6 +14364,15 @@
     ],
     "plural": false
   },
+  "Turn what I know into a short deck that one audience can follow.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Turns new browser history into your private day pages.": {
     "where": [
       "app"
@@ -14427,6 +14618,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": true
+  },
+  "Unfiled": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
+    ],
+    "plural": false
   },
   "Unfold the sidebar": {
     "where": [
@@ -15031,6 +15231,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Weekly review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -15661,6 +15870,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Write in my voice": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -16440,6 +16658,15 @@
     ],
     "files": [
       "src/dash/keys.ts"
+    ],
+    "plural": false
+  },
+  "cloud model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/LocalBadge.tsx"
     ],
     "plural": false
   },
@@ -17628,6 +17855,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "update check": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/LocalBadge.tsx"
     ],
     "plural": false
   },

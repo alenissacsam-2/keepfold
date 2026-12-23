@@ -64,6 +64,6 @@ export function commandRows(home: Home): { cmd: string; desc: string }[] {
 const KIND_WORD: Record<string, string> = {
   concept: t('Concept'), domain: t('Domain'), area: t('Area'), project: t('Project'), resource: t('Resource'), note: t('Note'), decision: t('Decision'),
   journal: t('Journal'), me: t('About me'), mistake: t('Mistake'), problem: t('Problem'), assessment: t('Assessment'), application: t('Application'),
-  track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'),
+  track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'), chat: t('Chat'), rollup: t('Rollup'), browse: t('Browsing'),
 };
 export const kindWord = (k: string) => KIND_WORD[k] || k;

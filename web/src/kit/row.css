@@ -12,8 +12,9 @@
 .kr-side { grid-area: side; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
 .kr-v { max-width: 36ch; text-align: end; overflow-wrap: anywhere; }
 .kr-val { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
+.kr-acts .k-btn { max-width: 100%; height: auto; min-height: var(--btn-h); padding-block: 6px; white-space: normal; } /* a long translated label wraps inside its button, not past the panel (I9) */
 .kr-time { border-radius: 6px; }
-.kr-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.kr-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; } /* a fixed-width field in it (the 32ch Browsing inputs) shrinks to the row, never past the panel (I11) */
 @media (max-width: 639.98px) {
   .kr-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "detail" "side"; padding: 14px 16px; }
   .kr-row[data-has-state] .kr-detail { padding-inline-start: 0; }

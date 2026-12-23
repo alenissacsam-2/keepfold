@@ -95,6 +95,7 @@
 .examples .k-btn { height: auto; min-height: 44px; padding: 10px 18px; justify-content: flex-start; text-align: left; white-space: normal; }
 .chat-miss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; }
 .chat-miss > div { flex: 1 1 220px; min-width: 0; }
+.chat-miss .k-btn { max-width: 100%; height: auto; min-height: var(--btn-h); padding-block: 6px; white-space: normal; } /* a long translated label wraps inside the button, not past the card (I10) */
 .chat-miss + .chat-miss { border-top: 1px solid var(--hair); }
 .chat-miss p { margin: 4px 0 0; }
 .chat-missing { margin-bottom: 18px; }
@@ -142,6 +143,7 @@
   font: inherit; font-size: 16.5px; line-height: 1.5; resize: none; field-sizing: content;
 }
 .crow textarea::placeholder { color: var(--tx2); opacity: 1; }
+.crow textarea:placeholder-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* an empty field shows its hint on one line: the dock never grows for a long translation (I3) */
 .crow textarea:focus-visible { outline: none; }
 .composer:has(textarea:focus-visible) { box-shadow: var(--dock-focus); }
 .chat-stop { fill: currentColor; }

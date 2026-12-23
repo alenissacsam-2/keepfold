@@ -35,9 +35,11 @@
 
 /* chips */
 .st-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-chips > .k-chip { max-width: 100%; white-space: normal; text-align: start; padding-block: 6px; } /* a long chip wraps inside its row (I11) */
+.st-head .k-btn { max-width: 100%; height: auto; min-height: var(--btn-h); padding-block: 6px; white-space: normal; } /* so does a long action in a panel's head (I11) */
 
 /* a disclosure: the chevron turns; the trigger is a quiet pill */
-.st-more, .lm-trigger { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 2px 0; padding: 0 12px; border: 0; border-radius: 20px; background: transparent; color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.st-more, .lm-trigger { display: inline-flex; align-items: center; gap: 6px; text-align: start; min-height: 40px; margin: 2px 0; padding: 0 12px; border: 0; border-radius: 20px; background: transparent; color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .st-more:active, .lm-trigger:active { transform: scale(0.97); transition-duration: 80ms; }
 @media (hover: hover) { .st-more:hover, .lm-trigger:hover { background: var(--fill); } }
 .st-chev { transition: transform var(--duration-icon) var(--ease-fold); }
