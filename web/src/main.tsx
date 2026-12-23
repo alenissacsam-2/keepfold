@@ -11,7 +11,7 @@ import './input';
 import { api, embedded } from './api';
 import { setEdition } from './actions';
 import { drawWhenReady } from './firstpaint';
-import { loadSection } from './lifecycle';
+import { preloadSection } from './lifecycle';
 import { parseHash } from './sections';
 import { setSpaces } from './state';
 import { paintStaticShell } from './shell/fold';
@@ -37,7 +37,7 @@ const story = location.hash.startsWith('#mascot') || location.hash === '#md';
 const section = parseHash(location.hash.slice(1));
 const first = story || embedded() ? [] : [
   api<{ edition?: string; spaces?: unknown }>('/api/business').then((b) => { setEdition(b.edition); setSpaces(b.spaces); }),
-  ...(section && section !== 'settings' ? [loadSection(section)] : []),
+  ...(section && section !== 'settings' ? [preloadSection(section)] : []),
 ];
 await drawWhenReady(
   createRoot(document.getElementById('root')!),

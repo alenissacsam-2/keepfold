@@ -26,6 +26,13 @@ export const putSection = (id: SectionId, data: unknown) => put(id, { data, has:
 export const peekSection = (id: SectionId) => cache.get(id)?.data;
 
 /** Ask for the section again (Try again, a refresh, after a job). `fresh`: Status asks every probe again. */
+// asked before the first paint (main.tsx, firstpaint.ts): the screen's first mount takes that answer, or the one still on its way, instead of asking again
+const warm = new Set<SectionId>();
+export function preloadSection(id: SectionId): Promise<void> {
+  warm.add(id);
+  return loadSection(id);
+}
+
 export function loadSection(id: SectionId, fresh = false): Promise<void> {
   const n = (seq.get(id) ?? 0) + 1;
   seq.set(id, n);
@@ -48,7 +55,8 @@ export function useSection(id: SectionId, active: boolean): { entry: Entry; relo
   useStore(bus);
   useEffect(() => {
     if (!active) return;
-    void loadSection(id);
+    const e = cache.get(id);
+    if (!(warm.delete(id) && (e?.has || e?.busy))) void loadSection(id);
     // a job that ended reloads the section on show (app.js finish())
     const f = () => void loadSection(id);
     onJobEnd.push(f);
