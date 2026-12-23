@@ -49,6 +49,8 @@ Where each app needs it:
 | VS Code (Copilot) | Only in Copilot sessions, if it doesn't call Keepfold | Chat: Open Customizations → Instructions |
 | Codex CLI, Gemini CLI | No | Keepfold writes `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md` and adds hooks |
 | Hermes Agent | No | Keepfold writes `SOUL.md` in Hermes's home folder |
+| OpenClaw | `keepfold` under `mcp.servers` in `~/.openclaw/openclaw.json`. A config file with comments is left alone: copy the entry from **What this changes** into it yourself |
+| OpenCode | `keepfold` (type `local`, one `command` list) under `mcp.servers` in `~/.config/opencode/opencode.json`. A config file with comments (`opencode.jsonc`) is left alone: copy the entry from **What this changes** into it yourself |
 | GitHub Copilot CLI | Yes | `~/.copilot/copilot-instructions.md` |
 
 ## Claude Desktop (Chat)

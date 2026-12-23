@@ -41,6 +41,9 @@ DEFAULT = {
         {"match": "antigravity", "scopes": CODING},
         {"match": "cline", "scopes": CODING},
         {"match": "opencode", "scopes": CODING},
+        # OpenClaw's MCP client names itself openclaw-bundle-mcp (openclaw/openclaw
+        # src/agents/agent-bundle-mcp-runtime.ts)
+        {"match": "openclaw", "scopes": CODING},
         {"match": "jetbrains", "scopes": CODING},
     ],
     "unknown": ["core"],  # fail closed: an app no profile names gets the pinned core only

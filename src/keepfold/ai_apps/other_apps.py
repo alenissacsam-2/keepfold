@@ -1,5 +1,5 @@
-"""The remaining connectors (Zed, LM Studio, Antigravity) and the per-OS folders of VS Code
-and Zed, with the one rule for LM Studio's `--private` opt-in."""
+"""The remaining connectors (Zed, OpenClaw, OpenCode, LM Studio, Antigravity) and the per-OS
+folders of VS Code and Zed, with the one rule for LM Studio's `--private` opt-in."""
 
 from __future__ import annotations
 
@@ -15,7 +15,10 @@ __all__ = (
     "_vscode_user",
     "_zed_dir",
     "ZED_NOTE",
+    "CommentedJson",
     "Zed",
+    "OpenClaw",
+    "OpenCode",
     "PRIVATE",
     "private_mcp",
     "LMStudio",
@@ -52,20 +55,15 @@ ZED_NOTE = (
 )
 
 
-class Zed(JsonTarget):
-    """Zed: `context_servers.keepfold` in settings.json. That file is JSONC (comments, trailing
-    commas), which Keepfold cannot round-trip, so a file `load_json` refuses is left alone and the
-    row shows the snippet to paste (as for VS Code's mcp.json, with Zed's wording).
-    Docs: https://zed.dev/docs/ai/mcp"""
+class CommentedJson(JsonTarget):
+    """A target whose config file may be JSONC or JSON5 (comments, trailing commas), which
+    Keepfold cannot round-trip: a file `load_json` refuses is left alone and the row shows the
+    snippet to paste, with `paste_note` as the wording."""
 
-    def __init__(self):
-        super().__init__(
-            "zed", "Zed", lambda: _zed_dir() / "settings.json", key="context_servers", home=_zed_dir
-        )
+    paste_note = ""
 
-    @staticmethod
-    def _note(e: ValueError) -> ValueError:
-        return ValueError(ZED_NOTE) if "not plain JSON" in str(e) else e
+    def _note(self, e: ValueError) -> ValueError:
+        return ValueError(self.paste_note) if "not plain JSON" in str(e) else e
 
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
         return [
@@ -86,6 +84,77 @@ class Zed(JsonTarget):
             return super().remove()
         except ValueError as e:
             raise self._note(e) from None
+
+
+class Zed(CommentedJson):
+    """Zed: `context_servers.keepfold` in settings.json. That file is JSONC (comments, trailing
+    commas), so the row shows the snippet to paste when it has any (as for VS Code's mcp.json,
+    with Zed's wording).
+    Docs: https://zed.dev/docs/ai/mcp"""
+
+    paste_note = ZED_NOTE
+
+    def __init__(self):
+        super().__init__(
+            "zed", "Zed", lambda: _zed_dir() / "settings.json", key="context_servers", home=_zed_dir
+        )
+
+
+class OpenClaw(CommentedJson):
+    """OpenClaw: `mcp.servers.keepfold` in ~/.openclaw/openclaw.json, a stdio server as
+    {command, args}. The file is JSON5 (comments and trailing commas allowed), so one with
+    either is left alone and the snippet shown.
+    Docs: https://github.com/openclaw/openclaw/blob/main/docs/gateway/configuration.md (config
+    file) and docs/cli/mcp/transports.md (`mcp.servers.<name>`, stdio fields command, args).
+    OPENCLAW_CONFIG_PATH, which moves the file, is not followed."""
+
+    paste_note = (
+        "OpenClaw's config may hold comments, so Keepfold will not edit it. "
+        "Paste this into mcp.servers."
+    )
+
+    def __init__(self):
+        super().__init__(
+            "openclaw",
+            "OpenClaw",
+            lambda: Path.home() / ".openclaw" / "openclaw.json",
+            key="mcp.servers",
+            home=lambda: Path.home() / ".openclaw",
+        )
+
+
+class OpenCode(CommentedJson):
+    """OpenCode (v2 config schema, release 2.x): `mcp.servers.keepfold` in the global
+    ~/.config/opencode/opencode.json, a local server as {type: "local", command: [exe, args...]}
+    (one array, not command plus args). `opencode.jsonc` (comments) is edited by hand only.
+    Docs: https://opencode.ai/docs/mcp-servers and /docs/config (global file), source
+    github.com/anomalyco/opencode services/site/src/docs/content/mcp-servers.mdx and config.mdx."""
+
+    paste_note = (
+        "OpenCode's config has comments, so Keepfold will not edit it. Paste this into mcp.servers."
+    )
+
+    def __init__(self):
+        super().__init__(
+            "opencode",
+            "OpenCode",
+            lambda: self._config(),
+            key="mcp.servers",
+            home=lambda: Path.home() / ".config" / "opencode",
+        )
+
+    @staticmethod
+    def _config() -> Path:
+        folder = Path.home() / ".config" / "opencode"
+        jsonc = folder / "opencode.jsonc"
+        return (
+            jsonc
+            if jsonc.is_file() and not (folder / "opencode.json").exists()
+            else (folder / "opencode.json")
+        )
+
+    def entry(self, base: dict) -> dict:
+        return {"type": "local", "command": [base["command"], *base["args"]]}
 
 
 PRIVATE = "--private"

@@ -6,6 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- Connect AI apps lists OpenClaw (`mcp.servers` in `~/.openclaw/openclaw.json`) and OpenCode (`mcp.servers` in `~/.config/opencode/opencode.json`). A config file with comments is left alone and the entry is shown to paste.
 - Chat answers "What did I start to learn recently?", "What am I studying these days?", "What are my subjects?", "When did I start History?" and "How am I doing in History?" from your own study paths, with no local model. It lists the paths by when they began, newest first, each with its steps and the states of its concepts, and the concepts first taught in that time. Recently, lately and these days mean the last 30 days. Hindi and Malayalam work too, typed in English letters or in script.
 - Chat answers "When is my next test?" and "What exams are coming up?" from your dated assessments.
 

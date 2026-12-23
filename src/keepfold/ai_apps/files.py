@@ -169,10 +169,21 @@ def json_text(data: dict) -> str:
 
 
 def _servers(data: dict, key: str, path: Path) -> dict:
-    servers = data.get(key, {})
-    if not isinstance(servers, dict):
-        raise ValueError(f'{path}: "{key}" is not an object; Keepfold left it untouched.')
-    return servers
+    """The servers object at `key`, a dotted path ("mcp.servers" is data["mcp"]["servers"]);
+    {} when it is missing."""
+    for part in key.split("."):
+        data = data.get(part, {})
+        if not isinstance(data, dict):
+            raise ValueError(f'{path}: "{key}" is not an object; Keepfold left it untouched.')
+    return data
+
+
+def _put(data: dict, key: str, servers: dict) -> None:
+    """Set the object at the dotted `key`, making the levels above it."""
+    *parents, last = key.split(".")
+    for part in parents:
+        data = data.setdefault(part, {})
+    data[last] = servers
 
 
 def edit_json(path: Path, key: str, entry: dict | None, dry_run: bool = False) -> str:
@@ -193,7 +204,7 @@ def edit_json(path: Path, key: str, entry: dict | None, dry_run: bool = False) -
         if not dry_run:
             servers[NAME] = entry
     if not dry_run:
-        data[key] = servers
+        _put(data, key, servers)
         write(path, json_text(data))
     return change
 
