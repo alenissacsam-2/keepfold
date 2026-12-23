@@ -753,7 +753,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,672,915 measured at merge, caps +2 KB.
 # after the pe5 merge: code 1,106,053, snapshot 1,282,589,
 # Hindi 1,673,362 measured at merge, caps +2 KB.
-# pmo (23 Dec, wave F motion: the job bar, unfold, Needs fold, kept ring, number tweens, data flags, ProgressBtn):
+# pmo (23 Dec, wave F: job bar, unfold, Needs fold, kept ring, tweens, data flags, ProgressBtn):
 # code 1,110,549, snapshot 1,287,085, Hindi 1,677,858 measured (+4,496 B each), caps +2 KB.
 CODE_CAP = 1_112_600
 SNAPSHOT_CAP = 1_289_200
