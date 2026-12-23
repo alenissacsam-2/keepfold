@@ -96,14 +96,12 @@
   "AI apps do not get this line until you keep it.": "നിങ്ങൾ സൂക്ഷിക്കുന്നത് വരെ AI ആപ്പുകൾക്ക് ഈ വരി കിട്ടില്ല.",
   "About me": "എന്നെക്കുറിച്ച്",
   "About you": "നിങ്ങളെക്കുറിച്ച്",
-  "About {min} in all.": "ആകെ ഏകദേശം {min}.",
   "About-me tidy": "‘എന്നെക്കുറിച്ച്’ ക്രമീകരണം",
   "Actions": "പ്രവർത്തനങ്ങൾ",
   "Active": "സജീവം",
   "Add": "ചേർക്കുക",
   "Add a goal": "ലക്ഷ്യം ചേർക്കുക",
   "Add a note": "നോട്ട് ചേർക്കുക",
-  "Add a test date": "ടെസ്റ്റ് തീയതി ചേർക്കുക",
   "Add a tool to {kind}": "{kind}-ലേക്ക് ടൂൾ ചേർക്കുക",
   "Add goal": "ലക്ഷ്യം ചേർക്കുക",
   "Add it": "ചേർക്കൂ",
@@ -113,7 +111,6 @@
   "Add this topic from your syllabus?": "സിലബസിലെ ഈ വിഷയം ചേർക്കട്ടേ?",
   "Add tool": "ടൂൾ ചേർക്കുക",
   "Add tool to {kind}": "{kind}-ലേക്ക് ടൂൾ ചേർക്കുക",
-  "Add your chats": "ചാറ്റുകൾ ചേർക്കൂ",
   "Add your history": "ഹിസ്റ്ററി ചേർക്കൂ",
   "Add {file}": "{file} ചേർക്കുക",
   "Added to your core lines.": "നിങ്ങളുടെ കോർ വരികളിൽ ചേർത്തു.",
@@ -597,8 +594,6 @@
   "I have the file": "എന്റെ കയ്യിൽ ഫയൽ ഉണ്ട്",
   "I want my AI apps to remember me": "എന്റെ AI ആപ്പുകൾ എന്നെ ഓർത്തിരിക്കണം",
   "Ideas": "ആശയങ്ങൾ",
-  "Ideas that return to your mind show up here.": "നിങ്ങളുടെ മനസ്സിലേക്ക് തിരികെ വരുന്ന ആശയങ്ങൾ ഇവിടെ കാണാം.",
-  "Ideas you came back to": "നിങ്ങൾ തിരികെ വന്ന ആശയങ്ങൾ",
   "If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.": "നീക്കുക പ്രവർത്തിച്ചില്ലെങ്കിൽ: Keepfold ക്വിറ്റ് ചെയ്ത്, അതിന്റെ ഡിസ്ക് ഇമേജിൽ നിന്നോ നിങ്ങളുടെ ഡൗൺലോഡ്സ് ഫോൾഡറിൽ നിന്നോ Finder-ൽ Applications-ലേക്ക് വലിച്ചിട്ട്, അവിടെ നിന്ന് തുറക്കൂ.",
   "Import": "ഇംപോർട്ട്",
   "Import my past history": "എന്റെ പഴയ ഹിസ്റ്ററി ഇംപോർട്ട് ചെയ്യുക",
@@ -606,7 +601,6 @@
   "Import new history automatically": "പുതിയ ഹിസ്റ്ററി തനിയെ ഇംപോർട്ട് ചെയ്യുക",
   "Import new history now": "പുതിയ ഹിസ്റ്ററി ഇപ്പോൾ ഇംപോർട്ട് ചെയ്യുക",
   "Import status": "ഇംപോർട്ട് സ്ഥിതി",
-  "Import your notes or chats": "നിങ്ങളുടെ നോട്ടുകളോ ചാറ്റുകളോ ഇംപോർട്ട് ചെയ്യൂ",
   "Import your past history once under Browsing; after that Keepfold keeps it up to date.": "നിങ്ങളുടെ പഴയ ഹിസ്റ്ററി ബ്രൗസിങ്ങിൽ ഒരിക്കൽ ഇംപോർട്ട് ചെയ്യൂ; അതിനുശേഷം Keepfold അത് പുതുക്കി നിർത്തും.",
   "Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.": "ലോക്കൽ AI മാത്രം എന്ന് സെറ്റ് ചെയ്ത സെൻസിറ്റീവ് വിഭാഗത്തിൽ പെടുന്നതിനാൽ Keepfold സ്വകാര്യം പേജുകൾ ആയി സേവ് ചെയ്ത ഇംപോർട്ട് ചെയ്ത AI ചാറ്റുകൾ. ഈ കമ്പ്യൂട്ടറിലെ മോഡലുകൾ മാത്രം അവ വായിക്കും.",
   "Importing; the progress shows at the top.": "ഇംപോർട്ട് ചെയ്യുന്നു; പുരോഗതി മുകളിൽ കാണിക്കും.",
@@ -615,10 +609,6 @@
   "Imports, clips and chats": "ഇംപോർട്ടുകൾ, ക്ലിപ്പുകൾ, ചാറ്റുകൾ",
   "In the Brain": "ബ്രെയിനിൽ",
   "In the Brain and the Galaxy": "ബ്രെയിനിലും ഗാലക്സിയിലും",
-  "In the Keepfold app: Chat. Ask about anything you've saved.": "Keepfold ആപ്പിൽ: ചാറ്റ്. നിങ്ങൾ സേവ് ചെയ്ത എന്തിനെക്കുറിച്ചും ചോദിക്കൂ.",
-  "In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.": "Keepfold ആപ്പിൽ: AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക. അപ്പോൾ Claude, ChatGPT, Codex, Cursor എന്നിവയ്ക്ക് നിങ്ങളുടെ ഇഷ്ടങ്ങൾ അറിയാം.",
-  "In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.": "Keepfold ആപ്പിൽ: സെറ്റപ്പ് → ഹിസ്റ്ററി ചേർക്കൂ. അല്ലെങ്കിൽ ടെർമിനലിൽ: keepfold import <file>.",
-  "In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.": "Keepfold ആപ്പിൽ: സെറ്റപ്പ് → ഹിസ്റ്ററി ചേർക്കൂ. നിങ്ങളുടെ AI ചാറ്റുകളും നോട്ടുകളും കലണ്ടറും നിങ്ങൾക്ക് ചോദിക്കാവുന്ന പേജുകൾ ആകും.",
   "In the map": "മാപ്പിൽ",
   "In use": "ഉപയോഗത്തിൽ",
   "In {cluster}: {text}": "{cluster}-ൽ: {text}",
@@ -979,7 +969,6 @@
   "Nothing in your notes matched “{asked}” for {who}. Try other words, or pick another app above.": "{who}-ന് “{asked}” എന്നതുമായി നിങ്ങളുടെ നോട്ടുകളിൽ ഒന്നും യോജിച്ചില്ല. മറ്റ് വാക്കുകൾ നോക്കൂ, അല്ലെങ്കിൽ മുകളിൽ മറ്റൊരു ആപ്പ് തിരഞ്ഞെടുക്കൂ.",
   "Nothing is due today.": "ഇന്ന് ഒന്നും ചെയ്യാനില്ല.",
   "Nothing kept this week yet.": "ഈ ആഴ്ച ഇതുവരെ ഒന്നും സൂക്ഷിച്ചിട്ടില്ല.",
-  "Nothing kept yet. What you keep shows up here.": "ഇതുവരെ ഒന്നും സൂക്ഷിച്ചിട്ടില്ല. നിങ്ങൾ സൂക്ഷിക്കുന്നത് ഇവിടെ കാണാം.",
   "Nothing left this computer": "ഈ കമ്പ്യൂട്ടറിന് പുറത്ത് ഒന്നും പോയിട്ടില്ല",
   "Nothing matches “{q}”. Clear the filter to see everything.": "“{q}” എന്നതിന് ഒന്നും ചേരുന്നില്ല. എല്ലാം കാണാൻ ഫിൽട്ടർ മായ്ക്കൂ.",
   "Nothing matches. Clear the filter to see everything.": "ഒന്നും ചേരുന്നില്ല. എല്ലാം കാണാൻ ഫിൽട്ടർ മായ്ക്കൂ.",
@@ -998,7 +987,6 @@
   "Nothing to count.": "എണ്ണാൻ ഒന്നുമില്ല.",
   "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": "പാക്ക് ചെയ്യാൻ ഇതുവരെ ഒന്നുമില്ല: me/core.md അല്ലെങ്കിൽ me/preferences.md-ൽ വരികൾ ചേർക്കൂ.",
   "Nothing was installed; update again any time.": "ഒന്നും ഇൻസ്റ്റാൾ ചെയ്തില്ല; എപ്പോൾ വേണമെങ്കിലും വീണ്ടും അപ്ഡേറ്റ് ചെയ്യാം.",
-  "Nothing was kept on this day in an earlier year.": "മുൻ വർഷങ്ങളിൽ ഈ ദിവസം ഒന്നും സൂക്ഷിച്ചിരുന്നില്ല.",
   "Nothing was served.": "ഒന്നും നൽകിയില്ല.",
   "Nothing would be served.": "ഒന്നും നൽകില്ല.",
   "Nothing yet. When the Night shift files or links this chat, it shows here with Undo.": "ഇതുവരെ ഒന്നുമില്ല. നൈറ്റ് ഷിഫ്റ്റ് ഈ ചാറ്റ് ഫയൽ ചെയ്യുകയോ ലിങ്ക് ചെയ്യുകയോ ചെയ്താൽ അൺഡൂ സഹിതം ഇവിടെ കാണിക്കും.",
@@ -1018,7 +1006,6 @@
   "On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.": "ഓൺ (ഡിഫോൾട്ട്): Claude, ChatGPT, Gemini അല്ലെങ്കിൽ മറ്റേതെങ്കിലും ക്ലൗഡ് AI ആപ്പ് നിങ്ങളുടെ പേജുകൾ എടുക്കുന്നതിന് മുൻപ് ആധാർ, PAN, പാസ്‌പോർട്ട്, കാർഡ് നമ്പറുകൾ ഒരു കുറിപ്പ് കൊണ്ട് മാറ്റും. നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ, ലോക്കൽ മോഡൽ എന്നിവയിൽ പൂർണ്ണ നമ്പറുകൾ നിലനിൽക്കും.",
   "On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.": "ഓൺ (ഡിഫോൾട്ട്): ഓരോ സെഷനും തിരിച്ചെടുക്കാവുന്ന ഒരു git കമ്മിറ്റായി സേവ് ചെയ്യും. ഓഫ്: പുതിയ ഹിസ്റ്ററി സൂക്ഷിക്കില്ല, അൺഡൂ ഓഫ് ആകും; ഇതിനകം ഉള്ള ഹിസ്റ്ററി അതുപോലെ തുടരും.",
   "On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.": "ഓൺ (ഡിഫോൾട്ട്): ഇടയ്ക്കിടെ മാസ്കോട്ട് ചെറുതായി അനങ്ങും. ഓഫ്: അത് കണ്ണടച്ചുതുറക്കുകയും ചുറ്റും നോക്കുകയും മാത്രം ചെയ്യും.",
-  "On this day": "ഈ ദിവസം",
   "On this day, a year ago": "ഈ ദിവസം, ഒരു വർഷം മുമ്പ്",
   "On this day, {n} years ago": "ഈ ദിവസം, {n} വർഷം മുമ്പ്",
   "On, but LM Studio is not on this computer. Open Local model to set it up.": "ഓൺ ആണ്, പക്ഷേ LM Studio ഈ കമ്പ്യൂട്ടറിൽ ഇല്ല. സെറ്റപ്പ് ചെയ്യാൻ ലോക്കൽ മോഡൽ തുറക്കൂ.",
@@ -1224,7 +1211,6 @@
   "Routines, projects and the rest": "ദിനചര്യകൾ, പ്രോജക്ടുകൾ, ബാക്കിയെല്ലാം",
   "Rule": "നിയമം",
   "Rules files": "നിയമ ഫയലുകൾ",
-  "Run /keepfold in Claude": "Claude-ൽ /keepfold റൺ ചെയ്യൂ",
   "Run a team server, join one, or stay on your own for now.": "ടീം സെർവർ നടത്തുക, ഒന്നിൽ ചേരുക, അല്ലെങ്കിൽ തൽക്കാലം ഒറ്റയ്ക്ക് തുടരുക.",
   "Run Chat test": "ചാറ്റ് ടെസ്റ്റ് റൺ ചെയ്യുക",
   "Run `keepfold backup setup` first, then `keepfold backup`.": "ആദ്യം `keepfold backup setup` പ്രവർത്തിപ്പിച്ച് ബാക്കപ്പ് സജ്ജമാക്കൂ, പിന്നെ `keepfold backup` പ്രവർത്തിപ്പിക്കൂ.",
@@ -1436,7 +1422,6 @@
   "Teaching rule": "പഠിപ്പിക്കൽ നിയമം",
   "Team address": "ടീം വിലാസം",
   "Tell Keepfold one thing about you": "നിങ്ങളെക്കുറിച്ച് Keepfold-നോട് ഒരു കാര്യം പറയൂ",
-  "Tell any Claude chat about a test and its date, or add one in assessments/.": "ഏതെങ്കിലും Claude ചാറ്റിൽ ഒരു ടെസ്റ്റും അതിന്റെ തീയതിയും പറയൂ, അല്ലെങ്കിൽ assessments/-ൽ ഒന്ന് ചേർക്കൂ.",
   "Test": "ടെസ്റ്റ്",
   "Test recall": "റീകോൾ പരീക്ഷിക്കുക",
   "Test the newest backup": "ഏറ്റവും പുതിയ ബാക്കപ്പ് പരീക്ഷിക്കുക",
@@ -1471,7 +1456,6 @@
   "The names, in plain words": "പേരുകൾ, ലളിതമായ വാക്കുകളിൽ",
   "The notes folder is not writable. Pick another folder in Setup.": "നോട്ട്സ് ഫോൾഡർ എഴുതാൻ കഴിയുന്നതല്ല. സെറ്റപ്പിൽ മറ്റൊരു ഫോൾഡർ തിരഞ്ഞെടുക്കൂ.",
   "The pages and lines each AI app was served.": "ഓരോ AI ആപ്പിനും നൽകിയ പേജുകളും വരികളും.",
-  "The people you keep notes about show up here.": "നിങ്ങൾ നോട്ടുകൾ സൂക്ഷിക്കുന്ന ആളുകൾ ഇവിടെ കാണാം.",
   "The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:": "വിൻഡോ ഇല്ലാതെ ബാക്ക്ഗ്രൗണ്ടിൽ റിസീവർ പുതിയ ബ്രൗസർ ഹിസ്റ്ററി ഇംപോർട്ട് ചെയ്യുന്നു. നിങ്ങൾ ക്ലിക്ക് ചെയ്യുമ്പോൾ മാത്രം ഇത് അതിന്റെ ലോഗിൻ എൻട്രി (Windows-ൽ ഒരു Run എൻട്രി, macOS-ൽ ഒരു LaunchAgent, Linux-ൽ ഒരു യൂസർ സർവീസ്) ചേർക്കുകയോ നീക്കുകയോ ചെയ്യുന്നു. ഇത് റൺ ചെയ്യുന്നത്:",
   "The receiver now starts at login.": "റിസീവർ ഇപ്പോൾ ലോഗിൻ ചെയ്യുമ്പോൾ തുടങ്ങും.",
   "The size a model can use well depends on this.": "ഒരു മോഡലിന് നന്നായി ഉപയോഗിക്കാൻ കഴിയുന്ന വലുപ്പം ഇതിനെ ആശ്രയിച്ചിരിക്കുന്നു.",
@@ -1713,11 +1697,6 @@
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": "നിങ്ങളുടെ Spotify വർഷങ്ങൾ: മണിക്കൂറുകൾ, മികച്ച കലാകാരന്മാർ, ട്രാക്കുകൾ, പോഡ്കാസ്റ്റുകൾ; ഓരോ പ്ലേയുടെയും വിവരം ഇല്ല.",
   "Your brain": "നിങ്ങളുടെ ബ്രെയിൻ",
   "Your computer asks for your PIN, face or fingerprint once; your private notes then stay open while you use them.": "നിങ്ങളുടെ കമ്പ്യൂട്ടർ ഒരു തവണ പിൻ, മുഖം അല്ലെങ്കിൽ ഫിംഗർപ്രിന്റ് ചോദിക്കും; അതിനുശേഷം നിങ്ങൾ ഉപയോഗിക്കുന്നിടത്തോളം സ്വകാര്യ നോട്ടുകൾ തുറന്നിരിക്കും.",
-  "Your test is today.": "നിങ്ങളുടെ പരീക്ഷ ഇന്നാണ്.",
-  "Your test is in {n} day. | Your test is in {n} days.": {
-    "one": "നിങ്ങളുടെ പരീക്ഷ {n} ദിവസത്തിനുള്ളിൽ.",
-    "other": "നിങ്ങളുടെ പരീക്ഷ {n} ദിവസത്തിനുള്ളിൽ."
-  },
   "Your brain grew": "നിങ്ങളുടെ ബ്രെയിൻ വളർന്നു",
   "Your browsing pages are for you only: open them in Obsidian.": "നിങ്ങളുടെ ബ്രൗസിങ് പേജുകൾ നിങ്ങൾക്ക് മാത്രമുള്ളതാണ്: അവ Obsidian-ൽ തുറക്കൂ.",
   "Your choice: Keepfold keeps no history of your notes folder, so undo is off.": "നിങ്ങളുടെ തിരഞ്ഞെടുപ്പ്: Keepfold നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ ഹിസ്റ്ററി സൂക്ഷിക്കില്ല, അതിനാൽ അൺഡൂ ഓഫ് ആണ്.",
@@ -1727,7 +1706,6 @@
   "Your events, from an .ics calendar file.": "നിങ്ങളുടെ ഇവന്റുകൾ, ഒരു .ics കലണ്ടർ ഫയലിൽ നിന്ന്.",
   "Your first call": "നിങ്ങളുടെ ആദ്യ കോൾ",
   "Your goals": "നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ",
-  "Your home card, what is due and what is waiting for you.": "നിങ്ങളുടെ ഹോം കാർഡ്, ബാക്കിയുള്ളത്, നിങ്ങൾക്കായി കാത്തിരിക്കുന്നത്.",
   "Your list is what AI apps are told to reach for, in this order. Seen counts are only what they logged.": "AI ആപ്പുകളോട് ഈ ക്രമത്തിൽ ഉപയോഗിക്കാൻ പറയുന്നത് നിങ്ങളുടെ പട്ടികയാണ്. കണ്ട എണ്ണം അവ രേഖപ്പെടുത്തിയത് മാത്രമാണ്.",
   "Your notes": "നിങ്ങളുടെ നോട്ടുകൾ",
   "Your notes are in {path}": "നിങ്ങളുടെ നോട്ടുകൾ {path}-ൽ ആണ്",
@@ -2020,7 +1998,6 @@
   "{kept} you changed since stayed as you made them.": "അതിനു ശേഷം നിങ്ങൾ മാറ്റിയ {kept} നിങ്ങൾ ചെയ്തത് പോലെ തന്നെ നിന്നു.",
   "{key} is taken by another app. Pick another.": "{key} മറ്റൊരു ആപ്പ് എടുത്തിട്ടുണ്ട്. മറ്റൊന്ന് തിരഞ്ഞെടുക്കൂ.",
   "{label}: {title}": "{label}: {title}",
-  "{lines} wait for your click.": "{lines} നിങ്ങളുടെ ക്ലിക്കിനായി കാത്തിരിക്കുന്നു.",
   "{matches}. Also searched: {list}": "{matches}. ഇതും തിരഞ്ഞു: {list}",
   "{memories} in {clusters}": "{clusters}-ൽ {memories}",
   "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": "{model} സെറ്റപ്പ് ചെയ്തിട്ടുണ്ട്; നിങ്ങൾ ചോദിക്കുമ്പോൾ LM Studio അത് മെമ്മറിയിലേക്ക് ലോഡ് ചെയ്യും. ഓഫ് ചെയ്യാൻ: {link}.",
@@ -2159,10 +2136,6 @@
     "one": "{n} ഒരു ഊഹമാണ്",
     "other": "{n} എണ്ണം ഊഹങ്ങളാണ്"
   },
-  "{n} item needs your approval. | {n} items need your approval.": {
-    "one": "{n} കാര്യത്തിന് നിങ്ങളുടെ അനുമതി വേണം.",
-    "other": "{n} കാര്യങ്ങൾക്ക് നിങ്ങളുടെ അനുമതി വേണം."
-  },
   "{n} line learned | {n} lines learned": {
     "one": "{n} വരി പഠിച്ചു",
     "other": "{n} വരികൾ പഠിച്ചു"
@@ -2174,10 +2147,6 @@
   "{n} line served this week | {n} lines served this week": {
     "one": "ഈ ആഴ്ച {n} വരി നൽകി",
     "other": "ഈ ആഴ്ച {n} വരികൾ നൽകി"
-  },
-  "{n} line | {n} lines": {
-    "one": "{n} വരി",
-    "other": "{n} വരികൾ"
   },
   "{n} link | {n} links": {
     "one": "{n} ലിങ്ക്",
@@ -2196,10 +2165,6 @@
     "other": "{n} ഓർമ്മകൾ"
   },
   "{n} min": "{n} മിനിറ്റ്",
-  "{n} minute | {n} minutes": {
-    "one": "{n} മിനിറ്റ്",
-    "other": "{n} മിനിറ്റ്"
-  },
   "{n} model | {n} models": {
     "one": "{n} മോഡൽ",
     "other": "{n} മോഡലുകൾ"
@@ -2317,7 +2282,6 @@
   "{pct}% solid": "{pct}% ഉറച്ചത്",
   "{results} for “{asked}” as {who}, in {ms} ms": "{who} ആയി “{asked}”-ന് {results}, {ms} ms-ൽ",
   "{result}: {passed} of {ran} passed": "{result}: {ran}-ൽ {passed} ജയിച്ചു",
-  "{reviews} due today.": "ഇന്ന് {reviews} ചെയ്യാനുണ്ട്.",
   "{rule}: {scope}": "{rule}: {scope}",
   "{runner}, in use": "{runner}, ഉപയോഗത്തിൽ",
   "{shown} of {total} chats shown.": "{total} ചാറ്റുകളിൽ {shown} കാണിക്കുന്നു.",
@@ -2639,5 +2603,28 @@
   "{n} other thing is due. | {n} other things are due.": {
     "one": "{n} കാര്യം കൂടി വേണം.",
     "other": "{n} കാര്യങ്ങൾ കൂടി വേണം."
-  }
+  },
+  "Add a test": "ടെസ്റ്റ് ചേർക്കുക",
+  "Add history": "ഹിസ്റ്ററി ചേർക്കൂ",
+  "Add your next test": "അടുത്ത ടെസ്റ്റ് ചേർക്കൂ",
+  "Ask about what you have saved": "നിങ്ങൾ സേവ് ചെയ്തതിനെക്കുറിച്ച് ചോദിക്കൂ",
+  "Back on your mind": "വീണ്ടും മനസ്സിൽ വന്നത്",
+  "Bring in the notes and chats you already have.": "നിങ്ങളുടെ കൈവശമുള്ള നോട്ടുകളും ചാറ്റുകളും കൊണ്ടുവരൂ.",
+  "Chat answers from your notes, chats and files.": "ചാറ്റ് നിങ്ങളുടെ നോട്ടുകളിൽ നിന്നും ചാറ്റുകളിൽ നിന്നും ഫയലുകളിൽ നിന്നും ഉത്തരം നൽകുന്നു.",
+  "Claude, ChatGPT, Codex and Cursor then know your preferences.": "അപ്പോൾ Claude, ChatGPT, Codex, Cursor എന്നിവയ്ക്ക് നിങ്ങളുടെ ഇഷ്ടങ്ങൾ അറിയാം.",
+  "In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.": "Claude-ൽ /keepfold ടൈപ്പ് ചെയ്താൽ എന്തൊക്കെ ചെയ്യാനുണ്ടെന്ന് കാണാം. ടെർമിനലിൽ keepfold import <file> നിങ്ങളുടെ നോട്ടുകളോ ചാറ്റുകളോ ചേർക്കും.",
+  "Keepfold’s guess. You have not confirmed it.": "Keepfold ഊഹിച്ചതാണ്. നിങ്ങൾ ഇത് സ്ഥിരീകരിച്ചിട്ടില്ല.",
+  "Linked from {n} note this week | Linked from {n} notes this week": {
+    "one": "ഈ ആഴ്ച {n} നോട്ടിൽ നിന്ന് ലിങ്ക് ചെയ്തത്",
+    "other": "ഈ ആഴ്ച {n} നോട്ടുകളിൽ നിന്ന് ലിങ്ക് ചെയ്തത്"
+  },
+  "Not started.": "തുടങ്ങിയിട്ടില്ല.",
+  "Not started. Next: {step}.": "തുടങ്ങിയിട്ടില്ല. അടുത്തത്: {step}.",
+  "Tell Keepfold the subject and the date.": "Keepfold-നോട് വിഷയവും തീയതിയും പറയൂ.",
+  "Tell Keepfold: DSA exam on 14 Dec": "Keepfold-നോട് പറയൂ: ഡിസംബർ 14-ന് DSA പരീക്ഷ",
+  "Use the command line": "കമാൻഡ് ലൈൻ ഉപയോഗിക്കൂ",
+  "What you keep will show up here.": "നിങ്ങൾ സൂക്ഷിക്കുന്നത് ഇവിടെ കാണാം.",
+  "Your AI chats, notes and calendar become pages you can ask about.": "നിങ്ങളുടെ AI ചാറ്റുകളും നോട്ടുകളും കലണ്ടറും നിങ്ങൾക്ക് ചോദിക്കാവുന്ന പേജുകൾ ആകും.",
+  "{reviews} due today, about {n} min.": "ഇന്ന് {reviews} ചെയ്യാനുണ്ട്, ഏകദേശം {n} മിനിറ്റ്.",
+  "{things} about you to confirm.": "നിങ്ങളെക്കുറിച്ചുള്ള {things} സ്ഥിരീകരിക്കാനുണ്ട്."
 }

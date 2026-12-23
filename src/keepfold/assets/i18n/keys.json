@@ -206,12 +206,10 @@
   },
   "A guess Keepfold made: not confirmed by you": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/cards.tsx",
-      "src/dash/home/Needs.tsx"
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -393,15 +391,6 @@
     ],
     "plural": false
   },
-  "About {min} in all.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
-    ],
-    "plural": false
-  },
   "About-me tidy": {
     "where": [
       "app"
@@ -490,7 +479,7 @@
     ],
     "plural": false
   },
-  "Add a test date": {
+  "Add a test": {
     "where": [
       "dash"
     ],
@@ -514,6 +503,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Add history": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -580,21 +578,23 @@
     ],
     "plural": false
   },
-  "Add your chats": {
+  "Add your history": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx",
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Add your next test": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
-  "Add your history": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/setup.tsx"
     ],
     "plural": false
   },
@@ -1140,6 +1140,15 @@
     ],
     "plural": false
   },
+  "Ask about what you have saved": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "Ask for a quiz, or explain a topic back": {
     "where": [
       "dash"
@@ -1307,6 +1316,15 @@
     ],
     "plural": false
   },
+  "Back on your mind": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Back.tsx"
+    ],
+    "plural": false
+  },
   "Back up notes folder": {
     "where": [
       "app"
@@ -1444,6 +1462,15 @@
       "src/palette.ts",
       "src/screens/appearance.tsx",
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "Bring in the notes and chats you already have.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -1830,6 +1857,15 @@
     ],
     "plural": false
   },
+  "Chat answers from your notes, chats and files.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "Chat import": {
     "where": [
       "app"
@@ -2099,6 +2135,15 @@
     ],
     "files": [
       "src/receiptText.ts"
+    ],
+    "plural": false
+  },
+  "Claude, ChatGPT, Codex and Cursor then know your preferences.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -2466,9 +2511,11 @@
   },
   "Connect": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Start.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -5591,24 +5638,6 @@
     ],
     "plural": false
   },
-  "Ideas that return to your mind show up here.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Back.tsx"
-    ],
-    "plural": false
-  },
-  "Ideas you came back to": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Back.tsx"
-    ],
-    "plural": false
-  },
   "If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.": {
     "where": [
       "app"
@@ -5674,15 +5703,6 @@
     ],
     "plural": false
   },
-  "Import your notes or chats": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
   "Imported": {
     "where": [
       "app"
@@ -5737,6 +5757,15 @@
     ],
     "plural": false
   },
+  "In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "In the Brain": {
     "where": [
       "dash"
@@ -5752,42 +5781,6 @@
     ],
     "files": [
       "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "In the Keepfold app: Chat. Ask about anything you've saved.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
-  "In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
-  "In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
-  "In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -6771,6 +6764,15 @@
     ],
     "plural": false
   },
+  "Keepfold’s guess. You have not confirmed it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Needs.tsx"
+    ],
+    "plural": false
+  },
   "Keeping one retires the other. Keep both changes nothing.": {
     "where": [
       "app"
@@ -7410,6 +7412,15 @@
       "src/makers.tsx"
     ],
     "plural": false
+  },
+  "Linked from {n} note this week | Linked from {n} notes this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Back.tsx"
+    ],
+    "plural": true
   },
   "Linked pages": {
     "where": [
@@ -9092,8 +9103,25 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Studying.tsx",
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Not started.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
+    ],
+    "plural": false
+  },
+  "Not started. Next: {step}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
     ],
     "plural": false
   },
@@ -9304,17 +9332,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Lead.tsx",
-      "src/dash/home/Week.tsx"
-    ],
-    "plural": false
-  },
-  "Nothing kept yet. What you keep shows up here.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Kept.tsx"
+      "src/dash/home/Lead.tsx"
     ],
     "plural": false
   },
@@ -9480,15 +9498,6 @@
     ],
     "files": [
       "src/screens/updates.tsx"
-    ],
-    "plural": false
-  },
-  "Nothing was kept on this day in an earlier year.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Anniversary.tsx"
     ],
     "plural": false
   },
@@ -9665,15 +9674,6 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
-    ],
-    "plural": false
-  },
-  "On this day": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Anniversary.tsx"
     ],
     "plural": false
   },
@@ -11728,15 +11728,6 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
-  "Run /keepfold in Claude": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -13851,7 +13842,16 @@
     ],
     "plural": false
   },
-  "Tell any Claude chat about a test and its date, or add one in assessments/.": {
+  "Tell Keepfold the subject and the date.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Tell Keepfold: DSA exam on 14 Dec": {
     "where": [
       "dash"
     ],
@@ -14205,15 +14205,6 @@
     ],
     "files": [
       "src/dash/study/MockTimer.tsx"
-    ],
-    "plural": false
-  },
-  "The people you keep notes about show up here.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/People.tsx"
     ],
     "plural": false
   },
@@ -15380,6 +15371,15 @@
     ],
     "plural": false
   },
+  "Use the command line": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "Use the local model": {
     "where": [
       "app"
@@ -16060,6 +16060,15 @@
     ],
     "plural": false
   },
+  "What you keep will show up here.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "What you use Keepfold for": {
     "where": [
       "app"
@@ -16656,6 +16665,15 @@
     ],
     "plural": false
   },
+  "Your AI chats, notes and calendar become pages you can ask about.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "Your Anki decks: cards, reviews, how much you recall and the cards you keep forgetting.": {
     "where": [
       "app"
@@ -16788,15 +16806,6 @@
     ],
     "files": [
       "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
-  "Your home card, what is due and what is waiting for you.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -16950,24 +16959,6 @@
     ],
     "files": [
       "src/screens/business.tsx"
-    ],
-    "plural": false
-  },
-  "Your test is in {n} day. | Your test is in {n} days.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
-    ],
-    "plural": true
-  },
-  "Your test is today.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
     ],
     "plural": false
   },
@@ -18864,15 +18855,6 @@
     ],
     "plural": false
   },
-  "{lines} wait for your click.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
-    ],
-    "plural": false
-  },
   "{matches}. Also searched: {list}": {
     "where": [
       "app"
@@ -19407,30 +19389,12 @@
     ],
     "plural": true
   },
-  "{n} item needs your approval. | {n} items need your approval.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
-    ],
-    "plural": true
-  },
   "{n} line about you | {n} lines about you": {
     "where": [
       "app"
     ],
     "files": [
       "src/receiptText.ts"
-    ],
-    "plural": true
-  },
-  "{n} line | {n} lines": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
     ],
     "plural": true
   },
@@ -19505,15 +19469,6 @@
     ],
     "files": [
       "src/dash/study/Tiles.tsx"
-    ],
-    "plural": true
-  },
-  "{n} minute | {n} minutes": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Lead.tsx"
     ],
     "plural": true
   },
@@ -19860,7 +19815,7 @@
     ],
     "plural": false
   },
-  "{reviews} due today.": {
+  "{reviews} due today, about {n} min.": {
     "where": [
       "dash"
     ],
@@ -19938,6 +19893,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{things} about you to confirm.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Lead.tsx"
     ],
     "plural": false
   },

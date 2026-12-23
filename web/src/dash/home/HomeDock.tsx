@@ -73,6 +73,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
   const [need, setNeed] = useState<ReactNode>(null);
   const [out, setOut] = useState<Out>({ k: 'none' });
   const [focused, setFocused] = useState(false); // the "no local model" note shows only while the box is in use
+  const [hint, setHint] = useState<string | null>(null); // Start here's "Add a test" points the box at an example line, until the box loses focus
   const chat = useRef<string | null>(null), busy = useRef(false), input = useRef<HTMLInputElement>(null);
   const pages = home?.pages ?? [];
 
@@ -88,6 +89,12 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     const on = (e: Event) => { if (input.current) { input.current.value = String((e as CustomEvent).detail ?? ''); input.current.focus(); } };
     document.addEventListener('kf:quick-chat-fill', on);
     return () => document.removeEventListener('kf:quick-chat-fill', on);
+  }, []);
+
+  useEffect(() => {
+    const on = (e: Event) => { setHint(String((e as CustomEvent).detail ?? '') || null); input.current?.focus(); };
+    document.addEventListener('kf:dock-hint', on);
+    return () => document.removeEventListener('kf:dock-hint', on);
   }, []);
 
   async function keep(text: string): Promise<boolean> {
@@ -133,7 +140,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
   const open = out.k !== 'none';
   const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOut({ k: 'none' }); input.current?.focus(); } };
   return (
-    <div className="hm-dockbox" onKeyDown={close} onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}>
+    <div className="hm-dockbox" onKeyDown={close} onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setFocused(false); setHint(null); } }}>
       {(open || (focused && need)) && (
         <Tile as="section" className="hm-answer" data-open={open || undefined} aria-label={t('Ask your notes')}>
           <div aria-live="polite" aria-busy={out.k === 'thinking'}>{open ? <AnswerBody out={out} pages={pages} /> : need}</div>
@@ -145,7 +152,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
           )}
         </Tile>
       )}
-      <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint onAsk={ask} onKeep={keep} />
+      <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : hint ?? placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint onAsk={ask} onKeep={keep} />
     </div>
   );
 }

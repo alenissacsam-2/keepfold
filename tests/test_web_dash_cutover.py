@@ -158,8 +158,8 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_tiles_and_study_b
     assert ("Due today" in v["tiles"]) is (edition == "student"), v[
         "tiles"
     ]  # a personal Home has no study tile
-    # a snapshot's brain has no stamps: the student's Home draws no empty "Your brain grew" box, the personal one keeps its own
-    assert ("Your brain grew" in v["tiles"]) is (edition == "personal"), v["tiles"]
+    # a snapshot's brain has no stamps: neither edition draws an empty "Your brain grew" box (no bare +0)
+    assert "Your brain grew" not in v["tiles"], v["tiles"]
     assert v["calls"] == [] and v["links"] == 0  # no request, and no link from a note's text
     assert (
         "<b>" not in v["text"]
@@ -342,7 +342,7 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
             until("!!document.querySelector('.hm-due')"),
             E(
                 "rows",
-                "[...document.querySelectorAll('.hm-due-rows li')].map((r) => r.textContent)",
+                "[...document.querySelectorAll('.hm-due-rows li .hm-dr-t')].map((r) => r.textContent)",
             ),
             E("count", "document.querySelector('.hm-due .hm-big').dataset.count"),
             E("now", "new Date().getDate()"),

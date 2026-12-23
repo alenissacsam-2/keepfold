@@ -4,6 +4,7 @@
 
 .hm { --hm-gap: 16px; container: hm / inline-size; display: flex; flex-direction: column; gap: var(--hm-gap); min-width: 0; margin-top: 20px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
 .hm > * { min-width: 0; } /* the mascot has its own spot beside the greeting (shell.css), so the head needs no extra room under it */
+#view-home .ks-lead { text-wrap: balance; } /* a count never ends the line alone ("2 days.") */
 .hm :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hm-soft { margin: 10px 0 0; font-size: 14px; color: var(--tx2); }
 .hm-muted { color: var(--tx2); }
@@ -34,7 +35,6 @@ html[data-input="key"] .hm-needs-fold[data-closing] { grid-template-rows: 1fr; }
 .hm-q:focus-visible { outline: none; } /* focused by code after an answer: no ring */
 .hm-qtext { margin: 0; font-size: 16px; font-weight: 540; overflow-wrap: anywhere; text-wrap: pretty; }
 .hm-qkind { margin: 2px 0 0; font-size: 12.5px; }
-.hm-guess { color: var(--tx2); }
 .hm-kbd { margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--fill); font: inherit; font-size: 11px; font-weight: 600; opacity: 0.8; }
 @media (pointer: coarse) { .hm-kbd { display: none; } }  /* no keyboard on a phone */
 .hm-acts { display: flex; flex: none; align-items: center; gap: 6px; }
@@ -48,32 +48,68 @@ html[data-input="key"] .hm-needs-fold[data-closing] { grid-template-rows: 1fr; }
 @media (prefers-reduced-motion: reduce) { .hm-need[data-slid] { animation-name: hm-fade; } }
 html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S answer from the keyboard: the next question is simply there */
 
-/* ---- the bento: tiles size to their words and share each row to its end ----
-   A row holds as many tiles as fit at their basis (240 to 320 px; the tile that holds a button never goes under 320), and the ones in it grow to fill the row, so
-   no cell is left empty and no tile is stretched taller than its content (align-items: flex-start). A tile that is not drawn leaves its row to the others. */
-.hm-bento, .hm-rest, .hm-tail { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
-.hm-bento > *, .hm-rest > *, .hm-tail > * { flex: 1 1 240px; min-width: 0; }
+/* ---- the bento: tiles size to their words, then (wide) sit on a grid ----
+   Under 800 px of Home's width a row holds as many tiles as fit at their basis (240 to 320 px; the tile that holds a button never goes under 320), and the ones in it
+   grow to fill the row, so no cell is left empty and no tile is stretched taller than its content (align-items: flex-start). A tile that is not drawn leaves its row to the others.
+   From 800 px the student's bento is a grid with named areas (below), and the tail and the memory edition are rows of 12 columns that stretch to one height. */
+.hm-bento, .hm-tail { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--hm-gap); }
+.hm-bento > *, .hm-tail > * { flex: 1 1 240px; min-width: 0; }
 .hm-due { display: flex; flex-direction: column; }
 .hm-bento > .hm-due { flex-basis: 320px; min-width: min(100%, 320px); max-width: 520px; } /* the review button's caption (12.5 px) fits one line at 1280 */
-.hm-rest { flex: 3 1 480px; min-width: 0; }  /* what sits beside Due today */
-.hm-rest:empty { display: none; }
-.hm-rest > :is(.hm-grew, .hm-studying) { flex-basis: 280px; }
-/* wide enough for two columns beside Due today: Just kept is the tall tile of the left one, the brain tile and the plans stack in the right one */
-@container hm (min-width: 800px) {
-  .hm-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hm-rest:has(> .hm-grew):has(> .hm-studying) > .hm-kept { grid-row: span 2; }
-}
+.hm-bento > :is(.hm-grew, .hm-studying) { flex-basis: 280px; }
+.hm-bento:empty, .hm-tail:empty { display: none; }
 .hm-bento[data-edition="memory"], .hm-tail { align-items: stretch; } /* tiles of one row end together, the people list being the tallest */
-.hm-bento[data-edition="memory"] > .hm-pair { flex: 2 1 380px; }
-.hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-.hm-pair > :only-child { grid-column: 1 / -1; }
-.hm-pair > .hm-otd:only-child { padding-left: 0; border-left: 0; }
+.hm-pair { container: pair / inline-size; }
+.hm-pair-in { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.hm-pair-in > :only-child { grid-column: 1 / -1; }
+.hm-pair-in > .hm-otd:only-child { padding-left: 0; border-left: 0; }
+/* a new vault in the memory edition draws no tile: one quiet line says so, and goes as soon as a tile is drawn */
+.hm-quiet { margin: 0; font-size: 14px; color: var(--tx2); }
+.hm-bento:not(:empty) + .hm-quiet { display: none; }
+/* the week and the day beside it stack when the tile is narrow (a wrapped day has no divider at its side) */
+@container pair (max-width: 479.98px) {
+  .hm-pair-in { grid-template-columns: 1fr; gap: 16px; }
+  .hm-otd { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
+}
 
-/* under the bento: what is left */
-.hm-tail:empty { display: none; }
-.hm-tail > .hm-asked { flex: 3 1 560px; }
-.hm-tail > .hm-pair { flex: 2 1 380px; }
-.hm-tail > .hm-back { flex: 2 1 300px; }
+@container hm (min-width: 800px) {
+  /* the student's bento: Due today is tall at the left (the one filled button, its footer pinned to the bottom), Just kept and the brain tile side by side, the plans under them
+     across two columns. Each way a tile can be missing re-draws the areas, so none is left with a hole beside it. */
+  .hm-bento[data-edition="student"] {
+    display: grid; align-items: stretch; grid-template-columns: minmax(320px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "due kept grew" "due study study";
+  }
+  .hm-bento[data-edition="student"] > .hm-due { grid-area: due; max-width: none; }
+  .hm-bento[data-edition="student"] > .hm-kept { grid-area: kept; }
+  .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; }
+  .hm-bento[data-edition="student"] > .hm-studying { grid-area: study; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "due study study"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept grew"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "due study study"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due kept kept"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-studying)) { grid-template-areas: "due grew grew"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)) { grid-template-areas: "due study study"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due"; }
+  .hm-bento[data-edition="student"] > .hm-due:only-child { grid-column: 1 / -1; }
+  .hm-subj { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } /* the plans span two columns: two to a row */
+  .hm-subj li + li { border-top: 0; }
+  .hm-subj li:nth-child(n + 3) { border-top: 1px solid var(--hair); }
+
+  /* the tail and the memory edition: rows of 12 columns (--s of them for a tile), a tile that is not drawn leaves its row to the others, stretched to one height */
+  .hm-tail > *, .hm-bento[data-edition="memory"] > * {
+    flex: var(--s) 1 calc((100% - 11 * var(--hm-gap)) / 12 * var(--s) + (var(--s) - 1) * var(--hm-gap) - 0.5px);
+  }
+  .hm-tail > .hm-people { --s: 4; }
+  .hm-tail > .hm-asked { --s: 8; }
+  .hm-tail > .hm-pair { --s: 7; }
+  .hm-tail > .hm-back { --s: 5; }
+  .hm-bento[data-edition="memory"] > .hm-kept { --s: 7; }
+  .hm-bento[data-edition="memory"] > .hm-grew { --s: 5; }
+  .hm-bento[data-edition="memory"] > :is(.hm-people, .hm-pair, .hm-back) { --s: 4; }
+  /* two people or fewer: People and the ideas stack in a third column, the week and the day under the first two */
+  .hm-bento[data-edition="memory"]:has(> .hm-people[data-few]) > :is(.hm-kept, .hm-grew) { --s: 4; }
+  .hm-bento[data-edition="memory"]:has(> .hm-people[data-few]) > .hm-pair { --s: 8; }
+}
 
 .hm-big { margin: 10px 0 0; font-size: 52px; }
 /* the one filled action of the page: Start review, ember fill, 48 px, at the top of the tile; its caption sits under it */
@@ -164,6 +200,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-chips button { cursor: pointer; }
 @media (hover: hover) { .hm-chips button:hover { background: var(--bar); } }
 .hm-asked .hm-soft { margin: 0; }
+.hm-asked .hm-kept-head a { display: inline-block; padding: 10px 0; margin: -10px 0; } /* a 20 px link gets a 40 px target without moving the header */
 
 /* People: up to four rows, a face, a name with the reason under it, and a quiet hide button */
 .hm-face { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; font-size: 13px; font-weight: 680; font-stretch: var(--w-title); }
@@ -173,10 +210,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-people .t-title { font-size: 15px; font-weight: 600; }
 .hm-people .hm-when { margin-top: 1px; font-size: 12.5px; }
 /* the hide button: a 28 px target that shows with the row's hover or focus, always on a phone (nothing hovers there) */
-.hm-hide { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out, ease-out), transform var(--dur-hover) var(--ease-out, ease-out); }
+.hm-hide { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out, ease-out), transform var(--dur-hover) var(--ease-out, ease-out); }
 .hm-people-list li:hover .hm-hide, .hm-hide:focus-visible { opacity: 1; }
 @media (hover: none) { .hm-hide { opacity: .7; } }
 @media (hover: hover) { .hm-hide:hover { background: var(--bar); color: var(--tx); } }
+.hm-hide::after { content: ""; position: absolute; inset: -6px; } /* the look stays 28 px, the hit area is 40 */
 .hm-hide:active { transform: scale(.97); }
 .hm-people-show { display: block; margin: 8px 0 -6px; padding: 6px 0; border: 0; background: none; color: var(--tx2); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
 @media (hover: hover) { .hm-people-show:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
@@ -210,12 +248,17 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-ideas .hm-open { font-size: 16px; font-weight: 650; font-stretch: var(--w-title); }
 .hm-back .hm-soft { margin-top: 12px; }
 
-/* Start here */
-.hm-start ol { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
-.hm-start li { display: flex; gap: 14px; align-items: flex-start; }
+/* Start here: each step is a row, the number and the words at the left and its button at the right (under the words in a narrow tile) */
+.hm-start ol { display: flex; flex-direction: column; gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+.hm-start li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; }
 .hm-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); }
 .hm-step { margin: 0; font-weight: 600; }
 .hm-start .hm-when { font-size: 13.5px; }
+.hm-go { flex: none; }
+@container hm (max-width: 559.98px) { .hm-go { grid-column: 2; justify-self: start; margin-top: 6px; } }
+.hm-cli { margin-top: 10px; color: var(--tx2); font-size: 13.5px; }
+.hm-cli summary { padding: 10px 0; cursor: pointer; }
+.hm-cli .hm-when { margin: 0 0 4px; }
 
 /* the dock's answer: a matte tile that opens above the glass bar */
 .hm-dockbox { display: contents; }
@@ -232,13 +275,20 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
 .hm-need-line { margin: 0; font-size: 14px; color: var(--tx2); }
 .hm-need-line a { color: var(--em); }
 
+/* touch or a narrow window: the answers are two 44 px buttons side by side, and Later is quiet text on its own line, its text on the question's edge */
+@media (pointer: coarse), (max-width: 767.98px) {
+  .hm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hm-acts .k-btn.k-btn { --btn-h: 44px; }
+  .hm-no { grid-column: 1; grid-row: 1; }
+  .hm-yes { grid-column: 2; grid-row: 1; }
+  .hm-later { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-inline-start: calc(-1 * var(--btn-px)); }
+}
+
 /* ---- a phone: the student's tiles in one column (the start button is in the first card, above the fold); the memory edition keeps two ---- */
 @media (max-width: 767.98px) {
   .hm { --hm-gap: 12px; margin-top: 8px; }
   .hm-needs { padding: 14px 16px 12px; }
   .hm-need { flex-direction: column; align-items: stretch; gap: 10px; }
-  .hm-acts { justify-content: flex-end; }
-  .hm-bento, .hm-rest, .hm-tail { gap: 12px; }
   .hm-tail > * { flex-basis: 100%; }
   .hm-bento[data-edition="memory"] > .hm-back { flex: 1 1 calc(50% - 6px); } /* the one small tile; every other tile is a row */
   .hm-bento[data-edition="memory"] > :is(.hm-kept, .hm-grew, .hm-pair, .hm-people) { flex-basis: 100%; }
@@ -250,8 +300,6 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-grew-s { max-width: none; font-size: 12.5px; }
   .hm-kept-item[data-main] .hm-open { font-size: 19px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }
-  .hm-pair { grid-template-columns: 1fr; gap: 16px; }
-  .hm-otd { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
   .hm-look { align-self: flex-start; margin-top: 12px; }
   .hm-answer { display: none; }
 }

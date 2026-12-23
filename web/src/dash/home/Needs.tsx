@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Btn, Tile } from '../../kit';
 import { toast } from '../../feedback';
 import { t } from '../../i18n';
 import { canMove } from '../../motion';
 import { dapi } from '../api';
-import { keyHold } from '../layers';
 import { needs } from '../needs';
 import { snooze, type Answer, type Need } from './needsQueue';
 import { needsQueue } from './needsView';
@@ -71,39 +70,33 @@ export default function Needs() {
 
   const shown = now ?? (closing ? last.current : null);
   const snoozeNow = () => { if (!shown) return; acted.current = true; setSlid(true); setLater((l) => snooze(l, shown.id)); };
-  // Y, N and S answer the question on show, unless the key is typed into a field or goes with a modifier
-  useEffect(() => {
-    if (!now) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      // a view that takes the keys itself (the review dialog) keeps them: its answers are not Needs answers
-      if (e.ctrlKey || e.metaKey || e.altKey || keyHold.get().held || el?.closest('input, textarea, select, [contenteditable]')) return;
-      const k = e.key.toLowerCase();
-      if (k === 'y') void answer(now.yes);
-      else if (k === 'n') void answer(now.no);
-      else if (k === 's' && queue.length > 1) snoozeNow();
-      else return;
-      e.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }); // every render: the handler must see the question and `busy` of this render
+  // Y, N and S answer the question on show, but only while focus is inside this card (WCAG 2.1.4: a single-letter key must not act page-wide), and not when
+  // the key is typed into a field or goes with a modifier. The handler is rebuilt every render, so it sees the question and `busy` of this render.
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (!now || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'y') void answer(now.yes);
+    else if (k === 'n') void answer(now.no);
+    else if (k === 's' && queue.length > 1) snoozeNow();
+    else return;
+    e.preventDefault();
+  };
   if (!shown) return null;
   return (
     <div className="hm-needs-fold" data-closing={!now || undefined} inert={!now}>
       <div className="hm-needs-in">
-        <Tile as="section" className="hm-needs" aria-labelledby="needs-h">
+        <Tile as="section" className="hm-needs" aria-labelledby="needs-h" onKeyDown={onKey}>
           <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
           <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
             <div ref={question} tabIndex={-1} className="hm-q">
               <p className="hm-qtext" data-user-content>{shown.text}</p>
-              <p className="t-label hm-qkind">{shown.kind}</p>
-              {shown.id.startsWith('pending:') && <p className="t-label hm-qkind hm-guess">{t('A guess Keepfold made: not confirmed by you')}</p>}
+              {/* one meta line: a guess says so (that is what "waiting for approval" meant); any other question says what kind it is */}
+              <p className="t-label hm-qkind">{shown.id.startsWith('pending:') ? t('Keepfold’s guess. You have not confirmed it.') : shown.kind}</p>
             </div>
             <div className="hm-acts">
-              {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
-              <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
-              <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
+              {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" aria-keyshortcuts="S" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
+              <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-keyshortcuts="N" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
+              <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-keyshortcuts="Y" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
             </div>
           </div>
         </Tile>

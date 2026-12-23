@@ -32,7 +32,7 @@ function keepFocus(e: MouseEvent<HTMLElement>) {
 // up to four, each with the reason in a line; a person can be hidden from here (the note stays). A person's page stays private unless it says
 // private: false, so what shows here is what the dashboard may show.
 export default function People() {
-  const { home, studies, today } = useCtx();
+  const { home, today } = useCtx();
   const arrive = useArrive(), row = useArrive(true);
   const hiddenIds = useHiddenPeople();
   const hidden = useMemo(() => new Set(hiddenIds), [hiddenIds]);
@@ -40,14 +40,14 @@ export default function People() {
   const away = useMemo(() => home.pages.filter((p) => p.kind === 'person' && hidden.has(p.id)).length, [home.pages, hidden]);
   const active = ranked.filter((r) => r.month || r.linked); // a person nothing names is shown only when no one else is
   const shown = (active.length ? active : ranked).slice(0, FACES);
-  if (studies && !shown.length && !away) return null; // the student's Home shows no empty box
+  if (!shown.length && !away) return null; // no empty box
   const hide = (e: MouseEvent<HTMLButtonElement>, id: string, name: string) => {
     keepFocus(e);
     hidePerson(id);
     toast(t('{name} is hidden from Home.', { name }), { action: [t('Undo'), () => showPerson(id)] });
   };
   return (
-    <MTile as="section" className="hm-people" aria-labelledby="people-h" {...arrive}>
+    <MTile as="section" className="hm-people" data-few={shown.length <= 2 || undefined} aria-labelledby="people-h" {...arrive}>
       <h2 id="people-h" className="t-label" tabIndex={-1}>{t('People')}</h2>
       {shown.length > 0 ? (
         <ul className="hm-people-list">
@@ -62,7 +62,7 @@ export default function People() {
             </MLi>
           ))}
         </ul>
-      ) : <p className="hm-soft">{away ? t('Everyone is hidden.') : t('The people you keep notes about show up here.')}</p>}
+      ) : <p className="hm-soft">{t('Everyone is hidden.')}</p>}
       {away > 0 && <button type="button" className="hm-people-show" onClick={showAllPeople}>{t('Show hidden people')}</button>}
     </MTile>
   );

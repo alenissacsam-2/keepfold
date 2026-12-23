@@ -23,7 +23,7 @@ from _web_dash_home_tiles_helpers import (
     memory,
     student,
 )
-from _web_shell_helpers import click, key, until, wait
+from _web_shell_helpers import click, until, wait
 from test_app import (  # noqa: F401  (a fixture)
     fakes,
 )
@@ -96,9 +96,9 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
     )
     v = out["by"]
     assert v["rows"] == [
-        "20% Economics Module 2 · Demand curves",
-        "History Not started · Module 1 · Reading: causes",
-        "Placement prep Not started · Daily drills · Mock test 3",
+        "20% Economics Module 2, Demand curves",
+        "History Not started. Next: Reading: causes.",
+        "Placement prep Not started. Next: Mock test 3.",
     ]
     assert len(v["rows"]) == 3 and v["more"] == "+3 more"
     assert all(filled for _, filled in v["boxes"])
@@ -164,9 +164,7 @@ def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_titl
 # ---- review fixes (W1): one duration, an honest button, AI activity, initials, rings, the Needs keys ----
 
 
-def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_says_it_copies(
-    tmp_path, url
-):
+def test_the_lead_gives_the_minutes_once_and_the_button_says_it_copies(tmp_path, url):
     out = run(
         tmp_path,
         url,
@@ -184,14 +182,15 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
         init=app(student(), NEEDS),
     )
     v = out["by"]
-    assert re.search(r"About \d+ minutes", v["lead"])
+    assert re.fullmatch(r"5 reviews due today, about \d+ min\.", v["lead"]), v[
+        "lead"
+    ]  # one sentence
     assert v["btn"] == "Start review"  # the caption sits under the button, never inside it
     assert (
         v["cap"] == "Copies /keepfold review"
     )  # no card to ask in the app: the button copies, and says so
-    # the first open of the day adds the quiet test line (H13)
-    lead = v["lead"].removesuffix(" Your test is in 2 days.")
-    assert lead.endswith("in all. 4 items need your approval.") and v["icon"] is True
+    # the approvals and the test date left the lead: the Needs card and the Due footer say them
+    assert "approval" not in v["lead"] and v["icon"] is True
     assert out["errors"] == [] and out["csp"] == []
 
 
@@ -275,36 +274,7 @@ def test_people_wear_two_letter_initials_and_a_path_with_no_progress_says_not_st
     assert out["errors"] == [] and out["csp"] == []
 
 
-def test_y_n_and_s_answer_the_needs_you_card_unless_a_field_has_the_key(tmp_path, url):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            wait(400),
-            E(
-                "keys",
-                "[...document.querySelectorAll('.hm-acts .hm-kbd')].map((e) => e.textContent)",
-            ),
-            E("guess", "document.querySelector('.hm-guess').textContent"),
-            key("s", "KeyS", 83),
-            wait(500),
-            E("after_s", "document.querySelector('.hm-needs-h').textContent"),
-            click(".ks-dock-input"),
-            key("y", "KeyY", 89),
-            wait(300),
-            E("typed", "window.__posts.length"),
-            {"op": "eval", "js": "document.activeElement.blur(); 1"},
-            key("y", "KeyY", 89),
-            wait(500),
-            E("posted", "window.__posts.map((p) => p[0])"),
-        ],
-        init=app(student(), NEEDS),
-    )
-    v = out["by"]
-    assert v["keys"] == ["S", "N", "Y"] and "not confirmed by you" in v["guess"]
-    assert v["typed"] == 0 and len(v["posted"]) == 1
-    assert out["errors"] == [] and out["csp"] == []
+# the Y, N and S keys of the Needs you card are tested in test_web_dash_home_grid.py (they act only while focus is in the card)
 
 
 # ---- the backup line: one quiet line, only when the app says no backup exists ----
