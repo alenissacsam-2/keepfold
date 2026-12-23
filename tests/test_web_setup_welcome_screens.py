@@ -164,7 +164,9 @@ def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_
     clean(out)
     v = out["v"]
     # closed: the sign-in switch and the line saying where notes are stay in view
-    assert v[0][:5] == ["false", False, False, True, 3] and v[0][5].startswith("Your notes are in ")
+    assert v[0][:5] == ["false", False, False, True, 3] and v[0][5].strip().startswith(
+        "Your notes are in "
+    )
     assert v[1][:5] == ["true", True, True, True, 3]
     assert v[2][0] == "false" and v[2][1] is False and v[2][3] is True
     # a native button: Enter and Space open it (the driver's Enter has no text, so only Space is sent)
