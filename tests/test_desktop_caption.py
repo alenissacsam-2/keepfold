@@ -240,18 +240,20 @@ def test_a_tint_landing_during_a_fade_step_ends_the_fade(monkeypatch):
     class TintingDwm(FakeDwm):
         def __init__(self):
             super().__init__()
-            self.tinter = None
+            self.armed, self.tinter = False, None
 
         def DwmSetWindowAttribute(self, hwnd, attr, ref, size):  # noqa: N802
-            if self.tinter is None:  # the first fade step: a tint arrives mid-call
-                self.tinter = threading.Thread(target=caption.tint, args=(window(), "dawn"))
-                self.tinter.start()
+            if self.armed:  # the first fade step: a tint arrives mid-call
+                self.armed = False
+                tinter = threading.Thread(target=caption.tint, args=(window(), "dawn"))
+                tinter.start()
+                self.tinter = tinter  # published only once started, so join() never races start()
             return super().DwmSetWindowAttribute(hwnd, attr, ref, size)
 
     dwm = TintingDwm()
     fake_windll(monkeypatch, dwm)
-    caption.tint(window(), "day")
-    dwm.tinter = None
+    caption.tint(window(), "day")  # setup paint: not armed, so no tint thread yet
+    dwm.armed = True
     t = caption.fade(window(), "night", 0, 400)
     t.join(2)
     dwm.tinter.join(2)
