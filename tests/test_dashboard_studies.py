@@ -749,7 +749,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,670,016 measured at merge, caps +2 KB.
 # after the pwash merge: code 1,105,550, snapshot 1,282,086,
 # Hindi 1,672,859 measured at merge, caps +2 KB.
-CODE_CAP = 1_107_600
+# after the pset merge: code 1,105,606, snapshot 1,282,142,
+# Hindi 1,672,915 measured at merge, caps +2 KB.
+CODE_CAP = 1_107_700
 SNAPSHOT_CAP = 1_284_200
 
 

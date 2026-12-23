@@ -36,6 +36,9 @@ export function Button({ variant = 'secondary', onClick, ...rest }: BtnProps) {
   return <Btn sm variant={variant === 'quiet' ? 'ghost' : variant} {...rest} onClick={onClick as ButtonHTMLAttributes<HTMLButtonElement>['onClick']} />;
 }
 
+/** The variant of a button that leads only when `on`: a page has at most one primary, so the others ask here. */
+export const lead = (on: boolean): 'primary' | 'secondary' => (on ? 'primary' : 'secondary');
+
 /** A link out: a quiet pill with the external icon (decoration; the name is the text). Only http(s) addresses are linked. */
 export function ExtLink({ href, children, name }: { href?: string | null; children: ReactNode; name?: string }) {
   if (!href || !/^https?:\/\//i.test(href)) return null;

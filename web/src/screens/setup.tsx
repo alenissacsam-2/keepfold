@@ -3,7 +3,7 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChoiceCard, State, Row as SettingsRow } from '../kit';
-import { Button, ExtLink, Lit, Pre, Steps } from '../settings/ui';
+import { Button, ExtLink, Lit, Pre, Steps, lead as leads } from '../settings/ui';
 import { job, post } from '../actions';
 import { announce, confirmDialog, savePulse, toast } from '../feedback';
 import { jobs } from '../job';
@@ -19,7 +19,7 @@ import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
 import { openWelcome, wg } from '../setup/welcome';
 
 /* R5 Setup (INVENTORY R5, S-4): a progress bar, then one board per step in the server's order, then "Try it". The first undone
-   step and any the user opened are unfolded; a step that goes done folds shut and the next one unfolds. Behaviour is app.js's
+   step and any the user opened are unfolded (only the current step's button is primary); a step that goes done folds shut and the next one unfolds. Behaviour is app.js's
    renderSetup: every action is a Setup route or job, and every state is /api/setup's answer. The history cards and guide are
    setup/history.tsx; the notes-folder job's toast and the guide's job are setup/state.ts. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,7 +38,7 @@ const Tag = ({ children }: { children: ReactNode }) => <span className="st-tag">
 const REASON = t('Set up the notes folder first.');
 
 /* ---- Notes folder ---- */
-function VaultStep({ d }: { d: D }) {
+function VaultStep({ d, lead }: { d: D; lead: boolean }) {
   const moved = d.vault.moved, gi = d.git;
   const initial: string = moved ? '' : d.vault.path || d.vault.default;
   const [path, setPath] = useState(initial);
@@ -50,7 +50,7 @@ function VaultStep({ d }: { d: D }) {
       <div className="pad">
         <Field id="vault-path" label={t('The folder for your notes')} help={t('Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it too.')}>
           <TextInput id="vault-path" value={path} placeholder={moved ? t('The folder’s new location') : undefined} onChange={(e) => setPath(e.target.value)} />
-          <Button variant="primary" onClick={() => vaultJob(path)}>{t('Use this folder')}</Button>
+          <Button variant={leads(lead)} onClick={() => vaultJob(path)}>{t('Use this folder')}</Button>
         </Field>
       </div>
       {showGit && (
@@ -100,7 +100,7 @@ function EmbedStep({ d }: { d: D }) {
 }
 
 /* ---- Connect AI apps ---- */
-function ConnectStep({ d, on, todo }: { d: D; on: D[]; todo: D[] }) {
+function ConnectStep({ d, on, todo, lead }: { d: D; on: D[]; todo: D[]; lead: boolean }) {
   const names = todo.map((a) => a.label).join(', ');
   const want = Object.fromEntries(todo.map((a) => [a.id, true]));
   const blocked = !d.vault.done;
@@ -108,7 +108,7 @@ function ConnectStep({ d, on, todo }: { d: D; on: D[]; todo: D[] }) {
     <>
       <SettingsRow label={todo.length ? t('Found: {names}', { names }) : t('No other AI app found')}
         detail={<>{t('This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.')}{todo.length > 0 && blocked && <span id="connect-need" className="block">{REASON}</span>}</>}
-        actions={todo.length ? <Button variant="primary" disabled={blocked} aria-describedby={blocked ? 'connect-need' : undefined}
+        actions={todo.length ? <Button variant={leads(lead)} disabled={blocked} aria-describedby={blocked ? 'connect-need' : undefined}
           onClick={() => planThenApply(want, () => job('/api/connect/apply', { want }))}>{t('Connect {names}', { names })}</Button>
           : on.length ? undefined : <ExtLink href="https://claude.ai/download" name={t('Get Claude Desktop, opens a website')}>{t('Get Claude Desktop')}</ExtLink>} />
       <SettingsRow label={t('Choose apps one by one')} detail={t('Add or remove single apps, and see what each change does.')} actions={<NavLink to="connect" variant="quiet">{t('Open Connect AI apps')}</NavLink>} />
@@ -126,7 +126,7 @@ function RadioRow({ o, rec, have }: { o: D; rec: boolean; have: boolean }) {
   );
 }
 
-function LlmStep({ d }: { d: D }) {
+function LlmStep({ d, lead }: { d: D; lead: boolean }) {
   const st = useStore(ui);
   const rn = d.runner, md = d.model, inst = rn.install;
   if (!md.options.length) return <p className="pad soft">{t('Not available from this app yet.')}</p>; // an empty answer: no models to offer
@@ -193,7 +193,7 @@ function LlmStep({ d }: { d: D }) {
           </RadioGroup>
         </div>
         <div className="inline">
-          <Button variant="primary" disabled={!runnerOk} aria-describedby="m-help"
+          <Button variant={leads(lead)} disabled={!runnerOk} aria-describedby="m-help"
             onClick={() => job('/api/setup/model', { model: m.id, runner })}>{haveIt ? t('Set up {model} (downloaded)', { model: m.label }) : t('Set up {model} ({size}, from {src})', { model: m.label, size: m.size, src })}</Button>
         </div>
         <p id="m-help" className="help">{runnerOk ? t('Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.') : t('Install or start a runner first (above).')}</p>
@@ -311,8 +311,8 @@ function Setup({ d }: { d: D }) {
     }
   }, [jv]);
   const bodies: Record<string, ReactNode> = {
-    vault: <VaultStep d={d} />, embed: <EmbedStep d={d} />, connect: <ConnectStep d={d} on={on} todo={todo} />,
-    history: d.vault.done ? <HistoryBody d={d} /> : <p className="pad soft">{REASON}</p>, llm: <LlmStep d={d} />, finish: <FinishStep d={d} on={on} />,
+    vault: <VaultStep d={d} lead={first === 'vault'} />, embed: <EmbedStep d={d} />, connect: <ConnectStep d={d} on={on} todo={todo} lead={first === 'connect'} />,
+    history: d.vault.done ? <HistoryBody d={d} /> : <p className="pad soft">{REASON}</p>, llm: <LlmStep d={d} lead={first === 'llm'} />, finish: <FinishStep d={d} on={on} />,
   };
   return (
     <>

@@ -3,11 +3,11 @@ import { AppLogo } from '../logos';
 import { Progress } from '@base-ui/react/progress';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChoiceCard, State, Tile, Row as SettingsRow } from '../kit';
-import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
+import { Button, Pick, type Opt, ExtLink, Alert, Panel, lead as leads } from '../settings/ui';
 import { job, post } from '../actions';
-import { confirmDialog, toast } from '../feedback';
+import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
 import { cancelJob, jobs, type Job, type JobView } from '../job';
 import { LastAction } from '../lastaction';
 import { t, tn, tr } from '../i18n';
@@ -26,6 +26,8 @@ type Data = {
 };
 type Choice = { model: string; runner: 'ollama' | 'lmstudio' };
 
+// the ids a model card names its parts by (its name, its size, its state)
+const lm = (part: string, i: number) => `lm-${part}-${i}`;
 const gb = (b?: number | null) => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
 // a runner's state in the same words on this page and in Setup (wizard.runner_state)
 const RSTATE: Record<string, string> = { running: t('running'), stopped: t('installed, not running'), not_installed: t('not installed') };
@@ -86,6 +88,27 @@ function PullBar({ j, name }: { j: Job; name: string }) {
 
 const about = (bytes?: number | null) => (bytes ? t('about {n} GB', { n: String(Math.max(1, Math.round(bytes / 1e9))) }) : '');
 
+/** The background model applies the moment it is picked, with Undo in the toast; a refused pick puts the old one back. */
+function Background({ value, opts, set }: { value: string; opts: Opt[]; set: (v: string) => void }) {
+  const [on, mark] = useSaved();
+  const box = useRef<HTMLSpanElement>(null);
+  const put = (v: string) => post('/api/llm/settings', { background_model: v });
+  const pick = async (v: string) => {
+    const was = value;
+    set(v);
+    if (!(await put(v))) { set(was); return; }
+    mark(box.current);
+    toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { set(was); void put(was).then(reload); }] });
+    void reload();
+  };
+  return (
+    <>
+      <Pick id="llm-bg" name={t('Model for background work')} value={value} onChange={pick} groups={[{ items: opts }]} />
+      <span ref={box}><SavedMark on={on} /></span>
+    </>
+  );
+}
+
 function Model({ d }: { d: Data }) {
   const ollama = d.ollama ?? [], lms = d.models ?? [];
   // every chat model already installed, in either runner (embedding models left out by the server)
@@ -112,7 +135,7 @@ function Model({ d }: { d: Data }) {
   if (d.background_model && !names.includes(d.background_model)) bgOpts.push({ value: d.background_model, label: t('{name} (not found now)', { name: d.background_model }), soft: true });
   const acts = (
     <>
-      <Button variant="primary" disabled={none} aria-describedby={none ? 'llm-need' : undefined}
+      <Button variant={leads(!none)} disabled={none} aria-describedby={none ? 'llm-need' : undefined}
         onClick={async () => saved(await post('/api/llm/settings', { model: chosen!.model, runner: chosen!.runner }))}>{t('Save choice')}</Button>
       <Button disabled={none || chosen?.runner !== 'lmstudio'} aria-describedby={none ? 'llm-need' : undefined} onClick={() => job('/api/llm/load', { model: chosen!.model })}>{t('Load')}</Button>
       <Button disabled={none} aria-describedby={none ? 'llm-need' : undefined} onClick={() => job('/api/llm/test', {})}>{t('Test')}</Button>
@@ -126,12 +149,12 @@ function Model({ d }: { d: Data }) {
             const on = sel === String(i), inUse = i === at;
             return (
               <div key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
-                <ChoiceCard value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={`lm-n-${i}`} aria-describedby={`${c.size ? `lm-s-${i} ` : ''}lm-t-${i}`}>
+                <ChoiceCard value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={lm('n', i)} aria-describedby={(c.size ? [lm('s', i), lm('t', i)] : [lm('t', i)]).join(' ')}>
                   <span className="lm-top">
-                    <span className="lm-name" id={`lm-n-${i}`}>{c.model}</span>
-                    {c.size && <span className="callno" id={`lm-s-${i}`}>{c.size}</span>}
+                    <span className="lm-name" id={lm('n', i)}>{c.model}</span>
+                    {c.size && <span className="callno" id={lm('s', i)}>{c.size}</span>}
                   </span>
-                  <span className="lm-state" id={`lm-t-${i}`}>
+                  <span className="lm-state" id={lm('t', i)}>
                     <span className="lm-dl"><Check size={16} strokeWidth={2} aria-hidden="true" />{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
                     {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
                   </span>
@@ -169,10 +192,7 @@ function Model({ d }: { d: Data }) {
           } }} />
         <SettingsRow label={t('Model for background work (optional)')}
           detail={t('Browsing imports and site descriptions run while you are away, so a larger, slower model can do them better (for example a 9B model while Chat uses a 2B one). If it does not answer, the model above is used. Two models can sit in memory at once, so with 8 GB of graphics memory or less, leave this as the same model.')}
-          actions={<>
-            <Pick id="llm-bg" name={t('Model for background work')} value={bg} onChange={setBg} groups={[{ items: bgOpts }]} />
-            <Button aria-label={t('Save: Model for background work')} onClick={async () => saved(await post('/api/llm/settings', { background_model: bg }))}>{t('Save')}</Button>
-          </>} />
+          actions={<Background value={bg} opts={bgOpts} set={setBg} />} />
       </Panel>
     </>
   );
@@ -201,7 +221,7 @@ function RunnerFoot({ d }: { d: Data }) {
 
 const Num = ({ children }: { children: string }) => <span className="num">{children}</span>;
 
-function Download({ d }: { d: Data }) {
+function Download({ d, lead }: { d: Data; lead: boolean }) {
   const [name, setName] = useState('');
   const [more, setMore] = useState(moreOpen);
   const rec = d.recommend, hw = d.hardware;
@@ -216,7 +236,7 @@ function Download({ d }: { d: Data }) {
   };
   return (
     <Panel title={t('Download an Ollama model')} id="llm-download">
-      {hw && rec && <SettingsRow label={t('This computer')} value={t('{hw}: {model} suits it', { hw: hw.label, model: rec.label })} actions={use(rec, true)} />}
+      {hw && rec && <SettingsRow label={t('This computer')} value={t('{hw}: {model} suits it', { hw: hw.label, model: rec.label })} actions={use(rec, lead)} />}
       {larger.length > 0 && (
         <Collapsible.Root className="st-fold" open={more} onOpenChange={(o) => { moreOpen = o; setMore(o); }}>
           <Collapsible.Trigger className="st-more">
@@ -248,7 +268,7 @@ function Llm({ d }: { d: Data }) {
       {d.hardware?.label && <p className="lm-hw"><span>{t('This laptop')}</span><span className="num">{d.hardware.label}</span></p>}
       <Model d={d} />
       <RunnerFoot d={d} />
-      <Download d={d} />
+      <Download d={d} lead={!(d.ollama?.length || d.models?.length)} />
       <LastAction section="llm" />
     </>
   );

@@ -463,29 +463,29 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_id_switch_is_one_box_with_its_own_save_that_posts_hide_ids_and_reads_again(
-    tmp_path, url
-):
-    box = "#connect-see [role=checkbox]"
+def test_the_id_switch_asks_before_showing_ids_posts_hide_ids_undoes_and_reads_again(tmp_path, url):
+    box = "#connect-see [role=switch]"
     out = cpage(
         tmp_path,
         url,
         connect_payload(),
         [
             ev(
-                f"[document.querySelector('{box}').getAttribute('aria-checked'), document.querySelector('{box}').closest('.kr-row').querySelector('.kr-head').textContent, document.querySelector('#connect-see .kr-detail').textContent, document.querySelector('#connect-see input').id, [...document.querySelectorAll('#connect-see .st-head .k-btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.dataset.variant === 'primary'])]"
+                f"[document.querySelector('{box}').getAttribute('aria-checked'), document.querySelector('{box}').closest('.kr-row').querySelector('.kr-head').textContent, document.querySelector('#connect-see .kr-detail').textContent, document.querySelector('#connect-see input').id, document.querySelectorAll('#connect-see .k-btn:not(.toast .k-btn)').length]"
             ),
-            click(box),
-            wait(300),
-            ev(
-                "[window.__posts.length, !!document.querySelector('#connect-see .saved'), document.querySelector('#connect-see [role=checkbox]').getAttribute('aria-checked')]"
-            ),
-            click("#connect-see .st-head .k-btn[data-variant=primary]"),
+            click(box),  # off shows the numbers to cloud apps: it asks first
+            until_skip("!!document.querySelector('#confirm-ok')"),
+            ev("[document.querySelector('.dialog-title').textContent, window.__posts.length]"),
+            click("#confirm-ok"),
             wait(500),
-            ev(POSTS),
+            ev(
+                f"[window.__posts, !!document.querySelector('#connect-see .saved'), document.querySelector('{box}').getAttribute('aria-checked')]"
+            ),
             ev(TOASTS),
             ev(GETS),
-            ev("!!document.querySelector('#connect-see .saved')"),
+            click(".toast .k-btn"),  # Undo
+            wait(500),
+            ev(f"[window.__posts, document.querySelector('{box}').getAttribute('aria-checked')]"),
         ],
     )
     clean(out)
@@ -495,9 +495,14 @@ def test_the_id_switch_is_one_box_with_its_own_save_that_posts_hide_ids_and_read
         and v[0][2].startswith("On (the default): Aadhaar, PAN, passport and card numbers")
         and v[0][3] == "c-ids"
     )
-    assert v[0][4] == [["Save", "Save: What cloud AI apps see", True]]
-    assert v[1] == [0, False, "false"]  # the box only chooses: no post and no Saved mark until Save
-    assert v[2] == [["/api/privacy", {"hide_ids": False}]] and v[3] == ["Saved."] and v[4] == 2
+    assert v[0][4] == 0  # no Save button: the switch applies by itself
+    assert v[1] == ["Show ID numbers to cloud AI apps?", 0]  # nothing posted before the yes
+    assert v[2] == [[["/api/privacy", {"hide_ids": False}]], False, "false"]  # the toast says Saved
+    assert v[3] == ["Saved."] and v[4] == 2
+    assert v[5] == [
+        [["/api/privacy", {"hide_ids": False}], ["/api/privacy", {"hide_ids": True}]],
+        "true",
+    ]
 
 
 @pytest.mark.slow

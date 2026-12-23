@@ -135,7 +135,12 @@ def connect_controls():
         ),  # an app's box only chooses: Apply saves it
         btn(apply_, "Apply…", "/api/connect/plan"),
         btn(".dialog", "Apply", "/api/connect/apply", dialog=True),
-        btn("#connect-see", "Save: What cloud AI apps see", "/api/privacy", {"hide_ids": True}),
+        box(
+            "#connect-see [role=switch]", None
+        ),  # turning ID hiding off only asks (it shows the numbers to cloud apps) ...
+        btn(
+            ".dialog", "Show them", "/api/privacy", {"hide_ids": False}, dialog=True
+        ),  # ... and the yes posts once
         box(
             ".cn-pbox [role=checkbox]", "/api/profiles", None, many=True
         ),  # one post per profile box, each saving the whole set

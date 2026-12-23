@@ -164,7 +164,7 @@ def test_the_paste_card_copies_then_waits_then_says_the_first_call_with_one_dot(
         connect_payload(targets=APPS),
         [
             ev("document.querySelector('#connect-paste [role=status]').textContent"),
-            click("#connect-paste .k-btn[data-variant=primary]"),
+            click("#connect-paste .cn-paste .k-btn"),
             wait(300),
             ev(
                 "[window.__copied, document.querySelector('#connect-paste [role=status]').textContent, document.querySelectorAll('#s-connect .st-dot').length]"
@@ -991,3 +991,34 @@ def test_screenshots_guide_last_step_with_the_call_landed(tmp_path, url, base):
         hash_="#welcome",
         **{"/api/xray": xray(("X", [call(stamp(seconds=-40), 3)]))},
     )
+
+
+# ---- one primary button on a page ----
+
+PRIMARY = (
+    "[...document.querySelectorAll('main .k-btn[data-variant=primary]')].map((b) => b.textContent)"
+)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_each_settings_page_leads_with_at_most_one_primary(tmp_path, url, base):
+    """T1: Setup's one primary is the current step's (the connect step here; the later steps' buttons are not primary). Connect has none
+    at rest (Apply leads only while a box differs; the ledger's Connect and Copy for your agent are not primary). Browsing has none at
+    rest (the cloud form's Save leads only once a field changed)."""
+    out = spage(
+        tmp_path, url, setup_init(two_apps(base, False), stub("/api/xray", xray())), [ev(PRIMARY)]
+    )
+    clean(out)
+    assert out["v"][-1] == ["Connect Claude Desktop"]
+    out = cpage(
+        tmp_path,
+        url,
+        connect_payload(targets=[tgt("claude-desktop", "Claude Desktop")]),
+        [ev(PRIMARY)],
+    )
+    clean(out)
+    assert out["v"][-1] == []
+    out = bpage(tmp_path, url, bsetup(view(), None), [ev(PRIMARY)])
+    clean(out)
+    assert out["v"][-1] == []

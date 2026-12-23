@@ -220,6 +220,13 @@ def _served(monkeypatch, root_committed, **patches):
     return _serve(root_committed)
 
 
+# the job list sits closed behind one line: the first poll opens it, so the harness checks its rows too
+NIGHT_OPEN = (
+    "(() => { const b = document.querySelector('#night .rc-fold-t'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click();"
+    " return document.querySelectorAll('#night .k-status').length >= 2; })()"
+)
+
+
 def _a11y(tmp_path, monkeypatch, root_committed, hash_, ready, **patches):
     srv, app = _served(monkeypatch, root_committed, **patches)
     try:
@@ -319,7 +326,11 @@ def test_tonight_full_passes_the_accessibility_harness(tmp_path, monkeypatch, ro
             "events": events,
         },
     )
-    ready = "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && document.querySelectorAll('#night .k-status').length >= 2 && !!document.querySelector('.wu-wait .rcard')"
+    ready = (
+        "!!document.querySelector('#saves .wu-row button[aria-label^=\"Undo: \"]') && "
+        + NIGHT_OPEN
+        + " && !!document.querySelector('.wu-wait .rcard')"
+    )
     _a11y(
         tmp_path,
         monkeypatch,
@@ -489,10 +500,7 @@ def test_screenshots(tmp_path, url):
             "wrapup",
             "#tonight",
             full,
-            until(
-                "!!document.querySelector('#saves .wu-row') && document.querySelectorAll('#night .k-status').length >= 2",
-                8000,
-            ),
+            until("!!document.querySelector('#saves .wu-row') && " + NIGHT_OPEN, 8000),
         ),
         (
             "wrapup-empty",
@@ -588,13 +596,15 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
             stub("/api/receipts", {"receipts": _w4_receipts(), "undo_for": 3600}),
             {"op": "reload"},
-            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .k-status')", 8000),
+            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .rc-fold-t')", 8000),
             wait(300),
             N("figs", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
             N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),
             N("five", "(() => { const c = document.querySelector('.wu-wait'); return [c.querySelector('h2').textContent, c.querySelector('.wu-clear').textContent, c.querySelector('.wu-acts .k-btn').textContent, c.querySelector('.wu-acts .k-btn').dataset.variant]; })()"),
-            N("outside", "[...document.querySelectorAll('#night .wu-row .wu-t')].map((x) => x.textContent)"),
             N("fold", "(() => { const t = document.querySelector('#night .rc-shown button'); return [t.textContent, t.getAttribute('aria-expanded')]; })()"),
+            click("#night .rc-shown button"),
+            wait(300),
+            N("outside", "[...document.querySelectorAll('#night .wu-row .wu-t')].map((x) => x.textContent)"),
             N("bars", "getComputedStyle(document.querySelector('#today .wu-pulse')).height"),
         ],
     )  # fmt: skip
@@ -611,7 +621,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
         "Open Needs you",
         "primary",
     ]
-    # the steps sit under one line that says how many ran; it starts open because a step failed
+    # the steps sit under one line that says how many ran and how many need a look; it starts closed, and opens on a click
     assert n["outside"] == [
         "File into topics",
         "Read chats",
@@ -619,7 +629,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
         "Forgetting",
         "Rollup pages",
     ]
-    assert n["fold"] == ["4 of 5 jobs ran", "true"]
+    assert n["fold"] == ["4 of 5 jobs ran, 1 needs a look", "false"]
     bars = n["bars"]
     assert float(bars[:-2]) >= 90
     clean(out)

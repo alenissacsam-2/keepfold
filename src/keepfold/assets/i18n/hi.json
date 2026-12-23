@@ -22,6 +22,10 @@
   "(the first {cut} are searched)": "(पहले {cut} में खोजा जाता है)",
   "(this part of the page is empty now)": "(पेज का यह हिस्सा अब खाली है)",
   "{done} of {total} jobs ran": "{total} में से {done} काम चले",
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "one": "{total} में से {done} काम चले, {n} को देखना है",
+    "other": "{total} में से {done} काम चले, {n} को देखना है"
+  },
   "{n} need you.": "आपको {n} पर ध्यान देना है।",
   "{n} needs you.": "आपको {n} पर ध्यान देना है।",
   "+{n}": "+{n}",
@@ -1213,9 +1217,6 @@
   "Save to your brain": "अपने ब्रेन में सेव करें",
   "Save your work in it first.": "पहले उसमें अपना काम सेव करें।",
   "Save: Cloud model": "सेव करें: क्लाउड मॉडल",
-  "Save: Model for background work": "सेव करें: बैकग्राउंड के काम के लिए मॉडल",
-  "Save: Privacy": "सेव करें: प्राइवेसी",
-  "Save: What cloud AI apps see": "सेव करें: क्लाउड AI ऐप क्या देखते हैं",
   "Save: {text}": "सेव करें: {text}",
   "Saved": "सेव हुआ",
   "Saved AI chats": "सेव की गई AI चैट",
@@ -2523,5 +2524,11 @@
   "Hold to delete": "हटाने के लिए दबाए रखें",
   "Hold to delete all chats": "सारी चैट हटाने के लिए दबाए रखें",
   "Hold to forget": "भूलने के लिए दबाए रखें",
-  "Hold to uninstall Keepfold": "Keepfold अनइंस्टॉल करने के लिए दबाए रखें"
+  "Hold to uninstall Keepfold": "Keepfold अनइंस्टॉल करने के लिए दबाए रखें",
+  "Let cloud AI apps read your browsing?": "क्लाउड AI ऐप को अपनी ब्राउज़िंग पढ़ने दें?",
+  "Let them read": "पढ़ने दें",
+  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": "Claude, Gemini और ChatGPT जैसे क्लाउड AI ऐप Keepfold के ज़रिए आपकी खोली हुई साइटें, उनके पेज टाइटल और आपकी खोजें पढ़ेंगे, सिवाय उन श्रेणियों के जो \"सिर्फ़ लोकल AI\" या \"सेव न करें\" पर हैं।",
+  "Show ID numbers to cloud AI apps?": "क्लाउड AI ऐप को ID नंबर दिखाएँ?",
+  "Show them": "दिखाएँ",
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": "आपके पेजों पर मौजूद आधार, PAN, पासपोर्ट और कार्ड नंबर Claude, ChatGPT, Gemini और दूसरे क्लाउड AI ऐप तक जैसे के तैसे पहुँचेंगे।"
 }

@@ -21,6 +21,10 @@
   "(the first {cut} are searched)": "(ആദ്യത്തെ {cut} എണ്ണം തിരയും)",
   "(this part of the page is empty now)": "(പേജിന്റെ ഈ ഭാഗം ഇപ്പോൾ ശൂന്യമാണ്)",
   "{done} of {total} jobs ran": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി",
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "one": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി, {n} എണ്ണം നോക്കേണ്ടതുണ്ട്",
+    "other": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി, {n} എണ്ണം നോക്കേണ്ടതുണ്ട്"
+  },
   "{n} need you.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്.",
   "{n} needs you.": "{n} എണ്ണത്തിന് നിങ്ങളെ ആവശ്യമുണ്ട്.",
   "+{n}": "+{n}",
@@ -1212,9 +1216,6 @@
   "Save to your brain": "നിങ്ങളുടെ ബ്രെയിനിലേക്ക് സേവ് ചെയ്യുക",
   "Save your work in it first.": "ആദ്യം അതിൽ നിങ്ങളുടെ ജോലി സേവ് ചെയ്യൂ.",
   "Save: Cloud model": "സേവ് ചെയ്യുക: ക്ലൗഡ് മോഡൽ",
-  "Save: Model for background work": "സേവ് ചെയ്യുക: ബാക്ക്ഗ്രൗണ്ട് ജോലിക്കുള്ള മോഡൽ",
-  "Save: Privacy": "സേവ് ചെയ്യുക: സ്വകാര്യത",
-  "Save: What cloud AI apps see": "സേവ് ചെയ്യുക: ക്ലൗഡ് AI ആപ്പുകൾ എന്തു കാണുന്നു",
   "Save: {text}": "സേവ് ചെയ്യുക: {text}",
   "Saved": "സേവ് ചെയ്തു",
   "Saved AI chats": "സേവ് ചെയ്ത AI ചാറ്റുകൾ",
@@ -2522,5 +2523,11 @@
   "Hold to delete": "ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
   "Hold to delete all chats": "എല്ലാ ചാറ്റുകളും ഡിലീറ്റ് ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
   "Hold to forget": "മറക്കാൻ അമർത്തിപ്പിടിക്കുക",
-  "Hold to uninstall Keepfold": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക"
+  "Hold to uninstall Keepfold": "Keepfold അൺഇൻസ്റ്റാൾ ചെയ്യാൻ അമർത്തിപ്പിടിക്കുക",
+  "Let cloud AI apps read your browsing?": "ക്ലൗഡ് AI ആപ്പുകൾക്ക് നിങ്ങളുടെ ബ്രൗസിങ് വായിക്കാൻ അനുമതി നൽകണോ?",
+  "Let them read": "വായിക്കാൻ അനുവദിക്കുക",
+  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": "Claude, Gemini, ChatGPT പോലുള്ള ക്ലൗഡ് AI ആപ്പുകൾ Keepfold വഴി നിങ്ങൾ തുറക്കുന്ന സൈറ്റുകളും അവയുടെ പേജ് തലക്കെട്ടുകളും നിങ്ങളുടെ തിരയലുകളും വായിക്കും; \"ലോക്കൽ AI മാത്രം\" അല്ലെങ്കിൽ \"സേവ് ചെയ്യരുത്\" എന്ന് വെച്ച വിഭാഗങ്ങൾ ഒഴികെ.",
+  "Show ID numbers to cloud AI apps?": "ക്ലൗഡ് AI ആപ്പുകൾക്ക് ID നമ്പറുകൾ കാണിക്കണോ?",
+  "Show them": "കാണിക്കുക",
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": "നിങ്ങളുടെ പേജുകളിലെ ആധാർ, PAN, പാസ്‌പോർട്ട്, കാർഡ് നമ്പറുകൾ അതേപടി Claude, ChatGPT, Gemini തുടങ്ങിയ ക്ലൗഡ് AI ആപ്പുകളിലേക്ക് എത്തും."
 }

@@ -371,6 +371,15 @@
     ],
     "plural": false
   },
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "About me": {
     "where": [
       "dash"
@@ -2187,6 +2196,15 @@
     "files": [
       "src/screens/browse.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -6834,12 +6852,30 @@
     ],
     "plural": false
   },
+  "Let cloud AI apps read your browsing?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Let the mascot fidget": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Let them read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -11263,9 +11299,7 @@
       "src/ShellStory.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx",
-      "src/screens/browse.tsx",
-      "src/screens/connect.tsx",
-      "src/screens/llm.tsx"
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -11338,33 +11372,6 @@
     ],
     "files": [
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Save: Model for background work": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/llm.tsx"
-    ],
-    "plural": false
-  },
-  "Save: Privacy": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Save: What cloud AI apps see": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -12091,6 +12098,15 @@
     ],
     "plural": false
   },
+  "Show ID numbers to cloud AI apps?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Show a message": {
     "where": [
       "app"
@@ -12261,6 +12277,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Show them": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -14186,6 +14211,9 @@
       "src/ShellStory.tsx",
       "src/actions.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
+      "src/screens/llm.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -17772,6 +17800,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": false
+  },
+  "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "{found} found, {on} connected": {
     "where": [
