@@ -39,7 +39,9 @@ def seeded(root):
     )
     xray.record(v, "keepfold_prime", "claude-code", {"preferences": ["^c-aaaaa", "page-x"]}, {}, 10)
     for c in ("warm", "warm", "cold", "lost"):
-        prime_hook.ring_add(root, {"c": c, "ms": 5})
+        # wait=5: the X-ray rows above flush on the log writer's thread under the vault lock, and
+        # ring_add skips a row when the lock is busy past its 0.2 s (a slow Windows CI lost three)
+        prime_hook.ring_add(root, {"c": c, "ms": 5}, wait=5)
     return root
 
 
