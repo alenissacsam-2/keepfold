@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Command } from 'cmdk';
 import { FileText, type LucideIcon } from 'lucide-react';
 import * as m from 'motion/react-m';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
@@ -10,7 +10,8 @@ import { useStore } from '../store';
 import { Icon, Kbd, MoonGlyph, Pill, SunGlyph } from '../kit';
 import { useTheme } from '../theme';
 import { marked } from '../title';
-import { CSS_EASE, DUR, SPRING, canMove } from '../motion';
+import { SPRING, canMove } from '../motion';
+import { morphClose, morphOpen } from '../morph';
 import { copyText } from './copy';
 import { hasWord } from './aliases';
 import { closePalette, palette } from './layers';
@@ -26,8 +27,8 @@ import { dash, type Home } from './store';
 // style element through RemoveScroll) inside a Base UI Dialog. cmdk only lists and selects: filtering is
 // ours (shouldFilter false), because the Pages group is a page search with its own ranking.
 // Motion (4.3 #7 and #8, dash.css): the scrim fades and the box scales .98 to 1; asked by a pointer from a control (the rail's search field, the
-// folded rail's icon, the dock), the box opens out of that control's own box (morphFrom). Asked by a key (Ctrl+K) or under reduced motion it has no
-// movement at all; reduced motion keeps the fade.
+// folded rail's icon, the dock), the box grows out of that control's own box and closes back into it (morph.ts: transform only, a spring that squishes a
+// little, the contents fade in late). Asked by a key (Ctrl+K) or under reduced motion it has no movement at all, only a quick fade.
 type Row = { value: string; title: string; sub?: string; words?: string[]; right: ReactNode; icon?: LucideIcon; run: () => void; page?: true };
 type Group = { heading: string; rows: Row[] };
 const APP_PLACES = (['chat', 'review', 'tonight', 'settings'] as const).map((id) => ITEMS[id]);
@@ -101,27 +102,6 @@ function actionRows(theme: { day: boolean; toggle: () => void }): Row[] {
   return [review, theming];
 }
 
-/**
- * Open the palette out of the control that asked for it: the box is clipped to that control's size at the top of the palette (where the search
- * input is) and carried from the control's place to its own, while the clip grows to the full box. Only transform and clip-path move, the text is
- * never scaled. Nothing runs for a key, reduced motion, or when no control asked (the box then scales .98 to 1 in CSS).
- */
-function morphFrom(box: HTMLElement, from: HTMLElement | null) {
-  if (!canMove() || !from?.isConnected) return;
-  box.dataset.morph = ''; // CSS: no scale from the starting style while the clip does the opening, and the box is measured without it
-  const f = from.getBoundingClientRect(), p = box.getBoundingClientRect();
-  if (!f.width || !f.height || !p.width) { delete box.dataset.morph; return; }
-  const radius = getComputedStyle(from).borderTopLeftRadius || '16px';
-  const inX = Math.max(0, (p.width - f.width) / 2), inBottom = Math.max(0, p.height - f.height);
-  box.animate(
-    [
-      { transform: `translate(${f.left + f.width / 2 - (p.left + p.width / 2)}px, ${f.top + f.height / 2 - (p.top + f.height / 2)}px)`, clipPath: `inset(0px ${inX}px ${inBottom}px ${inX}px round ${radius})` },
-      { transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 0px)' },
-    ],
-    { duration: DUR.sheetIn, easing: CSS_EASE.inOut },
-  );
-}
-
 // the result groups, one row each; picking a row (Enter or click) runs it
 /** The rows; the selected one carries a pill that glides to the next (layoutId, spring `lens`) for a pointer and jumps for a key or reduced motion. A new query
  *  re-keys the pill, so results typed in never glide. */
@@ -156,7 +136,9 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const input = useRef<HTMLInputElement>(null);
   const asker = useRef(from); // the control that asked, read once when the box mounts
   asker.current = from;
-  const mounted = useCallback((box: HTMLDivElement | null) => { if (box) morphFrom(box, asker.current); }, []);
+  const box = useRef<HTMLDivElement | null>(null);
+  const mounted = useCallback((el: HTMLDivElement | null) => { box.current = el; if (el) morphOpen(el, asker.current); }, []);
+  useLayoutEffect(() => { if (!open && box.current) morphClose(box.current, asker.current); }, [open]);
 
   const groups = useMemo(() => (home ? build(home, q.trim(), sections, theme) : []), [home, q, sections, theme.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = groups.flatMap((g) => g.rows);

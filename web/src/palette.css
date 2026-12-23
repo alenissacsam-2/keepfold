@@ -1,12 +1,19 @@
-/* The app palette (AppPalette.tsx): a floating layer, so it takes glass (shell/tokens.css). Keyboard opens and closes it with no motion. */
-.scrim.apal-scrim { z-index: 55; transition: opacity 80ms linear; }
+/* The app palette (AppPalette.tsx): a floating layer, so it takes glass (shell/tokens.css). A key only fades it (the keyboard rule in base.css lets opacity
+   through and snaps the scale). A pointer on a control grows it out of that control (morph.ts sets data-morph and runs the transform itself). */
+.scrim.apal-scrim { z-index: 55; transition: opacity var(--dur-pop-in) linear; }
 .apal {
   position: fixed; left: 50%; top: 14vh; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px)); max-height: 70dvh;
   translate: -50% 0; overflow: hidden; color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: calc(var(--radius-control) * var(--brm));
   transition: opacity 160ms var(--ease-fold), transform 160ms var(--ease-fold);
 }
-.apal[data-starting-style], .apal[data-ending-style] { opacity: 0; transform: scale(0.98); }
-html[data-input="key"] :is(.apal, .apal-scrim) { transition: none !important; } /* beats the keyboard rule in base.css, which keeps fades */
+.apal[data-starting-style] { opacity: 0; transform: scale(0.98); }
+.apal[data-ending-style] { opacity: 0; transform: scale(0.99); transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); } /* out is shorter than in */
+.scrim.apal-scrim[data-ending-style] { transition-duration: var(--dur-sheet-out); }
+html[data-input="key"] .scrim.apal-scrim { transition-duration: 80ms; } /* a key fades the dim too (base.css makes a scrim snap) */
+html[data-input="key"] .apal, html[data-input="key"] .apal[data-starting-style], html[data-input="key"] .apal[data-ending-style] { transform: none; } /* a key never moves: only the fade is left */
+@media (prefers-reduced-motion: reduce) { .apal[data-starting-style], .apal[data-ending-style] { transform: none; } }
+.apal[data-morph] { transform-origin: 0 0; transition: none; } /* WAAPI moves it: no CSS scale from the starting or ending style, no CSS fade */
+.apal[data-morph][data-starting-style], .apal[data-morph][data-ending-style] { opacity: 1; transform: none; }
 .apal-input { flex: none; box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 20px; font: inherit; font-size: var(--text-md); color: var(--color-ink); background: transparent; border: 0; border-bottom: 1px solid var(--color-crease); }
 .apal-input:focus-visible { outline: none; box-shadow: inset 0 -1px 0 var(--color-crease); } /* the box holds focus from the start (the caret shows it): the divider stays a quiet crease hairline, not a thick edge-coloured rule */
 @media (forced-colors: active) { .apal-input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } }

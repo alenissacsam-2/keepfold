@@ -481,7 +481,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             E("empty_items", ITEMS),
             E(
                 "no_anim",
-                "document.getAnimations().filter((a) => !a.effect.target.closest('.ks-side, .ks-mascot') && (!a.timeline || a.timeline.constructor === DocumentTimeline)).length",
+                "document.getAnimations().filter((a) => !a.effect.target.closest('.ks-side, .ks-mascot') && (!a.timeline || a.timeline.constructor === DocumentTimeline) && a.effect.getKeyframes().some((k) => Object.keys(k).some((p) => /transform|translate|scale|clipPath/.test(p)))).length",
             ),
             key("Tab", "Tab", 9),
             E("tab1", "document.activeElement.className"),
@@ -540,7 +540,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             "Vault & Settings",
         ][-9:]
     )
-    assert v["no_anim"] == 0  # no open motion
+    assert v["no_anim"] == 0  # opened by a key: a fade only, nothing moves
     assert v["tab1"] == v["tab2"] == "pal-input"  # Tab stays on the search box
     assert (
         v["sel0"] == 0 and v["up_at_top"] == 0 and v["down_at_end"] == v["n_items"] - 1
@@ -681,7 +681,10 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
             READY,
             *OPEN_PAL,
             E("frames", FRAMES),
-            E("anims", "document.getAnimations().length"),
+            E(
+                "anims",
+                "document.getAnimations().filter((a) => !a.effect.target.closest('.ks-side, .ks-mascot') && a.effect.getKeyframes().some((k) => Object.keys(k).some((p) => /transform|translate|scale|clipPath/.test(p)))).length",
+            ),
             E(
                 "css",
                 "[getComputedStyle(document.querySelector('.palette')).transitionProperty, getComputedStyle(document.querySelector('.pal-scrim')).transitionProperty, getComputedStyle(document.querySelector('.palette')).animationName]",
@@ -709,7 +712,9 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
     )
     v = out["by"]
     # reduced motion: no animation, no keyframes, and nothing that moves in the transitions (the fade stays, tokens.css)
-    assert v["anims"] <= 1 and v["css"][2] == "none"  # at most the 120 ms fade
+    assert (
+        v["anims"] == 0 and v["css"][2] == "none"
+    )  # nothing moves (the 120 ms fades of the box and its scrim stay)
     # opened by a key it has no transition at all; opened by a pointer it would fade (never move)
     assert "transform" not in v["css"][0] and "transform" not in v["css"][1]
     assert (

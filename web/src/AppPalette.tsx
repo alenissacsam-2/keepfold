@@ -1,14 +1,16 @@
 /* The app's command palette: a Base UI Dialog around a plain combobox and listbox (ARIA 1.2: the input keeps focus, aria-activedescendant
    names the active option). No cmdk here: its bundled Radix dialog carries a style-element injector the app's CSP must never see.
    Ctrl+K (Cmd+K) toggles it. It acts: rows are actions from the registry (palette.ts) grouped by verb, recents first on an empty
-   query, and an "Ask" row on any text. Keyboard first: opened or closed by a key it has no motion at all; opened by a pointer the
-   backdrop dims (80 ms) and the palette scales .98 to 1 (160 ms). Results never animate while typing. The selected row's pill glides between rows (layoutId, spring `lens`) for a pointer, and jumps for a key or reduced motion. */
+   query, and an "Ask" row on any text. Keyboard first: a key (or reduced motion) only fades it, 160 ms, with no movement. A pointer on a control (the sidebar's
+   search pill) opens it out of that control and closes it back into it (morph.ts: transform only, a spring that squishes a little, the contents fade in late);
+   with no control to grow from it scales .98 to 1. Results never animate while typing. The selected row's pill glides between rows (layoutId, spring `lens`) for a pointer, and jumps for a key or reduced motion. */
 import { Dialog } from '@base-ui/react/dialog';
 import { Search } from 'lucide-react';
 import * as m from 'motion/react-m';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, headText, type PaletteAction } from './palette';
 import { t } from './i18n';
+import { morphClose, morphOpen } from './morph';
 import { SPRING, canMove } from './motion';
 import { show } from './route';
 import { useStore } from './store';
@@ -46,11 +48,16 @@ export function PaletteButton({ className }: { className?: string }) {
 }
 
 export default function AppPalette() {
-  const { open } = useStore(paletteUi);
+  const { open, from } = useStore(paletteUi);
   useStore(registryVersion);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const asker = useRef(from); // the control that asked, read when the box mounts and when it closes
+  asker.current = from;
+  const mounted = useCallback((el: HTMLDivElement | null) => { box.current = el; if (el) morphOpen(el, asker.current); }, []);
+  useLayoutEffect(() => { if (!open && box.current) morphClose(box.current, asker.current); }, [open]);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
@@ -62,13 +69,8 @@ export default function AppPalette() {
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
-  useEffect(() => {
-    if (!open) {
-      setQ('');
-      setSel(0);
-    }
-  }, [open]);
-  const groups = useMemo(() => (open ? build(q.trim(), actions()) : []), [open, q]);
+  const seen = useRef<Group[]>([]); // the rows as they were when it closed: the box keeps its shape while it leaves
+  const groups = useMemo(() => (open ? (seen.current = build(q.trim(), actions())) : seen.current), [open, q]);
   const flat = groups.flatMap((g) => g.rows);
   const at = Math.max(0, Math.min(sel, flat.length - 1));
   useEffect(() => {
@@ -82,10 +84,10 @@ export default function AppPalette() {
   };
   let n = -1;
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && closePalette()}>
+    <Dialog.Root open={open} onOpenChange={(o) => !o && closePalette()} onOpenChangeComplete={(o) => { if (!o) { setQ(''); setSel(0); } }}>
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim apal-scrim" />
-        <Dialog.Popup id="palette" className="apal" aria-modal="true" initialFocus={() => input.current}
+        <Dialog.Popup ref={mounted} id="palette" className="apal" aria-modal="true" initialFocus={() => input.current}
           onKeyDown={(e) => { if (e.key === 'Tab') { e.preventDefault(); input.current?.focus(); } }}>
           <Dialog.Title className="visually-hidden">{t('Search and actions')}</Dialog.Title>
           <input
