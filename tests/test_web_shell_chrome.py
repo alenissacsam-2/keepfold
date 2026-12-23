@@ -731,3 +731,32 @@ def test_the_phone_plus_is_the_ember_fill_and_the_capture_field_takes_the_dock_f
     assert fill == "rgb(186, 78, 54)" and ratio >= 4.5, (fill, ratio)  # --primary under --on-primary
     assert outline == "none" and "inset" in shadow and "0px 0px 0px 4px" in shadow, shadow  # the dock's rim, 1.5 px ring and 4 px halo, no bright 2 px outline
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+# T4: the cross-document view transition skips on a key press and swallows an aborted one (firstpaint.ts handles pageswap and pagereveal)
+VT = """(() => {
+  const fake = (rejects) => { const c = {skips: 0}; c.vt = {skipTransition() { c.skips++; }, ready: rejects ? Promise.reject(new Error('aborted')) : Promise.resolve(), finished: rejects ? Promise.reject(new Error('aborted')) : Promise.resolve()}; return c; };
+  const fire = (name, c) => { const e = new Event(name); e.viewTransition = c.vt; dispatchEvent(e); };
+  const out = [];
+  document.documentElement.dataset.input = 'pointer';
+  const a = fake(false); fire('pageswap', a); fire('pagereveal', a); out.push(a.skips);
+  document.documentElement.dataset.input = 'key';
+  const b = fake(false); fire('pageswap', b); fire('pagereveal', b); out.push(b.skips);
+  fire('pagereveal', fake(true));
+  window.__unhandled = 0; addEventListener('unhandledrejection', () => window.__unhandled++);
+  return out;
+})()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_pageswap_and_pagereveal_skip_the_fade_on_a_key_and_swallow_an_aborted_transition(tmp_path, url):
+    out = run_page(
+        tmp_path,
+        url + "#status",
+        [READY, ev(VT), wait(300), ev("window.__unhandled")],
+        init=[STUB, BUSINESS],
+    )
+    assert out["vals"][-2] == [0, 2]  # a pointer keeps the fade; a key skips it on both events
+    assert out["vals"][-1] == 0  # the rejected `ready` and `finished` were caught
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0

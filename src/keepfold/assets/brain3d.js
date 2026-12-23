@@ -3867,6 +3867,8 @@ void main() {
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
       const boxes = keepOut.slice(), at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
       const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+      // a topic or group name keeps 4 px clear of every label already placed (the hub callouts go first), so two never touch
+      const roomy = (r) => fits([r[0] - 4, r[1] - 4, r[2] + 4, r[3] + 4]);
       // the galaxy: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
       // with the morph; the topic plates the brain's margin columns use are free while it shows
       if (morph > 0 && GX && lm !== 'none') {
@@ -3879,7 +3881,7 @@ void main() {
           const q = at(i), text = lobeText[k];
           if (!q || q[0] < 0 || q[1] < 8 || q[1] > H - 8) continue;
           const r = [q[0] + 8, q[1] - 9, q[0] + textW(text, 13) + 24, q[1] + 9];
-          if (r[2] > W || !fits(r)) continue;
+          if (r[2] > W || !roomy(r)) continue;
           boxes.push(r);
           setPlate(lobePl[sj], text, q[0] + 14, q[1], false, 13, morph, V3 ? LABC[k] : null);
           lobePl[sj++].k = k;
@@ -3980,7 +3982,7 @@ void main() {
           const a = anchorT(k), q = proj(a[0], a[1], a[2]);
           if (!q) continue;
           const text = lobeText[k], w = textW(text, 12), r = [q[0] - w / 2 - 4, q[1] - 9, q[0] + w / 2 + 4, q[1] + 9];
-          if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !fits(r)) continue;
+          if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !roomy(r)) continue;
           boxes.push(r);
           const pl = namePl[nj++];
           setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.35 : hover >= 0 ? 0.35 : 0.9, LABC[k]);
@@ -4004,7 +4006,7 @@ void main() {
           const a = spot(g), q = proj(a[0], a[1], a[2]);
           if (!q || q[0] < 0 || q[1] < 8 || q[0] > W || q[1] > H - 8) continue;
           const w = textW(g.text, 11.5), r = [q[0] - w / 2 - 5, q[1] - 9, q[0] + w / 2 + 5, q[1] + 9];
-          if (!fits(r)) continue;
+          if (!roomy(r)) continue;
           boxes.push(r);
           const op = focus >= 0 && g.k !== focus ? 0.35 : hover >= 0 ? 0.4 : 0.85;
           setPlate(groupPl[gj++], g.text, q[0] - w / 2, q[1], false, 11.5, op, V3 ? LABC[g.k] : null);

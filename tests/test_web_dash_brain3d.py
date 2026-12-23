@@ -442,3 +442,29 @@ def test_names_end_at_a_word_the_due_chip_says_its_scope_the_filter_frames_its_m
     assert v["fold1"] == ["false", 0]
     assert v["card"] == longest  # the biggest cluster first (made_up's first, renamed here)
     assert out["errors"] == [] and out["csp"] == []
+
+
+# B5/B7: the stage's labels never overlap each other (topic names, group names and the hub callouts), over a few seconds of the idle spin
+PLATES = """(() => { const out = []; for (const g of document.querySelectorAll('.brain-host svg g')) { const r = g.querySelector(':scope > rect'); if (!r || !g.querySelector(':scope > text')) continue; let el = g, hid = false; while (el && el.tagName !== 'svg') { const cs = getComputedStyle(el); if (cs.display === 'none' || +cs.opacity === 0) { hid = true; break; } el = el.parentElement; } if (hid) continue; const b = r.getBoundingClientRect(); out.push([[...g.querySelectorAll(':scope > text')].map((t) => t.textContent).join(' / '), b.left, b.top, b.right, b.bottom]); } const hits = []; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const a = out[i], b = out[j]; if (a[1] < b[3] && a[3] > b[1] && a[2] < b[4] && a[4] > b[2]) hits.push([a[0], b[0]]); } return {n: out.length, hits}; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path, big):
+    sample = [
+        {"op": "eval", "as": f"s{i}", "js": PLATES} if j == 0 else {"op": "wait", "ms": 700}
+        for i in range(5)
+        for j in range(2)
+    ]
+    out = run(
+        tmp_path,
+        snap(tmp_path, big),
+        [
+            {"op": "until", "js": "!!document.querySelector('.brain-host [role=application]')", "ms": 20000},
+            {"op": "wait", "ms": 3000},
+            *sample,
+        ],
+    )
+    seen = [out["by"][f"s{i}"] for i in range(5)]
+    assert max(s["n"] for s in seen) >= 3, seen  # labels did show
+    assert [s["hits"] for s in seen] == [[]] * 5, seen
