@@ -857,6 +857,6 @@ def test_window_ground_matches_the_page_ground():
     dark = kraft(css[css.index("@utility kf-night {") :])  # the night set, said once
     assert (light, dark) == (desktop.LIGHT_GROUND, desktop.DARK_GROUND)
     # the class rule and the system rule (no script) both apply that set
-    system = css[css.index(":root:not([data-theme=\"light\"]) {") :]
+    system = css[css.index(':root:not([data-theme="light"]) {') :]
     assert system.split("}")[0].count("@apply kf-night;") == 1
     assert ':root[data-theme="dark"] {\n  @apply kf-night;' in css
