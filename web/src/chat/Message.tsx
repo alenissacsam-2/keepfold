@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
-import { Btn, Chip, Icon, Pill, Tile } from '../kit';
+import { Btn, Chip, Icon, Pill, Tile, Unfold } from '../kit';
 import Tip from '../Tip';
 import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
@@ -174,6 +174,7 @@ function FactsBox({ f }: { f: Facts }) {
 type Pv = { data?: { kind: string; title?: string; heading?: string; text?: string; locked?: boolean }; error?: string };
 function Passage({ s, p, close, unlock }: { s: Src; p: Pv; close: () => void; unlock: () => void }) {
   return (
+    <Unfold>
     <div className="passage" role="region" aria-label={s.n ? t('Passage {n}', { n: String(s.n) }) : t('Passage')}>
       {p.error ? <p className="soft small">{p.error}</p> : !p.data ? <p className="thinking">{t('Opening the passage…')}</p> : (
         <>
@@ -192,6 +193,7 @@ function Passage({ s, p, close, unlock }: { s: Src; p: Pv; close: () => void; un
         <Btn variant="ghost" sm onClick={close}>{t('Close')}</Btn>
       </div>
     </div>
+    </Unfold>
   );
 }
 

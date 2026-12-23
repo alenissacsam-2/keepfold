@@ -15,6 +15,7 @@ Glass is for floating chrome only (the shell's sidebar, dock, tab bar, sheets): 
 - `Switch`: a setting that applies at once (role switch). The thumb springs and squashes once, on a pointer only. `Row` draws one when `check.switch` is set; a batch applied later keeps the checkbox.
 - `Select`: the one picker for a longer list: a pill trigger with a turning chevron and a matte list that opens from the trigger. Props: `value`, `onChange`, `groups` ([{ label?, items: [{ value, label, lang?, extra? }] }]), `id`, `name`, `className`.
 - `HoldBtn`: hold to confirm, inline, for an irreversible action: fills over 1.2 s, runs back in 200 ms when let go; a bare click (a screen reader) calls `onOpen`, which opens the confirm dialog. Props: `onHold`, `onOpen`, `variant` ('danger' | 'ghost').
+- `Unfold`: a panel that opens in place: its grid row goes 0fr to 1fr while it fades in, so what is below glides down and no text squashes. Mount it when the panel should show; the child keeps its own box. A key or reduced motion snaps the height and keeps the fade.
 - `Kbd`: a keycap, one key each.
 - `Handoff` and `Bone`: loading in three beats: nothing for 300 ms, then the skeleton (static `Bone` bars in the shape of the page) for at least 300 ms, then the content fades in over it (180 ms). `<Handoff ready skeleton={<…/>}>{content}</Handoff>`.
 

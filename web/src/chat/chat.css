@@ -72,9 +72,8 @@
 .cp svg { position: absolute; inset: 0; transition: opacity var(--duration-icon), filter var(--duration-icon); }
 .cp[data-done="false"] .cp-done, .cp[data-done="true"] .cp-copy { opacity: 0; filter: blur(3px); }
 
-/* the open passage unfolds inside the answer */
-.passage { margin: 12px 0 0; padding: 12px 14px; background: var(--fill); border-radius: 14px; animation: chat-unfold var(--duration-unfold) var(--ease-fold); }
-@keyframes chat-unfold { from { opacity: 0; transform: translateY(-4px); } }
+/* the open passage unfolds inside the answer (kit Unfold) */
+.passage { margin: 12px 0 0; padding: 12px 14px; background: var(--fill); border-radius: 14px; }
 .pv-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
 .pv-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
 .tag { padding: 0; border: 0; background: none; font-size: var(--text-xs); color: var(--tx2); }
@@ -164,7 +163,7 @@
   .chat { padding-bottom: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .new-text.k-btn, .passage { animation-name: chat-fade; }
+  .new-text.k-btn { animation-name: chat-fade; }
   .caret { animation: none; }
 }
 

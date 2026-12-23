@@ -185,10 +185,11 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
   background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
 }
 .field .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
-@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.unfold { animation: unfold var(--duration-unfold) var(--ease-fold); }
-/* this rule comes after xray.css's own reduced-motion `.unfold { animation: none }` in the bundle, so it must drop its animation itself */
-@media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }
+/* an opening panel (kit Unfold): the grid row goes 0fr to 1fr while it fades in, no squash. The inner clips 6 px past its edge, so a focus ring is not cut.
+   A key or reduced motion: the row snaps and the fade stays (tokens.css). */
+.unfold { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold), opacity var(--duration-unfold) var(--ease-fold); }
+@starting-style { .unfold { grid-template-rows: 0fr; opacity: 0; } }
+.unfold-in { display: flow-root; min-height: 0; overflow: clip; overflow-clip-margin: 6px; }
 
 /* ---- shared by page bodies that are still the old ones (each goes when its page is rebuilt on shell/ and kit/) ---- */
 /* the segmented choice (the Sound row in vault.tsx): one pill glides to the chosen option */

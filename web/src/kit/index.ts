@@ -15,6 +15,7 @@ export { default as Status } from './Status';
 export { default as Switch } from './Switch';
 export { Tabs, TabPanel } from './Tabs';
 export { default as Tile } from './Tile';
+export { default as Unfold } from './Unfold';
 export { default as Row, Box, type RowProps } from './Row';
 export { default as State } from './State';
 export * from './glyphs';

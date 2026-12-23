@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Chip as KitChip, Row as KRow, State, TabPanel, Tabs } from '../kit';
+import { Chip as KitChip, Row as KRow, State, TabPanel, Tabs, Unfold } from '../kit';
 import { Panel, Empty, Choices, Button, Pick as Picker } from '../settings/ui';
 import { show } from '../route';
 import { post } from '../actions';
@@ -207,11 +207,13 @@ function Dryrun({ g, k }: { g: Client; k: number }) {
         </div>
       </div>
       {r && (
-        <div className="xout inset unfold">
-          <p className="pad soft" role="status">{t('Dry run: {n} characters. Nothing was sent or logged.', { n: String(r.chars) })}</p>
-          <Blocks served={r.served} trimmed={r.trimmed} />
-          {!r.served.length && !r.trimmed.length && <p className="pad soft">{t('Nothing would be served.')}</p>}
-        </div>
+        <Unfold>
+          <div className="xout inset">
+            <p className="pad soft" role="status">{t('Dry run: {n} characters. Nothing was sent or logged.', { n: String(r.chars) })}</p>
+            <Blocks served={r.served} trimmed={r.trimmed} />
+            {!r.served.length && !r.trimmed.length && <p className="pad soft">{t('Nothing would be served.')}</p>}
+          </div>
+        </Unfold>
       )}
     </>
   );
@@ -243,19 +245,21 @@ function Trace({ g, k }: { g: Client; k: number }) {
         </div>
       </div>
       {r && (
-        <div className="xout inset unfold">
-          <p className="pad soft" role="status">{t('Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.', { client: g.client, calls: tn(r.calls, '{n} call', '{n} calls') })}</p>
-          {r.hits.length
-            ? r.hits.map((h, i) => {
-              const x = now(h) as Hit;
-              return (
-                <Row key={`${h.id ?? h.token ?? 'p'}${i}`} title={<Title x={x} />}
-                  sub={<><span className="block">{t('served by {tool}, {when}', { tool: h.tool, when: h.ts ? daysAgo(h.ts, true) : '' })}</span>{h.words && h.words.length > 0 && <span className="block">{t('Shared words: {words}', { words: h.words.join(', ') })}</span>}</>}
-                  actions={<>{h.id && h.kind !== 'me' && <Tog x={x} which="mute" />}{h.id && h.kind === 'claim' && <Button variant="quiet" aria-label={t('Retire: {title}', { title: h.title })} onClick={() => retire(h)}>{t('Retire')}</Button>}</>} />
-              );
-            })
-            : <p className="pad soft">{t("None of what Keepfold gave {client} recently matches this reply. The reply may come from the app's own memory or the model itself.", { client: g.client })}</p>}
-        </div>
+        <Unfold>
+          <div className="xout inset">
+            <p className="pad soft" role="status">{t('Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.', { client: g.client, calls: tn(r.calls, '{n} call', '{n} calls') })}</p>
+            {r.hits.length
+              ? r.hits.map((h, i) => {
+                const x = now(h) as Hit;
+                return (
+                  <Row key={`${h.id ?? h.token ?? 'p'}${i}`} title={<Title x={x} />}
+                    sub={<><span className="block">{t('served by {tool}, {when}', { tool: h.tool, when: h.ts ? daysAgo(h.ts, true) : '' })}</span>{h.words && h.words.length > 0 && <span className="block">{t('Shared words: {words}', { words: h.words.join(', ') })}</span>}</>}
+                    actions={<>{h.id && h.kind !== 'me' && <Tog x={x} which="mute" />}{h.id && h.kind === 'claim' && <Button variant="quiet" aria-label={t('Retire: {title}', { title: h.title })} onClick={() => retire(h)}>{t('Retire')}</Button>}</>} />
+                );
+              })
+              : <p className="pad soft">{t("None of what Keepfold gave {client} recently matches this reply. The reply may come from the app's own memory or the model itself.", { client: g.client })}</p>}
+          </div>
+        </Unfold>
       )}
     </>
   );
@@ -378,10 +382,12 @@ function Compare({ apps }: { apps: Client[] }) {
         </div>
       </div>
       {r && (
-        <div className="xcols unfold">
-          <Column s={r.a} name={r.an} other={r.b} />
-          <Column s={r.b} name={r.bn} other={r.a} />
-        </div>
+        <Unfold>
+          <div className="xcols">
+            <Column s={r.a} name={r.an} other={r.b} />
+            <Column s={r.b} name={r.bn} other={r.a} />
+          </div>
+        </Unfold>
       )}
       <p className="pad soft">{t('Dry run: nothing was sent or logged.')}</p>
     </Panel>

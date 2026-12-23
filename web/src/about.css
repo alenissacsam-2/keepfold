@@ -1,5 +1,5 @@
 /* About you and Business: the help lines, the goal field and the join fields. Token-only. Under reduced motion every transition is
-   off (tokens.css) and the one animation here drops itself. */
+   off (tokens.css). */
 .abt-help { margin: 0; padding: 4px 24px 0; max-width: 62ch; font-size: 14px; color: var(--tx2); }
 .abt-chips { padding: 12px 24px 0; }
 /* the last line of a panel keeps room under it, so the panel edge never touches text or chips (a panel has no padding of its own) */
@@ -8,12 +8,10 @@
 .abt-foot { padding: 6px 24px 10px; }
 .abt-goal { overflow-wrap: anywhere; }
 .abt-in { width: 100%; max-width: none; }
-.biz-fields { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; animation: biz-unfold 220ms var(--ease-fold); }
+.biz-fields { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; }
 .biz-fields label { display: block; margin-bottom: 4px; font-weight: 560; }
 .biz-fields .st-in { width: 100%; max-width: 60ch; }
 .biz-fields .biz-fp { font-family: var(--font-code); }
-@keyframes biz-unfold { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .biz-fields { animation: none; } }
 @media (max-width: 639.98px) { .abt-help, .abt-chips, .abt-foot, .biz-fields { padding-inline: 16px; } }
 /* the rail's Business item: grows and fades in or out over 160 ms; the sidebar skips the out state under reduced motion */
 @keyframes biz-in { from { grid-template-rows: 0fr; opacity: 0; } }
