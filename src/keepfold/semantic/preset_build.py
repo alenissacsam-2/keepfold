@@ -90,7 +90,10 @@ def progress(vault, preset: str) -> dict:
     have = stored(presets.CACHE)
     top = root / "browse"
     return {
-        "pages": (sum(pages.get(i) == tuple(json.loads(m)) for i, m in have.items()), len(pages)),
+        "pages": (
+            sum(vector_cache.same(pages.get(i), tuple(json.loads(m))) for i, m in have.items()),
+            len(pages),
+        ),
         "browse": (
             len(stored(browse_vectors.CACHE)),
             sum(1 for _ in top.rglob("*.md")) if top.is_dir() else 0,

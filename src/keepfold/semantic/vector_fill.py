@@ -334,7 +334,7 @@ def _drop_gone(fill_pass: _Pass) -> list[str]:
     gone = [
         i
         for i, entry in callgate.paced(fill_pass.cache.items())
-        if fill_pass.pages.get(i) != entry[0]
+        if not vector_cache.same(fill_pass.pages.get(i), entry[0])
     ]
     for i in gone:
         del fill_pass.cache[i]
@@ -467,7 +467,11 @@ def _save_and_read_back(fill_pass: _Pass, changes: _Changes) -> None:
             )[0]
         except sqlite3.Error as e:
             log.warning("vector cache not read back: %s", e)
-        for i in [i for i, entry in fill_pass.cache.items() if fill_pass.pages.get(i) != entry[0]]:
+        for i in [
+            i
+            for i, entry in fill_pass.cache.items()
+            if not vector_cache.same(fill_pass.pages.get(i), entry[0])
+        ]:
             del fill_pass.cache[
                 i
             ]  # another process's newer page: in the store, not in this index yet

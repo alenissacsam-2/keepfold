@@ -29,6 +29,7 @@ __all__ = [
     "_MEM",
     "_unit",
     "_pages",
+    "same",
     "_want",
     "_mem_key",
     "_npz_read",
@@ -55,6 +56,13 @@ _MEM: dict[Path, tuple] = {}
 
 def _unit(v: np.ndarray) -> np.ndarray:
     return v / (np.linalg.norm(v) or 1.0)
+
+
+def same(page: tuple | None, stored: tuple | None) -> bool:
+    """True when a stored manifest is of the page as it is: the same (mtime_ns, size), wherever
+    the file sits (a moved folder re-embeds nothing). Old manifests hold (relpath, mtime, size) and
+    the stored path is never read back, so it is left as it was."""
+    return page is not None and stored is not None and tuple(page)[-2:] == tuple(stored)[-2:]
 
 
 def _pages(index: Index) -> dict[str, tuple]:
@@ -268,10 +276,10 @@ def prune(vault) -> int:
                 [
                     i
                     for i, m in vecstore.manifests(conn).items()
-                    if pages.get(i) != tuple(json.loads(m))
+                    if not same(pages.get(i), tuple(json.loads(m)))
                 ],
             )
-    if any(pages.get(i) != entry[0] for i, entry in _npz_read(root).items()):
+    if any(not same(pages.get(i), entry[0]) for i, entry in _npz_read(root).items()):
         vault.remove(root / presets.NPZ)
     return n
 
