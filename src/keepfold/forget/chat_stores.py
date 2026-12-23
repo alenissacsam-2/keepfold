@@ -11,7 +11,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from keepfold.vault import ID_RE, Vault, VaultError
+from keepfold.vault import ID_RE, Vault
 
 from . import scrub
 
@@ -75,22 +75,16 @@ def _chat_lock(vault: Vault):
 
 
 def _sweep_transcript(vault: Vault, p: Path, fix, needles) -> bool:
-    """One transcript through `fix`, replaced. A live log is appended to meanwhile (the chat-log
-    writer takes no lock): the replace is refused when the file grew since it was read, and the
-    file is read and scrubbed again, so no turn is lost. True when it held a copy.
-    shortcut: a turn appended between that check and os.replace is lost; the gap is the replace
-    itself, and on Windows the writer's open handle makes os.replace wait."""
-    for _ in range(5):
-        try:
-            st = p.stat()
-        except OSError:
+    """One transcript through `fix`, replaced. A live log is appended to meanwhile
+    (chats.log_live): the read and the replace run under chats.LOG_LOCK, which the appender holds
+    for its append, so no turn lands between them and none is lost. True when it held a copy."""
+    from keepfold import chats
+
+    with vault.job_lock(chats.LOG_LOCK, 10, "A chat is being logged; try the forget again."):
+        if not p.is_file():
             return False
         got = scrub._lines(p, fix, needles)
-        if not (got and got[1]):
-            return False
-        if vault._atomic_write(p, got[0], expect=st):
-            return True
-    raise VaultError("vault_locked", f"{p.name} keeps changing; try the forget again.")
+        return bool(got and got[1]) and vault._atomic_write(p, got[0])
 
 
 def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:

@@ -562,7 +562,7 @@ class Engine:
         user = user.strip()[:PRIME_PROMPT]
         if self._chat_last.get(cid) != user:  # a retried call logs nothing twice
             gist = " ".join(gist.split())[:GIST_CHARS]
-            chats.log_live(cid, [("assistant", gist), ("user", user)], self._now())
+            chats.log_live(cid, [("assistant", gist), ("user", user)], self._now(), self.vault)
         self._chat, self._chat_last[cid] = (cid, now), user
         return cid
 

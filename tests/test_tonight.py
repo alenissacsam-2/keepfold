@@ -141,8 +141,10 @@ def test_the_view_says_whether_the_person_studies(tmp_path):
 def test_chat_turns_from_the_live_logs(root):
     from keepfold import chats
 
-    chats.log_live("01JD0000000000000000000000", [("user", "hi"), ("assistant", "hello")], at(22))
-    chats.log_live("01JD0000000000000000000000", [("user", "yesterday")], at(3))
+    chats.log_live(
+        "01JD0000000000000000000000", [("user", "hi"), ("assistant", "hello")], at(22), Vault(root)
+    )
+    chats.log_live("01JD0000000000000000000000", [("user", "yesterday")], at(3), Vault(root))
     v = tonight.view(Vault(root), [], at(23))
     assert v["counts"]["chat_turns"] == 1 and v["pulse"][18]["n"] == 1
     assert v["sources"] == [{"source": chats.LIVE, "n": 1}]

@@ -960,24 +960,50 @@ def test_a_long_page_keeps_every_name_phrase_and_the_chats_lose_the_last(root):
 
 
 def test_a_turn_appended_during_the_chat_rewrite_survives_scrubbed(root, monkeypatch):
-    p = _live_chat("01HZ0000000000000000001111", "Farah Siddiqui called")
+    """chats.log_live waits for the rewrite's read-replace (chats.LOG_LOCK), so a turn that
+    arrives right before the replace lands after it: kept, and the forgotten text is gone."""
+    import os
+    from pathlib import Path
+
+    from keepfold import atomic, chats
+
+    v, cid = Vault(root), "01HZ0000000000000000001111"
+    p = _live_chat(cid, "Farah Siddiqui called")
     pat = forget._pattern(["Farah Siddiqui"], exact=False)
-    real, late = forget.scrub._lines, []
+    real, writer = os.replace, []
 
-    def lines_then_append(path, fix, needles=None):
-        got = real(path, fix, needles)
-        if not late:  # a live chat turn lands after the read, before the replace
-            late.append(1)
-            turn = {"type": "user", "message": {"content": "Farah Siddiqui, again"}}
-            with p.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(turn) + "\n")
-        return got
+    def replace_after_an_append_starts(src, dst):
+        if Path(dst) == p and not writer:  # a live turn arrives just before the replace
+            t = threading.Thread(
+                target=chats.log_live,
+                args=(cid, [("user", "and then lunch")], datetime.now(UTC), v),
+                daemon=True,
+            )
+            writer.append(t)
+            t.start()
+            t.join(0.3)
+            assert t.is_alive()  # held back until the rewrite is done
+        real(src, dst)
 
-    monkeypatch.setattr(forget.scrub, "_lines", lines_then_append)
-    forget.chat_stores._sweep_transcripts(Vault(root), pat, ["farah siddiqui"])
+    monkeypatch.setattr(atomic.os, "replace", replace_after_an_append_starts)
+    assert forget.chat_stores._sweep_transcripts(v, pat, ["farah siddiqui"])
+    writer[0].join(10)
+    assert not writer[0].is_alive()
     text = p.read_text("utf-8")
-    assert "Siddiqui" not in text
-    assert text.count("\n") == 2 and ", again" in text
+    assert "Siddiqui" not in text and "[forgotten]" in text
+    assert text.count("\n") == 2 and "and then lunch" in text
+
+
+def test_a_chat_turn_append_is_quick_when_no_forget_runs(root):
+    from keepfold import chats
+
+    v, t0 = Vault(root), time.monotonic()
+    for i in range(20):
+        chats.log_live("01HZ0000000000000000002222", [("user", f"turn {i}")], datetime.now(UTC), v)
+    assert time.monotonic() - t0 < 5
+    log = chats.export_root() / chats.LIVE / "01HZ0000000000000000002222.jsonl"
+    assert log.read_text("utf-8").count("\n") == 20
+    assert not (v.root / chats.LOG_LOCK).exists()  # the lock is released after each append
 
 
 def test_a_forget_leaves_the_forgotten_id_in_no_research_row(root):

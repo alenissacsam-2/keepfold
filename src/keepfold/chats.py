@@ -28,7 +28,7 @@ from keepfold import atomic, tombstone
 from keepfold.brain_mcp import getenv
 from keepfold.events import live
 from keepfold.secret_rules import mask
-from keepfold.vault import VaultError
+from keepfold.vault import Vault, VaultError
 
 PART_CHARS, LINE_CHARS, FIRST_LINE_CHARS, MAX_LIMIT = 12_000, 1_500, 120, 50
 LIVE_SECONDS = 120  # the newest transcript touched this recently is the chat being written
@@ -60,6 +60,10 @@ EXPORT_DIRS = {
 }
 LIVE = "claude-live"  # chats a Claude app logs over MCP (keepfold_prime, keepfold_log chat_turn)
 LIVE_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")  # a live chat's id: a ULID the server made
+# held by log_live around its append and by forget's transcript rewrite around its read-replace,
+# so a forget never loses a turn; not chat_import's lock, which a long import holds
+LOG_LOCK = ".keepfold/chat-log.lock"
+LOG_BUSY = "A chat transcript is being rewritten; try the turn again in a moment."
 SOURCES = ("claude-code", *(s for _, s in EXPORT_DIRS.values()), LIVE)
 _UUID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 EXPECTED = (
@@ -702,9 +706,10 @@ def source_of(p: Path) -> str:
     )
 
 
-def log_live(cid: str, turns: list[tuple[str, str]], now: datetime) -> None:
+def log_live(cid: str, turns: list[tuple[str, str]], now: datetime, vault: Vault) -> None:
     """Append (role, text) turns, redacted, to the live chat log `cid` as transcript lines
-    stamped `now`; chat_import makes the page."""
+    stamped `now`; chat_import makes the page. The append runs under LOG_LOCK, so a forget's
+    rewrite of the log never drops the turn."""
     out = export_root() / LIVE
     out.mkdir(parents=True, exist_ok=True)
     lines = "".join(
@@ -713,7 +718,10 @@ def log_live(cid: str, turns: list[tuple[str, str]], now: datetime) -> None:
         for r, t in turns
         if t.strip()
     )
-    with (out / f"{cid}.jsonl").open("a", encoding="utf-8") as f:
+    with (
+        vault.job_lock(LOG_LOCK, 10, LOG_BUSY),
+        (out / f"{cid}.jsonl").open("a", encoding="utf-8") as f,
+    ):
         f.write(lines)  # one write: a reader sees whole lines (chat_import waits for quiet)
 
 
