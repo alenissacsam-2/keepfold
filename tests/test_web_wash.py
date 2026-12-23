@@ -201,3 +201,39 @@ def test_switching_home_brain_and_chat_never_draws_a_half_made_page(tmp_path, ur
     wrong = [f for f in frames if f["night"] != want_night(f)]
     assert not wrong, json.dumps(wrong[:3])
     assert out["errors"] == [] and out["csp"] == []
+
+
+# the app's bridge, stubbed: every sky() call the page makes, with its arguments
+BRIDGE = "window.__sky = []; window.pywebview = { api: { sky: (...a) => { window.__sky.push(a); return true; } } }; 0"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_native_caption_fades_when_the_wash_reaches_the_top_and_with_the_plain_fade(
+    tmp_path, url
+):
+    out = run_page(
+        tmp_path,
+        url + "#status",
+        [
+            READY,
+            until("!!document.querySelector('.ks-theme')"),
+            ev(BRIDGE),
+            click(".ks-theme [aria-label='Dark']"),
+            ev(DONE),
+            ev("window.__sky.at(-1)"),
+            {"op": "media", "features": [{"name": "prefers-reduced-motion", "value": "reduce"}]},
+            click(".ks-theme [aria-label='Light']"),
+            ev(DONE),
+            ev("window.__sky.at(-1)"),
+        ],
+        scheme="light",
+    )
+    washed, faded = out["vals"][-3], out["vals"][-1]
+    phase, paint, delay, ms = washed
+    assert phase == paint == "night"
+    # the theme control sits at the bottom of the sidebar: the wash reaches the title bar late, and is across it by the end
+    assert 150 < delay < 650 and ms >= 100 and delay + ms <= 650, washed
+    assert faded[0] in ("day", "dusk") and faded[2:] == [0, 120], (
+        faded
+    )  # reduced motion: the plain fade, from the start

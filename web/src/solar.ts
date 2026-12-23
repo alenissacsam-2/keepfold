@@ -116,20 +116,30 @@ export function skyPhase(now: Date = new Date()): SkyPhase {
 
 // ---- the page: layers, tokens and the native caption (browser only) ----
 
-type Bridge = { pywebview?: { api?: { sky?: (phase: string, paint: string) => unknown } } };
+type Bridge = { pywebview?: { api?: { sky?: (phase: string, paint: string, delay?: number, ms?: number) => unknown } } };
 const RECHECK_MS = 5 * 60_000;
 
 let told = ''; // the phase the window was last told
 let stage = false; // a dark stage (the Brain's map) fills the page: the caption is night over it, whatever the sky
+let timed: { delay: number; ms: number; at: number } | null = null; // the theme change on its way (captionFade), for the next tell only
 const tell = () => {
   const sendNow = (window as Bridge).pywebview?.api?.sky;
+  const fade = timed && performance.now() - timed.at < 1000 ? timed : null;
+  timed = null;
   if (!sendNow || !told) return;
+  const paint = stage ? 'night' : told;
   try {
-    Promise.resolve(sendNow(told, stage ? 'night' : told)).catch(() => {}); // a bridge that throws must never break the page
+    Promise.resolve(fade ? sendNow(told, paint, fade.delay, fade.ms) : sendNow(told, paint)).catch(() => {}); // a bridge that throws must never break the page
   } catch {
     /* no bridge */
   }
 };
+
+/** The theme is about to change on screen (theme.ts): the caption's change starts `delay` ms from now and takes `ms` (motion.ts captionTiming), so the
+ *  native title bar fades with the page under it instead of jumping ahead of it. Kept for a second: a theme change that leaves the phase alone tells nothing. */
+export function captionFade([delay, ms]: [number, number]): void {
+  timed = { delay, ms, at: performance.now() };
+}
 
 /** The page shows a dark stage (true) or its sky (false): the window's caption follows, so a light sky's title bar never sits over a dark stage. */
 export function stageCaption(dark: boolean): void {

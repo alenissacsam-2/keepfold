@@ -49,14 +49,34 @@ export type Origin = { x: number; y: number };
 /** The part of the wash mask that is solid (shell/tokens.css, "the wash"): the mask is sized so this much covers the farthest corner at the end. */
 const WASH_SOLID = 0.55;
 
+/** The wash mask's full radius from `from`: its solid part reaches the farthest corner of the viewport at the end. */
+const washRadius = (from: Origin) => Math.max(...[0, innerWidth].flatMap((x) => [0, innerHeight].map((y) => Math.hypot(x - from.x, y - from.y)))) / WASH_SOLID;
+
 /** Spread the new picture over the old one from `from`: the root's new snapshot is masked by a soft radial gradient (tokens.css) that grows from nothing until its solid part covers the viewport. fill: the last frame holds until the transition ends (without it the mask falls back to empty for a frame and the old theme shows). */
 function wash(from: Origin): Animation {
-  const far = Math.max(...[0, innerWidth].flatMap((x) => [0, innerHeight].map((y) => Math.hypot(x - from.x, y - from.y))));
-  const r = far / WASH_SOLID;
+  const r = washRadius(from);
   return document.documentElement.animate(
     { maskSize: ['0px 0px', `${2 * r}px ${2 * r}px`], maskPosition: [`${from.x}px ${from.y}px`, `${from.x - r}px ${from.y - r}px`] },
     { duration: DUR.wash, easing: CSS_EASE.inOut, fill: 'forwards', pseudoElement: '::view-transition-new(root)' },
   );
+}
+
+/** The ms into the wash at which its eased radius first reaches `part` (0 to 1) of its full size: EASE.inOut sampled along its curve. */
+function washAt(part: number): number {
+  const [x1, y1, x2, y2] = EASE.inOut;
+  const at = (s: number, a: number, b: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  for (let i = 0; i <= 100; i++) if (at(i / 100, y1, y2) >= part) return at(i / 100, x1, x2) * DUR.wash;
+  return DUR.wash;
+}
+
+/** When a theme change crosses the window's own caption bar (the native title bar just above the page): [ms from now, ms it takes]. A wash from `from`
+ *  reaches the top edge when its soft rim touches the nearest point and covers it when its solid part passes the farther top corner; a plain fade
+ *  (a key, reduced motion, no origin) takes its own time from the start. solar.ts hands these to the app, which fades the caption to match. */
+export function captionTiming(from?: Origin): [number, number] {
+  if (!from || !canMove()) return [0, reduced() ? DUR.reduced : DUR.theme];
+  const r = washRadius(from), down = from.y + 16; // the caption's middle, about 16 px above the page
+  const near = washAt(down / r), far = washAt(Math.max(Math.hypot(from.x, down), Math.hypot(innerWidth - from.x, down)) / (WASH_SOLID * r));
+  return [Math.round(near), Math.round(Math.max(DUR.press, far - near))];
 }
 
 /**
