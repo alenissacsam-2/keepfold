@@ -406,6 +406,8 @@ THREADS = {
     "(R60 G1); a failure is logged by type and the next query starts it again",
     ("tools/engine.py", "self._build_index"): "the search index build, off the handshake",
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
+    ("mcp_server.py", "_warm_prime"): "the first prime's imports, rules and event-log read, "
+    "after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",
     ("night/tick.py", "passes.run_new"): "one night tick after a session closes (the MCP server "
