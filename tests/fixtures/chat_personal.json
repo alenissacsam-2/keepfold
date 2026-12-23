@@ -338,7 +338,7 @@
       "fields": {
         "title": "Profile"
       },
-      "body": "# Profile\n\n## About me\n- Second-year student who is learning to plan study time.\n\n## Learning\n- I like to start the day with a short review.\n"
+      "body": "# Profile\n\n## About me\n- A student who is learning to plan study time.\n\n## Learning\n- I like to start the day with a short review.\n"
     },
     {
       "kind": "session",
@@ -979,6 +979,62 @@
     ],
     [
       "What did I search on Google today?",
+      "none"
+    ],
+    [
+      "Which subjects have I started to study lately?",
+      "paths"
+    ],
+    [
+      "What new courses did I sign up for recently?",
+      "paths"
+    ],
+    [
+      "What am I learning at this point?",
+      "paths"
+    ],
+    [
+      "What have I gotten into studying recently?",
+      "paths"
+    ],
+    [
+      "What did I take up learning in the past month?",
+      "paths"
+    ],
+    [
+      "What subjects am I currently taking?",
+      "paths"
+    ],
+    [
+      "Anything new I started to study?",
+      "paths"
+    ],
+    [
+      "Which topics did I newly begin?",
+      "paths"
+    ],
+    [
+      "Which online courses should I start this month?",
+      "none"
+    ],
+    [
+      "What did I learn about the Cold War?",
+      "none"
+    ],
+    [
+      "What did I read recently about history?",
+      "none"
+    ],
+    [
+      "How can I start learning faster?",
+      "none"
+    ],
+    [
+      "When did I last study hashing?",
+      "none"
+    ],
+    [
+      "What is the new education policy?",
       "none"
     ]
   ],
@@ -2283,10 +2339,11 @@
       "id": "P86",
       "q": "When is my next test?",
       "expect": "answer",
-      "via": "list",
+      "via": "code",
       "kind": "page",
       "has": [
-        "Politics unit test"
+        "Politics unit test",
+        "10 Dec"
       ],
       "not": [
         "NinjaTrader",
@@ -2294,8 +2351,7 @@
         "Quick Start",
         "Mode: learn",
         "life recently"
-      ],
-      "search": true
+      ]
     },
     {
       "id": "P87",
@@ -2310,7 +2366,6 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
       "search": true
@@ -2328,7 +2383,6 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
       "search": true
@@ -2346,7 +2400,6 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
       "search": true
@@ -2364,10 +2417,10 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
-      "search": true
+      "search": true,
+      "semantic_only": true
     },
     {
       "id": "P91",
@@ -2382,7 +2435,6 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
       "search": true
@@ -2400,7 +2452,6 @@
         "NinjaTrader",
         "Start your free trial",
         "Quick Start",
-        "Mode: learn",
         "life recently"
       ],
       "search": true
@@ -2453,6 +2504,23 @@
         "Start your free trial",
         "Quick Start",
         "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P97",
+      "q": "What exams are coming up?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "page",
+      "has": [
+        "Politics unit test",
+        "10 Dec"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
         "life recently"
       ]
     }

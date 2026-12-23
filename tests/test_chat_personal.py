@@ -27,7 +27,7 @@ ALL_ON = {"notes": True, "chats": True, "browsing": True, "private": True}
 # an honest "nothing": Keepfold's own no-data lines, the search's, or no search model at all
 NOTHING = re.compile(
     r"^(?:I couldn't find that in Keepfold|Keepfold has nothing|Keepfold has no "
-    r"study recorded|No (?:\w+ )?videos you watched|No sites are stored|No liked "
+    r"study (?:recorded|path)|No (?:\w+ )?videos you watched|No sites are stored|No liked "
     r"songs)"
 )
 
@@ -106,9 +106,14 @@ def test_personal_questions_bench_has_no_wrong_answer(bench, monkeypatch, search
     r = run_bench(bench)
     assert len(SPEC["questions"]) >= 40
     assert r["wrong"] == 0, _report(r)
-    # with the search model the questions answered by passages are answered too; without it
-    # they abstain (Chat says the search model is missing), never a wrong list
-    want = {x["id"] for x in r["rows"] if search == "fake" or not x.get("search")}
+    # with the search model the questions answered by passages are answered too (but not a
+    # `semantic_only` one: the fake model cannot find it); without it they abstain (Chat says
+    # the search model is missing), never a wrong list
+    want = {
+        x["id"]
+        for x in r["rows"]
+        if not x.get("search") or (search == "fake" and not x.get("semantic_only"))
+    }
     assert all(x["got"] == "right" for x in r["rows"] if x["id"] in want), _report(r)
 
 
@@ -150,7 +155,7 @@ def test_the_bars_are_per_model_and_strict_for_an_unknown_one():
     assert max(chat.INTENT_BARS.values()) <= chat.INTENT_BAR
     assert all(m >= 0.05 for _, m in chat.INTENT_BARS.values())
     labels = json.loads(chat.INTENTS.read_text(encoding="utf-8"))
-    assert set(labels) == {"digest", "range", "watch", "sites", "likes", "none"}
+    assert set(labels) == {"digest", "range", "paths", "watch", "sites", "likes", "none"}
 
 
 # ---- the no-model line --------------------------------------------------------------------

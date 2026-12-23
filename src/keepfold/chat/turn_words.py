@@ -66,5 +66,6 @@ _EMPTY = (
     "No liked songs",
     "Notes are switched off",
     chat_study.NO_STUDY,
+    chat_study.NO_PATH,
     "No concepts yet",
 )

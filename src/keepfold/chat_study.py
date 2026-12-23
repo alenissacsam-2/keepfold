@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from keepfold import levels, planner, render
+from keepfold import chat_paths, levels, planner, render
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.textnorm import WORD_RE, normalize_for_search
@@ -102,6 +102,12 @@ _DIGEST = re.compile(
 _NEXT = re.compile(_LEAD + r"what (?:is )?next" + _TAIL)
 _RECENT = timedelta(days=366)  # a digest ends within the last year; older is history
 NO_STUDY = "Keepfold has no study recorded"
+NO_PATH = "Keepfold has no study path"
+NO_TOPIC = (
+    "I can't tell what you want to look up from those words, and no local model is on to read "
+    "your notes. Without one I can answer what you started or are studying, what is due, your "
+    "weak spots and what you did on a day. The closest is what you started lately:"
+)
 STEP = {
     "plan": "Reading your study plan",
     "due": "Reading your due reviews",
@@ -109,6 +115,8 @@ STEP = {
     "range": "Reading what you studied",
     "progress": "Reading your progress",
     "state": "Reading your learning states",
+    "paths": "Reading your study paths",
+    "path": "Reading your study paths",
 }
 _STATE_WORD = {
     "solid": "solid",
@@ -163,7 +171,7 @@ def _did_in(rest: str) -> bool:
 def _digest(text: str, got):
     """The _DIGEST match of `text` when it names its days (a date phrase, "my day", "my week",
     "what have I been up to"), True for a dated Hindi or Malayalam one (`_did_in`), else None."""
-    rest = text[: got[2][0]] + " " + text[got[2][1] :] if got else text
+    rest = _cut(text, got)
     if got and _did_in(rest):
         return True  # digest_days reads only `got` then
     m = _DIGEST.fullmatch(_norm(rest))
@@ -234,12 +242,14 @@ def _ahead(text: str, got, today: date):
 
 
 def kind(text: str, got=None, today: date | None = None, first: bool = True) -> str | None:
-    """Which study question `text` is (plan, due, weak, range, progress), "digest" for a
-    question about everything done on some days within the last year (chat.digest answers
-    it), or None. `got` is chat._when's (first, last, span) for its own date phrase; a range
-    question needs one. `first`: the chat's first question ("what's next?" is the plan only
-    then)."""
-    rest = _norm(text[: got[2][0]] + " " + text[got[2][1] :]) if got else ""
+    """Which study question `text` is (plan, due, weak, range, progress, paths), "digest"
+    for a question about everything done on some days within the last year (chat.digest answers
+    it), or None. "paths" asks which study paths were started, are going or exist. One path
+    ("when did I start History?") is "path" only to `path_kind`, which knows the vault. `got` is
+    chat._when's (first, last, span) for its own date phrase; a range question needs one, but
+    "what topics did I study lately?" is a range with none. `first`: the chat's first question
+    ("what's next?" is the plan only then)."""
+    rest = _norm(_cut(text, got)) if got else ""
     if got and _RANGE.fullmatch(rest):
         return "range"
     if got and _ASKS["due"].fullmatch(rest):
@@ -249,7 +259,20 @@ def kind(text: str, got=None, today: date | None = None, first: bool = True) -> 
     s = _norm(text)
     if _NEXT.fullmatch(s):
         return "plan" if first else None
-    return next((k for k, rx in _ASKS.items() if rx.fullmatch(s)), None)
+    return next((k for k, rx in _ASKS.items() if rx.fullmatch(s)), None) or _paths_kind(text, got)
+
+
+def _paths_kind(text: str, got) -> str | None:
+    """ "paths" or "range" when `text` asks about the study paths as a whole (chat_paths)."""
+    ask = chat_paths.parse(_cut(text, got), dated=bool(got))
+    if ask is None or ask.subject:
+        return None
+    return "range" if ask.concepts and not got else "paths"
+
+
+def _cut(text: str, got) -> str:
+    """`text` without the date phrase `got` (chat._when) found in it."""
+    return text[: got[2][0]] + " " + text[got[2][1] :] if got else text
 
 
 def _title(t) -> str:
@@ -275,7 +298,9 @@ def study_answer(
 ) -> str | None:
     """The answer to a study question about the learner's own plan, due reviews, weak spots,
     a date range's study, or progress; None for any other question."""
-    k = kind(text, got, today, first)
+    k = kind(text, got, today, first) or path_kind(vault, text, got, today)
+    if k == "range" and not got:  # "what topics did I study lately?"
+        got = (today - timedelta(chat_paths.RECENT_DAYS - 1), today, (0, 0))
     if k == "due" and got:
         got = _ahead(text, got, today)
         got = (got[0], _due_by(text, got), got[2])
@@ -533,12 +558,226 @@ def _progress_answer(d: _Day) -> str:
     return "\n".join(lines)
 
 
+# ---- study paths: what was started, what is going, one path -----------------------------------
+
+
+def _started(path) -> str | None:
+    """The day a path's first track was made, None for a path with no track."""
+    return min((ph.started for ph in path.phases), default=None)
+
+
+def _paths_of(d: _Day) -> list:
+    """The learning paths this reader may see (planner.paths, as the Study page folds them),
+    without a path that holds only an exam (the Study page's bare Coursework)."""
+    activity = planner.study_activity(d.events, d.pc)
+    found = planner.paths(
+        d.vault, d.catalog, hide=d.hide, pcs=d.pc, today=d.today, activity=lambda: activity
+    )
+    return [p for p in found if p.phases or p.concepts or p.companies]
+
+
+def _same_words(text: str) -> list[str]:
+    return WORD_RE.findall(normalize_for_search(text.lower()))
+
+
+def _find_path(paths: list, subject: str):
+    """The path whose title, a phase's title or id holds every word of `subject`, else None."""
+    want = set(_same_words(subject))
+    for path in paths:
+        names = [path.title, path.id, *(ph.title for ph in path.phases)]
+        if want and any(want <= set(_same_words(n)) for n in names):
+            return path
+    return None
+
+
+def path_kind(vault: Vault, text: str, got, today: date) -> str | None:
+    """ "path" when `text` is a "when did I start X?" or "how am I doing in X?" question about
+    one of the learner's study paths, else None (a topic, which another answer reads)."""
+    return "path" if names_path(vault, text, got, today) else None
+
+
+def names_path(vault: Vault, text: str, got, today: date) -> bool:
+    """Whether the "when did I start X?" or "how am I doing in X?" question `text` names one of
+    the learner's study paths."""
+    ask = chat_paths.parse(_cut(text, got), dated=bool(got))
+    if ask is None or not ask.subject:
+        return False
+    paths = {p.id: p for p, _ in planner.phase_paths(vault, Catalog.load(vault), today).values()}
+    return _find_path(list(paths.values()), ask.subject) is not None
+
+
+def _window(d: _Day) -> tuple[date, date]:
+    """The days a "started" question looks at: its date phrase, else the last RECENT_DAYS."""
+    if d.got:
+        return d.got[0], d.got[1]
+    return d.today - timedelta(chat_paths.RECENT_DAYS - 1), d.today
+
+
+def _when_phrase(d: _Day, lo: date, hi: date) -> str:
+    """The window in words: "in the last 30 days", "on 4 Dec" or "from 1 Mar to 31 Mar"."""
+    if not d.got:
+        return f"in the last {chat_paths.RECENT_DAYS} days"
+    if lo == hi:
+        return f"on {_day(lo, d.today)}"
+    return f"from {_day(lo, d.today)} to {_day(hi, d.today)}"
+
+
+def _state_counts(d: _Day, concepts: list[str]) -> str:
+    """ "◐ Learning 2, ◌ Unverified 1" for the concepts of a path, the states words not numbers of
+    their own: a count of concepts in each."""
+    tally = Counter(_concept_state(d, c) for c in concepts)
+    return ", ".join(
+        f"{levels.GLYPH[s]} {levels.LABEL[s]} {tally[s]}"
+        for s in ("solid", "learning", "needs_refresh", "unverified", "not_started")
+        if tally[s]
+    )
+
+
+def _path_line(d: _Day, path) -> str:
+    """One path: its title, when it began, its steps and the states of its concepts."""
+    done = sum(ph.done for ph in path.phases)
+    total = done + sum(ph.left for ph in path.phases)
+    began = _started(path)
+    status = {"done": "finished", "dropped": "dropped"}.get(path.status)
+    parts = [
+        f"**{_title(path.title) or path.id}**",
+        *([status] if status else []),
+        *([f"started {_day(date.fromisoformat(began), d.today)}"] if began else []),
+        *([f"{done} of {total} steps done"] if total else []),
+        _state_counts(d, path.concepts),
+    ]
+    return "- " + " · ".join(p for p in parts if p)
+
+
+def _first_taught(d: _Day) -> dict[str, str]:
+    """Concept id -> the day it was first taught, from the events (void and regrade applied)."""
+    first: dict[str, str] = {}
+    for it in levels._items(d.events, d.pc):
+        day = str(it.ev.get("day") or "")
+        if it.taught and it.concept and it.concept not in d.hide and day:
+            first[it.concept] = min(day, first.get(it.concept, day))
+    return first
+
+
+def _taught_lines(d: _Day, lo: date, hi: date) -> list[str]:
+    """The concepts first taught from `lo` to `hi`, newest first, as a section."""
+    new = sorted(
+        (
+            (day, c)
+            for c, day in _first_taught(d).items()
+            if lo.isoformat() <= day <= hi.isoformat()
+        ),
+        key=lambda x: (x[0], x[1]),
+        reverse=True,
+    )
+    if not new:
+        return []
+    lines = [f"**{_plural(len(new), 'concept')}** first taught in that time:", ""]
+    lines += [
+        f"- {_state(d.states.get(c))}: **{_name(d, c)}** · "
+        f"taught {_day(date.fromisoformat(day), d.today)}"
+        for day, c in new[:SHOWN]
+    ]
+    return _more(lines, len(new))
+
+
+def _newest_first(paths: list) -> list:
+    """Paths by when they began, the latest first; one with no start last."""
+    return sorted(paths, key=lambda p: (_started(p) or "", p.title), reverse=True)
+
+
+def _started_answer(d: _Day, ask) -> str:
+    lo, hi = _window(d)
+    found = _newest_first(
+        [p for p in _paths_of(d) if (b := _started(p)) and lo.isoformat() <= b <= hi.isoformat()]
+    )
+    when = _when_phrase(d, lo, hi)
+    taught = _taught_lines(d, lo, hi)
+    if not found and not taught:
+        return f"{NO_PATH} started {when}."
+    lines = []
+    if found:
+        lines = [f"**{_plural(len(found), 'study path')}** started {when}, newest first:", ""]
+        lines += [_path_line(d, p) for p in found[:SHOWN]]
+        lines = _more(lines, len(found))
+    return "\n".join([*lines, *([""] if lines and taught else []), *taught])
+
+
+def _current_answer(d: _Day, ask) -> str:
+    going = _newest_first([p for p in _paths_of(d) if p.status == "active" and _started(p)])
+    if not going:
+        return f"{NO_PATH} going right now."
+    lines = [f"**{_plural(len(going), 'study path')}** going, newest first:", ""]
+    lines += [_path_line(d, p) + _last_studied(d, p) for p in going[:SHOWN]]
+    return "\n".join(_more(lines, len(going)))
+
+
+def _last_studied(d: _Day, path) -> str:
+    return (
+        f" · last studied {_day(date.fromisoformat(path.last_day), d.today)}"
+        if path.last_day
+        else ""
+    )
+
+
+def _all_answer(d: _Day, ask) -> str:
+    paths = _paths_of(d)
+    if not paths:
+        return f"{NO_PATH} yet: add a subject or a study plan to start one."
+    active = [p for p in paths if p.status == "active"]
+    rest = [p for p in paths if p.status != "active"]
+    lines = [f"**{_plural(len(paths), 'study path')}**, going ones first:", ""]
+    lines += [_path_line(d, p) for p in [*_newest_first(active), *_newest_first(rest)][:SHOWN]]
+    return "\n".join(_more(lines, len(paths)))
+
+
+def _paths_answer(d: _Day) -> str:
+    """The study paths started, going or all, by when they began."""
+    ask = chat_paths.parse(_cut(d.text, d.got), dated=bool(d.got))
+    # a question the grammar cannot read, routed here by meaning: what is going now
+    return {"started": _started_answer, "all": _all_answer}.get(
+        ask.mode if ask else "", _current_answer
+    )(d, ask)
+
+
+def _path_answer(d: _Day) -> str:
+    """When one path began ("when did I start History?") or how it is going."""
+    ask = chat_paths.parse(_cut(d.text, d.got), dated=bool(d.got))
+    path = _find_path(_paths_of(d), ask.subject) if ask else None
+    if path is None:
+        return f"{NO_PATH} with that name."
+    title = _title(path.title) or path.id
+    began = _started(path)
+    if ask.mode == "when":
+        say = (
+            f"You started **{title}** on {_day(date.fromisoformat(began), d.today)}."
+            if began
+            else (f"**{title}** has no start day recorded.")
+        )
+        return f"{say}\n\n{_path_line(d, path)}"
+    nxt = next((ph for ph in path.phases if ph.status == "active" and ph.step), None)
+    lines = [_path_line(d, path), ""]
+    lines += [f"- {_state(d.states.get(c))}: **{_name(d, c)}**" for c in path.concepts[:SHOWN]]
+    if nxt:
+        lines += ["", f"Next step: **{_name(d, nxt.step)}**"]
+    return "\n".join(lines)
+
+
+def closest_answer(vault: Vault, today: date, private: bool = False) -> str:
+    """The answer to a question with no topic of its own ("what did I do lately?"): why Keepfold
+    cannot search for it with no model, and the closest study answer, what was started lately."""
+    paths = answer(vault, "paths", None, today, private, text="what did I start recently")
+    return f"{NO_TOPIC}\n\n{paths}"
+
+
 _ANSWERS = {
     "plan": _plan_answer,
     "due": _due_answer,
     "state": _state_answer,
     "weak": _weak_answer,
     "range": _range_answer,
+    "paths": _paths_answer,
+    "path": _path_answer,
 }
 
 
