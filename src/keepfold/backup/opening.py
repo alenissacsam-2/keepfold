@@ -53,35 +53,44 @@ def _identities(zp: Path, passphrase: str | None, recovery_key: str | None) -> l
     return [*ids, *(_LazyKeyring(t, ring) for t in (bk.KEYRING, bk.SUBJECT))]
 
 
+def _plain_zip(zp: Path, head: bytes, stack: ExitStack) -> zipfile.ZipFile:
+    """The plain zip `zp` (its first bytes are `head`); a file that is no zip is refused."""
+    try:
+        return stack.enter_context(zipfile.ZipFile(zp))
+    except (OSError, zipfile.BadZipFile) as e:
+        why = (
+            e
+            if head[:2] == b"PK"
+            else ("This file is neither a Keepfold backup zip nor an encrypted Keepfold backup.")
+        )
+        raise paths._refuse(f"{zp} cannot be read as a zip: {why}") from None
+
+
 def _open_zip(
-    zp: Path, passphrase: str | None, recovery_key: str | None, stack: ExitStack
+    zp: Path,
+    passphrase: str | None,
+    recovery_key: str | None,
+    stack: ExitStack,
+    identities: list | None = None,
 ) -> tuple[zipfile.ZipFile, bool]:
     """The zip inside the backup file `zp` and whether it was sealed. A sealed file is checked
     end to end (every chunk's tag) before anything is read from it, and read through
-    `SealedReader`, so no decrypted zip is written to disk."""
+    `SealedReader`, so no decrypted zip is written to disk. `identities` (a device's seal key)
+    open it instead of the recovery key, passphrase and keyring."""
     try:
         with open(zp, "rb") as f:
             head = f.read(len(seal.INTRO))
     except OSError as e:
         raise paths._refuse(f"{zp} cannot be read as a zip: {e}") from None
     if head != seal.INTRO:
-        try:
-            return stack.enter_context(zipfile.ZipFile(zp)), False
-        except (OSError, zipfile.BadZipFile) as e:
-            why = (
-                e
-                if head[:2] == b"PK"
-                else (
-                    "This file is neither a Keepfold backup zip nor an encrypted Keepfold backup."
-                )
-            )
-            raise paths._refuse(f"{zp} cannot be read as a zip: {why}") from None
+        return _plain_zip(zp, head, stack), False
     if {st.type for st in sealed_files._stanzas(zp)} == {"keepfold-kms"}:
         for st in sealed_files._stanzas(
             zp
         ):  # only a key service opens it: core says so in plain words
             bk.kms(st.args[1] if len(st.args) > 1 else "")
-    reader = stack.enter_context(SealedReader(zp, _identities(zp, passphrase, recovery_key)))
+    ids = identities or _identities(zp, passphrase, recovery_key)
+    reader = stack.enter_context(SealedReader(zp, ids))
     while reader.read(1 << 22):  # every chunk's tag, before one byte is used
         pass
     reader.seek(0)

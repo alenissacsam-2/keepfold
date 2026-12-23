@@ -8,6 +8,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 - Chat answers "What did I start to learn recently?", "What am I studying these days?", "What are my subjects?", "When did I start History?" and "How am I doing in History?" from your own study paths, with no local model. It lists the paths by when they began, newest first, each with its steps and the states of its concepts, and the concepts first taught in that time. Recently, lately and these days mean the last 30 days. Hindi and Malayalam work too, typed in English letters or in script.
 - Chat answers "When is my next test?" and "What exams are coming up?" from your dated assessments.
+- `keepfold sync setup --folder <folder>` and `keepfold devices pair | approve | join | list | revoke` add a second computer to your vault through any folder your sync tool carries (OneDrive, Dropbox, Syncthing, a USB stick). The new computer shows a 6-digit code, you type it on the first one, and the new one restores a full copy that only it can open. The folder holds public keys and encrypted files only, and Keepfold refuses a folder inside the vault. Keeping the two in step comes next.
 
 ### Changed
 

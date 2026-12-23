@@ -1,0 +1,190 @@
+"""Your devices and the folder that connects them: `sync setup` and the `devices` group (`pair`,
+`approve`, `join`, `list`, `revoke`).
+
+The folder (the relay) holds public keys and encrypted files only; `keepfold.sync` has the rules and
+the flow. Pairing needs a person on both computers: the code shown on the new one is typed on the
+first one. No command prints a key.
+"""
+
+from __future__ import annotations
+
+import platform
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
+from keepfold.cli.exchange import sync_app
+
+devices_app = typer.Typer(no_args_is_help=True, help="Pair, list and revoke your devices.")
+
+FolderOpt = Annotated[
+    Path | None,
+    typer.Option("--folder", help="The sync folder (a folder your sync tool carries)."),
+]
+NameOpt = Annotated[
+    str | None, typer.Option("--name", help="This computer's name (default: its host name).")
+]
+
+
+def _name(name: str | None) -> str:
+    return name or platform.node() or "This computer"
+
+
+@sync_app.command("setup")
+@cli_command
+def sync_setup_cmd(
+    folder: Annotated[
+        Path,
+        typer.Option(
+            "--folder",
+            help="A folder outside the vault that OneDrive, Dropbox, Syncthing or a stick carries.",
+        ),
+    ],
+    name: NameOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Choose the sync folder and make this computer the vault's first device.
+
+    The folder holds public keys and encrypted files only. Then run `keepfold devices pair` on
+    your other computer."""
+    from keepfold import taint
+    from keepfold.sync import pairing, relay
+
+    v = open_vault(vault)
+    where = relay.check_folder(folder, v.root)
+    pairing.setup(v, where, _name(name))
+    taint.write_config(lambda cfg: {"sync": {**(cfg.get("sync") or {}), "folder": str(where)}})
+    typer.echo(f"sync folder: {where}\nNext: run `keepfold devices pair` on the new computer.")
+
+
+@devices_app.command("pair")
+@cli_command
+def devices_pair_cmd(
+    folder: Annotated[
+        Path, typer.Option("--folder", help="The same sync folder, on this computer.")
+    ],
+    name: NameOpt = None,
+    approver: Annotated[
+        str | None, typer.Option("--approver", help="The id of the device that approves this one.")
+    ] = None,
+) -> None:
+    """On the NEW computer: ask to join and show the 6-digit code.
+
+    Nothing is written to any vault. Type the code on the first computer (`keepfold devices
+    approve`), wait for the folder to sync, then run `keepfold devices join`."""
+    from keepfold.sync import pairing, relay
+
+    asked = pairing.request(relay.check_folder(folder, None), _name(name), approver)
+    typer.echo(f"Code: {asked['code']}")
+    typer.echo(
+        f"On {asked['approver']['name']}, run `keepfold devices approve` and type this code. "
+        "Keep this window's code to yourself until then."
+    )
+
+
+@devices_app.command("approve")
+@cli_command
+def devices_approve_cmd(
+    kid: Annotated[str | None, typer.Option("--kid", help="Which waiting device.")] = None,
+    code: Annotated[
+        str | None, typer.Option("--code", help="The 6 digits on the new computer; else asked.")
+    ] = None,
+    folder: FolderOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """On the FIRST computer: approve the waiting device with the code it shows.
+
+    A match adds the device and puts a full encrypted copy of the vault in the folder for it."""
+    from keepfold import devicekeys
+    from keepfold.sync import pairing, relay
+
+    v = open_vault(vault)
+    where = relay.folder_for(v.root, folder)
+    pairing.sync_list(v, where)
+    mine = [w for w in pairing.waiting(where) if w["to"] == devicekeys.enrolled_kid(v)]
+    if kid is None:
+        if not mine:
+            return typer.echo("No device is waiting for this computer.")
+        if len(mine) > 1:
+            names = ", ".join(f"{w['name']} ({w['kid']})" for w in mine)
+            raise typer.BadParameter(
+                f"{len(mine)} devices are waiting; pick one with --kid: {names}"
+            )
+        kid = mine[0]["kid"]
+    label = next((w["name"] for w in mine if w["kid"] == kid), kid)
+    record = pairing.approve(v, where, kid, code or typer.prompt(f"Code shown on {label}"))
+    return typer.echo(
+        f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"
+    )
+
+
+@devices_app.command("join")
+@cli_command
+def devices_join_cmd(
+    folder: Annotated[
+        Path, typer.Option("--folder", help="The same sync folder, on this computer.")
+    ],
+    into: Annotated[Path, typer.Option("--into", help="A new or empty folder for the vault.")],
+) -> None:
+    """On the NEW computer, once approved: restore the vault into an empty folder."""
+    from keepfold import taint
+    from keepfold.sync import pairing, relay
+
+    where = relay.check_folder(folder, into)
+    dest = pairing.join(where, into)
+    taint.write_config(lambda cfg: {"sync": {**(cfg.get("sync") or {}), "folder": str(where)}})
+    typer.echo(f"vault restored to {dest}\nNext: run `keepfold setup --vault {dest}`.")
+
+
+@devices_app.command("list")
+@cli_command
+def devices_list_cmd(as_json: JsonOpt = False, vault: VaultOpt = None) -> None:
+    """List the devices on this vault's list, and which are revoked."""
+    from keepfold import devicekeys
+    from keepfold.sync import pairing, relay
+    from keepfold.vault import VaultError
+
+    v = open_vault(vault)
+    if (where := relay.configured()) is not None:
+        try:  # the folder may hold a revocation made elsewhere; offline, show what we have
+            pairing.sync_list(v, relay.check_folder(where, v.root))
+        except VaultError as e:
+            typer.echo(f"note: the sync folder was not read ({e.code})", err=True)
+    devs = devicekeys.devices(v)
+    me = devicekeys.my_kid() if devs else None
+    rows = [{**d, "this_device": d["kid"] == me} for d in devs]
+    if as_json:
+        return echo_json(
+            [
+                {k: r[k] for k in ("kid", "name", "added_at", "revoked_at", "this_device")}
+                for r in rows
+            ]
+        )
+    for r in rows:
+        state = f"revoked {r['revoked_at']}" if r["revoked_at"] else "active"
+        typer.echo(
+            f"{r['kid']}  {r['name']}  {state}{'  (this computer)' if r['this_device'] else ''}"
+        )
+    return typer.echo("no devices yet" if not rows else "")
+
+
+@devices_app.command("revoke")
+@cli_command
+def devices_revoke_cmd(
+    kid: Annotated[str, typer.Argument(help="The device id from `keepfold devices list`.")],
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask first.")] = False,
+    folder: FolderOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Revoke a device: it gets no new bundles and its later ones are refused.
+
+    What it already received stays with it."""
+    from keepfold.sync import pairing, relay
+
+    v = open_vault(vault)
+    if not yes:
+        typer.confirm(f"Revoke device {kid}? It cannot join again with the same keys.", abort=True)
+    record = pairing.revoke(v, relay.folder_for(v.root, folder), kid)
+    typer.echo(f"revoked {record['name']} ({record['kid']})")

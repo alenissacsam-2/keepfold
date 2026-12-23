@@ -20,6 +20,7 @@ from keepfold.cli import (
     chats,
     common,
     connect,
+    devices,
     evaluate,
     exchange,
     health,  # noqa: F401
@@ -134,6 +135,7 @@ for _name, _sub in (
     ("night", night.night_app),
     ("harvest", chats.harvest_app),
     ("sync", exchange.sync_app),
+    ("devices", devices.devices_app),
     ("export", exchange.export_app),
     ("browse", browse.browse_app),
     ("llm", llm.llm_app),

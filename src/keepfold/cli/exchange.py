@@ -25,7 +25,7 @@ from keepfold.cli.common import (
 )
 from keepfold.cli.connect import print_mcp_config_snippet
 
-sync_app = typer.Typer(no_args_is_help=True, help="Two-device sync leftovers.")
+sync_app = typer.Typer(no_args_is_help=True, help="Sync between your own devices.")
 
 
 @sync_app.command("resolve")

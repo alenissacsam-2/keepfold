@@ -70,7 +70,7 @@ from keepfold.vault import Vault, VaultError, invalid
 
 SIGN_NAME = "device-sign"
 SEAL_NAME = "device-seal"
-KINDS = ("events", "pages", "keys")
+KINDS = ("events", "pages", "keys", "snapshot")
 ENTRY_LABEL = b"keepfold device-list v1\0"
 BUNDLE_LABEL = b"keepfold device-bundle v1\0"
 CODE_LABEL = b"keepfold pairing code v1\0"
@@ -154,6 +154,24 @@ def _public(sign: Ed25519PrivateKey, seal_pub: bytes, name: str) -> dict:
     return {"kid": kid_of(sp), "sign_pub": sp.hex(), "seal_pub": seal_pub.hex(), "name": name}
 
 
+def my_entry(name: str) -> dict:
+    """This device's public entry `{kid, sign_pub, seal_pub, name}`, made without a vault and
+    never written to one: what a new device carries to an enrolled one (`enrol` would make a
+    vault with no devices list this device as its first)."""
+    sign, _, seal_pub = _keys()
+    return _public(sign, seal_pub, _name(name))
+
+
+def my_kid() -> str:
+    return kid_of(_keys()[0].public_key().public_bytes_raw())
+
+
+def my_identity() -> seal.X25519Identity:
+    """The age identity of this device's seal key, to open what was sealed to it (its repr
+    hides the secret)."""
+    return seal.X25519Identity(_keys()[1])
+
+
 def _name(name: str) -> str:
     name = " ".join(str(name).split())
     if not name or len(name) > NAME_MAX or name != name.encode("utf-8", "replace").decode():
@@ -186,9 +204,10 @@ def _records(vault: Vault) -> list[dict]:
     return recs
 
 
-def _fold(recs: list[dict]) -> list[dict]:
+def verify_list(recs: list[dict]) -> list[dict]:
     """The verified devices (kid, keys, name, added_by, added_at, revoked_at), in the order they
-    were added; `devices_damaged` when any record does not verify."""
+    were added; `devices_damaged` when any record does not verify. Takes records from anywhere
+    (a transport's copy of the list too): nothing but the signatures vouches for them."""
     devs: dict[str, dict] = {}
     for rec in recs:
         try:
@@ -252,7 +271,36 @@ def _live(devs: dict[str, dict], kid: str) -> str:
 
 def devices(vault: Vault) -> list[dict]:
     """The verified device list, [] when the vault has none yet. Raises `devices_damaged`."""
-    return _fold(_records(vault))
+    return verify_list(_records(vault))
+
+
+def list_records(vault: Vault) -> list[dict]:
+    """The device list's signed records as stored, for a transport to carry; verified first."""
+    recs = _records(vault)
+    verify_list(recs)
+    return recs
+
+
+def adopt_list(vault: Vault, remote: list[dict]) -> str:
+    """Bring this vault's device list and a transport's copy `remote` together. `remote` must
+    verify on its own. "same": equal. "adopted": it extends ours (a device was added or revoked
+    elsewhere), so ours became it. "ahead": ours extends it (the caller publishes ours, which also
+    heals a rolled-back copy). Anything else is two lists with different histories:
+    `devices_diverged`, nothing written."""
+    verify_list(remote)
+    with vault.lock():
+        local = _records(vault)
+        verify_list(local)
+        if remote[: len(local)] == local and len(remote) > len(local):
+            _store(vault, remote)
+            return "adopted"
+        if local[: len(remote)] != remote:
+            raise _msg(
+                "devices_diverged",
+                "The device list in the sync folder and this computer's list do not share "
+                "one history, so neither was changed. If the folder is not yours, stop using it.",
+            )
+        return "same" if len(local) == len(remote) else "ahead"
 
 
 def _store(vault: Vault, recs: list[dict]) -> None:
@@ -272,6 +320,11 @@ def _me(vault: Vault) -> tuple[Ed25519PrivateKey, bytes, str, list[dict]]:
     return sign, seal_secret, kid, devs
 
 
+def enrolled_kid(vault: Vault) -> str:
+    """This device's kid; `device_not_enrolled` unless it is on the vault's list and unrevoked."""
+    return _me(vault)[2]
+
+
 # ---- enrolment, approval, revocation ----------------------------------------------------------
 
 
@@ -285,7 +338,7 @@ def enrol(vault: Vault, name: str) -> dict:
     entry = _public(sign, seal_pub, name)
     with vault.lock():
         recs = _records(vault)
-        devs = _fold(recs)
+        devs = verify_list(recs)
         for d in devs:
             if d["kid"] == entry["kid"]:
                 return {k: d[k] for k in entry}
@@ -302,7 +355,9 @@ def enrol(vault: Vault, name: str) -> dict:
     return entry
 
 
-def _checked(entry: dict) -> dict:
+def checked_entry(entry: dict) -> dict:
+    """`entry` cut down to `{kid, sign_pub, seal_pub, name}` once its keys and kid agree; any
+    other shape (a pending file from outside) is `invalid_argument`."""
     try:
         e = {k: entry[k] for k in ("kid", "sign_pub", "seal_pub", "name")}
         if not (
@@ -330,7 +385,7 @@ def approve(vault: Vault, entry: dict, code: str) -> dict:
     """Add the pending `entry` of another device, signed by this one, when `code` (the 6 digits
     the user read off the other screen) equals `pairing_code` of both. `pairing_code` mismatch:
     `pairing_code` error, nothing written."""
-    e = _checked(entry)
+    e = checked_entry(entry)
     sign, _, seal_pub = _keys()
     mine = _public(sign, seal_pub, "")
     if not hmac.compare_digest(str(code).strip().encode(), pairing_code(mine, e).encode()):
@@ -373,10 +428,45 @@ def revoke(vault: Vault, kid: str) -> dict:
 # ---- the envelope -----------------------------------------------------------------------------
 
 
-def _digest(kind: str, blob: bytes) -> bytes:
+def _digest(kind: str, blob: bytes | Path) -> bytes:
+    """What a bundle's signature covers; a file (`Path`) is hashed in chunks, so a big snapshot
+    never sits in memory."""
     if kind not in KINDS:
         raise invalid(f"A bundle's kind is one of {', '.join(KINDS)}.")
-    return sha256(BUNDLE_LABEL + kind.encode() + b"\0" + blob).digest()
+    h = sha256(BUNDLE_LABEL + kind.encode() + b"\0")
+    if isinstance(blob, Path):
+        with open(blob, "rb") as f:
+            while chunk := f.read(1 << 20):
+                h.update(chunk)
+    else:
+        h.update(blob)
+    return h.digest()
+
+
+def sign_file(vault: Vault, path: Path, kind: str) -> bytes:
+    """This device's signature over the file `path` and `kind` (the envelope's signature, for a
+    file too big to hold as bytes). The device must be enrolled."""
+    return _me(vault)[0].sign(_digest(kind, path))
+
+
+def verify_file(devs: list[dict], path: Path, sig: bytes, kid: str, kind: str) -> None:
+    """Check `sig` over the file `path` against device `kid` of `devs` (a verified list, see
+    `verify_list`), before anything is decrypted. `bundle_signer` for an unknown or revoked
+    signer, `bundle_signature` for a signature that does not match."""
+    signer = next((d for d in devs if d["kid"] == kid and d["revoked_at"] is None), None)
+    if signer is None:
+        raise _msg(
+            "bundle_signer",
+            "This file comes from a device that is unknown or was revoked, so it was not opened.",
+        )
+    try:
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(signer["sign_pub"])).verify(
+            sig, _digest(kind, path)
+        )
+    except InvalidSignature, ValueError, TypeError:
+        raise _msg(
+            "bundle_signature", "This file's signature does not match, so it was not opened."
+        ) from None
 
 
 def seal_for_devices(vault: Vault, data: bytes, kind: str) -> tuple[bytes, bytes]:
