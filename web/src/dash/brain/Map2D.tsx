@@ -22,7 +22,7 @@ let seen: View | null = null; // where the camera looked when the engine was las
 /** What the chrome leaves free, read from the page: the top bar, the card at the right (a sheet on a phone) and the ask bar or tab bar. */
 function measure(map: HTMLElement): Safe {
   const r = map.getBoundingClientRect(), box = (q: string) => { const e = document.querySelector<HTMLElement>(q); const b = e?.getBoundingClientRect(); return b && b.width > 0 ? b : null; };
-  const bar = box('.bk-top'), card = box('#bk-drawer'), dock = box('.ks-dock') ?? box('.ks-tabs'), phone = matchMedia('(max-width: 767.98px)').matches;
+  const bar = box('.bk-top'), card = box('#bk-drawer:not([data-leaving])'), dock = box('.ks-dock') ?? box('.ks-tabs'), phone = matchMedia('(max-width: 767.98px)').matches;
   return safeArea({
     bar: bar ? Math.max(0, bar.bottom - r.top) : 0, dock: dock ? Math.max(0, r.bottom - dock.top) : 0,
     drawer: card && !phone ? Math.max(0, r.right - card.left) : 0, open: !!card && !phone, sheet: card && phone ? card.height + DRAWER_GAP : 0,

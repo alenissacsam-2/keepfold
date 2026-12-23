@@ -28,7 +28,7 @@ const LOOK_WORD: Record<Look, () => string> = { low: () => t('Low'), balanced: (
 /** The boxes the stage's labels keep off: the title, the tools, the card, the key and the bottom bar, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer, .bk-legend, .bk-bar')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-bar')) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }

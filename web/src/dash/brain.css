@@ -34,15 +34,34 @@
 .bk-h1:focus-visible { outline: none; }
 .bk-sub { margin: 8px 0 0; font-size: 15.5px; color: var(--tx); font-variant-numeric: tabular-nums; }
 .bk-title { flex: none; }
-.bk-tools { display: flex; flex: 0 1 auto; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
-.bk[data-picked] .bk-tools { margin-right: 392px; } /* the card is at the right: the tools stay clear of it */
-.bk-filter { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: min(400px, 100%); height: 46px; padding: 0 8px 0 16px; border-radius: 23px; color: var(--tx2); }
-.bk-filter:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* one line of 46 px at the right (it ends at 76 px, above the card's 96): the filter is a round button at its left end that opens over the row, then the lock, the due chip and the view switch.
+   Nothing here dodges the card, so a pick moves none of it. */
+.bk-tools { position: relative; display: flex; flex: 0 1 auto; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+.bk-filter { display: block; height: 46px; color: var(--tx2); } /* the wrapper: it carries the hairline ring (a drop shadow follows the clipped shape; a box shadow on the clipped box would be cut) */
+.bk-fbox { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-radius: 23px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.bk-ficon { display: flex; flex: none; }
+.bk-fbox:focus-within { box-shadow: inset 0 0 0 2px var(--focus-ring), inset 1px 1px 0 rgb(255 255 255 / 0.3); } /* inside the box: the clip would cut an outline */
 .bk-filter input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 15px; }
 .bk-filter input::placeholder { color: var(--tx2); opacity: 1; }
 .bk-filter input:focus-visible { outline: none; }
 .bk-filter input::-webkit-search-cancel-button { display: none; }
 .bk-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+/* wide: the filter shuts to a round button, and opens leftwards from it into the free room beside the title, over nothing: a clip reveals the field from its right end while the funnel
+   glides across it (translate, so no layout moves), and the field's text fades in behind. Under reduced motion the clip and the glide snap and the fades stay (tokens.css).
+   The phone keeps the filter open on its own line. */
+@media (min-width: 768px) {
+  .bk-fslot { position: relative; flex: none; width: 46px; height: 46px; } /* the button's place; the field hangs from its right edge */
+  .bk-filter { --bk-fw: 260px; position: absolute; z-index: 2; top: 0; right: 0; width: var(--bk-fw); pointer-events: none; cursor: text; filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.4)) drop-shadow(0 8px 14px rgb(0 0 0 / 0.28)); } /* the wide wrapper takes no clicks: only the clipped field does (a clip is not hit) */
+  .bk-fbox { padding-left: 42px; pointer-events: auto; clip-path: inset(0 0 0 calc(100% - 46px) round 23px); transition: clip-path var(--dur-sheet-out) var(--ease-exit); }
+  .bk-filter[data-open] .bk-fbox { clip-path: inset(0 round 23px); transition-duration: var(--dur-sheet-in); transition-timing-function: var(--ease-out); }
+  .bk-ficon { position: absolute; inset: 0 auto 0 0; width: 100%; box-sizing: border-box; align-items: center; padding-left: 14px; pointer-events: none; translate: calc(100% - 46px) 0; transition: translate var(--dur-sheet-out) var(--ease-exit); }
+  .bk-filter[data-open] .bk-ficon { translate: 0 0; transition-duration: var(--dur-sheet-in); transition-timing-function: var(--ease-out); }
+  .bk-filter input, .bk-filter .bk-matches { opacity: 0; transition: opacity var(--dur-pop-out) var(--ease-exit); }
+  .bk-filter[data-open] input, .bk-filter[data-open] .bk-matches { opacity: 1; transition-duration: var(--dur-pop-in); transition-delay: 70ms; transition-timing-function: var(--ease-out); }
+  .bk-filter[data-on]:not([data-open]) .bk-fbox { background: var(--star); color: var(--sky-night-1); } /* a filter is on: the button is pressed, like a chip that is selected */
+}
+@media (min-width: 768px) and (max-width: 1099.98px) { .bk-filter { --bk-fw: 190px; } } /* the title takes the room beside it: a narrower field */
+@media (max-width: 767.98px) { .bk-fslot { display: contents; } }
 .bk[data-view="list"] { background: none; }
 .bk-seg { display: inline-flex; border-radius: 20px; }
 .bk-seg .k-seg { background: transparent; box-shadow: none; }
@@ -73,13 +92,15 @@
 .bk-zoom:not(:only-child) { padding-inline-end: 6px; border-inline-end: 1px solid var(--hair2); }
 .bk-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx); cursor: pointer; transition: scale var(--duration-press) var(--ease-fold); }
 .bk-zoom button:active { scale: 0.97; transition-duration: 80ms; }
-.bk-tip { position: absolute; z-index: 6; box-sizing: border-box; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--gc) / 0.94); box-shadow: var(--cardsh); font-size: 13px; line-height: 1.35; pointer-events: none; }
+.bk-tip { position: absolute; z-index: 6; box-sizing: border-box; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--gc)); box-shadow: var(--cardsh), 0 8px 20px -8px rgb(0 0 0 / 0.5); font-size: 13px; line-height: 1.35; pointer-events: none; animation: bk-fade var(--dur-pop-in) var(--ease-out) backwards; }
 .bk-tip b { display: block; font-weight: 620; overflow-wrap: anywhere; }
 .bk-tip span { color: var(--tx2); font-size: 12px; }
 
 /* ---- the card at the right, and the key under it ---- */
-.bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 208px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; animation: bk-card-in 180ms var(--ease-fold) backwards; }
-@keyframes bk-card-in { from { opacity: 0; translate: 0 6px; } }
+.bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 96px - var(--bk-leg-b) - var(--bk-leg-h, 0px) - 12px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; transform-origin: 100% 0; animation: bk-card-in var(--dur-sheet-in) var(--ease-out) backwards; }
+@keyframes bk-card-in { from { opacity: 0; translate: 20px 0; scale: 0.97; } }
+.bk .bk-card[data-leaving] { pointer-events: none; animation: bk-card-out var(--dur-sheet-out) var(--ease-exit) forwards; }
+@keyframes bk-card-out { to { opacity: 0; translate: 12px 0; scale: 0.98; } }
 .bk-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx2); cursor: pointer; }
 @media (hover: hover) { .bk-x:hover { background: var(--fill); } }
 .bk-card-head { display: flex; align-items: center; gap: 11px; padding-right: 36px; }
@@ -102,7 +123,8 @@
 .bk-acts { display: flex; gap: 10px; margin-top: 20px; }
 .bk-acts .k-btn:first-child { flex: 1; }
 .bk-note { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
-.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: 26px; box-sizing: border-box; width: 352px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
+.bk { --bk-leg-b: 26px; } /* where the key stands above the bottom edge; the wide layouts raise it above the ask bar (below) */
+.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: var(--bk-leg-b); box-sizing: border-box; width: 352px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
 .bk .bk-legend[data-folded] { width: auto; padding: 4px; }
 .bk-key-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
 .bk-key-body[hidden] { display: none; }
@@ -126,7 +148,6 @@
 .bk-name { padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; overflow-wrap: break-word; }
 /* a pick in the List: the card floats over the table's right side, which stays where it is; the filter row keeps clear of it, the tools stay on the page's top row */
 @media (min-width: 768px) {
-  .bk[data-view="list"][data-picked] .bk-tools { margin-right: 0; }
   .bk[data-view="list"][data-picked] .bk-card { top: 150px; max-height: calc(100dvh - 262px); }
   .bk[data-picked] .bk-presets { margin-right: 376px; }
 }
@@ -169,7 +190,8 @@
 
 /* reduced motion: the card fades, it does not also move */
 @keyframes bk-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bk .bk-card { animation-name: bk-fade; } }
+@keyframes bk-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bk .bk-card { animation-name: bk-fade; } .bk .bk-card[data-leaving] { animation-name: bk-fade-out; } }
 
 /* forced colours: the clusters' colours are data and stay, each name keeps an edge */
 @media (forced-colors: active) {
@@ -198,7 +220,7 @@
 /* ---- the 3D stage: the engine's own night (a deep-blue ground, its dust and stars) fills the page under the sidebar; the chrome is the same glass as the map's ---- */
 .bk[data-view="brain"], .bk[data-view="galaxy"] { background: radial-gradient(ellipse at 50% 50%, var(--stage-ground-in) 0%, var(--stage-ground-out) 90%); } /* the engine's own ground: deep blue at the middle, darker at the edges */
 .bk-stage3d.bk-view { left: var(--ks-left); cursor: default; --brain-crumbs-left: 40px; --brain-crumbs-top: 128px; }
-.bk-stage3d .brain-host { position: absolute; inset: 0; }
+.bk-stage3d .brain-host { position: absolute; inset: 0; z-index: 0; } /* the engine's names (SVG plates) live in here: a stacking context of their own, so they are drawn under every menu, card and tip of the stage */
 .bk-stage3d [role="application"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
 .bk-stage3d .brain-crumbs { max-width: calc(100% - 80px); }
 /* phone: the canvas starts right under the title and the one row of tools, and ends above the tab bar */
@@ -242,7 +264,13 @@
 .bk-stagebar .k-chip { min-height: 44px; padding-inline: 16px; }
 .bk-more { display: grid; place-items: center; min-width: 44px; padding-inline: 0; } /* the menu at the end of the bar: the look quality (an engineering choice, made once) */
 .bk-more-pos { z-index: 8; }
-.bk-more-pop { box-sizing: border-box; padding: 12px 14px 8px; border-radius: 24px; color: var(--tx); }
+/* a menu on the stage is a solid sheet (the stage's matte card, never glass over the names): nothing shows through it, and it opens from the ⋯ it hangs on */
+.bk-more-pop {
+  box-sizing: border-box; padding: 12px 14px 8px; border-radius: 24px; color: var(--tx); background: var(--cardbg); box-shadow: var(--cardsh), 0 16px 36px -12px rgb(0 0 0 / 0.6);
+  transform-origin: var(--transform-origin, 50% 100%); transition: opacity var(--dur-pop-in) var(--ease-out), scale var(--dur-pop-in) var(--ease-out);
+}
+.bk-more-pop[data-starting-style] { opacity: 0; scale: 0.94; }
+.bk-more-pop[data-ending-style] { opacity: 0; scale: 0.97; transition-duration: var(--dur-pop-out); transition-timing-function: var(--ease-exit); }
 .bk-look-lab { margin: 0 0 6px 4px; white-space: nowrap; }
 .bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
 .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
@@ -251,15 +279,17 @@
    and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
    the map views, where it only blurred the key's last line */
 @media (min-width: 768px) {
-  .bk-bar, .bk .bk-legend { bottom: 112px; }
-  .bk[data-full] .bk-bar, .bk[data-full] .bk-legend { bottom: 26px; }
+  .bk { --bk-leg-b: 112px; } /* the key's bottom edge: above the ask bar; the card above it ends --bk-leg-h (the key's height, Legend.tsx) and 12 px higher */
+  .bk[data-full] { --bk-leg-b: 26px; }
+  .bk-bar { bottom: 112px; }
+  .bk[data-full] .bk-bar { bottom: 26px; }
   :root[data-stage-dark] .ks::after { display: none; }
 }
 /* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
 @media (min-width: 768px) and (max-width: 1099.98px) {
   .bk-bar { max-width: calc(100% - 48px); }
-  .bk .bk-legend { bottom: 176px; }
-  .bk[data-full] .bk-legend { bottom: 26px; }
+  .bk { --bk-leg-b: 176px; }
+  .bk[data-full] { --bk-leg-b: 26px; }
 }
 @media (max-width: 767.98px) {
   .bk-bar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; }
@@ -283,3 +313,8 @@ html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }
 
 /* B7: the engine's names sit on dark plates; a night-coloured halo round the letters keeps them readable where a plate ends or a bright dot passes under them */
 .bk-stage3d .brain-host svg text { paint-order: stroke fill; stroke: var(--sky-night-1); stroke-width: 3px; stroke-linejoin: round; }
+
+/* G1: the key's fold opens its body and the cluster list with a short rise (a fade only under reduced motion); the tile itself is the one box that changes size, so it is not animated */
+.bk-key-body:not([hidden]), .bk-top-clusters { animation: bk-rise var(--dur-pop-in) var(--ease-out) backwards; }
+@keyframes bk-rise { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .bk-key-body:not([hidden]), .bk-top-clusters { animation-name: bk-fade; } }

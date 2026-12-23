@@ -562,7 +562,7 @@ def test_a_picked_cluster_opens_its_card_draws_arcs_and_refits_the_map_to_the_fr
             ),
             E(
                 "geometry",
-                "(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return [b('#bk-drawer').width, b('#bk-drawer').left, b('.bk-tools').right]; })()",
+                "(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return [b('#bk-drawer').width, b('#bk-drawer').left, b('.bk-tools').right, b('.bk-tools').bottom, b('#bk-drawer').top]; })()",
             ),
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
             wait(700),
@@ -590,8 +590,9 @@ def test_a_picked_cluster_opens_its_card_draws_arcs_and_refits_the_map_to_the_fr
     assert v["open"][1] == v["card"][2]  # one arc to each tied cluster the card lists
     assert v["open"][2].startswith("Data structures")
     assert (
-        v["geometry"][0] == 352 and v["geometry"][2] < v["geometry"][1]
-    )  # the tools stay clear of the card
+        v["geometry"][0] == 352
+        and (v["geometry"][2] <= v["geometry"][1] or v["geometry"][3] <= v["geometry"][4])
+    )  # the tools stay clear of the card: left of it or, as one row, above it (the tools no longer move over)
     assert (
         v["closed"][0] is False
         and v["closed"][1] == 0
