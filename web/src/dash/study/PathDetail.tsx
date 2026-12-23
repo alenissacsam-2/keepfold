@@ -26,7 +26,7 @@ function GaugeTile({ p }: { p: PathRow }) {
   if (!c.total) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-labelledby="st4-g-h">
-      <Gauge big={`${c.solidPct}%`} lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
+      <Gauge big={c.solidPct} unit="%" lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
       <div className="st4-trend">
         <h2 id="st4-g-h" className="t-title st4-head">{t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
         <div className="st4-start">

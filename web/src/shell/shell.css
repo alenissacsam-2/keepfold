@@ -7,7 +7,7 @@
 :root { --ks-bottom: 0px; --ks-clear: 40px; }
 /* --ks-bottom is where the job line and the toasts sit (just above the dock or the tab bar); --ks-clear is how far the page keeps its last line
    off the bottom: the dock (62 + 26) plus 48 px of air on a desktop with a dock, the tab bar and the home-bar inset plus 48 px on a phone */
-html:has(.ks-dock) { --ks-bottom: 100px; --ks-clear: 136px; }
+html[data-docked] { --ks-bottom: 100px; --ks-clear: 136px; }
 [hidden] { display: none !important; }
 /* a focused or scrolled-to control never lands under the dock or the tab bar */
 html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
@@ -81,9 +81,9 @@ html[data-input="key"] .ks-theme-pill { transition: none; }
   content: ""; position: fixed; left: var(--ks-left); right: 0; bottom: 0; z-index: 4; height: calc(var(--ks-clear) - 24px); pointer-events: none; display: none;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to top, #000 35%, transparent); mask-image: linear-gradient(to top, #000 35%, transparent);
 }
-html:has(.ks-dock) .ks::after { display: block; }
+html[data-docked] .ks::after { display: block; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) { .ks::after { display: none !important; } }
-html:has([data-full]) .ks::after { display: none !important; }
+html[data-fullview] .ks::after { display: none !important; }
 .ks-wrap { position: relative; max-width: 1080px; margin: 0 auto; }
 .ks-main h1:focus { outline: none; }
 .ks-main h1:focus-visible { outline: none; } /* focused by code on a page change, to move the screen reader: no ring */
@@ -185,7 +185,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 
 /* the job line and the toasts sit above the dock or the tab bar */
 .ks .jobline { bottom: var(--ks-bottom); margin-inline: 0; border-radius: 16px; }
-:root .toasts { bottom: calc(24px + var(--job-h) + var(--ks-bottom)); }
+:root .toasts { bottom: calc(24px + var(--ks-bottom)); }
 
 /* ---- the first load: shapes laid out like a page, never a lone spinner (decoration only) ---- */
 .ks-skel { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }

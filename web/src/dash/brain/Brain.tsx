@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useHtmlFlag } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { useLayer } from '../layers';
@@ -60,6 +61,11 @@ export default function Brain() {
   useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)
   useEffect(() => { if (s.full && !full) leaveFull(); }, [s.full, full]); // another page, the List or the map: no full view
   const dark = onBrain && !!D && view !== 'list'; // the 3D stage and the 2D map are dark in either theme
+  // what dash/brain.css and shell.css select on: html[data-stage-dark], [data-on-brain], [data-brain-list] and [data-fullview] (not :root:has, which is re-checked on every DOM change)
+  useHtmlFlag('stage-dark', dark);
+  useHtmlFlag('on-brain', onBrain);
+  useHtmlFlag('brain-list', !!D && view === 'list'); // while the Brain is mounted, on any page: the List's own layout rules
+  useHtmlFlag('fullview', full);
   useEffect(() => { stageCaption(dark); return () => stageCaption(false); }, [dark]);
   useEffect(() => { // the sidebar and tab bar sit behind the full stage: Tab must not reach them
     const chrome = full ? document.querySelector<HTMLElement>('.ks-chrome') : null;

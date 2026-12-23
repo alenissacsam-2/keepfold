@@ -159,12 +159,9 @@ li + li > .sh-link { margin-top: 2px; }
 .st-skel .kr-detail { margin-top: 4px; }
 
 /* the Change folder field, open under the Folder row */
-.st-change { padding: 12px 24px 16px; border-top: 1px solid var(--hair); transform-origin: top; }
+.st-change { padding: 12px 24px 16px; border-top: 1px solid var(--hair); }
 .st-change label { display: block; margin-bottom: 8px; font-weight: 560; }
 .st-change .inline { margin-top: 0; }
-.unfold { transform-origin: top; animation: st-unfold var(--duration-unfold) var(--ease-fold); }
-@keyframes st-unfold { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }
 @media (max-width: 639.98px) { .st-change { padding-inline: 16px; } }
 .sh-help-guide { margin: 0 0 16px; }
 

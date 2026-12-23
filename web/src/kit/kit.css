@@ -87,14 +87,16 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 @media (hover: hover) { .k-seg > button:not(:disabled, [aria-checked="true"], [aria-selected="true"]):hover { color: var(--tx); } }
 
 /* ---- Ring ---- */
+.k-roll { font-variant-numeric: tabular-nums; } /* Roll: one box a digit, so the digits stack while one leaves and one comes in */
+.k-roll-d { position: relative; display: inline-block; }
 .k-ring { flex: none; color: var(--tx); }
 .k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
-.k-ring-arc { stroke: currentColor; }
+.k-ring-arc { stroke: currentColor; transition: stroke-dasharray var(--dur-number) var(--ease-out); } /* a new value draws the arc on from the old one; a key or reduced motion snaps it (tokens.css) */
 
 /* ---- Bars: today is the ink bar (an ink outline while it is empty), the rest quiet; no ember at rest ---- */
 .k-bars { display: block; }
 .k-bars-row { display: flex; align-items: flex-end; gap: 6px; height: 40px; }
-.k-bars-row b { position: relative; flex: 1; border-radius: 4px 4px 2px 2px; background: var(--bar); }
+.k-bars-row b { position: relative; flex: 1; transform-origin: bottom; border-radius: 4px 4px 2px 2px; background: var(--bar); }
 .k-bars[data-counts] .k-bars-row { margin-top: 18px; } /* room for the count over the tallest bar */
 .k-bars-n { position: absolute; bottom: calc(100% + 3px); left: -4px; right: -4px; text-align: center; font-style: normal; font-size: 12px; font-weight: 560; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .k-bars-row b[data-lit] .k-bars-n { color: var(--tx); font-weight: 700; }
@@ -125,12 +127,15 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 
 /* ---- Switch: a setting that applies at once. Track 44x26, thumb 22. The thumb springs across (a small overshoot) and squashes once mid-way, on a pointer only ---- */
 .k-sw {
-  position: relative; box-sizing: border-box; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--color-edge);
-  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 150ms var(--ease-fold), box-shadow 150ms var(--ease-fold);
+  position: relative; box-sizing: border-box; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: var(--fill);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 150ms var(--ease-fold);
 }
+/* the track's edge is a pseudo-element that fades out when it is on (opacity, never a box-shadow transition) */
+.k-sw::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--color-edge); transition: opacity 150ms var(--ease-fold); pointer-events: none; }
 .k-sw::after { content: ""; position: absolute; inset: -7px -4px; } /* the look stays 26 px, the hit area is 40 */
 .k-sw-thumb { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 22px; height: 22px; border-radius: 11px; background: var(--tx2); transition: translate 250ms var(--ease-fold), scale 120ms var(--ease-fold), background-color 150ms var(--ease-fold); }
-.k-sw[data-checked] { background: var(--tx); box-shadow: none; }
+.k-sw[data-checked] { background: var(--tx); }
+.k-sw[data-checked]::before { opacity: 0; }
 .k-sw[data-checked] .k-sw-thumb { translate: 18px 0; background: var(--cardbg); }
 html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-sw:not([data-disabled]):active .k-sw-thumb { scale: 0.94; }
@@ -139,7 +144,8 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-sw[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .k-sw-thumb { transition: background-color 150ms var(--ease-fold); } .k-sw[data-squash] .k-sw-thumb { animation: none; } }
 @media (forced-colors: active) {
-  .k-sw { border: 1px solid CanvasText; box-shadow: none; }
+  .k-sw { border: 1px solid CanvasText; }
+  .k-sw::before { display: none; }
   .k-sw-thumb { forced-color-adjust: none; background: CanvasText; }
   .k-sw[data-checked] { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .k-sw[data-checked] .k-sw-thumb { background: HighlightText; }
@@ -154,18 +160,21 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-choice {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; border: 0; border-radius: calc(20px * var(--brm));
   background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: transform var(--duration-press) var(--ease-fold), box-shadow 120ms var(--ease-fold), background-color 120ms var(--ease-fold);
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold);
 }
+/* the chosen ring is a pseudo-element that fades in over the 1 px edge (opacity, never a box-shadow transition) */
+.k-choice::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--tx); opacity: 0; transition: opacity 120ms var(--ease-fold); pointer-events: none; }
+.k-choice[data-checked]::before { opacity: 1; }
 .k-choice:not([data-disabled]):active { transform: scale(0.97); transition-duration: 80ms; }
 .k-choice-name { font-size: 15px; font-weight: 650; padding-inline-end: 24px; }
 .k-choice-detail { color: var(--tx2); font-size: 13.5px; line-height: 1.4; text-wrap: pretty; }
 .k-choice-badge { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--tx); color: var(--cardbg); opacity: 0; scale: 0.6; transition: opacity 150ms var(--ease-fold), scale 150ms var(--ease-fold); }
-.k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); box-shadow: 0 0 0 2px var(--tx); }
+.k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
 .k-choice[data-checked] .k-choice-badge { opacity: 1; scale: 1; }
 .k-choice[data-disabled] { cursor: not-allowed; color: var(--tx2); }
 @media (hover: hover) { .k-choice:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 3%); } }
 @media (prefers-reduced-motion: reduce) { .k-choice-badge { scale: 1; transition: opacity 120ms var(--ease-fold); } }
-@media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+@media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice::before { display: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 
 /* ---- Kbd: a keycap, one key each ---- */
 .k-kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair), inset 0 -1px 0 var(--hair2); color: var(--tx2); font: inherit; font-size: 12px; font-weight: 560; line-height: 1; }
@@ -177,6 +186,21 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-hold[data-phase="holding"] .k-hold-fill, .k-hold[data-phase="done"] .k-hold-fill { visibility: visible; clip-path: inset(0); transition: visibility 0s; }
 .k-hold[data-phase="holding"] .k-hold-fill { transition: clip-path var(--hold-ms) linear, visibility 0s; }
 .k-hold-t { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+/* ---- ProgressBtn: the fill is inside the button's own shape; the three labels share one box while it is not idle, so the width never changes ---- */
+.k-pbtn[data-busy] { cursor: progress; }
+.k-pbtn-bar { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.k-pbtn-fill { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 8%, transparent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms linear; }
+.k-pbtn[data-variant="primary"] .k-pbtn-fill { background: color-mix(in srgb, currentColor 20%, transparent); }
+.k-pbtn:not([data-busy], [data-done]) .k-pbtn-fill { transform: scaleX(0); transition: none; }
+.k-pbtn[data-done] .k-pbtn-fill { transform: scaleX(1); }
+.k-pbtn[data-indeterminate] .k-pbtn-fill { right: auto; width: 30%; transform: none; animation: k-pbtn-sweep 1.6s ease-in-out infinite; }
+@keyframes k-pbtn-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .k-pbtn[data-indeterminate] .k-pbtn-fill { animation: none; } }
+.k-pbtn-t { position: relative; display: inline-grid; justify-items: center; font-variant-numeric: tabular-nums; }
+.k-pbtn-t > span:first-child { grid-area: 1 / 1; }
+.k-pbtn-size { display: grid; grid-area: 1 / 1; visibility: hidden; }
+.k-pbtn-size > span { grid-area: 1 / 1; }
+@media (forced-colors: active) { .k-pbtn-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; } }
 @media (forced-colors: active) { .k-hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; } }
 
 /* ---- Skeleton: static tinted bars (no shimmer) in the shape of the page, shown by Handoff after 300 ms and cross-faded out ---- */

@@ -2,7 +2,7 @@
    Tile; the type roles are tokens.css's (t-label, t-title, t-display). Only transform and opacity animate; reduced motion keeps the fades and drops the movement.
    Live arrivals and the number roll are arrive.tsx and Roll.tsx. Every class here starts with hm- so none can meet another page's. */
 
-.hm { container: hm / inline-size; display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-top: 20px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
+.hm { --hm-gap: 16px; container: hm / inline-size; display: flex; flex-direction: column; gap: var(--hm-gap); min-width: 0; margin-top: 20px; overflow-wrap: anywhere; } /* a long unbroken title wraps inside its tile whatever it sits in */
 .hm > * { min-width: 0; } /* the mascot has its own spot beside the greeting (shell.css), so the head needs no extra room under it */
 .hm :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hm-soft { margin: 10px 0 0; font-size: 14px; color: var(--tx2); }
@@ -17,8 +17,16 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 
 /* ---- Needs you: one question at a time ---- */
 /* Answering the last question: the card fades out (120 ms), then it is gone and every tile below glides up to its new place (arrive.tsx's layout animation) */
-.hm-needs { padding: 16px 22px 14px; transition: opacity 120ms var(--ease-fold); }
-.hm-needs[data-closing] { opacity: 0; pointer-events: none; }
+/* the last question answered: the card fades (120 ms), then its row folds shut (a grid row 1fr to 0fr, --duration-unfold) and the tiles below move up with it.
+   The card carries the gap below it as its own margin, and the fold takes the flex gap back (-1 gap), so the row is 0 high when it ends and nothing jumps when it unmounts.
+   The inner clips 32 px past its edge, so the card's shadow and focus ring stay whole. A key or reduced motion: the fade alone (Needs.tsx waits for it, then the row is gone). */
+.hm-needs-fold { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; margin-bottom: calc(-1 * var(--hm-gap)); }
+.hm-needs-in { display: flow-root; min-height: 0; overflow: clip; overflow-clip-margin: 32px; }
+.hm-needs { margin-bottom: var(--hm-gap); padding: 16px 22px 14px; transition: opacity 120ms var(--ease-fold); }
+.hm-needs-fold[data-closing] { grid-template-rows: 0fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold) 120ms; }
+.hm-needs-fold[data-closing] .hm-needs { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .hm-needs-fold[data-closing] { grid-template-rows: 1fr; } }
+html[data-input="key"] .hm-needs-fold[data-closing] { grid-template-rows: 1fr; }
 .hm-needs-h { margin: 0 0 4px; font-size: 20px; }
 .hm-need { display: flex; align-items: center; gap: 16px; padding-top: 4px; }
 .hm-q { flex: 1; min-width: 0; }
@@ -83,6 +91,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hm-kept-head h2, .hm-asked h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
 .hm-kept-item { margin-top: 10px; }
+/* the kept moment: the row just added gets one ember ring that fades out (--dur-kept, opacity only; the shadow itself never changes). A key press or the first draw: none. */
+.hm-kept-item, .hm-kept-list li { position: relative; }
+:is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { content: ""; position: absolute; inset: -6px -8px; border-radius: 14px; box-shadow: 0 0 0 2px var(--color-vermilion), var(--ember-glow); pointer-events: none; animation: hm-kept-ring var(--dur-kept) var(--ease-out) both; }
+@keyframes hm-kept-ring { to { opacity: 0; } }
+@media (forced-colors: active) { :is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { box-shadow: none; outline: 2px solid Highlight; } }
 /* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
 .hm-kept-item[data-main] .hm-open { font-size: 17px; font-weight: 600; font-stretch: var(--w-title); }
 .hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 13.5px; }
@@ -119,8 +132,6 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm .hm-grew[data-tone] { --stone: #1c1917; --tx: var(--star); --tx2: var(--star-soft); color: var(--star); } /* the design system's charcoal; no token holds it yet */
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-roll { font-variant-numeric: tabular-nums; }
-.hm-roll-d { position: relative; display: inline-block; }
 .hm-grew-n { margin: 8px 0 0; font-size: 84px; line-height: 0.9; }
 .hm-grew-s { position: relative; z-index: 1; margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }
@@ -211,7 +222,7 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
 
 /* ---- a phone: the student's tiles in one column (the start button is in the first card, above the fold); the memory edition keeps two ---- */
 @media (max-width: 767.98px) {
-  .hm { gap: 12px; margin-top: 8px; }
+  .hm { --hm-gap: 12px; margin-top: 8px; }
   .hm-needs { padding: 14px 16px 12px; }
   .hm-need { flex-direction: column; align-items: stretch; gap: 10px; }
   .hm-acts { justify-content: flex-end; }

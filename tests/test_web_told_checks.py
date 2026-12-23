@@ -83,16 +83,20 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
         wait(80),
         ev(ANIMS),
         until("!!document.querySelector('#xray-app-0 .xout')"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).animationName"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout')).transformOrigin"),
+        ev(
+            "getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transitionProperty"
+        ),
+        ev(
+            "getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transform"
+        ),
     ]
     out = page(tmp_path, url, init, steps)
     clean(out)
-    busy, name, origin = out["v"][-4], out["v"][-2], out["v"][-1]
+    busy, prop, transform = out["v"][-4], out["v"][-2], out["v"][-1]
     assert "xsweep" in busy  # the line sweeps under the field while it is busy
     assert (
-        name == "unfold" and origin.split()[1] == "0px"
-    )  # the sheet unfolds from its top edge (the live animation is a 220 ms blink: read the style)
+        "grid-template-rows" in prop and transform == "none"
+    )  # the result unfolds by a grid row and fades, with no movement (the live transition is a 220 ms blink: read the style)
     none = ev(ANIMS)
     steps = [
         typ("#xray-dry-0", "car motor"),

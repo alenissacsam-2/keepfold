@@ -11,6 +11,7 @@ import {
   attachFile, cs, deleteChat, followEnd, onScroll, openChat, removeChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
 } from '../chat/state';
 import '../chat/chat.css';
+import { useHtmlFlag } from '../hooks';
 import { registerAction } from '../palette';
 import { show } from '../route';
 import type { Screen } from '../screens';
@@ -108,6 +109,7 @@ function PastChats({ chats, id }: { chats: ChatItem[]; id: string | null }) {
 }
 
 function Chat({ d }: { d: ChatData }) {
+  useHtmlFlag('docked'); // shell.css: the page leaves room for the composer, which is the dock here
   const s = useStore(cs);
   const egress = useStore(app).egress;
   const [drop, setDrop] = useState(false);

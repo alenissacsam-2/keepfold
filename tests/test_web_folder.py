@@ -526,8 +526,10 @@ def test_change_folder_opens_a_field_that_runs_the_setup_job(tmp_path, url):
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_field_unfolds_over_220_ms_and_not_at_all_under_reduced_motion(tmp_path, url):
-    anim = "document.getAnimations().filter((a) => a.animationName).map((a) => [a.animationName, a.effect.getTiming().duration])"
+def test_the_field_unfolds_by_a_grid_row_over_220_ms_and_only_fades_under_reduced_motion(
+    tmp_path, url
+):
+    anim = "document.getAnimations().filter((a) => a.transitionProperty === 'grid-template-rows').map((a) => [a.transitionProperty, a.effect.getTiming().duration])"
     out = page(
         tmp_path,
         url,
@@ -535,7 +537,7 @@ def test_the_field_unfolds_over_220_ms_and_not_at_all_under_reduced_motion(tmp_p
         [click("#change-folder"), until("!!document.querySelector('#vault-change')"), ev(anim)],
     )
     clean(out)
-    assert out["v"][1] == [["unfold", 220]]
+    assert out["v"][1] == [["grid-template-rows", 220]]
     out = page(
         tmp_path,
         url,

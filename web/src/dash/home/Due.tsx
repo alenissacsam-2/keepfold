@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Copy } from 'lucide-react';
-import { Bars, Btn } from '../../kit';
+import { Bars, Btn, Roll } from '../../kit';
 import { useStore } from '../../store';
 import { needs } from '../needs';
 import { toast } from '../../feedback';
@@ -10,7 +10,6 @@ import { show } from '../route';
 import { MLi, MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { dueMinutes, dueWeek } from './glance';
-import Roll from './Roll';
 import { dayLetter, dayLong } from './words';
 
 const SHOWN = 4;

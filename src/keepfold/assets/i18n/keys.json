@@ -3351,6 +3351,7 @@
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/Review.tsx",
       "src/screens/browse.tsx",
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
       "src/settings/ui.tsx",
@@ -3472,6 +3473,24 @@
     "plural": false
   },
   "Downloading {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Downloading {pct}%": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Downloading…": {
     "where": [
       "app"
     ],
@@ -5354,7 +5373,25 @@
     ],
     "plural": false
   },
+  "Importing {pct}%": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
   "Importing; the progress shows at the top.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Importing…": {
     "where": [
       "app"
     ],

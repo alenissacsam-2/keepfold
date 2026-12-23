@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { State, Row as SettingsRow } from '../kit';
+import { State, Row as SettingsRow, Unfold } from '../kit';
 import { Banner, Panel, Button } from '../settings/ui';
 import { job, post } from '../actions';
 import { download } from '../api';
 import { savePulse, toast } from '../feedback';
-import { useReduced } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { LastAction } from '../lastaction';
 import { onJobEnd, poll } from '../job';
@@ -72,24 +71,25 @@ async function exportSnapshot() {
 function Change() {
   const text = useStore(vc).text;
   const ref = useRef<HTMLInputElement>(null);
-  const still = useReduced();
   useEffect(() => { const h = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(h); }, []);
   return (
-    <div className={'st-change' + (still ? '' : ' unfold')} id="vault-change"
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
-      <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
-      <div className="inline">
-        <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
-          aria-label={t('Use another folder for your notes')}
-          onChange={(e) => vc.set({ text: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('#vault-change')?.querySelector<HTMLButtonElement>('.k-btn[data-variant=primary]')?.click(); }
-          }} />
-        <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
-        <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
+    <Unfold>
+      <div className="st-change" id="vault-change"
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
+        <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
+        <div className="inline">
+          <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
+            aria-label={t('Use another folder for your notes')}
+            onChange={(e) => vc.set({ text: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('#vault-change')?.querySelector<HTMLButtonElement>('.k-btn[data-variant=primary]')?.click(); }
+            }} />
+          <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
+          <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
+        </div>
+        <p className="help">{VAULT_HELP}</p>
       </div>
-      <p className="help">{VAULT_HELP}</p>
-    </div>
+    </Unfold>
   );
 }
 

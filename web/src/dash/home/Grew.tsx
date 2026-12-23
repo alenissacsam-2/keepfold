@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
+import { Roll } from '../../kit';
 import { t, tn, tr } from '../../i18n';
 import { MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { weekGrowth } from './glance';
-import Roll from './Roll';
 
 const W = 330, H = 172;
 

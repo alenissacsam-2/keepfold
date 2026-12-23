@@ -1,8 +1,9 @@
 import { t } from './i18n';
 import { jobWordText } from './job';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CircleX } from 'lucide-react';
 import { Btn, Icon } from './kit';
+import { DUR } from './motion';
 import { app } from './state';
 import { cancelJob, jobs, stepText } from './job';
 import { useStore } from './store';
@@ -11,19 +12,35 @@ import { useStore } from './store';
 // visible while a job runs or just ended. Indeterminate: a sweeping 2 px bar (a static 30 % bar
 // under reduced motion); stepped: the bar is scaleX(--f).
 export default function JobLine() {
-  const v = useStore(jobs).view;
+  const live = useStore(jobs).view;
   const gone = useStore(app).gone;
   const ref = useRef<HTMLDivElement>(null);
-  // toasts sit above the line: tell the page its height
+  // the line leaves by sliding down (--dur-toast-out) before it goes idle: keep the last view on show until then
+  const last = useRef(live);
+  const [out, setOut] = useState<typeof live>(null);
+  useEffect(() => {
+    if (live) {
+      last.current = live;
+      setOut(null);
+      return;
+    }
+    if (!last.current) return;
+    setOut(last.current);
+    last.current = null;
+    const id = setTimeout(() => setOut(null), DUR.toastOut);
+    return () => clearTimeout(id);
+  }, [live]);
+  const v = live ?? out;
+  // toasts sit above the line: tell the page its height (0 at once when it starts to leave, so they move down with it)
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const set = () => document.documentElement.style.setProperty('--job-h', v ? `${el.offsetHeight}px` : '0px');
+    const set = () => document.documentElement.style.setProperty('--job-h', live ? `${el.offsetHeight}px` : '0px');
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [v]);
+  }, [live]);
   const j = v?.j;
   const p = j?.running ? j.progress : null;
   return (
@@ -33,6 +50,7 @@ export default function JobLine() {
       className="jobline"
       data-state={v ? v.kind : 'idle'}
       data-determinate={p ? '' : undefined}
+      data-leaving={!live && v ? '' : undefined}
       role="status"
       aria-live="polite"
       inert={!!gone}

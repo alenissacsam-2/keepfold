@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { State, Row as SettingsRow } from '../kit';
+import { State, Row as SettingsRow, Unfold } from '../kit';
 import { Panel, Empty, Button } from '../settings/ui';
 import { Eye, KeyRound, Pencil } from 'lucide-react';
 import { job, post, setEdition } from '../actions';
@@ -56,11 +56,13 @@ function JoinFields() {
     </div>
   );
   return (
-    <div className="biz-fields" role="group" aria-label={t('Join a team')}>
-      {field('url', 'biz-url', t('Team address'), 'team.example.com:8443')}
-      {field('code', 'biz-code', t('Code'), t('The join code from the team page'))}
-      {field('fingerprint', 'biz-fingerprint', t('Fingerprint'), t('Server fingerprint (from your admin’s Settings page)'), 'biz-fp')}
-    </div>
+    <Unfold>
+      <div className="biz-fields" role="group" aria-label={t('Join a team')}>
+        {field('url', 'biz-url', t('Team address'), 'team.example.com:8443')}
+        {field('code', 'biz-code', t('Code'), t('The join code from the team page'))}
+        {field('fingerprint', 'biz-fingerprint', t('Fingerprint'), t('Server fingerprint (from your admin’s Settings page)'), 'biz-fp')}
+      </div>
+    </Unfold>
   );
 }
 
