@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Bars, Btn, Tile } from '../../kit';
 import { fmt, lang, t, tn } from '../../i18n';
 import { copyText } from '../copy';
@@ -16,8 +17,8 @@ export const Label = ({ children, right }: { children: ReactNode; right?: ReactN
 );
 
 /** The days of a week as bars, today lit; a week with no answer says what to do instead of drawing empty axes. A path's week
- *  (it carries active minutes) draws the minutes and, with a `streak`, says it; the overview's week draws answers. */
-export function WeekTile({ days, today, title, streak = 0 }: { days: { day: string; answers: number; minutes?: number }[] | undefined; today: string; title: string; streak?: number }) {
+ *  (it carries active minutes) draws the minutes; the overview's week draws answers. */
+export function WeekTile({ days, today, title }: { days: { day: string; answers: number; minutes?: number }[] | undefined; today: string; title: string }) {
   const timed = hasMinutes(days), bars = weekBars(days, today, timed ? 'minutes' : 'answers');
   if (!bars) return null;
   if (!bars.total) return <Tile as="section" className="st4-tile st4-week" data-k="week"><Label>{title}</Label><p className="t-soft st4-none">{t('No answers yet this week. Start a review to put the first bar up.')}</p></Tile>;
@@ -27,7 +28,6 @@ export function WeekTile({ days, today, title, streak = 0 }: { days: { day: stri
   return (
     <Tile as="section" className="st4-tile st4-week" data-k="week">
       <Label right={timed ? t('{n} min this week', { n: bars.total }) : tn(bars.total, '{n} answer', '{n} answers')}>{title}</Label>
-      {timed && streak > 0 && <p className="t-data t-soft st4-streak">{tn(streak, '{n}-day streak', '{n}-day streak')}</p>}
       <Bars
         values={bars.values} lit={bars.lit} labels={under}
         tips={days!.map((d, i) => `${labels[i]}: ${unit(d)}`)} counts={days!.map((d) => (timed ? d.minutes ?? 0 : d.answers))}
@@ -55,7 +55,7 @@ export function MistakesTile({ h }: { h: Home }) {
                 : <span data-user-content>{m.title}</span>}
               <em>{missed(m.count)}</em>
             </span>
-            <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
+            <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}<ChevronRight size={16} aria-hidden="true" /></Btn>
           </li>
         ))}
       </ul>
@@ -77,7 +77,7 @@ export function ExplainTile({ h }: { h: Home }) {
           </li>
         ))}
       </ul>
-      <Btn variant="primary" className="st4-go" onClick={() => void copyText('/keepfold learn')} data-sound="keep">{t('Start explaining')}</Btn>
+      <Btn variant="secondary" className="st4-go" onClick={() => void copyText('/keepfold learn')} data-sound="keep">{t('Start explaining')}</Btn>
     </Tile>
   );
 }

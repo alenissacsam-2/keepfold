@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Btn } from '../../kit';
 import { createStore, useStore } from '../../store';
-import { t, tn } from '../../i18n';
+import { t, tn, tr } from '../../i18n';
 import { ApiError, dapi } from '../api';
+import { nextReview } from '../home/dueNext';
 import { keyHold } from '../layers';
 import { LIVE } from '../mode';
+import { dash } from '../store';
 
 // The in-app review: the due concepts one card at a time, no chat. The server (GET /api/study/review) lists the cards, each with a
 // question taken from a past ask on that concept and the answer recorded with it (else the page's first lines), all plain text;
@@ -48,7 +50,7 @@ function CardFace({ card, shown, failed, reveal, rate }: { card: Card; shown: bo
 function Session({ cards, close }: { cards: Card[]; close: () => void }) {
   const [at, setAt] = useState(0), [shown, setShown] = useState(false), [rated, setRated] = useState(0), [failed, setFailed] = useState(false);
   const busy = useRef(false), swallow = useRef(false);
-  const card = cards[at];
+  const card = cards[at], home = useStore(dash).home, next = home && nextReview(home);
 
   useEffect(() => {
     keyHold.set({ held: true }); // the digits rate a card here; they do not switch sections
@@ -125,6 +127,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
         : (
           <div className="st4-rv-card st4-rv-end">
             <p className="st4-rv-q">{tn(rated, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
+            {next && <p className="t-soft">{tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when })}</p>}
             <Btn variant="primary" data-st4-next="" onClick={close}>{t('Done')}</Btn>
           </div>
         )}
@@ -157,14 +160,3 @@ export function ReviewDialog({ open, cards, onClose, finalFocus }: { open: boole
   );
 }
 
-/** The overview's button ("Review 5 due with a question") and the review it opens. Drawn only in the live app and only while a card is due. */
-export function ReviewEntry() {
-  const { queue: q, load } = useReviewQueue(), [open, setOpen] = useState(false);
-  if (!LIVE || !q.cards.length) return null;
-  return (
-    <>
-      <Btn variant="secondary" className="st4-review" onClick={() => setOpen(true)}>{t('Review {n} due with a question', { n: q.due })}</Btn>
-      <ReviewDialog open={open} cards={q.cards} onClose={() => { setOpen(false); void load(); }} />
-    </>
-  );
-}

@@ -92,8 +92,6 @@ export function sheetBars(phase: PathRow['phases'][number]): SheetBars | null {
 
 /** Does a path's week carry active minutes? Older dashboards have none, and a week with no timed study draws answers instead. */
 export const hasMinutes = (week: { minutes?: number }[] | undefined): boolean => !!week?.some((d) => (d.minutes ?? 0) > 0);
-/** The streak a path card shows: two days or more, a single day is not a streak yet. */
-export const cardStreak = (p: PathRow): number => ((p.streak ?? 0) >= 2 ? p.streak! : 0);
 
 export type CourseView = {
   id: string; title: string; credits: number | null; grade: string | null;

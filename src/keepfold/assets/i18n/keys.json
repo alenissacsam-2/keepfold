@@ -122,16 +122,6 @@
     ],
     "plural": false
   },
-  "/keepfold review · paste in Claude": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathCard.tsx",
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
   "1 to {n}": {
     "where": [
       "dash"
@@ -2725,7 +2715,8 @@
     ],
     "files": [
       "src/dash/brain/Drawer.tsx",
-      "src/dash/home/Due.tsx"
+      "src/dash/home/Due.tsx",
+      "src/dash/study/StartReview.tsx"
     ],
     "plural": false
   },
@@ -8381,7 +8372,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx"
+      "src/dash/home/Due.tsx",
+      "src/dash/study/Review.tsx"
     ],
     "plural": false
   },
@@ -8608,15 +8600,6 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
-  "No evidence yet. Try /keepfold learn on it.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/reader/Reader.tsx"
     ],
     "plural": false
   },
@@ -9297,6 +9280,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing checked yet. Ask Chat to quiz you.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/reader/Reader.tsx"
     ],
     "plural": false
   },
@@ -11722,15 +11714,6 @@
     ],
     "plural": false
   },
-  "Review {n} due with a question": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Review.tsx"
-    ],
-    "plural": false
-  },
   "Reviews, quizzes and study plans that follow your exams": {
     "where": [
       "app"
@@ -13416,8 +13399,7 @@
       "src/dash/Palette.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/Due.tsx",
-      "src/dash/study/PathCard.tsx",
-      "src/dash/study/PathDetail.tsx"
+      "src/dash/study/StartReview.tsx"
     ],
     "plural": false
   },
@@ -19314,7 +19296,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx"
+      "src/dash/home/Due.tsx",
+      "src/dash/study/StartReview.tsx"
     ],
     "plural": true
   },
@@ -19863,16 +19846,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": true
-  },
-  "{n}-day streak | {n}-day streak": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathCard.tsx",
-      "src/dash/study/Tiles.tsx"
     ],
     "plural": true
   },
