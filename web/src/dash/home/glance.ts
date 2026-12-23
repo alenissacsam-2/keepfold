@@ -109,14 +109,16 @@ export function weekGrowth(h: Home, byId: Map<string, Page>, now = Date.now()): 
   return { n: fresh.length, topic: (h.clusters ?? []).find((c) => c.id === top)?.title ?? null, dots, links };
 }
 
-/* ---- This week: a dot for each thing kept, a column for each day, one of five hues for each kind ---- */
-export type WeekDots = { days: { day: string; hues: number[]; earlier: boolean }[]; legend: { hue: number; kind: string }[]; total: number };
+/* ---- Kept this week: a dot for each thing kept, a column for each day, one of five hues for each kind ---- */
+export type WeekDots = { days: { day: string; hues: number[] }[]; legend: { hue: number; kind: string }[]; total: number };
 
-/** The last seven days of the feed (today and this week, de-duplicated), laid out Monday first like the due bars above them: a weekday after today's holds that day of the week before
- *  (`earlier`), so every day sits in the column of its name. The four most common kinds take hues 0 to 3, the rest share the fifth. */
+/** The calendar week of the feed (today and this week, de-duplicated), Monday to Sunday like the due bars above it; the days after today are empty. The four most common kinds take hues 0 to 3, the rest share the fifth. */
 export function weekDots(h: Home, personal: boolean): WeekDots | null {
+  const end = utc(todayOf(h)), monday = end - ((new Date(end).getUTCDay() + 6) % 7) * DAY_MS;
   const seen = new Set<string>(), items: any[] = [];
-  for (const i of [...feedItems(h, 'today', personal), ...feedItems(h, 'week', personal)]) if (isDay(i.day) && !seen.has(feedKey(i))) { seen.add(feedKey(i)); items.push(i); }
+  for (const i of [...feedItems(h, 'today', personal), ...feedItems(h, 'week', personal)]) {
+    if (isDay(i.day) && !seen.has(feedKey(i)) && utc(String(i.day).slice(0, 10)) >= monday && utc(String(i.day).slice(0, 10)) <= end) { seen.add(feedKey(i)); items.push(i); }
+  }
   if (!items.length) return null;
   const count = new Map<string, number>();
   // kinds with no word of their own share one Other hue, so the key never says Other twice
@@ -124,9 +126,8 @@ export function weekDots(h: Home, personal: boolean): WeekDots | null {
   for (const i of items) count.set(kindOf(i.kind), (count.get(kindOf(i.kind)) ?? 0) + 1);
   const kinds = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const hueOf = (k: string) => Math.min(kinds.indexOf(k), HUES - 1);
-  const end = utc(todayOf(h)), monday = end - ((new Date(end).getUTCDay() + 6) % 7) * DAY_MS;
-  const days = Array.from({ length: 7 }, (_, n) => ymd(end - (6 - n) * DAY_MS)).sort((a, b) => ((new Date(utc(a)).getUTCDay() + 6) % 7) - ((new Date(utc(b)).getUTCDay() + 6) % 7)).map((day) => ({
-    day, earlier: utc(day) < monday, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(kindOf(i.kind))).sort().slice(0, 5),
+  const days = Array.from({ length: 7 }, (_, n) => ymd(monday + n * DAY_MS)).map((day) => ({
+    day, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(kindOf(i.kind))).sort().slice(0, 5),
   }));
   const used = [...new Set(days.flatMap((d) => d.hues))].sort();
   return { days, total: days.reduce((a, d) => a + d.hues.length, 0), legend: used.map((hue) => ({ hue, kind: hue < HUES - 1 || kinds.length <= HUES ? kinds[hue] : '' })) };
@@ -154,9 +155,9 @@ export function onThisDay(h: Home): Anniversary | null {
 /** The minutes shown for today's reviews, in the lead line and on the review button alike: what is due plus the lines waiting for a click. */
 export const dueMinutes = (d: Due, lines: number) => minutesFor(d.count, lines);
 
-/* ---- Pick up: the chat or note worked in last ---- */
-/** The newest chat or note by its last change (else its day), digests left out: where a person left off. */
-export function lastWorked(h: Home): Page | null {
+/* ---- Pick up: the chat worked in last ---- */
+/** The newest chat by its last change (else its day) that is not in `skip`: where a person left off. No chat, no answer. */
+export function lastChat(h: Home, skip: ReadonlySet<string>): Page | null {
   const at = (p: Page) => String(p.updated || p.date || '');
-  return h.pages.filter((p) => (p.kind === 'chat' || p.kind === 'note') && at(p)).sort((a, b) => at(b).localeCompare(at(a)))[0] ?? null;
+  return h.pages.filter((p) => p.kind === 'chat' && at(p) && !skip.has(p.id)).sort((x, y) => at(y).localeCompare(at(x)))[0] ?? null;
 }

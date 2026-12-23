@@ -6865,6 +6865,15 @@
     ],
     "plural": false
   },
+  "Kept this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Week.tsx"
+    ],
+    "plural": false
+  },
   "Kept today": {
     "where": [
       "app"
@@ -6880,15 +6889,6 @@
     ],
     "files": [
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Kept, last 7 days": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Week.tsx"
     ],
     "plural": false
   },

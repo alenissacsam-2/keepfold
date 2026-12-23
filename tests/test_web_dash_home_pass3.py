@@ -112,7 +112,7 @@ def test_every_plan_row_holds_a_36_px_ring_slot_so_the_titles_start_on_one_edge(
 WEEK = """(() => ({
   due: document.querySelector('.hm-wkh').textContent, bars: [...document.querySelectorAll('.k-bars-days span')].map((s) => s.textContent),
   kept: document.querySelector('#week-h').textContent, dots: [...document.querySelectorAll('.hm-wk-d')].map((s) => s.textContent),
-  label: document.querySelector('.k-bars').getAttribute('aria-label').split(':')[0], earlier: document.querySelectorAll('.hm-wk li[data-earlier]').length,
+  label: document.querySelector('.k-bars').getAttribute('aria-label').split(':')[0], sunday: document.querySelectorAll('.hm-wk li:last-child .hm-pip').length, kept7: document.querySelectorAll('.hm-wk .hm-pip').length,
   today: document.querySelector('.hm-wk li[aria-current]').textContent,
 }))()"""
 
@@ -129,11 +129,11 @@ def test_the_two_week_charts_are_named_for_what_they_hold_and_share_one_monday_f
     assert (
         v["due"] == "Due this week"
         and v["label"] == "Due this week"
-        and v["kept"] == "Kept, last 7 days"
+        and v["kept"] == "Kept this week"
     )
     assert (
-        v["today"].endswith("Sat") and v["earlier"] == 1
-    )  # Sunday 6 Dec is last week's: the window reaches back to it
+        v["today"].endswith("Sat") and v["sunday"] == 0 and v["kept7"] > 0
+    )  # the calendar week: the day after today is empty
 
 
 def test_a_memory_home_with_three_things_kept_drops_the_steps_for_one_quiet_command_line_row(
@@ -174,16 +174,38 @@ def test_a_memory_home_with_three_things_kept_drops_the_steps_for_one_quiet_comm
     assert out["by"]["b"] == [1, False]  # a new vault keeps its first steps
 
 
-def test_pick_up_leads_the_memory_home_with_the_last_chat_or_note_and_continue_opens_it(
-    tmp_path, url
-):
+def chat(pid, title, updated):
+    return {
+        "id": pid,
+        "title": title,
+        "kind": "chat",
+        "cluster": None,
+        "summary": None,
+        "date": updated[:10],
+        "updated": updated,
+        "body": "",
+        "tags": [],
+        "props": {},
+        "links": [],
+    }
+
+
+PICK = "(document.querySelector('.hm-pickup') || { innerText: '' }).innerText.replace(/\\s+/g, ' ')"
+
+
+def test_pick_up_is_the_last_chat_by_updated_and_continue_opens_it(tmp_path, url):
+    d = memory()
+    d["pages"] = [
+        *d["pages"],
+        chat("chats/old", "Planning the move", "2026-12-08T10:00:00Z"),
+        chat("chats/new", "Rust ownership chat", "2026-12-11T09:00:00Z"),
+    ]
     out = run(
         tmp_path,
         url,
         [
             until(HOME),
-            wait(400),
-            E("t", "document.querySelector('.hm-pickup').innerText.replace(/\\s+/g, ' ')"),
+            E("t", PICK),
             E(
                 "first",
                 "document.querySelector('.hm-bento').firstElementChild.className.includes('hm-pickup')",
@@ -196,16 +218,88 @@ def test_pick_up_leads_the_memory_home_with_the_last_chat_or_note_and_continue_o
             wait(400),
             E("reader", "document.body.dataset.reader"),
         ],
-        init=app(memory(), ""),
+        init=app(d, ""),
     )
     v = out["by"]
-    assert (
-        v["t"].startswith("Pick up An old idea")
-        and v["t"].endswith("Continue")
-        and v["first"] is True
-        and v["ember"] == 0
+    assert v["t"].startswith("Pick up Rust ownership chat") and v["t"].endswith("Continue")
+    assert v["first"] is True and v["ember"] == 0 and v["reader"] == "chats/new"
+
+
+def test_pick_up_hides_with_no_chat_and_never_repeats_a_page_another_tile_shows(tmp_path, url):
+    none = run(tmp_path, url, [until(HOME), E("t", PICK)], init=app(memory(), ""))["by"]["t"]
+    assert none == ""  # notes are not picked up: only a chat
+    d = memory()
+    d["pages"] = [
+        *d["pages"],
+        chat("chats/old", "Planning the move", "2026-12-08T10:00:00Z"),
+        chat("notes/old-idea", "An old idea", "2026-12-11T09:00:00Z"),
+    ]
+    d["pages"][-1]["kind"] = "chat"  # the page Back on your mind shows is the newest chat
+    again = run(tmp_path, url, [until(HOME), E("t", PICK)], init=app(d, ""))["by"]["t"]
+    assert again.startswith("Pick up Planning the move")  # the next chat, never the same page twice
+
+
+STACK = """(() => { const r = (s) => { const e = document.querySelector(s), b = e && e.getBoundingClientRect(); return b && [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+  return { people: r('.hm-people'), back: r('.hm-back'), kept: r('.hm-kept'), pair: r('.hm-pair') }; })()"""
+
+
+def test_one_person_makes_a_short_people_tile_with_the_ideas_right_under_it(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [until(HOME), E("b", STACK)],
+        init=app(memory(), NEEDS),
+        width=1280,
+        height=900,
     )
-    assert v["reader"]  # the page is open in the reader
+    p, b, k, w = (out["by"]["b"][x] for x in ("people", "back", "kept", "pair"))
+    assert (
+        p[3] < 160 and p[3] < k[3] / 2
+    )  # as tall as one person (it was as tall as the tile beside it)
+    assert b[0] == p[0] and b[1] == p[1] + p[3] + 16  # the ideas sit under it, one gap away
+    assert w[1] >= k[1] + k[3] and w[2] > 800  # the week and the day take the row under all three
+
+
+def test_studying_with_one_path_keeps_its_own_height_and_the_tiles_above_take_the_rest(
+    tmp_path, url
+):
+    d = student()
+    d["paths"] = d["paths"][:1]
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            E(
+                "b",
+                "(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height)]; }; return { study: r('.hm-studying'), kept: r('.hm-kept'), due: r('.hm-due') }; })()",
+            ),
+        ],
+        init=app(d, NEEDS),
+        width=1280,
+        height=900,
+    )
+    v = out["by"]["b"]
+    assert v["study"][1] < 150  # one row, not stretched to the Due tile's height
+    assert (
+        v["study"][0] + v["study"][1] == v["due"][0] + v["due"][1]
+    )  # the right block still ends with Due
+
+
+FIRST = "(() => { const n = document.querySelector('.hm-needs'), b = document.querySelector('.hm-bento'); return [!!n, n && b ? Math.round(b.getBoundingClientRect().top - n.getBoundingClientRect().bottom) : null]; })()"
+
+
+def test_the_first_draw_waits_for_the_needs_card_so_the_tiles_never_draw_above_it(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [until("!!document.querySelector('#home .hm-bento')"), E("f", FIRST)],
+        init=app(student(), NEEDS),
+    )
+    card, gap = out["by"]["f"]
+    assert (
+        card is True and gap >= 0
+    )  # the card is there when the first tile is: nothing moves under it
 
 
 NIGHT = "(() => [getComputedStyle(document.querySelector('.hm-due')).backgroundColor, getComputedStyle(document.querySelector('.hm-grew')).backgroundColor])()"
@@ -247,8 +341,8 @@ def test_the_first_open_of_a_launch_staggers_its_tiles_and_counts_up_to_its_own_
     )
     n, steps = out["by"]["a"]
     assert (
-        steps.split(",")[:5] == ["0", "1", "2", "3", "4"] and "6" not in steps
-    )  # 40 ms apart, six at most (the AI tile arrives later, off the page's first draw)
+        steps.split(",")[:5] == ["1", "2", "3", "4", "5"] and "6" not in steps
+    )  # the Needs card is 0; tiles 40 ms apart, six at most (the AI tile arrives later)
     assert (
         out["by"]["flag"] is False and out["by"]["n"] == "5" and out["by"]["old"] == 0
     )  # over in under a second; the count landed on its own value

@@ -1,4 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../../store';
+import { needsAnswered } from '../needs';
 import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import { MTile, SettledProvider, useArrive, useLaunch, useSettled } from './arrive';
@@ -9,7 +11,7 @@ import Due from './Due';
 import Grew from './Grew';
 import JustKept from './Kept';
 import Needs from './Needs';
-import People from './People';
+import People, { usePeople } from './People';
 import Pickup from './Pickup';
 import Start from './Start';
 import Studying from './Studying';
@@ -61,33 +63,51 @@ function Pair() {
 // The memory edition: where you left off (a strip across the top), what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back. A tile with nothing
 // to say is not drawn, so a new vault shows the first steps (Start) and one quiet line; the line hides itself (home.css) as soon as one tile is drawn.
 function Memory() {
+  const few = usePeople().shown.length <= 2; // one or two people: the tile is short, so the ideas go under it in the same column and nothing stretches
   return (
     <>
       <div className="hm-bento" data-edition="memory">
         <Pickup />
         <JustKept list />
         <Grew />
-        <People />
+        {few ? <div className="hm-stack"><People /><Back /></div> : <People />}
         <Pair />
-        <Back />
+        {!few && <Back />}
       </div>
       <p className="hm-quiet">{t('What you keep will show up here.')}</p>
     </>
   );
 }
 
+// The first draw waits for the Needs you answer (at most HOLD_MS): the card pushes every tile down, so tiles drawn before it would draw, then glide. Only the page's first Home, only live.
+const HOLD_MS = 300;
+function useHold(live: boolean): boolean {
+  const answered = useStore(needsAnswered).done, [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!live || answered) return;
+    const id = setTimeout(() => setLate(true), HOLD_MS);
+    return () => clearTimeout(id);
+  }, [live, answered]);
+  return live && !answered && !late;
+}
+
 function Body() {
   const c = useCtx();
-  const first = useFirstRun(), settled = useSettled(), root = useRef<HTMLDivElement>(null);
-  useLaunch(root);
+  const held = useHold(c.live), ready = !held;
+  const first = useFirstRun(), settled = useSettled(ready), root = useRef<HTMLDivElement>(null);
+  useLaunch(root, ready);
   return (
     <SettledProvider value={settled}>
       <div className="hm" id="home" ref={root}>
         {c.live && <Needs />}
-        {first === 'steps' && <Start />}
-        {c.studies ? <Student /> : <Memory />}
-        {first === 'cli' && <Start quiet />}
-        {c.live && typeof c.home.no_backup === 'string' && <p className="hm-need-line hm-backup">{t('No backup yet.')} <code>{c.home.no_backup}</code></p>}
+        {!held && (
+          <>
+            {first === 'steps' && <Start />}
+            {c.studies ? <Student /> : <Memory />}
+            {first === 'cli' && <Start quiet />}
+            {c.live && typeof c.home.no_backup === 'string' && <p className="hm-need-line hm-backup">{t('No backup yet.')} <code>{c.home.no_backup}</code></p>}
+          </>
+        )}
       </div>
     </SettledProvider>
   );

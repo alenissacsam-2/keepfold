@@ -13,10 +13,14 @@ const FADE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
 // true once Home has drawn its first frame: a tile that mounts after that arrived by a live update
 const Settled = createContext<MutableRefObject<boolean>>({ current: false });
 
-/** Wraps the page body: from the first frame on, what mounts is an arrival. */
-export function useSettled() {
+/** Wraps the page body: from the first frame on, what mounts is an arrival. `ready` is false while Home holds its first draw (Home.tsx): nothing has drawn yet, so nothing is an arrival. */
+export function useSettled(ready = true) {
   const ref = useRef(false);
-  useEffect(() => { ref.current = true; return () => { ref.current = false; }; }, []);
+  useEffect(() => {
+    if (!ready) return;
+    ref.current = true;
+    return () => { ref.current = false; };
+  }, [ready]);
   return ref;
 }
 export const SettledProvider = Settled.Provider;
@@ -58,7 +62,7 @@ let unseen = true, launching = false;
 const LAUNCH_MS = 800;
 
 /** True for the first Home body of a launch, and only when no key started it; it marks `home` (the page's root) so the tiles' arrival runs, and clears the mark when it is over. */
-export function useLaunch(home: RefObject<HTMLElement | null>): boolean {
+export function useLaunch(home: RefObject<HTMLElement | null>, ready = true): boolean {
   const [on] = useState(() => {
     if (!unseen) return false;
     unseen = false;
@@ -67,12 +71,12 @@ export function useLaunch(home: RefObject<HTMLElement | null>): boolean {
   });
   useLayoutEffect(() => {
     const el = home.current;
-    if (!on || !el) return;
+    if (!on || !ready || !el) return;
     el.querySelectorAll<HTMLElement>('#home > :is(.hm-needs-fold, .hm-start), #home > :is(.hm-bento, .hm-tail) > *').forEach((tile, i) => tile.style.setProperty('--hm-i', String(Math.min(i, 5))));
     el.setAttribute('data-arrive', '');
     const end = setTimeout(() => { el.removeAttribute('data-arrive'); launching = false; }, LAUNCH_MS);
     return () => { clearTimeout(end); el.removeAttribute('data-arrive'); launching = false; };
-  }, [on, home]);
+  }, [on, ready, home]);
   return on;
 }
 

@@ -271,7 +271,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "Studying now",
         "People",
         "AI activity",
-        "Kept, last 7 days",
+        "Kept this week",
         "Back on your mind",
     ]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
@@ -297,13 +297,12 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
     assert v["lead"] == ["7 things", "4 things"]
     assert v["h2"] == [
         "Needs you · 1 of 3",
-        "Pick up",
         "Just kept",
         "Your brain grew",
         "People",
-        "Kept, last 7 days",
+        "Back on your mind",  # one person: the ideas stack under it
+        "Kept this week",
         "On this day, a year ago",
-        "Back on your mind",
     ]
     assert v["ph"] == "Keep a thought, or ask about anything" and "Study" not in v["nav"]
     assert s["errors"] == [] and m["errors"] == []

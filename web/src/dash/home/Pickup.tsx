@@ -5,15 +5,18 @@ import { readerBus } from '../reader/bus';
 import { MTile, useArrive } from './arrive';
 import { pageTitle } from './chatTitle';
 import { useCtx } from './ctx';
-import { lastWorked } from './glance';
+import { keptItems, lastChat } from './glance';
 import { kindWord, since } from './words';
 
-// Pick up (the memory edition): the chat or note you worked in last, and one button to open it again. A new vault has nothing to pick up, so no tile. The button is secondary:
+// Pick up (the memory edition): the chat you worked in last, and one button to open it again. No chat, no tile; and never a page another tile already shows (Back on your mind, the first row of Just kept). The button is secondary:
 // the page's one ember belongs to what is due, and in this edition to the dock.
 export default function Pickup() {
-  const { home } = useCtx();
+  const { home, byId } = useCtx();
   const arrive = useArrive();
-  const p = useMemo(() => lastWorked(home), [home]);
+  const p = useMemo(() => {
+    const shown = new Set<string>([...((home.resurface || []) as { id: string }[]).slice(0, 2).map((r) => r.id), ...keptItems(home, byId, 1).map((k) => k.id)]);
+    return lastChat(home, shown);
+  }, [home, byId]);
   if (!p) return null;
   const when = since(String(p.updated || p.date || ''));
   return (

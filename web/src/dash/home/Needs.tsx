@@ -4,7 +4,7 @@ import { toast } from '../../feedback';
 import { t } from '../../i18n';
 import { canMove } from '../../motion';
 import { dapi } from '../api';
-import { needs } from '../needs';
+import { needs, needsAnswered } from '../needs';
 import { snooze, type Answer, type Need } from './needsQueue';
 import { needsQueue } from './needsView';
 
@@ -26,7 +26,7 @@ export default function Needs() {
   const acted = useRef(false); // a button was pressed: focus follows the question, and the next one slides in
   const last = useRef<Need | null>(null);
 
-  const load = useCallback(() => dapi('/api/review').then(setView, () => {}), []);
+  const load = useCallback(() => dapi('/api/review').then(setView, () => {}).finally(() => needsAnswered.set({ done: true })), []);
   useEffect(() => {
     void load();
     const show = () => { if (!document.hidden) void load(); };
