@@ -1,9 +1,7 @@
-import { meta, t } from '../../i18n';
+import { meta, relativeFormat, t } from '../../i18n';
 import type { BrainData } from './data';
 import { agoOf, type Ago } from './rules';
 
-// one formatter per language: making one costs about as much as a row of the List
-let rtf: Intl.RelativeTimeFormat | null = null, rtfFor = '';
 /** "now", "2 days ago", "1 week ago": an Ago in the page's language. */
 export function agoText(a: Ago): string {
   if (a.unit === 'now') return t('now');
@@ -11,9 +9,7 @@ export function agoText(a: Ago): string {
   if (a.unit === 'yesterday') return t('yesterday');
   const unit = a.unit === 'min' ? 'minute' : a.unit;
   try {
-    const loc = meta().locale + '-u-nu-latn';
-    if (!rtf || rtfFor !== loc) { rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' }); rtfFor = loc; }
-    return rtf.format(-a.n, unit);
+    return relativeFormat({ numeric: 'auto' }, meta().locale + '-u-nu-latn').format(-a.n, unit);
   } catch {
     return `${a.n} ${unit}`;
   }
