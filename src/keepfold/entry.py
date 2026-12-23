@@ -1,8 +1,8 @@
 """The process entry: `keepfold` takes the cheapest path for what it was asked to do.
 
-The hooks (`taint`, `prime-hook`, `skill-hook`), `keepfold mcp` and `keepfold --version` run without importing the CLI
-(typer and each command's modules cost about half a second every time), so a prompt or a connect
-stays fast.
+The hooks (`taint`, `prime-hook`, `skill-hook`), `keepfold mcp` and `keepfold --version` run
+without importing the CLI (typer and each command's modules cost about half a second every
+time), so a prompt or a connect stays fast.
 The helpers they use live in `keepfold.taint` and are called as `taint.X`, so a test can patch
 them there.
 """
