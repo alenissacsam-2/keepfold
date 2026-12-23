@@ -687,8 +687,12 @@ def _delta(state: _Prime) -> tuple[str, list[str], dict, dict]:
     books, bids = delta.playbooks(vault, prompt, seen, state.scopes, state.evs, state.client)
     related = _related(vault, prompt, None, state.scopes, held=state.held, seen=seen)
     pages, rids = delta.related(related, state.ai)
+    tools, tids = (
+        ("", []) if state.scopes is not None else delta.toolkit(vault, prompt, seen, state.evs)
+    )
     served = {"preferences": ids, "playbooks": bids, "related": rids}
-    return "\n\n".join(x for x in (out, books, pages) if x), ids + bids + rids, served, {}
+    text = "\n\n".join(x for x in (out, books, tools, pages) if x)
+    return text, ids + bids + tids + rids, served, {}
 
 
 def _slug(text) -> str:

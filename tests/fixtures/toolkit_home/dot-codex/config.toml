@@ -1,0 +1,8 @@
+model = "x"
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "ctx"]
+
+[mcp_servers.context7.env]
+TOKEN = "sk-FAKE-SECRET-VALUE-1234"

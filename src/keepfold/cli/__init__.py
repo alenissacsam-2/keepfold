@@ -41,6 +41,7 @@ from keepfold.cli import (
     session,
     sheet,
     study,  # noqa: F401
+    toolkit,
     topics,
     vault_tools,  # noqa: F401
 )
@@ -137,6 +138,7 @@ for _name, _sub in (
     ("export", exchange.export_app),
     ("browse", browse.browse_app),
     ("llm", llm.llm_app),
+    ("toolkit", toolkit.toolkit_app),
 ):
     app.add_typer(_sub, name=_name)
 

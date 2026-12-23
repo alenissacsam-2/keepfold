@@ -1,0 +1,50 @@
+{
+ "marketingskills": {
+  "source": {
+   "source": "github",
+   "repo": "coreyhaines31/marketingskills"
+  }
+ },
+ "sales-skills": {
+  "source": {
+   "source": "github",
+   "repo": "example-org/sales-skills"
+  }
+ },
+ "claude-plugins-official": {
+  "source": {
+   "source": "github",
+   "repo": "anthropics/claude-plugins-official"
+  }
+ },
+ "anthropic": {
+  "source": {
+   "source": "github",
+   "repo": "anthropics/skills"
+  }
+ },
+ "ui-ux-pro-max": {
+  "source": {
+   "source": "github",
+   "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
+  }
+ },
+ "keepfold": {
+  "source": {
+   "source": "github",
+   "repo": "alenissacsam-2/keepfold"
+  }
+ },
+ "mastery-tutor": {
+  "source": {
+   "source": "github",
+   "repo": "example-org/mastery-tutor"
+  }
+ },
+ "humanizer": {
+  "source": {
+   "source": "git",
+   "url": "https://github.com/blader/humanizer.git"
+  }
+ }
+}

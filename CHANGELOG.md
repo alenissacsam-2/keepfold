@@ -4,6 +4,11 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Your skills and design taste are served to every AI app. `keepfold toolkit scan` lists the skills and MCP server names of your AI apps (Claude Code and its plugins, Codex, `~/.agents`: names, descriptions and source repo only, never a skill's text or a key), and a prime for a task such as "design a landing page" adds a short block: your skills for it, most used first, the taste you confirmed, and one question about a taste Keepfold is unsure of. A kind you have no skill for says so and asks whether to look for one. `keepfold_find` takes `kind="skill"` for a direct ask ("skills for motion design"); `keepfold_recall` and `keepfold_context` surface the same block. `keepfold toolkit tag | decline | taste | report` are yours to set.
+- A skill whose description hides characters or holds a download or remote-shell command is kept as quoted data, marked `[flagged]`, and never served as an instruction.
+
 ## [0.18.1] - 2026-12-23
 
 ### Changed

@@ -1,0 +1,16 @@
+{
+ "skills": {
+  "web-quality-audit": {
+   "source": "addyosmani/web-quality-skills",
+   "sourceType": "github"
+  },
+  "accessibility": {
+   "source": "addyosmani/web-quality-skills",
+   "sourceType": "github"
+  },
+  "design-taste-frontend": {
+   "source": "leonxlnx/taste-skill",
+   "sourceType": "github"
+  }
+ }
+}

@@ -30,6 +30,7 @@ from keepfold.index import (
     _edge_targets,
     _wrap,
 )
+from keepfold.toolkit import serve
 from keepfold.tools.framing import (
     _hit_ids,
     served_title,
@@ -386,6 +387,8 @@ class RecallTools:
             )
         if seen := self._visits(call.topic, call.q):
             out["visits"] = _wrap("visits", "\n".join(seen))  # no page ids
+        if serve.wanted(call.query) and (tk := serve.for_core(self, call.query)):
+            out["toolkit"] = serve.wrapped(tk)  # the owner's skills and taste for this kind
 
     def _as_of_range(self, as_of: str) -> tuple[str, str] | None:
         """`keepfold_recall`'s as_of (YYYY-MM-DD, or YYYY-MM for the whole month) as the (lo, hi)

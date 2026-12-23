@@ -25,6 +25,7 @@ from keepfold.index import (
     _wrap,
 )
 from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD, teacher
+from keepfold.toolkit import serve
 from keepfold.tools.framing import served_title
 from keepfold.tools.limits import CONTEXT_CAPS
 from keepfold.vault import is_private
@@ -158,6 +159,8 @@ class ContextTools:
             call.put("As of", held, "as-of", CONTEXT_CAPS["related"])
         if seen := self._visits(topic, q):  # the videos and pages visited
             call.put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
+        if tk := serve.for_core(self, topic, embed=embed):  # the owner's skills and taste
+            call.put(serve.HEAD, tk.text, serve.ID, serve.TOOLKIT_CHARS, tk.says)
 
     def _topic_hits(self, topic: str, mute: set[str]) -> tuple[Any, Any, list[dict]]:
         """(the topic's parsed words, the embedder or None, the topic's hits): by meaning when

@@ -38,6 +38,7 @@ from keepfold.prime import (
     PRIME_RELATED_MIN,
 )
 from keepfold.textnorm import WORD_RE
+from keepfold.toolkit import serve
 from keepfold.tools.hints import COVERAGE_SAYS, LATELY_HEAD
 from keepfold.tools.limits import PRIME_LATELY, PRIME_MISTAKES, PRIME_POOL, PRIME_RECALLS
 from keepfold.tools.read import copies
@@ -153,6 +154,8 @@ class Pick:
     shown: set[str] | None = None  # ids a block above served: out of Related and Lately
     q: Any = None  # what a date, an order or a service in the prompt asks for
     today: str = ""  # the local day, for a decision's missed review
+    view: Any = None  # the one read of the log `start` made (its events are `evs`)
+    toolkit_room: int = 0  # kept from the start for the toolkit block; `put_toolkit` returns it
 
 
 def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) -> Pick:
@@ -174,6 +177,10 @@ def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) 
     )
     total = profiles.prime_chars(core.vault, core.sessions.client)  # this AI app's budget
     keep = PRIME_RELATED_MIN + PRIME_COVERAGE_KEEP  # given back by `reserve_coverage`, Related
+    tk_room = serve.reserve(
+        core, prompt
+    )  # a prompt that names a task kind keeps room for its skills
+    keep += tk_room
     parts, left = (
         ([], [total - room - keep])
         if related_only
@@ -205,6 +212,8 @@ def start(core, prompt: str, related_only: bool, save: bool, take: bool | None) 
         left,
         prime.putter(parts, left),
         today=local_day(core._now()),
+        view=view,
+        toolkit_room=tk_room,
     )
 
 
@@ -305,6 +314,21 @@ def put_how(core, p: Pick, served: list[tuple[str, str]]) -> None:
     how = prime.how_block(core.vault, served, procedures.cached_runs(core.log.view()), p.today)
     if how:
         p.put(prime.HOW_HEAD, how.text, "how", prime.HOW_CHARS, how.says)
+
+
+def put_toolkit(core, p: Pick) -> None:
+    """The "Your toolkit for this" block (keepfold.toolkit.serve) when the prompt names a kind of
+    task the owner has skills for, or none installed; the owner only. Uses an embedding model
+    only when one is already in memory (never a load, so a prime stays as fast)."""
+    from keepfold import semantic
+
+    p.left[0] += p.toolkit_room  # the room kept from the start is the block's now
+    if len(p.prompt.split()) < 2:
+        return
+    tk = serve.for_core(core, p.prompt, embed=semantic.loaded_embedder(), view=p.view)
+    if tk:
+        p.put(serve.HEAD, tk.text, serve.ID, serve.TOOLKIT_CHARS, tk.says)
+        p.xr["toolkit"] = list(tk.names)  # a skill name is no page id: kept out of `served`
 
 
 def related_ids(core, p: Pick) -> list[str]:

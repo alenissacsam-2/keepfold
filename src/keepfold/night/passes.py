@@ -121,3 +121,26 @@ def _nli(app, until):
 
 
 register("nli", _nli, "Disagreement check")  # flags statements that disagree (lead copy)
+
+
+def _toolkit(app, until):
+    import os
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from keepfold import semantic
+    from keepfold.events import local_day
+    from keepfold.toolkit import store
+    from keepfold.vault import Vault
+
+    out = store.maintain(
+        Vault(app.root),
+        Path.home(),
+        dict(os.environ),
+        local_day(datetime.now(UTC)),
+        semantic.loaded_embedder(),  # a model already in memory; never a load
+    )
+    return {k: len(v) if isinstance(v, list) else int(v) for k, v in out.items()}
+
+
+register("toolkit", _toolkit, "Skills and tools")
