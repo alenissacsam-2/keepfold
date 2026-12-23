@@ -643,8 +643,8 @@ def test_the_wide_read_warning_names_the_local_day_far_from_utc_and_yesterday_by
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_empty_states_keep_todays_sentences(tmp_path, url):
-    """No calls yet; Nothing pinned or muted; an empty dry run and trace say so; a call that served nothing says so; the Compare
-    board shows only with two apps."""
+    """No calls yet (and no Pinned and muted board: there is nothing to pin from yet); Nothing pinned or muted once an app has called; an empty
+    dry run and trace say so; a call that served nothing says so; the Compare board shows only with two apps."""
     out = page(
         tmp_path,
         url,
@@ -659,10 +659,9 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
     )
     clean(out)
     assert out["v"] == [
-        ["Pinned and muted", "No calls yet"],
+        ["No calls yet"],
         [
-            "Nothing pinned or muted. Pin or mute a page or line from a call below.",
-            "When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.",
+            "When an AI app asks Keepfold about you, each call shows here. Connect one to see the first."
         ],
         None,
     ]
@@ -702,6 +701,18 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
         ],
     ]
     assert out["v"][-1] == "Nothing was served."
+    # an app has called but nothing is pinned or muted: the board is back, with its own empty line
+    out = page(
+        tmp_path,
+        url,
+        setup({**ONE, "pinned": [], "muted": []}),
+        [ev(BOARDS), ev("document.querySelector('#xray-pinned p').textContent")],
+    )
+    clean(out)
+    assert out["v"] == [
+        ["Pinned and muted", "Claude Code"],
+        "Nothing pinned or muted. Pin or mute a page or line from a call below.",
+    ]
 
 
 # ---- an app with no name, the chips' tooltips, the rule limit ----

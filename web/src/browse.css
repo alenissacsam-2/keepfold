@@ -1,11 +1,8 @@
 /* Browsing: the domain-list fields, the field widths, the stacking tables and the profile rows. Token-only. */
-.bro-stack { display: flex; flex-direction: column; }
 .bro-field { padding: 12px 24px 16px; border-top: 1px solid var(--hair); }
 .bro-field label { display: block; margin-bottom: 8px; font-weight: 560; }
 .bro-area { display: block; width: 100%; max-width: 62ch; padding: 10px 14px; line-height: 1.5; resize: vertical; }
 .bro-help { margin: 8px 0 0; max-width: 62ch; font-size: 13.5px; color: var(--tx2); }
-/* the cloud form's Save, under the fields it saves, at the fields' edge */
-.st-panel .bro-foot { display: flex; justify-content: flex-end; padding-top: 0; }
 .bro-step { padding: 0 24px; }
 .bro-step .bro-help { margin: 12px 0 4px; }
 .st-in.bro-32 { width: 32ch; }
@@ -41,3 +38,9 @@
 .hrow-help { margin: 0; padding: 12px 24px 0; font-size: 13.5px; color: var(--tx2); }
 .hrow-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 24px 16px; }
 @media (max-width: 639.98px) { .hrow-help, .hrow-foot { padding-inline: 16px; } }
+
+/* Domain lists: one Seg over one box that grows with what is typed, from 4 rows to a limit */
+.bro-lists { padding: 4px 24px 16px; }
+.bro-lists .bro-field { padding: 16px 0 0; border-top: 0; }
+.bro-lists .bro-area { field-sizing: content; min-height: calc(4 * 1.5em + 20px); max-height: 20em; }
+@media (max-width: 639.98px) { .bro-lists { padding-inline: 16px; } }

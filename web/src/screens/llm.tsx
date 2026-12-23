@@ -177,7 +177,7 @@ function Model({ d }: { d: Data }) {
         {choices.length === 0 && <SettingsRow label={t('No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.')} />}
         <SettingsRow label={t('Installed models')}
           detail={<>
-            <span className="block">{tr('Pick a model above; Save choice keeps it. Load is for LM Studio models: it starts LM Studio and loads the model. Ollama loads its models by itself. Test sends one made-up sentence and shows the answer and time. {link} in LM Studio, or download an Ollama model below.', { link: <ExtLink href="https://lmstudio.ai/models" name={t('Get models in LM Studio, opens a website')}>{t('Get models')}</ExtLink> })}</span>
+            <span className="block">{tr('Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. {link}', { link: <ExtLink href="https://lmstudio.ai/models" name={t('Get models in LM Studio, opens a website')}>{t('Get models')}</ExtLink> })}</span>
             {none && <span id="llm-need" className="block">{t('Choose a model first.')}</span>}
           </>}
           actions={none ? acts : undefined} />

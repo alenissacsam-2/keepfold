@@ -52,8 +52,9 @@ BOARDS = "[...document.querySelectorAll('#s-browse h2')].map((h) => h.textConten
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, url):
-    """The six boards in today's order; the 8 categories each a Select named by the category with today's three options in today's order;
-    the checkboxes are settings rows; the three domain lists are labelled 6-row fields tied to their help by aria-describedby."""
+    """The boards in order; the 8 categories each a Select named by the category with today's three options in today's order;
+    the switches are settings rows; the three domain lists are one Seg over one 4-row field, labelled by what the chosen list does and tied to its help
+    by aria-describedby."""
     init = setup(FULL, LOCKED)
     out = page(
         tmp_path,
@@ -68,7 +69,10 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
                 "[...document.querySelectorAll('#b-privacy [role=switch]')].map((c) => [document.getElementById(c.getAttribute('aria-labelledby')).textContent, c.getAttribute('aria-checked')])"
             ),
             ev(
-                "[...document.querySelectorAll('#b-privacy textarea')].map((t) => [t.id, t.rows, t.labels[0].textContent, document.getElementById(t.getAttribute('aria-describedby')).textContent, t.value])"
+                "[...document.querySelectorAll('#b-lists textarea')].map((t) => [t.id, t.rows, t.labels[0].textContent, document.getElementById(t.getAttribute('aria-describedby')).textContent, t.value])"
+            ),
+            ev(
+                "[...document.querySelectorAll('#b-lists [role=radio]')].map((b) => [b.textContent, b.getAttribute('aria-checked')])"
             ),
             click("#b-aud-adult"),
             wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
@@ -84,10 +88,11 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
         ],
     )
     clean(out)
-    boards, selects, boxes, areas, options, unlabelled, hide = out["v"][:7]
+    boards, selects, boxes, areas, seg, options, unlabelled, hide = out["v"][:8]
     assert boards == [
         "Import status",
         "Privacy",
+        "Domain lists",
         "Chats kept private",
         "Cloud model",
         "Recent cloud runs",
@@ -117,15 +122,16 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
         ["Cloud AI apps can read", "false"],
         ["Local AI access (LM Studio only)", "false"],
     ]
-    assert (
-        areas[0][:3] == ["b-deny", 6, "Never record"]
-        and areas[1][:3] == ["b-allow", 6, "Only record"]
-        and areas[2][:3] == ["b-private", 6, "Private only"]
-    )
-    assert (
-        areas[0][3] == "These sites are dropped before anything is stored."
-        and areas[0][4] == "ads.example.net"
-    )
+    assert seg == [["Never record", "true"], ["Only record", "false"], ["Private only", "false"]]
+    assert areas == [
+        [
+            "b-domains",
+            4,
+            "These sites are dropped before anything is stored.",
+            "One domain per line, like example.com; a domain covers its subdomains.",
+            "ads.example.net",
+        ]
+    ]
     assert options == ["Don't save", "Local AI only", "Cloud AI apps can read"]
     assert unlabelled == [], unlabelled
     assert hide is False
@@ -134,6 +140,103 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
 # ---- Privacy: every change applies at once; Undo puts it back; a refused one is put back with its reason ----
 
 BLUR = "document.activeElement.blur(); true"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_line_that_is_not_a_domain_is_named_under_the_box_and_nothing_is_posted_until_it_is_fixed(
+    tmp_path, url
+):
+    """U2-9 (c): the box checks each line with the server's own rule when it loses focus. The error names the lines (never the text), marks the
+    box invalid and holds the Seg on its list; fixing the lines clears it and the list is saved."""
+    init = setup(SCANNED, LOCKED, **{"/api/browse/settings": {"ok": True}})
+    out = page(
+        tmp_path,
+        url,
+        init,
+        [
+            typ("#b-domains", "ads.example.net\nhttps://tracker.example.org/x\nnot a domain"),
+            run(BLUR),
+            wait(250),
+            ev(
+                "(() => { const t = document.querySelector('#b-domains'); return [document.querySelector('#b-domains-err').textContent, t.getAttribute('aria-invalid'), t.getAttribute('aria-describedby'), document.querySelector('#b-domains-err').getAttribute('role')]; })()"
+            ),
+            ev(POSTS + ".length"),
+            click("#b-lists [data-id=allow]"),
+            wait(250),
+            ev(
+                "[document.querySelector('#b-lists [data-id=deny]').getAttribute('aria-checked'), document.activeElement.id]"
+            ),
+            typ("#b-domains", "ads.example.net\nTracker.Example.org"),
+            ev("document.querySelector('#b-domains-err')"),
+            run(BLUR),
+            wait(300),
+            ev(POSTS),
+            click("#b-lists [data-id=allow]"),
+            wait(250),
+            ev("document.querySelector('#b-lists [data-id=allow]').getAttribute('aria-checked')"),
+        ],
+    )
+    clean(out)
+    err, posted, held, cleared, posts, moved = out["v"]
+    assert err == [
+        "Lines 2, 3 are not domains. Use names like example.com.",
+        "true",
+        "b-domains-help b-domains-err",
+        "alert",
+    ]
+    assert posted == 0  # a bad list posts nothing
+    assert held == ["true", "b-domains"]  # the Seg stays on its list, and the box has focus
+    assert cleared is None  # fixed: the error is gone as it is typed
+    assert [p[1]["deny"] for p in posts] == ["ads.example.net\nTracker.Example.org"]
+    assert moved == "true"  # a good list lets the Seg move
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_each_row_keeps_to_one_sentence_and_how_this_works_opens_the_rest_and_no_config_key_shows(
+    tmp_path, url
+):
+    """U2-9 (a, d): Privacy and Cloud model say one sentence per row and keep the long explanation under a closed How this works line, which opens in
+    place; the config key cloudllm.max_items is nowhere on the page."""
+    out = page(
+        tmp_path,
+        url,
+        setup(FULL, LOCKED),
+        [
+            ev(
+                "[...document.querySelectorAll('#b-vis .kr-detail, #b-local .kr-detail, #c-on .kr-detail')].map((d) => d.textContent)"
+            ),
+            ev(
+                "[...document.querySelectorAll('.st-how .st-more')].map((b) => [b.textContent, b.getAttribute('aria-expanded'), b.closest('.st-panel').id])"
+            ),
+            ev("document.querySelector('#b-how') === null"),
+            click("#b-privacy .st-how .st-more"),
+            wait(300),
+            ev(
+                "[document.querySelector('#b-privacy .st-more').getAttribute('aria-expanded'), document.querySelectorAll('#b-how p').length, document.querySelector('#b-how p').textContent.slice(0, 32)]"
+            ),
+            click("#b-cloud .st-how .st-more"),
+            wait(300),
+            ev("document.querySelector('#c-how').textContent"),
+            ev("document.querySelector('#s-browse').textContent.includes('cloudllm')"),
+        ],
+    )
+    clean(out)
+    details, triggers, closed, opened, cloud, key = out["v"]
+    assert details == [
+        "Lets cloud AI apps such as Claude and ChatGPT read your browsing through Keepfold.",
+        "Lets LM Studio search all your browsing, private pages included.",
+        "Sends short requests about your browsing pages to a cloud model that writes their descriptions.",
+    ]
+    assert triggers == [
+        ["How this works", "false", "b-privacy"],
+        ["How this works", "false", "b-cloud"],
+    ]
+    assert closed is True
+    assert opened == ["true", 3, "Off (the default): browsing goes"]
+    assert cloud.endswith("each run sends at most 500 requests.")
+    assert key is False
 
 
 @pytest.mark.slow
@@ -156,7 +259,7 @@ def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tm
         init,
         [
             ev("document.querySelectorAll('#b-privacy button.k-btn[data-variant=primary]').length"),
-            typ("#b-deny", "ads.example.net\ntracker.example.org"),
+            typ("#b-domains", "ads.example.net\ntracker.example.org"),
             wait(250),
             ev(POSTS + ".length"),  # typing posts nothing
             click(
@@ -179,7 +282,9 @@ def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tm
             wait(300),
             click("#b-local [role=switch]"),
             wait(300),
-            typ("#b-allow", "only.example.com"),
+            click("#b-lists [data-id=allow]"),
+            wait(300),
+            typ("#b-domains", "only.example.com"),
             run(BLUR),
             wait(300),
             ev(POSTS),
@@ -236,10 +341,10 @@ def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts
             run(
                 "window.__stub['/api/browse/settings'] = {status: 400, json: {error: 'domain list is too long'}}; 0"
             ),
-            typ("#b-deny", "edited.example.net"),
+            typ("#b-domains", "edited.example.net"),
             run(BLUR),
             wt("(" + TOASTS + ").includes('domain list is too long')"),
-            ev("document.querySelector('#b-deny').value"),
+            ev("document.querySelector('#b-domains').value"),
             ev("document.querySelector('.toast-ic') !== null"),
             click("#b-local [role=switch]"),
             wait(400),
@@ -264,22 +369,21 @@ def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts
 def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only_for_custom(
     tmp_path, url
 ):
-    """test_egress_switches.py's page half: a post to /api/browse/cloud asks /api/egress again (the Local badge). The Base URL field shows only for
-    Custom; the server's https-only message is the toast. The body is today's, blank fields as ''."""
-    init = setup(
-        view(),
-        LOCKED,
-        fnstub(
-            "/api/browse/cloud",
-            "{status: 400, json: {error: 'base_url must be https with a host'}}",
-        ),
+    """test_egress_switches.py's page half: a saved post to /api/browse/cloud asks /api/egress again (the Local badge). The Base URL field shows only
+    for Custom; the server's https-only message is the toast. Nothing here has a Save button: the provider pick applies at once, a text field when it
+    loses focus, the switch after a yes (it sends pages to a cloud model). The body is today's, blank fields as ''."""
+    refuse = (
+        "(o) => JSON.parse(o.body).base_url.startsWith('http://')"
+        " ? {status: 400, json: {error: 'base_url must be https with a host'}} : {ok: true}"
     )
+    init = setup(view(), LOCKED, fnstub("/api/browse/cloud", refuse))
     out = page(
         tmp_path,
         url,
         init,
         [
             ev("document.querySelector('#c-base') === null"),
+            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
             click("#c-provider"),
             wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             ev("[...document.querySelectorAll('.k-pop-item')].map((i) => i.textContent)"),
@@ -287,25 +391,28 @@ def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only
             wt("!!document.querySelector('#c-base')"),
             ev("document.querySelector('label[for=c-base]').textContent"),
             typ("#c-base", "http://example.com"),
-            click("#c-on [role=checkbox]"),
-            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
-            press("#b-cloud", "Save"),
+            run(BLUR),
             wt("(" + TOASTS + ").includes('base_url must be https with a host')"),
             wait(300),
             ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
-            ev(POSTS),
-            run("window.__stub['/api/browse/cloud'] = {ok: true}; 0"),
             typ("#c-base", "https://example.com/v1"),
-            press("#b-cloud", "Save"),
+            run(BLUR),
+            wait(400),
+            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
+            ev("document.querySelectorAll('#b-cloud button.k-btn[data-variant=primary]').length"),
+            click("#c-on [role=switch]"),
+            wt("!!document.querySelector('#confirm-ok')"),
+            ev("document.querySelector('.dialog-title').textContent"),
+            click("#confirm-ok"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             wait(300),
-            ev(URLS + ".filter((u) => u === 'GET /api/egress').length"),
+            ev(POSTS),
         ],
     )
     clean(out)
     v = out["v"]
     assert v[0] is True
-    assert v[1] == [
+    assert v[2] == [
         "Choose a provider",
         "OpenAI",
         "OpenRouter",
@@ -313,20 +420,24 @@ def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only
         "Anthropic",
         "Custom (OpenAI-compatible)",
     ]
-    assert v[2] == "Base URL (https only)"
-    assert v[4] == v[3]  # a refused save changes no switch: the badge is not asked
-    assert v[6] == v[3] + 1  # a saved one asks /api/egress again (the Local badge)
-    assert v[5] == [
-        [
-            "/api/browse/cloud",
-            {
-                "cloud_processing": True,
-                "provider": "custom",
-                "model": "",
-                "base_url": "http://example.com",
-                "api_key_env": "",
-            },
-        ]
+    assert v[3] == "Base URL (https only)"
+    assert v[4] == v[1] + 1  # the provider pick saved; the refused base URL changed nothing
+    assert v[5] == v[1] + 2  # the saved base URL asks /api/egress again (the Local badge)
+    assert v[6] == 0  # no Save button, no primary
+    assert v[7] == "Send browsing pages to a cloud model?"
+    body = {
+        "cloud_processing": False,
+        "provider": "custom",
+        "model": "",
+        "base_url": "",
+        "api_key_env": "",
+    }
+    https = {**body, "base_url": "https://example.com/v1"}
+    assert [p[1] for p in v[8]] == [
+        body,
+        {**body, "base_url": "http://example.com"},
+        https,
+        {**https, "cloud_processing": True},
     ]
 
 
@@ -663,10 +774,6 @@ def test_receiver_and_actions_post_what_they_did_before(tmp_path, url):
 # ---- the every-control sweep (test_app_js.py :1826, the browse section) ----
 
 SWEEP = {
-    "Save: Cloud model": (
-        "/api/browse/cloud",
-        {"cloud_processing": False, "provider": "", "model": "", "base_url": "", "api_key_env": ""},
-    ),
     "Add": ("/api/browse/login", {"on": True}),
     "Process now": ("/api/browse/process", {}),
     "Run self-test": ("/api/browse/selftest", {}),

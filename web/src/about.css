@@ -16,3 +16,24 @@
 /* the rail's Business item: grows and fades in or out over 160 ms; the sidebar skips the out state under reduced motion */
 @keyframes biz-in { from { grid-template-rows: 0fr; opacity: 0; } }
 @keyframes biz-out { from { grid-template-rows: 1fr; opacity: 1; } }
+
+/* Business > Spaces: a block under the team rows, on the panel's own grid (24 px edge, a hairline above) */
+.r3-spaces-box { padding: 4px 24px 16px; border-top: 1px solid var(--hair); }
+.r3-spaces-h { margin: 12px 0 8px; font-size: 1rem; font-weight: 600; }
+.r3-spaces-box .st-empty { padding: 0; }
+.r3-spaces { margin: 0; padding: 0; list-style: none; }
+.r3-spaces li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+.r3-spaces li:first-child { border-top: 0; }
+.sp-name { flex: 1 1 14ch; min-width: 0; font-weight: 560; overflow-wrap: anywhere; }
+.sp-count { color: var(--tx2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sp-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 560; }
+@media (max-width: 639.98px) { .r3-spaces-box { padding-inline: 16px; } }
+
+/* the goal fields take the row: the field is as wide as the row lets it be, and a new goal has its label above it */
+.kr-label:has(> .abt-in, > .abt-new) { flex: 1; min-width: 0; }
+.abt-new { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.abt-new > label { font-weight: 560; }
+/* the picks sit in the edition panel's fold: the fold's own box sets the edge */
+.st-how-box .abt-help, .st-how-box .abt-chips { padding-inline: 0; }
+.st-how-box .abt-chips { padding-bottom: 0; }
+.abt-help:has(+ .st-how) { padding-bottom: 12px; } /* the line above the picks fold keeps room over its hairline */

@@ -127,6 +127,10 @@ def page(tmp_path, url, init, steps, section="about", **cfg) -> dict:
     return out
 
 
+# the picks live in a fold under the edition cards: open it before a pick is clicked
+OPEN_PICKS = [click("#about-edition .st-more"), wait(300)]
+
+
 # ---- the saves are quiet until their board has edits (test_app_js :3551) ----
 
 
@@ -151,6 +155,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
                 "[...document.querySelectorAll('#s-about .st-head button, #s-about .kr-acts button')].map((b) => [b.textContent, b.dataset.variant])"
             ),
             ev(LIT),
+            *OPEN_PICKS,
             click("#about-pick-learning"),
             ev(LIT),
             click("#about-pick-learning"),
@@ -195,7 +200,6 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
     ) = out["v"]
     assert boards == [
         "What you use Keepfold for",
-        "What brings you here",
         "Your goals",
         "How I work",
         "Starter playbooks",
@@ -264,6 +268,7 @@ def test_the_picks_save_and_the_goals_edit_retire_and_add(tmp_path, url):
         url,
         setup(ABOUT, **{"/api/about/goal": new}),
         [
+            *OPEN_PICKS,
             click("#about-pick-learning"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             wait(300),
@@ -543,7 +548,7 @@ def test_the_join_fields_keep_their_values_across_a_redraw_and_join_posts_them(t
             wait(200),
             ev("window.__posts.length"),
             run("location.hash = '#about'; 0"),
-            wt("!!document.querySelector('#about-picks')"),
+            wt("!!document.querySelector('#about-edition')"),
             run("location.hash = '#business'; 0"),
             wt("!!document.querySelector('#biz-url')"),
             ev(
@@ -708,6 +713,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
             none,
+            *OPEN_PICKS,
             click("#about-pick-learning"),
             wait(400),
             none,
@@ -818,7 +824,7 @@ def test_screenshots(tmp_path, url, state):
 def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits_in_the_top_row(
     tmp_path, url
 ):
-    """N2: the description under the three choice cards and the chips of the picks end with space before the panel edge, so nothing is cut
+    """N2: the line under the three choice cards and the fold of the picks end with space before the panel edge, so nothing is cut
     at it. N6: the back link is the top row's own item (a row of one height), so the title does not jump when it shows."""
     out = page(
         tmp_path,
@@ -826,7 +832,7 @@ def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits
         setup(),
         [
             ev(
-                "['#about-edition', '#about-picks'].map((s) => { const p = document.querySelector(s); const l = p.lastElementChild; return [parseFloat(getComputedStyle(l).paddingBottom), p.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom]; })"
+                "['#about-edition'].map((s) => { const p = document.querySelector(s); const l = p.lastElementChild; return [parseFloat(getComputedStyle(l).paddingBottom), p.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom]; })"
             ),
             ev(
                 "[!!document.querySelector('.ks-head > .ks-top > .ks-back'), document.querySelector('.ks-back').getBoundingClientRect().height <= document.querySelector('.ks-top').getBoundingClientRect().height, document.querySelector('.ks-head > .ks-back')]"
@@ -839,3 +845,32 @@ def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits
         rooms
     )  # the room is the last line's own padding, inside the panel
     assert head == [True, True, None]  # inside the row, no taller than it
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_new_goal_field_has_a_visible_label_and_takes_the_row_and_the_picks_are_a_closed_fold_under_the_cards(
+    tmp_path, url
+):
+    """U2-18: the add-goal field is labelled "New goal" (a visible label, not only an aria-label) and as wide as its row lets it be, so its
+    placeholder is not cut; "What brings you here" is a closed fold under the edition cards, not a second panel."""
+    out = page(
+        tmp_path,
+        url,
+        setup(ABOUT),
+        [
+            ev(
+                "(() => { const i = document.querySelector('#about-goal-new'); return [i.labels[0].textContent, i.getAttribute('aria-label'), i.scrollWidth <= i.clientWidth, Math.round(i.getBoundingClientRect().width)]; })()"
+            ),
+            ev(
+                "[...document.querySelectorAll('#about-edition .st-more')].map((b) => [b.textContent, b.getAttribute('aria-expanded')])"
+            ),
+            ev("document.querySelector('#about-pick-learning')"),
+        ],
+    )
+    clean(out)
+    field, fold, chip_ = out["v"]
+    assert field[:3] == ["New goal", None, True]
+    assert field[3] > 300  # not the 219 px it had inside a shrunk grid cell
+    assert fold == [["What brings you here", "false"]]
+    assert chip_ is None  # closed: the chips are not drawn until it opens

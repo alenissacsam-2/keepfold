@@ -1,5 +1,5 @@
 import { t, tn } from './i18n';
-import { api, gone } from './api';
+import { api, gone, reopen } from './api';
 import { app } from './state';
 import { confirmDialog, toast } from './feedback';
 import { poll } from './job';
@@ -75,4 +75,4 @@ export function receiptsTick() {
 }
 
 /** Quit: after the confirm (Stop Keepfold?), POST /api/quit, then the gone banner. */
-export const quit = () => post('/api/quit', {}).then((r) => r && gone(t('The Keepfold app has stopped. You can close this tab.')));
+export const quit = () => post('/api/quit', {}).then((r) => r && gone(t('The Keepfold app has stopped. You can close this tab. {reopen}', { reopen: reopen() })));

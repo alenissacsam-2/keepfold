@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Panel, Empty, Button, Choices } from '../settings/ui';
+import { Panel, Empty, Button, Choices, Details } from '../settings/ui';
 import { Input, Row as SettingsRow } from '../kit';
 import { post, setEdition } from '../actions';
 import { toast } from '../feedback';
@@ -60,6 +60,7 @@ function Edition({ d }: { d: Data }) {
           options={EDITIONS.map(([id, label]) => ({ value: id, label, id: 'about-ed-' + id }))} />
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>
+      <Details id="about-picks" label={t('What brings you here')}><Picks d={d} /></Details>
     </Panel>
   );
 }
@@ -72,13 +73,13 @@ function Picks({ d }: { d: Data }) {
     if (!(await aboutDo('/api/about/picks', { picks: next }, t('Saved.')))) setPicks(old);
   };
   return (
-    <Panel title={t('What brings you here')} id="about-picks">
+    <>
       <p className="abt-help">{t('Your picks only choose the order of Home. AI apps never see them.')}</p>
       <div className="abt-chips">
         <Choices kind="many" label={t('What brings you to Keepfold?')} value={picks} onToggle={(id, on) => void toggle(id, on)}
           options={WG_PICKS.map(([id, label]) => ({ value: id, label, id: 'about-pick-' + id }))} />
       </div>
-    </Panel>
+    </>
   );
 }
 
@@ -128,9 +129,14 @@ function Goals({ d }: { d: Data }) {
         )))}
       {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? t('All goals retired. Add the next one below.') : t('No goals yet. Add your first one below.')}</Empty>}
       <SettingsRow
-        label={<Input id="about-goal-new" className="st-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
-          aria-label={t('Add a goal')} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
+        label={(
+          <span className="abt-new">
+            <label htmlFor="about-goal-new">{t('New goal')}</label>
+            <Input id="about-goal-new" className="st-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />
+          </span>
+        )}
         actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add goal')}</Button>} />
     </Panel>
   );
@@ -166,7 +172,6 @@ function About({ d }: { d: Data }) {
   return (
     <>
       <Edition d={d} />
-      <Picks d={d} />
       <Goals d={d} />
       <HowIWork rows={d.how ?? []} edit={(body, said) => aboutDo('/api/playbooks/how', body, said)} />
       <Playbooks d={d} />

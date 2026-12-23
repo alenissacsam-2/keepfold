@@ -450,3 +450,23 @@ def test_screenshots_of_the_r3d_screens(tmp_path, url, name):
         {"op": "shot", "path": str(SHOTS / f"{name}-desktop-light.png")},
     ]
     TD.clean(run_page(tmp_path, url + "#" + section, desk, init=init, limit=150))
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_business_spaces_heading_sits_on_the_same_left_edge_as_the_rows_above_it(tmp_path, url):
+    """U2-8: the Spaces heading is not flush on the panel edge: its left edge is the labels' own."""
+    out = go(
+        tmp_path,
+        url,
+        "business",
+        AB.READY_B,
+        AB.setup(**{"/api/business": {**AB.BIZ, "choice": "server", "spaces": SPACES}}),
+        [
+            ev(
+                "[document.querySelector('#biz-spaces-h').getBoundingClientRect().left, document.querySelector('#biz-solo .kr-label').getBoundingClientRect().left, document.querySelector('#biz-spaces li .sp-name').getBoundingClientRect().left]"
+            ),
+        ],
+    )
+    heading, label, name = out["v"][0]
+    assert heading == label == name

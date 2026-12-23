@@ -55,7 +55,7 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         [
             until("!!document.querySelector('#edition')"),
             ev(
-                "[document.querySelector('#edition h2').textContent, document.querySelector('#edition .kr-label').textContent, document.querySelector('#edition .kr-val').textContent, document.querySelector('#edition .kr-detail').textContent, [...document.querySelectorAll('#edition button')].map((b) => b.textContent)]"
+                "[document.querySelector('#edition h2').textContent, document.querySelector('#edition .kr-label').textContent, document.querySelector('#edition .kr-detail').textContent, [...document.querySelectorAll('#edition .kr-acts .k-btn')].map((b) => [b.tagName, b.textContent])]"
             ),
             ev(
                 "[document.querySelector('#connects .st-foldtrigger').getAttribute('aria-expanded'), document.querySelectorAll('#connects li').length]"
@@ -65,20 +65,22 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
             ev(
                 "[document.querySelector('#connects .st-foldtrigger').getAttribute('aria-expanded'), [...document.querySelectorAll('#connects li')].map((l) => l.textContent), document.querySelector('#connects li').getBoundingClientRect().height > 0]"
             ),
-            click("#edition button:nth-child(2)"),
+            click("#edition .kr-acts .k-btn:nth-child(2)"),
             wait(300),
             ev("[location.hash, document.querySelector('main h1').textContent]"),
         ],
     )
     clean(out)
     ed, closed, opened, jump = out["v"][1:]
-    assert ed[:4] == [
+    assert ed[:3] == [
         "Edition",
-        "My team or company",
-        "Business",
+        "My team or company",  # one word for the edition, not a label and a tag
         "Everything in Personal, plus a team server your firm’s AI apps share. Study and placement screens are off; your notes are unchanged.",
     ]
-    assert ed[4] == ["Change", "Business screen"]
+    assert ed[3] == [
+        ["A", "Change in About you"],
+        ["BUTTON", "Business screen"],
+    ]  # the change is a link to About you
     assert (
         closed[0] == "false"
         and opened[0] == "true"
@@ -576,3 +578,34 @@ def test_go_back_against_the_real_server_reinstalls_the_kept_copy_and_quits(
     assert launched == [(update.previous_dir() / update.EXE, os.getpid(), inst)] and live.stop.wait(
         5
     )
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_report_is_asked_for_when_copy_details_is_reached_not_when_the_page_opens(
+    tmp_path, url
+):
+    """The report costs the server a second or more: opening Status asks nothing, a pointer on Copy details asks once, and the click uses that
+    answer (a click before it would ask by itself)."""
+    asked = "window.__urls.filter((u) => u === 'GET /api/status/report').length"
+    out = page(
+        tmp_path,
+        url,
+        setup(None),
+        [
+            wait(800),
+            ev(asked),
+            {"op": "move", "sel": "#report .kr-acts button"},
+            wait(500),
+            ev(asked),
+            {"op": "moveaway"},
+            {"op": "move", "sel": "#report .kr-acts button"},
+            wait(300),
+            ev(asked),
+            click("#report .kr-acts button"),
+            wait(300),
+            ev(asked),
+        ],
+    )
+    clean(out)
+    assert out["v"][-4:] == [0, 1, 1, 1]

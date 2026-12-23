@@ -641,7 +641,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             key("Escape", "Escape", 27),
             wait(300),
             none,
-            typ("#b-deny", "x.example.net"),
+            typ("#b-domains", "x.example.net"),
             run(
                 "document.activeElement.blur(); true"
             ),  # the list applies when its field loses focus
@@ -789,7 +789,7 @@ def test_a_toast_close_button_is_never_tabbable_inside_an_aria_hidden_subtree(tm
         url,
         init,
         [
-            typ("#b-deny", "edited.example.net"),
+            typ("#b-domains", "edited.example.net"),
             run(
                 "document.activeElement.blur(); true"
             ),  # the list applies when its field loses focus

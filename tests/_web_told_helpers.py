@@ -171,7 +171,7 @@ ONE = {**VIEW, "muted": [], "clients": [{**CLAUDE, "wide": None}]}
 FULL = {**VIEW, "pinned": [{**LINE, "pinned": True}], "clients": [CLAUDE, MYSTERY, UNNAMED]}
 
 
-READY_X = "!!document.querySelector('#xray-pinned')"
+READY_X = "!!document.querySelector('#s-xray .st-panel')"  # the first board: Pinned and muted, or No calls yet when nothing is pinned and no app has called
 
 
 @pytest.fixture(autouse=True)

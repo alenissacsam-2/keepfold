@@ -168,8 +168,10 @@ function App({ a, d, on, priv, setOn, setPriv }: { a: Target; d: Data; on: boole
 }
 
 function Apps({ d }: { d: Data }) {
-  // apps on this computer first (a stable sort)
-  const rows = [...d.targets].sort((a, b) => Number(!(a.detected || a.connected)) - Number(!(b.detected || b.connected)));
+  // the apps on this computer are full rows; the rest are one folded group of names
+  const here = (x: Target) => x.detected || x.connected;
+  const rows = d.targets.filter(here), missing = d.targets.filter((x) => !here(x));
+  const phone = useMedia('(max-width: 767.98px)');
   const init = () => Object.fromEntries(d.targets.map((t) => [t.id, t.connected]));
   const initPv = () => Object.fromEntries(d.targets.map((t) => [t.id, !!t.private]));
   const [want, setWant] = useState<Record<string, boolean>>(init);
@@ -177,7 +179,9 @@ function Apps({ d }: { d: Data }) {
   useEffect(() => { setWant(init()); setPv(initPv()); }, [d.targets]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = d.targets.filter((t) => t.detected).length, on = d.targets.filter((t) => t.connected).length;
   // Apply leads the page only when a box differs from what is connected now
-  const changed = d.targets.some((x) => (x.detected || x.connected) && (!!want[x.id] !== x.connected || (!!x.private_offer && !!want[x.id] && !!pv[x.id] !== !!x.private)));
+  const ticked = d.targets.filter((x) => here(x) && (!!want[x.id] !== x.connected || (!!x.private_offer && !!want[x.id] && !!pv[x.id] !== !!x.private))).length;
+  const changed = ticked > 0;
+  const bar = phone && changed; // on a phone the Apply waits in a bar above the tab bar while something is ticked, so it is never 15 rows away
   const apply = async () => {
     const w: Record<string, boolean | 'private'> = {};
     for (const t of d.targets) if (t.detected || t.connected) w[t.id] = want[t.id] && t.private_offer && pv[t.id] ? 'private' : !!want[t.id];
@@ -192,14 +196,34 @@ function Apps({ d }: { d: Data }) {
     });
   };
   return (
-    <Panel title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
-      action={<Button variant={changed ? 'primary' : 'secondary'} onClick={apply}>{t('Apply…')}</Button>}>
-      {rows.map((t) => (
-        <App key={t.id} a={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
-          setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
-      ))}
-      <p className="cn-foot">{d.vault ? t('Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.') : t('Set up a notes folder first (Setup); each entry points at it.')}</p>
-    </Panel>
+    <>
+      <Panel title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
+        action={bar ? undefined : <Button variant={changed ? 'primary' : 'secondary'} onClick={apply}>{t('Apply…')}</Button>}>
+        {rows.map((t) => (
+          <App key={t.id} a={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
+            setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
+        ))}
+        {rows.length === 0 && <p className="pad soft">{t('No AI app was found on this computer yet.')}</p>}
+        {missing.length > 0 && (
+          <Collapsible.Root className="cn-miss" id="connect-missing">
+            <Collapsible.Trigger className="st-more">
+              <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+              {t('Not found on this computer ({n})', { n: String(missing.length) })}
+            </Collapsible.Trigger>
+            <Collapsible.Panel keepMounted>
+              <ul className="cn-missing">{missing.map((x) => <li key={x.id} data-id={x.id}><AppLogo id={x.id} /><span data-user-content>{x.label}</span></li>)}</ul>
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        )}
+        <p className="cn-foot">{d.vault ? t('Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.') : t('Set up a notes folder first (Setup); each entry points at it.')}</p>
+      </Panel>
+      {bar && (
+        <div className="cn-bar" id="connect-bar" role="group" aria-label={t('Apply your choices')}>
+          <span className="cn-bar-t">{tn(ticked, '{n} change ready', '{n} changes ready')}</span>
+          <Button variant="primary" onClick={apply}>{t('Apply…')}</Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -481,10 +505,10 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
 }
 
 /* ---- The summary at the top: the three things to know before ticking an app. Words only; every line restates what the page below
-   already does, and changes nothing. It starts open, and folded once an app is connected. ---- */
-function Summary({ connected }: { connected: boolean }) {
+   already does, and changes nothing. It starts closed. ---- */
+function Summary() {
   return (
-    <Collapsible.Root className="k-tile st-panel st-foldpanel" data-tone="card" id="connect-summary" defaultOpen={!connected}>
+    <Collapsible.Root className="k-tile st-panel st-foldpanel" data-tone="card" id="connect-summary" defaultOpen={false}>
       <h2 className="st-foldh">
         <Collapsible.Trigger className="st-foldtrigger">
           <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -522,7 +546,7 @@ function Connect({ d }: { d: Data }) {
   const seen = useCalls();
   return (
     <>
-      <Summary connected={d.targets.some((x) => x.connected)} />
+      <Summary />
       <Apps d={d} />
       <PasteCard d={d} seen={seen} />
       <Seen d={d} />

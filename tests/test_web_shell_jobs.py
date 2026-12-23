@@ -305,6 +305,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
             ev(INERT),
             wait(300),
             ev("document.querySelector('main').inert"),
+            ev("getComputedStyle(document.querySelector('.gone-bar')).position"),
         ],
         init=[STUB],
     )
@@ -320,6 +321,9 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
         True,
     ]  # sidebar and tab bar, the page and the job line are inert; the banner stays live
     assert v[4] is False
+    assert (
+        v[5] == "fixed"
+    )  # U2-15: the banner lies over the top of the page, so the page below does not move
     # (the browser logs the 401 itself as a network error: an answer, not a script error)
     assert (
         [e for e in out["errors"] if not e.startswith("log network")] == []
@@ -384,7 +388,11 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
         "confirm-ok",
         "Quit",
     ]
-    assert v[5] == ["The Keepfold app has stopped. You can close this tab.", True, True]
+    assert v[5] == [
+        "The Keepfold app has stopped. You can close this tab. " + server.reopen(),
+        True,
+        True,
+    ]  # and how to reopen it
     assert v[8] == v[6] and v[9] == [True, True, True]  # polling stopped
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
