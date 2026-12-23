@@ -1,6 +1,6 @@
 """The process entry: `keepfold` takes the cheapest path for what it was asked to do.
 
-The hooks (`taint`, `prime-hook`, `skill-hook`) and `keepfold mcp` run without importing the CLI
+The hooks (`taint`, `prime-hook`, `skill-hook`), `keepfold mcp` and `keepfold --version` run without importing the CLI
 (typer and each command's modules cost about half a second every time), so a prompt or a connect
 stays fast.
 The helpers they use live in `keepfold.taint` and are called as `taint.X`, so a test can patch
@@ -90,6 +90,10 @@ def main() -> None:
         _prime_hook(client)
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         _serve_mcp(opts)
+    elif sys.argv[1:] == ["--version"]:  # the same line as cli/root.py's, with no CLI build
+        from importlib.metadata import version
+
+        print(f"keepfold {version('keepfold')}")
     else:
         from keepfold.cli import app
 
