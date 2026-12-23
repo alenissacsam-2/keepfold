@@ -20,7 +20,7 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 /* the last question answered: the card fades (120 ms), then its row folds shut (a grid row 1fr to 0fr, --duration-unfold) and the tiles below move up with it.
    The card carries the gap below it as its own margin, and the fold takes the flex gap back (-1 gap), so the row is 0 high when it ends and nothing jumps when it unmounts.
    The inner clips 32 px past its edge, so the card's shadow and focus ring stay whole. A key or reduced motion: the fade alone (Needs.tsx waits for it, then the row is gone). */
-.hm-needs-fold { display: grid; grid-template-rows: 1fr; margin-bottom: calc(-1 * var(--hm-gap)); }
+.hm-needs-fold { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; margin-bottom: calc(-1 * var(--hm-gap)); }
 .hm-needs-in { display: flow-root; min-height: 0; overflow: clip; overflow-clip-margin: 32px; }
 .hm-needs { margin-bottom: var(--hm-gap); padding: 16px 22px 14px; transition: opacity 120ms var(--ease-fold); }
 .hm-needs-fold[data-closing] { grid-template-rows: 0fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold) 120ms; }
