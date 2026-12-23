@@ -521,7 +521,7 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
             # a dry run, a trace and a compare, then a Pin redraws the page
             typ("#xray-dry-0", "car motor"),
             click("#xray-dry-0 + .k-btn"),
-            until("!!document.querySelector('#xray-app-0 .xfield + .xout')"),
+            until("!!document.querySelector('#xray-app-0 .xfield + .unfold .xout')"),
             typ("#xray-trace-0", "You use Pipenv."),
             click("#xray-trace-0 + .k-btn"),
             until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
