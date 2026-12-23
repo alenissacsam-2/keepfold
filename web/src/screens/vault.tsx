@@ -74,21 +74,21 @@ function Change() {
   useEffect(() => { const h = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(h); }, []);
   return (
     <Unfold>
-    <div className="st-change" id="vault-change"
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
-      <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
-      <div className="inline">
-        <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
-          aria-label={t('Use another folder for your notes')}
-          onChange={(e) => vc.set({ text: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('#vault-change')?.querySelector<HTMLButtonElement>('.k-btn[data-variant=primary]')?.click(); }
-          }} />
-        <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
-        <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
+      <div className="st-change" id="vault-change"
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
+        <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
+        <div className="inline">
+          <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
+            aria-label={t('Use another folder for your notes')}
+            onChange={(e) => vc.set({ text: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('#vault-change')?.querySelector<HTMLButtonElement>('.k-btn[data-variant=primary]')?.click(); }
+            }} />
+          <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
+          <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
+        </div>
+        <p className="help">{VAULT_HELP}</p>
       </div>
-      <p className="help">{VAULT_HELP}</p>
-    </div>
     </Unfold>
   );
 }

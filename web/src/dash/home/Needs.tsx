@@ -89,23 +89,23 @@ export default function Needs() {
   if (!shown) return null;
   return (
     <div className="hm-needs-fold" data-closing={!now || undefined}>
-    <div className="hm-needs-in">
-    <Tile as="section" className="hm-needs" aria-labelledby="needs-h">
-      <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
-      <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
-        <div ref={question} tabIndex={-1} className="hm-q">
-          <p className="hm-qtext" data-user-content>{shown.text}</p>
-          <p className="t-label hm-qkind">{shown.kind}</p>
-          {shown.id.startsWith('pending:') && <p className="t-label hm-qkind hm-guess">{t('A guess Keepfold made: not confirmed by you')}</p>}
-        </div>
-        <div className="hm-acts">
-          {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
-          <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
-          <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
-        </div>
+      <div className="hm-needs-in">
+        <Tile as="section" className="hm-needs" aria-labelledby="needs-h">
+          <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
+          <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
+            <div ref={question} tabIndex={-1} className="hm-q">
+              <p className="hm-qtext" data-user-content>{shown.text}</p>
+              <p className="t-label hm-qkind">{shown.kind}</p>
+              {shown.id.startsWith('pending:') && <p className="t-label hm-qkind hm-guess">{t('A guess Keepfold made: not confirmed by you')}</p>}
+            </div>
+            <div className="hm-acts">
+              {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
+              <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
+              <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
+            </div>
+          </div>
+        </Tile>
       </div>
-    </Tile>
-    </div>
     </div>
   );
 }

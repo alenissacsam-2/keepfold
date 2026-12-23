@@ -175,24 +175,24 @@ type Pv = { data?: { kind: string; title?: string; heading?: string; text?: stri
 function Passage({ s, p, close, unlock }: { s: Src; p: Pv; close: () => void; unlock: () => void }) {
   return (
     <Unfold>
-    <div className="passage" role="region" aria-label={s.n ? t('Passage {n}', { n: String(s.n) }) : t('Passage')}>
-      {p.error ? <p className="soft small">{p.error}</p> : !p.data ? <p className="thinking">{t('Opening the passage…')}</p> : (
-        <>
-          <div className="pv-where">
-            <span className="tag">{KIND[p.data.kind] || p.data.kind}</span>
-            <strong>{p.data.title || s.path}</strong>
-            {p.data.heading && <span className="soft">{`› ${p.data.heading}`}</span>}
-          </div>
-          <div className="pv-text">{p.data.text || t('(this part of the page is empty now)')}</div>
-        </>
-      )}
-      <div className="msg-acts">
-        {p.data?.locked
-          ? <Btn variant="ghost" sm onClick={unlock}>{t('Unlock Private')}</Btn>
-          : <Btn variant="ghost" sm onClick={() => post('/api/open', { what: 'page', path: s.path })}>{t('Open the page in Obsidian')}</Btn>}
-        <Btn variant="ghost" sm onClick={close}>{t('Close')}</Btn>
+      <div className="passage" role="region" aria-label={s.n ? t('Passage {n}', { n: String(s.n) }) : t('Passage')}>
+        {p.error ? <p className="soft small">{p.error}</p> : !p.data ? <p className="thinking">{t('Opening the passage…')}</p> : (
+          <>
+            <div className="pv-where">
+              <span className="tag">{KIND[p.data.kind] || p.data.kind}</span>
+              <strong>{p.data.title || s.path}</strong>
+              {p.data.heading && <span className="soft">{`› ${p.data.heading}`}</span>}
+            </div>
+            <div className="pv-text">{p.data.text || t('(this part of the page is empty now)')}</div>
+          </>
+        )}
+        <div className="msg-acts">
+          {p.data?.locked
+            ? <Btn variant="ghost" sm onClick={unlock}>{t('Unlock Private')}</Btn>
+            : <Btn variant="ghost" sm onClick={() => post('/api/open', { what: 'page', path: s.path })}>{t('Open the page in Obsidian')}</Btn>}
+          <Btn variant="ghost" sm onClick={close}>{t('Close')}</Btn>
+        </div>
       </div>
-    </div>
     </Unfold>
   );
 }
