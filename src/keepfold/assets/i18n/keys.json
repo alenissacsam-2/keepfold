@@ -478,6 +478,15 @@
     ],
     "plural": false
   },
+  "Add an AI skill from someone else only after I have read it and checked what it can do.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Add goal": {
     "where": [
       "app"
@@ -616,6 +625,15 @@
     ],
     "files": [
       "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Adopt a skill": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -5338,6 +5356,15 @@
     ],
     "files": [
       "src/cards.tsx"
+    ],
+    "plural": false
+  },
+  "Hand off to another AI": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -10392,6 +10419,15 @@
     ],
     "files": [
       "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "Pass a task to another AI app so it can pick up where I stopped, without me re-explaining it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },

@@ -801,6 +801,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,710,589 measured at merge, caps +2 KB.
 # frfix: code 1,144,894, snapshot 1,321,430,
 # Hindi 1,712,456 measured at merge, caps +2 KB.
+# wave: code 1,144,894, snapshot 1,321,430,
+# Hindi 1,712,456 measured at merge, caps +2 KB.
 CODE_CAP = 1_147_000
 SNAPSHOT_CAP = 1_323_500
 
