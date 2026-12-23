@@ -15,7 +15,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
 
-from keepfold.browse import privacy
 from keepfold.vault import Note, is_private
 
 
@@ -94,18 +93,6 @@ def audience_of_note(note: Note, hidden: Iterable[str] | None = None) -> Audienc
     `vault.is_private` says so or its id is in `hidden` (`planner.hidden`: private subjects
     and what sits under them), else CLOUD."""
     return Audience.LOCAL if is_private(note) or note.id in (hidden or ()) else Audience.CLOUD
-
-
-def audience_of_browse(
-    category: str | None, settings: privacy.Settings, *, host: str = "", private: bool = False
-) -> Audience:
-    """A browse item or site: its category's audience (`browse.privacy.audience`), with a
-    `private_domains` host or an item already marked private (`Kept.private` or `Kept.local`)
-    LOCAL. A skipped category stays SKIP whatever the host."""
-    a = Audience(privacy.audience(category, settings))
-    if a is Audience.CLOUD and (private or (host and privacy.in_domains(host, settings.private))):
-        return Audience.LOCAL
-    return a
 
 
 def audience_of_study(

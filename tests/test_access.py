@@ -11,12 +11,10 @@ from keepfold.access import (
     KINDS,
     VIEWERS,
     Audience,
-    audience_of_browse,
     audience_of_note,
     audience_of_study,
     may_see,
 )
-from keepfold.browse.privacy import Settings
 from keepfold.vault import Note
 
 S, L, C = Audience.SKIP, Audience.LOCAL, Audience.CLOUD
@@ -119,34 +117,6 @@ def _note(kind="note", id="n1", **fields) -> Note:
 )
 def test_audience_of_note(note, hidden, want):
     assert audience_of_note(note, hidden) is want
-
-
-SET = Settings(
-    skip_categories=("adult",),
-    hidden_from_claude=("health",),
-    visible_to_claude=True,
-    private=("secret.example",),
-)
-
-
-@pytest.mark.parametrize(
-    ("category", "settings", "kw", "want"),
-    [
-        ("adult", SET, {}, S),
-        ("health", SET, {}, L),
-        ("money", SET, {}, C),
-        (None, SET, {}, C),
-        ("money", SET, {"host": "www.secret.example"}, L),  # a private_domains host
-        ("adult", SET, {"host": "secret.example"}, S),  # skip wins over a private host
-        ("money", SET, {"private": True}, L),  # Kept.private / Kept.local
-        (None, Settings(), {}, L),  # code defaults: nothing reaches the cloud
-        ("health", Settings(), {}, L),
-        ("adult", Settings(), {}, S),  # adult is skipped by default
-        ("adult", Settings(adult="private", skip_categories=()), {}, L),
-    ],
-)
-def test_audience_of_browse(category, settings, kw, want):
-    assert audience_of_browse(category, settings, **kw) is want
 
 
 def test_audience_of_study():
