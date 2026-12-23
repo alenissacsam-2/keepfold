@@ -204,7 +204,7 @@ def _toolkit(app, until):
         local_day(datetime.now(UTC)),
         semantic.loaded_embedder(),  # a model already in memory; never a load
     )
-    return {k: len(v) if isinstance(v, list) else int(v) for k, v in out.items()}
+    return {k: len(v) if isinstance(v, list) else int(v) for k, v in (out or {}).items()}
 
 
 register("toolkit", _toolkit, "Skills and tools")

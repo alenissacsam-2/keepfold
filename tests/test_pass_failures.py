@@ -30,6 +30,7 @@ from keepfold.night import extract, health, ledger, passes
 from keepfold.night import file as night_file
 from keepfold.night import lint as night_lint
 from keepfold.night import nli as night_nli
+from keepfold.toolkit import store as toolkit_store
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -56,6 +57,7 @@ CALLEES = {
     "ann": (ann_usearch, "night"),
     "nli": (night_nli, "run"),
     "index": (dash_files, "write_index"),
+    "toolkit": (toolkit_store, "maintain"),
 }
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
