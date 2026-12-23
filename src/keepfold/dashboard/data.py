@@ -983,9 +983,12 @@ def _snapshot_parses(vault: Vault):
         path = vault.root / r.rel
         if path not in vault_mod._PARSED:
             added[path] = vault_mod._PARSED[path] = ((r.mtime_ns, r.size), r.fields, r.body)
+    held = len(added)
+    vault_mod._SEEDS_HELD.append(held)  # the cap counts them while they are held
     try:
         yield
     finally:
+        vault_mod._SEEDS_HELD.remove(held)
         for path, hit in added.items():
             if vault_mod._PARSED.get(path) is hit:
                 del vault_mod._PARSED[path]

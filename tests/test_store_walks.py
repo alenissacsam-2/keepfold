@@ -358,6 +358,23 @@ def test_parsed_is_capped_and_the_oldest_leave(root_plain, monkeypatch):
     assert list(vault_mod._PARSED) == [paths[0], paths[3], paths[4]]
 
 
+def test_a_held_snapshot_keeps_every_seed_while_a_build_walks_its_pages(vault_root, monkeypatch):
+    # Home reads page by page (vault._parse): each hit re-files its seed, and under the plain cap
+    # that pushed out the seeds not reached yet, which were then read and YAML-parsed from the file
+    from keepfold import dashboard
+    from keepfold.vault import reading
+
+    monkeypatch.setattr(vault_mod, "_PARSED_MAX", 2)
+    v = Vault(vault_root)
+    with dashboard._snapshot_parses(v):
+        seeds = [p for p in vault_mod._PARSED if p.is_relative_to(vault_root)]
+        assert len(seeds) > 2
+        monkeypatch.setattr(reading, "_read_page", lambda p: pytest.fail(f"parsed {p.name}"))
+        for p in seeds:
+            v._parse(p, "note")  # the kind only labels the Note
+    assert vault_mod._SEEDS_HELD == []
+
+
 # ---- one golden test per switched caller --------------------------------------------------
 
 

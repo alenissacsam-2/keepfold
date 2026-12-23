@@ -26,6 +26,7 @@ log = logging.getLogger(__package__)
 __all__ = [
     "_PARSED",
     "_PARSED_MAX",
+    "_SEEDS_HELD",
     "_remember",
     "_TIMESTAMP_RE",
     "_store_lookup",
@@ -42,6 +43,10 @@ _PARSED: dict[Path, tuple[tuple[int, ...], CommentedMap, str]] = {}
 # oldest. Measured on gen_vault pages: ~11 KB a cached page (10,000 of them: +108 MB private), so
 # 5,000 keeps the cache near 55 MB. Read-only walks do not fill it (they read the store).
 _PARSED_MAX = 5_000
+# the seed counts dashboard._snapshot_parses holds right now (one per build in flight): the cap
+# grows by them, so a hit that re-files one seed never pushes out a seed the walk has not reached
+# (Home parses page by page: a 6,049-page vault YAML-parsed ~1,000 evicted seeds, 25.8 s not 6.7)
+_SEEDS_HELD: list[int] = []
 
 
 def _remember(path: Path, hit: tuple) -> None:
@@ -49,7 +54,7 @@ def _remember(path: Path, hit: tuple) -> None:
     leaves, not down to the cap: dashboard._snapshot_parses seeds more, and takes them out."""
     _PARSED.pop(path, None)
     _PARSED[path] = hit
-    if len(_PARSED) > _PARSED_MAX:
+    if len(_PARSED) > _PARSED_MAX + sum(_SEEDS_HELD):
         try:  # noqa: SIM105  # hot loop
             del _PARSED[next(iter(_PARSED))]
         except StopIteration, KeyError, RuntimeError:  # another thread changed it: next time
