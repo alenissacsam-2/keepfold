@@ -150,6 +150,15 @@
     ],
     "plural": false
   },
+  "A chat page holds your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. The chats you imported become pages too. No AI model is used. Chats in a category you set to skip are never saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": {
     "where": [
       "dash"
@@ -458,15 +467,6 @@
       "src/screens/connect.tsx",
       "src/setup/common.tsx",
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "Add a goal": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -934,6 +934,15 @@
       "src/ShellStory.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Apply your choices": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1597,7 +1606,6 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx",
       "src/sections.ts"
     ],
     "plural": false
@@ -1756,15 +1764,6 @@
     ],
     "plural": false
   },
-  "Change": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
   "Change folder": {
     "where": [
       "app"
@@ -1789,6 +1788,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Change in About you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2086,6 +2094,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Choose what happens to each kind of site.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -3375,10 +3392,12 @@
   },
   "Details": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/reader/Reader.tsx"
+      "src/dash/reader/Reader.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -4066,15 +4085,6 @@
       "src/screens/appearance.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
-    ],
-    "plural": false
-  },
-  "Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -5579,6 +5589,15 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "How this works": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/settings/ui.tsx"
     ],
     "plural": false
   },
@@ -7274,6 +7293,24 @@
     ],
     "plural": false
   },
+  "Lets LM Studio search all your browsing, private pages included.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Lets cloud AI apps such as Claude and ChatGPT read your browsing through Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Library": {
     "where": [
       "dash"
@@ -7349,6 +7386,15 @@
       "src/screens/xray.tsx"
     ],
     "plural": false
+  },
+  "Line {lines} is not a domain. Use a name like example.com. | Lines {lines} are not domains. Use names like example.com.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": true
   },
   "Line {n} of a long body.": {
     "where": [
@@ -8184,6 +8230,15 @@
     ],
     "plural": false
   },
+  "New goal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.": {
     "where": [
       "app"
@@ -8382,6 +8437,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "No AI app was found on this computer yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -8996,6 +9060,15 @@
     ],
     "plural": false
   },
+  "Not found on this computer ({n})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Not found on this computer.": {
     "where": [
       "app"
@@ -9578,7 +9651,7 @@
     ],
     "plural": false
   },
-  "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.": {
+  "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests.": {
     "where": [
       "app"
     ],
@@ -9715,7 +9788,7 @@
     ],
     "plural": false
   },
-  "One domain per line; a domain covers its subdomains.": {
+  "One domain per line, like example.com; a domain covers its subdomains.": {
     "where": [
       "app"
     ],
@@ -9918,6 +9991,7 @@
     ],
     "files": [
       "src/screens/chat.tsx",
+      "src/screens/tonight.tsx",
       "src/screens/vault.tsx",
       "src/screens/xray.tsx"
     ],
@@ -10239,6 +10313,15 @@
     ],
     "plural": false
   },
+  "Pages of the categories set to Cloud AI apps can read go to the model you choose below, for short descriptions. Local AI only pages never leave this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Pages read per answer": {
     "where": [
       "app"
@@ -10432,15 +10515,6 @@
     ],
     "plural": false
   },
-  "Personal": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
   "Personality": {
     "where": [
       "app"
@@ -10459,7 +10533,7 @@
     ],
     "plural": false
   },
-  "Pick a model above; Save choice keeps it. Load is for LM Studio models: it starts LM Studio and loads the model. Ollama loads its models by itself. Test sends one made-up sentence and shows the answer and time. {link} in LM Studio, or download an Ollama model below.": {
+  "Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. {link}": {
     "where": [
       "app"
     ],
@@ -11909,8 +11983,7 @@
     "files": [
       "src/ShellStory.tsx",
       "src/makers.tsx",
-      "src/screens/about.tsx",
-      "src/screens/browse.tsx"
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -11974,15 +12047,6 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "Save: Cloud model": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -12374,12 +12438,39 @@
     ],
     "plural": false
   },
+  "Send browsing pages to a cloud model?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Send to the cloud model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Sending your question": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Sends short requests about your browsing pages to a cloud model that writes their descriptions.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -13599,15 +13690,6 @@
     ],
     "plural": false
   },
-  "Student": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
   "Study": {
     "where": [
       "app",
@@ -13947,7 +14029,7 @@
     ],
     "plural": false
   },
-  "The Keepfold app has stopped. You can close this tab.": {
+  "The Keepfold app has stopped. You can close this tab. {reopen}": {
     "where": [
       "app"
     ],
@@ -14860,6 +14942,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Turns your Claude Code, Codex, Gemini CLI and Copilot CLI sessions into chat pages every 5 minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -19207,6 +19298,15 @@
     ],
     "files": [
       "src/dash/home/Due.tsx"
+    ],
+    "plural": true
+  },
+  "{n} change ready | {n} changes ready": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": true
   },

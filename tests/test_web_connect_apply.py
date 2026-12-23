@@ -54,7 +54,7 @@ APPS = """[...document.querySelectorAll('#connect-apps .cn-t')].map((r) => { con
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row_and_the_ones_on_this_computer_come_first(
+def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row_and_the_ones_not_found_are_one_folded_group_of_names(
     tmp_path, url
 ):
     out = cpage(
@@ -72,17 +72,20 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
                 "[...document.querySelectorAll('#connect-apps .st-head .k-btn')].map((b) => [b.textContent, b.dataset.variant === 'primary'])"
             ),
             ev("document.querySelectorAll('#connect-apps .k-btn[data-variant=primary]').length"),
+            ev(
+                "(() => { const g = document.querySelector('#connect-missing'); return [g.querySelector('.st-more').textContent, g.querySelector('.st-more').getAttribute('aria-expanded'), [...g.querySelectorAll('li')].map((l) => l.textContent), g.querySelectorAll('input, button:not(.st-more)').length]; })()"
+            ),
         ],
     )
     clean(out)
-    apps, note, tab, foot, band, primaries = out["v"]
+    apps, note, tab, foot, band, primaries, missing = out["v"]
     assert [a["id"] for a in apps] == [
         "claude-desktop",
         "claude-code",
         "lmstudio",
         "zed",
-        "cursor",
-    ]  # found or connected first, the rest in their order
+    ]  # the apps on this computer are full rows, in their order
+    assert missing == ["Not found on this computer (1)", "false", ["Cursor"], 0]  # names only
     by = {a["id"]: a for a in apps}
     assert (
         note == "4 found, 2 connected" and "tabular-nums" in tab
@@ -122,16 +125,6 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
         "pv-lmstudio",
         "32px",
     ]
-    x = by[
-        "cursor"
-    ]  # not found: soft, its box disabled, and the reason is what the box is described by
-    assert (x["off"], x["disabled"], x["tag"], x["sub"], x["buttons"]) == (
-        True,
-        "true",
-        None,
-        ["Not found on this computer."],
-        [],
-    )
     assert (
         foot
         == "Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file."
@@ -195,6 +188,49 @@ def test_what_this_changes_lists_the_files_and_the_snippet_or_the_commands_and_a
         "Claude Desktop skill",
         "Borrowed this week",
     ]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_on_a_phone_apply_sits_in_a_bar_above_the_tab_bar_while_something_is_ticked(tmp_path, url):
+    """U2-16: the primary Apply is never 15 rows away. Under 768 px a ticked box moves it to a sticky bar (with how many changes wait) and
+    unticking it puts it back in the heading; on a wide screen there is no bar."""
+    probe = "(() => { const b = document.querySelector('#connect-bar'); return [b === null ? null : [b.textContent, getComputedStyle(b).position, b.querySelector('.k-btn').dataset.variant], document.querySelectorAll('#connect-apps .st-head .k-btn').length]; })()"
+    out = cpage(
+        tmp_path,
+        url,
+        connect_payload(),
+        [
+            {"op": "viewport", "w": 375, "h": 812, "skip": True},
+            wait(300),
+            ev(probe),
+            click(cb("zed")),
+            wait(200),
+            ev(probe),
+            click("#connect-bar .k-btn"),
+            until_skip(DIALOG_OPEN),
+            ev("document.querySelector('.dialog-title').textContent"),
+            click("#confirm-no"),
+            wait(300),
+            click(cb("zed")),
+            wait(200),
+            ev(probe),
+        ],
+    )
+    clean(out)
+    start, ticked, title, back = out["v"]
+    assert start == [None, 1]  # nothing ticked: Apply… in the heading, no bar
+    assert ticked == [["1 change readyApply…", "sticky", "primary"], 0]
+    assert title == "Apply these changes?"
+    assert back == [None, 1]
+    out = cpage(
+        tmp_path,
+        url,
+        connect_payload(),
+        [click(cb("zed")), wait(200), ev(probe)],
+    )
+    clean(out)
+    assert out["v"][0] == [None, 1]  # a wide screen keeps Apply in the heading
 
 
 # ---- Apply: plan, a confirm that lists the exact files, then the job ----

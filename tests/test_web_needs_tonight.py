@@ -715,3 +715,68 @@ def test_today_hides_a_count_of_zero_and_says_so_once_and_kept_today_shows_no_ze
     )
     assert out["n"]["none"] == [False, "Nothing from AI apps today."]
     clean(out)
+
+
+def test_tonight_the_job_line_shows_only_when_a_step_needs_a_look_and_a_step_that_waits_for_the_model_has_a_way_to_Setup(
+    tmp_path, url
+):
+    """U2-11: with every step fine the Night shift is just its empty sentence (no "17 of 19 jobs ran" line that reads as a warning); a step
+    that needs a look brings the line back, and the one that waits for the search model carries an Open Setup button."""
+    ok = {
+        "name": "file",
+        "label": "File into topics",
+        "last_ok": NIGHT_PASSES,
+        "fails": 0,
+        "first_fail": None,
+        "last_error": None,
+        "waiting": None,
+        "state": "ok",
+    }
+    wait_model = {
+        **ok,
+        "name": "extract",
+        "label": "Read chats",
+        "last_ok": None,
+        "waiting": "wait_model",
+        "state": "warn",
+    }
+    letter = stub("/api/night/letter", {"lines": [], "morning": False, "week": None})
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight()),
+            stub("/api/night", {"passes": [ok]}),
+            letter,
+            {"op": "reload"},
+            until("!!document.querySelector('#night .wu-quiet')", 8000),
+            wait(300),
+            N("fine", "document.querySelectorAll('#night .rc-shown').length"),
+        ],
+    )
+    assert out["n"]["fine"] == 0
+    clean(out)
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight()),
+            stub("/api/night", {"passes": [ok, wait_model]}),
+            letter,
+            {"op": "reload"},
+            until("!!document.querySelector('#night .rc-fold-t')", 8000),
+            click("#night .rc-fold-t"),
+            wait(300),
+            N(
+                "look",
+                "[document.querySelector('#night .rc-fold-t').textContent, [...document.querySelectorAll('#night .wu-row button')].map((b) => b.textContent)]",
+            ),
+            click("#night .wu-row button"),
+            wait(300),
+            N("hash", "location.hash"),
+        ],
+    )
+    n = out["n"]
+    assert n["look"] == ["1 of 2 jobs ran, 1 needs a look", ["Open Setup"]]
+    assert n["hash"] == "#settings/setup"
+    clean(out)

@@ -12,7 +12,6 @@
 .wu-em { color: var(--tx); font-weight: 600; }
 .wu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
 .wu-wait { display: flex; flex-direction: column; min-width: 0; }
-.wu-wait > h2 { margin: 0 0 12px; }
 .wu-wait .rcard { box-shadow: none; padding: 0; background: transparent; } /* the heading's tile is the card: the question sits in it */
 .wu-clear { margin: 0; color: var(--tx2); text-wrap: pretty; }
 

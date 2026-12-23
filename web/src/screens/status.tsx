@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { State, Row as SettingsRow } from '../kit';
-import { Panel, Empty, LifeChip, type Life, Button, CopyButton, ExtLink } from '../settings/ui';
+import { Panel, Empty, LifeChip, type Life, Button, CopyButton, ExtLink, PageLink, Details } from '../settings/ui';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { toast } from '../feedback';
@@ -24,7 +24,7 @@ import Updates, { type U } from './updates';
 type Row = {
   id?: string; label: string; state: 'ok' | 'warn' | 'off' | 'bad'; word?: string; value?: string; detail?: string; at?: string;
   login_hint?: boolean; count?: number; import?: string[]; resume?: string; fix?: { post: string; label: string };
-  install?: { label: string; license?: string }; page?: string; action?: { label: string; go: string };
+  install?: { label: string; license?: string }; page?: string; action?: { label: string; go: string; at?: string };
 };
 type Data = {
   rows?: Row[]; first_run?: boolean; chat_import?: boolean; update?: U; issue_url?: string; connects?: string[];
@@ -39,6 +39,17 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 onJobEnd.push((j) => {
   if (j.name === 'Start at login' && !j.error) toast.ok(t('The receiver now starts at login.'));
 });
+
+// a link that names a row of the other page: that page may not be drawn yet, so look for the row for about a second, then bring it into view
+function reveal(id: string) {
+  let n = 0;
+  const look = () => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ block: 'center' });
+    else if (++n < 60) requestAnimationFrame(look);
+  };
+  setTimeout(look, 120);
+}
 
 const needs = (r: Row) => r.state === 'warn' || r.state === 'bad';
 
@@ -75,7 +86,9 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
               {r.install && <Button variant={v()} onClick={() => job('/api/setup/git', { from: 'status' })}>{r.install.label}</Button>}
               {r.install && <ExtLink href={r.install.license}>{t('License')}</ExtLink>}
               {r.page && <ExtLink href={r.page}>{t('Get Git')}</ExtLink>}
-              {r.action && <Button onClick={() => show(r.action!.go, true)}>{r.action.label}</Button>}
+              {r.action && (r.action.at
+                ? <PageLink to={r.action.go} after={() => reveal(r.action!.at!)}>{r.action.label}</PageLink>
+                : <Button onClick={() => show(r.action!.go, true)}>{r.action.label}</Button>)}
             </>} />
         );
   };
@@ -147,8 +160,8 @@ function Edition() {
   const sub = e[2] + (ed !== 'student' ? ` ${t('Study and placement screens are off; your notes are unchanged.')}` : '') + (ed === 'business' && choice && bizWord(choice) ? ` ${bizWord(choice)}.` : '');
   return (
     <Panel title={t('Edition')} id="edition">
-      <SettingsRow label={e[1]} value={ed === 'business' ? t('Business') : ed === 'student' ? t('Student') : t('Personal')} detail={sub}
-        actions={<><Button onClick={() => show('about', true)}>{t('Change')}</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
+      <SettingsRow label={e[1]} detail={sub}
+        actions={<><PageLink to="about" variant="quiet">{t('Change in About you')}</PageLink>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
     </Panel>
   );
 }
@@ -157,8 +170,11 @@ function ChatImport({ on }: { on: boolean }) {
   return (
     <Panel title={t('Past AI chats')} id="chat-import-board">
       <SettingsRow id="chat-import" label={t('Save new AI chats to your notes automatically')}
-        detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
+        detail={t('Turns your Claude Code, Codex, Gemini CLI and Copilot CLI sessions into chat pages every 5 minutes.')}
         check={{ switch: true, checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
+      <Details id="chat-import-more" label={t('Details')}>
+        <p>{t("A chat page holds your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. The chats you imported become pages too. No AI model is used. Chats in a category you set to skip are never saved.")}</p>
+      </Details>
     </Panel>
   );
 }
@@ -170,8 +186,14 @@ function Report({ url }: { url: string }) {
   const text = useRef<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const asking = useRef<Promise<string> | null>(null);
   const got = () => api<{ text: string }>('/api/status/report').then((r) => (text.current = r.text));
-  useEffect(() => { got().catch(() => {}); }, []); // the click asks again
+  // the report costs the server a second or more, so it is not asked for when the page opens: a pointer or the keyboard reaching Copy details starts it, and the click asks if that has not
+  const warm = () => {
+    if (text.current != null || asking.current) return;
+    asking.current = got().finally(() => { asking.current = null; });
+    asking.current.catch(() => {});
+  };
   useEffect(() => { if (shown != null) { area.current?.focus(); area.current?.select(); } }, [shown]);
   const fail = () => {
     if (text.current == null) toast.error(t('Copy failed: the details did not load. Try again.'));
@@ -180,7 +202,7 @@ function Report({ url }: { url: string }) {
   return (
     <Panel title={t('Something not working?')} id="report">
       <SettingsRow label={t('Report a problem')} detail={t('Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub.')}
-        actions={<><CopyButton label={t('Copy details')} text={() => text.current ?? got()} fail={fail} /><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
+        actions={<><span className="st-warm" onPointerEnter={warm} onFocus={warm}><CopyButton label={t('Copy details')} text={() => text.current ?? asking.current ?? got()} fail={fail} /></span><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
       {shown != null && (
         <div className="pad">
           <p className="soft">{t('Select the text and press {keys}.', { keys: COPY_KEY })}</p>

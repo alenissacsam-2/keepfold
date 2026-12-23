@@ -492,11 +492,14 @@ function Xray({ d: got }: { d: Data }) {
     <X.Provider value={ctx}>
       <Tabs value={xrayTab.v} onChange={(v) => { xrayTab.v = v; touch(); }} label={t('What to look at')} items={[{ id: 'apps', label: t('AI apps') }, { id: 'recall', label: t('Test recall') }]}>
         <TabPanel value="apps">
-          <Panel id="xray-pinned" title={t('Pinned and muted')} note={d.pinned.length + d.muted.length > 0 ? String(d.pinned.length + d.muted.length) : undefined}>
-            {none
-              ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
-              : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
-          </Panel>
+          {/* with no call yet there is nothing to pin from: the one empty tile below says so, and this one waits */}
+          {(!none || d.clients.length > 0) && (
+            <Panel id="xray-pinned" title={t('Pinned and muted')} note={d.pinned.length + d.muted.length > 0 ? String(d.pinned.length + d.muted.length) : undefined}>
+              {none
+                ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
+                : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
+            </Panel>
+          )}
           {d.clients.length >= 2 && <Compare apps={d.clients} />}
           {d.clients.length
             ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)

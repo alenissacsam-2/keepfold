@@ -8,9 +8,9 @@ __all__ = [
 ]
 
 
-def _go(section: str, label: str) -> dict:
-    """The action that opens another section of the app."""
-    return {"go": section, "label": label}
+def _go(section: str, label: str, at: str | None = None) -> dict:
+    """The action that opens another section of the app; `at` is the id of the row it scrolls to."""
+    return {"go": section, "label": label, **({"at": at} if at else {})}
 
 
 def make_row(

@@ -459,12 +459,13 @@ def test_the_page_against_the_real_server(tmp_path, url, live):
             ev("[...document.querySelectorAll('main .st-panel h2')].map((h) => h.textContent)"),
             ev("document.querySelectorAll('#connect-apps .cn-t').length"),
             ev("document.querySelectorAll('#connect-apps .cn-t [role=checkbox]').length"),
+            ev("document.querySelectorAll('#connect-missing li').length"),
         ],
         init=[STUB, "delete window.__stub['/api/status']; 0"],
         limit=150,
     )
     clean(out)
-    boards, rows, boxes = out["vals"][-3:]
+    boards, rows, boxes, missing = out["vals"][-4:]
     assert (
         boards[:5]
         == [
@@ -474,7 +475,8 @@ def test_the_page_against_the_real_server(tmp_path, url, live):
             "What cloud AI apps see",
             "Claude Desktop skill",
         ]
-        and rows > 0
+        and rows + missing
+        > 0  # the apps on this computer are rows, the rest are the folded group of names
         and boxes == rows
     )
 
@@ -632,6 +634,9 @@ def test_a_short_summary_leads_and_the_profiles_and_history_are_folded_under_adv
         [
             ev("[...document.querySelectorAll('#connect-summary dt')].map((d) => d.textContent)"),
             ev(
+                "document.querySelector('#connect-summary .st-foldtrigger').getAttribute('aria-expanded')"
+            ),
+            ev(
                 "(() => { const h = [...document.querySelectorAll('main .st-panel h2')].map((x) => x.textContent); return [h[0], h.indexOf('AI apps') > 0]; })()"
             ),
             ev(
@@ -643,8 +648,9 @@ def test_a_short_summary_leads_and_the_profiles_and_history_are_folded_under_adv
         ],
     )
     clean(out)
-    terms, lead, fold, opened = out["v"]
+    terms, summary, lead, fold, opened = out["v"]
     assert terms == ["What a connected app can read", "What it cannot read", "What Apply changes"]
+    assert summary == "false"  # the explainer starts closed, whether or not an app is connected
     assert lead == ["Before you connect an app", True]
     assert fold == ["Advanced: profiles and history", "false", True, True, True]
     assert opened is True

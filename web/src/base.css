@@ -64,9 +64,10 @@ html[data-input="key"] .jobline[data-leaving] { transform: none; }
   .jobline:not([data-determinate]) .job-bar::after { animation: none !important; transform: none; }
 }
 
-/* ---- gone banner (X1): an icon, one sentence, Try again; a raised glass bar, no paper edge ---- */
+/* ---- gone banner (X1): an icon, one sentence, Try again; a raised bar laid over the top of the page, so the page below does not move ---- */
 .gone-bar {
-  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px 10px 16px; border: 1px solid var(--edge);
+  position: fixed; top: 12px; left: calc(var(--ks-left, 0px) + var(--ks-pad, 20px)); right: var(--ks-pad, 20px); z-index: 8; box-sizing: border-box; max-width: 1080px; margin-inline: auto;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--edge);
   border-radius: var(--radius-card); background: var(--cardbg); box-shadow: var(--shadow-card);
 }
 .gone-bar > svg { flex: none; }

@@ -87,6 +87,33 @@ def test_llm_not_available_is_one_board_with_todays_sentence_and_nothing_else(tm
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_llm_model_name_is_a_card_title_size_on_a_phone_and_one_sentence_helps_the_buttons(
+    tmp_path, url
+):
+    """U2-17: a long model name takes 15 px on a phone (not 20 px over four lines) and may break anywhere; the helper under Installed models is
+    one sentence."""
+    out = llm_page(
+        tmp_path,
+        url,
+        llm_payload(model="qwen3.5:4b", enabled=True),
+        [
+            {"op": "viewport", "w": 375, "h": 812, "skip": True},
+            wait(300),
+            ev(
+                "(() => { const n = getComputedStyle(document.querySelector('#llm-model .lm-name')); return [n.fontSize, n.overflowWrap]; })()"
+            ),
+            ev("document.querySelector('#llm-model-board .kr-detail').textContent"),
+        ],
+    )
+    clean(out)
+    assert out["v"][0] == ["15px", "anywhere"]
+    assert out["v"][1].startswith(
+        "Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. Get models"
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_llm_shows_the_runner_the_model_and_the_download_boards_with_todays_words(tmp_path, url):
     p = llm_payload(
         model="qwen3.5:4b",

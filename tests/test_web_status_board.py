@@ -803,3 +803,38 @@ def test_the_import_age_counts_local_calendar_days_far_from_utc(tmp_path, url, t
     d, values = out["v"]
     assert d["zone"] == tz and d["localOld"] != d["utcOld"]
     assert values == [f"last import {d['nOld']} days ago", "last import yesterday"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_backup_row_links_to_the_vault_backups_row_and_keeps_the_command_as_its_help_line(
+    tmp_path, url
+):
+    """The Backup row's action is a real link (a modifier opens a new tab) to Vault's Backups row; the command stays as the small help line."""
+    backup = {
+        "id": "backup",
+        "label": "Backup",
+        "state": "warn",
+        "value": "never backed up",
+        "detail": "Run `keepfold backup setup` first, then `keepfold backup`.",
+        "action": {"label": "Open Backups", "go": "vault", "at": "backups-row"},
+    }
+    out = page(
+        tmp_path,
+        url,
+        setup(payload(rows=[backup])),
+        [
+            ev(
+                "[...document.querySelectorAll('#row-backup .kr-acts .k-btn')].map((b) => [b.tagName, b.textContent, b.getAttribute('href')])"
+            ),
+            ev("document.querySelector('#row-backup .kr-detail').textContent"),
+            click("#row-backup a.k-btn"),
+            wait(400),
+            ev("location.hash"),
+        ],
+    )
+    clean(out)
+    link, help_line, hash_ = out["v"]
+    assert link == [["A", "Open Backups", "#vault"]]
+    assert help_line == "Run `keepfold backup setup` first, then `keepfold backup`."
+    assert hash_ == "#settings/vault"

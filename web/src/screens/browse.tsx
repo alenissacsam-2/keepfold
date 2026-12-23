@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { State, Row as SettingsRow } from '../kit';
-import { Button, Pre, Alert, Panel, Pick, lead } from '../settings/ui';
+import { Seg, State, Row as SettingsRow } from '../kit';
+import { Button, Pre, Alert, Panel, Pick, Details } from '../settings/ui';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
 import { api, reopen } from '../api';
 import { job, post } from '../actions';
@@ -34,20 +34,17 @@ const AUDIENCE = [{ value: 'skip', label: t("Don't save") }, { value: 'local', l
 const PROVIDERS: Record<string, string> = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Google Gemini', anthropic: 'Anthropic', custom: t('Custom (OpenAI-compatible)') };
 const LOGIN_HINT = t('New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.');
 const reload = () => loadSection('browse');
-const saved = (r: unknown) => { if (r) { toast.ok(t('Saved.')); void reload(); } };
 
-// the help line under a field is tied to it by aria-describedby
-function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="bro-field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {help && <p className="bro-help" id={`${id}-help`}>{help}</p>}
-    </div>
-  );
+type ListKey = 'deny' | 'allow' | 'private';
+type Priv = { vis: boolean; local: boolean; aud: Record<string, string>; lists: Record<ListKey, string> };
+
+/** The line numbers (from 1) of a domain list that are not a domain: the server's own rule (letters, digits, dots and hyphens, 253 at most, a leading dot ignored). */
+function badLines(text: string): number[] {
+  return text.split('\n').flatMap((raw, i) => {
+    const d = raw.trim().toLowerCase().replace(/^\.+/, '');
+    return d && !(d.length <= 253 && /^[\p{L}\p{N}.-]+$/u.test(d)) ? [i + 1] : [];
+  });
 }
-
-type Priv = { vis: boolean; local: boolean; aud: Record<string, string>; lists: Record<'deny' | 'allow' | 'private', string> };
 
 // the audience pick of one category: it applies at once and shows the Saved mark beside it
 function Audience({ id, name, value, change }: { id: string; name: string; value: string; change: (v: string) => Promise<boolean> }) {
@@ -61,18 +58,42 @@ function Audience({ id, name, value, change }: { id: string; name: string; value
   );
 }
 
-// a domain list saves when the field loses focus with a change in it (a field that is still being typed in posts nothing)
-function DomainList({ id, label, help, value, set, save }: { id: string; label: string; help: string; value: string; set: (v: string) => void; save: () => Promise<boolean> }) {
+const HELP = 'b-domains-help', ERR = 'b-domains-err'; // the ids a list's box is described by
+const LISTS: { id: ListKey; label: string; help: string }[] = [
+  { id: 'deny', label: t('Never record'), help: t('These sites are dropped before anything is stored.') },
+  { id: 'allow', label: t('Only record'), help: t('When not empty, every other site is dropped.') },
+  { id: 'private', label: t('Private only'), help: t('Kept, but only on your private pages.') },
+];
+
+/* The three domain lists: one Seg over one box. A list saves when its box loses focus with a change in it and every line is a domain (a box
+   still being typed in posts nothing); a bad line is named under the box and holds the Seg, so a list never stays half-fixed out of sight. */
+function DomainLists({ lists, set, save }: { lists: Record<ListKey, string>; set: (k: ListKey, v: string) => void; save: (k: ListKey) => Promise<boolean> }) {
+  const [which, setWhich] = useState<ListKey>('deny');
+  const [shown, setShown] = useState(false); // the error shows after the first blur, then follows what is typed
   const [on, mark] = useSaved();
   const box = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const cur = LISTS.find((l) => l.id === which)!;
+  const bad = badLines(lists[which]);
+  const err = shown && bad.length > 0;
+  const lines = bad.map(String).join(', ');
   return (
-    <Field id={id} label={label} help={help}>
-      <div ref={box}>
-        <textarea id={id} className="bro-area" rows={6} spellCheck={false} placeholder="example.com" aria-describedby={`${id}-help`}
-          value={value} onChange={(e) => set(e.target.value)} onBlur={async () => { if (await save()) mark(box.current); }} />
-        <SavedMark on={on} />
+    <Panel title={t('Domain lists')} id="b-lists">
+      <div className="bro-lists">
+        <Seg label={t('Domain lists')} value={which} items={LISTS.map((l) => ({ id: l.id, label: l.label }))}
+          onChange={(v) => { if (bad.length) { setShown(true); area.current?.focus(); return; } setShown(false); setWhich(v as ListKey); }} />
+        <div className="bro-field" ref={box}>
+          <label htmlFor="b-domains">{cur.help}</label>
+          <textarea ref={area} id="b-domains" className="bro-area" rows={4} spellCheck={false} placeholder="example.com" aria-invalid={err ? true : undefined}
+            aria-describedby={err ? `${HELP} ${ERR}` : HELP} value={lists[which]}
+            onChange={(e) => set(which, e.target.value)}
+            onBlur={async () => { setShown(true); if (!badLines(lists[which]).length && await save(which)) mark(box.current); }} />
+          <SavedMark on={on} />
+          <p className="bro-help" id={HELP}>{t('One domain per line, like example.com; a domain covers its subdomains.')}</p>
+          {err && <p className="bro-err" id={ERR} role="alert"><Alert />{tn(bad.length, 'Line {lines} is not a domain. Use a name like example.com.', 'Lines {lines} are not domains. Use names like example.com.', { lines })}</p>}
+        </div>
       </div>
-    </Field>
+    </Panel>
   );
 }
 
@@ -123,54 +144,52 @@ function Privacy({ s }: { s: Settings }) {
     });
     return false;
   };
-  const list = (k: 'deny' | 'allow' | 'private', id: string, label: string, help: string) => (
-    <DomainList id={id} label={label} help={help} value={lists[k]} set={(v) => setLists({ ...lists, [k]: v })}
-      save={async () => (lists[k] === kept.current.lists[k] ? false : put((c) => ({ ...c, lists: { ...c.lists, [k]: lists[k] } })))} />
-  );
   return (
-    <Panel title={t('Privacy')} id="b-privacy">
-      <SettingsRow id="b-vis" label={t('Cloud AI apps can read')}
-        detail={t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}
-        check={{ switch: true, checked: vis, onChange: async (v) => {
-          const was = vis;
-          const go = async () => {
-            if (!(await apply((c) => ({ ...c, vis: v }), () => setVis(was), (c) => ({ ...c, vis: was })))) return false;
-            setVis(v);
-            return true;
-          };
-          return v && !was ? widen(go) : go();
-        } }} />
-      <SettingsRow label={t('Sensitive categories')}
-        detail={t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")} />
-      {cats.map((c) => (
-        <SettingsRow key={c} label={CATEGORY_NAMES[c] || c}
-          actions={<Audience id={`b-aud-${c}`} name={CATEGORY_NAMES[c] || c} value={aud[c]} change={async (v) => {
-            const was = aud[c];
+    <>
+      <Panel title={t('Privacy')} id="b-privacy">
+        <SettingsRow id="b-vis" label={t('Cloud AI apps can read')}
+          detail={t('Lets cloud AI apps such as Claude and ChatGPT read your browsing through Keepfold.')}
+          check={{ switch: true, checked: vis, onChange: async (v) => {
+            const was = vis;
             const go = async () => {
-              setAud((a) => ({ ...a, [c]: v }));
-              const set = (to: string) => (k: Priv) => ({ ...k, aud: { ...k.aud, [c]: to } });
-              if (await apply(set(v), () => setAud((a) => ({ ...a, [c]: was })), set(was))) return true;
-              setAud((a) => ({ ...a, [c]: was }));
-              return false;
+              if (!(await apply((c) => ({ ...c, vis: v }), () => setVis(was), (c) => ({ ...c, vis: was })))) return false;
+              setVis(v);
+              return true;
             };
-            return v === 'cloud' && vis ? widen(go) : go();
-          }} />} />
-      ))}
-      <SettingsRow id="b-local" label={t('Local AI access (LM Studio only)')}
-        detail={t('Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.')}
-        check={{ switch: true, checked: local, onChange: async (v) => {
-          const was = local;
-          if (!(await apply((c) => ({ ...c, local: v }), () => setLocal(was), (c) => ({ ...c, local: was })))) return false;
-          setLocal(v);
-          return true;
-        } }} />
-      <SettingsRow label={t('Domain lists')} detail={t('One domain per line; a domain covers its subdomains.')} />
-      <div className="bro-stack">
-        {list('deny', 'b-deny', t('Never record'), t('These sites are dropped before anything is stored.'))}
-        {list('allow', 'b-allow', t('Only record'), t('When not empty, every other site is dropped.'))}
-        {list('private', 'b-private', t('Private only'), t('Kept, but only on your private pages.'))}
-      </div>
-    </Panel>
+            return v && !was ? widen(go) : go();
+          } }} />
+        <SettingsRow label={t('Sensitive categories')} detail={t('Choose what happens to each kind of site.')} />
+        {cats.map((c) => (
+          <SettingsRow key={c} label={CATEGORY_NAMES[c] || c}
+            actions={<Audience id={`b-aud-${c}`} name={CATEGORY_NAMES[c] || c} value={aud[c]} change={async (v) => {
+              const was = aud[c];
+              const go = async () => {
+                setAud((a) => ({ ...a, [c]: v }));
+                const set = (to: string) => (k: Priv) => ({ ...k, aud: { ...k.aud, [c]: to } });
+                if (await apply(set(v), () => setAud((a) => ({ ...a, [c]: was })), set(was))) return true;
+                setAud((a) => ({ ...a, [c]: was }));
+                return false;
+              };
+              return v === 'cloud' && vis ? widen(go) : go();
+            }} />} />
+        ))}
+        <SettingsRow id="b-local" label={t('Local AI access (LM Studio only)')}
+          detail={t('Lets LM Studio search all your browsing, private pages included.')}
+          check={{ switch: true, checked: local, onChange: async (v) => {
+            const was = local;
+            if (!(await apply((c) => ({ ...c, local: v }), () => setLocal(was), (c) => ({ ...c, local: was })))) return false;
+            setLocal(v);
+            return true;
+          } }} />
+        <Details id="b-how">
+          <p>{t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}</p>
+          <p>{t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")}</p>
+          <p>{t('Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.')}</p>
+        </Details>
+      </Panel>
+      <DomainLists lists={lists} set={(k, v) => setLists((o) => ({ ...o, [k]: v }))}
+        save={async (k) => (lists[k] === kept.current.lists[k] ? false : put((c) => ({ ...c, lists: { ...c.lists, [k]: lists[k] } })))} />
+    </>
   );
 }
 
@@ -284,35 +303,85 @@ function osSteps(name: string): { os: string; how: string; text: string }[] {
   return mine ? all.filter((x) => x.os === mine) : all;
 }
 
-function CloudModel({ c }: { c: Cloud }) {
-  const [on, setOn] = useState(c.cloud_processing === true);
-  const [prov, setProv] = useState(c.provider || '');
-  const [model, setModel] = useState(c.model || '');
-  const [base, setBase] = useState(c.base_url || '');
-  const [env, setEnv] = useState(c.api_key_env || '');
-  const save = async () => saved(await post('/api/browse/cloud', {
-    cloud_processing: on, provider: prov, model: model.trim(), base_url: prov === 'custom' ? base.trim() : '', api_key_env: env.trim(),
-  }));
-  // Save leads only while a field differs from what is saved
-  const dirty = on !== (c.cloud_processing === true) || prov !== (c.provider || '') || model !== (c.model || '') || env !== (c.api_key_env || '') || (prov === 'custom' && base !== (c.base_url || ''));
-  const name = c.api_key_env || 'NAME';
-  const text = (id: string, value: string, set: (v: string) => void, ph: string) => (
-    <input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
+type CloudForm = { on: boolean; prov: string; model: string; base: string; env: string };
+const formOf = (c: Cloud): CloudForm => ({ on: c.cloud_processing === true, prov: c.provider || '', model: c.model || '', base: c.base_url || '', env: c.api_key_env || '' });
+
+// a text field of the cloud form: it saves when it loses focus with a change in it, and the Saved mark shows beside it
+function CloudText({ id, value, set, commit, ph }: { id: string; value: string; set: (v: string) => void; commit: () => Promise<boolean>; ph: string }) {
+  const [on, mark] = useSaved();
+  const box = useRef<HTMLSpanElement>(null);
+  return (
+    <>
+      <input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off"
+        onChange={(e) => set(e.target.value)} onBlur={async () => { if (await commit()) mark(box.current); }} />
+      <span ref={box}><SavedMark on={on} /></span>
+    </>
   );
+}
+
+/* The cloud model applies like the rest of the page: the switch and the provider pick at once (the switch with Undo, and a yes first when it turns
+   on), a text field when it loses focus. Every post carries the whole form, built from what the server holds, so one field never writes another back old. */
+function CloudModel({ c }: { c: Cloud }) {
+  const [f, setF] = useState(() => formOf(c));
+  const kept = useRef(f); // what the server holds now
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  const [provMark, markProv] = useSaved();
+  const provBox = useRef<HTMLSpanElement>(null);
+  const send = (edit: (k: CloudForm) => CloudForm): Promise<boolean> => {
+    const run = line.current.then(async () => {
+      const n = edit(kept.current);
+      const r = await post('/api/browse/cloud', { cloud_processing: n.on, provider: n.prov, model: n.model.trim(), base_url: n.prov === 'custom' ? n.base.trim() : '', api_key_env: n.env.trim() });
+      if (!r) return false;
+      kept.current = n;
+      void reload();
+      return true;
+    });
+    line.current = run;
+    return run;
+  };
+  const flip = async (v: boolean) => {
+    const was = f.on;
+    const go = async () => {
+      if (!(await send((k) => ({ ...k, on: v })))) return false;
+      setF((x) => ({ ...x, on: v }));
+      toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { setF((x) => ({ ...x, on: was })); void send((k) => ({ ...k, on: was })); }] });
+      return true;
+    };
+    if (!v || was) return go();
+    confirmDialog({
+      title: t('Send browsing pages to a cloud model?'), ok: t('Send to the cloud model'), cancelFirst: true,
+      body: <p>{t('Pages of the categories set to Cloud AI apps can read go to the model you choose below, for short descriptions. Local AI only pages never leave this computer.')}</p>,
+      run: () => { void go(); },
+    });
+    return false;
+  };
+  const pick = async (v: string) => {
+    const was = f.prov;
+    setF((x) => ({ ...x, prov: v }));
+    if (await send((k) => ({ ...k, prov: v }))) markProv(provBox.current);
+    else setF((x) => ({ ...x, prov: was }));
+  };
+  const field = (k: 'model' | 'base' | 'env', id: string, ph: string) => (
+    <CloudText id={id} value={f[k]} ph={ph} set={(v) => setF((x) => ({ ...x, [k]: v }))}
+      commit={async () => (f[k].trim() === kept.current[k].trim() ? false : send((cur) => ({ ...cur, [k]: f[k] })))} />
+  );
+  const name = c.api_key_env || 'NAME';
   return (
     <>
       <Panel title={t('Cloud model')} id="b-cloud" note={c.cloud_processing ? t('on') : t('off')}>
         <SettingsRow id="c-on" label={t('Let a cloud model sort and summarise')}
-          detail={t('Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.')}
-          check={{ checked: on, onChange: setOn, quiet: true }} />
+          detail={t('Sends short requests about your browsing pages to a cloud model that writes their descriptions.')}
+          check={{ switch: true, checked: f.on, onChange: flip }} />
+        <Details id="c-how">
+          <p>{t('Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests.')}</p>
+        </Details>
         <SettingsRow label={t('Provider')}
-          actions={<Pick id="c-provider" name={t('Provider')} value={prov} onChange={setProv} groups={[{ items: [{ value: '', label: t('Choose a provider') }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } />} />
-        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">{t('Base URL (https only)')}</label>} actions={text('c-base', base, setBase, t('e.g. {example}', { example: 'api.example.com/v1' }))} />}
-        <SettingsRow label={<label htmlFor="c-model">{t('Model')}</label>} actions={text('c-model', model, setModel, t('e.g. {example}', { example: 'gpt-4o-mini' }))} />
+          actions={<><Pick id="c-provider" name={t('Provider')} value={f.prov} onChange={pick} groups={[{ items: [{ value: '', label: t('Choose a provider') }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } /><span ref={provBox}><SavedMark on={provMark} /></span></>} />
+        {f.prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">{t('Base URL (https only)')}</label>} actions={field('base', 'c-base', t('e.g. {example}', { example: 'api.example.com/v1' }))} />}
+        <SettingsRow label={<label htmlFor="c-model">{t('Model')}</label>} actions={field('model', 'c-model', t('e.g. {example}', { example: 'gpt-4o-mini' }))} />
         <SettingsRow label={<label htmlFor="c-env">{t('Name of the environment variable that holds your API key')}</label>}
           detail={t('Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}', { reopen: reopen() })}
-          actions={text('c-env', env, setEnv, t('e.g. {example}', { example: 'OPENAI_API_KEY' }))} />
-        <div className="pad bro-foot"><Button variant={lead(dirty)} aria-label={t('Save: Cloud model')} onClick={save}>{t('Save')}</Button></div>
+          actions={field('env', 'c-env', t('e.g. {example}', { example: 'OPENAI_API_KEY' }))} />
         <SettingsRow id="c-key" state={<State s={c.key_set ? 'ok' : 'off'} word={c.key_set ? t('Set') : t('Not set')} />}
           label={c.api_key_env ? (c.key_set ? t('{name} is set for this app.', { name: c.api_key_env }) : t('{name} is not set for this app.', { name: c.api_key_env })) : t('No variable named yet.')} />
         {osSteps(name).map((x) => (
@@ -431,7 +500,7 @@ function Browse({ d }: { d: Data }) {
       <ImportStatus d={d} />
       {s.available !== false && <Privacy s={s} />}
       <Kept refresh={d} />
-      {d.cloud && <CloudModel key={JSON.stringify(d.cloud)} c={d.cloud} />}
+      {d.cloud && <CloudModel c={d.cloud} />}
       <PastHistory d={d} />
       <Panel title={t('Receiver')} id="b-receiver">
         {login.supported && (

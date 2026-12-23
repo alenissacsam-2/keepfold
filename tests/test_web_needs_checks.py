@@ -602,6 +602,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),
             N("five", "(() => { const c = document.querySelector('.wu-wait'); return [c.querySelector('h2').textContent, c.querySelector('.wu-clear').textContent, c.querySelector('.wu-acts .k-btn').textContent, c.querySelector('.wu-acts .k-btn').dataset.variant]; })()"),
             N("fold", "(() => { const t = document.querySelector('#night .rc-shown button'); return [t.textContent, t.getAttribute('aria-expanded')]; })()"),
+            N("sizes", "['#wu-five-h', '#kept-today-h', '#saves-h', '#night-h'].map((i) => getComputedStyle(document.querySelector(i)).fontSize)"),
             click("#night .rc-shown button"),
             wait(300),
             N("outside", "[...document.querySelectorAll('#night .wu-row .wu-t')].map((x) => x.textContent)"),
@@ -630,6 +631,9 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
         "Rollup pages",
     ]
     assert n["fold"] == ["4 of 5 jobs ran, 1 needs a look", "false"]
+    assert (
+        len(set(n["sizes"])) == 1
+    )  # U2-11: Today's 5 is a tile title like the others, not a 15 px label
     bars = n["bars"]
     assert float(bars[:-2]) >= 90
     clean(out)

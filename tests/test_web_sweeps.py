@@ -160,7 +160,12 @@ def about_controls():
             box(
                 "#about-ed-personal", "/api/about/edition", {"edition": "personal"}
             ),  # an edition card and a pick apply at once (no Save button): one click, one send, never disabled
-            box("#about-pick-learning", "/api/about/picks", {"picks": ["student", "learning"]}),
+            box(
+                "#about-pick-learning",
+                "/api/about/picks",
+                {"picks": ["student", "learning"]},
+                click("#about-edition .st-more"),  # the picks sit in a fold under the edition cards
+            ),
             btn(
                 "#about-goals",
                 "Add goal",

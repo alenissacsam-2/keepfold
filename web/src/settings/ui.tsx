@@ -1,9 +1,9 @@
 /* The pieces the Vault & Settings pages share, over the kit: a panel (a matte tile with a heading line), the busy button, links out,
    copy, code text, choices, a picker, a field, an empty line, a stopping banner and the lifecycle word. Token-only (settings.css). */
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, CircleAlert, ExternalLink } from 'lucide-react';
+import { Check, ChevronRight, CircleAlert, ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Btn, Chip, ChoiceCard, Icon, Select, Seg, Tile } from '../kit';
+import { Btn, Chip, ChoiceCard, Icon, Select, Seg, Tile, Unfold } from '../kit';
 import State from '../kit/State';
 import { announce, toast } from '../feedback';
 import { t } from '../i18n';
@@ -119,6 +119,19 @@ export function Choices(p: ChoiceProps) {
 /* ---- Pick: the kit's Select; `groups` have a label (a runner) or none. The id goes on the trigger, which says `name` ---- */
 export type Opt = { value: string; label: string; soft?: boolean; lang?: string };
 export const Pick = Select;
+
+/** The rest of a row's explanation, closed under one line so the row keeps to a sentence: a quiet trigger, and the text opens in place (the kit's Unfold). */
+export function Details({ id, label = t('How this works'), children }: { id: string; label?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="st-how">
+      <button type="button" className="st-more" aria-expanded={open} aria-controls={open ? id : undefined} data-panel-open={open || undefined} onClick={() => setOpen(!open)}>
+        <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />{label}
+      </button>
+      {open && <Unfold><div className="st-how-box" id={id}>{children}</div></Unfold>}
+    </div>
+  );
+}
 
 /** A labelled field with its help line: the label is visible, the control is the child. */
 export function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {

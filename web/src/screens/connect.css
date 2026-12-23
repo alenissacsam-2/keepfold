@@ -84,3 +84,11 @@
 .cn-name { display: inline-flex; align-items: center; gap: 10px; }
 .cn-name .app-logo { flex: none; color: var(--tx2); }
 .st-foldh { margin: 0; font: inherit; }
+
+/* apps not found: one folded group, names only; and on a phone the Apply bar above the tab bar while something is ticked */
+.cn-miss { padding: 0 12px 8px; border-top: 1px solid var(--hair); }
+.cn-missing { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 4px 12px 8px; list-style: none; color: var(--tx2); }
+.cn-missing li { display: inline-flex; align-items: center; gap: 8px; }
+.cn-missing .app-logo { flex: none; }
+.cn-bar { position: sticky; bottom: var(--ks-bottom); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 10px 12px 10px 20px; border-radius: var(--radius-card); background: var(--cardbg); box-shadow: 0 0 0 1px var(--edge), var(--shadow-card); }
+.cn-bar-t { font-weight: 560; }

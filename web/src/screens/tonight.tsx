@@ -185,7 +185,8 @@ function passRow(p: any) {
     ? [p.state === 'ok' ? 'warn' : p.state, t('Failed'), tn(p.fails, 'Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass.', 'Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.', { when: hhmm(p.first_fail), error: p.last_error })]
     : p.waiting ? ['warn', t('Waiting'), NIGHT_WAIT[p.waiting] || t('Waiting for its next chance to run.')]
       : p.last_ok != null ? ['ok', t('Done'), t('Last done {when}', { when: hhmm(p.last_ok) })] : ['off', t('Not run yet'), t('Runs on its own when Keepfold is open.')];
-  return <Row key={p.name ?? p.label} title={PASS_LABEL[p.name] ?? p.label} value={<Status s={s} word={word} />} sub={sub} />;
+  const fix = p.waiting === 'wait_model' ? <Btn sm variant="ghost" onClick={() => show('setup', true)}>{t('Open Setup')}</Btn> : undefined; // the one step that waits on something the owner can do
+  return <Row key={p.name ?? p.label} title={PASS_LABEL[p.name] ?? p.label} value={<Status s={s} word={word} />} sub={sub} actions={fix} />;
 }
 
 function Night({ d }: { d: any }) {
@@ -233,7 +234,7 @@ function Night({ d }: { d: any }) {
         )}
         {c.health && c.health.passes ? (
           <>
-            {c.health.passes.length > 0 && <Fold label={jobsLine(c.health.passes)}>{c.health.passes.map(passRow)}</Fold>}
+            {c.health.passes.some((p: any) => p.fails || p.waiting) && <Fold label={jobsLine(c.health.passes)}>{c.health.passes.map(passRow)}</Fold>}
           </>
         ) : <Status s="bad" word={t('Step health is not available right now.')} />}
       </Panel>
@@ -285,7 +286,7 @@ function Tonight({ d }: { d: any }) {
       <Today d={d} />
       <div className="wu-cols">
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">
-        <h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2>
+        <div className="wu-head"><h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2></div>
         <QueueView items={items} compact heading={t('Waiting for you')} empty={about > 0
           ? <p className="wu-clear">{tn(about, 'One thing needs you.', '{n} things need you.')} {t('They are in Needs you.')}</p>
           : tidy > 0

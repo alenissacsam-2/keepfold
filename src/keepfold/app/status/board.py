@@ -61,7 +61,15 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
         if backup.encrypted()
         else t("Run `keepfold backup setup` first, then `keepfold backup`.")
     )
-    return make_row("backup", t("Backup"), "warn", what, fix)
+    # the Vault page has the Back up button; the command stays as the help line
+    return make_row(
+        "backup",
+        t("Backup"),
+        "warn",
+        what,
+        fix,
+        action=_go("vault", t("Open Backups"), "backups-row"),
+    )
 
 
 def safe_row() -> dict | None:
