@@ -211,6 +211,7 @@
 .bk-legend .bk-key { gap: 0; min-height: 36px; }
 .bk-legend .bk-key b { margin-right: 7px; }
 .bk-key-site { border-radius: 2px; background: var(--star); }
+@media (forced-colors: active) { .bk-key-site { forced-color-adjust: none; background: CanvasText; } } /* after the base rule: the white square would otherwise turn ButtonFace, the chip's own colour */
 .bk-key-note { flex-basis: 100%; text-align: center; }
 /* B5: the due count is a switch too: a pointer, a hover and the focus ring of every chip */
 .bk-due { cursor: pointer; }
