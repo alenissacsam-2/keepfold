@@ -127,12 +127,15 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 
 /* ---- Switch: a setting that applies at once. Track 44x26, thumb 22. The thumb springs across (a small overshoot) and squashes once mid-way, on a pointer only ---- */
 .k-sw {
-  position: relative; box-sizing: border-box; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--color-edge);
-  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 150ms var(--ease-fold), box-shadow 150ms var(--ease-fold);
+  position: relative; box-sizing: border-box; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: var(--fill);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 150ms var(--ease-fold);
 }
+/* the track's edge is a pseudo-element that fades out when it is on (opacity, never a box-shadow transition) */
+.k-sw::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--color-edge); transition: opacity 150ms var(--ease-fold); pointer-events: none; }
 .k-sw::after { content: ""; position: absolute; inset: -7px -4px; } /* the look stays 26 px, the hit area is 40 */
 .k-sw-thumb { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 22px; height: 22px; border-radius: 11px; background: var(--tx2); transition: translate 250ms var(--ease-fold), scale 120ms var(--ease-fold), background-color 150ms var(--ease-fold); }
-.k-sw[data-checked] { background: var(--tx); box-shadow: none; }
+.k-sw[data-checked] { background: var(--tx); }
+.k-sw[data-checked]::before { opacity: 0; }
 .k-sw[data-checked] .k-sw-thumb { translate: 18px 0; background: var(--cardbg); }
 html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-sw:not([data-disabled]):active .k-sw-thumb { scale: 0.94; }
@@ -141,7 +144,8 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-sw[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .k-sw-thumb { transition: background-color 150ms var(--ease-fold); } .k-sw[data-squash] .k-sw-thumb { animation: none; } }
 @media (forced-colors: active) {
-  .k-sw { border: 1px solid CanvasText; box-shadow: none; }
+  .k-sw { border: 1px solid CanvasText; }
+  .k-sw::before { display: none; }
   .k-sw-thumb { forced-color-adjust: none; background: CanvasText; }
   .k-sw[data-checked] { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   .k-sw[data-checked] .k-sw-thumb { background: HighlightText; }
@@ -156,18 +160,21 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-choice {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; border: 0; border-radius: calc(20px * var(--brm));
   background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: transform var(--duration-press) var(--ease-fold), box-shadow 120ms var(--ease-fold), background-color 120ms var(--ease-fold);
+  transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold);
 }
+/* the chosen ring is a pseudo-element that fades in over the 1 px edge (opacity, never a box-shadow transition) */
+.k-choice::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--tx); opacity: 0; transition: opacity 120ms var(--ease-fold); pointer-events: none; }
+.k-choice[data-checked]::before { opacity: 1; }
 .k-choice:not([data-disabled]):active { transform: scale(0.97); transition-duration: 80ms; }
 .k-choice-name { font-size: 15px; font-weight: 650; padding-inline-end: 24px; }
 .k-choice-detail { color: var(--tx2); font-size: 13.5px; line-height: 1.4; text-wrap: pretty; }
 .k-choice-badge { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--tx); color: var(--cardbg); opacity: 0; scale: 0.6; transition: opacity 150ms var(--ease-fold), scale 150ms var(--ease-fold); }
-.k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); box-shadow: 0 0 0 2px var(--tx); }
+.k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
 .k-choice[data-checked] .k-choice-badge { opacity: 1; scale: 1; }
 .k-choice[data-disabled] { cursor: not-allowed; color: var(--tx2); }
 @media (hover: hover) { .k-choice:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 3%); } }
 @media (prefers-reduced-motion: reduce) { .k-choice-badge { scale: 1; transition: opacity 120ms var(--ease-fold); } }
-@media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+@media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice::before { display: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 
 /* ---- Kbd: a keycap, one key each ---- */
 .k-kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair), inset 0 -1px 0 var(--hair2); color: var(--tx2); font: inherit; font-size: 12px; font-weight: 560; line-height: 1; }
