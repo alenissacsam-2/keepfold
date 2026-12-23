@@ -144,7 +144,7 @@ def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_
     """Screen 1 shows the three edition cards and a closed "More choices" (aria-expanded false); the picks, notes folder, switches and search-model tick
     are not drawn until it opens; a click and Space each toggle it (a native button, so Enter too) and aria-expanded says the state."""
     p = wg_variant(base, vault=1)
-    state = "(() => { const b = document.querySelector('.wg-more-t'); return [b.getAttribute('aria-expanded'), !!document.querySelector('#wg-picks'), !!document.querySelector('#wg-embed'), !!document.querySelector('#wg-autostart'), document.querySelectorAll('#wg-ed [role=radio]').length]; })()"
+    state = "(() => { const b = document.querySelector('.wg-more-t'); return [b.getAttribute('aria-expanded'), !!document.querySelector('#wg-picks'), !!document.querySelector('#wg-embed'), (document.querySelector('#wg-autostart')?.getBoundingClientRect().height ?? 0) > 0, document.querySelectorAll('#wg-ed [role=radio]').length, (document.querySelector('.wg-keep .wg-ok')?.textContent ?? ''), !!document.querySelector('#wg-path')]; })()"
     out = wg_page(
         tmp_path,
         url,
@@ -163,11 +163,19 @@ def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_
     )
     clean(out)
     v = out["v"]
-    assert v[0] == ["false", False, False, False, 3]
-    assert v[1] == ["true", True, True, True, 3]
-    assert v[2][0] == "false" and v[2][1] is False
+    # closed: the sign-in switch and the line saying where notes are stay in view
+    assert v[0][:5] == ["false", False, False, True, 3] and v[0][5].startswith("Your notes are in ")
+    assert v[1][:5] == ["true", True, True, True, 3]
+    assert v[2][0] == "false" and v[2][1] is False and v[2][3] is True
     # a native button: Enter and Space open it (the driver's Enter has no text, so only Space is sent)
     assert v[3] == "BUTTON"
+    # no notes folder yet: the closed panel still says where notes will go; the field is inside
+    fresh = wg_page(tmp_path, url, wg_variant(base), [ev(state)])
+    clean(fresh)
+    w = fresh["v"][0]
+    assert (
+        w[0] == "false" and w[3] is True and w[5].startswith("Your notes go to ") and w[6] is False
+    )
 
 
 @pytest.mark.slow

@@ -259,6 +259,15 @@ function StepYou({ d }: { d: D }) {
         <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
         <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
       </div>
+      <div className="wg-sec wg-keep">
+        {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
+          label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+        {d.vault.done ? (
+          <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
+        ) : !d.vault.moved && (
+          <p className="wg-ok">{tr('Your notes go to {path}', { path: <span className="mono">{s.path ?? defaultPath(d)}</span> })}</p>
+        )}
+      </div>
       <Collapsible.Root className="wg-more" defaultOpen={!!d.vault.moved /* a folder that is gone must be seen */}>
         <Collapsible.Trigger className="wg-more-t">
           <ChevronRight className="wg-chev" size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -280,16 +289,12 @@ function StepYou({ d }: { d: D }) {
               );
             })}
             {asks.length > 0 && <p className="help">{t('(more questions later, on Home)')}</p>}
-            {d.vault.done ? (
-              <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
-            ) : (
+            {!d.vault.done && (
               <Field id="wg-path" label={t('Notes folder')} help={<>{d.vault.moved && <>{t('Keepfold used {path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.', { path: d.vault.path })}<br /></>}{t('Keepfold adds its own folders and a history there, and never changes notes you already have.')}</>}>
                 <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? t('The folder’s new location') : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
               </Field>
             )}
             <div className="wg-sec">
-              {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-                label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
               {sw && <Tick sw id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
             </div>
             {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}

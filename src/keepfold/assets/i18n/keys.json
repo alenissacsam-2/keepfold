@@ -15999,6 +15999,15 @@
     ],
     "plural": false
   },
+  "Your notes go to {path}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Your notes live here as Markdown files.": {
     "where": [
       "app"

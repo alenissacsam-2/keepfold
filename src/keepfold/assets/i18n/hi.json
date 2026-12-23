@@ -1682,6 +1682,7 @@
   "Your list is what AI apps are told to reach for, in this order. Seen counts are only what they logged.": "आपकी सूची वही है जिसके लिए AI ऐप से इसी क्रम में कहा जाता है। दिखी गिनती सिर्फ़ वही है जो उन्होंने दर्ज की।",
   "Your notes": "आपके नोट",
   "Your notes are in {path}": "आपके नोट्स {path} में हैं",
+  "Your notes go to {path}": "आपके नोट्स {path} में जाते हैं",
   "Your notes folder and your Keepfold settings are kept.": "आपका नोट्स फ़ोल्डर और आपकी Keepfold सेटिंग्स बनी रहेंगी।",
   "Your notes folder is in {svc}. Keepfold works best outside synced folders.": "आपका नोट्स फ़ोल्डर {svc} में है। Keepfold सिंक वाले फ़ोल्डर के बाहर सबसे अच्छा चलता है।",
   "Your notes folder is missing": "आपका नोट्स फ़ोल्डर नहीं मिल रहा",
