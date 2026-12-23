@@ -16,6 +16,7 @@ import Legend from './Legend';
 import { can3d, h3 } from './host';
 import List from './List';
 import Map2D from './Map2D';
+import { prefetchMesh } from './mesh';
 import Stage3D from './Stage3D';
 import { bk, is3d, leaveFull, unpick, viewOf } from './store';
 
@@ -55,8 +56,10 @@ export default function Brain() {
   const started = useRef(false); // the engine is made the first time the page is shown, never while Home is: it is the heavy part
   if (onBrain) started.current = true;
   useLayer(!!s.sel && onBrain, unpick);
-  const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed);
+  const D = home ? dataOf(home) : null, can = !!D && can3d(D, failed, onBrain);
   useLayoutEffect(() => { if (s.can3d !== can) bk.set({ can3d: can }); }, [can, s.can3d]);
+  const meshRef = D?.m.blob && !D.m.blob.mesh ? (D.m.blob.mesh_ref as string | undefined) : undefined;
+  useEffect(() => (can ? prefetchMesh(meshRef) : undefined), [can, meshRef]); // idle: the mesh is in the browser before Brain is opened
   const view = viewOf({ view: s.view, can3d: can }), three = is3d({ view: s.view, can3d: can }), full = s.full && three && onBrain;
   useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)
   useEffect(() => { if (s.full && !full) leaveFull(); }, [s.full, full]); // another page, the List or the map: no full view

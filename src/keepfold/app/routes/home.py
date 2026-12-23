@@ -6,9 +6,11 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
+import threading
 import time
 from datetime import UTC, date, datetime
 from urllib.parse import urlsplit
@@ -18,6 +20,42 @@ from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
 from keepfold.secret_rules import log_where
+
+MESHES_KEPT = 4
+_meshes: dict[str, bytes] = {}  # ref -> the mesh's JSON, newest last
+_by_object: dict[int, tuple[list, str]] = {}  # id(mesh) -> (mesh, ref): one hash per layout
+_meshes_lock = threading.Lock()
+
+
+def _lean(brain: dict | None) -> dict | None:
+    """The brain blob with its mesh (about 720 KB, the same until the lobes change) swapped for a
+    `mesh_ref` the page fetches once from `/api/home/mesh`, so a home and a delta stay small."""
+    mesh = (brain or {}).get("mesh")
+    if not mesh:
+        return brain
+    with _meshes_lock:
+        kept = _by_object.get(id(mesh))
+        if kept is None or kept[0] is not mesh:
+            data = json.dumps(mesh, separators=(",", ":")).encode()
+            ref = hashlib.sha1(data).hexdigest()[:16]
+            _meshes.pop(ref, None)
+            _meshes[ref] = data
+            for old in list(_meshes)[:-MESHES_KEPT]:
+                del _meshes[old]
+            _by_object.clear()  # the objects of dropped meshes must not be kept alive
+            _by_object[id(mesh)] = (mesh, ref)
+            kept = _by_object[id(mesh)]
+    return {**{k: v for k, v in brain.items() if k != "mesh"}, "mesh_ref": kept[1]}
+
+
+def lean_home(home: dict) -> dict:
+    """`home` (a whole home or a delta) with its brain blob's mesh by reference."""
+    if "brain" not in home:
+        return home
+    brain = home["brain"]
+    if isinstance(brain, dict) and "blob" in brain and "nodes" not in brain:  # a delta's brain
+        return {**home, "brain": {**brain, "blob": _lean(brain["blob"])}}
+    return {**home, "brain": _lean(brain)}
 
 
 def _settle_missing() -> ValueError:
@@ -118,17 +156,29 @@ class HomeRoutes:
         that must relock gets the public home with `relock`."""
         private = self._private(query)
         home = home_mod.blob(self._vault(), self._home(), private=private is True)
-        home = {**home, **self._connected(home), "reads": self._reads(home)}
+        home = {
+            **home,
+            **self._connected(home),
+            "reads": self._reads({p["id"] for p in home["pages"]}),
+        }
+        home = lean_home(home)
         # Home's one quiet line, with the command to run; absent once a backup exists
         if backup.unsaved(self.need_root()):
             home["no_backup"] = "keepfold backup" if backup.encrypted() else "keepfold backup setup"
         return home if private is not None else {**home, "relock": True}
 
-    def _reads(self, home: dict) -> list[dict]:
-        """Pages an AI app read in the last 90 s (xray.recent_reads), only ones this response's
-        `pages` holds, so a locked Private switch never names a private id. Live only, never
-        in the export."""
-        shown = {p["id"] for p in home["pages"]}
+    def home_mesh(self, ref: str) -> bytes:
+        """The mesh `ref` named in a home, as JSON: the same bytes every time."""
+        with _meshes_lock:
+            data = _meshes.get(ref)
+        if data is None:
+            raise NotFound
+        return data
+
+    def _reads(self, shown: set[str]) -> list[dict]:
+        """Pages an AI app read in the last 90 s (xray.recent_reads), only ones in `shown`
+        (the ids of this response's pages), so a locked Private switch never names a
+        private id. Live only, never in the export."""
         got = xray.recent_reads(self._vault(), datetime.now(UTC))
         return [r for r in got if r["id"] in shown]
 
@@ -306,7 +356,7 @@ class HomeRoutes:
         (the page's 3 s poll; a read changes no version, so it rides here; public pages only)."""
         r = self.update_ready
         return {
-            "reads": self._reads(self._home().get(False)),
+            "reads": self._reads(self._home().pages_seen()),
             "v": self._home().version(),
             "private": self.private_unlocked,
             "update": r and {"version": r["version"], "mode": r["mode"]},
@@ -317,8 +367,8 @@ class HomeRoutes:
         private item stays on it."""
         private = self._private(query)
         if private is None:
-            return {**self._home().get(False), "full": True, "relock": True}
-        return self._home().delta((query.get("since") or [None])[0], private)
+            return lean_home({**self._home().get(False), "full": True, "relock": True})
+        return lean_home(self._home().delta((query.get("since") or [None])[0], private))
 
     def home_site(self, query: dict) -> dict:
         """One website of the brain's stem, read from the browsing store (never the vault's

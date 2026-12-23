@@ -109,7 +109,7 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
     'unsafe-inline'. `data` is the JSON block the page reads in place of calling the app (nothing is
     fetched; the CSP allows no connect)."""
     page = (WEB / document).read_text(encoding="utf-8")
-    page = page.replace("{{T}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
+    page = page.replace("{{V}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
     # inside a <script>, `</script` (any case) and `<!--` would end or change the block; both are
     # only ever inside a string, regex or comment in the bundle, where \x3C means the same
     js = _escape_script((WEB / f"{name}.js").read_text(encoding="utf-8"))

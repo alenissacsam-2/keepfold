@@ -98,8 +98,8 @@ def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_th
 ):
     st, _, raw, r = call(live, "GET", f"/capture?t={live.token}", token=False)
     assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP and b"{{" not in raw
-    assert f'src="./capture-next.js?t={live.token}"'.encode() in raw
-    assert f'href="./next.css?t={live.token}"'.encode() in raw  # the app's own tokens CSS
+    assert f'src="./capture-next.js?v={server.build_id()}"'.encode() in raw
+    assert f'href="./next.css?v={server.build_id()}"'.encode() in raw  # the app's own tokens CSS
     html = raw.decode()
     # the input, the hint and the eyes are in the HTML, so the first paint needs no script
     assert (
@@ -115,7 +115,7 @@ def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_th
     assert f'<span id="cap-msg">{JOURNAL}</span>' in html
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',
-        f'<script type="module" crossorigin src="./capture-next.js?t={live.token}">',
+        f'<script type="module" crossorigin src="./capture-next.js?v={server.build_id()}">',
     ]
     assert "<style" not in html and 'style="' not in html
     monkeypatch.setattr(

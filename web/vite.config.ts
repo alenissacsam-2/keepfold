@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 // The build is committed (src/keepfold/assets/web) and served by the app under its strict CSP
-// (no unsafe-inline), so: fixed file names (the server cache-busts with ?t=<key>), no inline
+// (no unsafe-inline), so: fixed file names (the server cache-busts with ?v=<build id>), no inline
 // script or style, no data: assets (fonts are files under fonts/), no preload polyfill.
 //
 // Two documents, two builds into the same folder: the app (index.html: next.js, next.css) and the
@@ -35,11 +35,11 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     {
-      // the server swaps {{T}} for the page's key, as it does on /manage
+      // the server swaps {{V}} for the build's id (server/web.py build_id), so a cached script is kept across app starts
       name: 'keepfold-cache-bust',
       transformIndexHtml: {
         order: 'post',
-        handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|dash|capture-next)\.(?:js|css))"/g, '$1?t={{T}}"'),
+        handler: (html: string) => html.replace(/((?:src|href)="\.\/(?:next|dash|capture-next)\.(?:js|css))"/g, '$1?v={{V}}"'),
       },
     },
     {

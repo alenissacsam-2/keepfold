@@ -232,7 +232,7 @@ PATCHED = {
     "finish",
 }
 # entries the HTTP handler serves itself, per table (get, post)
-STREAMED = ({"/api/vault/snapshot"}, {"/api/chat", server.UPLOAD})
+STREAMED = ({"/api/vault/snapshot", "/api/home/mesh"}, {"/api/chat", server.UPLOAD})
 
 
 def _classes():

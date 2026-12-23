@@ -34,6 +34,7 @@ from .web import (
     STATIC,
     UPLOAD,
     UPLOAD_EXT,
+    build_id,
     expired,
     reopen,
     snapshot_name,
@@ -192,6 +193,8 @@ class _Handler(BaseHTTPRequestHandler):
                 ctype=HTML_TYPE,
                 extra={"Content-Disposition": f'attachment; filename="{snapshot_name()}"'},
             )
+        elif url.path == "/api/home/mesh":
+            self._serve_mesh((parse_qs(url.query).get("h") or [""])[0])
         elif url.path in self.app.get:
             query = [parse_qs(url.query)] if url.path in QUERY_GETS else []
             self._run(self.app.get[url.path], *query)
@@ -200,8 +203,23 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def _serve_mesh(self, ref: str):
+        """The brain mesh a home named (`ref` is a hash of its bytes): the browser keeps it and
+        asks again with its ETag, so a page load that has it gets a 304."""
+        try:
+            data = self.app.home_mesh(ref)
+        except NotFound:
+            self._send(404, {"error": "not found"})
+            return
+        extra = {"ETag": f'"{ref}"', "Cache-Control": "private, no-cache"}
+        if self.headers.get("If-None-Match") == extra["ETag"]:
+            self._head(304, "application/json", None, extra)
+            return
+        self._send(200, data, "application/json", extra)
+
     def _serve_static(self, route: str, static: tuple, query_token: str | None):
-        """A built page or file. The key goes only into a page opened with it."""
+        """A built page or file. The launch key is never written into a page (the address bar
+        keeps it); a script's URL names the build (`build_id`)."""
         app = self.app
         path, ctype = static
         ok = bool(query_token) and hmac.compare_digest(query_token.encode(), app.token.encode())
@@ -218,7 +236,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         data = path.read_bytes()
         if route in PAGES:
-            data = data.replace(b"{{T}}", key.encode()).replace(
+            data = data.replace(b"{{V}}", build_id().encode()).replace(
                 b"{{REOPEN}}", html.escape(reopen()).encode()
             )
             if route != "/capture":

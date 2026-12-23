@@ -248,8 +248,8 @@ def test_the_settings_api_and_the_box(app, _no_real_hotkey):
 
 def test_the_capture_page_takes_the_key_and_keeps_the_csp(app):
     code, _, raw, r = call(app, "GET", f"/capture?t={app.token}", token=False)
-    assert code == 200 and app.token.encode() in raw and b"{{T}}" not in raw
+    assert code == 200 and app.token.encode() not in raw and b"{{" not in raw
     assert r.getheader("Content-Security-Policy") == server.CSP
     code, _, raw, _ = call(app, "GET", "/capture", token=False)
-    assert code == 200 and app.token.encode() not in raw  # no key without the key
+    assert code == 200 and app.token.encode() not in raw  # the key is never written into the page
     assert call(app, "GET", f"/capture-next.js?t={app.token}", token=False)[0] == 200

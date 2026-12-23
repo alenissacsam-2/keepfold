@@ -106,7 +106,9 @@ def _xyz(brain: dict) -> dict:
 # ---- the version stamp ----
 
 
-def test_version_moves_with_events_and_notes_only(root):
+def test_version_moves_with_events_and_notes_only(root, monkeypatch):
+    # every look lists the pages here; the poll's shortcut is the next test
+    monkeypatch.setattr(home, "DEEP_S", 0)
     v = Vault(root)
     hc = _cache(root)
     first = hc.get()
@@ -133,6 +135,37 @@ def test_version_moves_with_events_and_notes_only(root):
     changed()
     assert hc.version() == hc.version()  # and nothing else moves it
     assert home.version(v, NOW + timedelta(days=1)) not in seen  # the day rolls over
+
+
+def test_the_poll_lists_the_pages_only_every_deep_s_and_still_sees_an_edit_in_place(
+    root, monkeypatch
+):
+    """An Obsidian edit to an existing file moves no folder, so the full listing finds it: within
+    DEEP_S of the last one the pages are not listed again, a page made or removed (a folder
+    moves) and an event are seen at once, and after DEEP_S the rewritten page is."""
+    clock = [100.0]
+    monkeypatch.setattr(home, "monotonic", lambda: clock[0])
+    listed = []
+    real = home._kind_md
+    monkeypatch.setattr(home, "_kind_md", lambda r, kind: listed.append(kind) or real(r, kind))
+    hc = _cache(root)
+    first = hc.get()["v"]
+    listed.clear()
+    assert hc.version() == first and listed == []  # nothing moved: no page listed
+    p = root / "concepts" / "paging.md"
+    p.write_bytes(p.read_bytes() + b"- Edited in Obsidian.\n")
+    clock[0] += home.DEEP_S - 0.5
+    # the edit in place waits for the next full listing
+    assert hc.version() == first and listed == []
+    _note(root, "notes", "fresh-idea", {"title": "Fresh idea"})
+    newer = hc.version()
+    assert newer != first and listed  # a new page moves its folder: listed at once
+    listed.clear()
+    p.write_bytes(p.read_bytes() + b"- And again.\n")
+    assert hc.version() == newer and listed == []
+    clock[0] += home.DEEP_S
+    assert hc.version() != newer and listed  # after DEEP_S the edit in place is found
+    assert hc.version() == hc.version()
 
 
 def test_version_follows_the_vectors_search_uses(root, monkeypatch):
@@ -539,6 +572,42 @@ def test_forgot_and_knew_it_map_to_their_verdicts(root, answer, verdict, confide
 
 
 # ---- the routes ----
+
+
+def test_the_home_names_its_brain_mesh_and_the_mesh_route_serves_it_with_an_etag(brain_vault):
+    import http.client
+
+    srv, app = _serve(brain_vault)
+
+    def get(path, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
+        c.request("GET", path, headers={"X-Keepfold-Token": app.token, **headers})
+        r = c.getresponse()
+        raw = r.read()
+        c.close()
+        return r.status, r, raw
+
+    try:
+        _, h, _, _ = call(app, "GET", "/api/home")
+        mesh = _cache(brain_vault).get()["brain"]["mesh"]
+        ref = h["brain"]["mesh_ref"]
+        assert "mesh" not in h["brain"] and len(ref) == 16
+        code, r, raw = get(f"/api/home/mesh?h={ref}")
+        assert code == 200 and json.loads(raw) == mesh and r.getheader("ETag") == f'"{ref}"'
+        assert r.getheader("Cache-Control") == "private, no-cache"
+        code, r, raw = get(f"/api/home/mesh?h={ref}", **{"If-None-Match": f'"{ref}"'})
+        assert code == 304 and raw == b""  # a page that has it asks again and gets no body
+        assert get("/api/home/mesh?h=nope")[0] == 404
+        assert call(app, "GET", f"/api/home/mesh?h={ref}", token=False)[0] == 401
+        # a delta that carries the brain names the mesh too
+        _note(brain_vault, "notes", "p-new", {"kind": "note", "related": ["[[hub-0]]"]}, "x\n")
+        d = call(app, "GET", f"/api/home/delta?since={h['v']}")[1]
+        assert "mesh" not in d["brain"]["blob"] and d["brain"]["blob"]["mesh_ref"] == ref
+        # the exported snapshot has no server to ask: it keeps the mesh itself
+        assert home.blob(Vault(brain_vault), stem=False)["brain"]["mesh"] == mesh
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_the_routes_need_the_key_and_private_needs_the_switch(root, monkeypatch):

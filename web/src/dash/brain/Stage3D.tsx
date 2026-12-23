@@ -10,6 +10,7 @@ import type { BrainData } from './data';
 import { COLORS, engine, h3 } from './host';
 import HoverCard, { SiteTip } from './HoverCard';
 import { useHits } from './hits';
+import { useMesh } from './mesh';
 import { enginePages, siteWords } from './model';
 import { keptLastHour } from './rules';
 import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, type View } from './store';
@@ -72,15 +73,16 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   const [room, setRoom] = useState<HTMLElement | null>(null); // the stage, for the look-quality menu to open in
   const stage = useCallback((el: HTMLDivElement | null) => { box.current = el; setRoom(el); }, []);
   const [tip, setTip] = useState<{ id: string; x: number; y: number; site?: any } | null>(null);
-  const hits = useHits(D), galaxy = galaxyOf(s.view);
+  const hits = useHits(D), galaxy = galaxyOf(s.view), mesh = useMesh(D.m.blob);
 
   // the engine, made for a layout (a new one is made when the data changes) and taken down with it
   useEffect(() => {
     const eng = engine(), el = host.current!;
+    if (mesh === null) return; // the mesh is on its way: the next render makes the engine (false: it could not be fetched, so the mount throws and the map shows)
     let c: any, deep = false; // deep: the engine showed a picked page or region, so a bare overview now means it let go
     try {
       c = eng.mount(el, {
-        brain: D.m.blob, pages: freshOf(D, enginePages(D.m)), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
+        brain: mesh ? { ...D.m.blob, mesh } : D.m.blob, pages: freshOf(D, enginePages(D.m)), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
         mode: bk.get().lens ? 'memory' : 'activity', style: { quality: bk.get().look },
         camera: seen && seen.galaxy === galaxy ? seen.camera : undefined,
         onHover(n: any, pos: any) { setTip(!n || !pos ? null : { id: String(n.id), x: pos.x, y: pos.y, site: n.kind === 'site' ? n : undefined }); },
@@ -105,7 +107,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     return () => { seen = { camera: c.camera, galaxy: c.view() === 'galaxy' }; c.destroy(); ctl.current = null; setTip(null); };
     // the view it starts in is read once: a later switch is the effect below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [D]);
+  }, [D, mesh]);
 
   // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
   useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);

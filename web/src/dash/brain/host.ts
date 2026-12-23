@@ -40,9 +40,15 @@ export const COLORS = {
 export const h3 = createStore({ failed: false });
 
 let gl2: boolean | null = null;
-/** WebGL2 here? Asked once: a canvas that cannot give one has no galaxy and no night look, so the map stands in. */
-const webgl2 = (): boolean => (gl2 ??= !!document.createElement('canvas').getContext('webgl2'));
+/** WebGL2 here? A canvas that cannot give one has no galaxy and no night look, so the map stands in.
+ *  Making a context wakes the GPU process (400 ms cold), so Home only asks if the browser has WebGL2 at all; the real probe runs once, when the Brain is shown. */
+const webgl2 = (probe: boolean): boolean => {
+  if (gl2 !== null) return gl2;
+  if (!('WebGL2RenderingContext' in window)) return (gl2 = false);
+  return probe ? (gl2 = !!document.createElement('canvas').getContext('webgl2')) : true;
+};
 
-/** Can this page draw the 3D views: a layout to draw, the engine and WebGL2. Reduced motion still gets them: the engine then makes no flight and swaps views with a fade. */
-export const can3d = (D: BrainData, failed: boolean): boolean =>
-  !failed && !!D.m.blob && typeof engine()?.mount === 'function' && webgl2();
+/** Can this page draw the 3D views: a layout to draw, the engine and WebGL2. Reduced motion still gets them: the engine then makes no flight and swaps views with a fade.
+ *  `probe`: the Brain is the page shown, so ask the GPU for real. */
+export const can3d = (D: BrainData, failed: boolean, probe = false): boolean =>
+  !failed && !!D.m.blob && typeof engine()?.mount === 'function' && webgl2(probe);
