@@ -160,8 +160,14 @@ def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_la
     # Home, Brain and Study belong to the dashboard's page; Chat, Needs you, Wrap-up and Settings to this one
     assert hrefs == ["/#home", "/#brain", "#chat", "/#study", "#review", "#tonight", "#settings"]
     assert navs == 1 and navs_phone == 1  # one Sections landmark at a time
-    assert tabs == ["Home", "Brain", "", "Study", "More"]  # the + has a name, not a word
-    assert sheet == ["Chat", "Needs you", "Wrap-up", "Vault & Settings", "Search or do"]
+    assert tabs == [
+        "Home",
+        "Brain",
+        "",
+        "Chat",
+        "More",
+    ]  # the + has a name, not a word; Study is the sheet's first row
+    assert sheet == ["Study", "Needs you", "Wrap-up", "Vault & Settings", "Search or do"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

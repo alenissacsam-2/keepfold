@@ -21,13 +21,12 @@ type Props = {
   extra?: ReactNode;
 };
 
-/** The phone's glass tab bar (under 768 px): Home, Brain, +, Study (Chat in the memory edition) and More. + opens quick
- *  capture; More opens a sheet with the rest of the sidebar. */
+/** The phone's glass tab bar (under 768 px): Home, Brain, +, Chat and More, in both editions. + opens quick capture; More opens a sheet with the rest of
+ *  the sidebar, Study (the student edition's) first. */
 export default function PhoneTabs({ here, edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
   const [you, setYou] = useState(false);
   const [keep, setKeep] = useState(false);
-  const fourth = ITEMS[edition === 'student' ? 'study' : 'chat'];
-  const tabs = [ITEMS.home, ITEMS.brain, fourth].filter((it) => live || it.entry === 'dash');
+  const tabs = [ITEMS.home, ITEMS.brain, ITEMS.chat].filter((it) => live || it.entry === 'dash');
   const inTabs = new Set<NavId>(tabs.map((it) => it.id));
   const rest = [...places(edition), ITEMS.settings].filter((it) => !inTabs.has(it.id) && it.id !== 'home' && (live || it.entry === 'dash'));
   const tab = (it: NavItem) => (

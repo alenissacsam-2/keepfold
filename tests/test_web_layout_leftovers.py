@@ -73,7 +73,7 @@ def test_the_hero_line_never_sits_under_the_update_notice_on_a_phone(tmp_path, u
         url,
         [
             until("!!document.querySelector('#view-home h1')", 15000),
-            U("chip", "!!document.querySelector('#notices .k-btn')", 8000),
+            U("chip", "!!document.querySelector('#view-home .ks-update')", 8000),
             wait(500),
             E("m", HERO_HIT),
         ],

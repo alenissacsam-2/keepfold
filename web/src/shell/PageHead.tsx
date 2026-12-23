@@ -4,7 +4,7 @@ import { useMedia } from '../hooks';
 import { t } from '../i18n';
 import { dateLine, useNow } from './phase';
 import { PrivacyPill } from './Privacy';
-import { SearchContext } from './search';
+import { HeadExtraContext, SearchContext } from './search';
 import { LIVE } from '../dash/mode';
 
 type Props = {
@@ -35,6 +35,7 @@ export default function PageHead({ title, lead, id, date = false, pill, lock, ma
   const now = useNow();
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
+  const extra = useContext(HeadExtraContext);
   // the dashboard's pill leads to the same dialog as the app's: a live page links to it, a snapshot (no app) just says it
   const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage#egress' : undefined} /> : pill;
   const backInTop = !!back && !date; // no date line: the back link takes its place, so the top row is the same height with or without it
@@ -48,6 +49,7 @@ export default function PageHead({ title, lead, id, date = false, pill, lock, ma
             {phone && onSearch && (
               <button type="button" className="ks-iconbtn" aria-label={t('Search or do')} aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} size={18} /></button>
             )}
+            {extra}
             {lock}
             {showPill}
           </div>

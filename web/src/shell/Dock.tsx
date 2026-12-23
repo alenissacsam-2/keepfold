@@ -1,6 +1,7 @@
 import { useRef, type Ref } from 'react';
 import { Icon, Kbd, PlusGlyph, UpGlyph } from '../kit';
 import { t, tr } from '../i18n';
+import Tip from '../Tip';
 
 type Props = {
   placeholder: string;
@@ -13,13 +14,15 @@ type Props = {
   inputRef?: Ref<HTMLInputElement>;
 };
 
+// Ctrl, or Command on a Mac (the handler takes Meta there)
+const mod = () => (typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘' : t('Ctrl'));
+
 /** The one typing hint of the composers: Enter and its second key as keycaps. The Home dock's words are the default; Chat passes shift. */
 export function KeyHint({ shift }: { shift?: boolean }) {
   const key = (k: string) => <Kbd>{k}</Kbd>;
-  const mac = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac'); // the handler takes Meta there, so the hint shows the Command key
   return (
     <span className="ks-hint">
-      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key(t('Enter')), shift: key(t('Shift')) }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mac ? '⌘' : t('Ctrl')) })}
+      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key(t('Enter')), shift: key(t('Shift')) }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mod()) })}
     </span>
   );
 }
@@ -39,9 +42,13 @@ export default function Dock({ placeholder, hint, onAsk, onKeep, inputRef }: Pro
     if (!el || !text || !fn) return;
     if ((await fn(text)) !== false) el.value = '';
   };
+  const keepLabel = t('Keep this, {key}+Enter', { key: mod() });
   return (
     <div className="ks-dock k-glass" data-dock="">
-      <button type="button" className="ks-plus" aria-label={t('Keep this')} data-sound="keep" disabled={!onKeep} onClick={() => void run(onKeep)}><Icon icon={PlusGlyph} size={20} /></button>
+      {/* the one fork of the product, ask or keep: the plus names its key, for the widths where the hint is hidden */}
+      <Tip label={keepLabel} side="top">
+        <button type="button" className="ks-plus" aria-label={keepLabel} data-sound="keep" disabled={!onKeep} onClick={() => void run(onKeep)}><Icon icon={PlusGlyph} size={20} /></button>
+      </Tip>
       <input
         ref={field} className="ks-dock-input" type="text" autoComplete="off" placeholder={placeholder} aria-label={placeholder}
         onKeyDown={(e) => {

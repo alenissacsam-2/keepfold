@@ -304,15 +304,6 @@
     ],
     "plural": false
   },
-  "A thought, a link, or //fact: …": {
-    "where": [
-      "capture"
-    ],
-    "files": [
-      "src/capture.ts"
-    ],
-    "plural": false
-  },
   "AI activity": {
     "where": [
       "dash"
@@ -3977,6 +3968,15 @@
     ],
     "plural": false
   },
+  "Enter adds it to today’s journal. //fact: saves it about you. Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Enter adds it to today’s journal. Esc closes.": {
     "where": [
       "capture"
@@ -5582,6 +5582,24 @@
     ],
     "plural": false
   },
+  "How to update": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Notices.tsx"
+    ],
+    "plural": false
+  },
+  "How to update: Keepfold {version} is ready. Status shows the command.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Notices.tsx"
+    ],
+    "plural": false
+  },
   "How well did you remember it?": {
     "where": [
       "dash"
@@ -6391,7 +6409,7 @@
     ],
     "plural": false
   },
-  "Keep this": {
+  "Keep this, {key}+Enter": {
     "where": [
       "app",
       "dash"
@@ -11417,15 +11435,6 @@
     ],
     "plural": false
   },
-  "Restart to update: Keepfold {version} is ready. Status shows the command.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/Notices.tsx"
-    ],
-    "plural": false
-  },
   "Restart {names} first, so it loads Keepfold.{extra} Then try these in Claude:": {
     "where": [
       "app"
@@ -16401,6 +16410,15 @@
     ],
     "files": [
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "Write a thought or paste a link": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
     ],
     "plural": false
   },

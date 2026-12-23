@@ -4,7 +4,7 @@ import { keyInput, swapView } from '../motion';
 import { useMedia } from '../hooks';
 import PhoneTabs from './PhoneTabs';
 import { FOLD, readFold } from './fold';
-import { SearchContext } from './search';
+import { HeadExtraContext, SearchContext } from './search';
 import Sidebar from './Sidebar';
 import { ITEMS, type Edition, type Entry, type NavId } from './nav';
 import { foldView } from './swap';
@@ -24,6 +24,8 @@ type Props = {
   head?: ReactNode;
   /** a notice row above the page (the app is gone, the data is old) */
   notice?: ReactNode;
+  /** drawn at the left of every page head's pill row (the dashboard's update chip) */
+  headExtra?: ReactNode;
   /** the composer, or nothing */
   dock?: ReactNode;
   /** a slot under the sidebar's search row (the Business space picker) */
@@ -42,7 +44,7 @@ type Props = {
 
 /** The one frame both entries wear: the sky (solar.ts, behind everything), the glass sidebar (a tab bar under 768 px),
  *  the main column with its page head, and the dock. Pages fill `children`. */
-export default function Shell({ here, edition, current, onNavigate, onSearch, live, review, head, notice, dock, sideSlot, sheetExtra, capture, busy, inert, after, children }: Props) {
+export default function Shell({ here, edition, current, onNavigate, onSearch, live, review, head, notice, headExtra, dock, sideSlot, sheetExtra, capture, busy, inert, after, children }: Props) {
   const wide = useMedia('(min-width: 1100px)');
   const [pref, setPref] = useState(readFold);
   const folded = pref ? pref === 'folded' : !wide;
@@ -83,10 +85,10 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
   };
   return (
     <SearchContext.Provider value={onSearch}>
+    <HeadExtraContext.Provider value={headExtra}>
     <div className="ks" data-folded={folded || undefined}>
       <div inert={inert} className="ks-chrome">
         <Sidebar here={here} edition={edition} current={current} folded={folded} onFold={fold} onSearch={onSearch} onNavigate={go} review={review} live={live} slot={sideSlot} />
-        <PhoneTabs here={here} edition={edition} current={current} onNavigate={go} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
       </div>
       <main id="main" className="ks-main" aria-busy={busy || undefined}>
         <div ref={wrap} className="ks-wrap">
@@ -99,7 +101,12 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
         </div>
       </main>
       {dock && <div inert={inert}>{dock}</div>}
+      {/* the tab bar is fixed at the bottom whatever its place in the markup: last, so a keyboard or a screen reader reaches the page before it */}
+      <div inert={inert} className="ks-chrome">
+        <PhoneTabs here={here} edition={edition} current={current} onNavigate={go} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
+      </div>
     </div>
+    </HeadExtraContext.Provider>
     </SearchContext.Provider>
   );
 }
