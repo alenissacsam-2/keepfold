@@ -516,7 +516,7 @@ def test_the_dock_asks_with_enter_keeps_with_ctrl_enter_and_closes_with_escape(t
         init=app(student(), NEEDS + CHAT),
     )
     v = out["by"]
-    assert v["dock"] == [True, "Enter asks · Ctrl Enter keeps", "Ask or keep anything"]
+    assert v["dock"] == [True, "Enter asks · Ctrl+Enter keeps", "Ask or keep anything"]
     assert (
         v["cleared"] == ""
         and v["cleared2"] == ""

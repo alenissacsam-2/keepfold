@@ -602,7 +602,7 @@ A11Y = {
         lambda b: wg_variant(b),
         "#setup",
         GUIDE_OPEN
-        % "const c = [...document.querySelectorAll('#wg-picks button')]; c[4].click(); c[3].click(); await w(300); document.getElementById('wg-next').click(); await w(900);",
+        % "document.querySelector('.wg-more-t').click(); await w(500); const c = [...document.querySelectorAll('#wg-picks button')]; c[4].click(); c[3].click(); await w(300); document.getElementById('wg-next').click(); await w(900);",
         FIRST,
     ),
 }
@@ -700,6 +700,8 @@ def test_screenshots(tmp_path, url, base):
             wg_variant(base, vault=1),
             "#setup",
             [
+                act("document.querySelector('.wg-more-t').click(); 0"),
+                wait(500),
                 act(
                     "[...document.querySelectorAll('#wg-picks button')].slice(3, 5).forEach((b) => b.click()); 0"
                 ),

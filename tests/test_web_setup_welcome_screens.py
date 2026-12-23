@@ -127,6 +127,59 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
     )  # the corner button closes it; no second record
 
 
+# "More choices" holds the picks, the notes folder, the two switches and the search-model tick; it is closed until opened
+MORE = (
+    act(
+        "const b = document.querySelector('.wg-more-t'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); 0"
+    ),
+    wait(500),
+)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_click_and_space(
+    tmp_path, url, base
+):
+    """Screen 1 shows the three edition cards and a closed "More choices" (aria-expanded false); the picks, notes folder, switches and search-model tick
+    are not drawn until it opens; a click and Space each toggle it (a native button, so Enter too) and aria-expanded says the state."""
+    p = wg_variant(base, vault=1)
+    state = "(() => { const b = document.querySelector('.wg-more-t'); return [b.getAttribute('aria-expanded'), !!document.querySelector('#wg-picks'), !!document.querySelector('#wg-embed'), (document.querySelector('#wg-autostart')?.getBoundingClientRect().height ?? 0) > 0, document.querySelectorAll('#wg-ed [role=radio]').length, (document.querySelector('.wg-keep .wg-ok')?.textContent ?? ''), !!document.querySelector('#wg-path')]; })()"
+    out = wg_page(
+        tmp_path,
+        url,
+        p,
+        [
+            ev(state),
+            act("document.querySelector('.wg-more-t').click(); 0"),
+            wait(500),
+            ev(state),
+            act("document.querySelector('.wg-more-t').focus(); 0"),
+            key(" ", "Space", 32),
+            wait(500),
+            ev(state),
+            ev("document.querySelector('.wg-more-t').tagName"),
+        ],
+    )
+    clean(out)
+    v = out["v"]
+    # closed: the sign-in switch and the line saying where notes are stay in view
+    assert v[0][:5] == ["false", False, False, True, 3] and v[0][5].strip().startswith(
+        "Your notes are in "
+    )
+    assert v[1][:5] == ["true", True, True, True, 3]
+    assert v[2][0] == "false" and v[2][1] is False and v[2][3] is True
+    # a native button: Enter and Space open it (the driver's Enter has no text, so only Space is sent)
+    assert v[3] == "BUTTON"
+    # no notes folder yet: the closed panel still says where notes will go; the field is inside
+    fresh = wg_page(tmp_path, url, wg_variant(base), [ev(state)])
+    clean(fresh)
+    w = fresh["v"][0]
+    assert (
+        w[0] == "false" and w[3] is True and w[5].startswith("Your notes go to ") and w[6] is False
+    )
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice_and_next_saves_them(
@@ -148,6 +201,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         url,
         p,
         [
+            *MORE,
             ev(chips),
             ev(eds),
             ev("[...document.querySelectorAll('#welcome label')].map((l) => l.textContent)"),
@@ -284,6 +338,7 @@ def test_screen_one_without_a_vault_runs_the_vault_job_first_enter_is_next_and_a
         url,
         p,
         [
+            *MORE,
             ev(
                 "[document.querySelector('#wg-path').value, document.querySelector('label[for=wg-path]').textContent, document.querySelector('#wg-state')]"
             ),
@@ -609,7 +664,8 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         p,
         [
             act(f"window.__stub['/api/xray'] = {json.dumps(one)}; 0"),
-            # the two decisions are switches on step 1 now; the second is turned off there
+            # the two decisions are switches on step 1 now, under More choices; the second is turned off there
+            *MORE,
             act(
                 "window.__sw = [document.querySelector('#wg-autostart [role=switch]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=switch]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-autostart .kr-label, #wg-updates .kr-label')].map((l) => l.textContent)]; 0"
             ),
@@ -705,6 +761,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         url,
         q,
         [
+            *MORE,
             ev(
                 "document.querySelector('#wg-autostart [role=switch]').getAttribute('aria-checked')"
             ),

@@ -3721,16 +3721,6 @@
     ],
     "plural": false
   },
-  "Enter asks · Ctrl Enter keeps": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/HomeDock.tsx",
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Enter forgets it about you (//forget). Esc closes.": {
     "where": [
       "capture"
@@ -3791,15 +3781,6 @@
     ],
     "files": [
       "src/capture.ts"
-    ],
-    "plural": false
-  },
-  "Enter sends, Shift Enter breaks the line": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -6017,6 +5998,7 @@
   },
   "Keep this": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7525,6 +7507,15 @@
     ],
     "files": [
       "src/shell/PhoneTabs.tsx"
+    ],
+    "plural": false
+  },
+  "More choices": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
@@ -9201,6 +9192,7 @@
       "dash"
     ],
     "files": [
+      "src/setup/editions.tsx",
       "src/state.ts"
     ],
     "plural": false
@@ -10345,6 +10337,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Quizzes, reviews and study plans": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -15998,6 +15999,15 @@
     ],
     "plural": false
   },
+  "Your notes go to {path}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Your notes live here as Markdown files.": {
     "where": [
       "app"
@@ -17800,6 +17810,26 @@
       "src/screens/tonight.tsx"
     ],
     "plural": true
+  },
+  "{enter} asks · {ctrl}+{enter} keeps": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
+    ],
+    "plural": false
+  },
+  "{enter} sends · {shift}+{enter} for a new line": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
+    ],
+    "plural": false
   },
   "{found} found, {on} connected": {
     "where": [

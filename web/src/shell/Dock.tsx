@@ -1,17 +1,27 @@
 import { useRef, type Ref } from 'react';
-import { Icon, PlusGlyph, UpGlyph } from '../kit';
-import { t } from '../i18n';
+import { Icon, Kbd, PlusGlyph, UpGlyph } from '../kit';
+import { t, tr } from '../i18n';
 
 type Props = {
   placeholder: string;
-  /** the hint at the right: what Enter does and what Ctrl Enter does */
-  hint?: string;
+  /** show the typing hint at the right (KeyHint) */
+  hint?: boolean;
   /** Enter, or the send button. Return false to keep the text. */
   onAsk?: (text: string) => void | boolean | Promise<void | boolean>;
   /** Ctrl or Meta Enter, or the plus button. Return false to keep the text. */
   onKeep?: (text: string) => void | boolean | Promise<void | boolean>;
   inputRef?: Ref<HTMLInputElement>;
 };
+
+/** The one typing hint of the composers: Enter and its second key as keycaps. The Home dock's words are the default; Chat passes shift. */
+export function KeyHint({ shift }: { shift?: boolean }) {
+  const key = (k: string) => <Kbd>{k}</Kbd>;
+  return (
+    <span className="ks-hint">
+      {shift ? tr('{enter} sends · {shift}+{enter} for a new line', { enter: key('Enter'), shift: key('Shift') }) : tr('{enter} asks · {ctrl}+{enter} keeps', { enter: key('Enter'), ctrl: key('Ctrl') })}
+    </span>
+  );
+}
 
 /** The composer: a glass frame (700 x 62) at the bottom centre, hidden under 768 px. Pages wire the two actions.
  *  `data-dock` lets the mascot listen while someone types (reactions.ts). */
@@ -39,7 +49,7 @@ export default function Dock({ placeholder, hint, onAsk, onKeep, inputRef }: Pro
           void run(e.ctrlKey || e.metaKey ? onKeep : onAsk);
         }}
       />
-      {hint && <span className="ks-hint">{hint}</span>}
+      {hint && <KeyHint />}
       <button type="button" className="ks-send" aria-label={t('Ask')} disabled={!onAsk} onClick={() => void run(onAsk)}><Icon icon={UpGlyph} size={20} /></button>
     </div>
   );

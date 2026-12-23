@@ -115,7 +115,7 @@ export default function Study() {
 export function StudyDock({ onKeep }: { onKeep: (text: string) => Promise<void> }) {
   return (
     <Dock
-      placeholder={t('Ask for a quiz, or explain a topic back')} hint={t('Enter asks · Ctrl Enter keeps')} onKeep={onKeep}
+      placeholder={t('Ask for a quiz, or explain a topic back')} hint onKeep={onKeep}
       onAsk={(typed) => {
         const text = typed.startsWith('/') ? typed : '/keepfold ' + typed; // the person's own words, after the command that starts the skill
         return copyText(text);

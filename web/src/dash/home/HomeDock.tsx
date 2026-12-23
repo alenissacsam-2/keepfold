@@ -143,7 +143,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
           )}
         </Tile>
       )}
-      <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={keep} />
+      <Dock inputRef={input} placeholder={reading ? t('Ask about this page…') : placeholder ?? (memory ? t('Keep a thought, or ask about anything') : t('Ask or keep anything'))} hint onAsk={ask} onKeep={keep} />
     </div>
   );
 }

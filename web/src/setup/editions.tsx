@@ -24,6 +24,8 @@ const LINES: Record<string, string[]> = {
     t('Everything in Personal'),
   ],
 };
+// the card shows one short line; its whole description (the lead and the bullets) is read out with the card (a hidden span: aria-describedby still reads it)
+const SHORT: Record<string, string> = { student: t('Quizzes, reviews and study plans'), personal: t('One brain every AI app plugs into.') };
 const LEAD: Record<string, string> = Object.fromEntries(EDITIONS.map(([id,, what]) => [id, what]));
 
 export default function EditionCards({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -38,8 +40,8 @@ export default function EditionCards({ value, onChange }: { value: string; onCha
                 <span className="wg-ed-name t-title" id={`wg-ed-${id}-n`}>{name}</span>
                 {soon && <span className="t-label wg-ed-soon">{t('After 1.0')}</span>}
               </span>
-              <span className="wg-ed-lead" id={`wg-ed-${id}-d`}>{LEAD[id]}</span>
-              {LINES[id].map((l) => <span className="wg-ed-line" key={l}>{l}</span>)}
+              {!soon && <span className="wg-ed-lead">{SHORT[id]}</span>}
+              <span hidden id={`wg-ed-${id}-d`}>{[LEAD[id], ...LINES[id]].map((s) => s.replace(/\.$/, '')).join('. ')}</span>
             </ChoiceCard>
           );
         })}
