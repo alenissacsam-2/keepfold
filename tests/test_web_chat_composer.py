@@ -71,11 +71,12 @@ def test_enter_sends_shift_enter_and_composing_do_not_an_empty_box_asks_and_the_
     )
     r.ev("shift", "[(" + keydown + ")({shiftKey: true}), window.__n]")
     r.ev("ime", "[(" + keydown + ")({isComposing: true}), window.__n]")
-    r.ev("plain", "[(" + keydown + ")({}), window.__n]")
+    r.ev("plain", "(" + keydown + ")({})")
+    r.do(until("window.__n === 1"))  # the send first asks the app whether to ask (GET), then posts
     g = r.go(tmp_path, url)
     assert g["empty"] == ["Type a message first.", 0]
     assert g["h1"] < g["h3"] < g["h12"][0] and g["h12"][1] == "auto" and g["h12"][2] == 6
-    assert g["shift"] == [False, 0] and g["ime"] == [False, 0] and g["plain"] == [True, 1]
+    assert g["shift"] == [False, 0] and g["ime"] == [False, 0] and g["plain"] is True
 
 
 @SLOW
@@ -759,3 +760,73 @@ def test_screenshots(tmp_path, url):
                 got = Run()
                 got.steps = steps
                 got.go(tmp_path, url, scheme=scheme)
+
+
+@SLOW
+@GROUP
+def test_chat_asks_before_windows_hello_unlock_and_skip_send_their_choice_and_cancel_and_esc_send_nothing(
+    tmp_path, url
+):
+    """With private notes on and the app locked (GET /api/chat/private says ask), Send opens
+    "Use your private notes for this answer?" first. Cancel and Esc send nothing and keep the
+    draft; "Answer without them" posts private: "skip" and the answer says so; "Unlock private
+    notes" posts private: "unlock"; with no ask a send carries no flag."""
+    posts = LOGCALLS % "/api/chat"
+    draft = INPUT + ".value"
+    send = "window.__type('q1'); document.getElementById('chat-send').click()"
+    dialog = "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions .k-btn')].map((b) => b.textContent.trim()), document.activeElement.id]"
+    r = Run()
+    r.js("window.__r['/api/chat/private'] = {ask: true}")
+    r.js(send)
+    r.do(until(DIALOG_OPEN))
+    r.ev("dialog", dialog)
+    r.ev("held", "[" + posts + ".length, " + draft + "]")  # nothing sent yet, the draft stays
+    r.do(click("#confirm-no"), until("!document.querySelector('.dialog')"), wait(300))
+    r.ev("cancelled", "[" + posts + ".length, " + draft + "]")
+    r.js("document.getElementById('chat-send').click()")
+    r.do(
+        until(DIALOG_OPEN),
+        key("Escape", "Escape", 27),
+        until("!document.querySelector('.dialog')"),
+        wait(300),
+    )
+    r.ev("esc", "[" + posts + ".length, " + draft + "]")
+    r.js("document.getElementById('chat-send').click()")
+    r.do(until(DIALOG_OPEN), click("#confirm-alt"), until("!!window.__stream"))
+    r.js(
+        "window.__stream.push({t: 'start', model: 'm'}, {t: 'step', s: 'Answering without your private notes'})"
+    )
+    r.do(wait(200))
+    r.ev(
+        "skip",
+        "["
+        + posts
+        + ", document.getElementById('chat-log').textContent.includes('Answering without your private notes')]",
+    )
+    r.js(
+        "window.__stream.push({t: 'tok', s: 'Fine.'}, {t: 'done', seconds: 1}); window.__stream.end()"
+    )
+    r.do(until("document.querySelectorAll('.msg.bot').length === 1 && window.__send() === 'Send'"))
+    r.js(send)
+    r.do(until(DIALOG_OPEN), click("#confirm-ok"), until("window.__n === 2"))
+    r.ev("unlock", posts)
+    r.js(
+        "window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Yes.'}, {t: 'done', seconds: 1}); window.__stream.end()"
+    )
+    r.do(until("window.__send() === 'Send'"))
+    r.js(
+        "window.__r['/api/chat/private'] = {ask: false}; window.__type('q3'); document.getElementById('chat-send').click()"
+    )
+    r.do(until("window.__n === 3"))
+    r.ev("plain", posts)
+    g = r.go(tmp_path, url, limit=150)
+    assert g["dialog"] == [
+        "Use your private notes for this answer?",
+        "Your computer asks for your PIN, face or fingerprint once; your private notes then stay open while you use them.",
+        ["Cancel", "Answer without them", "Unlock private notes"],
+        "confirm-ok",
+    ]
+    assert g["held"] == [0, "q1"] and g["cancelled"] == [0, "q1"] and g["esc"] == [0, "q1"]
+    assert g["skip"][1] is True and [b.get("private") for b in g["skip"][0]] == ["skip"]
+    assert [b.get("private") for b in g["unlock"]] == ["skip", "unlock"]
+    assert [b.get("private") for b in g["plain"]] == ["skip", "unlock", None]
