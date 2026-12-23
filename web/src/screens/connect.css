@@ -62,8 +62,8 @@
 @media (forced-colors: active) { .cn-sk { forced-color-adjust: none; background: GrayText; animation: none; } }
 
 /* Paste this into your agent */
-.cn-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 24px 12px; padding: 12px 16px; }
-.cn-paste pre { width: 100%; max-height: 9.5em; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 var(--font-code); }
+.cn-paste { box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 24px 12px; padding: 12px 16px; }
+.cn-paste pre { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; max-height: 9.5em; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 var(--font-code); }
 .cn-watch { padding: 0 24px; }
 .cn-watch p { margin: 0 0 8px; }
 @media (max-width: 599.98px) { .cn-lw, .cn-watch { padding-inline: 16px; } .cn-paste { margin: 0 16px 12px; } }

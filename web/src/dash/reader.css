@@ -17,6 +17,8 @@
    and moves with the sheet and takes no clicks (the reader is not modal). :root:root beats that rule whatever order the sheets load in. */
 :root:root .reader { box-shadow: var(--cardsh), var(--shadow-float), 0 0 0 100vmax color-mix(in srgb, var(--scrim) 70%, transparent); }
 @media (max-width: 1099.98px) { .reader { left: var(--rd-gap); width: auto; max-width: none; } }
+/* with the dock showing (768 px and up) the sheet stops above it, so the ask bar stays whole and clickable */
+@media (min-width: 768px) { html[data-docked] .reader { bottom: calc(var(--ks-clear) + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 767.98px) { .reader { --rd-pad: 20px; } }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root .reader { border: 1px solid var(--color-edge); } }
 /* title and close stay put while the text scrolls under them: sticky to the top of the reader's own scroll */
