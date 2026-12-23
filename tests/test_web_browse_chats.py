@@ -456,7 +456,11 @@ def test_no_title_url_or_search_reaches_the_page_locked_or_unlocked_except_chat_
             press("#b-chats", "Unlock Private"),
             wt("(" + TOASTS + ").includes('Private items stay hidden.')"),
             ev(LEAKS),
-            click("#b-vis [role=switch]"),  # a privacy change applies at once
+            click(
+                "#b-vis [role=switch]"
+            ),  # letting cloud apps read asks first, then applies at once
+            wt("!!document.querySelector('#confirm-ok')"),
+            click("#confirm-ok"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             press("#b-actions", "Process now"),
             wait(300),
@@ -626,6 +630,8 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
         init,
         [
             click("#b-vis [role=switch]"),
+            wt("!!document.querySelector('#confirm-ok')"),
+            click("#confirm-ok"),
             wait(400),
             none,
             click("#b-aud-health"),
