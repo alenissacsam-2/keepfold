@@ -1,0 +1,73 @@
+// The look choices as data: the Brain's (parse and pack, beside the render quality in one stored object), the app's (Appearance), the sound options, and
+// the media override of a stylesheet rule. Imported straight from the source (no DOM).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LOOK_DEFAULT, packLook, parseLook, lookStyle } from '../src/dash/brain/lookrules.ts';
+import { PREFS_DEFAULT, overrideText, packPrefs, parsePrefs } from '../src/prefsrules.ts';
+import { SOUND_NAMES, VOLUMES, createEngine, parseOpts } from '../src/sound.ts';
+
+test('the Brain look: an empty key is Ember, dots, all labels, websites shown; bad values fall back', () => {
+  assert.deepEqual(parseLook(null), LOOK_DEFAULT);
+  assert.deepEqual(LOOK_DEFAULT, { shape: 'dot', tone: 'ember', labels: 'atlas', sites: true });
+  assert.deepEqual(parseLook('{"shape":"cube","tone":"neon","labels":"hover","sites":"yes"}'), LOOK_DEFAULT);
+  assert.deepEqual(parseLook('not json'), LOOK_DEFAULT);
+  assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false });
+});
+
+test('packing a look keeps the quality that store.ts keeps in the same object, and drops a key at its default', () => {
+  const raw = packLook('{"quality":"high"}', { ...LOOK_DEFAULT, shape: 'square', sites: false });
+  assert.deepEqual(JSON.parse(raw), { quality: 'high', shape: 'square', sites: false });
+  assert.deepEqual(JSON.parse(packLook(raw, LOOK_DEFAULT)), { quality: 'high' });
+  assert.equal(packLook('{"shape":"square"}', LOOK_DEFAULT), null); // nothing left: the key is removed
+  assert.equal(packLook('garbage', LOOK_DEFAULT), null);
+  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, tone: 'white' }), { shape: 'dot', tone: 'white', labels: 'atlas', sites: true });
+});
+
+test('the app look: only what differs from the default is stored, bad values are the default', () => {
+  assert.equal(packPrefs(PREFS_DEFAULT), null);
+  assert.deepEqual(JSON.parse(packPrefs({ ...PREFS_DEFAULT, accent: 'moss', size: '130' })), { accent: 'moss', size: '130' });
+  assert.deepEqual(parsePrefs('{"accent":"moss","size":"130","motion":"off"}'), { ...PREFS_DEFAULT, accent: 'moss', size: '130', motion: 'off' });
+  assert.deepEqual(parsePrefs('{"accent":"neon","size":"200","corners":3}'), PREFS_DEFAULT);
+  assert.deepEqual(parsePrefs(null), PREFS_DEFAULT);
+});
+
+test('a rule written for the computer\'s preference is answered from the choice; others are left alone', () => {
+  const on = { motion: true, transparency: false };
+  assert.equal(overrideText('(prefers-reduced-motion: reduce)', on), '(width >= 0px)');
+  assert.equal(overrideText('(prefers-reduced-motion)', on), '(width >= 0px)');
+  assert.equal(overrideText('(prefers-reduced-motion: no-preference)', on), '(width < 0px)'); // a no-preference rule must stop applying
+  assert.equal(overrideText('(prefers-reduced-transparency: reduce), (prefers-contrast: more)', on), '(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+  assert.equal(overrideText('(prefers-reduced-transparency: reduce), (prefers-contrast: more)', { motion: false, transparency: true }), '(width >= 0px), (prefers-contrast: more)');
+  assert.equal(overrideText('(prefers-reduced-motion: reduce) and (min-width: 600px)', on), '(width >= 0px) and (min-width: 600px)');
+  assert.equal(overrideText('(prefers-reduced-motion: reduce)', { motion: false, transparency: false }), '(prefers-reduced-motion: reduce)');
+});
+
+test('sound options: a bad volume is full, unknown names are dropped, and the engine obeys the volume and the chosen sounds', () => {
+  assert.deepEqual(parseOpts(null), { volume: 1, off: [] });
+  assert.deepEqual(parseOpts('{"volume":0.5,"off":["tap","nope","error"]}'), { volume: 0.5, off: ['tap', 'error'] });
+  assert.deepEqual(parseOpts('{"volume":0.33}'), { volume: 1, off: [] });
+  assert.deepEqual([...VOLUMES], [0.25, 0.5, 0.75, 1]);
+  assert.deepEqual(SOUND_NAMES, ['keep', 'skip', 'tap', 'voice', 'error']);
+
+  const gains = [];
+  const ctx = {
+    currentTime: 0, sampleRate: 8000, state: 'running', destination: {},
+    createGain: () => ({ gain: { value: 0, setValueAtTime: (v) => gains.push(v), exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }),
+    createDynamicsCompressor: () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {} }),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+    createOscillator: () => ({ type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }),
+    createBufferSource: () => ({ connect() {}, start() {}, stop() {} }),
+    createBiquadFilter: () => ({ Q: {}, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }),
+  };
+  let volume = 1;
+  const off = new Set();
+  const e = createEngine({ make: () => ctx, hidden: () => false, mode: () => 'subtle', volume: () => volume, plays: (n) => !off.has(n) });
+  e.unlock();
+  assert.equal(e.play('keep'), true);
+  volume = 0.5;
+  off.add('tap');
+  assert.equal(e.play('tap'), false); // not one of the chosen sounds
+  assert.equal(e.play('skip'), true);
+  const master = gains.filter((g) => g > 0.1 && g < 0.9);
+  assert.ok(master.includes(0.4) && master.includes(0.2), String(master)); // subtle 0.4, then half of it
+});
