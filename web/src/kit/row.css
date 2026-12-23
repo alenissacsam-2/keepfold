@@ -40,6 +40,8 @@
 @media (forced-colors: active) {
   .k-box { border: 1px solid CanvasText; box-shadow: none; }
   .k-box[data-checked] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .k-box[data-disabled] { border-color: GrayText; opacity: 1; }
+  .kr-label:has(.k-box[data-disabled]) { color: GrayText; }
 }
 /* a row with no detail line is one line: the label and its side centre together */
 .kr-row:not(:has(.kr-detail)) { grid-template-areas: "head side"; }

@@ -249,4 +249,5 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-ai { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
   .hm-link { stroke: CanvasText; }
   .hm-grew-n { line-height: 1.2; } /* the text backplate of a tight line box would cover the label above it */
+  .hm-grew-row { margin-top: 24px; } /* the 84 px count's backplate is taller than its line box (1.2) and still reached the label above; room for the overhang */
 }

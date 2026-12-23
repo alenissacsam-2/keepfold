@@ -122,7 +122,8 @@ html[data-input="key"] .k-roll-out { animation-name: k-fade-out; }
   .k-btn[data-done]::before { forced-color-adjust: none; background: ButtonText; }
   .k-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .k-seg-pill { forced-color-adjust: none; background: Highlight; box-shadow: none; }
-  .k-seg > button:is([aria-checked="true"], [aria-selected="true"]) { color: HighlightText; }
+  .k-seg > button:is([aria-checked="true"], [aria-selected="true"]) { forced-color-adjust: none; color: HighlightText; } /* the pill is Highlight with adjust off; the label must opt out too or Chrome paints a Canvas plate behind it */
+  .k-btn[data-variant="ghost"] { text-decoration: underline; text-underline-offset: 3px; }
   .k-badge { border: 1px solid CanvasText; }
   .k-bars-row b[data-lit] { forced-color-adjust: none; }
   .k-bars-row b { background: GrayText; } .k-bars-row b[data-lit] { background: Highlight; box-shadow: none; }

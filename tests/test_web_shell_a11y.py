@@ -3,7 +3,7 @@
 
 import pytest
 from _web_dash_helpers import READY, STUB, URL, home_data, serve
-from _web_shell_helpers import ev, run_page, until, wait
+from _web_shell_helpers import click, ev, run_page, until, wait
 from a11y_harness import check_a11y
 from test_app import call, fakes  # noqa: F401
 from test_web_skeleton import live  # noqa: F401
@@ -88,3 +88,120 @@ def test_the_brain_key_chip_names_button_text_under_forced_colours(live, tmp_pat
     out = run_page(tmp_path, url, steps, init=[STUB, serve(home_data())], width=1440, height=900)
     chip, probe = out["vals"][-1]
     assert chip == probe, (chip, probe)
+
+
+# Forced-colours fixes (the pfc audit, F1 to F7). Each rule is read back as a computed value beside a probe that names the system colour.
+FORCED = {"op": "media", "features": [{"name": "forced-colors", "value": "active"}]}
+
+
+def sys_color(name: str, prop: str = "color") -> str:
+    """The computed colour of the system colour `name`, read from an unforced probe element."""
+    return (
+        f"(() => {{ const p = document.createElement('i'); p.style.cssText = 'forced-color-adjust: none; ' + {prop!r}.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) + ': {name}';"
+        f" document.body.appendChild(p); const v = getComputedStyle(p)['{prop}']; p.remove(); return v; }})()"
+    )
+
+
+def forced_page(tmp_path, live, hash_, ready, probe, *, dash=True, steps=()):
+    base = (
+        (URL % (live.port, live.token))
+        if dash
+        else f"http://127.0.0.1:{live.port}/manage?t={live.token}"
+    )
+    init = [STUB, serve(home_data())] if dash else []
+    steps = [
+        READY if dash else until("!!document.querySelector('main h1')"),
+        until(ready, 8000),
+        FORCED,
+        wait(300),
+        *steps,
+        ev(probe),
+    ]
+    return run_page(
+        tmp_path,
+        base + "&sky=day" + hash_ if dash else base + hash_,
+        steps,
+        init=init,
+        width=1440,
+        height=900,
+    )["vals"][-1]
+
+
+def test_the_chosen_segment_keeps_its_label_under_forced_colours(live, tmp_path):
+    # F1: with the pill's adjust off, a label left forced got a Canvas plate behind it, and HighlightText on Canvas vanished
+    probe = "(() => { const b = document.querySelector('.k-seg > button[aria-checked=\"true\"]'); const s = getComputedStyle(b); return [s.forcedColorAdjust, s.color]; })()"
+    v = forced_page(
+        tmp_path,
+        live,
+        "#brain",
+        "!!document.querySelector('.k-seg > button[aria-checked=\"true\"]')",
+        probe,
+    )
+    hl = forced_page(
+        tmp_path, live, "#brain", "!!document.querySelector('.k-seg')", sys_color("HighlightText")
+    )
+    assert v == ["none", hl], (v, hl)
+
+
+def add(html: str) -> str:
+    """JS that puts `html` in the page (a state the demo data seldom reaches); the rule under test is pure cascade."""
+    return f"(() => {{ const d = document.createElement('div'); d.innerHTML = {html!r}; document.body.appendChild(d); }})(), "
+
+
+def test_the_brain_key_site_dot_is_canvas_text_under_forced_colours(live, tmp_path):
+    # F3: a white square turned ButtonFace, the chip's own colour
+    probe = (
+        add('<span class="bk-key-site"></span>')
+        + f"[getComputedStyle(document.querySelector('.bk-key-site')).backgroundColor, {sys_color('CanvasText', 'backgroundColor')}]"
+    )
+    bg, want = forced_page(tmp_path, live, "#brain", "!!document.querySelector('.bk-key')", probe)
+    assert bg == want, (bg, want)
+
+
+def test_the_grew_label_clears_the_counts_backplate_under_forced_colours(live, tmp_path):
+    # F2: the forced backplate is as tall as the 84 px count's glyph box, and covered the label above it
+    html = '<section class="hm-grew" data-tone="brain" style="width: 260px"><h2 class="t-label hm-grew-l">Your brain grew</h2><div class="hm-grew-row"><p class="t-display hm-grew-n">+11</p></div></section>'
+    probe = add(html) + (
+        "(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.hm-grew-n'));"
+        " return r.getBoundingClientRect().top - document.querySelector('.hm-grew-l').getBoundingClientRect().bottom; })()"
+    )
+    assert forced_page(tmp_path, live, "#home", "!!document.querySelector('.ks')", probe) >= 0
+
+
+def test_a_ghost_button_is_underlined_under_forced_colours(live, tmp_path):
+    # F5: transparent, borderless and plain looked like text (a bare one, so no screen's own underline rule hides the miss)
+    probe = (
+        add('<button id="kf-ghost" class="k-btn" data-variant="ghost">See all</button>')
+        + "getComputedStyle(document.getElementById('kf-ghost')).textDecorationLine"
+    )
+    assert "underline" in forced_page(
+        tmp_path, live, "#home", "!!document.querySelector('.k-btn')", probe, dash=False
+    )
+
+
+def test_the_palette_search_box_draws_a_highlight_ring_under_forced_colours(live, tmp_path):
+    # F4: the box-shadow underline is dropped in forced colours, so only the caret showed
+    probe = f"(() => {{ const s = getComputedStyle(document.querySelector('.pal-input')); return [s.outlineStyle, s.outlineColor, {sys_color('Highlight', 'outlineColor')}]; }})()"
+    style, color, want = forced_page(
+        tmp_path,
+        live,
+        "#home",
+        "!!document.querySelector('.ks-search')",
+        probe,
+        steps=[click(".ks-search"), until("!!document.querySelector('.pal-input')")],
+    )
+    assert style == "solid" and color == want, (style, color, want)
+
+
+# F6 and F7 are cascade rules on kit pieces that need a state a demo page seldom has (an app not found, a sheet open), so a throwaway element takes the real classes
+def test_a_disabled_checkbox_and_the_scrim_name_system_colours_under_forced_colours(live, tmp_path):
+    probe = (
+        '(() => { const d = document.createElement(\'div\'); d.innerHTML = \'<label class="kr-label"><button class="k-box" data-disabled></button> x</label><div class="scrim"></div>\'; document.body.appendChild(d);'
+        " const c = (e, p) => getComputedStyle(d.querySelector(e))[p], k = (n, p) => { const i = document.createElement('i'); i.style.cssText = 'forced-color-adjust: none; ' + p.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) + ': ' + n; document.body.appendChild(i); return getComputedStyle(i)[p]; };"
+        " return { box: [c('.k-box', 'borderTopColor'), k('GrayText', 'borderTopColor')], opacity: c('.k-box', 'opacity'), label: [c('.kr-label', 'color'), k('GrayText', 'color')],"
+        " scrim: [c('.scrim', 'backgroundColor'), k('Canvas', 'backgroundColor')], scrimOpacity: c('.scrim', 'opacity') }; })()"
+    )
+    v = forced_page(tmp_path, live, "", "true", probe, dash=False)
+    assert v["box"][0] == v["box"][1] and v["opacity"] == "1", v
+    assert v["label"][0] == v["label"][1], v
+    assert v["scrim"][0] == v["scrim"][1] and v["scrimOpacity"] == "0.6", v

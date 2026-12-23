@@ -137,6 +137,7 @@ html[data-input="key"] .dialog, html[data-input="key"] .scrim { transition-durat
   .slip { forced-color-adjust: none; background: Highlight; }
   .job-bar::after { forced-color-adjust: none; background: CanvasText; }
   .hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; }
+  .scrim { forced-color-adjust: none; background: Canvas; opacity: 0.6; } /* the scrim paints nothing by default; the page behind a sheet stays readable but dimmed */
 }
 
 /* ---- a date: a plain quiet label ---- */
