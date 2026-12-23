@@ -3,6 +3,7 @@ the background once stale, and dropped by `forget`. Nothing here reads the vault
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
@@ -11,6 +12,8 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "KEEP_S",
+    "Checking",
+    "peeking",
     "_kept",
     "_kept_lock",
     "kept",
@@ -26,10 +29,27 @@ __all__ = [
 KEEP_S = 30.0
 _kept: dict = {}  # key -> [monotonic time, answer, refreshing]
 _kept_lock = threading.Lock()
+_peek = threading.local()
 
 
-def kept(key, fn):
-    """`fn()`'s answer kept under `key` (see KEEP_S)."""
+class Checking(Exception):  # noqa: N818  (a state, not an error)
+    """A slow probe has no kept answer yet and this read is not allowed to wait for one."""
+
+
+@contextlib.contextmanager
+def peeking():
+    """For the block, on this thread, `kept(..., slow=True)` raises `Checking` instead of running
+    a probe that has no kept answer: the first Status read made while the start-up warm-up is
+    still asking them answers at once, with "Checking" rows, and the warm-up fills the answers."""
+    _peek.on = True
+    try:
+        yield
+    finally:
+        _peek.on = False
+
+
+def kept(key, fn, *, slow: bool = False):
+    """`fn()`'s answer kept under `key` (see KEEP_S). `slow` probes defer to `peeking`."""
     with _kept_lock:
         hit = _kept.get(key)
         if hit is not None:
@@ -37,6 +57,8 @@ def kept(key, fn):
                 hit[2] = True
                 threading.Thread(target=_refresh, args=(key, fn, hit), daemon=True).start()
             return hit[1]
+    if slow and getattr(_peek, "on", False):
+        raise Checking
     v = fn()
     with _kept_lock:
         _kept[key] = [time.monotonic(), v, False]

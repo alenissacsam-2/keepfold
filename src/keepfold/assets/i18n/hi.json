@@ -249,6 +249,7 @@
   "Check github.com for new Keepfold versions (it sends nothing about you).": "Keepfold के नए वर्शन के लिए github.com देखें (आपके बारे में कुछ नहीं भेजता)।",
   "Check this file": "यह फ़ाइल जाँचें",
   "Checked {when}": "{when} जाँचा गया",
+  "Checking": "जाँच हो रही है",
   "Checking the file…": "फ़ाइल जाँची जा रही है…",
   "Checks that Keepfold and your notes folder are working, and finds common problems.": "जाँचता है कि Keepfold और आपका नोट्स फ़ोल्डर ठीक चल रहे हैं, और आम गड़बड़ियाँ ढूँढता है।",
   "Choose a file": "फ़ाइल चुनें",
