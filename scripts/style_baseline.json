@@ -151,11 +151,6 @@
   "src/keepfold/egress.py": {
    "positional_args": 1
   },
-  "src/keepfold/entry.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1
-  },
   "src/keepfold/events.py": {
    "cognitive": 5,
    "cyclomatic": 2,
@@ -224,11 +219,6 @@
   "src/keepfold/lesson_health.py": {
    "cognitive": 2
   },
-  "src/keepfold/lint.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1
-  },
   "src/keepfold/logwriter.py": {
    "cognitive": 1
   },
@@ -244,11 +234,6 @@
   },
   "src/keepfold/mcp_adapter.py": {
    "cognitive": 1
-  },
-  "src/keepfold/mcp_server.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1
   },
   "src/keepfold/mcp_text.py": {
    "cognitive": 1

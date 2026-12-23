@@ -90,11 +90,6 @@ def settings() -> tuple[bool, int | None]:
     return _SETTINGS[1]
 
 
-def reset_settings() -> None:
-    global _SETTINGS
-    _SETTINGS = (0.0, (True, None))
-
-
 def hot_df(pages: int) -> int:
     over = settings()[1]
     return over if over is not None else max(HOT_DF_MIN, int(pages * HOT_DF_SHARE))

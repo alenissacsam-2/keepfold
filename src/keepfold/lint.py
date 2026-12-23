@@ -11,7 +11,8 @@ import contextlib
 import datetime as dt
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 from keepfold import decay
 from keepfold.catalog import page_slug
@@ -167,171 +168,298 @@ def lint_report(
     now = now or dt.datetime.now()
     if notes is None:
         notes = list(read_notes(vault))
-    kinds_of: dict[str, list[str]] = {}
-    by_id: dict[str, list] = {}
+    pages = _Pages.build(vault, notes, now, withheld)
+    found = _Findings()
+    _check_id_clash(found, pages)
+    _check_sync_conflicts(found, vault)
     for n in notes:
-        kinds_of.setdefault(n.id, []).append(n.kind)
-        by_id.setdefault(n.id, []).append(n)
-    merged = {n.id for n in notes if n.kind == "concept" and n.fields.get("merged_into")}
-    out: list[dict] = []
-    totals: Counter = Counter()
+        if not is_private(n):
+            _check_page(found, pages, n)
+    today = (now - DAY_ROLLOVER).date().isoformat()  # `now` is naive local time
+    _check_expired_claims(found, vault, pages, today)
+    _check_recorded_contradictions(found, vault, pages)
+    _check_pending_contradictions(found, vault, pages, today)
+    _check_old_fleeting(found, vault, now)
+    return found.report()
 
-    def add(kind: str, id: str, detail) -> None:
-        # only what the cut keeps is built: a vault of 50,000 pages finds hundreds of thousands
-        # of missing links, and `detail` (a string, or a function of none that gives it) is
-        # formatted for the first KIND_CAP of a kind only; every one counts in `totals`
-        totals[kind] += 1
-        if totals[kind] <= KIND_CAP.get(kind, MAX_FINDINGS):
-            out.append({"kind": kind, "id": id, "detail": detail() if callable(detail) else detail})
 
-    private_ids = {n.id for n in notes if is_private(n)}
-    for id, kinds in sorted(kinds_of.items()):
-        if len(kinds) > 1 and id not in private_ids:
-            add("id_clash", id, f"used by {', '.join(kinds)}")
+@dataclass
+class _Pages:
+    """What the per-page checks share: the pages walked once, and what is worked out from them."""
 
+    notes: list
+    now: dt.datetime
+    withheld: set[str]
+    kinds_of: dict[str, list[str]]  # page id -> the kinds that use it
+    by_id: dict[str, list]
+    merged: set[str]  # concept ids merged into another
+    private_ids: set[str]
+    edges: dict  # (kind, id) -> (frontmatter targets, body targets)
+    inbound: Counter  # id -> how many pages link to it
+    mention: tuple | None  # _mention_re's result
+    scan: Callable | None  # _mention_scanner's function
+    used: dict  # playbook id -> its last use (lesson_health.health)
+    people: list[str]  # titles of the public person notes
+
+    @classmethod
+    def build(cls, vault: Vault, notes: list, now: dt.datetime, withheld: set[str]) -> _Pages:
+        """Walk `notes` once for ids, links, mention titles, playbook uses and people."""
+        from keepfold import lesson_health
+
+        kinds_of: dict[str, list[str]] = {}
+        by_id: dict[str, list] = {}
+        for n in notes:
+            kinds_of.setdefault(n.id, []).append(n.kind)
+            by_id.setdefault(n.id, []).append(n)
+        merged = {n.id for n in notes if n.kind == "concept" and n.fields.get("merged_into")}
+        edges, inbound = {}, Counter()
+        for n in notes:
+            fm, body = _out_edges(n.fields, n.body)
+            edges[(n.kind, n.id)] = (fm, body)
+            for t in (fm | body) & kinds_of.keys():
+                if t != n.id:
+                    inbound[t] += 1
+        mention = _mention_re(notes, merged)
+        used = lesson_health.health(EventLog(vault).iter_events())
+        people = [
+            t
+            for n in notes
+            if n.kind == "person"
+            and not is_private(n)
+            and len(t := str(n.fields.get("title") or "").strip()) >= 3
+        ]
+        return cls(
+            notes=notes,
+            now=now,
+            withheld=withheld,
+            kinds_of=kinds_of,
+            by_id=by_id,
+            merged=merged,
+            private_ids={n.id for n in notes if is_private(n)},
+            edges=edges,
+            inbound=inbound,
+            mention=mention,
+            scan=_mention_scanner(mention) if mention else None,
+            used=used,
+            people=people,
+        )
+
+
+class _Findings:
+    """The findings kept so far, capped per kind, and every kind's total before the cut."""
+
+    def __init__(self) -> None:
+        self.out: list[dict] = []
+        self.totals: Counter = Counter()
+
+    def add(self, kind: str, id: str, detail) -> None:
+        """Count a finding; keep it only while its kind is under its cap. `detail` (a string, or
+        a function of none that gives it) is formatted for the kept ones only: a vault of 50,000
+        pages finds hundreds of thousands of missing links."""
+        self.totals[kind] += 1
+        if self.totals[kind] <= KIND_CAP.get(kind, MAX_FINDINGS):
+            detail = detail() if callable(detail) else detail
+            self.out.append({"kind": kind, "id": id, "detail": detail})
+
+    def report(self) -> tuple[list[dict], dict]:
+        """(the kept findings sorted by SEVERITY and cut at MAX_FINDINGS, the totals)."""
+        rank = {k: i for i, k in enumerate(SEVERITY)}
+        self.out.sort(key=lambda f: rank.get(f["kind"], len(SEVERITY)))  # stable: vault order
+        return self.out[:MAX_FINDINGS], dict(self.totals)
+
+
+def _check_id_clash(found: _Findings, pages: _Pages) -> None:
+    """A page id used by two kinds (never a private page's)."""
+    for id, kinds in sorted(pages.kinds_of.items()):
+        if len(kinds) > 1 and id not in pages.private_ids:
+            found.add("id_clash", id, f"used by {', '.join(kinds)}")
+
+
+def _check_sync_conflicts(found: _Findings, vault: Vault) -> None:
+    """Sync tools' conflict copies of a page."""
     from keepfold import sync_copies
-    from keepfold.prime import PLAYBOOK_TAG  # prime -> ... -> lint: circular at top level
 
     for copy, orig in sync_copies.find_visible(vault)[0]:  # never a private page's
-        add(
+        found.add(
             "sync_conflict",
             plain(copy),
             f"a sync conflict copy of {plain(orig)}: open both, "
             "keep what you want in the original, delete the copy",
         )
 
-    edges, inbound = {}, Counter()
-    for n in notes:
-        fm, body = _out_edges(n.fields, n.body)
-        edges[(n.kind, n.id)] = (fm, body)
-        for t in (fm | body) & kinds_of.keys():
-            if t != n.id:
-                inbound[t] += 1
 
-    mention = _mention_re(notes, merged)
-    scan = _mention_scanner(mention) if mention else None
-    from keepfold import lesson_health
+def _check_page(found: _Findings, pages: _Pages, n) -> None:
+    """Every per-page check, for one public page `n`, in the order the findings are made."""
+    _check_links(found, pages, n)
+    _check_resource_covers(found, n)
+    _check_playbook(found, pages, n)
+    _check_stale_project(found, pages.now, n)
+    _check_permanent_note(found, n)
+    _check_summary_and_related(found, pages, n)
+    _check_unlinked_mentions(found, pages, n)
 
-    used = lesson_health.health(EventLog(vault).iter_events())  # last use of a playbook
-    people = [
-        t
-        for n in notes
-        if n.kind == "person"
-        and not is_private(n)
-        and len(t := str(n.fields.get("title") or "").strip()) >= 3
-    ]
-    for n in notes:
-        if is_private(n):
-            continue
-        fm, body = edges[(n.kind, n.id)]
-        for t in sorted(fm | body):
-            if t not in kinds_of and not t.startswith("raw/"):
-                add(
-                    "missing_link",
-                    n.id,
-                    lambda t=t: f"links to [[{plain(t, 60)}]], which does not exist",
-                )
-        linked = (fm | body) & kinds_of.keys()  # not `- {n.id}` over the keys: a copy of all
-        linked.discard(n.id)
-        if not linked and not inbound[n.id] and n.kind not in NOT_ORPHANS:
-            add("orphan", n.id, "no links in or out")
-        imported = n.kind == "resource" and bool(_IMPORTED_RE.search(n.body[:600]))
-        if (
-            n.kind == "resource"
-            and not imported
-            and not _edge_targets(n.fields.get("covers") or [])
-        ):
-            add("resource_no_covers", n.id, "covers lists no concept")
-        tags = n.fields.get("tags")
-        if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
-            for why in too_specific(n.body, people):
-                add("too_specific", n.id, why)
-            if why := stale_lesson(n, by_id, used, now):
-                add("stale_lesson", n.id, why)
-        if n.kind == "project" and n.fields.get("status") == "active":
-            age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
-            if age > STALE_PROJECT_DAYS:
-                add("stale_project", n.id, f"active, not updated for {age} days")
-        if n.kind == "note" and n.fields.get("note_type") == "permanent":
-            words = len(n.body.split())
-            if words > LONG_NOTE_WORDS:
-                add("long_note", n.id, f"{words} words; split it into atomic notes")
-            if not str(n.fields.get("summary") or "").strip():
-                add("no_summary", n.id, "permanent note has no summary")
-            links = _links_section(n.body)
-            if not links:
-                add("links_no_reason", n.id, "## Links is empty")
-            elif any(_BARE_LINK_RE.match(ln) for ln in links):
-                add("links_no_reason", n.id, "a ## Links bullet has no reason")
-        if n.kind not in NOT_ORPHANS and (why := weak_summary(n.fields)):  # me/ labels
-            add("weak_summary", n.id, why)
-        for t in sorted(_edge_targets(n.fields.get("related") or [])):
-            if t in merged:
-                add("merged_related", n.id, f"related points at [[{t}]], which was merged")
-        if mention and n.kind not in NOT_ORPHANS and not imported:
-            text = _ANY_LINK_RE.sub(" ", n.body) if "[[" in n.body else n.body
-            for low, (a, b) in sorted(scan(text).items()):
-                cid = mention[1].get(low)  # None if case folding differs from lower()
-                if cid and cid != n.id and cid not in fm and cid not in body:
-                    add(
-                        "unlinked_mention",
-                        n.id,
-                        lambda t=text[a:b], cid=cid: f"mentions '{plain(t, 60)}' without [[{cid}]]",
-                    )
 
+def _check_links(found: _Findings, pages: _Pages, n) -> None:
+    """Links to pages that do not exist, and a page nothing links to or from."""
+    fm, body = pages.edges[(n.kind, n.id)]
+    for t in sorted(fm | body):
+        if t not in pages.kinds_of and not t.startswith("raw/"):
+            found.add(
+                "missing_link",
+                n.id,
+                lambda t=t: f"links to [[{plain(t, 60)}]], which does not exist",
+            )
+    linked = (fm | body) & pages.kinds_of.keys()  # not `- {n.id}` over the keys: a copy of all
+    linked.discard(n.id)
+    if not linked and not pages.inbound[n.id] and n.kind not in NOT_ORPHANS:
+        found.add("orphan", n.id, "no links in or out")
+
+
+def _is_imported(n) -> bool:
+    """Whether `n` is an imported resource page (a chat, YouTube, NotebookLM)."""
+    return n.kind == "resource" and bool(_IMPORTED_RE.search(n.body[:600]))
+
+
+def _check_resource_covers(found: _Findings, n) -> None:
+    """A resource that covers no concept (an imported one is filed by topic instead)."""
+    if (
+        n.kind == "resource"
+        and not _is_imported(n)
+        and not _edge_targets(n.fields.get("covers") or [])
+    ):
+        found.add("resource_no_covers", n.id, "covers lists no concept")
+
+
+def _check_playbook(found: _Findings, pages: _Pages, n) -> None:
+    """A playbook lesson that is too specific to fire again, or may be stale."""
+    from keepfold.prime import PLAYBOOK_TAG  # prime -> ... -> lint: circular at top level
+
+    tags = n.fields.get("tags")
+    if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
+        for why in too_specific(n.body, pages.people):
+            found.add("too_specific", n.id, why)
+        if why := stale_lesson(n, pages.by_id, pages.used, pages.now):
+            found.add("stale_lesson", n.id, why)
+
+
+def _check_stale_project(found: _Findings, now: dt.datetime, n) -> None:
+    """An active project not touched for STALE_PROJECT_DAYS."""
+    if n.kind == "project" and n.fields.get("status") == "active":
+        age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
+        if age > STALE_PROJECT_DAYS:
+            found.add("stale_project", n.id, f"active, not updated for {age} days")
+
+
+def _check_permanent_note(found: _Findings, n) -> None:
+    """A permanent note that is long, has no summary, or has no reasons in its ## Links."""
+    if not (n.kind == "note" and n.fields.get("note_type") == "permanent"):
+        return
+    words = len(n.body.split())
+    if words > LONG_NOTE_WORDS:
+        found.add("long_note", n.id, f"{words} words; split it into atomic notes")
+    if not str(n.fields.get("summary") or "").strip():
+        found.add("no_summary", n.id, "permanent note has no summary")
+    links = _links_section(n.body)
+    if not links:
+        found.add("links_no_reason", n.id, "## Links is empty")
+    elif any(_BARE_LINK_RE.match(ln) for ln in links):
+        found.add("links_no_reason", n.id, "a ## Links bullet has no reason")
+
+
+def _check_summary_and_related(found: _Findings, pages: _Pages, n) -> None:
+    """A summary that helps findability little, and `related` pointing at a merged concept."""
+    if n.kind not in NOT_ORPHANS and (why := weak_summary(n.fields)):  # me/ labels
+        found.add("weak_summary", n.id, why)
+    for t in sorted(_edge_targets(n.fields.get("related") or [])):
+        if t in pages.merged:
+            found.add("merged_related", n.id, f"related points at [[{t}]], which was merged")
+
+
+def _check_unlinked_mentions(found: _Findings, pages: _Pages, n) -> None:
+    """A concept title written in the text of `n` without a link to it."""
+    mention = pages.mention
+    if not (mention and n.kind not in NOT_ORPHANS and not _is_imported(n)):
+        return
+    fm, body = pages.edges[(n.kind, n.id)]
+    text = _ANY_LINK_RE.sub(" ", n.body) if "[[" in n.body else n.body
+    for low, (a, b) in sorted(pages.scan(text).items()):
+        cid = mention[1].get(low)  # None if case folding differs from lower()
+        if cid and cid != n.id and cid not in fm and cid not in body:
+            found.add(
+                "unlinked_mention",
+                n.id,
+                lambda t=text[a:b], cid=cid: f"mentions '{plain(t, 60)}' without [[{cid}]]",
+            )
+
+
+def _check_expired_claims(found: _Findings, vault: Vault, pages: _Pages, today: str) -> None:
+    """Live claims past their `(until ...)` date: served no more, but never moved automatically."""
     from keepfold import claims  # claims -> reflect -> lint: a top-level import is circular
 
-    today = (now - DAY_ROLLOVER).date().isoformat()  # `now` is naive local time
-    for r in claims.rows(vault):  # agenda 4: served no more, but never moved automatically
+    for r in claims.rows(vault):  # agenda 4
         if (
             r["status"] == "live"
             and (until := claims.expired(r["text"], today))
-            and r["page"] not in withheld
-            and r["page"] not in private_ids
+            and r["page"] not in pages.withheld
+            and r["page"] not in pages.private_ids
         ):
-            add(
+            found.add(
                 "expired_claim",
                 f"me/{r['page']}",
                 f"'{plain(r['text'], 60)}' is past its "
                 f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')",
             )
+
+
+def _check_recorded_contradictions(found: _Findings, vault: Vault, pages: _Pages) -> None:
+    """Two live claims that events recorded as an update or supersede pair."""
+    from keepfold import claims  # claims -> reflect -> lint: a top-level import is circular
+
+    hidden = pages.withheld
     live = {(r["page"], r["id"]) for r in claims.rows(vault) if r["status"] == "live"}
     for old, new, why, _ in claims.recorded_pairs(EventLog(vault).iter_events())[0].values():
         # only what events already recorded (an update_of or supersedes pair): no model call
         if (
             old in live
             and new in live
-            and new[0] not in withheld
-            and old[0] not in withheld
-            and new[0] not in private_ids
-            and old[0] not in private_ids
+            and new[0] not in hidden
+            and old[0] not in hidden
+            and new[0] not in pages.private_ids
+            and old[0] not in pages.private_ids
         ):
-            add(
+            found.add(
                 "contradiction",
                 f"me/{new[0]}",
                 f"a recorded {why} pair: two live lines on "
                 f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both",
             )
+
+
+def _check_pending_contradictions(
+    found: _Findings, vault: Vault, pages: _Pages, today: str
+) -> None:
+    """The night's waiting contradiction flags, ids only (no text)."""
     from keepfold.night import nli
 
-    for f in nli.pending(vault, today):  # the night's waiting flags, ids only (no text)
+    for f in nli.pending(vault, today):
         ids = [f["a"]["page"], f["b"]["page"]]
-        if not set(ids) & (withheld | private_ids):
-            add(
+        if not set(ids) & (pages.withheld | pages.private_ids):
+            found.add(
                 "contradiction",
                 ids[0],
                 f"[[{ids[0]}]] and [[{ids[1]}]] may disagree "
                 "(the night's check); open both and answer in Review",
             )
+
+
+def _check_old_fleeting(found: _Findings, vault: Vault, now: dt.datetime) -> None:
+    """Fleeting inbox lines older than FLEETING_DAYS."""
     for text, since in old_fleeting(vault, now):
-        add(
+        found.add(
             "old_fleeting",
             f"inbox:{page_slug(text)}",
             f"fleeting since {since}; process it into a note or drop it",
         )
-    rank = {k: i for i, k in enumerate(SEVERITY)}
-    out.sort(key=lambda f: rank.get(f["kind"], len(SEVERITY)))  # stable: vault order within
-    return out[:MAX_FINDINGS], dict(totals)
 
 
 def _words(text) -> set[str]:
