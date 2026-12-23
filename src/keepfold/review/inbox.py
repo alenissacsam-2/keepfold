@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from keepfold import claims
-from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
+from keepfold.unconfirmed import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 
 from . import changes, claim_rows, limits
 

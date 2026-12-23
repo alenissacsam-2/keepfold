@@ -46,6 +46,7 @@ from anyio.streams.buffered import BufferedByteReceiveStream
 from keepfold import atomic, prefetch
 from keepfold import brain_proto as proto
 from keepfold.brain_proto import BrainPaths, paths, vault_key
+from keepfold.codemtime import newest_py
 
 IDLE_S = 20 * 60  # no connection and no call this long: exit
 DRAIN_S = 5.0  # after the listener stops, how long calls in flight may finish
@@ -351,8 +352,8 @@ def take_over(vault: Path, *, wait_s: float = 10.0) -> Election | None:
 
 
 def _code_mtime() -> float:
-    """Newest mtime of the keepfold package's .py files, as tools.restart._code_mtime reads it."""
-    return max((p.stat().st_mtime for p in Path(__file__).parent.rglob("*.py")), default=0.0)
+    """Newest mtime of the keepfold package's .py files (as tools.restart._code_mtime reads it)."""
+    return newest_py(Path(__file__).parent)
 
 
 def code_id(mtime: float | None = None) -> str:

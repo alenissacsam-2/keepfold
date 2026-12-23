@@ -6,16 +6,15 @@ import datetime as dt
 import re
 from collections import Counter
 
-from keepfold import learning_eval, planner
 from keepfold.events import EventLog, local_day
 from keepfold.index import EDGE_KEYS, _edge_targets
 from keepfold.lint import old_fleeting
 from keepfold.loops import parse_day
 from keepfold.render import plain
 from keepfold.session import AUTO_JOURNAL
+from keepfold.unconfirmed import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
 from keepfold.vault import Vault, is_private, read_notes
 
-UNCONFIRMED = "## About me (unconfirmed)"
 EMERGING_KINDS = ("note", "resource", "decision", "project")
 EMERGING_DAYS = 14
 MIN_SHARED = 2
@@ -24,15 +23,14 @@ PORTRAIT_DAYS = 30
 PORTRAIT_SAMPLE = 10
 PORTRAIT_MIN_LINES = 5  # journal lines in the window not written by a session close
 _CONFIRMED = re.compile(r"\(confirmed (\d{4}-\d{2}-\d{2})\)")
-# `(proposed DAY)`, later `(proposed DAY, me/<page>)`: the page the app's Approve writes
-_PROPOSED = re.compile(r"\s*\(proposed (\d{4}-\d{2}-\d{2})(?:, me/([a-z-]+))?\)\s*$")
-UNCONFIRMED_DAYS = 60
 
 
 def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     """me/portrait.md is due when it has no `## YYYY-MM` section in the last 30 days and the
     window holds PORTRAIT_MIN_LINES journal lines besides session-close ones; `pack` is
     the data to draft the next one from. Read-only."""
+    from keepfold import planner  # heavy; the hooks and MCP start need not load it
+
     today = dt.date.fromisoformat(local_day(now))
     start = today - dt.timedelta(days=PORTRAIT_DAYS)
 
@@ -180,7 +178,7 @@ def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
 
 def reflect(vault: Vault, catalog, now: dt.datetime) -> dict:
     """`now` is aware (the server clock); file times and inbox dates are local."""
-    from keepfold import claims  # it imports this module
+    from keepfold import claims, learning_eval, planner  # heavy; kept off the import path
 
     local = now.astimezone().replace(tzinfo=None)
     rows, dropped = unconfirmed(vault, local_day(now))

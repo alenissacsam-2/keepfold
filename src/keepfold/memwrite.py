@@ -47,7 +47,7 @@ from keepfold import chat_import, claims, fact_harvest, memrec, sources, tombsto
 from keepfold.catalog import page_slug
 from keepfold.events import EventLog, live, local_day
 from keepfold.prime import PLAYBOOK_TAG
-from keepfold.reflect import UNCONFIRMED
+from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import Vault, VaultError
 
 LEDGER_DIR = ".keepfold/imports"
