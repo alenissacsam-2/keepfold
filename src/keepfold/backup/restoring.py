@@ -109,6 +109,7 @@ def restore(
     passphrase: str | None = None,
     recovery_key: str | None = None,
     ask: Callable[[dict], bool] | None = None,
+    identities: list | None = None,
 ) -> Path:
     """Unpack backup `zp` into `dest`, a new or empty folder. `zp` is a plain zip or a sealed
     `.zip.age` (the first bytes decide). A sealed file is opened with this device's recovery
@@ -131,11 +132,13 @@ def restore(
     files. `ask`, when given, is called once, before anything is unpacked, with {"settings": the
     backup's allowed settings or None, "chats": how many chat files it holds}; it returns True to
     put the chats back into `dest/.keepfold/browse/chat`. Applying the settings is the caller's
-    (`apply_settings`, after the restore). With no `ask`, neither comes back. Returns `dest`."""
+    (`apply_settings`, after the restore). With no `ask`, neither comes back. `identities`: the
+    keys to open a sealed file with, in place of the recovery key, passphrase and keyring (a
+    device's first copy from another device, `backup_for_device`). Returns `dest`."""
     zp, dest = Path(zp).resolve(), Path(dest).resolve()
     checks._require_empty(dest)
     with ExitStack() as stack:
-        z, sealed = opening._open_zip(zp, passphrase, recovery_key, stack)
+        z, sealed = opening._open_zip(zp, passphrase, recovery_key, stack, identities)
         infos = z.infolist()
         names = checks._check_members(z, infos, sealed)
         old = checks._zip_stamp(z)
