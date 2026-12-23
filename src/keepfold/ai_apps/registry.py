@@ -19,7 +19,7 @@ from .json_targets import (
     RuleJson,
     Windsurf,
 )
-from .other_apps import CLINE_ID, Antigravity, LMStudio, Zed
+from .other_apps import CLINE_ID, Antigravity, LMStudio, OpenClaw, OpenCode, Zed
 from .rules import Rules
 
 __all__ = (
@@ -137,6 +137,9 @@ def targets() -> list:
             lambda: h() / ".junie" / "mcp" / "mcp.json",
             home=lambda: h() / ".junie",
         ),
+        # OpenClaw and OpenCode: mcp.servers in their own config files (see other_apps.py)
+        OpenClaw(),
+        OpenCode(),
     ]
 
 

@@ -83,7 +83,10 @@ class JsonTarget:
         return {**self.extra, **base}
 
     def snippet(self, base: dict) -> str:
-        return json.dumps({self.key: {NAME: self.entry(base)}}, indent=2)
+        tree: dict = {NAME: self.entry(base)}
+        for part in reversed(self.key.split(".")):  # "mcp.servers" nests
+            tree = {part: tree}
+        return json.dumps(tree, indent=2)
 
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
         out = []
