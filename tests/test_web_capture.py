@@ -23,6 +23,7 @@ SRC = ROOT / "web" / "src"
 UP = "http://127.0.0.1:%d/capture?t=%s"
 SAID = "Added to today’s journal 14:05"
 JOURNAL = "Enter adds it to today’s journal. Esc closes."
+JOURNAL_TYPED = "Enter adds it to today’s journal. //fact: saves it about you. Esc closes."  # the hint once a plain line is typed
 
 # the page's own /api/capture* calls are answered here (and recorded); everything else is real
 STUB = r"""
@@ -105,7 +106,7 @@ def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_th
     assert (
         'id="cap"' in html
         and 'maxlength="1000"' in html
-        and 'placeholder="A thought, a link, or //fact: …"' in html
+        and 'placeholder="Write a thought or paste a link"' in html
     )
     assert (
         'aria-describedby="cap-hint"' in html
@@ -188,12 +189,12 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
     by = out["by"]
     assert by["first"] == [JOURNAL, "cap", "light" if theme == "day" else "dark"]
     assert [by[f"k{i}"] for i in range(6)] == [
-        JOURNAL,
+        JOURNAL_TYPED,
         "Enter saves this link. Esc closes.",
         "Enter saves it about you (//fact). Esc closes.",
         "Enter saves it as your preference (//pref). Esc closes.",
         "Enter forgets it about you (//forget). Esc closes.",
-        JOURNAL,
+        JOURNAL_TYPED,
     ]
     assert by["addr"] == ["/capture", ""]
     assert by["bg"] == ("rgb(255, 253, 251)" if theme == "day" else "rgb(30, 28, 35)")  # --cardbg
@@ -220,13 +221,16 @@ def test_the_theme_follows_the_storage_event_and_the_legacy_key_is_read(tmp_path
             ev(f"(localStorage.clear(), window.dispatchEvent(new Event('storage')), {t})"),
         ],
     )
-    assert out["vals"] == [
-        None,
-        "dark",
-        "light",
-        "dark",
-        None,
-    ]  # chosen only; else the system decides
+    assert (
+        out["vals"]
+        == [
+            "light",
+            "dark",
+            "light",
+            "dark",
+            "light",
+        ]
+    )  # a chosen theme wins; else the device's scheme (light here), set by the script: the page's script is on, so the script-less media block is off
 
 
 # ---- a refusal ----
@@ -300,10 +304,7 @@ def test_a_refusal_stays_with_the_torn_glyph_and_the_text_kept(tmp_path, url):
         "cap",
         "//fact: BAD line",
     ]
-    assert (
-        by["typed"] == ["Enter adds it to today’s journal. Esc closes.", "cap-hint", "fixed"]
-        and by["torn_after"] is False
-    )
+    assert by["typed"] == [JOURNAL_TYPED, "cap-hint", "fixed"] and by["torn_after"] is False
     assert by["lost"] == "This box lost its key. Quit Keepfold and start it again."
     assert by["broken"] == "The app answered 500."
     assert by["html"] == ['<b>bold</b> <a href="https://x.example">link</a>', 0]
@@ -355,7 +356,7 @@ def test_a_save_shows_the_result_with_happy_eyes_then_clears_and_hides(tmp_path,
     assert by["check"] is True and by["torn"] is False and by["state"] == "saving"
     assert ["cap-slip", 300] in by["anims"] and ["mascot-happy", 150] in by["anims"]
     assert by["eyes"] == [True, False] and by["after_eyes"] == [False, True]
-    assert by["size"] == [24, 18]  # the mascot, eyes only, at 24 px
+    assert by["size"] == [24, 28]  # the 24 px box mark (Logo geometry), not the eyes-only crop
     assert by["after"] == [JOURNAL, "cap-hint", ""] and by["state_after"] == "idle"
     assert 1150 <= by["ms"] <= 1500  # SHOW_MS is 1200
     posts = by["posts"]
@@ -816,3 +817,34 @@ def test_screenshots(tmp_path, url):
         reduced=True,
     )
     assert out["errors"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_with_no_theme_chosen_a_dark_device_gets_the_dark_box_and_the_hint_names_fact_after_a_keystroke(
+    tmp_path, url
+):
+    scheme = {"op": "media", "features": [{"name": "prefers-color-scheme", "value": "dark"}]}
+    out = go(
+        tmp_path,
+        url,
+        [
+            scheme,
+            until("document.documentElement.dataset.theme === 'dark'"),
+            ("bg", ev("getComputedStyle(document.body).backgroundColor")),
+            ("ph", ev("document.getElementById('cap').placeholder")),
+            ("idle", ev("document.getElementById('cap-hint').textContent")),
+            ("typed", TYPE("call mom")),
+            (
+                "mark",
+                ev(
+                    "[document.querySelector('.cap-mascot').getAttribute('width'), document.querySelector('.cap-mascot').getBoundingClientRect().height > 20]"
+                ),
+            ),
+        ],
+    )
+    by = out["by"]
+    assert by["bg"] == "rgb(30, 28, 35)"  # --cardbg at night: not a white sheet
+    assert by["ph"] == "Write a thought or paste a link" and by["idle"] == JOURNAL
+    assert by["typed"] == JOURNAL_TYPED
+    assert by["mark"] == ["24", True]  # the 24 px box mark, not a bare black rectangle

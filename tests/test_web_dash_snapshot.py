@@ -63,7 +63,7 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
             ),
             E(
                 "controls",
-                "[[...document.querySelectorAll('.ks-side a')].map((a) => a.getAttribute('href')), document.querySelectorAll('#notices .k-btn, .k-chip-icon, .ks-dock, .ks-capture-box').length, [...document.querySelectorAll('.ks-side button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim())]",
+                "[[...document.querySelectorAll('.ks-side a')].map((a) => a.getAttribute('href')), document.querySelectorAll('.ks-update, .k-chip-icon, .ks-dock, .ks-capture-box').length, [...document.querySelectorAll('.ks-side button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim())]",
             ),
             E("chip", CHIP),
             E("eyes", EYES),
@@ -283,7 +283,7 @@ def test_screenshots(tmp_path, url):
                     }
                 ),
             ],
-            [READY, until("!!document.querySelector('#notices .k-btn')", 9000)],
+            [READY, until("!!document.querySelector('#view-home .ks-update')", 9000)],
         ),
         "private": (
             url,

@@ -71,11 +71,11 @@ export default function Brain() {
   useHtmlFlag('fullview', full);
   useEffect(() => { stageCaption(dark); return () => stageCaption(false); }, [dark]);
   useEffect(() => { // the sidebar and tab bar sit behind the full stage: Tab must not reach them
-    const chrome = full ? document.querySelector<HTMLElement>('.ks-chrome') : null;
-    if (!chrome) return;
-    const was = chrome.inert;
-    chrome.inert = true;
-    return () => { chrome.inert = was; };
+    const chrome = full ? [...document.querySelectorAll<HTMLElement>('.ks-chrome')] : []; // the rail, and the tab bar after the page (Shell.tsx)
+    if (!chrome.length) return;
+    const was = chrome.map((c) => c.inert);
+    chrome.forEach((c) => { c.inert = true; });
+    return () => chrome.forEach((c, i) => { c.inert = was[i]; });
   }, [full]);
   if (!D) return null;
   return (

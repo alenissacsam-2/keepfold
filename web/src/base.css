@@ -22,7 +22,7 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
-  white-space: nowrap; clip-path: inset(50%);
+  overflow: hidden; white-space: nowrap; clip-path: inset(50%); /* overflow: a long live-region sentence must not widen the page (a 1 px box still holds scrollable text) */
 }
 
 .skip {
@@ -48,6 +48,17 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transp
 .jobline[data-leaving] { opacity: 0; transform: translateY(100%); transition: opacity var(--dur-toast-out) var(--ease-exit), transform var(--dur-toast-out) var(--ease-exit); }
 @keyframes job-in { from { opacity: 0; transform: translateY(100%); } }
 @keyframes job-fade { from { opacity: 0; } }
+/* a phone: one 44 px line, the step text cut with an ellipsis (its title holds the whole), Cancel an icon (its label still names it) */
+.job-cancel-x { display: none; }
+@media (max-width: 767.98px) {
+  .jobline { flex-wrap: nowrap; gap: 4px 10px; }
+  .job-name { flex: none; }
+  .job-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jobline .job-time { margin-left: 0; }
+  .job-cancel-x { display: block; }
+  .job-cancel-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #job-cancel { padding-inline: 11px; }
+}
 html[data-input="key"] .jobline:not([data-state="idle"]) { animation-name: job-fade; }
 html[data-input="key"] .jobline[data-leaving] { transform: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -88,6 +99,7 @@ html[data-input="key"] .jobline[data-leaving] { transform: none; }
 .toast[data-ending-style] { opacity: 0; transition-duration: var(--dur-toast-out, 150ms); transition-timing-function: var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)); }
 .toast[data-limited] { opacity: 0; pointer-events: none; transition-duration: 120ms; }
 html[data-input="key"] .toast { transition: opacity 120ms linear; }
+@media (max-width: 767.98px) { .toasts { left: 12px; right: 12px; width: auto; } } /* the full width but for a 12 px margin: the toast never touches the screen edges */
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity 120ms linear; } .toast[data-starting-style] { transform: none; } }
 .toast-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .toast-ic { flex: none; align-self: flex-start; margin-top: 2px; }

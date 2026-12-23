@@ -1,7 +1,7 @@
 import { t } from './i18n';
 import { jobWordText } from './job';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CircleX } from 'lucide-react';
+import { CircleX, X } from 'lucide-react';
 import { Btn, Icon } from './kit';
 import { DUR } from './motion';
 import { app } from './state';
@@ -60,9 +60,9 @@ export default function JobLine() {
         {v?.kind === 'bad' && <Icon icon={CircleX} size={14} className="job-fail" />}
         {j ? (j.running ? j.name : t('{name}: {word}', { name: j.name, word: jobWordText(v.word) })) : t('Nothing running.')}
       </span>
-      <span id="job-line" className="job-text">{p ? stepText(p) : j?.running ? j.line : ''}</span>
+      <span id="job-line" className="job-text" title={p ? stepText(p) : j?.running ? j.line : undefined}>{p ? stepText(p) : j?.running ? j.line : ''}</span>
       <span id="job-time" className="job-time">{j ? t('{n} s', { n: Math.round(j.seconds) }) : ''}</span>
-      <Btn sm id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}>{t('Cancel')}</Btn>
+      <Btn sm id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}><Icon icon={X} size={14} className="job-cancel-x" /><span className="job-cancel-label">{t('Cancel')}</span></Btn>
       {v?.kind === 'running' && <span className="job-bar" aria-hidden="true" />}
     </div>
   );

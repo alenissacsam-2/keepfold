@@ -388,6 +388,13 @@ html[data-script="indic"] :is(.vchip, .sp-badge, .cn-tag, .kind, .ks-date) {
   overflow-wrap: anywhere;
 }
 
+/* Indic glyphs have a small x-height: the 11 to 13.5 px labels (the due bars' day names, .t-label, a row's time) read about 9 to 11 px. One px up and never under 12.5.
+   A legend word breaks only where the language does, not inside a conjunct ("തരംതിരിക്കാത്ത / വ"). */
+html[data-script="indic"] .k-bars-days span { font-size: 12.5px; }
+html[data-script="indic"] .t-label { font-size: 14.5px; }
+html[data-script="indic"] .hm-when:not(.hm-otd .hm-when) { font-size: 13.5px; }
+html[data-script="indic"] .bk-key { min-width: 0; overflow-wrap: normal; hyphens: manual; }
+
 /* ======== The sky (was sky.css) ======== */
 /* The sky: the page ground, four static phase layers cross-faded by opacity alone (solar.ts builds them and sets
    --sky-dawn .. --sky-night, each 0..1, and html[data-sky]). Nothing drifts. Gradients run in OKLCH; the stops
@@ -450,7 +457,7 @@ html[data-sky="night"] :is(.ks-dock, .ks-tabs), :root[data-theme="dark"] :is(.ks
   background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-color: transparent; box-shadow: var(--glass-hi), 0 0 0 1px var(--glass-edge), var(--shadow-float);
 }
-:root .toast { -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2); }
+:root .toast { -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2); background-color: color-mix(in srgb, var(--glass-bg) 40%, var(--cardbg)); } /* about 92%: a tile under it never shows through the words (80% was a ghost) */
 /* Matte: the reader holds long text, the welcome guide and the egress dialog hold reading content: the card and the float shadow */
 :root :is(.dsheet, .reader) {
   background-color: var(--cardbg); -webkit-backdrop-filter: none; backdrop-filter: none;

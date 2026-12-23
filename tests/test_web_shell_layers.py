@@ -266,9 +266,11 @@ def test_the_glass_stays_on_floating_layers_in_two_tiers_and_a_card_is_matte_and
     page_toast, over = out["vals"][1], out["vals"][3]
     # Tier 2 (small floating chrome, Chromium): the SVG refraction, then a 10 px blur at saturate(150%) under an 80 % card tint
     tier2 = 'url("#kf-glass") blur(10px) saturate(1.5)'
+    # the toast's tint is the 80 % glass mixed 40:60 into the card: 92 % (an 80 % toast ghosted the tile under its words)
+    toast_tint = "color(srgb 1 0.992157 0.984314 / 0.92)"
     # Tier 1 (a panel that holds text: the sidebar, the menus, the sheets): an 18 px frost at saturate(140%), never refraction
     tier1 = "blur(18px) saturate(1.4)"
-    assert page_toast["toast"][0] == tier2 and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
+    assert page_toast["toast"][0] == tier2 and page_toast["toast"][1] == toast_tint
     assert (
         page_toast["side"][0] == tier1 and page_toast["side"][1] == "rgba(255, 255, 255, 0.8)"
     )  # the sidebar floats: frosted glass
@@ -280,7 +282,7 @@ def test_the_glass_stays_on_floating_layers_in_two_tiers_and_a_card_is_matte_and
         and over["scrim"][0] == "none"
         and over["scrim"][1] == "rgba(23, 21, 28, 0.12)"
     )
-    assert over["toast"][0] == tier2 and over["toast"][1] == "rgba(255, 253, 251, 0.8)"
+    assert over["toast"][0] == tier2 and over["toast"][1] == toast_tint
     assert "filter" not in over["sheet"][2] and "filter" not in over["toast"][2]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 

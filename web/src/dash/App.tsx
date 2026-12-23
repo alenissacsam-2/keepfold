@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
 import { greeting } from '../shell/phase';
-import Notices, { PrivateToggle } from './Notices';
+import Notices, { PrivateToggle, UpdateChip } from './Notices';
 import Palette from './Palette';
 import { dapi } from './api';
 import { installKeys } from './keys';
@@ -118,6 +118,7 @@ export default function DashApp() {
           review={waiting}
           busy={!home}
           notice={<Notices />}
+          headExtra={<UpdateChip />}
           sheetExtra={<PrivateToggle />}
           capture={LIVE ? capture : undefined}
           dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}

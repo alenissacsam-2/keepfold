@@ -430,7 +430,7 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon_only_under_1300(
+def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_sits_in_the_page_head(
     tmp_path, url
 ):
     inst = {"v": "v1", "private": False, "update": {"version": "1.2.3", "mode": "installer"}}
@@ -439,12 +439,12 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
         url,
         [
             READY,
-            U("chip", "!!document.querySelector('#notices .k-btn')", 8000),
+            U("chip", "!!document.querySelector('#view-home .ks-update')", 8000),
             E(
                 "chip",
-                "(() => { const c = document.querySelector('#notices .k-btn'); return [c.tagName, c.title, c.innerText, c.getBoundingClientRect().width > 40]; })()",
+                "(() => { const c = document.querySelector('#view-home .ks-update'); return [c.tagName, c.title, c.innerText, c.getBoundingClientRect().width > 40]; })()",
             ),
-            E("focus", "document.querySelector('#notices .k-btn').focus(); 0"),
+            E("focus", "document.querySelector('#view-home .ks-update').focus(); 0"),
             U("tip", "!!document.querySelector('.tip')"),
             E("tip_text", "document.querySelector('.tip').textContent"),
             E(
@@ -452,7 +452,7 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
                 "document.querySelector('.ks-side a[href$=\"#settings\"]').getAttribute('href')",
             ),
             E("post", "window.__stub['/api/update/apply'] = { ok: true }; 1"),
-            click("#notices .k-btn"),
+            click("#view-home .ks-update"),
             U("toast", "!!document.querySelector('.toast')"),
             E("toast_text", "document.querySelector('.toast').textContent"),
             E("calls", "window.__calls.filter((c) => c.includes('update'))"),
@@ -478,10 +478,10 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
         url,
         [
             READY,
-            U("chip", "!!document.querySelector('#notices .k-btn')", 8000),
+            U("chip", "!!document.querySelector('#view-home .ks-update')", 8000),
             E(
                 "a",
-                "[document.querySelector('#notices .k-btn').tagName, document.querySelector('#notices .k-btn').getAttribute('href')]",
+                "[document.querySelector('#view-home .ks-update').tagName, document.querySelector('#view-home .ks-update').getAttribute('href')]",
             ),
         ],
         init=[STUB, serve(version=other)],
@@ -510,7 +510,9 @@ def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_pa
     assert iw - r <= 32 + 15 and ih - b <= 140 and w <= 400
     out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 700}, *steps], init=page())
     r, b, w, iw, ih = out["by"]["box"]
-    assert w >= iw - 24 and ih - b <= 140  # full width at the bottom, above the tab bar
+    assert (
+        w >= iw - 24 - 15 and ih - b <= 140
+    )  # full width but for a 12 px margin each side (and the stable scrollbar gutter), above the tab bar
     clean(out)
 
 

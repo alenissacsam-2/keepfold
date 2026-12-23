@@ -35,7 +35,7 @@ function theme() {
   }
   const html = document.documentElement;
   if (t === 'day' || t === 'night') html.dataset.theme = t === 'day' ? 'light' : 'dark';
-  else delete html.dataset.theme;
+  else html.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; // System: the page's own script runs, so the media block that styles a script-less page is off (tokens.css)
 }
 // what Enter will do with the line as typed now (the server's own three kinds)
 // whole sentences per kind, so a translation can order the words; the hint always ends "Esc closes."
@@ -49,7 +49,7 @@ function what(text: string) {
     return t('Enter forgets it about you (//forget). Esc closes.');
   }
   if (/^https?:\/\/\S+$/i.test(text.trim())) return t('Enter saves this link. Esc closes.');
-  return t('Enter adds it to today’s journal. Esc closes.');
+  return text.trim() ? t('Enter adds it to today’s journal. //fact: saves it about you. Esc closes.') : t('Enter adds it to today’s journal. Esc closes.');
 }
 function say(text: string, kind?: 'ok' | 'bad') {
   if (msg.textContent !== text) msg.textContent = text; // a live region: only a real change is read out
@@ -247,9 +247,10 @@ const opened = () => {
 window.addEventListener('focus', opened);
 document.addEventListener('visibilitychange', opened);
 window.addEventListener('storage', theme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 // the English in capture.html paints first; these swap in the language table's text
 document.title = t('Quick capture');
-input.placeholder = t('A thought, a link, or //fact: …');
+input.placeholder = t('Write a thought or paste a link');
 input.setAttribute('aria-label', t('Quick capture'));
 list.setAttribute('aria-label', t('Pages you saved'));
 theme();

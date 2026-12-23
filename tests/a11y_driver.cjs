@@ -21,6 +21,7 @@ const CLIPPED = `(() => {
   const bad = [];
   for (const el of document.body.querySelectorAll('*')) {
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+    if (el.closest('.visually-hidden')) continue; // clipped on purpose: a screen reader's words (base.css clips them to a 1 px box)
     const s = getComputedStyle(el);
     const hides = (v) => v === 'hidden' || v === 'clip';
     if (!el.clientWidth && !el.clientHeight) continue;

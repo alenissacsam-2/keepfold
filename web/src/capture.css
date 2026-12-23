@@ -17,7 +17,7 @@ body.capture {
   padding: 12px 24px;
   border: 1px solid var(--hair-solid);
 }
-.cap-mascot { margin-top: 8px; }
+.cap-mascot { margin-top: 0; }
 .cap-field {
   /* the rule under the input: 1 px edge, 2 px ink on focus (the padding gives the pixel back) */
   padding-bottom: 5px;
