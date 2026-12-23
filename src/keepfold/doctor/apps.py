@@ -27,6 +27,7 @@ __all__ = (
     "check_hidden_errors",
     "check_duplicate_servers",
     "check_moved",
+    "check_plugin_hooks",
 )
 
 
@@ -281,6 +282,58 @@ def check_moved(root: Path | None) -> list[tuple[str, str, str, str]]:
                 "Rename "
                 + ", ".join(f"{k} to KEEPFOLD_{k[len('CORTEX_') :]}" for k in old)
                 + ": Keepfold no longer reads the CORTEX_ names.",
+            )
+        )
+    return rows
+
+
+def _hook_keys(hooks_json: Path) -> set[tuple[str, str, str]]:
+    """Every (event, matcher, command) a hooks.json registers."""
+    out = set()
+    for event, groups in (_read_json(hooks_json).get("hooks") or {}).items():
+        for g in groups if isinstance(groups, list) else []:
+            for h in g.get("hooks") or []:
+                out.add((event, g.get("matcher", ""), h.get("command", "")))
+    return out
+
+
+def _hook_label(key: tuple[str, str, str]) -> str:
+    event, matcher, command = key
+    return "skill_use hook" if "skill-hook" in command else f"{event} {matcher}".strip()
+
+
+def check_plugin_hooks() -> list[tuple[str, str, str, str]]:
+    """WARN when the installed Claude Code plugin lacks a hook this Keepfold ships (files only;
+    `claude` never runs). Codex and Gemini get a PASS note: they have no Skill hook."""
+    rows = []
+    assets = Path(__file__).parent.parent / "assets"  # copies of plugin/hooks and its version
+    entries = _read_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json")
+    found = (entries.get("plugins") or {}).get("keepfold@keepfold")
+    if isinstance(found, list) and found:
+        name, got = "Claude Code plugin hooks", found[0]
+        old = str(got.get("version", "?"))
+        new = (assets / "plugin_version.txt").read_text("utf-8").strip()
+        have = _hook_keys(Path(str(got.get("installPath", ""))) / "hooks" / "hooks.json")
+        missing = sorted(_hook_label(k) for k in _hook_keys(assets / "plugin_hooks.json") - have)
+        fix = (
+            "Run `claude plugin marketplace update keepfold`, then "
+            "`claude plugin update keepfold@keepfold`, and restart Claude Code."
+        )
+        if missing:
+            detail = f"plugin {old} (this Keepfold ships {new}) lacks: " + ", ".join(missing)
+            rows.append(("WARN", name, detail, fix))
+        elif old != new:
+            detail = f"plugin {old}, this Keepfold ships {new}; update it"
+            rows.append(("WARN", name, detail, fix))
+        else:
+            rows.append(("PASS", name, f"plugin {old}, hooks match", ""))
+    if any(t.id in ("codex", "gemini") and t.connected() for t in ai_apps.targets()):
+        rows.append(
+            (
+                "PASS",
+                "Skill use in Codex and Gemini",
+                "skill use is recorded only when the AI logs it (no Skill hook there)",
+                "",
             )
         )
     return rows
