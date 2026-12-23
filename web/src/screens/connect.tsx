@@ -212,13 +212,22 @@ function Seen({ d }: { d: Data }) {
     void reload();
     return true;
   };
-  // the switch applies at once; the toast's Undo puts the old value back
+  // hiding applies at once with Undo; showing the numbers to cloud apps waits for a yes (instant apply would already have shared them)
   const flip = async (v: boolean) => {
     const was = ids;
-    if (!(await put(v))) return false;
-    setIds(v);
-    toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { setIds(was); void put(was); }] });
-    return true;
+    const go = async () => {
+      if (!(await put(v))) return false;
+      setIds(v);
+      toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { setIds(was); void put(was); }] });
+      return true;
+    };
+    if (v || !was) return go();
+    confirmDialog({
+      title: t('Show ID numbers to cloud AI apps?'), ok: t('Show them'), cancelFirst: true,
+      body: <p>{t('Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.')}</p>,
+      run: () => { void go(); },
+    });
+    return false;
   };
   return (
     <Panel title={t('What cloud AI apps see')} id="connect-see">

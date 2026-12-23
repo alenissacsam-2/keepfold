@@ -463,7 +463,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_id_switch_applies_at_once_posts_hide_ids_undoes_and_reads_again(tmp_path, url):
+def test_the_id_switch_asks_before_showing_ids_posts_hide_ids_undoes_and_reads_again(tmp_path, url):
     box = "#connect-see [role=switch]"
     out = cpage(
         tmp_path,
@@ -473,7 +473,10 @@ def test_the_id_switch_applies_at_once_posts_hide_ids_undoes_and_reads_again(tmp
             ev(
                 f"[document.querySelector('{box}').getAttribute('aria-checked'), document.querySelector('{box}').closest('.kr-row').querySelector('.kr-head').textContent, document.querySelector('#connect-see .kr-detail').textContent, document.querySelector('#connect-see input').id, document.querySelectorAll('#connect-see .k-btn:not(.toast .k-btn)').length]"
             ),
-            click(box),
+            click(box),  # off shows the numbers to cloud apps: it asks first
+            until_skip("!!document.querySelector('#confirm-ok')"),
+            ev("[document.querySelector('.dialog-title').textContent, window.__posts.length]"),
+            click("#confirm-ok"),
             wait(500),
             ev(
                 f"[window.__posts, !!document.querySelector('#connect-see .saved'), document.querySelector('{box}').getAttribute('aria-checked')]"
@@ -493,9 +496,10 @@ def test_the_id_switch_applies_at_once_posts_hide_ids_undoes_and_reads_again(tmp
         and v[0][3] == "c-ids"
     )
     assert v[0][4] == 0  # no Save button: the switch applies by itself
-    assert v[1] == [[["/api/privacy", {"hide_ids": False}]], True, "false"]
-    assert v[2] == ["Saved."] and v[3] == 2
-    assert v[4] == [
+    assert v[1] == ["Show ID numbers to cloud AI apps?", 0]  # nothing posted before the yes
+    assert v[2] == [[["/api/privacy", {"hide_ids": False}]], False, "false"]  # the toast says Saved
+    assert v[3] == ["Saved."] and v[4] == 2
+    assert v[5] == [
         [["/api/privacy", {"hide_ids": False}], ["/api/privacy", {"hide_ids": True}]],
         "true",
     ]

@@ -371,6 +371,15 @@
     ],
     "plural": false
   },
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "About me": {
     "where": [
       "dash"
@@ -12080,6 +12089,15 @@
     ],
     "plural": false
   },
+  "Show ID numbers to cloud AI apps?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Show a message": {
     "where": [
       "app"
@@ -12250,6 +12268,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Show them": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },

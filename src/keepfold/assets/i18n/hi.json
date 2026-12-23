@@ -2526,5 +2526,8 @@
   "Hold to uninstall Keepfold": "Keepfold अनइंस्टॉल करने के लिए दबाए रखें",
   "Let cloud AI apps read your browsing?": "क्लाउड AI ऐप को अपनी ब्राउज़िंग पढ़ने दें?",
   "Let them read": "पढ़ने दें",
-  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": "Claude, Gemini और ChatGPT जैसे क्लाउड AI ऐप Keepfold के ज़रिए आपकी खोली हुई साइटें, उनके पेज टाइटल और आपकी खोजें पढ़ेंगे, सिवाय उन श्रेणियों के जो \"सिर्फ़ लोकल AI\" या \"सेव न करें\" पर हैं।"
+  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": "Claude, Gemini और ChatGPT जैसे क्लाउड AI ऐप Keepfold के ज़रिए आपकी खोली हुई साइटें, उनके पेज टाइटल और आपकी खोजें पढ़ेंगे, सिवाय उन श्रेणियों के जो \"सिर्फ़ लोकल AI\" या \"सेव न करें\" पर हैं।",
+  "Show ID numbers to cloud AI apps?": "क्लाउड AI ऐप को ID नंबर दिखाएँ?",
+  "Show them": "दिखाएँ",
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": "आपके पेजों पर मौजूद आधार, PAN, पासपोर्ट और कार्ड नंबर Claude, ChatGPT, Gemini और दूसरे क्लाउड AI ऐप तक जैसे के तैसे पहुँचेंगे।"
 }
