@@ -77,8 +77,8 @@ GUIDES = {
         "name": "Documents (PDF, Word, text)",
         "link": "",
         "steps": [
-            "Nothing to export: put the PDFs, Word (.docx), .md and .txt files you want "
-            "Keepfold to know into one folder (subfolders are fine).",
+            "Nothing to export: put the PDFs, Word (.docx), PowerPoint (.pptx), .md and .txt "
+            "files you want Keepfold to know into one folder (subfolders are fine).",
             "Each document becomes one page: its title, its date and its first 1,500 "
             "characters. Encrypted and scanned (image only) PDFs are skipped.",
         ],
