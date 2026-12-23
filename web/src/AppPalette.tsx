@@ -2,12 +2,14 @@
    names the active option). No cmdk here: its bundled Radix dialog carries a style-element injector the app's CSP must never see.
    Ctrl+K (Cmd+K) toggles it. It acts: rows are actions from the registry (palette.ts) grouped by verb, recents first on an empty
    query, and an "Ask" row on any text. Keyboard first: opened or closed by a key it has no motion at all; opened by a pointer the
-   backdrop dims (80 ms) and the palette scales .98 to 1 (160 ms). Results never animate while typing. */
+   backdrop dims (80 ms) and the palette scales .98 to 1 (160 ms). Results never animate while typing. The selected row's pill glides between rows (layoutId, spring `lens`) for a pointer, and jumps for a key or reduced motion. */
 import { Dialog } from '@base-ui/react/dialog';
 import { Search } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, headText, type PaletteAction } from './palette';
 import { t } from './i18n';
+import { SPRING, canMove } from './motion';
 import { show } from './route';
 import { useStore } from './store';
 import './palette.css';
@@ -99,7 +101,7 @@ export default function AppPalette() {
               else if (e.key === 'Enter') { e.preventDefault(); run(flat[at]); }
             }}
           />
-          <div id="apal-list" className="apal-list" role="listbox" aria-label={t('Actions')}>
+          <m.div layoutScroll id="apal-list" className="apal-list" role="listbox" aria-label={t('Actions')}>
             {groups.map((g) => (
               <div key={g.heading} className="apal-group" role="group" aria-label={headText(g.heading)}>
                 <p className="apal-head" aria-hidden="true">{headText(g.heading)}</p>
@@ -107,12 +109,15 @@ export default function AppPalette() {
                   const i = ++n;
                   return (
                     <div key={r.value} id={'apal-opt-' + i} role="option" aria-selected={i === at} className="apal-row" data-selected={i === at}
-                      onMouseMove={() => i !== at && setSel(i)} onClick={() => run(r)}>{r.title}</div>
+                      onMouseMove={() => i !== at && setSel(i)} onClick={() => run(r)}>
+                      {i === at && <m.span layoutId={'apal-sel-' + q} className="apal-pill" aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />}
+                      <span className="apal-t">{r.title}</span>
+                    </div>
                   );
                 })}
               </div>
             ))}
-          </div>
+          </m.div>
           {q.trim() && !flat.length && <p className="apal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
           <p className="apal-foot">{t('Enter runs, arrows move, Esc closes.')}</p>
         </Dialog.Popup>

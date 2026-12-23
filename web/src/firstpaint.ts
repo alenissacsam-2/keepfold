@@ -20,3 +20,18 @@ export async function drawWhenReady(root: Root, page: ReactNode, first: Promise<
   }
   flushSync(() => root.render(page));
 }
+
+/* ---- the cross-document view transition (T4): Home, Brain and Study are one document, Chat and the settings another, joined by `@view-transition`
+   (shell/tokens.css). A key press changes the page with no fade (the same rule as swap.ts), and an aborted transition (the next page arrived
+   late, or the user went on) rejects its `ready` and `finished` promises: caught here, so the console stays clean. ---- */
+type Vt = { skipTransition(): void; ready: Promise<void>; finished: Promise<void> };
+type VtEvent = Event & { viewTransition?: Vt | null };
+const keyed = () => document.documentElement.dataset.input === 'key';
+addEventListener('pageswap', (e) => { const vt = (e as VtEvent).viewTransition; if (vt && keyed()) vt.skipTransition(); });
+addEventListener('pagereveal', (e) => {
+  const vt = (e as VtEvent).viewTransition;
+  if (!vt) return;
+  vt.ready.catch(() => undefined);
+  vt.finished.catch(() => undefined);
+  if (keyed()) vt.skipTransition();
+});

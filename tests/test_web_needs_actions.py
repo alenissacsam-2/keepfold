@@ -200,7 +200,7 @@ def test_the_other_card_boards_make_their_cards_with_today_s_words_and_calls(tmp
     assert (
         by["//forget: tabs"][2] == "Retire the line you meant"
         and by["//forget: tabs"][5] == ["Dismiss", "Later"]
-        and by["Uses tabs"][5] == ["Forget it", "Later"]
+        and by["Uses tabs"][5] == ["Hold to forget", "Later"]
     )
     assert (
         by["Imported"][2] == "Your edited page p1 is kept; the changed file came in as p1-2"
@@ -227,6 +227,50 @@ def _press(label, path, answer):
         N("p", POSTS),
         N("t", TOASTS),
     ]
+
+
+def test_forget_it_is_a_hold_button_a_tap_asks_first_and_a_hold_of_1_2_s_retires_the_line(
+    tmp_path, url
+):
+    """4.3-2: the //forget card's irreversible answer is a HoldBtn; a bare click (assistive tech) opens the confirm dialog and posts nothing."""
+    after = view(count=0, more=0)
+    sel = "button[aria-label^='Hold to forget: Uses tabs']"
+    out = play(
+        tmp_path,
+        url + "#review",
+        [
+            stub("/api/review", view(**ALL_KINDS, more=20)),
+            {"op": "reload"},
+            READY_CARDS,
+            rec("/api/review/retire", after),
+            goto(sel),
+            N("kind", f"document.querySelector({json.dumps(sel)}).classList.contains('k-hold')"),
+            N(
+                "bare", f"document.querySelector({json.dumps(sel)}).click()"
+            ),  # a bare click, as a screen reader sends it
+            until("!!document.querySelector('.dialog')", 3000),
+            N(
+                "tap",
+                "[window.__posts.length, document.querySelector('.dialog-title').textContent]",
+            ),
+            key("Escape", "Escape", 27),
+            until("!document.querySelector('.dialog')", 3000),
+            {"op": "down", "sel": sel},
+            wait(500),
+            {"op": "up"},
+            wait(300),
+            N("early", "window.__posts.length"),
+            {"op": "down", "sel": sel},
+            wait(1600),
+            {"op": "up"},
+            until("window.__posts.length > 0", 5000),
+            N("held", "window.__posts"),
+        ],
+    )["n"]
+    assert out["kind"] is True
+    assert out["tap"] == [0, "Forget this line?"]
+    assert out["early"] == 0
+    assert out["held"] == [["/api/review/retire", {"id": "c-e"}]]
 
 
 @pytest.mark.parametrize(
@@ -323,12 +367,6 @@ def _press(label, path, answer):
             "/api/review/forget/dismiss",
             {"key": "f1"},
             "Dismissed. Nothing was changed.",
-        ),
-        (
-            "Forget it: Uses tabs",
-            "/api/review/retire",
-            {"id": "c-e"},
-            "Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.",
         ),
         (
             "Dismiss: Imported",

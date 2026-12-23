@@ -483,8 +483,6 @@
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": "Zotero-യ്ക്ക്, ഈ കമ്പ്യൂട്ടറിലെ ലൈബ്രറി ഉപയോഗിക്കാൻ പാത്ത് ഒഴിച്ചിടൂ, അല്ലെങ്കിൽ അതിന്റെ ഡാറ്റ ഫോൾഡർ പേസ്റ്റ് ചെയ്യൂ.",
   "For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.": "ഫയൽ വഴി Keepfold സെറ്റപ്പ് ചെയ്യാൻ കഴിയാത്ത ഒരു ഏജന്റിന്: ഇത് ഒരു തവണ അതിൽ പേസ്റ്റ് ചെയ്യൂ, ഓരോ ചാറ്റിലും അത് Keepfold വായിക്കും.",
   "Forget": "മറക്കുക",
-  "Forget it": "മറക്കൂ",
-  "Forget it: {text}": "മറക്കൂ: {text}",
   "Forget this chat?": "ഈ ചാറ്റ് മറക്കട്ടേ?",
   "Forgetting": "മറക്കൽ",
   "Forgotten": "മറന്നത്",
@@ -2307,7 +2305,6 @@
     "other": "{n} ചാറ്റുകൾ {hub}-ന് കീഴിൽ ഫയൽ ചെയ്യട്ടേ?"
   },
   "Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.": "നിങ്ങൾക്ക് ഇതിനകം ഉള്ള ഒരു വിഷയത്തിന് കീഴിൽ പോകുന്ന എല്ലാ നിർദ്ദേശങ്ങളും ഫയൽ ചെയ്യും. പേരോ തിരഞ്ഞെടുപ്പോ വേണ്ട നിർദ്ദേശം നിങ്ങൾക്കായി ഇവിടെ തന്നെ നിൽക്കും.",
-  "Forget it removes the line everywhere Keepfold keeps it.": "“മറക്കൂ” അമർത്തിയാൽ Keepfold ആ വരി സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും അത് നീക്കും.",
   "Keep asks again in 60 days. Nothing else changes.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ 60 ദിവസം കഴിഞ്ഞ് വീണ്ടും ചോദിക്കും. മറ്റൊന്നും മാറില്ല.",
   "Keep it out moves it to Past. Keep it lets AI apps have it.": "“പുറത്ത് നിർത്തൂ” അമർത്തിയാൽ വരി “Past”-ലേക്ക് പോകും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ AI ആപ്പുകൾക്ക് ഇത് കിട്ടും.",
   "Keep lets AI apps have it. Remove takes it off the page.": "“സൂക്ഷിക്കുക” അമർത്തിയാൽ AI ആപ്പുകൾക്ക് ഈ വരി കിട്ടും. “നീക്കം ചെയ്യുക” അമർത്തിയാൽ ഇത് പേജിൽനിന്ന് പോകും.",
@@ -2538,5 +2535,9 @@
   "Connect and continue": "ബന്ധിപ്പിച്ച് തുടരുക",
   "Enter": "Enter",
   "Shift": "Shift",
-  "Ctrl": "Ctrl"
+  "Ctrl": "Ctrl",
+  "Hold to forget: {text}": "മറക്കാൻ അമർത്തിപ്പിടിക്കുക: {text}",
+  "Forget this line?": "ഈ വരി മറക്കട്ടേ?",
+  "It is removed everywhere Keepfold keeps it. This cannot be undone.": "Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും ഇത് നീക്കം ചെയ്യപ്പെടും. ഇത് തിരികെ എടുക്കാൻ കഴിയില്ല.",
+  "Hold to forget removes the line everywhere Keepfold keeps it.": "മറക്കാൻ അമർത്തിപ്പിടിച്ചാൽ വരി Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും നീക്കം ചെയ്യപ്പെടും."
 }

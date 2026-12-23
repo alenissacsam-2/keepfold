@@ -90,7 +90,7 @@ def goto(sel: str) -> dict:
 # one card's words: label, kind line, where line, title, first sub line, button names (the key is a keycap)
 CARD = """(c) => [c.getAttribute('aria-label'), (c.querySelector('.rc-kind') || {}).textContent || null,
   (c.querySelector('.rc-where') || {}).textContent || null, c.querySelector('.rc-title').textContent, (c.querySelector('.rc-sub') || {}).textContent || null,
-  [...c.querySelectorAll('.rc-acts .k-btn')].map((b) => b.childNodes[0].textContent)]"""
+  [...c.querySelectorAll('.rc-acts .k-btn')].map((b) => (b.querySelector('.k-hold-t') || b).childNodes[0].textContent)]"""
 
 
 CARDS = f"window.__walk({CARD})"

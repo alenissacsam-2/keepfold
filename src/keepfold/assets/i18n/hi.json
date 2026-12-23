@@ -484,8 +484,6 @@
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": "Zotero के लिए, इस कंप्यूटर की लाइब्रेरी इस्तेमाल करने को पाथ खाली छोड़ें, या उसका डेटा फ़ोल्डर पेस्ट करें।",
   "For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.": "जिस एजेंट को Keepfold फ़ाइल से सेट नहीं कर सकता: इसे उसमें एक बार पेस्ट करें, फिर वह हर चैट में Keepfold पढ़ेगा।",
   "Forget": "भूल जाएँ",
-  "Forget it": "इसे भूल जाएँ",
-  "Forget it: {text}": "इसे भूल जाएँ: {text}",
   "Forget this chat?": "इस चैट को भूल जाएँ?",
   "Forgetting": "भूलना",
   "Forgotten": "भुलाया गया",
@@ -2308,7 +2306,6 @@
     "other": "{n} चैट {hub} के तहत रखें?"
   },
   "Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.": "हर वह सुझाव रख देता है जो आपके पहले से बने किसी विषय के तहत जाता है। जिस सुझाव में नाम या चुनाव चाहिए, वह आपके लिए यहीं रहता है।",
-  "Forget it removes the line everywhere Keepfold keeps it.": "“इसे भूल जाएँ” दबाने पर लाइन Keepfold में जहाँ-जहाँ है, वहाँ से हट जाती है।",
   "Keep asks again in 60 days. Nothing else changes.": "“रखें” दबाने पर 60 दिन बाद फिर पूछा जाएगा। और कुछ नहीं बदलता।",
   "Keep it out moves it to Past. Keep it lets AI apps have it.": "“इसे बाहर रखें” दबाने पर लाइन “Past” में चली जाती है। “इसे रखें” दबाने पर AI ऐप को यह मिलती है।",
   "Keep lets AI apps have it. Remove takes it off the page.": "“रखें” दबाने पर AI ऐप को यह लाइन मिलती है। “हटाएँ” दबाने पर यह पेज से हट जाती है।",
@@ -2539,5 +2536,9 @@
   "Connect and continue": "कनेक्ट करें और आगे बढ़ें",
   "Enter": "Enter",
   "Shift": "Shift",
-  "Ctrl": "Ctrl"
+  "Ctrl": "Ctrl",
+  "Hold to forget: {text}": "भूलने के लिए दबाए रखें: {text}",
+  "Forget this line?": "इस पंक्ति को भूल जाएँ?",
+  "It is removed everywhere Keepfold keeps it. This cannot be undone.": "यह Keepfold में हर जगह से हट जाती है। इसे वापस नहीं किया जा सकता।",
+  "Hold to forget removes the line everywhere Keepfold keeps it.": "भूलने के लिए दबाए रखने पर पंक्ति Keepfold में हर जगह से हट जाती है।"
 }

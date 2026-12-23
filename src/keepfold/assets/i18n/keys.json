@@ -4496,34 +4496,8 @@
       "app"
     ],
     "files": [
-      "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Forget it": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/makers.tsx"
-    ],
-    "plural": false
-  },
-  "Forget it removes the line everywhere Keepfold keeps it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/makers.tsx"
-    ],
-    "plural": false
-  },
-  "Forget it: {text}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/makers.tsx"
+      "src/ShellStory.tsx",
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -4533,6 +4507,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Forget this line?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -5193,7 +5176,26 @@
       "app"
     ],
     "files": [
-      "src/ShellStory.tsx"
+      "src/ShellStory.tsx",
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to forget removes the line everywhere Keepfold keeps it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Hold to forget: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -5645,6 +5647,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "It is removed everywhere Keepfold keeps it. This cannot be undone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },

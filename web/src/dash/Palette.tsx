@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Command } from 'cmdk';
 import { FileText, type LucideIcon } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
 import { toast } from '../feedback';
@@ -9,7 +10,7 @@ import { useStore } from '../store';
 import { Icon, Kbd, MoonGlyph, Pill, SunGlyph } from '../kit';
 import { useTheme } from '../theme';
 import { marked } from '../title';
-import { CSS_EASE, DUR, canMove } from '../motion';
+import { CSS_EASE, DUR, SPRING, canMove } from '../motion';
 import { copyText } from './copy';
 import { hasWord } from './aliases';
 import { closePalette, palette } from './layers';
@@ -122,16 +123,19 @@ function morphFrom(box: HTMLElement, from: HTMLElement | null) {
 }
 
 // the result groups, one row each; picking a row (Enter or click) runs it
-function ResultList({ groups, go }: { groups: ReturnType<typeof build>; go: (r: Row) => void }) {
+/** The rows; the selected one carries a pill that glides to the next (layoutId, spring `lens`) for a pointer and jumps for a key or reduced motion. A new query
+ *  re-keys the pill, so results typed in never glide. */
+function ResultList({ groups, go, sel, q }: { groups: ReturnType<typeof build>; go: (r: Row) => void; sel: string; q: string }) {
   return (
     <Command.List className="pal-list">
       {groups.map((g) => (
         <Command.Group key={g.heading} heading={g.heading} className="pal-group">
           {g.rows.map((r) => (
             <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
+              {r.value === sel && <m.span layoutId={'pal-sel-' + q} className="pal-pill" aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />}
               <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<span title={r.title}>{r.title}</span></span>
               <span className="pal-right">{r.right}</span>
-              {r.sub && <span className="pal-sub" data-user-content>{r.words ? marked(r.sub, r.words).map((m, i) => (m.hit ? <b key={i}>{m.s}</b> : <Fragment key={i}>{m.s}</Fragment>)) : r.sub}</span>}
+              {r.sub && <span className="pal-sub" data-user-content>{r.words ? marked(r.sub, r.words).map((x, i) => (x.hit ? <b key={i}>{x.s}</b> : <Fragment key={i}>{x.s}</Fragment>)) : r.sub}</span>}
             </Command.Item>
           ))}
         </Command.Group>
@@ -226,7 +230,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
                 }
               }}
             />
-            <ResultList groups={groups} go={go} />
+            <ResultList groups={groups} go={go} sel={rows[at]?.value ?? ''} q={q} />
             {trimmed && !rows.length && <p className="pal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
           </Command>
           <p className="pal-foot">{t('Enter opens, arrows move, Esc closes.')}</p>

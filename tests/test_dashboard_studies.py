@@ -767,8 +767,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,674,592 measured at merge, caps +2 KB.
 # prev merge: code 1,107,507, snapshot 1,284,043,
 # Hindi 1,675,011 measured at merge, caps +2 KB.
-CODE_CAP = 1_109_600
-SNAPSHOT_CAP = 1_286_100
+# prest merge: code 1,108,219, snapshot 1,284,755,
+# Hindi 1,675,723 measured at merge, caps +2 KB.
+CODE_CAP = 1_110_300
+SNAPSHOT_CAP = 1_286_900
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -804,7 +806,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_677_100
+HI_SNAPSHOT_CAP = 1_677_800
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

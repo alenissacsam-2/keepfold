@@ -855,3 +855,38 @@ def test_esc_closes_the_palette_first_then_the_newest_layer_and_a_third_is_left_
     # and an Esc with nothing open is left alone, for the Focus Lens
     assert [e[0] for e in log] == [True, False]
     clean(out)
+
+
+# 4.3-4: the dashboard palette's selected row is a layoutId pill too: it glides for a pointer, jumps when reduced
+DPILL = "(() => { const p = document.querySelector('.pal-pill'), r = document.querySelector('.pal-row[data-selected=true]'); return [!!p, document.querySelectorAll('.pal-pill').length, Math.round(p.getBoundingClientRect().top - r.getBoundingClientRect().top)]; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("reduced", [False, True])
+def test_the_dashboard_palette_pill_glides_for_a_pointer_and_jumps_when_reduced(
+    tmp_path, url, reduced
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            {**MOD_K},
+            U("open", OPEN),
+            wait(300),
+            E("pointer", "window.dispatchEvent(new Event('pointerdown')); 0"),
+            {"op": "move", "sel": ".pal-row:nth-of-type(1)"},
+            wait(600),
+            {"op": "move", "sel": ".pal-group:last-of-type .pal-row:last-of-type"},
+            wait(40),
+            E("mid", DPILL),
+            wait(900),
+            E("done", DPILL),
+        ],
+        reduced=reduced,
+    )
+    mid, done = out["by"]["mid"], out["by"]["done"]
+    assert done[:2] == [True, 1] and abs(done[2]) <= 1
+    assert (abs(mid[2]) <= 1) if reduced else (abs(mid[2]) > 3), mid
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
