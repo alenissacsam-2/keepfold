@@ -420,6 +420,15 @@
     ],
     "plural": false
   },
+  "Accent": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Accepted": {
     "where": [
       "dash"
@@ -703,10 +712,12 @@
   },
   "All": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -1440,6 +1451,7 @@
       "src/dash/brain/Bar.tsx",
       "src/dash/sections.ts",
       "src/palette.ts",
+      "src/screens/appearance.tsx",
       "src/shell/nav.ts"
     ],
     "plural": false
@@ -2282,6 +2294,15 @@
     ],
     "plural": false
   },
+  "Clusters only": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Code": {
     "where": [
       "app"
@@ -2309,6 +2330,24 @@
       "src/ShellStory.tsx",
       "src/dash/study/MockTimer.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Colours": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Comfortable": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -2347,6 +2386,15 @@
     ],
     "files": [
       "src/settings/Help.tsx"
+    ],
+    "plural": false
+  },
+  "Compact": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -2874,6 +2922,15 @@
     ],
     "plural": false
   },
+  "Corners": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Correct": {
     "where": [
       "dash"
@@ -3250,6 +3307,15 @@
     ],
     "plural": true
   },
+  "Density": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Design an app": {
     "where": [
       "app"
@@ -3461,6 +3527,24 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Dots": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Dots are soft round stars. Squares are crisp, with a thin dark outline.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -3779,6 +3863,24 @@
     ],
     "plural": false
   },
+  "Ember": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Ember: one warm ramp from amber to cream, so groups differ by lightness. Spectrum: each group a muted hue of its own. White: everything white.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "End the recall": {
     "where": [
       "app"
@@ -3920,6 +4022,7 @@
       "app"
     ],
     "files": [
+      "src/screens/appearance.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
     ],
@@ -4757,6 +4860,24 @@
     ],
     "plural": false
   },
+  "Full": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Full follows this computer. Reduced keeps fades and drops movement. Off makes every change instant.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Full view": {
     "where": [
       "dash"
@@ -4994,6 +5115,15 @@
     ],
     "plural": false
   },
+  "Glass": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Go back": {
     "where": [
       "app"
@@ -5157,6 +5287,15 @@
     ],
     "files": [
       "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "Graphite": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -5372,6 +5511,33 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "How loud the sounds are, as a share of the mode.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "How much room cards and rows keep.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "How round cards, buttons and chips are.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -6024,6 +6190,7 @@
     ],
     "files": [
       "src/makers.tsx",
+      "src/screens/appearance.tsx",
       "src/shell/QuickCapture.tsx"
     ],
     "plural": false
@@ -6808,7 +6975,25 @@
     ],
     "plural": false
   },
+  "Labels": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Language": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Language and capture key": {
     "where": [
       "app"
     ],
@@ -7449,6 +7634,15 @@
     ],
     "plural": false
   },
+  "Look": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Look again": {
     "where": [
       "app"
@@ -7482,15 +7676,6 @@
     ],
     "files": [
       "src/dash/brain/Stage3D.tsx"
-    ],
-    "plural": false
-  },
-  "Look, language and sound": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -7537,6 +7722,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Makes the whole app larger or smaller.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -7785,6 +7979,24 @@
     "files": [
       "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Moss": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Motion": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -8584,6 +8796,24 @@
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Node shape": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "None": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -10209,6 +10439,15 @@
     ],
     "plural": false
   },
+  "Pick the sounds you want to hear.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Picks": {
     "where": [
       "app"
@@ -10306,6 +10545,24 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Plays for": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Plum": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -10812,6 +11069,15 @@
     ],
     "plural": false
   },
+  "Reduced": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Reference": {
     "where": [
       "dash"
@@ -11044,6 +11310,24 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Reset the Brain": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Reset the look": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11364,10 +11648,12 @@
   },
   "Round": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/study/PathDetail.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -11752,6 +12038,7 @@
       "src/ShellStory.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx",
+      "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
       "src/screens/business.tsx",
       "src/screens/connect.tsx",
@@ -12656,6 +12943,7 @@
       "app"
     ],
     "files": [
+      "src/screens/appearance.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -12725,12 +13013,32 @@
     ],
     "plural": false
   },
+  "Soft": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/home/model.ts"
+      "src/dash/home/model.ts",
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Solid draws menus and the dock as plain cards. Glass follows this computer, which can ask for less transparency.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -12823,6 +13131,33 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Spectrum": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Square": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Squares": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -13389,6 +13724,15 @@
     ],
     "plural": false
   },
+  "Tap": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Taught today, not yet checked": {
     "where": [
       "dash"
@@ -13517,6 +13861,15 @@
     ],
     "plural": false
   },
+  "Text size": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "That did not save. Try again.": {
     "where": [
       "dash"
@@ -13624,6 +13977,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "The colour of buttons, links and the ember light.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -13823,6 +14185,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "The sites you visited, in the brain stem. Under Ember they are white; under Spectrum each takes its category colour.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -14195,6 +14566,15 @@
     ],
     "plural": false
   },
+  "Tide": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Tidy chats": {
     "where": [
       "app"
@@ -14545,6 +14925,7 @@
       "src/actions.tsx",
       "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/screens/llm.tsx",
@@ -15102,7 +15483,17 @@
       "app"
     ],
     "files": [
-      "src/makers.tsx"
+      "src/makers.tsx",
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Volume": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -15277,6 +15668,15 @@
     ],
     "files": [
       "src/dash/brain/model.ts"
+    ],
+    "plural": false
+  },
+  "Websites": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -15755,6 +16155,15 @@
     ],
     "plural": false
   },
+  "Which names the Brain writes on the stage.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Which papers did I read on contrastive learning?": {
     "where": [
       "app"
@@ -15788,6 +16197,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "White": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },

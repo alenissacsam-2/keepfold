@@ -416,7 +416,7 @@ def test_rows_that_need_you_come_first_and_the_working_checks_fold_under_one_lin
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_appearance_and_sound_holds_theme_language_sound_fidget_and_the_capture_key_in_one_panel(
+def test_appearance_and_sound_holds_the_look_the_brain_sound_and_language_with_the_capture_key_in_four_panels(
     tmp_path, url
 ):
     out = apage(
@@ -424,15 +424,34 @@ def test_appearance_and_sound_holds_theme_language_sound_fidget_and_the_capture_
         url,
         setup(payload(), stub("/api/appearance", {})),
         [
-            ev("[...document.querySelectorAll('#appearance .kr-row')].map((r) => r.id)"),
+            ev(
+                "[...document.querySelectorAll('.st-panel')].map((p) => [p.id, [...p.querySelectorAll('.kr-row')].map((r) => r.id)])"
+            ),
             ev("document.querySelector('main h1').textContent"),
             ev("document.querySelectorAll('.st-panel').length"),
         ],
     )
     clean(out)
     rows, h1, panels = out["v"]
-    assert rows == ["row-theme", "language-field", "row-sound", "row-fidget", "hotkey-field"]
-    assert h1 == "Appearance & sound" and panels == 1
+    assert rows == [
+        [
+            "appearance",
+            [
+                "row-theme",
+                "row-accent",
+                "row-size",
+                "row-density",
+                "row-corners",
+                "row-glass",
+                "row-motion",
+                "row-fidget",
+            ],
+        ],
+        ["brain-look", ["row-shape", "row-tone", "row-labels", "row-sites"]],
+        ["sound-panel", ["row-sound", "row-volume", "row-events"]],
+        ["language-panel", ["language-field", "hotkey-field"]],
+    ]
+    assert h1 == "Appearance & sound" and panels == 4
 
 
 @pytest.mark.slow

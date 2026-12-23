@@ -156,6 +156,8 @@
     choice('shellTint', 'Shell colour', 'Shell', [['palette', 'From the palette'], ['violet', 'Blue-violet']], 'The colour of the outline.'),
     choice('marks', 'Marks', 'Nodes', [['square', 'Stars'], ['dot', 'Dots']],
       'How pages draw: soft round stars sized by importance, or plain round points. The stars also give the night look: warm white dust on true black.'),
+    choice('shape', 'Node shape', 'Nodes', [['dot', 'Dots'], ['square', 'Squares']],
+      'Round soft dots, or crisp squares with a thin dark outline. The galaxy always draws round stars.'),
     range('nodeScale', 'Node size', 'Nodes', 0.5, 3, 0.05, 'The size of every page.'),
     range('sizeContrast', 'Hub contrast', 'Nodes', 0, 2, 0.05, 'How much bigger the important pages get: 0 makes all pages equal.'),
     onOff('hubBodies', 'Hub bodies', 'Nodes', 'Hubs drawn as crisp cell bodies with a ring and a soft corona.'),
@@ -180,6 +182,9 @@
     choice('palette', 'Palette', 'Colour', [['topic', 'Topic'], ['spectrum', 'Spectrum'], ['vivid', 'Vivid'], ['cool', 'Cool'], ['ember', 'Ember']],
       'The region colours: topic keeps touching regions far apart in hue; spectrum shades neighbouring regions alike.'),
     range('saturation', 'Saturation', 'Colour', 0, 1.2, 0.05, 'How saturated the region colours are.'),
+    choice('tone', 'Colour theme', 'Colour', [['ember', 'Ember'], ['spectrum', 'Spectrum'], ['white', 'White']],
+      'Ember: one warm ramp from amber to cream, a lightness step for each topic, websites white-tinted. Spectrum: the topics\' own muted hues, websites by their category. White: everything warm white.'),
+    onOff('sites', 'Websites', 'Colour', 'Show the websites of the brain stem.'),
     choice('haze', 'Haze', 'Colour', [['off', 'Off'], ['warm', 'Warm'], ['violet', 'Violet']],
       'A faint haze with dark lanes over the galaxy.'),
     range('bloom', 'Bloom', 'Colour', 0, 2, 0.05, 'The soft light around bright points.'),
@@ -190,8 +195,8 @@
     onOff('alive', 'Alive', 'Motion', 'Calm ambient trails and region breathing.'),
     range('aliveRate', 'Alive rate', 'Motion', 0, 2, 0.05, 'How often the ambient trails run.'),
     range('spinSpeed', 'Spin speed', 'Motion', 0.02, 0.3, 0.01, 'How fast the brain turns while spin is on (radians a second).'),
-    choice('labels', 'Labels', 'Labels', [['atlas', 'Atlas'], ['hover', 'Hover'], ['none', 'None']],
-      'Region labels around the brain, only what you point at, or none.'),
+    choice('labels', 'Labels', 'Labels', [['atlas', 'Atlas'], ['clusters', 'Clusters'], ['hover', 'Hover'], ['none', 'None']],
+      'Every label, only the topic names, only what you point at, or none.'),
     choice('quality', 'Quality', 'Quality', [['low', 'Low'], ['balanced', 'Balanced'], ['high', 'High']],
       'Sharpness and how much dust outlines the brain; the frame rate does not change.'),
   ];
@@ -204,7 +209,7 @@
   const CAM_DEFAULT = { azimuth: 35, elevation: 18, fill: 0.7, nudge: 0 };
   // round 2 keys default to the round-1 look; a preset lists only what it sets
   const BASE2 = { hubScale: 1, nodeBrightness: 1, saturation: 1, trailTint: 'white', linkBrightness: 1, linkWidth: 1,
-    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced', marks: 'dot', haze: 'off' };
+    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced', marks: 'dot', haze: 'off', shape: 'dot', tone: 'spectrum', sites: true };
   const preset = (id, label, style, camera) => ({ id, label, style: Object.assign({}, BASE2, style), camera: camera || CAM_DEFAULT });
   const NEBULA = { shell: 'none', shellStrength: 0.5, nodeScale: 1, sizeContrast: 1.7, hubBodies: true,
     nodeGlow: 1.4, dof: 0.25, links: true, similar: true, fibreBrightness: 1.2, fibreWidth: 1.1, bundling: 0.9, shimmer: true,
@@ -355,6 +360,28 @@
     });
     return out;
   }
+
+  // The colour theme. 'spectrum' keeps the palette above (the topics' own hues, muted by the night look). 'ember' is one warm ramp, amber to cream,
+  // validated 23 Dec (dataviz validate_palette.js --ordinal on #111014 and #070b16: all pass): each of the eight lobe slots (colours.py DARK) takes a
+  // lightness step, the cool slots light and the warm ones dark, so two topics that touch (far apart in slot distance) sit far apart in lightness. Its hue
+  // (OKLCH 71 to 94 degrees) stays 35 degrees and more from the vermilion of memory moving (33 to 36). 'white' is every colour warm white.
+  const DARK8 = ['#6295d4', '#6da361', '#b47ab7', '#969841', '#32a0c5', '#b58a3a', '#20a89b', '#9186d1'];
+  const EMBER = ['#965e00', '#a37422', '#b18a47', '#bfa066', '#cdb684', '#dccca3', '#ece1c1', '#fdf7e0'];
+  const EMBER_STEP = [4, 2, 5, 1, 6, 0, 3, 7];  // slot -> step
+  const SITE_EMBER = [244, 238, 224];  // the stem's websites under Ember: white with a breath of warmth
+  function toneOf(tone, cols) {
+    if (tone === 'white') return cols.map(() => INK.slice());
+    if (tone !== 'ember') return cols;
+    const slots = DARK8.map((h) => rgb(h));
+    return cols.map((c) => {
+      const q = rgb2lab(c);
+      if (Math.hypot(q[1], q[2]) < 0.03) return rgb(EMBER[4]);  // a lobe with no hue: the middle of the ramp
+      let best = 0, bd = Infinity;
+      slots.forEach((p, k) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; best = k; } });
+      return rgb(EMBER[EMBER_STEP[best]]);
+    });
+  }
+  const siteInk = (tone, cat) => (tone === 'ember' ? SITE_EMBER.slice() : tone === 'white' ? INK.slice() : rgb(cat, V3C.neutral));
 
   function bytes(s) {
     if (typeof s !== 'string' || !s) return new Uint8Array(0);
@@ -716,7 +743,7 @@ void main() {
   const POINT_FS = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat in int vId;
-uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK, uSq, uMorph; out vec4 o;
+uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK, uSq, uMorph, uBox; out vec4 o;
 float arm(vec2 p, float len, float sg) { return exp(-p.y * p.y / (2.0 * sg * sg)) * pow(max(0.0, 1.0 - abs(p.x) / len), 1.5); }
 void main() {
   float d = length(vUV);
@@ -739,14 +766,16 @@ void main() {
     return;
   }
   if (uSq > 0.5 && uSprite == 0) {  // a round star: a soft falloff from the middle out (sharper once the galaxy takes over), sized by importance
-    float ds = length(vUV), fw = fwidth(ds) * 0.8;
-    float fill = 1.0 - smoothstep(mix(0.45, 1.0 - fw, uMorph), 1.0 + fw, ds), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
+    // Shape: Dots are the soft round star; Squares (uBox) a crisp square with a 1 px dark outline, round again once the galaxy takes over
+    float ds = length(vUV), bx = uBox * (1.0 - uMorph), sh = mix(ds, max(abs(vUV.x), abs(vUV.y)), bx), fw = fwidth(sh) * 0.8;
+    float fill = 1.0 - smoothstep(mix(mix(0.45, 1.0 - fw, uMorph), 1.0 - fw, bx), 1.0 + fw, sh), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
+    float ring = bx * (1.0 - fill) * 0.9 * min(1.0, vCol.a * 2.0);  // faint pages leave no dark square
     // the galaxy's few warmest stars (the most linked) lean warm and carry a glow
     float gl = step(${GLINT_Q.toFixed(2)}, vQ) * uMorph;
     vec3 ink = mix(vCol.rgb, vec3(${GLINT.map((v) => (v / 255).toFixed(3)).join(', ')}), 0.6 * gl);
     if (uBloom > 0.5) { o = vec4(ink * fill * a * 0.4 * uGlow, 0.0); return; }
     float glow = exp(-ds * ds * 1.6) * 0.6 * gl * vCol.a * (1.0 - fill);
-    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + 0.35 * glow));
+    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + 0.35 * glow + ring));
     return;
   }
   bool hollow = vFx.y > 0.0;
@@ -1122,6 +1151,7 @@ void main() {
       gl.uniform1f(u.uHubK, F.hubK);
       gl.uniform1f(u.uNodeK, F.nodeK);
       gl.uniform1f(u.uSq, F.squares);
+      gl.uniform1f(u.uBox, F.box);
       gl.uniform2fv(u.uSqS, F.sqSize);
       gl.uniform3fv(u.uDof, F.dof);
       gl.uniform1f(u.uGlow, F.glow);
@@ -2888,7 +2918,7 @@ void main() {
     function recolor() {
       const st = colors.state;
       pal = [rgb(colors.node), rgb(colors.grey), rgb(st.solid), rgb(st.learning), rgb(st.needs_refresh)]
-        .concat(V3 ? LC : [], V3 ? SCATS.map((c) => rgb(STEM.colors[c], V3C.neutral)) : []);
+        .concat(V3 ? LC : [], V3 ? SCATS.map((c) => siteInk(style.tone, STEM.colors[c])) : []);
       palCore = V3 ? pal.map((p) => p.map((v) => Math.round(v + (255 - v) * 0.15))) : pal;
       C3 = { stage: f3(rgb(crisp(style) ? V3C.stage : colors.stage)),  // the night look's ground is the same deep blue in both themes
         centre: f3(rgb(crisp(style) ? V3C.centre : colors.stage)),
@@ -2900,7 +2930,9 @@ void main() {
 
     /* ---- style: `style` is the chosen object; SV holds the numbers the frame draws
        with, cross-faded toward the style's over 300 ms ---- */
-    const presetOf = (s) => PRESETS.find((p) => STYLE_SCHEMA.every((d) => mergeStyle(DEFAULT_STYLE, p.style)[d.key] === s[d.key]));
+    // the app's look choices (shape, colour theme, websites, labels) never change which preset a style is, so they never move the camera
+    const LOOKY = new Set(['shape', 'tone', 'sites', 'labels']);
+    const presetOf = (s) => PRESETS.find((p) => STYLE_SCHEMA.every((d) => LOOKY.has(d.key) || mergeStyle(DEFAULT_STYLE, p.style)[d.key] === s[d.key]));
     let style = mergeStyle(DEFAULT_STYLE, opts.style);
     if (opts.alive === false) style.alive = false;  // the older option still works
     let camSpec = (presetOf(style) || {}).camera || CAM_DEFAULT;
@@ -3018,7 +3050,7 @@ void main() {
     const DIM = V3 ? DIM_NODE : 0.2;
     // the chosen page always draws, whatever the filters, so a selection never shows an empty stage
     // today's pages show in Today even in the archive ring Home hides
-    const visible = (i) => i === selected || (todaySet && todaySet[i] && userVis[i]) || (userVis[i] && (archiveOn || !ARCH[i])
+    const visible = (i) => i === selected || (todaySet && todaySet[i] && userVis[i]) || (userVis[i] && (i < SF || style.sites) && (archiveOn || !ARCH[i])
       && !(mode === 'growth' && growthMonth && MONTH[i] && MONTH[i] > growthMonth));
     // the pages that hold the stage (the rest dims): Today's, or the growth moment's (not under reduced motion)
     const spotSet = () => (growOn ? (grow && !grow.still ? growSet : null) : todaySet);
@@ -3053,7 +3085,7 @@ void main() {
           * (V3 && (pi === 1 || site) && (mode === 'mastery' || mode === 'memory') ? 0.45 : 1) * (rem >= 0 ? MEMORY.alpha(rem) : 1) * (sel ? 1 : GLOW[i]);
         const c0 = rem >= 0 ? MEMORY.colour(rem) : GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
         let c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
-        if (sq && pi >= 5 && (mode === 'activity' || mode === 'growth')) c = towardInk(c);  // a topic: a hint of hue on a white square
+        if (sq && style.tone === 'spectrum' && pi >= 5 && (mode === 'activity' || mode === 'growth')) c = towardInk(c);  // a topic: a hint of hue on a white square
         if (sq && i === hover && viewName === 'brain') c = HOT;  // the pointed-at square turns vermilion
         COL[o] = c[0]; COL[o + 1] = c[1]; COL[o + 2] = c[2]; COL[o + 3] = Math.round(a * 255);
         // v3: search matches keep a soft halo and pop once; the hovered page's neighbours breathe once
@@ -3549,7 +3581,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, box: style.shape === 'square' ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3751,7 +3783,7 @@ void main() {
       if (!GX || !R || !R.setGalaxy || !pal) return;
       const v = rgb(colors.read || '#e2492b').map((x) => x / 255);
       GX.sunLobe.forEach((k, q) => {  // a sun's glow in its topic's colour; the night look's are warm white and fainter
-        const c = crisp(style) ? INK : pal[5 + k] || pal[0];
+        const c = crisp(style) && style.tone === 'spectrum' ? INK : pal[5 + k] || pal[0];
         GX.suns.set([c[0] / 255, c[1] / 255, c[2] / 255, crisp(style) ? 0.45 : 0.8], GAL_UNIT * q + 8);
       });
       for (let q = 0; q < GX.nComets; q++) GX.comets.set([v[0], v[1], v[2], 1], GAL_UNIT * q + 8);
@@ -3806,7 +3838,7 @@ void main() {
       return list;
     }
     function overlay(t) {
-      const narrow = W < PHONE, lm = style.labels;
+      const narrow = W < PHONE, lm = style.labels === 'clusters' ? 'atlas' : style.labels, names = style.labels === 'clusters';  // names: the topics' names only, no page, callout, group or website labels
       // topic names: the largest LABELS_FAR at the overview, all that fit once the view closes in or a topic is pointed at, picked or focused
       const nameCap = cam.dist < 0.8 * refZ() || hover >= 0 || focus >= 0 || selected >= 0 || peeled >= 0 ? LABELS : LABELS_FAR;
       let minX = Infinity, maxX = -Infinity;
@@ -3888,7 +3920,7 @@ void main() {
         }
       }
       let pj = 0;
-      if (lm !== 'none' && hover < 0 && selected >= 0 && V3) {
+      if (!names && lm !== 'none' && hover < 0 && selected >= 0 && V3) {
         // v4: the chosen page's title and up to 8 neighbours, short
         for (const i of [selected].concat(neighbourLabels(selected))) {
           if (pj >= PAGE_LABELS) break;
@@ -3900,7 +3932,7 @@ void main() {
           boxes.push(r);
           setPlate(pagePl[pj++], text, q[0] + 9, q[1], false, 12.5, i === selected ? 1 : 0.85, pageFill(i));
         }
-      } else if (lm !== 'none' && hover < 0 && selected < 0 && todaySet) {
+      } else if (!names && lm !== 'none' && hover < 0 && selected < 0 && todaySet) {
         // Today with none chosen: the titles of up to 12 of today's pages (newest first), below the
         // breadcrumb, which sits under the page's toolbar; the rest show when stepped to or pointed at
         const top = (parseFloat(getComputedStyle(crumbNav).top) || 10) + 34;
@@ -3914,7 +3946,7 @@ void main() {
           boxes.push(r);
           setPlate(pagePl[pj++], text, q[0] + 9, q[1], false, 12.5, 0.9, pageFill(i));
         }
-      } else if (lm === 'atlas' && cam.dist < zoomIn && hover < 0) {
+      } else if (!names && lm === 'atlas' && cam.dist < zoomIn && hover < 0) {
         // Zoomed into a lobe: titles of its top pages, beside their points. v3: the selected page's
         // lobe, else the lobe centred nearest the orbit target (lobes overlap on screen through the
         // glass, so the one nearest the screen centre may sit far behind)
@@ -3949,7 +3981,7 @@ void main() {
       calloutIds = [];
       // (not while the view turns or flies: twelve moving names would cost a turning brain a third more per frame)
       const settled = !drag && !anim && !vel[0] && !vel[1];
-      const calloutOn = V3 && lm !== 'none' && !morph && settled && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet);
+      const calloutOn = V3 && !names && lm !== 'none' && !morph && settled && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet);
       if (calloutOn) {
         const cand = [];
         for (const i of calloutPool) {
@@ -3994,7 +4026,7 @@ void main() {
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
       let gj = 0;
-      if (lm !== 'none' && GROUPS.length && !morph) {
+      if (!names && lm !== 'none' && GROUPS.length && !morph) {
         const lk = focus >= 0 ? focus : selected >= 0 && LOBE[selected] < L ? LOBE[selected] : -1;
         const spot = (g) => { const o = g.k * 4, s = LOFF[o + 3]; return [0, 1, 2].map((d) => g.c[d] * s + LOFF[o + d]); };  // arranged
         const near = (g) => { const a = spot(g); return Math.hypot(a[0] - cam.tx, a[1] - cam.ty, a[2] - cam.tz) < GROUP_NEAR; };
@@ -4014,7 +4046,7 @@ void main() {
       }
       for (; gj < GROUP_LABELS; gj++) groupPl[gj].g.style.display = 'none';
       topSites.forEach((i, n) => {
-        const q = lm !== 'none' && i !== hover && COL[i * 4 + 3] ? at(i) : null;
+        const q = !names && lm !== 'none' && i !== hover && COL[i * 4 + 3] ? at(i) : null;
         const text = q && trunc(PG[i].title, 28), r = q && [q[0] + 3, q[1] - 8, q[0] + textW(text, 11) + 16, q[1] + 8];
         if (!q || q[0] < 0 || q[1] < 8 || r[2] > W || q[1] > H - 8 || !fits(r)) { sitePl[n].g.style.display = 'none'; return; }
         boxes.push(r);
@@ -4664,15 +4696,16 @@ void main() {
       else sAnim = { t0: performance.now(), from: Object.assign({}, SV), to };
       if (prev.alive !== style.alive) { alive = style.alive; if (opts.onAlive) opts.onAlive(alive); }
       const pc = presetOf(style);
-      if (pc) setCamera(pc.camera);
+      if (pc && STYLE_SCHEMA.some((d) => !LOOKY.has(d.key) && prev[d.key] !== style[d.key])) setCamera(pc.camera);
       else if (prev.tightness !== style.tightness || prev.spread !== style.spread) rehome();
-      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation || crisp(prev) !== crisp(style);
-      if (recol) { LC = paletteOf(style.palette, LC0, style.saturation, CENTRES); LABC = LC.map(labOf); recolor(); }
+      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation || prev.tone !== style.tone || crisp(prev) !== crisp(style);
+      if (recol) { LC = toneOf(style.tone, paletteOf(style.palette, LC0, style.saturation, CENTRES)); LABC = LC.map(labOf); recolor(); }
       // discrete changes cross-fade; a slider is its own continuity, so a drag restyles without copying
       // the colour buffers, and the trails restart only when the set of fibres changes
       const fibres = prev.links !== style.links || prev.similar !== style.similar || prev.bridges !== style.bridges;
-      if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
+      if (fibres || prev.palette !== style.palette || prev.tone !== style.tone) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
+      if (prev.sites !== style.sites) { restyle(); relines(); }  // the websites show or hide
       if (fibres && selected >= 0) startTrails(selected);
       if (prev.quality !== style.quality || crisp(prev) !== crisp(style)) { R.setDust(dustFor(style)); resize(); syncNight(); }
       if (opts.onStyle) opts.onStyle(Object.assign({}, style));
@@ -5022,7 +5055,7 @@ void main() {
     const onVis = () => invalidate();
     document.addEventListener('visibilitychange', onVis);
 
-    LC = paletteOf(style.palette, LC0, style.saturation, CENTRES);
+    LC = toneOf(style.tone, paletteOf(style.palette, LC0, style.saturation, CENTRES));
     LABC = LC.map(labOf);
     if (morph && R.kind === 'webgl2') {  // a remount in the galaxy (a Canvas path went back to the brain in useCanvas2D)
       orbits(true);  // no comets on a remount: setTheme below paints the look
@@ -5069,6 +5102,8 @@ void main() {
       // the orbit motes built for the galaxy (night look), for tests
       get motes() { return R.motes || 0; },
       // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
+      // a node's colour now (a copy of its palette entry, bytes), or null: the colour theme and the websites' tone, for the tests
+      nodeColour(id) { const i = idIndex.get(String(id)); return i === undefined ? null : pal[PI[i]].slice(0, 3); },
       get plate() { return hoverPl.g.style.display === 'none' ? null : hoverPl.text; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})

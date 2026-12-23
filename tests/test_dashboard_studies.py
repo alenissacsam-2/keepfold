@@ -780,8 +780,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,683,560 measured at merge, caps +2 KB.
 # g1brain (23 Dec: Brain header one line, readable Look menu): code 1,120,838, snapshot 1,297,374,
 # Hindi 1,689,035 measured at merge, caps +2 KB.
-CODE_CAP = 1_122_900
-SNAPSHOT_CAP = 1_299_500
+# g2look (23 Dec: Appearance options, Brain look): code 1,134,531, snapshot 1,311,067,
+# Hindi 1,702,728 measured at merge, caps +2 KB.
+CODE_CAP = 1_136_600
+SNAPSHOT_CAP = 1_313_200
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -817,7 +819,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_691_100
+HI_SNAPSHOT_CAP = 1_704_800
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

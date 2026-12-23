@@ -1,0 +1,41 @@
+// The Brain look as pure data and rules (no DOM, no imports: the node tests import this file directly); look.ts holds the store.
+// The owner's four choices: the shape of a memory, the colour theme, which labels show, and the websites. Kept in the key the old Look panel used
+// ('keepfold.brain.style', a JSON object of the engine's style keys that differ from the default); store.ts keeps the render quality in the same
+// object, so both writers leave the other's keys alone.
+export type Shape = 'dot' | 'square';
+export type Tone = 'ember' | 'spectrum' | 'white';
+export type Labels = 'atlas' | 'clusters' | 'none';
+export type BrainLook = { shape: Shape; tone: Tone; labels: Labels; sites: boolean };
+
+export const SHAPES: Shape[] = ['dot', 'square'];
+export const TONES: Tone[] = ['ember', 'spectrum', 'white'];
+export const LABEL_MODES: Labels[] = ['atlas', 'clusters', 'none'];
+/** What an empty key means: round dots, the warm Ember ramp, every label, the websites shown. */
+export const LOOK_DEFAULT: BrainLook = { shape: 'dot', tone: 'ember', labels: 'atlas', sites: true };
+export const LOOK_KEY = 'keepfold.brain.style';
+
+const pick = <T extends string>(v: unknown, list: T[], dflt: T): T => (list.includes(v as T) ? (v as T) : dflt);
+
+/** The look a stored string holds: any bad or missing value is the default. */
+export function parseLook(raw: string | null): BrainLook {
+  let o: Record<string, unknown> = {};
+  try { const p = JSON.parse(raw || 'null'); if (p && typeof p === 'object') o = p; } catch { /* bad JSON: the defaults */ }
+  return {
+    shape: pick(o.shape, SHAPES, LOOK_DEFAULT.shape),
+    tone: pick(o.tone, TONES, LOOK_DEFAULT.tone),
+    labels: pick(o.labels, LABEL_MODES, LOOK_DEFAULT.labels),
+    sites: typeof o.sites === 'boolean' ? o.sites : LOOK_DEFAULT.sites,
+  };
+}
+
+/** The string to store: the stored object with this look merged in (other keys, the quality, stay), a key at its default dropped; null when nothing is left. */
+export function packLook(raw: string | null, look: BrainLook): string | null {
+  let o: Record<string, unknown> = {};
+  try { const p = JSON.parse(raw || 'null'); if (p && typeof p === 'object') o = p; } catch { /* start again */ }
+  for (const k of Object.keys(LOOK_DEFAULT) as (keyof BrainLook)[]) { if (look[k] === LOOK_DEFAULT[k]) delete o[k]; else o[k] = look[k]; }
+  return Object.keys(o).length ? JSON.stringify(o) : null;
+}
+
+/** The engine's style keys for a look: all four, so the engine's own defaults (round dots, Spectrum) never decide. */
+export const lookStyle = (l: BrainLook) => ({ shape: l.shape, tone: l.tone, labels: l.labels, sites: l.sites });
+

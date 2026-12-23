@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { captionTiming, swapView, type Origin } from './motion';
+import { applyPrefs } from './prefs';
 import { captionFade } from './solar';
 
 // One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
@@ -25,6 +26,7 @@ export function applyTheme() {
   const t = chosen();
   if (t) html.dataset.theme = t === 'day' ? 'light' : 'dark';
   else delete html.dataset.theme;
+  applyPrefs(); // the other look choices (Appearance) ride along: one call, before the first paint, in the app and in the dashboard
 }
 const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : html.dataset.sky ? html.dataset.sky !== 'night' : day.matches);
 const modeNow = (): ThemeMode => { const t = chosen(); return t === 'day' ? 'light' : t === 'night' ? 'dark' : 'system'; };

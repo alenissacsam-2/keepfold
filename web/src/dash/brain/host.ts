@@ -1,14 +1,36 @@
 import { createStore } from '../../store';
 import type { BrainData } from './data';
+import { brainLook, lookStyle } from './look';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The 3D engine's door. The engine (src/keepfold/assets/brain3d.js, bundled into dash.js) sets window.KeepfoldBrain and runs
 // its own render loop inside one div that Stage3D renders empty; nothing in React draws a frame of it. This file only says
-// whether it can run here and what colours it is given.
-export const engine = (): any => (window as any).KeepfoldBrain;
+// whether it can run here, what colours it is given, and which look it draws in (look.ts: the shape, the colour theme, the labels, the websites).
+const raw = (): any => (window as any).KeepfoldBrain;
+
+let from: any = null, wrapped: any = null;
+/** The engine, with the Brain's look in every mount it makes and kept current while the mount lives. */
+export const engine = (): any => {
+  const e = raw();
+  if (!e || typeof e.mount !== 'function') return e;
+  if (from !== e) {
+    from = e;
+    wrapped = {
+      ...e,
+      mount(el: HTMLElement, o: any) {
+        const c = e.mount(el, { ...o, style: { ...lookStyle(brainLook.get()), ...o?.style } });
+        const off = brainLook.sub(() => c.setStyle(lookStyle(brainLook.get())));
+        const end = c.destroy;
+        c.destroy = (...a: unknown[]) => { off(); return end.apply(c, a); };
+        return c;
+      },
+    };
+  }
+  return wrapped;
+};
 
 /** What the engine draws with: the stage is the night look's deep-blue ground (its edge colour here; the engine fades a lighter blue in at the middle), the page text is the app's cream, the states are steps of lightness.
- *  The topics' own colours come from the layout (each on one of the eight data slots). */
+ *  The topics' own colours come from the layout (each on one of the eight data slots); the colour theme (look.ts) recolours them. */
 export const COLORS = {
   stage: '#070B16', node: '#f6f2ea', label: '#f6f2ea', grow: '#ff7a57', read: '#ff7a57', grey: '#5e584e',
   state: { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676' },

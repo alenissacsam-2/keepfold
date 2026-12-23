@@ -19,6 +19,16 @@
   animation: bk-in 200ms var(--ease-fold) backwards; /* entering from another page: the stage dims in; the sidebar stays still */
 }
 @keyframes bk-in { from { opacity: 0; } }
+/* ---- the colour theme (look.ts sets html[data-brain-tone]; the 3D engine has the same ramp, brain3d.js EMBER) ----
+   Ember, the default: one warm ramp, amber to cream, a lightness step for each of the eight cluster slots (the cool slots light, the warm ones dark, so
+   clusters that touch differ most). Checked 23 Dec with the dataviz validator (--ordinal): the night ramp on the stage (#111014, #070b16) and the day
+   ramp on the card (#fffdfb) pass the step, order and contrast checks. Its hue (71 to 94 degrees) stays away from the memory-moving coral (36).
+   Spectrum is the data set above, as it was. White is one colour for every cluster: the frame's own text colour. */
+html[data-brain-tone="ember"] .bk { --bk-c0: #b3ab9b; --bk-c1: #cdb684; --bk-c2: #b18a47; --bk-c3: #dccca3; --bk-c4: #a37422; --bk-c5: #ece1c1; --bk-c6: #965e00; --bk-c7: #bfa066; --bk-c8: #fdf7e0; }
+html[data-brain-tone="ember"] .bk[data-view="list"] { --bk-c0: #7a7263; --bk-c1: #987429; --bk-c2: #724f14; --bk-c3: #ab8733; --bk-c4: #5f3e0a; --bk-c5: #bd9c3f; --bk-c6: #4c2e02; --bk-c7: #85611e; --bk-c8: #d0b14b; }
+html[data-brain-tone="ember"][data-sky="night"] .bk[data-view="list"], html[data-brain-tone="ember"][data-theme="dark"] .bk[data-view="list"], html[data-brain-tone="ember"][data-page-night] .bk[data-view="list"] { --bk-c0: #b3ab9b; --bk-c1: #cdb684; --bk-c2: #b18a47; --bk-c3: #dccca3; --bk-c4: #a37422; --bk-c5: #ece1c1; --bk-c6: #965e00; --bk-c7: #bfa066; --bk-c8: #fdf7e0; }
+html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk-c3: var(--tx); --bk-c4: var(--tx); --bk-c5: var(--tx); --bk-c6: var(--tx); --bk-c7: var(--tx); --bk-c8: var(--tx); }
+
 .bk-field { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bk .t-label { color: var(--tx2); }
 /* the kit's glass and pressed chip read the day tokens: on this stage they take the night ones */
