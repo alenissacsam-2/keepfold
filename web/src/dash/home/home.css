@@ -63,7 +63,6 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hm-rest:has(> .hm-grew):has(> .hm-studying) > .hm-kept { grid-row: span 2; }
 }
-.hm-grew { min-height: 172px; }  /* the picture at its right needs the height */
 .hm-bento[data-edition="memory"] > .hm-pair { flex: 2 1 380px; }
 .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .hm-pair > :only-child { grid-column: 1 / -1; }
@@ -132,10 +131,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm .hm-grew[data-tone] { --stone: #1c1917; --tx: var(--star); --tx2: var(--star-soft); color: var(--star); } /* the design system's charcoal; no token holds it yet */
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-grew-n { margin: 8px 0 0; font-size: 84px; line-height: 0.9; }
-.hm-grew-s { position: relative; z-index: 1; margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
+.hm-grew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 12px; }
+.hm-grew-n { margin: 0; font-size: 84px; line-height: 0.9; }
+.hm-grew-s { margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }
-.hm-sky { position: absolute; right: 0; top: 0; width: 60%; height: 100%; pointer-events: none; }
+.hm-sky { flex: 1 1 140px; min-width: 140px; height: 96px; pointer-events: none; } /* beside the count when 140 px are left, else the line under it */
 .hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; }
 .hm-star { --hm-hue: var(--cat-1); fill: color-mix(in srgb, var(--hm-hue) 70%, white); fill-opacity: 0.95; forced-color-adjust: none; } /* lifted a third toward white: the day's mineral hues keep 3:1 on the charcoal */
 .hm-star[data-hue="1"] { --hm-hue: var(--cat-2); }
@@ -234,7 +234,7 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-bento[data-edition="memory"] :is(.hm-due-rows, .hm-kept-item:not([data-main])) { display: none; }
   .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
   .hm-grew-n { font-size: 64px; }
-  .hm-sky { width: 50%; height: 52%; }
+  .hm-sky { height: 72px; }
   .hm-grew-s { max-width: none; font-size: 12.5px; }
   .hm-kept-item[data-main] .hm-open { font-size: 19px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }

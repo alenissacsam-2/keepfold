@@ -815,3 +815,32 @@ def test_screenshots_of_the_system_modes(tmp_path, url, mode):
         init=app(student(), NEEDS + ASKED),
     )
     assert out["errors"] == [] and out["csp"] == []
+
+
+# the brain tile's count and its constellation never overlap (owner's 0.17.0 screenshot: "+145" under the dots in a narrow tile):
+# a wide count is written in, then the two boxes are measured
+GREW_APART = """new Promise((r) => { const n = document.querySelector('.hm-grew-n'); n.textContent = '+1450';
+  requestAnimationFrame(() => requestAnimationFrame(() => { const a = n.getBoundingClientRect(), s = document.querySelector('.hm-sky');
+    const b = s.getBoundingClientRect(), t = n.closest('.hm-grew').getBoundingClientRect();
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    r([w > 0 && h > 0 ? Math.round(w * h) : 0, Math.round(b.width), b.right <= t.right + 0.5]); })); })"""
+
+
+@pytest.mark.parametrize("make", [student, memory])
+@pytest.mark.parametrize("width", [1280, 1024, 375])
+def test_the_brain_tiles_count_and_constellation_never_overlap(tmp_path, url, make, width):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            until("!!document.querySelector('.hm-sky')", 8000),
+            wait(400),
+            E("apart", GREW_APART),
+        ],
+        init=app(make(), ""),
+        width=width,
+        height=900,
+    )
+    overlap, sky_w, inside = out["by"]["apart"]
+    assert overlap == 0 and sky_w >= 140 and inside, out["by"]["apart"]
