@@ -134,6 +134,15 @@ class SystemRoutes:
         Status, Setup and Local model then answer from `status.kept` (refreshed after KEEP_S)."""
 
         def warm():
+            try:  # first: what Chat's first open waits on (the import of `chat` alone is ~0.4 s)
+                from keepfold import chat
+
+                self.chat_llm()
+                status.embedding()
+                if self.entry() is not None:
+                    chat.list(self._vault())  # each chat file is read once, then summarised
+            except Exception:  # noqa: BLE001  (the page's own read reports a real problem)
+                pass
             self.status()
             self.setup()  # Settings opens on Setup until it is done: its probes too
 
