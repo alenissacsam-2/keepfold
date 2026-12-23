@@ -41,18 +41,28 @@ export function dueWeek(h: Home, byId: Map<string, Page>): Due {
 /* ---- Just kept: the newest pages ---- */
 export type Kept = { id: string; title: string; kind: string; source: string | null; ts: string | null };
 
-/** The newest pages: by the stamp the brain first saw them (brain.nodes.added), else the pages saved today, else the most recently dated. */
+/** Generated week and month pages are not something the learner kept: the real pages go first and one digest, the newest, may close the list. */
+const calm = (all: Kept[], limit: number) => [...all.filter((k) => k.kind !== 'rollup'), ...all.filter((k) => k.kind === 'rollup').slice(0, 1)].slice(0, limit);
+
+/** The newest pages: by the stamp the brain first saw them (brain.nodes.added), else the pages saved today, else the most recently dated. A source that
+ *  holds only digests gives way to the next one; digests alone show only when nothing else was kept. */
 export function keptItems(h: Home, byId: Map<string, Page>, limit = 4): Kept[] {
   const add = (p: Page, ts: string | null): Kept => ({ id: p.id, title: pageTitle(p.title, p.body), kind: p.kind, source: p.source ? String(p.source) : null, ts });
   const added = h.brain?.nodes?.added as Record<string, string> | undefined;
-  if (added) {
-    const out = Object.entries(added).filter(([id]) => byId.has(id)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, limit).map(([id, ts]) => add(byId.get(id)!, ts));
-    if (out.length) return out;
-  }
-  const todays = ((h.today_ids || []) as string[]).filter((id) => byId.has(id)).slice(0, limit);
-  if (todays.length) return todays.map((id) => add(byId.get(id)!, null));
   const dated = (p: Page) => String(p.updated || p.date || '');
-  return h.pages.filter((p) => dated(p)).sort((a, b) => dated(b).localeCompare(dated(a))).slice(0, limit).map((p) => add(p, null));
+  const sources: (() => Kept[])[] = [
+    () => Object.entries(added ?? {}).filter(([id]) => byId.has(id)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, limit * 3).map(([id, ts]) => add(byId.get(id)!, ts)),
+    () => ((h.today_ids || []) as string[]).filter((id) => byId.has(id)).slice(0, limit * 3).map((id) => add(byId.get(id)!, null)),
+    () => h.pages.filter((p) => dated(p)).sort((a, b) => dated(b).localeCompare(dated(a))).slice(0, limit * 3).map((p) => add(p, null)),
+  ];
+  let digests: Kept[] = [];
+  for (const [i, source] of sources.entries()) {
+    if (i === 0 && !added) continue;
+    const out = calm(source(), limit);
+    if (out.some((k) => k.kind !== 'rollup')) return out;
+    if (!digests.length) digests = out;
+  }
+  return digests;
 }
 
 /* ---- Your brain grew: the pages the brain took in over the last week, and the links between them ---- */
@@ -132,9 +142,6 @@ export function onThisDay(h: Home): Anniversary | null {
   }
   return best ? { years: y - best.year, page: best.pages[0], pages: best.pages.length } : null;
 }
-
-/** A person's page, newest first. */
-export const peopleOf = (h: Home): Page[] => h.pages.filter((p) => p.kind === 'person').sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
 
 /** The minutes shown for today's reviews, in the lead line and on the review button alike: what is due plus the lines waiting for a click. */
 export const dueMinutes = (d: Due, lines: number) => minutesFor(d.count, lines);

@@ -773,8 +773,11 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,676,218 measured at merge, caps +2 KB.
 # pind merge: code 1,109,464, snapshot 1,286,000,
 # Hindi 1,677,036 measured at merge, caps +2 KB.
-CODE_CAP = 1_111_600
-SNAPSHOT_CAP = 1_288_100
+# g5home (23 Dec: People by who your notes name, hide, one digest):
+# code 1,113,773, snapshot 1,290,309,
+# Hindi 1,681,970 measured at merge, caps +2 KB.
+CODE_CAP = 1_115_900
+SNAPSHOT_CAP = 1_292_400
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -810,7 +813,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_679_100
+HI_SNAPSHOT_CAP = 1_684_100
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

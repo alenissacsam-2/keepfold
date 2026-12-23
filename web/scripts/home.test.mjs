@@ -25,3 +25,50 @@ test('a long or part-cut title ends at a word with an ellipsis, never mid-word',
   assert.equal(clip('Keepfold: tidy the importer and also co…'), 'Keepfold: tidy the importer and also…');
   assert.equal(clip('oneword'.repeat(20), 20), 'oneword'.repeat(20).slice(0, 19) + '…');
 });
+
+// People: who matters now (peopleRank.ts), over plain page rows.
+import { namesOf, rankPeople } from '../src/dash/home/peopleRank.ts';
+
+const person = (id, title) => ({ id, title, kind: 'person' });
+const note = (id, day, body, links = []) => ({ id, title: id, kind: 'note', date: day, body, links });
+const PEOPLE = [person('aditya', 'Aditya'), person('meera', 'Meera Nair'), person('rohan', 'Rohan'), person('dev', 'Dev')];
+
+test('a person is named by their full title, or a first name of three letters no one else shares', () => {
+  const n = namesOf([person('a', 'Asha Devi'), person('b', 'Asha Rao'), person('c', 'Meera Nair'), person('d', 'Jo Smith')]);
+  assert.equal(n.get('meera nair'), 'c');
+  assert.equal(n.get('meera'), 'c');
+  assert.equal(n.has('asha'), false); // two Ashas: only the full titles point
+  assert.equal(n.has('jo'), false); // too short to be a name on its own
+});
+
+test('people are ranked by this week then this month, so a page that was only touched ranks no one', () => {
+  const pages = [...PEOPLE.map((p) => ({ ...p, updated: '2026-12-23' })), // every person page touched today by a night run
+    note('n1', '2026-12-22', 'Went through BFS with Meera Nair.'), note('n2', '2026-12-20', 'Meera shared notes.'),
+    note('n3', '2026-12-10', 'Rohan said the lab is due.'), note('n4', '2026-12-21', 'Lab questions', ['rohan']), note('n5', '2026-11-01', 'Meera, long ago')];
+  const r = rankPeople(pages, '2026-12-23');
+  assert.deepEqual(r.map((x) => x.page.id), ['meera', 'rohan', 'aditya', 'dev']);
+  assert.deepEqual([r[0].week, r[0].month], [2, 2]); // the note of 1 Nov is not this month
+  assert.deepEqual([r[1].week, r[1].month, r[1].linked], [1, 2, 1]);
+  assert.deepEqual([r[2].week, r[2].month, r[2].linked], [0, 0, 0]); // Aditya: touched, never named
+});
+
+test('a name inside a longer word is not a mention, and a name in another script keeps its vowel signs', () => {
+  const pages = [person('dev', 'Dev'), person('adi', 'आदित्य'), note('n1', '2026-12-22', 'A new Device arrived, and the Devil too.'), note('n2', '2026-12-22', 'आदित्य ने बुलाया')];
+  const r = rankPeople(pages, '2026-12-23');
+  assert.equal(r.find((x) => x.page.id === 'dev').week, 0);
+  assert.equal(r.find((x) => x.page.id === 'adi').week, 1);
+});
+
+test('a hidden person is left out, generated pages and other people count for no one, and ties keep the page order', () => {
+  const pages = [...PEOPLE, { id: 'wk', title: 'Week', kind: 'rollup', date: '2026-12-22', body: 'Meera Nair', links: [] }, { ...person('x', 'X'), body: 'Meera Nair', date: '2026-12-22' }];
+  const r = rankPeople(pages, '2026-12-23', new Set(['rohan']));
+  assert.deepEqual(r.map((x) => x.page.id), ['aditya', 'meera', 'dev', 'x']);
+  assert.ok(r.every((x) => x.week === 0));
+});
+
+test('a page with no day, and a bad today, rank no one and break nothing', () => {
+  const pages = [...PEOPLE, { id: 'u', title: 'u', kind: 'note', body: 'Meera Nair', links: ['meera'] }];
+  assert.equal(rankPeople(pages, '2026-12-23').find((x) => x.page.id === 'meera').month, 0);
+  assert.equal(rankPeople(pages, 'x').length, 4);
+  assert.deepEqual(rankPeople([], '2026-12-23'), []);
+});
