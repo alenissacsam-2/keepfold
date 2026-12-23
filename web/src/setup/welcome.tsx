@@ -295,7 +295,7 @@ function StepYou({ d }: { d: D }) {
 /** "Connect and continue": it connects the ticked apps, then moves on unless one needs a restart. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
 function ConnectButton({ d, todo, pin }: { d: D; todo: D[]; pin?: boolean }) {
   return (
-    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id), true)}>
+    <Button variant={todo.length ? 'primary' : 'secondary'} id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id), true)}>
       {t('Connect and continue')}
     </Button>
   );
@@ -504,11 +504,11 @@ export default function WelcomeDialog() {
       footer={
         <>
           {pin && <p className="wg-restart">{t('Each app restarts once so it can see Keepfold.')}</p>}
-          {pin && connecting && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
+          {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
           {step < WG_N && <Button variant="quiet" id="wg-skip" data-nodone="" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>}
           <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
           <Button id="wg-next" data-nodone="" variant="primary" hidden={connecting} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
-          {connecting && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
+          {connectPending && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
         </>
       }>
       <div className="wg-body" id="wg-body" ref={body}>

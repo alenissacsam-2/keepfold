@@ -714,7 +714,7 @@ def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_foll
         == "Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect."
     )
     assert (
-        v["connect"] == "Connect 3 apps" and v["inFoot"] is True and v["restart"] is None
+        v["connect"] == "Connect and continue" and v["inFoot"] is True and v["restart"] is None
     )  # the footer primary on a wide screen too (wave B); the restart note stays out of it
     assert (
         v["title"] == "Connect your AI apps"
@@ -723,7 +723,7 @@ def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_foll
         and v["bar"] == "progressbar"
         and v["skip"] == "Skip for now"
     )
-    assert out["v"][-1] == "Connect 2 apps"  # the count is live
+    assert out["v"][-1] == "Connect and continue"
 
 
 @pytest.mark.slow
@@ -751,10 +751,10 @@ def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path
     assert (
         v["inFoot"] is True
         and v["restart"] == "Each app restarts once so it can see Keepfold."
-        and v["connect"] == "Connect 3 apps"
+        and v["connect"] == "Connect and continue"
     )
     assert (
-        out["v"][-1][0] == "Connect 2 apps" and out["v"][-1][1] >= out["v"][-1][2] - 40
+        out["v"][-1][0] == "Connect and continue" and out["v"][-1][1] >= out["v"][-1][2] - 40
     )  # full width
 
 

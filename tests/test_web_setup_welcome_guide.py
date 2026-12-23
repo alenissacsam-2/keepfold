@@ -259,9 +259,9 @@ def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_co
     clean(out)
     count, lead, text, buttons = out["v"][0]
     assert (
-        (count, lead) == ("Step 4 of 4", "Two prompts in app A, then one in app B.")
+        (count, lead) == ("Step 4 of 4", "Two prompts in your AI app, then one in a second AI app.")
         and "Paste this at the start of a ChatGPT chat" in text
-        and "This is a static copy and cannot tick." in text
+        and "static copy" not in text
         and "Copy" in buttons
     )
     c = wg_variant(base, vault=1, embed=1, connect=1)
@@ -307,7 +307,7 @@ def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_co
         in text
         and conn == "Connected"
     )
-    assert out["v"][2] == "Two prompts in Claude Desktop, then one in app B."
+    assert out["v"][2] == "Two prompts in Claude Desktop, then one in a second AI app."
 
 
 @pytest.mark.slow
