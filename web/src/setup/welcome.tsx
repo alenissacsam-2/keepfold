@@ -3,7 +3,8 @@
    Setup's "Show the welcome guide", and from #welcome (Home's Help link). Closing it (Finish, Skip, Esc, the corner button, a page
    opened from it) records welcome_done once. gone() closes it. The state is one store, as app.js's `wg`. */
 import { Dialog } from '@base-ui/react/dialog';
-import { Check, X } from 'lucide-react';
+import { Collapsible } from '@base-ui/react/collapsible';
+import { Check, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Lit, Panel, Button, Choices, ExtLink, Pre, Steps, StepText } from '../settings/ui';
 import DialogSheet from '../DialogSheet';
@@ -258,34 +259,44 @@ function StepYou({ d }: { d: D }) {
         <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
         <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
       </div>
-      <div className="wg-sec">
-        <p className="help" id="wg-pick-q">{t('Pick any that fit')}</p>
-        <Choices kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
-      </div>
-      {asks.map((p) => {
-        const [q, eg] = WG_ASK[p];
-        return (
-          <div className="wg-ask" key={p}><div className="wg-ask-in"><Field id={`wg-a-${p}`} label={q}>
-            <TextInput id={`wg-a-${p}`} value={s.answers[p] || ''} placeholder={eg ?? undefined} maxLength={300} spellCheck onKeyDown={enter}
-              onChange={(ev) => wg.set({ answers: { ...S().answers, [p]: ev.target.value } })} />
-          </Field></div></div>
-        );
-      })}
-      {asks.length > 0 && <p className="help">{t('(more questions later, on Home)')}</p>}
-      {d.vault.done ? (
-        <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
-      ) : (
-        <Field id="wg-path" label={t('Notes folder')} help={<>{d.vault.moved && <>{t('Keepfold used {path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.', { path: d.vault.path })}<br /></>}{t('Keepfold adds its own folders and a history there, and never changes notes you already have.')}</>}>
-          <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? t('The folder’s new location') : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
-        </Field>
-      )}
-      <div className="wg-sec">
-        {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-          label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
-        {sw && <Tick sw id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
-        </div>
-      {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
-        label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
+      <Collapsible.Root className="wg-more" defaultOpen={!!d.vault.moved /* a folder that is gone must be seen */}>
+        <Collapsible.Trigger className="wg-more-t">
+          <ChevronRight className="wg-chev" size={16} strokeWidth={1.8} aria-hidden="true" />
+          {t('More choices')}
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="wg-more-p">
+          <div className="wg-more-in">
+            <div className="wg-sec">
+              <p className="help" id="wg-pick-q">{t('Pick any that fit')}</p>
+              <Choices kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
+            </div>
+            {asks.map((p) => {
+              const [q, eg] = WG_ASK[p];
+              return (
+                <div className="wg-ask" key={p}><div className="wg-ask-in"><Field id={`wg-a-${p}`} label={q}>
+                  <TextInput id={`wg-a-${p}`} value={s.answers[p] || ''} placeholder={eg ?? undefined} maxLength={300} spellCheck onKeyDown={enter}
+                    onChange={(ev) => wg.set({ answers: { ...S().answers, [p]: ev.target.value } })} />
+                </Field></div></div>
+              );
+            })}
+            {asks.length > 0 && <p className="help">{t('(more questions later, on Home)')}</p>}
+            {d.vault.done ? (
+              <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
+            ) : (
+              <Field id="wg-path" label={t('Notes folder')} help={<>{d.vault.moved && <>{t('Keepfold used {path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.', { path: d.vault.path })}<br /></>}{t('Keepfold adds its own folders and a history there, and never changes notes you already have.')}</>}>
+                <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? t('The folder’s new location') : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
+              </Field>
+            )}
+            <div className="wg-sec">
+              {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
+                label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+              {sw && <Tick sw id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
+            </div>
+            {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
+              label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
       <WgJob step={1} />
     </>
   );

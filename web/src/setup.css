@@ -142,16 +142,14 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 #welcome .wg-found .kr-row { padding-block: 10px; }
 .wg-ok .mono { min-width: 0; overflow-wrap: anywhere; }
 /* first run: one card per edition; the cards are the radios */
-.wg-eds { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-.wg-ed { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; box-sizing: border-box; padding: 16px 18px; border: 0; border-radius: calc(20px * var(--brm)); background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.wg-eds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.wg-ed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: calc(20px * var(--brm)); background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .wg-ed:active { transform: scale(0.98); transition-duration: 80ms; }
 .wg-ed[data-checked] { box-shadow: 0 0 0 2px var(--tx); }
 .wg-ed[data-disabled] { cursor: not-allowed; box-shadow: 0 0 0 1px var(--hair2); color: var(--tx2); }
 .wg-ed[data-disabled]:active { transform: none; }
 .wg-ed-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .wg-ed-lead { color: var(--tx2); font-size: 13.5px; line-height: 1.4; }
-.wg-ed-line { position: relative; padding-inline-start: 14px; font-size: 13.5px; line-height: 1.4; }
-.wg-ed-line::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
 @media (forced-colors: active) { .wg-ed[data-checked] { forced-color-adjust: none; box-shadow: 0 0 0 3px Highlight; } }
 
 /* ---- premium pass: the welcome guide holds one height, fades its scroll edges, keeps its prompts inside the padding ---- */
@@ -167,3 +165,16 @@ html[data-input="key"] .wg-slide, html[data-input="key"] .wg-slide[data-dir="b"]
 #welcome .st-code { margin: 8px 24px; background: color-mix(in srgb, var(--tx) 4%, transparent); box-shadow: none; }
 #welcome .st-code pre { font: inherit; font-size: 15px; line-height: 1.5; }
 @media (max-width: 599.98px) { #welcome .st-code { margin-inline: 16px; } }
+/* "More choices": the picks, the notes folder, the switches and the search-model tick, closed until asked for */
+.wg-more-t { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-inline: 24px; padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; }
+.wg-chev { flex: none; transition: rotate var(--duration-icon) var(--ease-fold); }
+.wg-more-t[data-panel-open] .wg-chev { rotate: 90deg; }
+.wg-more-p { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold); }
+.wg-more-p[data-starting-style], .wg-more-p[data-ending-style] { grid-template-rows: 0fr; }
+.wg-more-p[hidden]:not([hidden="until-found"]) { display: none; }
+.wg-more-in { min-height: 0; overflow: hidden; }
+.wg-more-p[data-open]:not([data-starting-style]):not([data-ending-style]) > .wg-more-in { overflow: visible; }
+.wg-more-in > :is(.help, .wg-ok, .st-field) { margin-inline: 24px; } /* the rules above name direct children of the slide */
+html[data-input="key"] .wg-more-p { transition: none; }
+@media (max-width: 599.98px) { .wg-more-t, .wg-more-in > :is(.help, .wg-ok, .st-field) { margin-inline: 16px; } }
+@media (prefers-reduced-motion: reduce) { .wg-more-p, .wg-chev { transition: none; } }
