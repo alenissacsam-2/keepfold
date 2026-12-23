@@ -129,10 +129,54 @@ def build_server(
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
-    from mcp.server.apps import Apps
-    from mcp.types import ToolAnnotations
 
     inject_sdk_names(Keepfold)
+    core = _make_core(vault, role, excluded, private=private, hooks=hooks, call_lock=call_lock)
+    server = sdk.MCPServer(
+        "keepfold",
+        version=_version("keepfold"),
+        extensions=[] if excluded else [_recall_card_app()],
+        instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS,
+    )
+    server.keepfold = core  # serve() closes its open session when the client goes
+    _add_core_tools(server, core, vault, hooks=hooks, private=private, excluded=excluded)
+    if private and not excluded:  # `keepfold mcp --private`: the CLI checked browse.private_mcp
+        _add_browse_search_tool(server, vault)
+    if _clip_allowed(vault, role, excluded, hooks):
+        _add_clip_tool(server, core)
+    _slim_schemas(server)
+    _add_prompt(server)
+    core.warming = None
+    core.stamping = None
+    add_middleware(server, _index_after_handshake(core))
+    if not excluded:
+        add_middleware(server, _start_threads_after_handshake(core, vault, role))
+        if role == "owner":
+            add_middleware(server, _core_rules_in_prime(core, private))
+            add_instructions(server, _core_instructions(core, private))  # outside add_profile
+        _add_resources(server, core, private, _serial)
+    if hooks is not None:
+        add_instructions(server, hooks.instructions)
+    add_profile(
+        server,
+        lambda client: profiles.tools(vault, client),
+        _profile_shape(core, hooks),
+        lambda pick, name, args: route(name, args, lambda: pick() == "five"),
+    )
+    add_contract(server)  # an unknown argument is refused, never dropped
+    return server
+
+
+def _make_core(
+    vault: Vault,
+    role: str,
+    excluded: str | None,
+    *,
+    private: bool,
+    hooks: ServerHooks | None,
+    call_lock: threading.Lock | None,
+) -> Keepfold:
+    """The one `Keepfold` core of a server, set up for its hooks or the brain's shared lock."""
     core = Keepfold(vault, role, build=None)  # the index build waits for the handshake
     core.excluded = excluded
     core.private = private
@@ -142,7 +186,14 @@ def build_server(
     elif call_lock is not None:
         core._ctx, core._lock = contextvars.copy_context(), call_lock
         core.cache = prefetch.CACHE  # the brain's selections, prefetched or kept
-    apps = Apps()  # MCP Apps: the recall card, one read-only ui:// page (assets/recall_card.html)
+    return core
+
+
+def _recall_card_app():
+    """MCP Apps: the recall card, one read-only ui:// page (assets/recall_card.html)."""
+    from mcp.server.apps import Apps
+
+    apps = Apps()
     apps.add_html_resource(
         mcp_resources.CARD_URI,
         mcp_resources.CARD_FILE.read_text(encoding="utf-8"),
@@ -150,14 +201,22 @@ def build_server(
         title="What Keepfold found",
         description="The pages a recall served.",
     )
-    server = sdk.MCPServer(
-        "keepfold",
-        version=_version("keepfold"),
-        extensions=[] if excluded else [apps],
-        instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS,
-    )
+    return apps
+
+
+def _add_core_tools(
+    server: MCPServer,
+    core: Keepfold,
+    vault: Vault,
+    *,
+    hooks: ServerHooks | None,
+    private: bool,
+    excluded: str | None,
+) -> None:
+    """Register every `DESCRIPTIONS` tool (and the "five" profile's keepfold_write) in order."""
+    from mcp.types import ToolAnnotations
+
     seen_edition = [profiles.edition_now()]  # the edition the client's tool list was built for
-    server.keepfold = core  # serve() closes its open session when the client goes
     # keepfold_write is listed under the "five" profile only (_shape); a call to it is routed
     for name, desc in {
         **DESCRIPTIONS,
@@ -165,43 +224,9 @@ def build_server(
     }.items():
         fn = getattr(core, name)
         extra = hooks.params(name) if hooks is not None else {}
-
-        # async so tools run on the event-loop thread, one at a time (the index is sqlite)
-        async def tool(*, _name=name, _fn=fn, _extra=extra, **kwargs):
-            ctx = kwargs.get("ctx")  # _call pops it
-            if refused := await _refusal(core, ctx, seen_edition if hooks is None else None):
-                return refused
-            client = client_name(ctx)
-            was = _study_open(core)
-            if hooks is None and core._lock is None:
-                out = core._call(_name, _fn, kwargs)
-            elif hooks is None:  # the brain's: one call at a time across its clients
-                out = await _serial(core, lambda: core._call(_name, _fn, kwargs))
-            else:
-
-                def body():
-                    if (got := hooks.before(_name, dict(kwargs))) is not None:
-                        return got
-                    out = core._call(
-                        _name, _fn, {k: v for k, v in kwargs.items() if k not in _extra}
-                    )
-                    return hooks.after(_name, dict(kwargs), out)
-
-                out = await _serial(core, body)
-            study = _study_open(core)
-            # Under "five", Keepfold's lines naming a tool it does not list name the five
-            # call (tools5.result); a study session opened or closed changes the list
-            if (
-                was != study or isinstance(out, dict) and tools5.needs(str(out), study)
-            ) and profiles.tools(vault, client or core.sessions.client or "") == "five":
-                if isinstance(out, dict):
-                    out = tools5.result(out, study)  # a copy: _call keeps `out` for retries
-                if was != study:
-                    await tools_changed(ctx)
-            if not private and (hide := idmask.active()):  # --private: local models only
-                out = idmask.mask_obj(out, hide)  # a copy: _call keeps `out` for retries
-            return out
-
+        tool = _make_tool(
+            core, vault, name, fn, extra=extra, hooks=hooks, private=private, seen=seen_edition
+        )
         functools.update_wrapper(tool, fn)  # MCPServer reads the signature from __wrapped__
         if extra:
             add_params(tool, fn, extra)
@@ -214,31 +239,99 @@ def build_server(
             ),
             meta=mcp_resources.CARD_META if name == "keepfold_recall" and not excluded else None,
         )
-    if private and not excluded:  # `keepfold mcp --private`: the CLI checked browse.private_mcp
-        server.add_tool(
-            _browse_search(vault),
-            name="keepfold_browse_search",
-            description=BROWSE_SEARCH_DESC,
-            annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
-        )
-    # web.agent_fetch on, owner only (not a reader, an excluded folder, a team server or a
-    # business vault). egress.allowed is webfetch.agent_fetch_on without importing webfetch
-    # (0.5 s) into every server start.
+
+
+def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
+    """The async function the SDK serves as tool `name`: it runs on the event-loop thread, one
+    call at a time (the index is sqlite), and wraps the core's method `fn`."""
+
+    async def tool(**kwargs):
+        ctx = kwargs.get("ctx")  # _call pops it
+        if refused := await _refusal(core, ctx, seen if hooks is None else None):
+            return refused
+        client = client_name(ctx)
+        was = _study_open(core)
+        out = await _run_core_call(core, name, fn, kwargs, extra=extra, hooks=hooks)
+        study = _study_open(core)
+        out = await _five_profile_result(core, vault, ctx, client, out, was=was, study=study)
+        if not private and (hide := idmask.active()):  # --private: local models only
+            out = idmask.mask_obj(out, hide)  # a copy: _call keeps `out` for retries
+        return out
+
+    return tool
+
+
+async def _run_core_call(core, name, fn, kwargs, *, extra, hooks):
+    """Run the core's `fn` as the server's mode asks: on the event loop, serialised for the
+    brain's shared lock, or in a worker thread between `hooks.before` and `hooks.after`."""
+    if hooks is None and core._lock is None:
+        return core._call(name, fn, kwargs)
+    if hooks is None:  # the brain's: one call at a time across its clients
+        return await _serial(core, lambda: core._call(name, fn, kwargs))
+
+    def body():
+        if (got := hooks.before(name, dict(kwargs))) is not None:
+            return got
+        out = core._call(name, fn, {k: v for k, v in kwargs.items() if k not in extra})
+        return hooks.after(name, dict(kwargs), out)
+
+    return await _serial(core, body)
+
+
+async def _five_profile_result(core, vault, ctx, client, out, *, was, study):
+    """Under "five", Keepfold's lines naming a tool it does not list name the five call
+    (tools5.result); a study session opened or closed (`was` != `study`) changes the list."""
+    if (was != study or isinstance(out, dict) and tools5.needs(str(out), study)) and profiles.tools(
+        vault, client or core.sessions.client or ""
+    ) == "five":
+        if isinstance(out, dict):
+            out = tools5.result(out, study)  # a copy: _call keeps `out` for retries
+        if was != study:
+            await tools_changed(ctx)
+    return out
+
+
+def _add_browse_search_tool(server: MCPServer, vault: Vault) -> None:
+    """`keepfold_browse_search`, added only by the local-models server."""
+    from mcp.types import ToolAnnotations
+
+    server.add_tool(
+        _browse_search(vault),
+        name="keepfold_browse_search",
+        description=BROWSE_SEARCH_DESC,
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
+
+
+def _clip_allowed(vault: Vault, role: str, excluded: str | None, hooks: ServerHooks | None) -> bool:
+    """web.agent_fetch is on, owner only (not a reader, an excluded folder, a team server or a
+    business vault). egress.allowed is webfetch.agent_fetch_on without importing webfetch
+    (0.5 s) into every server start."""
     from keepfold import egress
 
-    if (
+    return (
         role == "owner"
         and not excluded
         and hooks is None
         and egress.allowed("webfetch.py")
         and not seams.business_mode(vault.root)
-    ):
-        server.add_tool(
-            _clip(core, _until_ready),
-            name="keepfold_clip",
-            description=CLIP_DESC,
-            annotations=ToolAnnotations(read_only_hint=False, open_world_hint=True),
-        )
+    )
+
+
+def _add_clip_tool(server: MCPServer, core: Keepfold) -> None:
+    """`keepfold_clip`, the one tool that may fetch a page for the agent."""
+    from mcp.types import ToolAnnotations
+
+    server.add_tool(
+        _clip(core, _until_ready),
+        name="keepfold_clip",
+        description=CLIP_DESC,
+        annotations=ToolAnnotations(read_only_hint=False, open_world_hint=True),
+    )
+
+
+def _slim_schemas(server: MCPServer) -> None:
+    """Drop the schema fields the model need not read: titles, null unions, null defaults."""
     for tool in server._tool_manager.list_tools():  # the output schema's title is a tool name echo
         (tool.output_schema or {}).pop("title", None)
     for schema in input_schemas(server).values():  # shrink the schema the model reads
@@ -252,6 +345,10 @@ def build_server(
             if prop.get("default") is None:
                 prop.pop("default", None)
 
+
+def _add_prompt(server: MCPServer) -> None:
+    """The `keepfold` prompt: a one-line start for a Keepfold session."""
+
     @server.prompt(name="keepfold", description="Start a Keepfold session.")
     def keepfold(mode: str = "home", topic: str | None = None) -> str:
         focus = f' and topic "{topic}"' if topic else ""
@@ -260,13 +357,12 @@ def build_server(
             "protocol: show every `display` verbatim and obey the teaching contract."
         )
 
-    # load the embedding model before the first prime needs it, starting once
-    # the first message other than `initialize` is handled (`notifications/initialized`, or a
-    # newer client's first request). Started at build time, the fastembed import slowed the
-    # `initialize` round trip by 2.5-4 s (scripts/bench_index.py).
-    core.warming = None
 
-    core.stamping = None
+def _start_threads_after_handshake(core: Keepfold, vault: Vault, role: str):
+    """The middleware that loads the embedding model before the first prime needs it, and runs
+    the owner's start-up work, once the first message other than `initialize` is handled
+    (`notifications/initialized`, or a newer client's first request). Started at build time, the
+    fastembed import slowed the `initialize` round trip by 2.5-4 s (scripts/bench_index.py)."""
 
     async def warm(ctx, call_next):
         out = await call_next(ctx)
@@ -291,44 +387,64 @@ def build_server(
             core.stamping.start()
         return out
 
-    # B2-c: the owner's pinned core in keepfold_prime's description, for apps with no rules file
-    # (Claude Desktop, Gemini) whose model skips keepfold_prime; every client reads tools/list.
-    # shortcut: clients see a changed core at their next tools/list, upgrade with list_changed
-    # if owners notice
+    return warm
+
+
+def _core_rules_in_prime(core: Keepfold, private: bool):
+    """The middleware that puts the owner's pinned core in keepfold_prime's description, for
+    apps with no rules file (Claude Desktop, Gemini) whose model skips keepfold_prime; every
+    client reads tools/list.
+    shortcut: clients see a changed core at their next tools/list, upgrade with list_changed
+    if owners notice"""
+
     async def core_rules(ctx, call_next):
-        # the rules need the catalog (packs.rule_block): an app that gets them parses it at its
-        # first message, before the start-up threads share the GIL (left to the index build,
-        # the parse ran among them and held up that app's first tools/list). Claude Code gets
-        # none: its start skips the parse (Keepfold.catalog).
-        info = (
-            ctx.params.get("clientInfo")
-            if ctx.method == "initialize" and isinstance(ctx.params, dict)
-            else None
-        )
-        name = str(info.get("name") or "") if isinstance(info, dict) else client_name(ctx)
-        if "claudecode" not in profiles.norm(name or core.sessions.client or ""):
-            try:
-                _ = core.catalog
-            except Exception as e:  # noqa: BLE001  (never fail the message: a call reports it)
-                crashlog.record("mcp_server", e)
+        _parse_catalog_for_app(core, ctx)
         out = await call_next(ctx)
         if ctx.method == "tools/list" and isinstance(out, dict):  # the wire dict, built per call
-            client = client_name(ctx)
-            try:
-                add = _core_rules(
-                    core, client or core.sessions.client or "", () if private else idmask.active()
-                )
-            except Exception:  # a broken vault leaves the list as it was; never fail tools/list
-                logging.getLogger(__name__).exception("core rules for tools/list failed")
-                add = ""
-            for t in out.get("tools", []) if add else ():
-                if t.get("name") == "keepfold_prime":
-                    t["description"] = f"{t.get('description', '')}\n\n{add}"
+            _add_rules_to_prime(core, private, ctx, out)
         return out
 
-    # the same core in the server instructions too (same profile, private,
-    # held and agent-line rules and ID masking), whole lines within CORE_INSTRUCTIONS_MAX, for
-    # clients that defer tool definitions (tool search) and never read prime's description
+    return core_rules
+
+
+def _parse_catalog_for_app(core: Keepfold, ctx) -> None:
+    """The rules need the catalog (packs.rule_block): an app that gets them parses it at its
+    first message, before the start-up threads share the GIL (left to the index build, the parse
+    ran among them and held up that app's first tools/list). Claude Code gets none: its start
+    skips the parse (Keepfold.catalog)."""
+    info = (
+        ctx.params.get("clientInfo")
+        if ctx.method == "initialize" and isinstance(ctx.params, dict)
+        else None
+    )
+    name = str(info.get("name") or "") if isinstance(info, dict) else client_name(ctx)
+    if "claudecode" not in profiles.norm(name or core.sessions.client or ""):
+        try:
+            _ = core.catalog
+        except Exception as e:  # noqa: BLE001  (never fail the message: a call reports it)
+            crashlog.record("mcp_server", e)
+
+
+def _add_rules_to_prime(core: Keepfold, private: bool, ctx, out: dict) -> None:
+    """Append the core rules to keepfold_prime's description in the tools/list reply `out`."""
+    client = client_name(ctx)
+    try:
+        add = _core_rules(
+            core, client or core.sessions.client or "", () if private else idmask.active()
+        )
+    except Exception:  # a broken vault leaves the list as it was; never fail tools/list
+        logging.getLogger(__name__).exception("core rules for tools/list failed")
+        add = ""
+    for t in out.get("tools", []) if add else ():
+        if t.get("name") == "keepfold_prime":
+            t["description"] = f"{t.get('description', '')}\n\n{add}"
+
+
+def _core_instructions(core: Keepfold, private: bool):
+    """The same core in the server instructions too (same profile, private, held and agent-line
+    rules and ID masking), whole lines within CORE_INSTRUCTIONS_MAX, for clients that defer
+    tool definitions (tool search) and never read prime's description."""
+
     def core_instructions(client: str) -> str:
         try:
             return _core_rules(
@@ -341,22 +457,25 @@ def build_server(
             logging.getLogger(__name__).exception("core rules for instructions failed")
             return ""
 
-    async def index_after_handshake(ctx, call_next):  # Keepfold.start_index
+    return core_instructions
+
+
+def _index_after_handshake(core: Keepfold):
+    """The middleware that starts the index build once the handshake is answered
+    (Keepfold.start_index)."""
+
+    async def index_after_handshake(ctx, call_next):
         if ctx.method != "initialize":
             core.start_index()
         return await call_next(ctx)
 
-    add_middleware(server, index_after_handshake)
-    if not excluded:
-        add_middleware(server, warm)
-        if role == "owner":
-            add_middleware(server, core_rules)
-            add_instructions(server, core_instructions)  # outside add_profile: after _shape
-        _add_resources(server, core, private, _serial)
-    if hooks is not None:
-        add_instructions(server, hooks.instructions)
+    return index_after_handshake
 
-    # inside core_rules, so its rules land on the "five" prime description too
+
+def _profile_shape(core: Keepfold, hooks: ServerHooks | None):
+    """The `shape` function `add_profile` applies to a tools/list, inside core_rules, so its
+    rules land on the "five" prime description too."""
+
     def shape(profile: str, out: dict) -> None:
         _shape(
             profile, out, _study_open(core), hooks is None and profiles.edition_now() == "student"
@@ -366,14 +485,7 @@ def build_server(
         if hooks is None and "tools" in out and (off := profiles.unlisted()):
             out["tools"] = [t for t in out["tools"] if t.get("name") not in off]
 
-    add_profile(
-        server,
-        lambda client: profiles.tools(vault, client),
-        shape,
-        lambda pick, name, args: route(name, args, lambda: pick() == "five"),
-    )
-    add_contract(server)  # an unknown argument is refused, never dropped
-    return server
+    return shape
 
 
 async def _refusal(core: Keepfold, ctx, seen: list | None) -> dict | None:
