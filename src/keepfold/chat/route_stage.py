@@ -167,6 +167,8 @@ def _pick_runner(t) -> bool:
     blocked = shown = None
     if t.passages and not t.files and not t.read and semantic.embedder_at(t.vault.root) is None:
         if t.front is None:
+            if _answer_without_topic(t):
+                return True
             t.emit(
                 {
                     "t": "err",
@@ -179,9 +181,23 @@ def _pick_runner(t) -> bool:
         blocked = turn_words.NO_SEARCH_MODEL
     if t.passages and not blocked:
         t.runner, shown, blocked = _local_runner(t)
+        if shown is not None and _answer_without_topic(t):
+            return True
     if blocked:  # the routed half by code, and why the rest has no answer
         t.codes, t.listed, t.passages = [t.front], "", False
     t.blocked, t.shown = blocked, shown
+    return True
+
+
+def _answer_without_topic(t) -> bool:
+    """With no local model (or no search model), a question of only scaffold words ("what did I
+    do lately?") is answered by code (`routing.scaffold_route`): there is nothing to search for,
+    and the pages that hold "start" or "recently" are noise. True when it was."""
+    if t.front is not None or t.files or t.read or (t.leans and t.prev):
+        return False
+    if (route := routing.scaffold_route(t.vault, t.text, t.today, s=t.s)) is None:
+        return False
+    t.codes, t.listed, t.passages, t.blocked, t.shown = [route], "", False, None, None
     return True
 
 

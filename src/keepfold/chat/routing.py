@@ -41,6 +41,7 @@ __all__ = [
     "_INTENT_MEMO",
     "intent",
     "_by_meaning",
+    "scaffold_route",
     "_route",
     "_by_code",
     "_SPLIT",
@@ -177,7 +178,10 @@ INTENTS = (
 # tests/fixtures/chat_personal.json (33 routable, 35 that must not route), 3 Dec 2026: bge-small
 # 0.87/0.05 routes 20 of 33 with 0 wrong (0.85/0.05: 22, 1 wrong); EmbeddingGemma 0.88/0.05
 # routes 22 with 0 wrong (0.87/0.05: 22, 1 wrong). The highest-routing zero-wrong pair with a
-# margin of 0.05 or more; a model not listed (a later preset, a test's fake) gets INTENT_BAR
+# margin of 0.05 or more; a model not listed (a later preset, a test's fake) gets INTENT_BAR.
+# Re-checked 24 Dec 2026 with the `paths` intent added, on 82 paraphrases (41 routable, 41 that
+# must not route): bge-small 0.87/0.05 routes 26 with 0 wrong (0.86/0.05: 27, 1 wrong);
+# EmbeddingGemma 0.88/0.05 routes 25 with 0 wrong (0.87/0.05: 25, 1 wrong). The bars stand.
 INTENT_BARS = {
     "BAAI/bge-small-en-v1.5": (0.87, 0.05),
     "onnx-community/embeddinggemma-2-ONNX": (0.88, 0.05),
@@ -189,8 +193,8 @@ _INTENT_MEMO: builtins.list = [None, [], None]  # [embed, labels, the examples' 
 
 
 def intent(vault: Vault, text: str) -> str | None:
-    """What `text` asks by meaning, when no rule did: the INTENTS label (digest, range, watch,
-    sites, likes; "none" is no route) whose closest example clears INTENT_BARS. Only with the
+    """What `text` asks by meaning, when no rule did: the INTENTS label (digest, range, paths,
+    watch, sites, likes; "none" is no route) whose closest example clears INTENT_BARS. Only with the
     search model already set up (`semantic.embedder_at`); None without it, for a question its
     cosine means nothing for (`semantic.cosine_counts`), or under the floor or margin."""
     embed = semantic.embedder_at(vault.root)
@@ -287,8 +291,30 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
     return _intent_route(want, vault, text, own, today, s=s)
 
 
+def scaffold_route(vault: Vault, text: str, today: date, *, s: dict) -> Route | None:
+    """The answer to a question of only scaffold words about the asker ("what did I do
+    lately?": no topic, no date, no service), or None. There is nothing to search for: Keepfold
+    says so and offers the closest study answer, where the search would list pages that hold
+    "start" or "recently" and nothing else."""
+    if not (watch_answers._WATCH_ME.search(text) or qparse.ME_IN.search(text)):
+        return None
+    q = qparse.parse(text, today)
+    if not q.bare or q.between or q.sites or q.sort not in (None, "new"):
+        return None
+    private = bool(s["sources"].get("private"))
+    return Route(
+        chat_study.STEP["paths"],
+        lambda: (
+            chat_study.closest_answer(vault, today, private)
+            if s["sources"].get("notes")
+            else site_lists.NOTES_OFF
+        ),
+    )
+
+
 def _intent_route(want: str, vault: Vault, text: str, own, today: date, *, s: dict) -> Route:
-    """The Route that answers intent `want`: digest, range, watch, sites, else liked songs."""
+    """The Route that answers intent `want`: digest, range, paths, watch, sites, else liked
+    songs."""
     if want == "digest":
         lo, hi = own[0], min(own[1], today)
         days = "day" if lo == hi == today else _days_heading("days", lo, hi, today)
@@ -298,6 +324,17 @@ def _intent_route(want: str, vault: Vault, text: str, own, today: date, *, s: di
             chat_study.STEP["range"] + _span_phrase(own, today),
             lambda: (
                 chat_study.answer(vault, "range", own, today, bool(s["sources"].get("private")))
+                if s["sources"].get("notes")
+                else site_lists.NOTES_OFF
+            ),
+        )
+    if want == "paths":  # the paths started or going; its own dates, else the last 30 days
+        return Route(
+            chat_study.STEP["paths"],
+            lambda: (
+                chat_study.answer(
+                    vault, "paths", own, today, bool(s["sources"].get("private")), text=text
+                )
                 if s["sources"].get("notes")
                 else site_lists.NOTES_OFF
             ),
@@ -325,7 +362,11 @@ def _route(vault: Vault, text: str, own, today: date, first: bool, *, s: dict, l
         return _watch_route(vault, text, own, today, s)
     if liked_answers.asks_likes(text):
         return _liked_route(vault, text, s)
-    if (asked := chat_study.kind(text, own, today, first)) is not None:
+    # "when did I start Rust?" is a topic, not one of the learner's paths: no study answer
+    asked = chat_study.kind(text, own, today, first) or chat_study.path_kind(
+        vault, text, own, today
+    )
+    if asked is not None:
         return _study_route(vault, text, own, today, first, s=s, asked=asked)
     return _facts_route(vault, text, own, today, s, leans=leans)
 

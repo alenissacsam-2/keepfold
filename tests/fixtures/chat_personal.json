@@ -126,6 +126,228 @@
         "date": "2026-10-01"
       },
       "body": "# Editor: VS Code\n\nOptions: VS Code, Vim. Chose VS Code for its debugger.\n"
+    },
+    {
+      "kind": "domain",
+      "id": "politics",
+      "fields": {
+        "title": "Politics",
+        "kind": "domain"
+      },
+      "body": "# Politics\n\n## Notes\n"
+    },
+    {
+      "kind": "area",
+      "id": "politics.basics",
+      "fields": {
+        "title": "Polity basics",
+        "kind": "area",
+        "domain": "politics",
+        "parent": "[[politics]]"
+      },
+      "body": "# Polity basics\n\n## Notes\n"
+    },
+    {
+      "kind": "concept",
+      "id": "separation-of-powers",
+      "fields": {
+        "title": "Separation of powers",
+        "domain": "politics",
+        "requires": [],
+        "parent": "[[politics.basics]]"
+      },
+      "body": "# Separation of powers\n\n## Notes\n- Legislature, executive and judiciary check each other.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "federalism",
+      "fields": {
+        "title": "Federalism",
+        "domain": "politics",
+        "requires": [],
+        "parent": "[[politics.basics]]"
+      },
+      "body": "# Federalism\n\n## Notes\n- Powers are split between the Centre and the states.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "fundamental-rights",
+      "fields": {
+        "title": "Fundamental rights",
+        "domain": "politics",
+        "requires": [],
+        "parent": "[[politics.basics]]"
+      },
+      "body": "# Fundamental rights\n\n## Notes\n- Rights the courts can enforce.\n"
+    },
+    {
+      "kind": "domain",
+      "id": "history",
+      "fields": {
+        "title": "History",
+        "kind": "domain"
+      },
+      "body": "# History\n\n## Notes\n"
+    },
+    {
+      "kind": "area",
+      "id": "history.modern",
+      "fields": {
+        "title": "Modern history",
+        "kind": "area",
+        "domain": "history",
+        "parent": "[[history]]"
+      },
+      "body": "# Modern history\n\n## Notes\n"
+    },
+    {
+      "kind": "concept",
+      "id": "french-revolution",
+      "fields": {
+        "title": "French Revolution",
+        "domain": "history",
+        "requires": [],
+        "parent": "[[history.modern]]"
+      },
+      "body": "# French Revolution\n\n## Notes\n- It began in 1789.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "industrial-revolution",
+      "fields": {
+        "title": "Industrial Revolution",
+        "domain": "history",
+        "requires": [],
+        "parent": "[[history.modern]]"
+      },
+      "body": "# Industrial Revolution\n\n## Notes\n- Factories replaced workshops.\n"
+    },
+    {
+      "kind": "concept",
+      "id": "cold-war",
+      "fields": {
+        "title": "Cold War",
+        "domain": "history",
+        "requires": [],
+        "parent": "[[history.modern]]"
+      },
+      "body": "# Cold War\n\n## Notes\n- Two blocs and no direct war.\n"
+    },
+    {
+      "kind": "track",
+      "id": "politics-path",
+      "fields": {
+        "title": "Politics",
+        "kind": "track",
+        "subject": "politics",
+        "status": "active",
+        "date": "2026-11-28"
+      },
+      "body": "# Politics\n\n- [x] [[separation-of-powers]]\n- [ ] [[federalism]]\n- [ ] [[fundamental-rights]]\n"
+    },
+    {
+      "kind": "track",
+      "id": "history-path",
+      "fields": {
+        "title": "History",
+        "kind": "track",
+        "subject": "history",
+        "status": "active",
+        "date": "2026-12-01"
+      },
+      "body": "# History\n\n- [x] [[french-revolution]]\n- [ ] [[industrial-revolution]]\n- [ ] [[cold-war]]\n"
+    },
+    {
+      "kind": "track",
+      "id": "dsa-prep",
+      "fields": {
+        "title": "Data structures prep",
+        "kind": "track",
+        "subject": "dsa",
+        "status": "active",
+        "date": "2026-09-10"
+      },
+      "body": "# Data structures prep\n\n- [x] [[binary-search]]\n- [ ] [[two-pointers]]\n- [ ] [[dynamic-programming]]\n- [ ] [[bfs]]\n- [ ] [[hashing]]\n"
+    },
+    {
+      "kind": "track",
+      "id": "intro-python",
+      "fields": {
+        "title": "Intro to Python",
+        "kind": "track",
+        "status": "done",
+        "date": "2026-08-20"
+      },
+      "body": "# Intro to Python\n\n- [x] Variables\n- [x] Loops\n"
+    },
+    {
+      "kind": "assessment",
+      "id": "politics-test",
+      "fields": {
+        "title": "Politics unit test",
+        "kind": "quiz",
+        "date": "2026-12-10",
+        "outcome": "pending"
+      },
+      "body": "# Politics unit test\n\n## Notes\n- Covers federalism and the separation of powers.\n"
+    },
+    {
+      "kind": "note",
+      "id": "federalism-reading-notes",
+      "fields": {
+        "title": "Federalism: reading notes",
+        "kind": "note",
+        "note_type": "permanent",
+        "date": "2026-12-02"
+      },
+      "body": "# Federalism: reading notes\n\nPolitics course reading: India is a union of states, and three lists split the powers between the Centre and the states.\n"
+    },
+    {
+      "kind": "note",
+      "id": "french-revolution-notes",
+      "fields": {
+        "title": "French Revolution notes",
+        "kind": "note",
+        "note_type": "permanent",
+        "date": "2026-12-01"
+      },
+      "body": "# French Revolution notes\n\nThe Estates General met in 1789 and the Bastille fell in July.\n"
+    },
+    {
+      "kind": "decision",
+      "id": "dec-elective",
+      "fields": {
+        "title": "Elective: History",
+        "status": "accepted",
+        "date": "2026-11-30"
+      },
+      "body": "# Elective: History\n\nOptions: History, Economics. Chose History over Economics because it has fewer exams.\n"
+    },
+    {
+      "kind": "person",
+      "id": "priya-nair",
+      "fields": {
+        "title": "Priya Nair",
+        "kind": "person"
+      },
+      "body": "# Priya Nair\n\nClassmate from the History course and study partner for the Politics test.\n"
+    },
+    {
+      "kind": "me",
+      "id": "profile",
+      "fields": {
+        "title": "Profile"
+      },
+      "body": "# Profile\n\n## About me\n- A student who is learning to plan study time.\n\n## Learning\n- I like to start the day with a short review.\n"
+    },
+    {
+      "kind": "session",
+      "id": "s-20261201-1",
+      "fields": {
+        "title": "Session s-20261201-1",
+        "date": "2026-12-01"
+      },
+      "body": "# Session s-20261201-1\n\n- Mode: learn\n- Started: 2026-12-01 18:00\n- Duration: 30 min\n- Counts: taught 2, graded 1\n\n## Concepts\n- French Revolution (french-revolution): not started → learning\n\n## Summary\n(none)\n"
     }
   ],
   "preferences": {
@@ -134,6 +356,12 @@
         [
           "Use uv for Python projects",
           "2026-10-01"
+        ]
+      ],
+      "Learning": [
+        [
+          "Prefer short daily study sessions to long ones",
+          "2026-11-20"
         ]
       ]
     },
@@ -169,6 +397,13 @@
       "Claude",
       "Hash map collisions",
       "How do hash maps handle collisions?"
+    ],
+    [
+      "chat-life-recently",
+      "2026-11-25",
+      "Gemini",
+      "My life recently",
+      "How do I start to learn to balance my life recently? I want to start something new lately."
     ]
   ],
   "journal": [
@@ -183,6 +418,10 @@
     [
       "2026-11-14",
       "20:00 Read about hashing for the quiz."
+    ],
+    [
+      "2026-12-01",
+      "18:00 Started the History course and read about the French Revolution."
     ]
   ],
   "events": [
@@ -223,6 +462,60 @@
       "concept": "hashing",
       "item_type": "recall",
       "verdict": "correct",
+      "hints": 0,
+      "confidence": 4
+    },
+    {
+      "kind": "taught",
+      "day": "2026-09-12",
+      "concept": "binary-search",
+      "summary": "Halve a sorted range."
+    },
+    {
+      "kind": "taught",
+      "day": "2026-11-28",
+      "concept": "separation-of-powers",
+      "summary": "Three branches check each other."
+    },
+    {
+      "day": "2026-11-30",
+      "concept": "separation-of-powers",
+      "item_type": "recall",
+      "verdict": "correct",
+      "hints": 0,
+      "confidence": 4
+    },
+    {
+      "kind": "taught",
+      "day": "2026-12-01",
+      "concept": "french-revolution",
+      "summary": "1789 and the Estates General."
+    },
+    {
+      "kind": "taught",
+      "day": "2026-12-02",
+      "concept": "federalism",
+      "summary": "The Centre and the states share powers."
+    },
+    {
+      "kind": "taught",
+      "day": "2026-12-02",
+      "concept": "industrial-revolution",
+      "summary": "Factories and coal."
+    },
+    {
+      "day": "2026-12-02",
+      "concept": "french-revolution",
+      "item_type": "recall",
+      "verdict": "partial",
+      "hints": 1,
+      "confidence": 3
+    },
+    {
+      "day": "2026-12-02",
+      "concept": "dynamic-programming",
+      "item_type": "application",
+      "verdict": "wrong",
       "hints": 0,
       "confidence": 4
     }
@@ -352,6 +645,42 @@
         [
           "2026-11-14",
           2
+        ]
+      ]
+    },
+    {
+      "site": "ninjatrader.com",
+      "titles": [
+        "NinjaTrader - Simple start"
+      ],
+      "days": [
+        [
+          "2026-12-01",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "www.notion.so",
+      "titles": [
+        "Start your free trial - Notion"
+      ],
+      "days": [
+        [
+          "2026-11-30",
+          1
+        ]
+      ]
+    },
+    {
+      "site": "fastapi.tiangolo.com",
+      "titles": [
+        "Quick Start - FastAPI"
+      ],
+      "days": [
+        [
+          "2026-12-02",
+          1
         ]
       ]
     }
@@ -651,6 +980,62 @@
     [
       "What did I search on Google today?",
       "none"
+    ],
+    [
+      "Which subjects have I started to study lately?",
+      "paths"
+    ],
+    [
+      "What new courses did I sign up for recently?",
+      "paths"
+    ],
+    [
+      "What am I learning at this point?",
+      "paths"
+    ],
+    [
+      "What have I gotten into studying recently?",
+      "paths"
+    ],
+    [
+      "What did I take up learning in the past month?",
+      "paths"
+    ],
+    [
+      "What subjects am I currently taking?",
+      "paths"
+    ],
+    [
+      "Anything new I started to study?",
+      "paths"
+    ],
+    [
+      "Which topics did I newly begin?",
+      "paths"
+    ],
+    [
+      "Which online courses should I start this month?",
+      "none"
+    ],
+    [
+      "What did I learn about the Cold War?",
+      "none"
+    ],
+    [
+      "What did I read recently about history?",
+      "none"
+    ],
+    [
+      "How can I start learning faster?",
+      "none"
+    ],
+    [
+      "When did I last study hashing?",
+      "none"
+    ],
+    [
+      "What is the new education policy?",
+      "none"
     ]
   ],
   "paraphrases_about": "Questions the rules may miss, each with the intent a meaning match may route it to ('none': it must not route): the set chat.INTENT_BARS was picked on.",
@@ -675,7 +1060,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P02",
@@ -689,7 +1075,8 @@
         "Dynamic programming",
         "Breadth-first",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P03",
@@ -700,7 +1087,8 @@
         "Lofi beats to study",
         "Dynamic programming explained",
         "Hash tables explained"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P04",
@@ -711,7 +1099,8 @@
         "Kesariya",
         "Blinding Lights",
         "Malare"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P05",
@@ -733,7 +1122,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P06",
@@ -755,7 +1145,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P07",
@@ -777,7 +1168,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P08",
@@ -799,7 +1191,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P09",
@@ -821,7 +1214,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P10",
@@ -839,7 +1233,8 @@
         "github",
         "Push 0.6.2",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P11",
@@ -857,7 +1252,8 @@
         "github",
         "Push 0.6.2",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P12",
@@ -870,7 +1266,8 @@
         "Lofi",
         "Binary search in 10",
         "Hash tables"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P13",
@@ -883,7 +1280,8 @@
         "Lofi",
         "Binary search in 10",
         "Hash tables"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P14",
@@ -893,7 +1291,8 @@
         "Kesariya",
         "Blinding Lights",
         "Malare"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P15",
@@ -911,7 +1310,8 @@
         "github",
         "Push 0.6.2",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P16",
@@ -929,7 +1329,8 @@
         "github",
         "Push 0.6.2",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P17",
@@ -951,7 +1352,8 @@
         "Editor",
         "reddit",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P18",
@@ -968,7 +1370,8 @@
         "Hashing",
         "reddit",
         "Push 0.6.2"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P19",
@@ -984,7 +1387,8 @@
         "Binary search notes",
         "stackoverflow",
         "Dynamic programming"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P20",
@@ -1002,7 +1406,8 @@
         "stackoverflow",
         "BFS cheat sheet",
         "Dynamic programming"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P21",
@@ -1015,7 +1420,8 @@
         "Binary search",
         "Two pointers",
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P22",
@@ -1029,7 +1435,8 @@
       ],
       "not": [
         "Hashing"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P23",
@@ -1041,7 +1448,8 @@
       "not": [
         "Binary search",
         "Dynamic programming"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P24",
@@ -1054,7 +1462,8 @@
       "not": [
         "Dynamic programming explained",
         "Hash tables"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P25",
@@ -1067,7 +1476,8 @@
         "Lofi",
         "Binary search in 10",
         "Hash tables"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P26",
@@ -1078,7 +1488,8 @@
       ],
       "not": [
         "Hash tables"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P27",
@@ -1090,7 +1501,8 @@
       "not": [
         "Lofi",
         "Dynamic programming explained"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P28",
@@ -1106,7 +1518,8 @@
         "stackoverflow",
         "reddit",
         "wikipedia"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P29",
@@ -1120,7 +1533,8 @@
         "leetcode",
         "github",
         "reddit"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P30",
@@ -1134,7 +1548,8 @@
         "leetcode",
         "stackoverflow",
         "github"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P31",
@@ -1144,7 +1559,8 @@
         "Kesariya",
         "Blinding Lights",
         "Malare"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P32",
@@ -1154,82 +1570,98 @@
         "Kesariya",
         "Blinding Lights",
         "Malare"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P33",
       "q": "What did I do on 10 Nov?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P34",
       "q": "What all did I do on 20 Oct?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P35",
       "q": "Which sites did I visit on 10 Nov?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P36",
       "q": "What did I watch on 10 Nov?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P37",
       "q": "Which topics did I study on 10 Nov?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P38",
       "q": "Did I watch anything on Netflix?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P39",
       "q": "What did I watch on JioHotstar last week?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P40",
       "q": "What songs did I like on YouTube Music?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P41",
       "q": "Which songs did I like on Apple Music?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P42",
       "q": "Which sites did I visit in Firefox today?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P43",
       "q": "What did I watch last year?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P44",
       "q": "What did I do tomorrow?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P45",
       "q": "Which podcasts did I listen to?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P46",
       "q": "What did I learn about quantum computing?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P47",
       "q": "Did I study Rust today?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P48",
@@ -1237,7 +1669,8 @@
       "expect": "answer",
       "has": [
         "3"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P49",
@@ -1251,12 +1684,14 @@
         "Memoization",
         "Hash map collisions",
         "Push 0.6.2"
-      ]
+      ],
+      "via": "list"
     },
     {
       "id": "P50",
       "q": "Did I visit reddit yesterday?",
-      "expect": "abstain"
+      "expect": "abstain",
+      "via": "code"
     },
     {
       "id": "P51",
@@ -1268,7 +1703,8 @@
       ],
       "not": [
         "Dynamic programming"
-      ]
+      ],
+      "via": "code"
     },
     {
       "id": "P52",
@@ -1281,6 +1717,811 @@
       "not": [
         "Practised binary search",
         "Read about hashing"
+      ],
+      "via": "list"
+    },
+    {
+      "id": "P53",
+      "q": "What did I start to learn recently?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History",
+        "Separation of powers",
+        "Federalism",
+        "French Revolution",
+        "Industrial Revolution"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python",
+        "Binary search"
+      ]
+    },
+    {
+      "id": "P54",
+      "q": "What did I start learning lately?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P55",
+      "q": "What have I started studying these days?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P56",
+      "q": "What new subjects did I start this month?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python",
+        "Politics"
+      ]
+    },
+    {
+      "id": "P57",
+      "q": "What did I begin studying last week?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python",
+        "History"
+      ]
+    },
+    {
+      "id": "P58",
+      "q": "Which courses did I start in the last 2 weeks?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P59",
+      "q": "What did I learn recently?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History",
+        "Separation of powers",
+        "Federalism",
+        "French Revolution",
+        "Industrial Revolution"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P60",
+      "q": "What am I learning these days?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P61",
+      "q": "What am I studying right now?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P62",
+      "q": "What are my study paths?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures",
+        "Intro to Python"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P63",
+      "q": "What subjects do I have?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures",
+        "Intro to Python"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P64",
+      "q": "When did I start History?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "subject",
+      "has": [
+        "History",
+        "1 Dec"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Politics",
+        "Data structures"
+      ]
+    },
+    {
+      "id": "P65",
+      "q": "When did I start learning Politics?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "subject",
+      "has": [
+        "Politics",
+        "28 Nov"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "History",
+        "Data structures"
+      ]
+    },
+    {
+      "id": "P66",
+      "q": "How am I doing in History?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "subject",
+      "has": [
+        "History",
+        "French Revolution"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Politics",
+        "Data structures"
+      ]
+    },
+    {
+      "id": "P67",
+      "q": "How is my Politics going?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "subject",
+      "has": [
+        "Politics",
+        "Separation of powers"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "History",
+        "Data structures"
+      ]
+    },
+    {
+      "id": "P68",
+      "q": "What did I learn this week?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "window",
+      "has": [
+        "Federalism",
+        "French Revolution"
+      ]
+    },
+    {
+      "id": "P69",
+      "q": "What topics did I study lately?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "window",
+      "has": [
+        "Federalism",
+        "French Revolution"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P70",
+      "q": "maine kya seekhna shuru kiya hai",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P71",
+      "q": "pichhle dino maine kya padhna shuru kiya",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P72",
+      "q": "main aajkal kya padh raha hoon",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P73",
+      "q": "mere subjects kaunse hain",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures",
+        "Intro to Python"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P74",
+      "q": "maine history kab shuru kiya",
+      "expect": "answer",
+      "via": "code",
+      "kind": "subject",
+      "has": [
+        "History",
+        "1 Dec"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Politics"
+      ]
+    },
+    {
+      "id": "P75",
+      "q": "njan ippol enthaanu padikkunnathu",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P76",
+      "q": "njan ee aduthu enthu padikkan thudangi",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P77",
+      "q": "ente subjects ethokke aanu",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures",
+        "Intro to Python"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P78",
+      "q": "मैंने हाल ही में क्या सीखना शुरू किया",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P79",
+      "q": "मैं इन दिनों क्या पढ़ रहा हूँ",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P80",
+      "q": "ഞാൻ ഈയിടെ എന്താണ് പഠിക്കാൻ തുടങ്ങിയത്",
+      "expect": "answer",
+      "via": "code",
+      "kind": "started",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P81",
+      "q": "ഞാൻ ഇപ്പോൾ എന്താണ് പഠിക്കുന്നത്",
+      "expect": "answer",
+      "via": "code",
+      "kind": "current",
+      "has": [
+        "Politics",
+        "History",
+        "Data structures"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P82",
+      "q": "What is due for review?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "study",
+      "has": [
+        "Hashing"
+      ]
+    },
+    {
+      "id": "P83",
+      "q": "What should I study next?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "study",
+      "has": [
+        "Federalism"
+      ]
+    },
+    {
+      "id": "P84",
+      "q": "Where am I weak?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "study",
+      "has": [
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P85",
+      "q": "What are my weak spots?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "study",
+      "has": [
+        "Dynamic programming"
+      ]
+    },
+    {
+      "id": "P86",
+      "q": "When is my next test?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "page",
+      "has": [
+        "Politics unit test",
+        "10 Dec"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P87",
+      "q": "What did I read about federalism?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "Federalism: reading notes"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true
+    },
+    {
+      "id": "P88",
+      "q": "What did I note about the French Revolution?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "French Revolution notes"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true
+    },
+    {
+      "id": "P89",
+      "q": "What did I decide about the elective?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "History over Economics"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true
+    },
+    {
+      "id": "P90",
+      "q": "Who is Priya?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "Priya Nair"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true,
+      "semantic_only": true
+    },
+    {
+      "id": "P91",
+      "q": "What did I write about binary search?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "Binary search notes"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true
+    },
+    {
+      "id": "P92",
+      "q": "What did I write about politics recently?",
+      "expect": "answer",
+      "via": "list",
+      "kind": "page",
+      "has": [
+        "Federalism: reading notes"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
+      ],
+      "search": true
+    },
+    {
+      "id": "P93",
+      "q": "What did I start to learn in March?",
+      "expect": "abstain",
+      "via": "code",
+      "kind": "started"
+    },
+    {
+      "id": "P94",
+      "q": "What did I start learning tomorrow?",
+      "expect": "abstain",
+      "via": "code",
+      "kind": "started"
+    },
+    {
+      "id": "P95",
+      "q": "What did I start recently?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "scaffold",
+      "has": [
+        "Politics",
+        "History"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently",
+        "Data structures",
+        "Intro to Python"
+      ]
+    },
+    {
+      "id": "P96",
+      "q": "What did I do lately?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "scaffold",
+      "has": [
+        "Politics"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "Mode: learn",
+        "life recently"
+      ]
+    },
+    {
+      "id": "P97",
+      "q": "What exams are coming up?",
+      "expect": "answer",
+      "via": "code",
+      "kind": "page",
+      "has": [
+        "Politics unit test",
+        "10 Dec"
+      ],
+      "not": [
+        "NinjaTrader",
+        "Start your free trial",
+        "Quick Start",
+        "life recently"
       ]
     }
   ]

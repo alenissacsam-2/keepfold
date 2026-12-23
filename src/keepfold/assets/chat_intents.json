@@ -61,6 +61,23 @@
     "maine kaunse gaane like kiye",
     "njan like cheytha paattukal ethokke"
   ],
+  "paths": [
+    "What new subjects did I pick up recently?",
+    "Which courses am I taking right now?",
+    "What have I taken up lately?",
+    "Anything new I began studying?",
+    "What subjects am I into these days?",
+    "Which study plans did I set up recently?",
+    "What am I currently working through in my studies?",
+    "Which new topics did I get into lately?",
+    "Which courses have I enrolled in recently?",
+    "What did I begin learning this month?",
+    "What are the subjects I am studying at the moment?",
+    "maine naye subjects kaun se shuru kiye",
+    "aajkal main kaun se courses kar raha hoon",
+    "innu thudangiya puthiya subjects ethokke",
+    "ippol njan ethu courses aanu padikkunnath"
+  ],
   "none": [
     "What is a binary search tree?",
     "Explain dynamic programming",
@@ -83,6 +100,12 @@
     "Did I study Rust?",
     "What is the capital of France?",
     "What did I eat for lunch?",
-    "Which books did I read this year?"
+    "Which books did I read this year?",
+    "What new framework should I start learning?",
+    "How do I start learning machine learning?",
+    "What is the best way to learn Python?",
+    "Which online courses are good for politics?",
+    "What did I learn about federalism?",
+    "Which subjects should I start learning next?"
   ]
 }

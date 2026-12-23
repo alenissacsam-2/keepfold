@@ -4,6 +4,15 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Chat answers "What did I start to learn recently?", "What am I studying these days?", "What are my subjects?", "When did I start History?" and "How am I doing in History?" from your own study paths, with no local model. It lists the paths by when they began, newest first, each with its steps and the states of its concepts, and the concepts first taught in that time. Recently, lately and these days mean the last 30 days. Hindi and Malayalam work too, typed in English letters or in script.
+- Chat answers "When is my next test?" and "What exams are coming up?" from your dated assessments.
+
+### Changed
+
+- A question made only of words like "start", "learn" or "recently" ("What did I do lately?") no longer lists pages that happen to hold those words. With no local model, Chat says what it can answer and shows the closest study answer. Recently and lately also put the newest matching pages first when a question does name a topic.
+
 ## [0.18.1] - 2026-12-23
 
 ### Changed

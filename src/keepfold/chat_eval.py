@@ -211,27 +211,34 @@ def _write_pages(v: Vault, sp: dict) -> None:
         v.append_journal(day, hhmm, text)
 
 
+def _event_fields(e: dict) -> dict:
+    """The fields of one spec event: a grade, or with `"kind": "taught"` a lesson taught."""
+    obj = f"concept:{e['concept']}"
+    if e.get("kind") == "taught":
+        return {"object": obj, "payload": {"kind": "taught", "summary": e["summary"]}}
+    return {
+        "object": obj,
+        "verdict": e["verdict"],
+        "hints": e["hints"],
+        "confidence": e["confidence"],
+        "item_type": e["item_type"],
+        **{k: e[k] for k in ("mistakes", "targets_mistakes") if k in e},
+    }
+
+
 def _write_events(v: Vault, sp: dict) -> None:
-    """One grade event per spec event, stamped on its own local day."""
+    """One event per spec event (a grade, or a lesson taught), stamped on its own local day."""
     from keepfold.events import EventLog
 
     log = EventLog(v)
     for i, e in enumerate(sp["events"], 1):
         d = date.fromisoformat(e["day"])
-        fields = {
-            "object": f"concept:{e['concept']}",
-            "verdict": e["verdict"],
-            "hints": e["hints"],
-            "confidence": e["confidence"],
-            "item_type": e["item_type"],
-            **{k: e[k] for k in ("mistakes", "targets_mistakes") if k in e},
-        }
         log.append(
             session="cli",
-            kind="grade",
+            kind=e.get("kind", "grade"),
             source="tutor",
             key=f"eval:{i}",
-            fields=fields,
+            fields=_event_fields(e),
             now=datetime(d.year, d.month, d.day, 12).astimezone(),
         )  # that local day
 

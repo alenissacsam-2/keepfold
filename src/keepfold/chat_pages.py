@@ -94,6 +94,8 @@ _SOON = r"(?: (?:scheduled|coming up|lined up|ahead|left|upcoming|planned|soon))
 _SCHEDULE = re.compile(
     _LEAD + rf"(?:(?:what|which|any)(?: are)?(?: my| the)?(?: upcoming| next| future| scheduled)?"
     rf" {_EVENTS}(?: (?:do|have|are) (?:i|there))?(?: (?:have|got))?{_SOON}"
+    rf"|(?:when|what) is (?:my|the) (?:next|upcoming) {_EVENT}{_SOON}"
+    rf"|(?:what|which) {_EVENTS} are{_SOON}"
     rf"|(?:do i have|are there|have i got) any(?: upcoming| more)? {_EVENTS}{_SOON}"
     rf"|(?:list|show)(?: me)? my(?: upcoming| next)? {_EVENTS}"
     r"|what is (?:coming up|ahead)(?: for me)?|what (?:do i have|have i got) coming up)" + _TAIL

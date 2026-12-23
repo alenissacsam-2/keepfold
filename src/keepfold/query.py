@@ -63,17 +63,19 @@ EARLY = re.compile(
     re.IGNORECASE,
 )
 LATE = re.compile(
-    rf"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b"
-    rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}"
+    rf"\b(?:latest|last|newest|most\s+recent(?:ly)?|recently|lately|of\s+late)\b"
+    rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി"
+    rf"|haal\s+hi\s+mein|हाल\s+ही\s+में|ഈയിടെ|അടുത്തിടെ){_E}"
     rf"|{_ZL}",
     re.IGNORECASE,
 )
 # the sort words that never name a topic ("first" and "last" can: "first-order logic")
 _SORT_ONLY = re.compile(
-    rf"\b(?:earliest|oldest|latest|newest|most\s+recent(?:ly)?)\b|{_B}(?:"
+    rf"\b(?:earliest|oldest|latest|newest|most\s+recent(?:ly)?|recently|lately|of\s+late)\b|{_B}(?:"
     rf"sabse\s+pe?h?le|sabse\s+pahle|pehli\s+baar|pahli\s+baar|सबसे\s+पहले"
     rf"|पहली\s+बार|aadyam|aadyamayi|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी"
-    rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}|{_ZS}",
+    rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി"
+    rf"|haal\s+hi\s+mein|हाल\s+ही\s+में|ഈയിടെ|അടുത്തിടെ){_E}|{_ZS}",
     re.IGNORECASE,
 )
 HOW_MANY = re.compile(
@@ -110,7 +112,10 @@ _ON = re.compile(r"\b(?:on|from|in|at|via)\s+(?:the\s+)?$", re.IGNORECASE)
 _PAR = re.compile(r"\s*(?:par|pe)\b|\s*(?:पर|पे)(?![ऀ-ॿ])|ി(?:ൽ|ലെ)|il\b", re.IGNORECASE)
 # conversational wrappers, out of the words searched by keyword and meaning
 _WRAPPERS = re.compile(
-    r"\b(?:what\s+(?:did|have)\s+i|show\s+me|can\s+you\s+(?:find|show(?:\s+me)?|tell\s+me"
+    r"\bwhat\s+(?:did|have|do|am|was)\s+i\s+(?:been\s+|just\s+)?(?:start(?:ed)?|begin|began|begun"
+    r"|learn(?:ed|t|ing)?|study|studied|studying|write|wrote|written|read|note[d]?|save[d]?)"
+    r"(?:\s+(?:to|about|on|up))*\b"
+    r"|\b(?:what\s+(?:did|have)\s+i|show\s+me|can\s+you\s+(?:find|show(?:\s+me)?|tell\s+me"
     r"(?:\s+about)?)|could\s+you\s+find|tell\s+me\s+about|do\s+you\s+remember|find\s+me)\b",
     re.IGNORECASE,
 )
@@ -124,7 +129,8 @@ _GENERIC = frozenset(
     "do did done doing anything something everything stuff thing things happened happen "
     "note notes page pages read see saw seen watch watched visit visited work worked learn "
     "learned learnt study studied write wrote kya kiya maine mujhe entha enthu what which "
-    "show list all every i me my ve have has had".split()
+    "show list all every i me my ve have has had "
+    "start started starting begin began begun learning studying recently lately new newly".split()
 )
 # the same in Hindi and Malayalam, romanised and in script: "I", "what", "which" and the see,
 # watch, read, write, learn and hear verbs ("kal raat maine kya dekha", "innale njan enthokke
