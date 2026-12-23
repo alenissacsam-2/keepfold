@@ -700,9 +700,7 @@ def test_screenshots(tmp_path, url, base):
             wg_variant(base, vault=1),
             "#setup",
             [
-                act(
-                    "document.querySelector('.wg-more-t').click(); 0"
-                ),
+                act("document.querySelector('.wg-more-t').click(); 0"),
                 wait(500),
                 act(
                     "[...document.querySelectorAll('#wg-picks button')].slice(3, 5).forEach((b) => b.click()); 0"

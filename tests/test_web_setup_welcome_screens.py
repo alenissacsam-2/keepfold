@@ -166,7 +166,9 @@ def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_
     assert v[0] == ["false", False, False, False, 3]
     assert v[1] == ["true", True, True, True, 3]
     assert v[2][0] == "false" and v[2][1] is False
-    assert v[3] == "BUTTON"  # a native button: Enter and Space open it (the driver's Enter has no text, so only Space is sent)
+    # a native button: Enter and Space open it (the driver's Enter has no text, so only Space is sent)
+    assert v[3] == "BUTTON"
+
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
