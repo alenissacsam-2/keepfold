@@ -88,7 +88,7 @@ export default function Needs() {
   }); // every render: the handler must see the question and `busy` of this render
   if (!shown) return null;
   return (
-    <div className="hm-needs-fold" data-closing={!now || undefined}>
+    <div className="hm-needs-fold" data-closing={!now || undefined} inert={!now}>
       <div className="hm-needs-in">
         <Tile as="section" className="hm-needs" aria-labelledby="needs-h">
           <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>

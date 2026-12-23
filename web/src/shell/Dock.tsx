@@ -16,9 +16,10 @@ type Props = {
 /** The one typing hint of the composers: Enter and its second key as keycaps. The Home dock's words are the default; Chat passes shift. */
 export function KeyHint({ shift }: { shift?: boolean }) {
   const key = (k: string) => <Kbd>{k}</Kbd>;
+  const mac = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac'); // the handler takes Meta there, so the hint shows the Command key
   return (
     <span className="ks-hint">
-      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key('Enter'), shift: key('Shift') }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key('Enter'), ctrl: key('Ctrl') })}
+      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key(t('Enter')), shift: key(t('Shift')) }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mac ? '⌘' : t('Ctrl')) })}
     </span>
   );
 }

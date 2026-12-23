@@ -27,6 +27,9 @@ const LINES: Record<string, string[]> = {
 // the card shows one short line; its whole description (the lead and the bullets) is read out with the card (a hidden span: aria-describedby still reads it)
 const SHORT: Record<string, string> = { student: t('Quizzes, reviews and study plans'), personal: t('One brain every AI app plugs into.') };
 const LEAD: Record<string, string> = Object.fromEntries(EDITIONS.map(([id,, what]) => [id, what]));
+// one hidden span per sentence (no joined string, so no language's full stop is hard-coded); aria-describedby lists their ids
+const LINES_OF = (id: string) => [LEAD[id], ...LINES[id]];
+const descId = (id: string, i: number) => ['wg-ed', id, 'd', i].join('-');
 
 export default function EditionCards({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   return (
@@ -35,13 +38,13 @@ export default function EditionCards({ value, onChange }: { value: string; onCha
         {EDITIONS.map(([id, name]) => {
           const soon = id === 'business';
           return (
-            <ChoiceCard key={id} value={id} disabled={soon} className="wg-ed" aria-labelledby={`wg-ed-${id}-n`} aria-describedby={`wg-ed-${id}-d`}>
+            <ChoiceCard key={id} value={id} disabled={soon} className="wg-ed" aria-labelledby={`wg-ed-${id}-n`} aria-describedby={LINES_OF(id).map((_, i) => descId(id, i)).join(' ')}>
               <span className="wg-ed-top">
                 <span className="wg-ed-name t-title" id={`wg-ed-${id}-n`}>{name}</span>
                 {soon && <span className="t-label wg-ed-soon">{t('After 1.0')}</span>}
               </span>
               {!soon && <span className="wg-ed-lead">{SHORT[id]}</span>}
-              <span hidden id={`wg-ed-${id}-d`}>{[LEAD[id], ...LINES[id]].map((s) => s.replace(/\.$/, '')).join('. ')}</span>
+              {LINES_OF(id).map((s, i) => <span key={i} hidden id={descId(id, i)}>{s}</span>)}
             </ChoiceCard>
           );
         })}

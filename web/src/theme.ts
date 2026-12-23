@@ -53,8 +53,12 @@ function flip(mode: ThemeMode, from: Origin, commit: () => void): Promise<void> 
     void getComputedStyle(html).color;
     applied();
   };
-  captionFade(captionTiming(from)); // the native title bar fades as the wash crosses it (solar.ts tells the app)
-  void swapView(apply, 'theme', from).then(() => html.classList.remove('theme-flip'));
+  // the native title bar fades as the wash crosses it (solar.ts tells the app); a hidden page skips the view transition, so the bar changes at once
+  if (!document.hidden) captionFade(captionTiming(from));
+  void swapView(apply, 'theme', from).then(() => {
+    html.classList.remove('theme-flip');
+    captionFade(null);
+  });
   return ran;
 }
 
