@@ -2198,10 +2198,23 @@
     "one": "{n} पाथ।",
     "other": "{n} पाथ।"
   },
-  "{n} person in your brain | {n} people in your brain": {
-    "one": "आपके ब्रेन में {n} व्यक्ति",
-    "other": "आपके ब्रेन में {n} लोग"
+  "In {n} note this week | In {n} notes this week": {
+    "one": "इस हफ़्ते {n} नोट में",
+    "other": "इस हफ़्ते {n} नोट में"
   },
+  "In {n} note this month | In {n} notes this month": {
+    "one": "इस महीने {n} नोट में",
+    "other": "इस महीने {n} नोट में"
+  },
+  "In {n} note so far | In {n} notes so far": {
+    "one": "अब तक {n} नोट में",
+    "other": "अब तक {n} नोट में"
+  },
+  "{name} is hidden from Home.": "{name} को होम से छिपा दिया गया।",
+  "Hide {name} from Home": "{name} को होम से छिपाएँ",
+  "Everyone is hidden.": "सभी छिपे हुए हैं।",
+  "Show hidden people": "छिपे हुए लोग दिखाएँ",
+  "Digest": "सार",
   "{n} result | {n} results": {
     "one": "{n} नतीजा",
     "other": "{n} नतीजे"

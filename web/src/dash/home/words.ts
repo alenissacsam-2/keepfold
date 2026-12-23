@@ -41,7 +41,7 @@ export const dayLong = (day: string) => new Intl.DateTimeFormat(meta().locale, {
 export const KIND_WORDS: Record<string, string> = {
   concept: t('Concept'), domain: t('Domain'), area: t('Area'), project: t('Project'), resource: t('Resource'), note: t('Note'), decision: t('Decision'),
   journal: t('Journal'), me: t('About me'), mistake: t('Mistake'), problem: t('Problem'), assessment: t('Assessment'), application: t('Application'),
-  track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'), chat: t('Chat'),
+  track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'), chat: t('Chat'), rollup: t('Digest'),
 };
 export const kindWord = (k: string) => KIND_WORDS[k] ?? t('Other');
 

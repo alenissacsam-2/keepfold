@@ -239,6 +239,10 @@ def test_people_wear_two_letter_initials_and_a_path_with_no_progress_says_not_st
     pages = [dict(p) for p in d["pages"]]
     for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
         p.update(kind="person", title=name, updated=TODAY)
+    # People shows who the pages link to, best first: a page that links all three makes them equal, so the page order holds
+    for p in pages[:3]:
+        p["links"] = []
+    pages[3]["links"] = [p["id"] for p in pages[:3]]
     d["pages"] = pages
     d["paths"][0]["current"]["step"] = (
         "Maths (Unit 1, with a very long aside that never closes the bracket at all"

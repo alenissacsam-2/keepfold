@@ -3221,6 +3221,15 @@
     ],
     "plural": false
   },
+  "Digest": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/words.ts"
+    ],
+    "plural": false
+  },
   "Discard": {
     "where": [
       "dash"
@@ -3902,6 +3911,15 @@
     ],
     "files": [
       "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "Everyone is hidden.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
     ],
     "plural": false
   },
@@ -5117,6 +5135,15 @@
     ],
     "plural": false
   },
+  "Hide {name} from Home": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": false
+  },
   "Hide: {title}": {
     "where": [
       "app"
@@ -5521,6 +5548,33 @@
       "src/dash/brain/Brain.tsx"
     ],
     "plural": false
+  },
+  "In {n} note so far | In {n} notes so far": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": true
+  },
+  "In {n} note this month | In {n} notes this month": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": true
+  },
+  "In {n} note this week | In {n} notes this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": true
   },
   "Include private browsing pages in git history": {
     "where": [
@@ -12276,6 +12330,15 @@
     ],
     "plural": false
   },
+  "Show hidden people": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": false
+  },
   "Show in brain": {
     "where": [
       "dash"
@@ -14289,6 +14352,7 @@
     "files": [
       "src/ShellStory.tsx",
       "src/actions.tsx",
+      "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
@@ -18175,6 +18239,15 @@
     ],
     "plural": false
   },
+  "{name} is hidden from Home.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/People.tsx"
+    ],
+    "plural": false
+  },
   "{name} is not set for this app.": {
     "where": [
       "app"
@@ -18850,15 +18923,6 @@
     ],
     "files": [
       "src/dash/study/pathwords.ts"
-    ],
-    "plural": true
-  },
-  "{n} person in your brain | {n} people in your brain": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/People.tsx"
     ],
     "plural": true
   },
