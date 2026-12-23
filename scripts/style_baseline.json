@@ -363,8 +363,7 @@
    "positional_args": 1
   },
   "src/keepfold/taint.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
+   "cognitive": 1
   },
   "src/keepfold/textnorm.py": {
    "cognitive": 1,

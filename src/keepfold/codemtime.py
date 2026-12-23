@@ -8,15 +8,19 @@ import os
 from pathlib import Path
 
 
+def _entries(folder: str) -> list[os.DirEntry]:
+    with os.scandir(folder) as found:
+        return list(found)
+
+
 def newest_py(package: Path) -> float:
     """The newest `.py` mtime under `package`, subpackages included (0.0 for none)."""
     newest, todo = 0.0, [str(package)]
     while todo:
-        with os.scandir(todo.pop()) as entries:
-            for e in entries:
-                if e.is_dir():
-                    if e.name != "__pycache__":
-                        todo.append(e.path)
-                elif e.name.endswith(".py"):
-                    newest = max(newest, e.stat().st_mtime)
+        for e in _entries(todo.pop()):
+            if e.is_dir():
+                if e.name != "__pycache__":
+                    todo.append(e.path)
+            elif e.name.endswith(".py"):
+                newest = max(newest, e.stat().st_mtime)
     return newest
