@@ -4,7 +4,7 @@
 
 /* ---- the night set: the 3D and map stages are dark under any sky, so they and the dock over them take the night frame variables;
    the List is a page of the day (or the user's dark theme) and keeps the frame variables the sky gives it ---- */
-.bk:not([data-view="list"]), :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) :is(.ks-dock, .hm-answer) {
+.bk:not([data-view="list"]), :root[data-stage-dark] :is(.ks-dock, .hm-answer) {
   --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: var(--stage-card); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --focus-ring: var(--star);
@@ -22,7 +22,7 @@
 .bk-field { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bk .t-label { color: var(--tx2); }
 /* the kit's glass and pressed chip read the day tokens: on this stage they take the night ones */
-.bk:not([data-view="list"]) .k-glass, :root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks-dock { --tx2: var(--star-soft); }
+.bk:not([data-view="list"]) .k-glass, :root[data-stage-dark] .ks-dock { --tx2: var(--star-soft); }
 .bk:not([data-view="list"]) .k-chip[aria-pressed="true"] { background: var(--star); color: var(--sky-night-1); }
 .bk-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
 
@@ -165,7 +165,7 @@
 }
 
 /* the stage reaches the window edge: the scrollbar gutter the page reserves shows the stage's night, not the sky behind it */
-:root:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) body { background: var(--sky-night-2); }
+:root[data-stage-dark] body { background: var(--sky-night-2); }
 
 /* reduced motion: the card fades, it does not also move */
 @keyframes bk-fade { from { opacity: 0; } }
@@ -182,7 +182,7 @@
 
 /* an empty brain says how to fill it; the dashboard's notice row (stale, loading) stays reachable above the stage */
 .bk-none { position: absolute; top: 50%; left: 50%; z-index: 2; max-width: 36ch; margin: 0; translate: -50% -50%; text-align: center; color: var(--tx2); }
-:root:has(#view-brain:not([hidden])) .ks-notice { position: fixed; z-index: 7; bottom: 168px; left: calc(var(--ks-left) + 24px); margin: 0; }
+:root[data-on-brain] .ks-notice { position: fixed; z-index: 7; bottom: 168px; left: calc(var(--ks-left) + 24px); margin: 0; }
 
 /* touch and pointer: every control is 40 px or more, scrollbars wear the stage, rows and names answer a hover */
 .bk-card-meta .bk-link { min-height: 40px; margin-block: -4px; }
@@ -252,7 +252,7 @@
 @media (min-width: 768px) {
   .bk-bar, .bk .bk-legend { bottom: 112px; }
   .bk[data-full] .bk-bar, .bk[data-full] .bk-legend { bottom: 26px; }
-  html:has(#view-brain:not([hidden]) .bk:not([data-view="list"])) .ks::after { display: none; }
+  :root[data-stage-dark] .ks::after { display: none; }
 }
 /* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
 @media (min-width: 768px) and (max-width: 1099.98px) {
@@ -272,8 +272,8 @@
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
 @media (max-width: 767.98px) { .bk[data-full] .bk-bar { bottom: 16px; } }
 /* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out; a stale notice sits on the free line under the title */
-:root:has(#brain-stage[data-view="list"]) .ks-asof { display: none; }
-@media (min-width: 768px) { :root:has(#brain-stage[data-view="list"]) .ks-notice { top: 106px; bottom: auto; left: calc(var(--ks-left) + 40px); } } /* the free line under the title, never on the ask bar or the rows (N5) */
+:root[data-brain-list] .ks-asof { display: none; }
+@media (min-width: 768px) { :root[data-brain-list] .ks-notice { top: 106px; bottom: auto; left: calc(var(--ks-left) + 40px); } } /* the free line under the title, never on the ask bar or the rows (N5) */
 
 /* Switching the view (the premium pass, 4.4): the Brain and the Galaxy are one scene that morphs in the engine (600 ms, ease in and out); to or from the
    List the page cross-fades in 200 ms. A key (V) switches at once, and reduced motion keeps the fade. */

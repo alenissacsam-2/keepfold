@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { Btn, Tile } from '../../kit';
-import { useMedia } from '../../hooks';
+import { useHtmlFlag, useMedia } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import BackLink from '../../shell/BackLink';
@@ -113,6 +113,7 @@ export default function Study() {
 
 /** The dock: Enter copies the question as a prompt for Claude (the study happens in the learner's chat); Ctrl Enter keeps the thought. */
 export function StudyDock({ onKeep }: { onKeep: (text: string) => Promise<void> }) {
+  useHtmlFlag('docked'); // shell.css: the page leaves room for the dock
   return (
     <Dock
       placeholder={t('Ask for a quiz, or explain a topic back')} hint={t('Enter asks · Ctrl Enter keeps')} onKeep={onKeep}

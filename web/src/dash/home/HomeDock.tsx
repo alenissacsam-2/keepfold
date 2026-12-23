@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Btn, Tile } from '../../kit';
+import { useHtmlFlag } from '../../hooks';
 import { flash } from '../../eyes';
 import { toast } from '../../feedback';
 import { useStore } from '../../store';
@@ -128,6 +129,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     return true;
   }
 
+  useHtmlFlag('docked'); // shell.css: the page leaves room for the dock
   const open = out.k !== 'none';
   const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOut({ k: 'none' }); input.current?.focus(); } };
   return (

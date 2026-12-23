@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { app } from './state';
 import Btn from './kit/Btn';
 import { flash } from './eyes';
-import { reduced } from './hooks';
+import { reduced, useHtmlFlag } from './hooks';
 import { createStore, useStore } from './store';
 
 /* ---- toast: one at a time, bottom right above the job line (X2) ---- */
@@ -251,6 +251,7 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="scrim" />
         <AlertDialog.Popup className="dialog" aria-modal="true" initialFocus={() => document.getElementById(s?.cancelFirst ? 'confirm-no' : 'confirm-ok')}>
+          <DialogFlag />
           {s && (
             <>
               <AlertDialog.Title className="dialog-title">{s.title}</AlertDialog.Title>
@@ -271,4 +272,10 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
       </AlertDialog.Portal>
     </AlertDialog.Root>
   );
+}
+
+/** Mounted inside the confirm dialog's popup, so html[data-dialog] holds while the popup is in the page (its exit included): tokens.css gives the glass under it a solid fill. */
+function DialogFlag() {
+  useHtmlFlag('dialog');
+  return null;
 }

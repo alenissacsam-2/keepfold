@@ -364,7 +364,7 @@
   }
   /* thin scrollbars app-wide: base.css draws them (Chromium needs the ::-webkit-scrollbar rules, see there) */
   /* a full-window view (the brain's) is fixed to the viewport, which stops at the gutter: it takes the gutter back to cover the window edge to edge */
-  html:has([data-full]) { scrollbar-gutter: auto; }
+  html[data-fullview] { scrollbar-gutter: auto; }
   body {
     margin: 0;
     background: var(--color-kraft);
@@ -499,7 +499,7 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 
 /* the layer budget: a confirm covers the sheet and the palette it opened over. Their blur goes off and, with it, the tint goes solid, or the
    text behind would show through a layer that no longer blurs it. (A scrim blurs nothing now, so it no longer needs this.) */
-:root:has(.dialog) :is(.ks-sheet, .apal, .palette) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--color-sheet); }
+:root[data-dialog] :is(.ks-sheet, .apal, .palette) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--color-sheet); }
 
 /* Tier 0 where the engine has no backdrop-filter: a near-solid tint */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
