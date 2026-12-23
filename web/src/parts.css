@@ -72,6 +72,7 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
 @media (forced-colors: active) {
   .k-pop { border: 1px solid CanvasText; box-shadow: none; }
   .k-pop-item[data-highlighted] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .k-pop-item[data-highlighted] .k-pop-extra { color: HighlightText; }
 }
 
 /* the picker's trigger: a field-shaped pill; its chevron turns while the list is open */
