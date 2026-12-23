@@ -16,7 +16,6 @@
   },
   "(about {mb} MB)": "(लगभग {mb} MB)",
   "(more questions later, on Home)": "(और सवाल बाद में, होम पर)",
-  "(pick any)": "(जो चाहें चुनें)",
   "(read from a scan)": "(स्कैन से पढ़ा गया)",
   "(searched up to page {cut})": "(पेज {cut} तक खोजा गया)",
   "(the first {cut} are searched)": "(पहले {cut} में खोजा जाता है)",
@@ -273,10 +272,6 @@
   "Connect your AI apps": "अपने AI ऐप कनेक्ट करें",
   "Connect {names}": "{names} कनेक्ट करें",
   "Connect {name}": "{name} कनेक्ट करें",
-  "Connect {n} app | Connect {n} apps": {
-    "one": "{n} ऐप कनेक्ट करें",
-    "other": "{n} ऐप कनेक्ट करें"
-  },
   "Connect, Agent profiles": "कनेक्ट, एजेंट प्रोफ़ाइल",
   "Connected": "कनेक्ट हो गया",
   "Connected AI apps: {n}": "कनेक्टेड AI ऐप: {n}",
@@ -1455,7 +1450,6 @@
   "This fills in as your AI apps log the skills they use.": "जैसे-जैसे आपके AI ऐप अपने इस्तेमाल किए स्किल दर्ज करते हैं, यह भरता जाता है।",
   "This folder is not a Keepfold notes folder yet.": "यह फ़ोल्डर अभी Keepfold का नोट्स फ़ोल्डर नहीं है।",
   "This gives Keepfold your past. It can wait.": "इससे Keepfold को आपका बीता हुआ कल मिलता है। यह बाद में भी हो सकता है।",
-  "This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.": "यह एक स्थिर कॉपी है और टिक नहीं कर सकती। Claude Desktop या Cursor इंस्टॉल करने पर कर सकती है।",
   "This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.": "इसी से Claude और आपके दूसरे AI ऐप आपको जान पाते हैं। Keepfold हर ऐप की सेटिंग्स में खुद को जोड़ता है; आपको पहले वही फ़ाइलें दिखती हैं, और हर एक का बैकअप लिया जाता है।",
   "This laptop": "यह लैपटॉप",
   "This line in me/{page} holds invisible characters: {what}. Keep it out, or Keep it.": "me/{page} की इस लाइन में अदृश्य अक्षर हैं: {what}। इसे बाहर रखें, या इसे रखें।",
@@ -1708,8 +1702,6 @@
   "about {n} GB": "लगभग {n} GB",
   "all time": "अब तक",
   "and {n} more": "और {n}",
-  "app A": "ऐप A",
-  "app B": "ऐप B",
   "backup from {when}": "{when} का बैकअप",
   "backup.folder in config.yaml points inside your notes folder; pick a folder outside it": "config.yaml में backup.folder आपके नोट्स फ़ोल्डर के अंदर की ओर इशारा करता है; बैकअप के लिए उसके बाहर का कोई फ़ोल्डर चुनें",
   "browsing": "ब्राउज़िंग",
@@ -2530,5 +2522,9 @@
   "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": "Claude, Gemini और ChatGPT जैसे क्लाउड AI ऐप Keepfold के ज़रिए आपकी खोली हुई साइटें, उनके पेज टाइटल और आपकी खोजें पढ़ेंगे, सिवाय उन श्रेणियों के जो \"सिर्फ़ लोकल AI\" या \"सेव न करें\" पर हैं।",
   "Show ID numbers to cloud AI apps?": "क्लाउड AI ऐप को ID नंबर दिखाएँ?",
   "Show them": "दिखाएँ",
-  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": "आपके पेजों पर मौजूद आधार, PAN, पासपोर्ट और कार्ड नंबर Claude, ChatGPT, Gemini और दूसरे क्लाउड AI ऐप तक जैसे के तैसे पहुँचेंगे।"
+  "Aadhaar, PAN, passport and card numbers on your pages will reach Claude, ChatGPT, Gemini and other cloud AI apps as they are.": "आपके पेजों पर मौजूद आधार, PAN, पासपोर्ट और कार्ड नंबर Claude, ChatGPT, Gemini और दूसरे क्लाउड AI ऐप तक जैसे के तैसे पहुँचेंगे।",
+  "Pick any that fit": "जो लागू हों, वे चुनें",
+  "your AI app": "आपके AI ऐप",
+  "a second AI app": "दूसरे AI ऐप",
+  "Connect and continue": "कनेक्ट करें और आगे बढ़ें"
 }

@@ -4,7 +4,7 @@
    opened from it) records welcome_done once. gone() closes it. The state is one store, as app.js's `wg`. */
 import { Dialog } from '@base-ui/react/dialog';
 import { Check, X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Lit, Panel, Button, Choices, ExtLink, Pre, Steps, StepText } from '../settings/ui';
 import DialogSheet from '../DialogSheet';
 import Mascot, { type MascotState } from '../Mascot';
@@ -17,6 +17,7 @@ import { t, tn, tr } from '../i18n';
 import { jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { app } from '../state';
+import { AppLogo } from '../logos';
 import EditionCards from './editions';
 import { createStore, useStore } from '../store';
 import { isToday } from './calls';
@@ -26,7 +27,7 @@ import { vaultJob } from './state';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type D = any;
-const WG_N = 4, WG_POLL_MS = 3000;
+const WG_N = 4, WG_POLL_MS = 3000, WG_OUT_MS = 110; // WG_OUT_MS: the exit keyframe's length in setup.css
 type Tickd = { client: string; ts: string; n: number } | null;
 type Wg = {
   step: number; d: D | null; open: boolean; done: boolean; mine: boolean; job: Job | null; at: number; path: string | null; picks: string[];
@@ -110,20 +111,22 @@ function wgEmbed() {
   void job('/api/setup/embed', {});
 }
 const wgConnected = (d: D) => d.connect.some((x: D) => x.connected);
-const wgApply = (ids: string[]) => {
+const wgApply = (ids: string[], onward = false) => {
   const want = Object.fromEntries(ids.map((id) => [id, true]));
-  return planThenApply(want, () => wgJob(() => job('/api/connect/apply', { want })));
+  // onward (screen 2's Connect and continue): once the apps are connected and none is open and waiting for a restart, the guide moves on
+  const after = async () => { await wgLoad(); if (S().step === 2 && !S().running.length) wgMove(1); };
+  return planThenApply(want, () => { if (onward) wg.set({ after }); return wgJob(() => job('/api/connect/apply', { want })); });
 };
 function wgProfileText(): string | null {
   const pack = S().cn && (S().cn.packs || []).find((p: D) => p.id === 'general');
   return (pack && pack.sizes[0] && pack.sizes[0].text) || null;
 }
 const wgHM = (ts: string) => { const t = new Date(ts); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
-// app A: Claude Desktop when connected, else the first connected app; app B: another connected one
+// first app: Claude Desktop when connected, else the first connected app; second app: another connected one; plain words when none is
 function wgAB(d: D): [string, string, D, D] {
   const on = d.connect.filter((x: D) => x.connected);
   const a = on.find((x: D) => x.id === 'claude-desktop') || on[0], b = on.find((x: D) => x !== a);
-  return [a ? a.label : t('app A'), b ? b.label : t('app B'), a, b];
+  return [a ? a.label : t('your AI app'), b ? b.label : t('a second AI app'), a, b];
 }
 const WG_TRY: Record<string, string[]> = {
   any: [t('What do you know about me?'), t('Remember that I prefer short answers.'), t('What do you know about how I like answers?')],
@@ -256,7 +259,7 @@ function StepYou({ d }: { d: D }) {
         <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
       </div>
       <div className="wg-sec">
-        <p className="help" id="wg-pick-q">{t('(pick any)')}</p>
+        <p className="help" id="wg-pick-q">{t('Pick any that fit')}</p>
         <Choices kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
       </div>
       {asks.map((p) => {
@@ -289,11 +292,11 @@ function StepYou({ d }: { d: D }) {
 }
 
 /* ---- screen 2 ---- */
-/** "Connect N apps": the count is the ticked apps, live. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
+/** "Connect and continue": it connects the ticked apps, then moves on unless one needs a restart. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
 function ConnectButton({ d, todo, pin }: { d: D; todo: D[]; pin?: boolean }) {
   return (
-    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id))}>
-      {tn(todo.length, 'Connect {n} app', 'Connect {n} apps')}
+    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id), true)}>
+      {t('Connect and continue')}
     </Button>
   );
 }
@@ -310,7 +313,7 @@ function RestartRow({ x }: { x: D }) {
     run: () => { wg.set({ after: () => wg.set({ restarted: [...S().restarted, x.id] }) }); return wgJob(() => job('/api/connect/restart', { id: x.id })); },
   });
   return (
-    <SettingsRow label={x.label} detail={line} actions={done ? <span className="wg-conn"><Filled />{t('Connected')}</span>
+    <SettingsRow label={<span className="cn-name"><AppLogo id={x.id} /><span data-user-content>{x.label}</span></span>} detail={line} actions={done ? <span className="wg-conn"><Filled />{t('Connected')}</span>
       : <><Button onClick={go}>{t('Restart {name}', { name: x.label })}</Button><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, x.id] })}>{t('I’ll do it')}</Button></>} />
   );
 }
@@ -335,7 +338,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
     <>
       <Panel level={3} className="wg-found" title={t('Found on this laptop')} note={tn(apps.length, '{n} app', '{n} apps')}>
         {apps.map((x) => x.connected ? <RestartRow key={x.id} x={x} /> : (
-          <Tick key={x.id} id={`wg-cb-${x.id}`} label={x.label} detail={t('Found on this computer; not connected.')} checked={!s.unticked.includes(x.id)}
+          <Tick key={x.id} id={`wg-cb-${x.id}`} label={<span className="cn-name"><AppLogo id={x.id} /><span data-user-content>{x.label}</span></span>} detail={t('Found on this computer; not connected.')} checked={!s.unticked.includes(x.id)}
             onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((y) => y !== x.id) : [...S().unticked, x.id] })} />
         ))}
       </Panel>
@@ -361,7 +364,7 @@ function StepHistory({ d }: { d: D }) {
         <ExtLink href={g.claude.link} name={t('Get my Claude chats, opens a website')}>{t('Get my Claude chats')}</ExtLink>
         <ExtLink href={g.gemini.link} name={t('Get my Google data, opens a website')}>{t('Get my Google data')}</ExtLink>
       </div>
-      <p className="pad help">{t('We will watch your Downloads folder and offer it on Home when it lands. You can close this.')}</p>
+      <p className="help">{t('We will watch your Downloads folder and offer it on Home when it lands. You can close this.')}</p>
       <WgJob step={3} />
     </>
   );
@@ -398,8 +401,7 @@ function StepTry({ d }: { d: D }) {
         <div className="pad inline">{d.connect.filter((x: D) => x.detected && !x.connected).map((x: D) => <Button key={x.id} disabled={!d.vault.done} onClick={() => wgApply([x.id])}>{t('Connect {name}', { name: x.label })}</Button>)}</div>
       )}
       {!a && profile && <div className="pad"><p className="wg-q">{t('Using ChatGPT or Gemini in a browser?')}</p><p className="soft">{t('Paste this at the start of a ChatGPT chat or into its custom instructions.')}</p><Pre text={profile} fail={t('Copy failed; the same text is on Connect AI apps, under Context packs.')} /></div>}
-      {!a && <p className="pad help">{t('This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.')}</p>}
-      <p className="pad help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
+      <p className="help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
       <ClaudeSteps d={d} />
       <WgJob step={4} />
     </>
@@ -428,6 +430,15 @@ export default function WelcomeDialog() {
   const narrow = useMedia('(max-width: 599.98px)');
   const body = useRef<HTMLDivElement>(null);
   const { step, d } = s;
+  // two phases: the old screen fades out, then the new one fades in (.wg-slide). Under reduced motion or keys the screen just swaps.
+  const [shown, setShown] = useState(step), [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (step === shown) return;
+    if (!s.open || reduced() || document.documentElement.dataset.input === 'key') { setShown(step); return; }
+    setLeaving(true);
+    const id = window.setTimeout(() => { setShown(step); setLeaving(false); }, WG_OUT_MS);
+    return () => clearTimeout(id);
+  }, [step, s.open]); // eslint-disable-line react-hooks/exhaustive-deps
   // by itself on a first run, never over another open dialog (a confirm, the egress sheet): once that one closes. The hash #welcome opens it now.
   useEffect(() => {
     if (embedded()) return;
@@ -472,6 +483,8 @@ export default function WelcomeDialog() {
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
   const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : LEADS[step - 1];
   const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);
+  // Connect and continue is step 2's one primary while an app is ticked; with none ticked Next leads
+  const connecting = !!connectPending && wgTodo(d, s.unticked).length > 0;
   const pin = !!connectPending && narrow; // on a phone the restart note and Connect are pinned in the foot
   const label = t('Step {n} of {total}', { n: step, total: WG_N });
   // a transient pose (wake, saving) wins; at rest each step has its own: curious (scanning eyes) on 1, listening on 2, happy once step 3 saved or the call landed
@@ -482,7 +495,7 @@ export default function WelcomeDialog() {
         <div className="wg-head">
           <div className="wg-top">
             <StepText label={label} current />
-            {done && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />{t('Done')}</span>}
+            {done && step > 1 && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />{t('Done')}</span>}
             <button id="wg-x" type="button" className="k-btn wg-x" data-variant="ghost" aria-label={t('Close the welcome guide')} onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
           <Steps id="wg-bar" done={step} total={WG_N} label={label} name={t('Welcome guide progress')} text={false} />
@@ -491,18 +504,18 @@ export default function WelcomeDialog() {
       footer={
         <>
           {pin && <p className="wg-restart">{t('Each app restarts once so it can see Keepfold.')}</p>}
-          {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
+          {pin && connecting && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
           {step < WG_N && <Button variant="quiet" id="wg-skip" data-nodone="" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>}
           <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
-          <Button id="wg-next" data-nodone="" variant={connectPending ? 'quiet' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
-          {connectPending && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
+          <Button id="wg-next" data-nodone="" variant="primary" hidden={connecting} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
+          {connecting && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
         </>
       }>
       <div className="wg-body" id="wg-body" ref={body}>
-        <div className="wg-slide" key={step} data-dir={s.dir > 0 ? 'f' : 'b'}>
+        <div className="wg-slide" key={shown} data-dir={s.dir > 0 ? 'f' : 'b'} data-out={leaving ? '' : undefined} inert={leaving || undefined}>
           <Dialog.Description render={<p />} id="wg-desc" className="wg-lead">{lead}</Dialog.Description>
-          {step === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>{t('See every line an app was told')}</Button></p>}
-          {!d ? <Loading /> : step === 1 ? <StepYou d={d} /> : step === 2 ? <StepConnect d={d} pin={pin} /> : step === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
+          {shown === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>{t('See every line an app was told')}</Button></p>}
+          {!d ? <Loading /> : shown === 1 ? <StepYou d={d} /> : shown === 2 ? <StepConnect d={d} pin={pin} /> : shown === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
         </div>
       </div>
     </DialogSheet>
