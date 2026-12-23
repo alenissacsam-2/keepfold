@@ -4,10 +4,6 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-### Security
-
-- pypdf 7.2 (the lock has 7.4.2) so a crafted PDF cannot use excessive memory through its CMap entries.
-
 ## [0.17.0] - 2026-12-23
 
 ### Added
@@ -27,6 +23,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Chat streams its answer in soft fades, shows a typing indicator and has a "Jump to latest" button. Study shows clear counts, and its Start review stays inside the path card.
 - The welcome guide has one next step per screen ("Connect and continue", or Skip for now), shows each app's logo and says "your AI app" instead of "app A".
 - Reduce motion keeps colour and opacity fades but stops everything that moves.
+- Hover effects only run on devices that can hover, small links and chips have 40 px tap areas, dialogs and lists keep their scrolling to themselves, and long words in prose wrap cleanly.
 - On a phone, the Brain tools wrap onto two lines instead of being cut off, and the update chip no longer covers the dock.
 - Prime answers within 200 ms at the 95th percentile on a 50,000-page vault.
 - The Brain's title typeface (Instrument Serif) is gone: one 22 KB font file less to load.
@@ -37,6 +34,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A failed request is retried, and the app recovers on its own ("Reconnecting…") instead of saying it stopped.
 - Wrap-up no longer shows calendar metadata lines as things waiting for you.
 - The first visit to a page asks the server for its data once, not twice.
+
+### Security
+
+- pypdf 7.2 (the lock has 7.4.2) so a crafted PDF cannot use excessive memory through its CMap entries.
 
 ## [0.16.0] - 2026-12-22
 
