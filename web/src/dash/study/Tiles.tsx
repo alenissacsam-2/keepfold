@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Bars, Btn, Tile } from '../../kit';
-import { fmt, t, tn } from '../../i18n';
+import { fmt, lang, t, tn } from '../../i18n';
 import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import type { Home } from '../store';
@@ -21,14 +21,15 @@ export function WeekTile({ days, today, title, streak = 0 }: { days: { day: stri
   const timed = hasMinutes(days), bars = weekBars(days, today, timed ? 'minutes' : 'answers');
   if (!bars) return null;
   if (!bars.total) return <Tile as="section" className="st4-tile st4-week" data-k="week"><Label>{title}</Label><p className="t-soft st4-none">{t('No answers yet this week. Start a review to put the first bar up.')}</p></Tile>;
-  const labels = days!.map((d) => fmt.date(d.day.slice(0, 10) + 'T12:00', { weekday: 'short' }));
+  const dayAt = (d: { day: string }, weekday: 'short' | 'narrow') => fmt.date(d.day.slice(0, 10) + 'T12:00', { weekday });
+  const labels = days!.map((d) => dayAt(d, 'short')), under = lang() === 'ml' ? days!.map((d) => dayAt(d, 'narrow')) : labels; // Malayalam's short names are whole words: wider than a bar, so its columns read the narrow forms
   const unit = (d: { answers: number; minutes?: number }) => (timed ? tn(d.minutes ?? 0, '{n} min', '{n} min') : tn(d.answers, '{n} answer', '{n} answers'));
   return (
     <Tile as="section" className="st4-tile st4-week" data-k="week">
       <Label right={timed ? t('{n} min this week', { n: bars.total }) : tn(bars.total, '{n} answer', '{n} answers')}>{title}</Label>
       {timed && streak > 0 && <p className="t-data t-soft st4-streak">{tn(streak, '{n}-day streak', '{n}-day streak')}</p>}
       <Bars
-        values={bars.values} lit={bars.lit} labels={labels}
+        values={bars.values} lit={bars.lit} labels={under}
         tips={days!.map((d, i) => `${labels[i]}: ${unit(d)}`)} counts={days!.map((d) => (timed ? d.minutes ?? 0 : d.answers))}
         label={timed
           ? t('Active minutes each day this week: {list}', { list: labels.map((l, i) => `${l} ${days![i].minutes ?? 0}`).join(', ') })

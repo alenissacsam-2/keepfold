@@ -6,9 +6,9 @@
 .lm-card { display: flex; flex-direction: column; gap: 12px; }
 .k-tile.lm-card { padding: 16px 18px; }
 .lm-head { gap: 8px; width: 100%; }
-.lm-top { display: flex; align-items: baseline; gap: 14px; width: 100%; padding-inline-end: 28px; box-sizing: border-box; }
-.lm-name { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
-.callno { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
+.lm-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; width: 100%; padding-inline-end: 28px; box-sizing: border-box; }
+.lm-name { flex: 1 1 14ch; min-width: 0; font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
+.callno { white-space: nowrap; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
 .lm-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .lm-dl { display: inline-flex; align-items: center; gap: 8px; font-weight: 560; }
 .lm-use { color: var(--tx2); }

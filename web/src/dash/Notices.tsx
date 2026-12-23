@@ -34,8 +34,9 @@ function UpdateChip() {
 }
 
 /** The notice row above a page: what the data is (loading, old, a snapshot) and the one action that fixes it. It draws nothing
- *  when everything is fine. */
-export default function Notices() {
+ *  when everything is fine. `inline` is the copy in the Brain List's filter row, where the page's own row is a flow item instead of a float
+ *  over the table (it has no id: the page's own copy keeps #notices). */
+export default function Notices({ inline }: { inline?: boolean }) {
   const { home, stale, update } = useStore(dash);
   const hm = (home?.as_of ?? '').slice(11, 16);
   let text = '';
@@ -47,7 +48,7 @@ export default function Notices() {
   if (!text && !upd && !(home && !LIVE)) return null;
   const day = home ? fmtDay(home.day || (home.as_of ?? '').slice(0, 10)) : '';
   return (
-    <div className="ks-notice" id="notices">
+    <div className="ks-notice" {...(inline ? { 'data-inline': '' } : { id: 'notices' })}>
       {text && <p className="k-pill ks-state" role="status" title={text}><Icon icon={CircleAlert} size={15} /><span>{text}</span></p>}
       {retry && <Btn sm onClick={() => void pollNow()}>{t('Try again')}</Btn>}
       {home && !LIVE && hm && <Pill className="ks-asof" title={t('Built {day} {year}, {time}', { day, year: (home.as_of ?? '').slice(0, 4), time: hm })}>{t('As of')} {hm}</Pill>}

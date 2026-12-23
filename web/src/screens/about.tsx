@@ -14,6 +14,20 @@ import '../about.css';
    carry picks, goals and edition: it replaces the cached section answer (putSection), so nothing asks the app a second time. */
 type Goal = { id: string; text: string };
 type Playbook = { id: string; title: string; summary: string; ticked?: boolean };
+// the starter playbooks' title and one line, per template id (assets/playbooks/*.md, in English): the list is drawn in the user's language; the copied page stays the English template
+const PLAYBOOK: Record<string, [string, string]> = {
+  'analyse-data': [t('Analyse data'), t('Answer a question from data, and check the answer before I trust it.')],
+  'build-an-app': [t('Build an app'), t('Build an app in small steps that always run, from a plan to shipping.')],
+  'debug-with-me': [t('Debug with me'), t('Find the cause of a bug step by step instead of guessing at fixes.')],
+  'design-an-app': [t('Design an app'), t('Shape an app or a screen from a clear brief to a design I can build.')],
+  'explain-at-my-level': [t('Explain at my level'), t('Explain a topic so I really follow it, starting from what I already know.')],
+  'interview-prep': [t('Interview prep'), t('Get me ready for a job or internship interview with practice, not a lecture.')],
+  'make-slides': [t('Make slides'), t('Turn what I know into a short deck that one audience can follow.')],
+  'review-code-my-way': [t('Review code my way'), t('Review my code the way I like it reviewed, in a fixed order.')],
+  'study-session': [t('Study session'), t('Run a focused study session on one topic, with quizzing instead of rereading.')],
+  'weekly-review': [t('Weekly review'), t('Look back at my week and set up the next one in about fifteen minutes.')],
+  'write-in-my-voice': [t('Write in my voice'), t('Draft emails, posts and notes so they sound like me, not like a template.')],
+};
 type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[] };
 
 // PLAN 13.1 screen 1: the six picks (app.js WG_PICKS)
@@ -139,7 +153,7 @@ function Playbooks({ d }: { d: Data }) {
     <Panel title={t('Starter playbooks')} id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>{t('Copy ticked playbooks')}</Button>}>
       <p className="abt-help">{t('A copy is your own page. Change it however you like.')}</p>
       {d.playbooks.map((p) => (
-        <SettingsRow key={p.id} label={<b data-user-content>{p.title}</b>} detail={<span data-user-content>{p.summary}</span>}
+        <SettingsRow key={p.id} label={<b data-user-content>{PLAYBOOK[p.id]?.[0] ?? p.title}</b>} detail={<span data-user-content>{PLAYBOOK[p.id]?.[1] ?? p.summary}</span>}
           check={{ id: 'about-pb-' + p.id, checked: ticks.has(p.id), quiet: true,
             onChange: (on) => setTicks((o) => { const n = new Set(o); if (on) n.add(p.id); else n.delete(p.id); return n; }) }} />
       ))}

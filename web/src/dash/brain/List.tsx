@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Btn, Chip, Icon } from '../../kit';
 import { langOf, t, tn } from '../../i18n';
 import { useStore } from '../../store';
+import Notices from '../Notices';
 import { kindWord } from '../search';
 import { rowsOf, type BrainData } from './data';
 import { fmtFull, stateOf, stateWord } from './model';
@@ -46,6 +47,7 @@ export default function List({ D }: { D: BrainData }) {
     <div className="bk-list">
       <div className="bk-presets" role="group" aria-label={t('Show')}>
         {PRESETS.map((p) => <Chip key={p} selected={s.preset === p} onClick={() => { bk.set({ preset: p }); setShown(STEP); }}>{PRESET_WORD[p]}</Chip>)}
+        <Notices inline />
       </div>
       <div className="bk-table k-tile">
         <table>
