@@ -761,7 +761,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,678,837 measured at merge, caps +2 KB.
 # grew fix: code 1,111,433, snapshot 1,287,969,
 # Hindi 1,678,899 measured at merge, caps +2 KB.
-# prest (23 Dec: the palette pill, pageswap/pagereveal, the brain label clearance): code 1,112,145, snapshot 1,288,681,
+# prest (23 Dec: palette pill, pageswap, brain label clearance): code 1,112,145, snapshot 1,288,681,
 # Hindi 1,679,611 measured, caps +2 KB.
 CODE_CAP = 1_114_200
 SNAPSHOT_CAP = 1_290_700

@@ -229,7 +229,9 @@ def _press(label, path, answer):
     ]
 
 
-def test_forget_it_is_a_hold_button_a_tap_asks_first_and_a_hold_of_1_2_s_retires_the_line(tmp_path, url):
+def test_forget_it_is_a_hold_button_a_tap_asks_first_and_a_hold_of_1_2_s_retires_the_line(
+    tmp_path, url
+):
     """4.3-2: the //forget card's irreversible answer is a HoldBtn; a bare click (assistive tech) opens the confirm dialog and posts nothing."""
     after = view(count=0, more=0)
     sel = "button[aria-label^='Hold to forget: Uses tabs']"
@@ -243,9 +245,14 @@ def test_forget_it_is_a_hold_button_a_tap_asks_first_and_a_hold_of_1_2_s_retires
             rec("/api/review/retire", after),
             goto(sel),
             N("kind", f"document.querySelector({json.dumps(sel)}).classList.contains('k-hold')"),
-            N("bare", f"document.querySelector({json.dumps(sel)}).click()"),  # a bare click, as a screen reader sends it
+            N(
+                "bare", f"document.querySelector({json.dumps(sel)}).click()"
+            ),  # a bare click, as a screen reader sends it
             until("!!document.querySelector('.dialog')", 3000),
-            N("tap", "[window.__posts.length, document.querySelector('.dialog-title').textContent]"),
+            N(
+                "tap",
+                "[window.__posts.length, document.querySelector('.dialog-title').textContent]",
+            ),
             key("Escape", "Escape", 27),
             until("!document.querySelector('.dialog')", 3000),
             {"op": "down", "sel": sel},

@@ -707,7 +707,9 @@ FIELD = "(() => { const f = document.querySelector('.ks-sheet .ks-capture-box');
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_the_phone_plus_is_the_ember_fill_and_the_capture_field_takes_the_dock_focus_ring(tmp_path, url, theme):
+def test_the_phone_plus_is_the_ember_fill_and_the_capture_field_takes_the_dock_focus_ring(
+    tmp_path, url, theme
+):
     out = run_page(
         tmp_path,
         url + "#xray",
@@ -728,8 +730,13 @@ def test_the_phone_plus_is_the_ember_fill_and_the_capture_field_takes_the_dock_f
     )
     fill, ratio = out["vals"][-3]
     outline, shadow = out["vals"][-1]
-    assert fill == "rgb(186, 78, 54)" and ratio >= 4.5, (fill, ratio)  # --primary under --on-primary
-    assert outline == "none" and "inset" in shadow and "0px 0px 0px 4px" in shadow, shadow  # the dock's rim, 1.5 px ring and 4 px halo, no bright 2 px outline
+    assert fill == "rgb(186, 78, 54)" and ratio >= 4.5, (
+        fill,
+        ratio,
+    )  # --primary under --on-primary
+    assert outline == "none" and "inset" in shadow and "0px 0px 0px 4px" in shadow, (
+        shadow
+    )  # the dock's rim, 1.5 px ring and 4 px halo, no bright 2 px outline
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -750,7 +757,9 @@ VT = """(() => {
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_pageswap_and_pagereveal_skip_the_fade_on_a_key_and_swallow_an_aborted_transition(tmp_path, url):
+def test_pageswap_and_pagereveal_skip_the_fade_on_a_key_and_swallow_an_aborted_transition(
+    tmp_path, url
+):
     out = run_page(
         tmp_path,
         url + "#status",

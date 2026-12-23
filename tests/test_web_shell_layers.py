@@ -672,7 +672,9 @@ PILL = "(() => { const p = document.querySelector('.apal-pill'), r = document.qu
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
-def test_the_palette_selection_pill_glides_for_a_pointer_and_jumps_when_reduced(tmp_path, url, reduced):
+def test_the_palette_selection_pill_glides_for_a_pointer_and_jumps_when_reduced(
+    tmp_path, url, reduced
+):
     out = run_page(
         tmp_path,
         url + "#status",
@@ -680,7 +682,11 @@ def test_the_palette_selection_pill_glides_for_a_pointer_and_jumps_when_reduced(
             READY,
             CTRL_K,
             until("!!document.querySelector('.apal-row')"),
-            {"op": "eval", "js": "window.dispatchEvent(new Event('pointerdown')); 0", "skip": True},  # Ctrl+K left the input mode on key: a pointer takes it back
+            {
+                "op": "eval",
+                "js": "window.dispatchEvent(new Event('pointerdown')); 0",
+                "skip": True,
+            },  # Ctrl+K left the input mode on key: a pointer takes it back
             {"op": "move", "sel": ".apal-row:nth-of-type(2)"},
             wait(600),
             {"op": "move", "sel": ".apal-group:nth-of-type(2) .apal-row:nth-of-type(3)"},

@@ -460,7 +460,11 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
         tmp_path,
         snap(tmp_path, big),
         [
-            {"op": "until", "js": "!!document.querySelector('.brain-host [role=application]')", "ms": 20000},
+            {
+                "op": "until",
+                "js": "!!document.querySelector('.brain-host [role=application]')",
+                "ms": 20000,
+            },
             {"op": "wait", "ms": 3000},
             *sample,
         ],

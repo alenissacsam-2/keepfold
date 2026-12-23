@@ -864,7 +864,9 @@ DPILL = "(() => { const p = document.querySelector('.pal-pill'), r = document.qu
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
-def test_the_dashboard_palette_pill_glides_for_a_pointer_and_jumps_when_reduced(tmp_path, url, reduced):
+def test_the_dashboard_palette_pill_glides_for_a_pointer_and_jumps_when_reduced(
+    tmp_path, url, reduced
+):
     out = run(
         tmp_path,
         url,
