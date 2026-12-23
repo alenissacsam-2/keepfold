@@ -4,6 +4,31 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Appearance & sound has more choices: an accent colour (Ember, Tide, Moss, Plum or Graphite), text size from 90% to 130%, density, corner shape, glass or solid menus, motion (Full, Reduced or Off), sound volume and which sounds play. Each one applies at once and offers Undo, and each panel has a Reset.
+- A Brain look: dots or squares, Ember (one warm ramp, the default), Spectrum or White colours, labels for everything, clusters only or none, and the visited websites shown or hidden. Under Ember the websites are warm white, so a colour on the stage always means a group.
+- People on Home ranks the people your notes named in the last week and month, says why ("In 3 notes this week"), and has a hide button with Undo.
+- The sidebar's search pill grows into the palette and shrinks back into it when the palette closes. A keyboard open, or Reduce motion, is a plain fade.
+
+### Changed
+
+- On Windows the title bar fades with the light and dark wash instead of snapping.
+- Private notes stay unlocked for 30 minutes after their last use. Minimising Keepfold or closing it to the tray no longer locks them; the lock button, locking Windows, sleep or a restart does. Before Windows asks for your PIN, Chat asks whether this answer should use your private notes at all.
+- The Brain header is one row: a filter button that opens into a search field, the due chip and the view switch. Its controls glide when the row changes, the Look menu reads clearly above the map's labels, and the card and menus spring open.
+- Just kept on Home lists your own pages first and at most one digest.
+- Chat opens about 2.5 times faster: the local model check is kept and warmed at start, the chat list reads only changed chats, and the app's scripts and styles are cached by the browser until an update changes them.
+- On a vault over 5,000 pages, the first Home build reads unchanged pages from the search index instead of parsing every file (a 6,000-page test vault: 15.3 s to 3.5 s).
+- One set of composer hints everywhere, and welcome step 1 fits one screen, with the rest under More choices.
+- The model download and history import buttons show their progress, forgetting a line is a hold-to-confirm "Forget it", the palette's selection glides between rows, and phone sheets and the reader rise on a drawer curve.
+
+### Fixed
+
+- Home's "Your brain grew" constellation no longer covers the count.
+- People no longer shows whoever's page a night run or an import touched last.
+- In Windows high contrast, the chosen tab, the Brain key chips, plain buttons, palette fields, disabled checkboxes and the dialog backdrop stay visible.
+- Hindi and Malayalam: the sidebar search and dock placeholders fit, the Brain List header no longer overlaps on a phone, the update chip moved into the List's filter row, long model names and settings rows stay inside their panels, weekday labels are readable, and "Unfiled", page kinds and playbook titles are translated.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added
