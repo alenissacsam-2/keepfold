@@ -121,3 +121,32 @@ def _nli(app, until):
 
 
 register("nli", _nli, "Disagreement check")  # flags statements that disagree (lead copy)
+
+
+def _index(app, until):
+    """Rewrite index.md only when a page changed since its last write: the newest page mtime
+    against index.md's (a directory scan, no page parse). Skipped on a read-only vault."""
+    import os
+    from datetime import UTC, datetime
+
+    from keepfold.dashboard.files import write_index
+    from keepfold.vault import Vault
+
+    if app.read_only():
+        return {}
+    vault = Vault(app.root)
+    # browse pages stay out of index.md, so their writes must not trigger a rewrite
+    folders = [vault.root / d for k in vault.KIND_DIRS if k != "browse" for d in vault.dirs(k)]
+    newest = 0.0
+    for folder in folders:
+        if folder.is_dir():
+            with os.scandir(folder) as it:
+                newest = max([newest, *(e.stat().st_mtime for e in it if e.name.endswith(".md"))])
+    idx = vault.root / "index.md"
+    if idx.is_file() and idx.stat().st_mtime >= newest:
+        return {}
+    write_index(vault, now=datetime.now(UTC))
+    return {"index": 1}
+
+
+register("index", _index, "Index map")  # index.md kept current after a page changes
