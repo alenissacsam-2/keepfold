@@ -66,6 +66,11 @@ def brain_file() -> Path:
     return Path.home() / ".keepfold" / "brain.json"
 
 
+class BrainHeld(OSError):
+    """Another brain holds the vault and did not yield (an app of another install, a daemon that
+    would not let go): this app runs without its own, and the hooks use that one."""
+
+
 class Brain(Host):
     """The listener, serving on its own thread from construction until `close`."""
 
@@ -88,7 +93,7 @@ class Brain(Host):
         if vault is not None:
             self._election = brain_host.take_over(vault)
             if self._election is None:
-                raise OSError("another Keepfold brain holds this vault")
+                raise BrainHeld("another Keepfold brain holds this vault")
             key, v = self._election.key, brain_host.proto.V
         try:
             super().__init__(

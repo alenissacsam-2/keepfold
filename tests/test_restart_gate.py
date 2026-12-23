@@ -1,6 +1,7 @@
 """An editable install updated under a running server: every tool refuses with
 restart_needed and records nothing (old in-memory modules + new lazy imports crash)."""
 
+import os
 import time
 
 import pytest
@@ -68,3 +69,32 @@ def test_mtime_scan_is_cached(monkeypatch):
     restart._scan[0] -= restart.CODE_SCAN_EVERY  # the window passed
     restart._code_changed()
     assert len(calls) == 2
+
+
+def test_newest_py_sees_an_edited_file_in_a_subpackage(tmp_path):
+    from keepfold.codemtime import newest_py
+
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "__pycache__").mkdir()
+    old, edited = tmp_path / "a.py", tmp_path / "sub" / "b.py"
+    old.write_text("x = 1\n")
+    edited.write_text("y = 1\n")
+    (tmp_path / "__pycache__" / "c.py").write_text("")  # never counted
+    os.utime(old, (1000, 1000))
+    os.utime(edited, (2000, 2000))
+    os.utime(tmp_path / "__pycache__" / "c.py", (9000, 9000))
+    assert newest_py(tmp_path) == 2000
+    os.utime(edited, (3000, 3000))  # edited in place: no directory entry changed
+    assert newest_py(tmp_path) == 3000
+    assert newest_py(tmp_path / "sub") == 3000
+    assert newest_py(tmp_path / "__pycache__") == 9000  # only the top is the caller's choice
+
+
+def test_newest_py_matches_the_rglob_it_replaced():
+    from pathlib import Path
+
+    import keepfold
+    from keepfold.codemtime import newest_py
+
+    package = Path(keepfold.__file__).parent
+    assert newest_py(package) == max(p.stat().st_mtime for p in package.rglob("*.py"))

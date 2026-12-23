@@ -506,3 +506,41 @@ def test_the_brain_writes_fold_checkpoints_and_flushes_them_at_shutdown(vault, m
     assert ping(vault, 15)
     t.join(20)
     assert not t.is_alive() and code == [0]
+
+
+def test_yield_works_from_a_daemon_of_older_code(vault, monkeypatch):
+    """`take_over` asks over protocol 2, which names no code id: a daemon started before an
+    update (its code id differs from today's) still hands the vault over."""
+    real = brain_host._code_mtime
+    monkeypatch.setattr(brain_host, "_code_mtime", lambda: real() - 10_000)  # older code
+    t, code = run_thread(vault, idle_s=60)
+    got = ping(vault, 15)
+    monkeypatch.setattr(brain_host, "_code_mtime", real)
+    assert got and got["code"] != brain_host.code_id()  # started by older code
+    el = brain_host.take_over(vault, wait_s=10)
+    assert el is not None
+    el.release()
+    t.join(20)
+    assert code == [0]
+
+
+def test_a_held_vault_logs_one_clean_line_and_the_app_starts_without_a_brain(
+    vault, monkeypatch, capsys
+):
+    from keepfold.app.server import lifecycle
+
+    class App:
+        token, root = "tok", vault
+        brain = None
+
+    (vault / ".keepfold").mkdir()
+
+    def held(*a, **k):
+        raise brain.BrainHeld("another Keepfold brain holds this vault")
+
+    monkeypatch.setattr(brain, "Brain", held)
+    lifecycle._quietly(lifecycle._start_brain, App(), False)
+    err = capsys.readouterr().err.strip().splitlines()
+    assert len(err) == 1 and "another Keepfold brain holds this vault" in err[0]
+    assert "OSError" not in err[0] and ".py:" not in err[0]  # no exception type, no code place
+    assert App.brain is None

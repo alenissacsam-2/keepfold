@@ -466,7 +466,7 @@ def _status_probes_fresh(monkeypatch):
     `start` either: one that outlived its test could run the real probes."""
     from keepfold.app import server, status
 
-    monkeypatch.setattr(status, "kept", lambda key, fn: fn())
+    monkeypatch.setattr(status, "kept", lambda key, fn, **kw: fn())
     monkeypatch.setattr(server, "WARM_STATUS", False)
     # nor a fact-harvest piggyback after a Chat turn (test_fact_harvest.py turns it on)
     monkeypatch.setattr(server, "PIGGYBACK", False)

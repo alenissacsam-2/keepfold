@@ -23,7 +23,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from keepfold import foldcache
-from keepfold.reflect import UNCONFIRMED
+from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import VaultError, invalid
 
 # core: the pinned lines prime serves first (prime.core_lines); setup: the hardware and

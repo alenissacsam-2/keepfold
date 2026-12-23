@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from keepfold._proc import NO_WINDOW, Tree
+from keepfold.ai_apps import files
 from keepfold.app import status
 from keepfold.i18n import t
 
@@ -115,6 +116,7 @@ def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None 
         rc = p.wait()
     finally:
         tree.close()
+        files._which_seen.clear()  # an install may have put a new command on PATH
     cancelled = job.cancelled.is_set()
     return {"ok": rc == 0 and not cancelled, "cancelled": cancelled, "lines": lines[-50:]}
 

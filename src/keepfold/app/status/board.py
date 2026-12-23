@@ -3,6 +3,7 @@ action}) from the facts, adapters and row builders of this package. Read-only.""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 from datetime import datetime
@@ -85,9 +86,10 @@ def rows(root: Path | None) -> list[dict]:
     out.append(git_row())
     out.append(_search_model_row(facts.embedding(scope)))
     out.append(_apps_row(root, v["ok"]))
-    if row := integration_rows.claude_code_row():
-        out.append(row)
-    out.append(integration_rows.llm_row())
+    with contextlib.suppress(cache.Checking):  # no row until its probe has an answer
+        if row := integration_rows.claude_code_row():
+            out.append(row)
+    out.append(_llm_row_or_checking())
     out.append(integration_rows.history_row(scope, browsing.browse(scope)))
     if (m := moved_row(root))["value"] != "nothing to move":  # only for people who had Cortex
         out.append(m)
@@ -95,9 +97,21 @@ def rows(root: Path | None) -> list[dict]:
         out.append(row)
     if v["ok"]:
         out += [r for r in (prompt_row(root), capture_health.capture_row(root)) if r]
-        out += sync_rows(root)
+        with contextlib.suppress(cache.Checking):
+            out += sync_rows(root)
     gap = night_gap_row(scope)
     return out + pass_rows(scope) + ([gap] if gap else [])
+
+
+def _llm_row_or_checking() -> dict:
+    """The Local model row, or "Checking" while its probes (LM Studio's `lms`, Ollama) have no
+    kept answer and this read may not wait for them (`cache.peeking`)."""
+    try:
+        return integration_rows.llm_row()
+    except cache.Checking:
+        return make_row("llm", t("Local model"), "off", "", "", action=None) | {
+            "word": t("Checking")
+        }
 
 
 def _vault_row(v: dict) -> dict:
@@ -277,7 +291,9 @@ def sync_rows(root: Path) -> list[dict]:
         return sc.sync_service(root), sc.offline(root), sc.unreadable(root)
 
     try:
-        svc, off, bad = cache.kept(("sync", str(root)), probe)
+        svc, off, bad = cache.kept(("sync", str(root)), probe, slow=True)
+    except cache.Checking:
+        raise
     except Exception:  # noqa: BLE001  (a Status row must never cost the board)
         log.exception("sync check failed")
         return []

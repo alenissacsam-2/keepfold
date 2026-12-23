@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from keepfold.codemtime import newest_py
+
 RESTART_NEEDED = (
     "Keepfold was updated after this server started; restart Claude to load the new tools."
 )
@@ -23,7 +25,7 @@ CODE_SCAN_EVERY = 5.0  # seconds between two mtime scans of the package
 def _code_mtime() -> float:
     """Newest mtime of the keepfold package's .py files, subpackages included."""
     package = Path(__file__).parent.parent  # this file is keepfold/tools/restart.py
-    return max((p.stat().st_mtime for p in package.rglob("*.py")), default=0.0)
+    return newest_py(package)
 
 
 CODE_MTIME = _code_mtime()  # the code this process loaded

@@ -6,6 +6,7 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -19,13 +20,18 @@ from keepfold.app.routes._common import Busy, _bool, _connect_skipped
 
 class SystemRoutes:
     def status(self, q: dict | None = None) -> dict:
-        """The Status board; its slow probes are `status.kept` (`?fresh=1`: asked again)."""
-        from keepfold import chat_import, egress, taint
-
-        if self.warming not in (None, threading.current_thread()):
-            self.warming.join()  # its probes are already under way: wait for them, not ask twice
+        """The Status board; its slow probes are `status.kept` (`?fresh=1`: asked again). While
+        the start-up warm-up still runs, the first read does not wait for it: the probes with no
+        kept answer yet are rows that say "Checking", and the page asks again (`status.peeking`)."""
         if (q or {}).get("fresh") == ["1"]:
             status.forget()
+        warming = self.warming not in (None, threading.current_thread()) and self.warming.is_alive()
+        with status.peeking() if warming else contextlib.nullcontext():
+            return self._status_board()  # the warm-up is under way: no waiting, "Checking" rows
+
+    def _status_board(self) -> dict:
+        from keepfold import chat_import, egress, taint
+
         v = status.vault(self.root)
         entry = self.entry() if v["ok"] else None
         ready = v["ok"] and (
@@ -78,7 +84,10 @@ class SystemRoutes:
         """Copy details: the same block as `keepfold doctor --report` (no paths, notes, values)."""
         from keepfold.app import diagnostics
 
-        return {"text": diagnostics.bundle(self.root)}
+        # kept like the Status probes (the doctor's checks run subprocesses, ~1.5 s): a second
+        # Copy details, or the next one after a hover, answers at once; any action drops it
+        root = self.root
+        return {"text": status.kept(("report", str(root)), lambda: diagnostics.bundle(root))}
 
     def _paused_rows(self) -> list[dict]:
         """One Status row per paused Review producer, with its Resume; "imports" also

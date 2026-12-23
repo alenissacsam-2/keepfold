@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -257,8 +258,16 @@ def _start_brain(app: App, safe: bool) -> None:
     from keepfold.app import brain
 
     has = app.root is not None and (app.root / ".keepfold").is_dir()
-    if not safe:
+    if safe:
+        return
+    try:
         app.brain = brain.Brain(app.token, root=lambda: app.root, vault=app.root if has else None)
+    except brain.BrainHeld:  # not a failure: the hooks use the brain that holds the vault
+        print(
+            "keepfold app: another Keepfold brain holds this vault, so this app runs without its "
+            "own (the prompt hook uses that one)",
+            file=sys.stderr,
+        )
 
 
 def _sweep_snapshots() -> None:

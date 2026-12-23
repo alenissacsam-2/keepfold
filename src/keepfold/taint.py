@@ -324,75 +324,24 @@ def restore_config() -> Path:
 
 
 def unknown_keys() -> list[str]:
-    """Top-level keys of config.yaml that no code of Keepfold reads or writes. The known keys
-    are found in the source: the keys read as `config().get("k")`, `cfg.get("k")`, `cfg["k"]`
-    (`conf` too) and set as `write_config`'s or `_write_config`'s literal keys, plus
-    `version`. [] when the sources are not there (a frozen build) or the config cannot be read."""
+    """Top-level keys of config.yaml that no code of Keepfold reads or writes, from the list
+    `scripts/known_config_keys.py` makes (a test keeps it current). [] when the list is not
+    there or the config cannot be read."""
     known = _known_keys()
     if not known:
         return []
     return sorted(str(k)[:40] for k in config() if k not in known)
 
 
-# the names `_known_keys` looks for; a file without one holds no key, so it is never parsed
-_CONFIG_NAME = re.compile(r"\b(?:cfg|conf|config|write_config|_write_config)\b")
-
-
 @lru_cache(maxsize=1)
 def _known_keys() -> frozenset[str]:
-    import ast
-
-    keys: set[str] = set()
-    names = {"cfg", "conf", "config"}
-
-    def configish(n: ast.AST) -> bool:
-        if isinstance(n, ast.Call):
-            n = n.func
-        if isinstance(n, ast.Attribute):
-            return n.attr == "config"
-        if isinstance(n, ast.IfExp):
-            return configish(n.body) or configish(n.orelse)
-        return isinstance(n, ast.Name) and n.id in names
-
-    def lit(n: ast.AST | None) -> str | None:
-        return n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None
-
-    files = list(Path(__file__).parent.rglob("*.py"))
-    if len(files) < 20:  # no sources (a frozen build): nothing to compare with
+    """The keys in `assets/known_config_keys.json`: found once at build time, because parsing
+    the package's source here took 2.8 s the first time Status's Copy details asked."""
+    try:
+        raw = (Path(__file__).parent / "assets" / "known_config_keys.json").read_text("utf-8")
+        return frozenset(k for k in json.loads(raw) if isinstance(k, str))
+    except OSError, ValueError:
         return frozenset()
-    for f in files:
-        try:
-            text = f.read_text(encoding="utf-8")
-            if not _CONFIG_NAME.search(text):  # no such name, no key to find: skip the parse
-                continue
-            tree = ast.parse(text)
-        except OSError, SyntaxError, ValueError:
-            continue
-        for n in ast.walk(tree):
-            if (
-                isinstance(n, ast.Call)
-                and isinstance(n.func, ast.Attribute)
-                and n.func.attr == "get"
-                and n.args
-                and configish(n.func.value)
-            ):
-                keys.add(lit(n.args[0]) or "")
-            elif isinstance(n, ast.Subscript) and configish(n.value):
-                keys.add(lit(n.slice) or "")
-            elif isinstance(n, ast.Call) and (
-                getattr(n.func, "attr", None) or getattr(n.func, "id", None)
-            ) in ("write_config", "_write_config"):
-                keys.update(k.arg for k in n.keywords if k.arg)
-                if n.args and isinstance(n.args[0], ast.Dict):
-                    keys.update(lit(k) or "" for k in n.args[0].keys)
-                elif (
-                    n.args
-                    and isinstance(n.args[0], ast.Lambda)
-                    and isinstance(n.args[0].body, ast.Dict)
-                ):
-                    keys.update(lit(k) or "" for k in n.args[0].body.keys)
-    # rerank: the reranker's switch, removed in 0.9.0; an old config keeps it, ignored, not a typo
-    return frozenset(keys - {""}) | {"version", "rerank"}
 
 
 def _same_dir(a, b) -> bool:

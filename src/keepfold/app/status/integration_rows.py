@@ -58,7 +58,7 @@ def claude_code_row() -> dict | None:
     if not exe or not found or Path(found).resolve() == exe.resolve():
         return None
     other = str(Path(found).resolve())
-    have = cache.kept(("keepfold_version", other), lambda: keepfold_version(other))
+    have = cache.kept(("keepfold_version", other), lambda: keepfold_version(other), slow=True)
     app_v = update.current()
     if have == app_v:
         return None
@@ -163,7 +163,7 @@ def _lms_holds(m: dict, want: str, loaded: list) -> bool:
         return False
     if loaded:
         return True
-    models = cache.kept(("lms_models", m["lms"]), local_model.lms_models)
+    models = cache.kept(("lms_models", m["lms"]), local_model.lms_models, slow=True)
     return any(want.lower() in (r["key"].lower(), r["name"].lower()) for r in models)
 
 

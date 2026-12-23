@@ -17,8 +17,8 @@ from keepfold import (
 )
 from keepfold.events import local_day
 from keepfold.index import _wrap
-from keepfold.reflect import UNCONFIRMED
 from keepfold.tools.hints import HELD_NEXT, MORE_NEXT
+from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import VaultError, invalid, is_private, scan_secrets
 
 

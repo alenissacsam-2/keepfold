@@ -375,6 +375,13 @@ def _start_threads_after_handshake(core: Keepfold, vault: Vault, role: str):
                 context=core._thread_ctx(),
             )
             core.warming.start()
+            threading.Thread(
+                target=_warm_prime,
+                args=(core.vault,),
+                name="keepfold-prime-warm",
+                daemon=True,
+                context=core._thread_ctx(),
+            ).start()
         # the owner's start-up work, off the handshake's path
         if role == "owner" and core.stamping is None and ctx.method != "initialize":
             core.stamping = threading.Thread(
@@ -531,6 +538,39 @@ def _warm_embedder(root: Path | None = None) -> None:
         semantic.warm_up(root)
     except Exception:  # a broken model shows on the first recall; never crash the server
         logging.getLogger(__name__).exception("embedder warm-up failed")
+
+
+# what the first keepfold_prime imports inside its functions (numpy, the model code, harvest ...)
+_PRIME_IMPORTS = (
+    "keepfold.semantic",
+    "keepfold.harvest",
+    "keepfold.topics",
+    "keepfold.access",
+    "keepfold.planner",
+    "keepfold.prime_specs",
+    "keepfold.prime.matching",
+)
+
+
+def _warm_prime(vault: Vault) -> None:
+    """Pay what the first keepfold_prime of a chat would (1.3 s, then 50 ms) before the user's
+    first message: its lazy imports, the date and implicit-value rules (227 regexes compiled on
+    first use), the language packs' markers and the first read of the event log. A thread beside
+    `_warm_embedder`'s; a prime that comes sooner just waits on the same import and cache locks."""
+    import importlib
+
+    try:
+        for name in _PRIME_IMPORTS:
+            importlib.import_module(name)
+        from keepfold import dates, implicit, langpack
+        from keepfold.events import EventLog
+
+        dates._pack()
+        langpack.engaged(["what", "do", "i", "know"])  # the Latin packs' marker tables
+        implicit.values("on 3 May 2026 at 4pm I paid Rs 250 for 2 books")
+        EventLog(vault).view()
+    except Exception:  # a failed warm-up costs the first prime its old time, nothing more
+        logging.getLogger(__name__).exception("prime warm-up failed")
 
 
 def _stamp(vault: Vault) -> None:

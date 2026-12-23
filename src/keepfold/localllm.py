@@ -761,6 +761,9 @@ def _lms_exe(cfg: dict) -> Path | None:
     return Path(found) if (found := shutil.which("lms")) else None
 
 
+LMS_PROBE_S = 1.0  # a read-only `lms` look (the Status board's): a slow LM Studio reads as "off"
+
+
 def _lms(exe: Path, *args: str, timeout: float = 20, parse: bool = True):
     """`lms args` stdout (parsed as JSON when `parse`), or None when it failed."""
     try:
@@ -807,10 +810,13 @@ def lmstudio_state(config: dict | None = None) -> dict | None:
     _, cfg = _cfg(config)
     if (exe := _lms_exe(cfg)) is None:
         return None
-    st = _lms(exe, "server", "status", "--json")
+    st = _lms(exe, "server", "status", "--json", timeout=LMS_PROBE_S)
     port = st.get("port") if isinstance(st, dict) and st.get("running") is True else None
     ok = isinstance(port, int) and not isinstance(port, bool)
-    return {"port": port if ok else None, "loaded": _rows(_lms(exe, "ps", "--json"))}
+    return {
+        "port": port if ok else None,
+        "loaded": _rows(_lms(exe, "ps", "--json", timeout=LMS_PROBE_S)),
+    }
 
 
 def status(config: dict | None = None, lms: bool = False) -> dict:

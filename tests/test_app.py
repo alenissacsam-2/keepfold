@@ -225,15 +225,18 @@ def test_status_keeps_its_slow_probes_and_asks_again_after_an_action(app, monkey
     status.forget()
 
 
-def test_status_is_warmed_at_start_and_the_first_read_waits_for_it(app, monkeypatch):
+def test_status_is_warmed_at_start_and_reads_meanwhile_do_not_ask_again(app, monkeypatch):
     """`warm_status` (run by `start`) asks the slow probes once in the background; a read made
-    meanwhile waits for that answer instead of asking again, and later reads are kept."""
+    meanwhile answers at once (those rows say Checking, tests/test_status_checking.py) instead
+    of asking again, and reads after the warm-up are kept."""
     monkeypatch.setattr(status, "kept", REAL_KEPT)
     status.forget()
     asked = []
     monkeypatch.setattr(status, "ollama_models", lambda: (asked.append(1), time.sleep(0.5), [])[2])
     app.warm_status()
-    assert call(app, "GET", "/api/status")[0] == 200 and asked == [1]  # asked once, not twice
+    assert call(app, "GET", "/api/status")[0] == 200
+    app.warming.join()
+    assert asked == [1]  # asked once, not twice
     call(app, "GET", "/api/status")
     assert asked == [1]
     status.forget()

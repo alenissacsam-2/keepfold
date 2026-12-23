@@ -86,7 +86,7 @@ def llm(quick: bool = False) -> dict:
     key = json.dumps(c, sort_keys=True, default=str)  # a settings change asks again
 
     def probe(name, fn):
-        return cache.kept((name, key), fn) if quick else fn()
+        return cache.kept((name, key), fn, slow=True) if quick else fn()
 
     return {
         "enabled": c.get("enabled") is True,
@@ -105,7 +105,11 @@ def lms_models() -> list[dict]:
         from keepfold import localllm
 
         exe = localllm._lms_exe(llm_settings())
-        rows = localllm._rows(localllm._lms(exe, "ls", "--json")) if exe else []
+        rows = (
+            localllm._rows(localllm._lms(exe, "ls", "--json", timeout=localllm.LMS_PROBE_S * 3))
+            if exe
+            else []
+        )
     except OSError:
         return []
     except Exception:  # noqa: BLE001
