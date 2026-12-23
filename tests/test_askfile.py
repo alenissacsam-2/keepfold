@@ -10,6 +10,7 @@ import subprocess
 import threading
 import zipfile
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from conftest import FakeEmbed, note
@@ -157,7 +158,8 @@ def test_a_scan_without_ocr_says_why(tmp_path, in_process, monkeypatch, platform
     from test_more_sources import scan_pdf
 
     monkeypatch.setattr(more_sources, "_ocr_engine", lambda: None)
-    monkeypatch.setattr(askfile.sys, "platform", platform)
+    # askfile's view only: a process-wide win32 on Linux broke the in-process pypdf 7 parse
+    monkeypatch.setattr(askfile, "sys", SimpleNamespace(platform=platform))
     for data in (scan_pdf(["a"]), _pdf([""])):  # a scan, and a PDF with no text at all
         with pytest.raises(ValueError) as e:
             askfile.read(_write(tmp_path, "up.pdf", data), "scan.pdf")

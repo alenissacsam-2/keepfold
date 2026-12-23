@@ -3,7 +3,7 @@
 
 import pytest
 from _web_dash_helpers import READY, STUB, URL, home_data, serve
-from _web_shell_helpers import ev, run_page, wait
+from _web_shell_helpers import ev, run_page, until, wait
 from a11y_harness import check_a11y
 from test_app import call, fakes  # noqa: F401
 from test_web_skeleton import live  # noqa: F401
@@ -62,3 +62,29 @@ def test_the_default_sidebar_is_glass(live, tmp_path):
         height=900,
     )
     assert out["vals"][-1] != "none"
+
+
+# The Brain key chip's forced-colours rule must win the cascade over the kit's later `.k-chip` colour. When it lost, CI's Chrome
+# reported the night ink through -webkit-text-fill-color (axe reads that first): #f4f2f7 on white. With forced-color-adjust off, the
+# chip's own colour shows the rule that won; it must be the system ButtonText, as a probe beside it.
+KEY_INK = (
+    "(() => { const s = new CSSStyleSheet(); s.replaceSync('.bk .bk-key-toggle, .kf-probe { forced-color-adjust: none !important; transition: none !important; }"
+    " .kf-probe { color: ButtonText; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];"
+    " const t = document.querySelector('.bk-key-toggle'), p = document.createElement('span'); p.className = 'kf-probe'; t.parentElement.appendChild(p);"
+    " return [getComputedStyle(t).color, getComputedStyle(p).color]; })()"
+)
+
+
+@pytest.mark.parametrize("sky", ["day", "night"])
+def test_the_brain_key_chip_names_button_text_under_forced_colours(live, tmp_path, sky):
+    url = (URL % (live.port, live.token)) + f"&sky={sky}#brain"
+    steps = [
+        READY,
+        until("!!document.querySelector('.bk-key-toggle')", 8000),
+        {"op": "media", "features": [{"name": "forced-colors", "value": "active"}]},
+        wait(300),
+        ev(KEY_INK),
+    ]
+    out = run_page(tmp_path, url, steps, init=[STUB, serve(home_data())], width=1440, height=900)
+    chip, probe = out["vals"][-1]
+    assert chip == probe, (chip, probe)
