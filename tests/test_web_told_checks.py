@@ -83,8 +83,12 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
         wait(80),
         ev(ANIMS),
         until("!!document.querySelector('#xray-app-0 .xout')"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transitionProperty"),
-        ev("getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transform"),
+        ev(
+            "getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transitionProperty"
+        ),
+        ev(
+            "getComputedStyle(document.querySelector('#xray-app-0 .xout').closest('.unfold')).transform"
+        ),
     ]
     out = page(tmp_path, url, init, steps)
     clean(out)
