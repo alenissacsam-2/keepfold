@@ -182,8 +182,8 @@
     choice('palette', 'Palette', 'Colour', [['topic', 'Topic'], ['spectrum', 'Spectrum'], ['vivid', 'Vivid'], ['cool', 'Cool'], ['ember', 'Ember']],
       'The region colours: topic keeps touching regions far apart in hue; spectrum shades neighbouring regions alike.'),
     range('saturation', 'Saturation', 'Colour', 0, 1.2, 0.05, 'How saturated the region colours are.'),
-    choice('tone', 'Colour theme', 'Colour', [['ember', 'Ember'], ['spectrum', 'Spectrum'], ['white', 'White']],
-      'Ember: one warm ramp from amber to cream, a lightness step for each topic, websites white-tinted. Spectrum: the topics\' own muted hues, websites by their category. White: everything warm white.'),
+    choice('tone', 'Colour theme', 'Colour', [['spectrum', 'Spectrum'], ['white', 'White']],
+      'Spectrum: the topics\' own muted hues, websites by their category. White: everything warm white.'),
     onOff('sites', 'Websites', 'Colour', 'Show the websites of the brain stem.'),
     choice('haze', 'Haze', 'Colour', [['off', 'Off'], ['warm', 'Warm'], ['violet', 'Violet']],
       'A faint haze with dark lanes over the galaxy.'),
@@ -361,27 +361,10 @@
     return out;
   }
 
-  // The colour theme. 'spectrum' keeps the palette above (the topics' own hues, muted by the night look). 'ember' is one warm ramp, amber to cream,
-  // validated 23 Dec (dataviz validate_palette.js --ordinal on #111014 and #070b16: all pass): each of the eight lobe slots (colours.py DARK) takes a
-  // lightness step, the cool slots light and the warm ones dark, so two topics that touch (far apart in slot distance) sit far apart in lightness. Its hue
-  // (OKLCH 71 to 94 degrees) stays 35 degrees and more from the vermilion of memory moving (33 to 36). 'white' is every colour warm white.
-  const DARK8 = ['#6295d4', '#6da361', '#b47ab7', '#969841', '#32a0c5', '#b58a3a', '#20a89b', '#9186d1'];
-  const EMBER = ['#965e00', '#a37422', '#b18a47', '#bfa066', '#cdb684', '#dccca3', '#ece1c1', '#fdf7e0'];
-  const EMBER_STEP = [4, 2, 5, 1, 6, 0, 3, 7];  // slot -> step
-  const SITE_EMBER = [244, 238, 224];  // the stem's websites under Ember: white with a breath of warmth
-  function toneOf(tone, cols) {
-    if (tone === 'white') return cols.map(() => INK.slice());
-    if (tone !== 'ember') return cols;
-    const slots = DARK8.map((h) => rgb(h));
-    return cols.map((c) => {
-      const q = rgb2lab(c);
-      if (Math.hypot(q[1], q[2]) < 0.03) return rgb(EMBER[4]);  // a lobe with no hue: the middle of the ramp
-      let best = 0, bd = Infinity;
-      slots.forEach((p, k) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; best = k; } });
-      return rgb(EMBER[EMBER_STEP[best]]);
-    });
-  }
-  const siteInk = (tone, cat) => (tone === 'ember' ? SITE_EMBER.slice() : tone === 'white' ? INK.slice() : rgb(cat, V3C.neutral));
+  // The colour theme. 'spectrum' keeps the palette above (the topics' own hues, muted by the night look), the websites by their category;
+  // 'white' is every colour warm white.
+  const toneOf = (tone, cols) => (tone === 'white' ? cols.map(() => INK.slice()) : cols);
+  const siteInk = (tone, cat) => (tone === 'white' ? INK.slice() : rgb(cat, V3C.neutral));
 
   function bytes(s) {
     if (typeof s !== 'string' || !s) return new Uint8Array(0);

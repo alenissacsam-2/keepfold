@@ -3,15 +3,16 @@
 // ('keepfold.brain.style', a JSON object of the engine's style keys that differ from the default); store.ts keeps the render quality in the same
 // object, so both writers leave the other's keys alone.
 export type Shape = 'dot' | 'square';
-export type Tone = 'ember' | 'spectrum' | 'white';
+export type Tone = 'spectrum' | 'white';
 export type Labels = 'atlas' | 'clusters' | 'none';
 export type BrainLook = { shape: Shape; tone: Tone; labels: Labels; sites: boolean };
 
 export const SHAPES: Shape[] = ['dot', 'square'];
-export const TONES: Tone[] = ['ember', 'spectrum', 'white'];
+export const TONES: Tone[] = ['spectrum', 'white'];
 export const LABEL_MODES: Labels[] = ['atlas', 'clusters', 'none'];
-/** What an empty key means: round dots, the warm Ember ramp, every label, the websites shown. */
-export const LOOK_DEFAULT: BrainLook = { shape: 'dot', tone: 'ember', labels: 'atlas', sites: true };
+/** What an empty key means: squares, the topics' own muted hues (Spectrum, the Brain's look before these choices), every label, the websites shown.
+ *  A stored 'ember' (a theme since removed) reads as the default. */
+export const LOOK_DEFAULT: BrainLook = { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true };
 export const LOOK_KEY = 'keepfold.brain.style';
 
 const pick = <T extends string>(v: unknown, list: T[], dflt: T): T => (list.includes(v as T) ? (v as T) : dflt);

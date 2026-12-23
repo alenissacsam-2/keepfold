@@ -3922,15 +3922,6 @@
     ],
     "plural": false
   },
-  "Ember: one warm ramp from amber to cream, so groups differ by lightness. Spectrum: each group a muted hue of its own. White: everything white.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/appearance.tsx"
-    ],
-    "plural": false
-  },
   "End the recall": {
     "where": [
       "app"
@@ -13179,6 +13170,15 @@
     ],
     "plural": false
   },
+  "Spectrum: each group a muted hue of its own. White: everything white.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Square": {
     "where": [
       "app"
@@ -14226,7 +14226,7 @@
     ],
     "plural": false
   },
-  "The sites you visited, in the brain stem. Under Ember they are white; under Spectrum each takes its category colour.": {
+  "The sites you visited, in the brain stem. Under Spectrum each takes its category colour; under White they are white.": {
     "where": [
       "app"
     ],

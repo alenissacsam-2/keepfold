@@ -24,7 +24,7 @@
   "Dots": "ഡോട്ടുകൾ",
   "Dots are soft round stars. Squares are crisp, with a thin dark outline.": "ഡോട്ടുകൾ മൃദുവായ ഉരുണ്ട നക്ഷത്രങ്ങളാണ്. ചതുരങ്ങൾക്ക് കൃത്യമായ അരികുകളും നേർത്ത ഇരുണ്ട വരയും ഉണ്ട്.",
   "Ember": "എംബർ",
-  "Ember: one warm ramp from amber to cream, so groups differ by lightness. Spectrum: each group a muted hue of its own. White: everything white.": "എംബർ: ആംബർ മുതൽ ക്രീം വരെയുള്ള ഒരു ചൂടൻ നിറനിര, അതിനാൽ ഗ്രൂപ്പുകൾ തെളിച്ചം കൊണ്ട് വേർതിരിയുന്നു. സ്പെക്ട്രം: ഓരോ ഗ്രൂപ്പിനും സ്വന്തം മൃദുവായ നിറം. വെള്ള: എല്ലാം വെള്ള.",
+  "Spectrum: each group a muted hue of its own. White: everything white.": "സ്പെക്ട്രം: ഓരോ ഗ്രൂപ്പിനും സ്വന്തം മൃദുവായ നിറം. വെള്ള: എല്ലാം വെള്ള.",
   "Full": "പൂർണം",
   "Full follows this computer. Reduced keeps fades and drops movement. Off makes every change instant.": "പൂർണം ഈ കമ്പ്യൂട്ടറിന്റെ ക്രമീകരണം പിന്തുടരുന്നു. കുറവ് തിരഞ്ഞെടുത്താൽ മങ്ങൽ (ഫേഡ്) നിലനിൽക്കും, ചലനം ഒഴിവാകും. ഓഫ് എല്ലാ മാറ്റവും തൽക്ഷണമാക്കുന്നു.",
   "Glass": "ഗ്ലാസ്",
@@ -58,7 +58,7 @@
   "Text size": "അക്ഷരവലിപ്പം",
   "The colour of buttons, links and the ember light.": "ബട്ടണുകൾ, ലിങ്കുകൾ, എംബർ വെളിച്ചം എന്നിവയുടെ നിറം.",
   "(the first {cut} are searched)": "(ആദ്യത്തെ {cut} എണ്ണം തിരയും)",
-  "The sites you visited, in the brain stem. Under Ember they are white; under Spectrum each takes its category colour.": "നിങ്ങൾ സന്ദർശിച്ച സൈറ്റുകൾ, ബ്രെയിൻ സ്റ്റെമ്മിൽ. എംബറിൽ അവ വെള്ളയാണ്; സ്പെക്ട്രത്തിൽ ഓരോന്നും അതിന്റെ വിഭാഗത്തിന്റെ നിറം എടുക്കുന്നു.",
+  "The sites you visited, in the brain stem. Under Spectrum each takes its category colour; under White they are white.": "നിങ്ങൾ സന്ദർശിച്ച സൈറ്റുകൾ, ബ്രെയിൻ സ്റ്റെമ്മിൽ. സ്പെക്ട്രത്തിൽ ഓരോന്നും അതിന്റെ വിഭാഗത്തിന്റെ നിറം എടുക്കുന്നു; വെള്ളയിൽ അവ വെള്ളയാണ്.",
   "(this part of the page is empty now)": "(പേജിന്റെ ഈ ഭാഗം ഇപ്പോൾ ശൂന്യമാണ്)",
   "{done} of {total} jobs ran": "{total} ജോലികളിൽ {done} എണ്ണം ഓടി",
   "{done} of {total} jobs ran, {n} needs a look | {done} of {total} jobs ran, {n} need a look": {

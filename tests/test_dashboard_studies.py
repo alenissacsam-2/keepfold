@@ -789,8 +789,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,710,485 measured, caps +2 KB.
 # Home pass 2 (23 Dec: hdue + hgrid): code 1,144,072, snapshot 1,320,608,
 # Hindi 1,711,937 measured at merge, caps +2 KB.
-CODE_CAP = 1_146_200
-SNAPSHOT_CAP = 1_322_700
+# noember (23 Dec: Brain back to Spectrum, squares by default): code 1,142,753, snapshot 1,319,289,
+# Hindi 1,710,618 measured at merge, caps +2 KB.
+CODE_CAP = 1_144_900
+SNAPSHOT_CAP = 1_321_400
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -826,7 +828,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_714_000
+HI_SNAPSHOT_CAP = 1_712_700
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

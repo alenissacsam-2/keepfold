@@ -135,16 +135,15 @@ function Look() {
   );
 }
 
-// the colours of the preview: the night ramp (brain3d.js EMBER by slot, brain.css), the muted data hues, white
-const EMBER_SLOTS = ['#cdb684', '#b18a47', '#dccca3', '#a37422', '#ece1c1', '#965e00', '#bfa066', '#fdf7e0'];
+// the colours of the preview: the muted data hues, or white
 const SPECTRUM_SLOTS = ['#6295d4', '#6da361', '#b47ab7', '#969841', '#32a0c5', '#b58a3a', '#20a89b', '#9186d1'];
-const swatch = (tone: string, k: number) => (tone === 'ember' ? EMBER_SLOTS[k] : tone === 'white' ? '#f6f2ea' : `color-mix(in srgb, ${SPECTRUM_SLOTS[k]} 35%, #f6f2ea)`);
+const swatch = (tone: string, k: number) => (tone === 'white' ? '#f6f2ea' : `color-mix(in srgb, ${SPECTRUM_SLOTS[k]} 35%, #f6f2ea)`);
 
 /** The Brain's look: the shape of a memory, the colour theme (with a preview of both), the labels and the websites. */
 function BrainLooks() {
   const l = useStore(brainLook);
   const shapes: Record<string, string> = { dot: t('Dots'), square: t('Squares') };
-  const tones: Record<string, string> = { ember: t('Ember'), spectrum: t('Spectrum'), white: t('White') };
+  const tones: Record<string, string> = { spectrum: t('Spectrum'), white: t('White') };
   const labels: Record<string, string> = { atlas: t('All'), clusters: t('Clusters only'), none: t('None') };
   return (
     <Panel title={t('Brain')} id="brain-look" action={<Button variant="quiet" onClick={() => changeBrain(LOOK_DEFAULT)}>{t('Reset the Brain')}</Button>}>
@@ -152,13 +151,13 @@ function BrainLooks() {
         actions={<Seg label={t('Node shape')} value={l.shape} items={SHAPES.map((id) => ({ id, label: shapes[id] }))} onChange={(v) => changeBrain({ shape: v as BrainLook['shape'] })} />} />
       <SettingsRow id="row-tone" label={t('Colours')}
         detail={<>
-          <span>{t('Ember: one warm ramp from amber to cream, so groups differ by lightness. Spectrum: each group a muted hue of its own. White: everything white.')}</span>
-          <span className="ap-look" data-shape={l.shape} aria-hidden="true">{EMBER_SLOTS.map((_, k) => <i key={k} style={{ ['--sw' as string]: swatch(l.tone, k) }} />)}</span>
+          <span>{t('Spectrum: each group a muted hue of its own. White: everything white.')}</span>
+          <span className="ap-look" data-shape={l.shape} aria-hidden="true">{SPECTRUM_SLOTS.map((_, k) => <i key={k} style={{ ['--sw' as string]: swatch(l.tone, k) }} />)}</span>
         </>}
         actions={<Seg label={t('Colours')} value={l.tone} items={TONES.map((id) => ({ id, label: tones[id] }))} onChange={(v) => changeBrain({ tone: v as BrainLook['tone'] })} />} />
       <SettingsRow id="row-labels" label={t('Labels')} detail={t('Which names the Brain writes on the stage.')}
         actions={<Seg label={t('Labels')} value={l.labels} items={LABEL_MODES.map((id) => ({ id, label: labels[id] }))} onChange={(v) => changeBrain({ labels: v as BrainLook['labels'] })} />} />
-      <SettingsRow id="row-sites" label={t('Websites')} detail={t('The sites you visited, in the brain stem. Under Ember they are white; under Spectrum each takes its category colour.')}
+      <SettingsRow id="row-sites" label={t('Websites')} detail={t('The sites you visited, in the brain stem. Under Spectrum each takes its category colour; under White they are white.')}
         check={{ switch: true, checked: l.sites, quiet: true, onChange: (v) => changeBrain({ sites: v }) }} />
     </Panel>
   );

@@ -195,7 +195,7 @@ def test_the_brain_look_and_the_sound_options_are_kept_where_the_engine_and_the_
                 "localStorage.setItem('keepfold.brain.style', JSON.stringify({ quality: 'high' })); 0"
             ),
             click("#row-tone .k-seg button:nth-child(2)"),
-            click("#row-shape .k-seg button:nth-child(2)"),
+            click("#row-shape .k-seg button:nth-child(1)"),
             click("#row-labels .k-seg button:nth-child(2)"),
             click("#row-sites [role=switch], #row-sites .k-sw"),
             ev("JSON.parse(localStorage.getItem('keepfold.brain.style'))"),
@@ -213,8 +213,8 @@ def test_the_brain_look_and_the_sound_options_are_kept_where_the_engine_and_the_
     _, kept, sound, reset = out["v"]
     assert kept == {
         "quality": "high",
-        "tone": "spectrum",
-        "shape": "square",
+        "tone": "white",
+        "shape": "dot",
         "labels": "clusters",
         "sites": False,
     }  # the render quality stays

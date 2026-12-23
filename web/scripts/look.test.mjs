@@ -6,21 +6,22 @@ import { LOOK_DEFAULT, packLook, parseLook, lookStyle } from '../src/dash/brain/
 import { PREFS_DEFAULT, overrideText, packPrefs, parsePrefs } from '../src/prefsrules.ts';
 import { SOUND_NAMES, VOLUMES, createEngine, parseOpts } from '../src/sound.ts';
 
-test('the Brain look: an empty key is Ember, dots, all labels, websites shown; bad values fall back', () => {
+test('the Brain look: an empty key is squares in Spectrum, all labels, websites shown; bad values fall back', () => {
   assert.deepEqual(parseLook(null), LOOK_DEFAULT);
-  assert.deepEqual(LOOK_DEFAULT, { shape: 'dot', tone: 'ember', labels: 'atlas', sites: true });
+  assert.deepEqual(LOOK_DEFAULT, { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true });
+  assert.equal(parseLook('{"tone":"ember"}').tone, 'spectrum'); // the removed orange theme reads as the default
   assert.deepEqual(parseLook('{"shape":"cube","tone":"neon","labels":"hover","sites":"yes"}'), LOOK_DEFAULT);
   assert.deepEqual(parseLook('not json'), LOOK_DEFAULT);
   assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false });
 });
 
 test('packing a look keeps the quality that store.ts keeps in the same object, and drops a key at its default', () => {
-  const raw = packLook('{"quality":"high"}', { ...LOOK_DEFAULT, shape: 'square', sites: false });
-  assert.deepEqual(JSON.parse(raw), { quality: 'high', shape: 'square', sites: false });
+  const raw = packLook('{"quality":"high"}', { ...LOOK_DEFAULT, shape: 'dot', sites: false });
+  assert.deepEqual(JSON.parse(raw), { quality: 'high', shape: 'dot', sites: false });
   assert.deepEqual(JSON.parse(packLook(raw, LOOK_DEFAULT)), { quality: 'high' });
-  assert.equal(packLook('{"shape":"square"}', LOOK_DEFAULT), null); // nothing left: the key is removed
+  assert.equal(packLook('{"shape":"dot"}', LOOK_DEFAULT), null); // nothing left: the key is removed
   assert.equal(packLook('garbage', LOOK_DEFAULT), null);
-  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, tone: 'white' }), { shape: 'dot', tone: 'white', labels: 'atlas', sites: true });
+  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, tone: 'white' }), { shape: 'square', tone: 'white', labels: 'atlas', sites: true });
 });
 
 test('the app look: only what differs from the default is stored, bad values are the default', () => {
