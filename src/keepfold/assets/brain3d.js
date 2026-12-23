@@ -883,33 +883,56 @@ void main() {
   o = vec4(vec3(${INK.map((v) => (v / 255).toFixed(3)).join(', ')}) * vA, 0.0);
 }`;
 
-  function glRenderer(canvas, S) {
+  // sync: link every program before returning (the save-picture renderer draws at once); otherwise, with KHR_parallel_shader_compile,
+  // the programs compile on the GPU process's threads and `pending()` says when the first frame may draw
+  function glRenderer(canvas, S, sync) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false,
       premultipliedAlpha: false, powerPreference: 'high-performance' });
     if (!gl) return null;
-    function program(vs, fs) {
-      const p = gl.createProgram();
+    // start: compile and link with no status query (a status query waits for the driver); finish: the status checks and the
+    // uniform locations. Starting every program before finishing any lets the driver build them side by side.
+    function start(vs, fs) {
+      const p = gl.createProgram(), sh = [];
       for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-        const sh = gl.createShader(type);
-        gl.shaderSource(sh, src);
-        gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(sh));
-        gl.attachShader(p, sh);
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+        sh.push(s);
       }
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
-      const u = {};
+      return { p, u: {}, sh };
+    }
+    function finish(P) {
+      const { p, sh } = P;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {  // a shader's own status is asked only now: on a good build it waits for the GPU
+        for (const s of sh) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s));
+        throw new Error('link: ' + gl.getProgramInfoLog(p));
+      }
       for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
         const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, '');
-        u[name] = gl.getUniformLocation(p, name);
+        P.u[name] = gl.getUniformLocation(p, name);
       }
-      return { p, u };
+      return P;
     }
-    const meshP = program(MESH_VS, MESH_FS), lineP = program(LINE_VS, LINE_FS), pointP = program(POINT_VS, POINT_FS);
-    const blurP = program(QUAD_VS, BLUR_FS), compP = program(QUAD_VS, COMP_FS), fibP = S.V3 ? program(FIB_VS, FIB_FS) : null;
+    const program = (vs, fs) => finish(start(vs, fs));
+    const par = sync ? null : gl.getExtension('KHR_parallel_shader_compile');
+    const meshP = start(MESH_VS, MESH_FS), lineP = start(LINE_VS, LINE_FS), pointP = start(POINT_VS, POINT_FS);
+    const blurP = start(QUAD_VS, BLUR_FS), compP = start(QUAD_VS, COMP_FS), fibP = S.V3 ? start(FIB_VS, FIB_FS) : null;
     // v3 draws into a scene target (half float when the GPU can render to it) and tone-maps it
-    const toneP = S.V3 ? program(QUAD_VS, TONE_FS) : null, hdr = !!(S.V3 && gl.getExtension('EXT_color_buffer_float'));
-    const bgP = S.V3 ? program(QUAD_VS, BG_FS) : null, dustP = S.V3 && S.dust.length ? program(DUST_VS, DUST_FS) : null;
+    const toneP = S.V3 ? start(QUAD_VS, TONE_FS) : null, hdr = !!(S.V3 && gl.getExtension('EXT_color_buffer_float'));
+    const bgP = S.V3 ? start(QUAD_VS, BG_FS) : null, dustP = S.V3 && S.dust.length ? start(DUST_VS, DUST_FS) : null;
+    const started = [meshP, lineP, pointP, blurP, compP, fibP, toneP, bgP, dustP].filter(Boolean);
+    let linked = false, linkErr = null;
+    // true while the programs are not ready to draw. Without the extension they finish here (a link error throws, as it always did);
+    // with it a link error is kept in `err` for the frame loop to fall back to Canvas.
+    function pending() {
+      if (linked || linkErr) return !linked;
+      if (par && !started.every((P) => gl.getProgramParameter(P.p, par.COMPLETION_STATUS_KHR))) return true;
+      try { started.forEach(finish); linked = true; } catch (e) { if (!par) throw e; linkErr = e; }
+      return !linked;
+    }
+    if (!par) pending();
     const buf = (target, data, usage) => {
       const b = gl.createBuffer();
       gl.bindBuffer(target, b);
@@ -1057,7 +1080,7 @@ void main() {
     gl.bindVertexArray(null);
     // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
     // (0 systems, 1 suns, 2 comets) and each kind's instance count; `drawn` counts what the last frame drew.
-    let galP = null, clsBuf = null;
+    let galP = null, galQ = null, clsBuf = null;
     const gal = [0, 1, 2].map(() => ({ vao: null, buf: null, n: 0 })), drawn = { sys: 0, suns: 0, comets: 0 };
     // the orbit motes (setMotes, night look only): their program, buffer and VAO, how many, and the steps behind a page
     let moteP = null, moteVao = null, moteBuf = null, nMotes = 0, moteM = 1;
@@ -1154,6 +1177,7 @@ void main() {
       }
     }
     function draw(F) {
+      if (pending()) return;
       const C = F.colors, out = sceneT ? sceneT.fb : null, K = F.look;
       gl.bindFramebuffer(gl.FRAMEBUFFER, out);
       gl.viewport(0, 0, Wd, Hd);
@@ -1390,6 +1414,7 @@ void main() {
     }
     // ID render of the points into one pixel under the pointer; the nearest point wins.
     function pick(x, y, F) {
+      if (pending()) return -1;
       const pxl = Math.round(x * dpr), pyl = Hd - 1 - Math.round(y * dpr);
       gl.bindFramebuffer(gl.FRAMEBUFFER, pickT.fb);
       gl.viewport(-pxl, -pyl, Wd, Hd);
@@ -1436,7 +1461,8 @@ void main() {
     const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 27), gl.DYNAMIC_DRAW); };
     return {
       kind: 'webgl2', gl,
-      resize, draw, pick,
+      resize, draw, pick, pending,
+      get err() { return linkErr; },
       setPoints() {
         gl.bindBuffer(gl.ARRAY_BUFFER, colBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.COL);
         gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.FX);
@@ -1468,9 +1494,9 @@ void main() {
       // the galaxy's look: G.sys, G.suns, G.comets (GAL_UNIT floats an instance; G.nSys, G.nSuns, G.nComets of them) and
       // G.cls, a float a page (0 an ordinary page, 1 a sun, 2 the belt, 3 the drift, 4 the halo; the point shader's aGal)
       // compile the look's program (a lazy first call costs ~70 ms, over the first galaxy frame's 50 ms budget)
-      warm() { galP = galP || program(GAL_VS, GAL_FS); },
+      warm() { if (!galP && !galQ) galQ = start(GAL_VS, GAL_FS); },
       setGalaxy(G) {
-        galP = galP || program(GAL_VS, GAL_FS);
+        galP = galP || (galQ ? finish(galQ) : program(GAL_VS, GAL_FS));
         [[G.sys, G.nSys], [G.suns, G.nSuns], [G.comets, G.nComets]].forEach(([data, n], k) => {
           const g = gal[k];
           if (!g.vao) {
@@ -3473,6 +3499,11 @@ void main() {
     function frame(t) {
       raf = 0;
       if (!box.clientWidth) { lastT = 0; return; }  // display: none; the observers restart the loop
+      if (R.pending && R.pending()) {  // the shaders are still compiling: draw nothing, keep the state, ask again next frame
+        if (R.err) { console.warn('brain: WebGL2 failed, using Canvas', R.err); toCanvas(); }
+        schedule();
+        return;
+      }
       if (!dirty && t - lastDraw < AMBIENT_MS) { schedule(); return; }
       dirty = false; lastDraw = t;
       const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 1 / 60;
@@ -3629,7 +3660,7 @@ void main() {
           fogK: (V3 ? SV.fog * Math.log(5) / Rb : F.fogK) * (1 - 0.8 * morph), dof: [cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], selP: FAR,
           shellK: F.shellK / (1 - (1 - SPOT_DIM) * g), shimmer: 0, pulse: 0, flash: 0, breath: 0, pop: 0, wave: WAVE0, waveK: 0 });
         const c2 = R.kind === 'webgl2' ? document.createElement('canvas') : out;
-        if (c2 !== out) { try { R2 = glRenderer(c2, S2); } catch (err) { R2 = null; } }
+        if (c2 !== out) { try { R2 = glRenderer(c2, S2, true); } catch (err) { R2 = null; } }
         if (!R2) R2 = canvasRenderer(out, S2);
         R2.resize(w, h, 1);
         if (ORB && R2.setOrbit) R2.setOrbit(ORB);
@@ -5012,25 +5043,27 @@ void main() {
       W = H = 0;
       arrKey = sizeKey = '';  // the Canvas path reads the arranged control points too
     }
+    function toCanvas() {  // the WebGL2 renderer is gone (context lost, or a program that would not link): the Canvas path takes over
+      if (grab) { grab = null; drag = null; box.style.cursor = ''; }
+      nAct = 0; PSLOT.fill(-1); DX.fill(0);  // the Canvas fallback has no touch physics
+      useCanvas2D();
+      arrange();
+      setTheme(colors); retint(); relines(); resize();
+    }
     const wantCanvas = /[?&]canvas(=|&|$)/.test(location.search);
     if (!wantCanvas) {
       canvas = makeCanvas();
       try { R = glRenderer(canvas, S); } catch (err) { R = null; if (window.console) console.warn('brain: WebGL2 failed, using Canvas', err); }
       if (R) {
-        canvas.addEventListener('webglcontextlost', (e) => {
-          e.preventDefault();
-          if (grab) { grab = null; drag = null; box.style.cursor = ''; }
-          nAct = 0; PSLOT.fill(-1); DX.fill(0);  // the Canvas fallback has no touch physics
-          useCanvas2D();
-          arrange();
-          setTheme(colors); retint(); relines(); resize();
-        });
+        canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toCanvas(); });
       }
     }
     if (!R) useCanvas2D();
 
     // the galaxy's program compiles once the brain has settled, never in the first frames or the switch
-    const warmTimer = setTimeout(() => { if (!dead && R.warm) R.warm(); }, WARM_MS);
+    // (from an idle moment, so it never holds up input; the compile itself runs off the main thread where the GPU allows)
+    const warmUp = () => { if (!dead && R.warm) R.warm(); };
+    const warmTimer = window.requestIdleCallback ? window.requestIdleCallback(warmUp, { timeout: WARM_MS * 2 }) : setTimeout(warmUp, WARM_MS);
     const ro = new ResizeObserver(resize);
     ro.observe(box);
     const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; invalidate(); });
@@ -5351,7 +5384,7 @@ void main() {
       destroy() {
         dead = true;
         cancelAnimationFrame(raf);
-        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer); clearTimeout(warmTimer);
+        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer); (window.cancelIdleCallback ? window.cancelIdleCallback(warmTimer) : clearTimeout(warmTimer));
         ro.disconnect(); io.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
