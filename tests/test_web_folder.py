@@ -227,7 +227,7 @@ def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_th
 def test_one_note_reads_in_the_singular_and_a_new_vault_says_not_yet(tmp_path, url):
     out = page(tmp_path, url, setup(vault(notes=1, last_index=None)), [ev(ROW + "('#row-notes')")])
     clean(out)
-    assert out["v"][0]["value"] == "1 note" and out["v"][0]["detail"] == "Last indexed not yet."
+    assert out["v"][0]["value"] == "1 note" and out["v"][0]["detail"] == "Not indexed yet."
 
 
 # ---- Backups: the line, the restore-test line and the two buttons ----

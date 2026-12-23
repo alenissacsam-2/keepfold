@@ -269,7 +269,10 @@ function FirstCall({ d, on }: { d: D; on: D[] }) {
       <div className="st-head"><h2 id="first-call-h" className="t-title">{t('Your first call')}</h2></div>
       <div className="fc-body" role="status">
         {!on.length ? (
-          <p>{t('Connect one AI app, then ask it something, and its first call lands here live.')} <Button variant="quiet" onClick={go}>{t('Go to Connect AI apps')}</Button></p>
+          <>
+            <p>{t('Connect one AI app, then ask it something, and its first call lands here live.')}</p>
+            <Button variant="quiet" onClick={go}>{t('Go to Connect AI apps')}</Button>
+          </>
         ) : last ? (
           <>
             {isToday(last.ts) ? <Lit>{heard(last)}</Lit> : <p className="fc-line"><Filled />{heardWhen(last)}</p>}

@@ -10,7 +10,7 @@ const andList = (xs: (string | undefined)[]): string => xs.length <= 1 ? (xs[0] 
 const EGRESS_ON: Record<string, string> = { 'update.py': t('update check'), 'cloudllm.py': t('cloud model') };
 
 /** The privacy pill at the top of every `/manage` page: the shared PrivacyPill ("Kept on this computer", neutral, a lock), here a button
- *  that opens "What can leave this PC" (EgressDialog). The words never change: what is on is said in the dialog, to a screen reader and in
+ *  that opens "What can leave this computer" (EgressDialog). The words never change: what is on is said in the dialog, to a screen reader and in
  *  the tooltip ("Local, plus update check"), never in colour. */
 export default function LocalBadge() {
   const e = useStore(app).egress;

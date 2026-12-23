@@ -37,9 +37,9 @@ pytestmark = pytest.mark.usefixtures("home", "fakes")
 
 # the welcome label follows navigator.platform (welcome.tsx), so the headless browser's OS picks it
 AUTOSTART = (
-    "Keep Keepfold running when you sign in to Windows (it saves chats as you go)."
+    "Keep Keepfold running when you sign in to Windows"
     if os.name == "nt"
-    else "Keep Keepfold running when you sign in (it saves chats as you go)."
+    else "Keep Keepfold running when you sign in"
 )
 
 
@@ -61,7 +61,7 @@ STEP1 = {
     "open": True,
     "count": "Step 1 of 4",
     "current": "step",
-    "title": "What brings you to Keepfold?",
+    "title": "What will you use Keepfold for?",
     "next": "Next",
     "back": True,
     "done": False,

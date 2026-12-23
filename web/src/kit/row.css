@@ -6,7 +6,7 @@
 .kr-state { flex: none; min-width: 84px; font-size: 13.5px; font-weight: 600; color: var(--tx); }
 .kr-label { font-weight: 560; overflow-wrap: anywhere; }
 .kr-check { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
-.kr-detail { grid-area: detail; max-width: 62ch; color: var(--tx2); font-size: 14px; line-height: 1.5; }
+.kr-detail { grid-area: detail; min-width: 0; overflow-wrap: anywhere; max-width: 62ch; color: var(--tx2); font-size: 14px; line-height: 1.5; }
 .kr-row[data-has-state] .kr-detail { padding-inline-start: 96px; }
 .kr-detail p { margin: 0; }
 .kr-side { grid-area: side; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
@@ -18,6 +18,8 @@
 @media (max-width: 639.98px) {
   .kr-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "detail" "side"; padding: 14px 16px; }
   .kr-row[data-has-state] .kr-detail { padding-inline-start: 0; }
+  .kr-head { flex-wrap: wrap; row-gap: 2px; }
+  .kr-state { min-width: 0; }
   .kr-side { grid-row: auto; justify-content: flex-start; margin-top: 6px; }
   .kr-v { text-align: start; }
   .kr-acts { justify-content: flex-start; }

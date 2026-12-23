@@ -6,7 +6,7 @@ import { api } from '../api';
 import { LABEL_MODES, LOOK_DEFAULT, SHAPES, TONES, brainLook, setBrainLook, type BrainLook } from '../dash/brain/look';
 import { setFidget, useFidget } from '../eyes';
 import { SavedMark, toast, useSaved } from '../feedback';
-import { t, tc } from '../i18n';
+import { lang, t, tc } from '../i18n';
 import { ACCENTS, CORNERS, DENSITIES, GLASSES, MOTIONS, PREFS_DEFAULT, SIZES, prefs, setPrefs, usePrefs, type Prefs } from '../prefs';
 import {
   SOUND_MODES, SOUND_NAMES, VOLUMES, getSoundMode, getSoundVolume, play, setSoundMode, setSoundPlays, setSoundVolume, soundPlays, watchSoundMode,
@@ -66,7 +66,7 @@ function Language() {
   const opts = d ? [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))] : [];
   return (
     <SettingsRow id="language-field" label={t('Language')}
-      detail={t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.')}
+      detail={lang() === 'hi' || lang() === 'ml' ? t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.') : undefined}
       actions={d ? (
         <Pick id="language" name={t('Language')} value={d.chosen ? d.language : AUTO} groups={[{ items: opts.map((o) => ({ value: o.value, label: o.label, lang: o.code })) }]}
           onChange={async (v) => { if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload(); }} />

@@ -116,7 +116,7 @@ function Folder({ d }: { d: V }) {
           <Button onClick={() => post('/api/open', { what: 'vault' }).then((r: { obsidian?: boolean } | null) => {
             if (r && r.obsidian === false) toast(t('Obsidian is not installed, so it opened with this computer’s own app.'), { long: true });
           })}>{t('Open notes folder in Obsidian')}</Button>
-          <Button variant="quiet" aria-label={t('Open folder: Notes folder')} onClick={() => post('/api/open', { what: 'folder' })}>{t('Open folder')}</Button>
+          <Button variant="quiet" data-flush="narrow" aria-label={t('Open folder: Notes folder')} onClick={() => post('/api/open', { what: 'folder' })}>{t('Open folder')}</Button>
           <Button id="change-folder" variant="quiet" aria-label={t('Change folder: Notes folder')} aria-expanded={open}
             onClick={() => vc.set({ open: true })}>{t('Change folder')}</Button>
         </>} />
@@ -132,7 +132,7 @@ function Folder({ d }: { d: V }) {
           actions={<Button variant={lead()} onClick={() => show('connect', true)}>{t('Open Connect AI apps')}</Button>} />
       )}
       <SettingsRow id="row-notes" label={t('Notes')} value={noteCount(d.notes ?? 0)}
-        detail={tr('Last indexed {when}.', { when: <span title={d.last_index ?? undefined}>{d.last_index || t('not yet')}</span> })} />
+        detail={d.last_index ? tr('Last indexed {when}.', { when: <span title={d.last_index}>{d.last_index}</span> }) : t('Not indexed yet.')} />
       <SettingsRow id="row-snapshot" label={t('Snapshot')}
         detail={t('One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.')}
         actions={<Button onClick={exportSnapshot}>{t('Export snapshot')}</Button>} />

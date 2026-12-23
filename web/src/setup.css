@@ -142,13 +142,15 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 #welcome .wg-found .kr-row { padding-block: 10px; }
 .wg-ok .mono { min-width: 0; overflow-wrap: anywhere; }
 /* first run: one card per edition; the cards are the radios */
-.wg-eds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.wg-eds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: stretch; gap: 8px; }
+@media (max-width: 419.98px) { .wg-eds { grid-template-columns: 1fr; } }
+.wg-ed-name { text-wrap: balance; }
 .wg-ed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: calc(20px * var(--brm)); background: var(--cardbg); box-shadow: 0 0 0 1px var(--hair2); color: var(--tx); font: inherit; text-align: start; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .wg-ed:active { transform: scale(0.98); transition-duration: 80ms; }
 .wg-ed[data-checked] { box-shadow: 0 0 0 2px var(--tx); }
 .wg-ed[data-disabled] { cursor: not-allowed; box-shadow: 0 0 0 1px var(--hair2); color: var(--tx2); }
 .wg-ed[data-disabled]:active { transform: none; }
-.wg-ed-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.wg-ed-top { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .wg-ed-lead { color: var(--tx2); font-size: 13.5px; line-height: 1.4; }
 @media (forced-colors: active) { .wg-ed[data-checked] { forced-color-adjust: none; box-shadow: 0 0 0 3px Highlight; } }
 
@@ -181,7 +183,7 @@ html[data-input="key"] .wg-more-p { transition: none; }
 @media (prefers-reduced-motion: reduce) { .wg-more-p, .wg-chev { transition: none; } }
 /* step 1 has to fit a laptop screen: tighter rows and cards */
 .wg-keep .kr-row { padding-block: 4px; }
-.wg-ed { padding: 10px 12px; gap: 2px; }
+.wg-ed { min-height: 72px; padding: 10px 12px; gap: 2px; }
 .wg-sec .help { margin-top: 4px; }
 .wg-sec { margin-bottom: 8px; }
 .wg-keep .kr-row { padding-inline: 0; }
