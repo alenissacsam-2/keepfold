@@ -136,9 +136,10 @@ const tell = () => {
 };
 
 /** The theme is about to change on screen (theme.ts): the caption's change starts `delay` ms from now and takes `ms` (captionTiming in the motion module), so the
- *  native title bar fades with the page under it instead of jumping ahead of it. Kept for a second: a theme change that leaves the phase alone tells nothing. */
-export function captionFade([delay, ms]: [number, number]): void {
-  timed = { delay, ms, at: performance.now() };
+ *  native title bar fades with the page under it instead of jumping ahead of it. Kept for a second, or until the theme change ends (null clears it): a theme
+ *  change that leaves the phase alone tells nothing, and a later tell must not take a stale wash delay. */
+export function captionFade(when: [number, number] | null): void {
+  timed = when && { delay: when[0], ms: when[1], at: performance.now() };
 }
 
 /** The page shows a dark stage (true) or its sky (false): the window's caption follows, so a light sky's title bar never sits over a dark stage. */

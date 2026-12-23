@@ -105,8 +105,10 @@ def mix(a: str, b: str, k: float) -> str:
     return "#" + bytes(round(x + (y - x) * k) for x, y in zip(pa, pb, strict=True)).hex().upper()
 
 
-def _paint(window, colors: tuple[str, str]) -> bool:
-    """Set the caption and caption-text colours; True when DWM accepted both."""
+def _paint(window, colors: tuple[str, str], me: int) -> bool:
+    """Set the caption and caption-text colours for claim `me`; True when DWM accepted both.
+    The claim is checked under the lock that every newer claim needs, so a paint that lost its
+    claim never reaches DWM and never overwrites `_painted`."""
     global _painted
     try:
         if sys.platform != "win32":
@@ -117,12 +119,15 @@ def _paint(window, colors: tuple[str, str]) -> bool:
         hwnd = window.native.Handle.ToInt32()
         set_attr = ctypes.windll.dwmapi.DwmSetWindowAttribute
         ok = True
-        for attr, color in zip((DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR), colors, strict=True):
-            value = wintypes.DWORD(colorref(color))
-            hr = set_attr(hwnd, attr, ctypes.byref(value), ctypes.sizeof(value))
-            ok = ok and hr == 0  # non-zero: an older build ignores the attribute
-        if ok:
-            _painted = colors
+        with _lock:
+            if _newest != me:
+                return False
+            for attr, color in zip((DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR), colors, strict=True):
+                value = wintypes.DWORD(colorref(color))
+                hr = set_attr(hwnd, attr, ctypes.byref(value), ctypes.sizeof(value))
+                ok = ok and hr == 0  # non-zero: an older build ignores the attribute
+            if ok:
+                _painted = colors
         return ok
     except Exception as e:  # noqa: BLE001  (no handle, no dwmapi: the plain caption stays)
         log.debug("caption tint skipped: %s: %s", type(e).__name__, e)
@@ -141,27 +146,32 @@ def tint(window, phase: str) -> bool:
     """Paint the caption bar for `phase` at once; True when DWM accepted both colours."""
     if phase not in PHASES:
         return False
-    _claim()
-    return _paint(window, PHASES[phase])
+    return _paint(window, PHASES[phase], _claim())
 
 
 def fade(window, phase: str, delay_ms: float, ms: float) -> threading.Thread | None:
     """Fade the caption to `phase` over `ms`, starting `delay_ms` from now: the page's theme wash
     crosses the top edge of the window then, so the bar changes with the page under it, not
-    before it. With nothing painted yet it paints at once (None). A newer tint or fade stops it."""
-    start = _painted
-    if phase not in PHASES or start is None or ms <= 0:
-        tint(window, phase)
+    before it. With nothing painted yet (or no fade time) it paints in one step after the delay.
+    A newer tint or fade stops it."""
+    if phase not in PHASES:
         return None
-    me, end = _claim(), PHASES[phase]
+    start, me, end = _painted, _claim(), PHASES[phase]
+    snap = start is None or ms <= 0
+    if snap and delay_ms <= 0:
+        _paint(window, end, me)
+        return None
 
     def run() -> None:
         time.sleep(delay_ms / 1000)
+        if snap:
+            _paint(window, end, me)
+            return
         began = time.monotonic()
         while _newest == me:
             k = min(1.0, (time.monotonic() - began) * 1000 / ms)
             e = k * k * (3 - 2 * k)  # smoothstep: the bar eases in and out of the change
-            _paint(window, (mix(start[0], end[0], e), mix(start[1], end[1], e)))
+            _paint(window, (mix(start[0], end[0], e), mix(start[1], end[1], e)), me)
             if k >= 1:
                 return
             time.sleep(FRAME_S)

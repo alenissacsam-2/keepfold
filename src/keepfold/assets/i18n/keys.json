@@ -3021,6 +3021,16 @@
     ],
     "plural": false
   },
+  "Ctrl": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
+    ],
+    "plural": false
+  },
   "Ctrl K": {
     "where": [
       "app",
@@ -3737,6 +3747,16 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Enter": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
     ],
     "plural": false
   },
@@ -12094,6 +12114,16 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Shift": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
     ],
     "plural": false
   },

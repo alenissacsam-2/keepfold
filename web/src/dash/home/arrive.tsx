@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type MutableRefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import * as m from 'motion/react-m';
 import { Tile } from '../../kit';
 import { useReduced } from '../../hooks';
@@ -37,11 +37,18 @@ export function useArrive(rise = false) {
 
 /** The ids that arrived after Home first drew (the kept moment: a one-time ember ring on the row just added, home.css). What is on the page at the first draw, and
  *  what arrives after a key press, is never in it. A row keeps its place in the set, but the ring is a CSS animation that runs once, when the row mounts. */
-export function useFresh(ids: string[]): Set<string> {
-  const settled = useContext(Settled), seen = useRef<Set<string> | null>(null), fresh = useRef(new Set<string>());
-  if (seen.current === null) seen.current = new Set(ids);
-  else for (const id of ids) if (!seen.current.has(id)) { seen.current.add(id); if (settled.current && !byKey()) fresh.current.add(id); }
-  return fresh.current;
+export function useFresh(ids: string[]): ReadonlySet<string> {
+  const settled = useContext(Settled), seen = useRef<Set<string> | null>(null), [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (seen.current === null) { seen.current = new Set(ids); return; }
+    const added = ids.filter((id) => !seen.current!.has(id));
+    for (const id of added) seen.current.add(id);
+    if (!added.length || !settled.current || byKey()) return;
+    setFresh((f) => new Set([...f, ...added]));
+    const ring = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-kept')) || 500; // not cleared on a re-run: the ids must be forgotten
+    setTimeout(() => setFresh((f) => new Set([...f].filter((id) => !added.includes(id)))), ring + 50); // the ring has played: drop the flag, so a re-mount plays nothing
+  }, [ids.join('\n')]); // `ids` is a new array every render: its content is the dependency
+  return fresh;
 }
 
 export const MTile = m.create(Tile);

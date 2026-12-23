@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import { doneStep } from './progressDone';
 
 const DONE_MS = 900; // the check shows this long, then the button settles into its idle label
 
@@ -26,15 +27,17 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'value'> 
  *  Never `disabled` while busy: a click is ignored, so keyboard focus stays. Under reduced motion the fill snaps and the check shows without a scale. */
 export default function ProgressBtn({ value, busy, ok = true, busyLabel, doneLabel, variant = 'secondary', size, sm, className, children, onClick, ...rest }: Props) {
   const [done, setDone] = useState(false);
-  const was = useRef(busy);
+  const was = useRef(busy), okNow = useRef(ok), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { okNow.current = ok; }); // runs before the effect below, so it reads `ok` as the run ended
   useEffect(() => {
-    const ended = was.current && !busy;
+    const step = doneStep(was.current, busy, okNow.current);
     was.current = busy;
-    if (!ended || !ok) return;
-    setDone(true);
-    const id = setTimeout(() => setDone(false), DONE_MS);
-    return () => clearTimeout(id);
-  }, [busy, ok]);
+    if (!step) return;
+    clearTimeout(timer.current);
+    setDone(step === 'show');
+    if (step === 'show') timer.current = setTimeout(() => setDone(false), DONE_MS);
+  }, [busy]); // not `ok`: a change of `ok` inside the 900 ms must not cut the timer
+  useEffect(() => () => clearTimeout(timer.current), []);
   const pct = value == null ? null : Math.max(0, Math.min(100, Math.round(value)));
   const quarter = pct == null ? null : Math.floor(pct / 25) * 25;
   const shown = done ? doneLabel : busy ? busyLabel(pct) : children;
