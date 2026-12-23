@@ -184,9 +184,11 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
         init=app(student(), NEEDS),
     )
     v = out["by"]
-    mins = re.search(r"About (\d+) minutes", v["lead"]).group(1)
+    assert re.search(r"About \d+ minutes", v["lead"])
     assert v["btn"] == "Start review"  # the caption sits under the button, never inside it
-    assert v["cap"] == f"/keepfold review · paste in Claude ({mins} min)"
+    assert (
+        v["cap"] == "Copies /keepfold review"
+    )  # no card to ask in the app: the button copies, and says so
     # the first open of the day adds the quiet test line (H13)
     lead = v["lead"].removesuffix(" Your test is in 2 days.")
     assert lead.endswith("in all. 4 items need your approval.") and v["icon"] is True
@@ -325,3 +327,131 @@ def test_home_shows_the_no_backup_line_only_when_the_app_sends_it(tmp_path, url,
     assert out["by"]["line"] == ["No backup yet. keepfold backup setup"]
     out = run(tmp_path, url, steps[:2] + [steps[-1]], init=app(make(), NEEDS + ASKED))
     assert out["by"]["line"] == []
+
+
+# ---- the due list is what to do next, the next test stays visible, and a finished day says so (premium home pass 2, items 2, 5 and 6) ----
+
+ROWS = """(() => {
+  const rows = [...document.querySelectorAll('.hm-due .hm-due-rows > li:not(.hm-all) .hm-dr')];
+  const lines = (r) => r.innerText.split('\\n').map((s) => s.trim()).filter(Boolean);
+  return {
+    label: (document.querySelector('#due-up') || {}).textContent,
+    named: (document.querySelector('.hm-due-rows') || { getAttribute: () => null }).getAttribute('aria-labelledby'),
+    tags: rows.map((r) => r.tagName), h: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
+    lines: rows.map(lines), glyphs: rows.map((r) => !!r.querySelector('svg')),
+    all: (document.querySelector('.hm-due .hm-all') || {}).textContent,
+    over: document.documentElement.scrollWidth,
+  };
+})()"""
+TILE = "document.querySelector('.hm-due').innerText.replace(/\\s+/g, ' ').trim()"
+# a concept that falls due on Friday 18 Dec, the day after TODAY (a Saturday) plus six
+RUST = {"id": "notes/rust", "title": "Rust ownership", "kind": "concept", "next_due": "2026-12-18"}
+
+
+@pytest.mark.parametrize("w, h", [(1280, 900), (390, 844)])
+def test_due_rows_are_44_px_buttons_under_an_up_next_label_with_a_state_a_reason_and_the_reader_behind_them(
+    tmp_path, url, w, h
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            E("rows", ROWS),
+            click(".hm-due .hm-dr"),
+            wait(300),
+            E("reader", "document.body.dataset.reader"),
+        ],
+        init=app(student(), NEEDS),
+        width=w,
+        height=h,
+    )
+    v = out["by"]["rows"]
+    assert v["label"] == "Up next" and v["named"] == "due-up"
+    assert v["tags"] == ["BUTTON"] * 3 and min(v["h"]) >= 44 and all(v["glyphs"])  # 3 rows, never 4
+    assert v["lines"] == [
+        ["Limits and continuity", "Needs refresh, Due for review"],
+        ["Series", "Learning, Taught, not yet checked"],
+        ["Rust ownership", "Not started, Ready to learn"],
+    ]
+    assert v["all"] == "See all 5" and v["over"] <= w
+    assert out["by"]["reader"] == "notes/limits"  # a click opens the page, not a copy
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_dated_things_come_after_the_concepts_and_say_what_they_are_and_when(tmp_path, url):
+    one = student(
+        today=student()["today"][:1]
+    )  # one concept, then today's loop and the late decision
+    out = run(tmp_path, url, [until(HOME), wait(400), E("rows", ROWS)], init=app(one, NEEDS))
+    v = out["by"]["rows"]
+    assert v["lines"] == [
+        ["Limits and continuity", "Needs refresh, Due for review"],
+        ["Ship the parser", "Loop, Due today"],
+        ["Series", "Decision, Overdue"],
+    ]
+    assert v.get("all") is None
+
+
+def test_the_next_test_is_a_permanent_line_at_the_foot_of_the_tile_and_absent_without_a_dated_test(
+    tmp_path, url
+):
+    pin = "(() => { const t = document.querySelector('.hm-due'); t.style.minHeight = '1100px'; const f = document.querySelector('.hm-due-foot').getBoundingClientRect(), r = t.getBoundingClientRect(); return [Math.round(r.bottom - f.bottom), getComputedStyle(document.querySelector('.hm-due-foot')).marginTop]; })()"
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            E(
+                "foot",
+                "document.querySelector('.hm-due-foot').innerText.replace(/\\s+/g, ' ').trim()",
+            ),
+            E("pin", pin),
+        ],
+        init=app(student(), NEEDS),
+    )
+    assert out["by"]["foot"] == "Next test DSA exam, in 2 days"
+    assert (
+        out["by"]["pin"][0] <= 28
+    )  # a tile that stretches ends with the line, not with a gap under it
+    none = student(exams=[], assessments=[])
+    out = run(
+        tmp_path,
+        url,
+        [until(HOME), wait(400), E("n", "document.querySelectorAll('.hm-due-foot').length")],
+        init=app(none, NEEDS),
+    )
+    assert out["by"]["n"] == 0
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_a_day_with_nothing_due_is_done_if_something_was_reviewed_else_idle_and_never_a_bare_zero(
+    tmp_path, url
+):
+    empty = {"today": [], "loops": [], "follow_ups": [], "graph": {"nodes": [RUST], "links": []}}
+    steps = [
+        until(HOME),
+        wait(400),
+        E("state", "document.querySelector('.hm-due').dataset.state"),
+        E("text", TILE),
+        E(
+            "gone",
+            "document.querySelectorAll('.hm-due .hm-big, .hm-due .k-bars, .hm-due .hm-start').length",
+        ),
+    ]
+    idle = run(tmp_path, url, steps, init=app(student(**empty, reviewed_today=0), NEEDS))["by"]
+    assert idle["state"] == "idle" and idle["gone"] == 0
+    assert idle["text"].startswith("Due today Nothing due. Next review on Fri.")
+    done = run(tmp_path, url, steps, init=app(student(**empty, reviewed_today=2), NEEDS))["by"]
+    assert done["state"] == "done" and done["gone"] == 0
+    assert done["text"].startswith(
+        "Due today Done for today You reviewed 2 cards. Next: Rust ownership on Fri."
+    )
+    one = run(tmp_path, url, steps, init=app(student(**empty, reviewed_today=1), NEEDS))["by"]
+    assert "You reviewed 1 card." in one["text"]
+    for v in (idle, done, one):
+        assert not re.search(r"(^| )0( |$)", v["text"]), v[
+            "text"
+        ]  # a fact about today, never a counter

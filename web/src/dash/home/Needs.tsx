@@ -4,6 +4,7 @@ import { toast } from '../../feedback';
 import { t } from '../../i18n';
 import { canMove } from '../../motion';
 import { dapi } from '../api';
+import { keyHold } from '../layers';
 import { needs } from '../needs';
 import { snooze, type Answer, type Need } from './needsQueue';
 import { needsQueue } from './needsView';
@@ -75,7 +76,8 @@ export default function Needs() {
     if (!now) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.metaKey || e.altKey || el?.closest('input, textarea, select, [contenteditable]')) return;
+      // a view that takes the keys itself (the review dialog) keeps them: its answers are not Needs answers
+      if (e.ctrlKey || e.metaKey || e.altKey || keyHold.get().held || el?.closest('input, textarea, select, [contenteditable]')) return;
       const k = e.key.toLowerCase();
       if (k === 'y') void answer(now.yes);
       else if (k === 'n') void answer(now.no);

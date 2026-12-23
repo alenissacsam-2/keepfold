@@ -297,6 +297,22 @@ def test_private_notes_and_concepts_stay_out_unless_unlocked(root):
     assert unlocked["v"] == public["v"] and hc.get()["feed"] == public["feed"]
 
 
+def test_reviewed_today_counts_the_concepts_graded_today_and_stores_nothing(root):
+    hc = _cache(root)
+    before = hc.get()
+    assert before["reviewed_today"] == 0  # the setup's grades are days old
+    _grade(root, "paging", "wrong", NOW)
+    _grade(root, "paging", "correct", NOW + timedelta(minutes=1))  # the same concept counts once
+    _grade(root, "two-pointers", "correct", NOW)
+    _grade(root, "secret-diary", "correct", NOW)  # a private concept is not counted
+    after = hc.delta(before["v"])
+    assert after["sections"]["reviewed_today"] == 2
+    assert hc.get()["reviewed_today"] == 2
+    assert not any("reviewed_today" in p.read_text("utf-8") for p in (root / "me").glob("*.md"))
+    tomorrow = HomeCache(Vault(root), clock=lambda: NOW + timedelta(days=1))
+    assert tomorrow.get()["reviewed_today"] == 0  # a fact about today, not a running total
+
+
 def test_auto_imported_chats_show_on_their_import_day_private_ones_unlocked(root):
     old = "2026-03-02"  # chats from months ago, imported today
     for pid, title, extra in (

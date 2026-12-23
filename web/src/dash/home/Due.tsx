@@ -1,51 +1,133 @@
-import { useMemo } from 'react';
-import { Copy } from 'lucide-react';
-import { Bars, Btn, Roll } from '../../kit';
-import { useStore } from '../../store';
-import { needs } from '../needs';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Calendar, Check, Copy, Play } from 'lucide-react';
+import { Bars, Btn, Roll, State } from '../../kit';
 import { toast } from '../../feedback';
-import { t } from '../../i18n';
+import { t, tn, tr } from '../../i18n';
 import { copyText } from '../copy';
+import { readerBus } from '../reader/bus';
 import { show } from '../route';
+import { pollNow } from '../store';
+import { ReviewDialog, useReviewQueue } from '../study/Review';
 import { MLi, MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
-import { dueMinutes, dueWeek } from './glance';
-import { dayLetter, dayLong } from './words';
+import { dueWeek, minutesFor, type DueRow } from './glance';
+import { nextReview, nextTest, testWhen } from './dueNext';
+import { STATE_SHAPE, STATE_WORD, whyText } from './model';
+import { KIND_WORDS, dayLetter, dayLong } from './words';
+import './due.css';
 
-const SHOWN = 4;
+const SHOWN = 3;
 
-// Due today: how many, the way in (the one filled button, at the top; its minutes are the lead line's), the week as bars (today lit) and the few that are due. The dashboard only reads, so the button
-// copies the command that starts the review in an AI app. The rows carry no colour dot: a dot with no word beside it said nothing a learner could read.
+// What a row says under its title: a plan item its state and the planner's reason ("Needs refresh, Due for review"), a dated one what it is and when ("Test, due today").
+// The planner's own lines may join facts with a middle dot; commas read better.
+function rowLine(r: DueRow): string {
+  if (r.kind === 'plan') return [r.state && STATE_WORD[r.state], r.why && whyText(r.why)].filter(Boolean).join(', ').replaceAll(' · ', ', ');
+  const what = r.kind === 'test' ? t('Test') : r.kind === 'loop' ? KIND_WORDS.loop : KIND_WORDS.decision;
+  return t('{kind}, {when}', { kind: what, when: r.late ? t('Overdue') : t('Due today') });
+}
+
+/** One thing to do next: a 44 px button that opens the page in the reader (a plain row when the page is not in the brain). The title is the note's own text, so it stays untrusted. */
+function Row({ r, open }: { r: DueRow; open: boolean }) {
+  const shape = STATE_SHAPE[r.state ?? ''] ?? 'off';
+  const glyph = r.kind === 'plan' ? <State s={shape} word="" /> : <span className="k-state"><Calendar size={14} aria-hidden="true" /></span>;
+  const body = <>{glyph}<span><span className="hm-dr-t" data-user-content>{r.title}</span><span className="hm-dr-s">{rowLine(r)}</span></span></>;
+  return open
+    ? <button type="button" className="hm-dr" onClick={(e) => readerBus.open(r.id, e.currentTarget)}>{body}</button>
+    : <div className="hm-dr">{body}</div>;
+}
+
+// Due today. Three states, each a fact about today and never a streak: `due` (a count, the one filled button, its caption, the rows), `done` (something was reviewed today and nothing is
+// left) and `idle` (nothing is due and nothing was reviewed). Live, the button runs the review here (the dialog of the Study page); in a snapshot, or with no card to ask, it copies the command.
 export default function Due() {
-  const { home, byId, studies } = useCtx();
+  const { home, byId, studies, live, openable } = useCtx();
   const arrive = useArrive(), row = useArrive(true);
   const d = useMemo(() => dueWeek(home, byId), [home, byId]);
-  const lines = useStore(needs).n;
+  const { queue, load } = useReviewQueue();
+  const [open, setOpen] = useState(false);
+  const closed = useRef(0); // when the review last closed: focus has to land somewhere if the button went with the last card
   const top = Math.max(1, ...d.days.map((x) => x.n));
-  const start = async () => {
+  const cards = live ? queue.cards.length : 0, inApp = cards > 0;
+  const reviewed = Number(home.reviewed_today) || 0;
+  const mode = d.count > 0 ? 'due' : reviewed > 0 && !inApp ? 'done' : 'idle';
+  const test = nextTest(home), next = nextReview(home);
+
+  const copy = async () => {
     if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
     else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
   };
+  const close = () => {
+    setOpen(false);
+    closed.current = Date.now();
+    void Promise.all([load(), pollNow()]); // the count rolls down to what is left
+  };
+  const first = useRef(true);
+  useEffect(() => { // the plan or today's count moved (an AI app graded something): the cards left may have too
+    if (first.current) first.current = false;
+    else void load();
+  }, [d.count, reviewed, load]);
+  useEffect(() => {
+    if (mode === 'due' || Date.now() - closed.current > 3000) return;
+    closed.current = 0;
+    document.querySelector<HTMLElement>('.hm-due [data-after]')?.focus();
+  }, [mode]);
+
+  const other = d.count - cards;
+  let caption: ReactNode = t('Copies /keepfold review');
+  if (inApp) {
+    const first = tn(cards, '{n} card, about {min} min', '{n} cards, about {min} min', { min: minutesFor(cards, 0) });
+    caption = other > 0 ? `${first}. ${tn(other, '{n} other thing is due.', '{n} other things are due.')}` : first;
+  }
+  const testText = test && tr('{title}, {when}', { title: <span data-user-content>{test.title}</span>, when: testWhen(test.left) });
+  const next_ = next && (mode === 'done' ? tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when }) : t('Next review on {day}.', { day: next.when }));
+
   return (
-    <MTile as="section" className="hm-due" aria-labelledby="due-h" {...arrive}>
+    <MTile as="section" className="hm-due" aria-labelledby="due-h" data-state={mode} {...arrive}>
       <h2 id="due-h" className="t-label">{t('Due today')}</h2>
-      <p className="t-display hm-big" data-count={d.count}><Roll value={d.count} /></p>
-      {d.reviews > 0 && (
+      {mode === 'due' && (
         <>
-          <Btn variant="primary" size="lg" className="hm-wide hm-start" data-sound="keep" aria-describedby="due-cap" onClick={() => void start()}><Copy size={16} aria-hidden="true" />{t('Start review')}</Btn>
-          <p id="due-cap" className="k-cap">{t('/keepfold review · paste in Claude ({time})', { time: t('{n} min', { n: dueMinutes(d, lines) }) })}</p>
+          <p className="t-display hm-big" data-count={d.count}><Roll value={d.count} /></p>
+          {d.reviews > 0 && (
+            <>
+              <Btn variant="primary" size="lg" className="hm-wide hm-start" data-sound="keep" aria-describedby="due-cap" onClick={() => (inApp ? setOpen(true) : void copy())}>
+                {inApp ? <Play size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}{t('Start review')}
+              </Btn>
+              <p id="due-cap" className="k-cap">{caption}</p>
+              {inApp && <Btn variant="ghost" sm className="hm-copy" onClick={() => void copy()}>{t('Copy for Claude')}</Btn>}
+            </>
+          )}
+          <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))} counts={d.days.map((x) => x.n)}
+            label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
+          <p id="due-up" className="t-label hm-up">{t('Up next')}</p>
+          <ul className="hm-due-rows" aria-labelledby="due-up">
+            {d.rows.slice(0, SHOWN).map((r, i) => <MLi key={r.id + i} {...row}><Row r={r} open={openable(r.id)} /></MLi>)}
+            {d.rows.length > SHOWN && (
+              <li className="hm-all"><Btn variant="ghost" sm onClick={() => show(studies ? 'study' : 'brain')}>{t('See all {n}', { n: d.rows.length })}</Btn></li>
+            )}
+          </ul>
         </>
       )}
-      <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))} counts={d.days.map((x) => x.n)}
-        label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
-      {d.rows.length === 0 ? <p className="hm-soft">{t('Nothing is due today.')}</p> : (
-        <ul className="hm-due-rows">
-          {d.rows.slice(0, SHOWN).map((r, i) => <MLi key={r.id + i} {...row}><span data-user-content>{r.title}</span></MLi>)}
-          {d.rows.length > SHOWN && (
-            <li className="hm-all"><Btn variant="ghost" sm onClick={() => show(studies ? 'study' : 'brain')}>{t('See all {n}', { n: d.rows.length })}</Btn></li>
-          )}
-        </ul>
+      {mode === 'done' && (
+        <>
+          <p className="hm-due-done" tabIndex={-1} data-after><Check size={18} aria-hidden="true" />{t('Done for today')}</p>
+          <p className="hm-due-line">{tn(reviewed, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
+          {next_ && <p className="hm-due-line">{next_}</p>}
+        </>
       )}
+      {mode === 'idle' && (
+        <>
+          <p className="hm-due-done" tabIndex={-1} data-after>{t('Nothing due.')}</p>
+          {next_ && <p className="hm-due-line">{next_}</p>}
+        </>
+      )}
+      {test && (
+        <div className="hm-due-foot">
+          <p id="next-test-h" className="t-label">{t('Next test')}</p>
+          {openable(test.id)
+            ? <button type="button" className="hm-dr" aria-describedby="next-test-h" onClick={(e) => readerBus.open(test.id, e.currentTarget)}><span className="hm-dr-t">{testText}</span></button>
+            : <div className="hm-dr"><span className="hm-dr-t">{testText}</span></div>}
+        </div>
+      )}
+      {live && <ReviewDialog open={open} cards={queue.cards} onClose={close} finalFocus={() => document.querySelector<HTMLElement>('.hm-due .hm-start, .hm-due [data-after]')} />}
     </MTile>
   );
 }

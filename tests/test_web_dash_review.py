@@ -9,10 +9,23 @@ import os
 from pathlib import Path
 
 import pytest
-from _web_dash_helpers import STUB, E, _now_iso, _snap, clean, run, url  # noqa: F401  (url is a fixture)
+from _web_dash_helpers import (  # noqa: F401  (url is a fixture)
+    STUB,
+    URL,
+    E,
+    _now_iso,
+    _snap,
+    clean,
+    run,
+    url,
+)
+from _web_dash_home_tiles_helpers import HOME, NEEDS, student
 from _web_dash_study_helpers import SKY, STUDY, TODAY, app, study
 from _web_shell_helpers import click, until, wait
+from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
+from test_web_dash_home import app as home_app
+from test_web_dash_home import snap as home_snap
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -219,3 +232,195 @@ def test_screenshots(tmp_path, url):
         ]
         out = run(tmp_path, url + SKY, steps, init=app(study(), STUB_JS))
         assert out["errors"] == [], (name, out["errors"])
+
+
+# ---- Home's Start review runs the same review in a dialog (premium home pass 2, items 1 and 6) ----
+
+PLAN = json.dumps(student()["today"])
+# the app's other half: a rated card leaves today's plan and counts as reviewed today, and the 3-second poll brings both to Home
+POLL = f"""
+const rate = window.__stub['/api/study/review'];
+window.__ver = 1; window.__sec = {{}};
+window.__stub['/api/study/review'] = (url, o) => {{
+  const r = rate(url, o);
+  if (o && o.method) {{ window.__ver++; window.__sec = {{ reviewed_today: window.__posted.length, today: {PLAN}.slice(window.__posted.length) }}; }}
+  return r;
+}};
+window.__stub['/api/home/version'] = () => ({{ v: 'v' + window.__ver, private: false, update: null }});
+window.__stub['/api/home/delta'] = () => ({{ v: 'v' + window.__ver, full: false, sections: window.__sec }});
+"""
+DUE = "document.querySelector('.hm-due')"
+COUNT = f"({DUE}.querySelector('.hm-big') || {{ dataset: {{}} }}).dataset.count"
+CAP = "document.querySelector('#due-cap').textContent"
+OPEN_HOME = [
+    until(HOME),
+    wait(400),
+    click(".hm-due .hm-start"),
+    until("!!document.querySelector('.st4-rv .st4-rv-q')"),
+]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_home_start_review_opens_the_dialog_keeps_the_digits_and_y_n_s_to_itself_and_a_cancel_is_not_done(
+    tmp_path, url
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E("cap", CAP),
+            E("count0", COUNT),
+            E("copy", "(document.querySelector('.hm-due .hm-copy') || {}).textContent"),
+            *OPEN_HOME[2:],
+            E("copied", "window.__copied"),
+            E("q", TXT(".st4-rv-q")),
+            E("focus0", FOCUS),
+            {
+                "op": "key",
+                "key": "y",
+                "code": "KeyY",
+                "vk": 89,
+            },  # not a Needs answer while the review is open
+            wait(200),
+            E("needs", "window.__posts"),
+            KEYS["space"],
+            until("!!document.querySelector('.st4-rv-a p')"),
+            KEYS["3"],
+            until("document.querySelector('.st4-rv-n').innerText === 'Card 2 of 2'"),
+            E(
+                "home", "!!document.querySelector('#home')"
+            ),  # the digit rated; it did not switch the section
+            KEYS["esc"],
+            until(GONE),
+            wait(200),
+            E("focus1", "document.activeElement.classList.contains('hm-start')"),
+            until(f"{COUNT} === '4'"),  # 5 due, one rated
+            wait(300),
+            E("state", f"{DUE}.dataset.state"),
+            E("text", f"{DUE}.innerText.replace(/\\s+/g, ' ')"),
+            E("cap1", CAP),
+            E("posted", POSTED),
+        ],
+        init=home_app(student(), NEEDS + STUB_JS + POLL),
+    )
+    v = out["by"]
+    assert v["cap"] == "2 cards, about 4 min. 3 other things are due." and v["count0"] == "5"
+    assert (
+        v["copy"] == "Copy for Claude" and v["copied"] == []
+    )  # the button starts the review; it copies nothing
+    assert v["q"] == "What are the four Coffman conditions?" and v["focus0"] == "Show answer"
+    assert v["needs"] == [] and v["home"] is True
+    assert v["focus1"] is True  # focus goes back to the button that opened it
+    assert v["state"] == "due" and "Done for today" not in v["text"]  # half a review is not done
+    assert v["cap1"] == "1 card, about 2 min. 3 other things are due."
+    assert v["posted"] == [{"id": "c/b", "rating": 3}]
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_home_review_to_the_end_rolls_the_count_down_and_says_done_for_today(tmp_path, url):
+    two = student(today=student()["today"][:2], loops=[], follow_ups=[])
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E("count0", COUNT),
+            *OPEN_HOME[2:],
+            KEYS["space"],
+            until("!!document.querySelector('.st4-rv-a p')"),
+            KEYS["3"],
+            until("document.querySelector('.st4-rv-n').innerText === 'Card 2 of 2'"),
+            KEYS["space"],
+            until("!!document.querySelector('.st4-rv-a p')"),
+            KEYS["4"],
+            until("!!document.querySelector('.st4-rv-end')"),
+            click(".st4-rv-end .k-btn"),
+            until(GONE),
+            until(f"{DUE}.dataset.state === 'done'"),
+            wait(400),
+            E("text", f"{DUE}.innerText.replace(/\\s+/g, ' ').trim()"),
+            E("focus", "document.activeElement.textContent"),
+            E("gone", f"{DUE}.querySelectorAll('.hm-start, .hm-big').length"),
+        ],
+        init=home_app(two, NEEDS + STUB_JS + POLL.replace(PLAN, json.dumps(two["today"]))),
+    )
+    v = out["by"]
+    assert v["count0"] == "2"
+    assert v["text"].startswith("Due today Done for today You reviewed 2 cards.")
+    assert (
+        v["focus"] == "Done for today" and v["gone"] == 0
+    )  # the button went with the last card; focus did not get lost
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_home_is_not_done_while_a_card_is_still_waiting_even_with_an_empty_plan(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(500),
+            E("state", f"{DUE}.dataset.state"),
+            E("text", f"{DUE}.innerText.replace(/\\s+/g, ' ')"),
+        ],
+        init=home_app(
+            student(today=[], loops=[], follow_ups=[], reviewed_today=1), NEEDS + STUB_JS
+        ),
+    )
+    assert out["by"]["state"] == "idle" and "Done for today" not in out["by"]["text"]
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_snapshot_home_keeps_copying_the_command_and_says_so(tmp_path):
+    f = home_snap(tmp_path, student(as_of=_now_iso(), day=_now_iso()[:10]), "review-home.html")
+    out = run(
+        tmp_path,
+        f,
+        [
+            until(HOME),
+            wait(400),
+            E("cap", CAP),
+            E("copy", "document.querySelectorAll('.hm-due .hm-copy').length"),
+            click(".hm-due .hm-start"),
+            wait(300),
+            E("copied", "window.__copied"),
+            E("n", "document.querySelectorAll('.st4-rv').length"),
+            E("calls", "window.__calls"),
+        ],
+        init=[STUB],
+    )
+    v = out["by"]
+    assert v["cap"] == "Copies /keepfold review" and v["copy"] == 0
+    assert v["copied"] == ["/keepfold review"] and v["n"] == 0 and v["calls"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("sky", ["day", "night"])
+@pytest.mark.parametrize("review", [False, True])
+def test_home_has_no_axe_problem_with_the_new_rows_and_with_the_review_dialog_open(
+    live, tmp_path, sky, review
+):
+    opened = (
+        "document.querySelector('.hm-due .hm-start').click(); new Promise((ok) => { const t = setInterval(() => { if (document.querySelector('.st4-rv .st4-rv-q')) { clearInterval(t); ok(1); } }, 50); })"
+        if review
+        else None
+    )
+    r = check_a11y(
+        URL % (live.port, live.token) + f"&sky={sky}#home",
+        tmp_path,
+        ready_js=HOME,
+        init=home_app(student(), NEEDS + STUB_JS),
+        setup=opened,
+    )
+    assert r["problems"] == [], r["problems"]

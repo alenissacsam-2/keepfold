@@ -75,7 +75,6 @@
   ", {n} waiting": ", {n} കാത്തിരിക്കുന്നു",
   "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ ഫിൽട്ടറിലേക്ക് പോകും (Esc അത് മായ്ച്ച് വിടും), V ബ്രെയിൻ, ഗാലക്സി, പട്ടിക എന്നിവയ്ക്കിടയിൽ മാറ്റും",
   "/keepfold review · paste in Claude": "/keepfold review · Claude-ൽ പേസ്റ്റ് ചെയ്യുക",
-  "/keepfold review · paste in Claude ({time})": "/keepfold review · Claude-ൽ പേസ്റ്റ് ചെയ്യുക ({time})",
   "1 to {n}": "1 മുതൽ {n} വരെ",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "നാളെ 2 മിനിറ്റ് കോൾഡ് ചെക്ക്: ഏതെങ്കിലും AI ആപ്പ് തുറന്ന് {cmd} എന്ന് ചോദിക്കൂ.",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "ഓരോ ക്ലസ്റ്ററും ഒരു സംവിധാനമാണ്, അതിന്റെ ഓർമ്മകൾ അതിനെ ചുറ്റുന്നു. വെബ്സൈറ്റുകൾ ഗാലക്സിയെ വലയം ചെയ്യുന്നു, ഓരോ തരത്തിനും ഒരു ചാപം.",
@@ -2624,5 +2623,21 @@
   "Weekly review": "ആഴ്ചയിലെ റിവ്യൂ",
   "Look back at my week and set up the next one in about fifteen minutes.": "ഏകദേശം പതിനഞ്ച് മിനിറ്റിൽ എന്റെ ആഴ്ച തിരിഞ്ഞുനോക്കി അടുത്ത ആഴ്ച ഒരുക്കൂ.",
   "Write in my voice": "എന്റെ ശൈലിയിൽ എഴുതൂ",
-  "Draft emails, posts and notes so they sound like me, not like a template.": "ഇമെയിലുകളും പോസ്റ്റുകളും നോട്ടുകളും ടെംപ്ലേറ്റ് പോലെയല്ല, എന്നെപ്പോലെ തോന്നുന്ന വിധം എഴുതൂ."
+  "Draft emails, posts and notes so they sound like me, not like a template.": "ഇമെയിലുകളും പോസ്റ്റുകളും നോട്ടുകളും ടെംപ്ലേറ്റ് പോലെയല്ല, എന്നെപ്പോലെ തോന്നുന്ന വിധം എഴുതൂ.",
+  "Copy for Claude": "Claude-നായി കോപ്പി ചെയ്യുക",
+  "Next review on {day}.": "അടുത്ത റിവിഷൻ {day}-ന്.",
+  "Next test": "അടുത്ത ടെസ്റ്റ്",
+  "Next: {title} on {day}.": "അടുത്തത്: {title}, {day}-ന്.",
+  "Nothing due.": "ഒന്നും ചെയ്യാനില്ല.",
+  "Overdue": "വൈകി",
+  "{kind}, {when}": "{kind}, {when}",
+  "{title}, {when}": "{title}, {when}",
+  "{n} card, about {min} min | {n} cards, about {min} min": {
+    "one": "{n} കാർഡ്, ഏകദേശം {min} മിനിറ്റ്",
+    "other": "{n} കാർഡ്, ഏകദേശം {min} മിനിറ്റ്"
+  },
+  "{n} other thing is due. | {n} other things are due.": {
+    "one": "{n} കാര്യം കൂടി വേണം.",
+    "other": "{n} കാര്യങ്ങൾ കൂടി വേണം."
+  }
 }
