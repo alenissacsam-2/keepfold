@@ -41,6 +41,7 @@ class Desktop:
     def __init__(self, app, url: str):
         self.app, self.url = app, url
         self.win = self.tray = None
+        self.session_watch = None  # unsubscribes the Windows lock and sleep watch (entry)
         self.box = None  # the quick-capture box: a second window, made once, shown and hidden
         self.box_h = BOX[1]  # its height now (size_box)
         self.box_up = False  # the box is shown (a resize would show a hidden window)
@@ -92,7 +93,6 @@ class Desktop:
             return True
         if self._mac_quit():
             return False
-        self.app.lock()  # the Private switch relocks when the window goes to the tray
         # hidden from another thread: this handler runs on the GUI thread inside FormClosing
         threading.Thread(target=self.hide, daemon=True, name="keepfold-hide").start()
         return False
@@ -213,9 +213,8 @@ class Desktop:
         t.start()
 
     def minimized(self) -> None:
-        """The window was minimised: note it and relock the Private switch."""
+        """The window was minimised: note it. The Private switch stays open."""
         self.state = "minimized"
-        self.app.lock()  # the Private switch relocks when the window is minimised
 
     def end(self) -> None:
         """keepfold-end: once the app stops, close the window (that ends `webview.start`)."""

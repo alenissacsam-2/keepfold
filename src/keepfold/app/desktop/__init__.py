@@ -19,8 +19,9 @@ pystray's Windows icon runs its own message loop on any thread:
 Closing the window only hides it, and its page sleeps a minute later (`Desktop.hide`). With no
 tray (Linux without a StatusNotifierWatcher) the tray's items are in the window's menu and
 closing it quits. Logging out or shutting down quits (`_shutting_down` on Windows,
-`_watch_logout` on Mac and Linux). Without pywebview or the WebView2 runtime the app opens in
-the browser, as `keepfold app` does.
+`_watch_logout` on Mac and Linux). Windows locking or sleeping relocks the Private switch
+(`_watch_session`); minimising or hiding the window does not. Without pywebview or the WebView2
+runtime the app opens in the browser, as `keepfold app` does.
 
 The code lives in the submodules; this package re-exports every name the old single module had,
 so `desktop.X` keeps working for callers and for tests that patch it (see `keepfold.pkgforward`).

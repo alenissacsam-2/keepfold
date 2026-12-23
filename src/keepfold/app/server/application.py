@@ -44,7 +44,7 @@ __all__ = (
 )
 
 
-PRIVATE_S = 10 * 60  # the Private switch relocks by itself after 10 minutes
+PRIVATE_S = 30 * 60  # the Private switch relocks after 30 minutes with no private item in use
 PIGGYBACK = True  # a fact-harvest pass after each Chat turn (tests turn it off: conftest)
 # the banner on a vault this Keepfold must not change (fixed text, no note text)
 READ_ONLY = {
@@ -181,13 +181,23 @@ class App(
 
     def unlock(self, body: dict) -> dict:
         """The Private switch: Windows asks the user to verify (Windows Hello); private items
-        then show for PRIVATE_S, until the switch is pressed again or the window minimised."""
+        then show until the switch is pressed again, Windows locks or sleeps, Keepfold restarts or
+        PRIVATE_S pass with no private item in use (`renew_private`)."""
         from keepfold.app import hello
 
         ok, why = hello.verify()
         if ok:
             self.private_until = time.monotonic() + PRIVATE_S
+            self.private_refused_until = 0.0  # the pass is given: no refusal holds
         return {"unlocked": ok, "message": why}
+
+    def renew_private(self) -> bool:
+        """A private item is in use: while the switch is open, push its end PRIVATE_S out.
+        True while open."""
+        if not self.private_unlocked:
+            return False
+        self.private_until = time.monotonic() + PRIVATE_S
+        return True
 
     def refuse_private(self) -> None:
         """A Chat reply's Hello prompt was refused: replies stop asking for PRIVATE_S."""

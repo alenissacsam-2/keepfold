@@ -91,17 +91,18 @@ class HomeRoutes:
                 homes[root] = HomeCache(Vault(root))
             return homes[root]
 
-    # ---- the Private switch: private items only after Windows Hello, for 10 minutes ----
+    # ---- the Private switch: private items only after Windows Hello, open while in use ----
     @property
     def private_unlocked(self) -> bool:
         return time.monotonic() < self.private_until
 
     def _private(self, query: dict) -> bool | None:
         """True: the page asks for private items and may have them. None: it asks while the
-        switch is locked (it expired, or the window was minimised), so it relocks."""
+        switch is locked (it expired, or Windows locked), so it relocks. An open switch that
+        is asked for is in use, so it renews."""
         if (query.get("private") or [""])[0] != "1":
             return False
-        return True if self.private_unlocked else None
+        return True if self.renew_private() else None
 
     def warm_home(self) -> None:
         try:

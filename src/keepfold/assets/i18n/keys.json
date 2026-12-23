@@ -800,6 +800,15 @@
     ],
     "plural": false
   },
+  "Answer without them": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
   "Answers come from your lists until setup is done.": {
     "where": [
       "app"
@@ -14425,6 +14434,15 @@
     ],
     "plural": false
   },
+  "Unlock private notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
   "Unmute": {
     "where": [
       "app"
@@ -14697,6 +14715,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use your private notes for this answer?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },
@@ -15916,6 +15943,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your computer asks for your PIN, face or fingerprint once; your private notes then stay open while you use them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },

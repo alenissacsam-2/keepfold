@@ -189,3 +189,77 @@ def test_a_reply_in_a_vault_with_nothing_private_never_asks(root, prompts, monke
         assert prompts.asked == 0 and "Automobile" in str(s.bodies[-1])
     finally:
         s.close()
+
+
+def test_every_use_renews_the_unlock_and_no_use_lets_it_expire(vault_app, prompts, monkeypatch):
+    """One unlock lasts while it is used: a reply with private on, a cited page, the Home page
+    asking with ?private=1 and `need_private` each push the end out; idle, it expires."""
+    from _chat_helpers import Stream
+
+    monkeypatch.setattr(server, "PRIVATE_S", 1.0)
+    app = vault_app
+    assert app.renew_private() is False  # locked: nothing to renew
+    assert app.unlock({})["unlocked"] and app.private_unlocked
+    s = Stream("ollama", ["It is in [1]."])
+    uses = (
+        lambda: _reply(app, s.runner(), [].append),  # a Chat reply that runs with private on
+        lambda: _passage(app, SECRET),  # a cited page in view
+        lambda: app._private({"private": ["1"]}),  # the dashboard asking
+        app.need_private,
+    )
+    try:
+        for use in uses:
+            time.sleep(0.3)
+            use()  # 0.6 s after the last renewal, inside the 1 s: renews again
+            time.sleep(0.3)
+            assert app.private_unlocked, (
+                use
+            )  # by round 2 the first unlock is over 1 s old: open only by renewing
+    finally:
+        s.close()
+    assert prompts.asked == 1  # one Hello prompt for all of it
+    time.sleep(1.1)  # no use: expired
+    assert not app.private_unlocked and app.renew_private() is False
+
+
+def test_the_chat_page_asks_first_and_the_choice_decides_the_prompt(vault_app, prompts):
+    """GET /api/chat/private says when to ask; "skip" never calls Hello and holds for
+    PRIVATE_S, "unlock" calls it, and no choice is today's behaviour."""
+    app, events = vault_app, []
+    assert app.chat_private() == {"ask": True}  # private on, locked, something private
+    assert app.reply_settings(events.append, "skip")["sources"]["private"] is False
+    assert prompts.asked == 0 and app.chat_private() == {"ask": False}  # the refusal holds
+    assert events == [{"t": "step", "s": "Answering without your private notes"}]
+    prompts.answer = (False, "Cancelled; private items stay hidden.")
+    got = app.reply_settings(events.append, "unlock")  # asks even while the refusal holds
+    assert prompts.asked == 1 and got["sources"]["private"] is False
+    prompts.answer = (True, None)
+    assert app.reply_settings(events.append, "unlock") is None  # asked, given: saved settings
+    assert prompts.asked == 2 and app.private_unlocked and app.private_refused_until == 0.0
+    assert app.chat_private() == {"ask": False}  # unlocked
+    app.lock()
+    assert app.chat_private() == {"ask": True}
+    assert app.reply_settings(events.append) is None and prompts.asked == 3  # no choice: asks
+    app.lock()
+    app.chat_settings({"sources": {"private": False}})
+    assert app.chat_private() == {"ask": False}  # Chat's private source is off
+
+
+def test_the_chat_private_route_is_served(vault_app):
+    from test_app import _serve, call
+
+    srv, app = _serve(vault_app.root)
+    try:
+        assert call(app, "GET", "/api/chat/private")[:2] == (200, {"ask": True})
+        assert call(app, "GET", "/api/chat/private", token=False)[0] == 401
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_a_vault_with_nothing_private_is_never_asked_first(root, prompts):
+    (root / "concepts" / "secret-diary.md").unlink()  # vault_mini's one private page
+    (root / ".keepfold").mkdir(exist_ok=True)
+    app = server.App(root)
+    assert app.chat_private() == {"ask": False}
+    assert app.reply_settings([].append, "skip") is None and prompts.asked == 0

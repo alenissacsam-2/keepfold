@@ -47,27 +47,46 @@ class ChatRoutes:
 
     def need_private(self) -> None:
         """What only the Private switch may show or save needs the unlock (one Hello
-        prompt per session, `PRIVATE_S`); ValueError says why when it is not given."""
-        if not self.private_unlocked and not (r := self.unlock({}))["unlocked"]:
+        prompt, then it stays open while in use, `renew_private`); ValueError says why when
+        it is not given."""
+        if not self.renew_private() and not (r := self.unlock({}))["unlocked"]:
             raise ValueError(r["message"] or "Private items stay hidden.")
 
-    def reply_settings(self, emit) -> dict | None:
+    def chat_private(self) -> dict:
+        """{ask}: true when the next reply would need the pass and the page should ask first:
+        Chat's private source is on, the switch is locked, the vault has private notes and no
+        refusal holds."""
+        from keepfold import chat
+
+        ask = (
+            chat.get_settings()["sources"]["private"]
+            and not self.private_unlocked
+            and time.monotonic() >= self.private_refused_until
+            and chat.has_private(self._vault())
+        )
+        return {"ask": bool(ask)}
+
+    def reply_settings(self, emit, choice: str | None = None) -> dict | None:
         """The settings one Chat reply runs with. Chat's saved private switch outlives the
-        session, so the first reply of a locked session asks for the pass; refused, it runs
-        with private off and says so, and later replies do not ask again while the refusal
-        holds (`refuse_private`; the switch or Unlock Private still can). A vault with nothing
-        private never asks. None: the saved settings as they are."""
+        session, so the reply of a locked session needs the pass. `choice` is the page's answer
+        to its question: "skip" runs with private off and holds that for PRIVATE_S
+        (`refuse_private`); "unlock" asks Windows. No choice (an old page, another client): the
+        first reply asks, and refused, it runs with private off and says so; later replies do
+        not ask again while the refusal holds (the switch or Unlock Private still can). A reply
+        that runs with private on renews the open switch. A vault with nothing private never
+        asks. None: the saved settings as they are."""
         from keepfold import chat
 
         s = chat.get_settings()
-        if (
-            not s["sources"]["private"]
-            or self.private_unlocked
-            or not chat.has_private(self._vault())
-        ):
+        if not s["sources"]["private"] or not chat.has_private(self._vault()):
+            return None
+        if self.renew_private():
             return None
         off = {**s, "sources": {**s["sources"], "private": False}}
-        if time.monotonic() < self.private_refused_until:
+        if choice == "skip":
+            self.refuse_private()
+        held = time.monotonic() < self.private_refused_until
+        if choice == "skip" or (choice != "unlock" and held):
             emit({"t": "step", "s": "Answering without your private notes"})
             return off
         try:
@@ -146,6 +165,7 @@ class ChatRoutes:
         q = {k: (query.get(k) or [""])[0] for k in ("path", "at", "len")}
         if not q["path"]:  # no page named: not found, as /api/home/site
             raise NotFound
+        self.renew_private()  # a cited page in view is a private item in use
         try:
             return chat.passage(
                 self._vault(),

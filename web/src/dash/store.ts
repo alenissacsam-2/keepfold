@@ -115,7 +115,7 @@ async function poll() {
   const gen = privGen;
   try {
     const ver = await dapi('/api/home/version');
-    // the switch relocked (10 minutes, a minimise): the public home whole, no private item kept
+    // the switch relocked (30 minutes unused, Windows locked): the public home whole, no private item kept
     if (dash.get().priv && !ver.private) d = { ...(await dapi('/api/home')), full: true, relock: true };
     else if (ver.v !== V) d = await dapi('/api/home/delta?since=' + encodeURIComponent(String(V)) + (dash.get().priv ? '&private=1' : ''));
     dash.set({ update: ver.update || null, stale: null });

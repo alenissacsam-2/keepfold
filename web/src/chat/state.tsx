@@ -283,7 +283,20 @@ export function pkKey(e: KeyboardEvent<HTMLTextAreaElement>, ta: HTMLTextAreaEle
 /* ---- sending: POST /api/chat answers as NDJSON, one event per line ---- */
 export const stop = () => st().busy?.ctrl.abort();
 
+/** Asks first when the reply would call Windows Hello (private notes on, the switch locked, something private in the vault): unlock, or answer without them. Cancel and Esc send nothing and keep the draft. */
 export async function send() {
+  if (st().busy || !st().draft.trim()) return sendNow();
+  const r = await api<{ ask?: boolean }>('/api/chat/private', undefined, false, true).catch(() => null);
+  if (!r?.ask) return sendNow();
+  confirmDialog({
+    title: t('Use your private notes for this answer?'), ok: t('Unlock private notes'),
+    body: <p>{t('Your computer asks for your PIN, face or fingerprint once; your private notes then stay open while you use them.')}</p>,
+    alt: { label: t('Answer without them'), run: () => sendNow('skip') },
+    run: () => sendNow('unlock'),
+  });
+}
+
+async function sendNow(choice?: 'unlock' | 'skip') {
   const s0 = st();
   if (s0.busy) return;
   const text = s0.draft.trim();
@@ -306,7 +319,7 @@ export async function send() {
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: s0.id, text, ...(files.length ? { files: files.map((f) => f.id) } : {}), ...(pages.length ? { pages: pages.map((p) => p.id) } : {}) }),
+      body: JSON.stringify({ id: s0.id, text, ...(choice ? { private: choice } : {}), ...(files.length ? { files: files.map((f) => f.id) } : {}), ...(pages.length ? { pages: pages.map((p) => p.id) } : {}) }),
       signal: ctrl.signal,
     });
     if (!r.ok) {

@@ -5,7 +5,7 @@ import { t } from './i18n';
 import { PrivateLock } from './shell/Privacy';
 import { createStore, useStore } from './store';
 
-// The Private switch is the server's (10 minutes after Windows Hello, or until the window is minimised): this page only reads it and flips it.
+// The Private switch is the server's (open after Windows Hello until Windows locks, Keepfold restarts or 30 minutes pass with no private item in use): this page only reads it and flips it.
 const lock = createStore({ on: false, busy: false });
 
 const read = () => api<{ private?: boolean }>('/api/home/version', undefined, false, true).then((v) => lock.set({ on: v.private === true }), () => undefined);

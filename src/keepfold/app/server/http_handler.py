@@ -297,7 +297,7 @@ class _Handler(BaseHTTPRequestHandler):
                 stream.emit,
                 stream.cancel,
                 files=files,
-                settings=app.reply_settings(stream.emit),  # the Hello pass
+                settings=app.reply_settings(stream.emit, body.get("private")),  # the Hello pass
                 pages=body.get("pages"),  # ids picked with "#"
             )
         except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
