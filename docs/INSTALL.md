@@ -8,6 +8,8 @@ This guide assumes no programming background. Copy each command into a terminal,
 
 In paths below, `~` means your home folder: `C:\Users\<you>` on Windows, `/Users/<you>` on macOS.
 
+Prefer your AI assistant to do the steps? Paste one line from [AGENT-INSTALL.md](AGENT-INSTALL.md).
+
 ## Windows: the installer (easiest)
 
 On Windows you can skip sections 3 and 4: one program installs everything.

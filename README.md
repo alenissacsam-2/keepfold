@@ -220,6 +220,8 @@ Anyone who works with AI apps every day.
 2. **Run it.** The file is not signed, so Windows SmartScreen may say it "protected your PC": click **More info**, then **Run anyway**. Click **Install**. It needs the internet this once, for a few minutes, and no admin rights.
 3. **Open Keepfold.** A welcome guide walks you through the rest.
 
+**Let your AI assistant install it:** paste one line from [docs/AGENT-INSTALL.md](docs/AGENT-INSTALL.md).
+
 **Connect your AI apps:** [step-by-step for each app](docs/CONNECT.md). After connecting, restart Claude Code, or fully quit and reopen the Claude desktop app.
 
 Later, open Keepfold from the **Keepfold** shortcut on the desktop or in the Start menu. It starts with Windows and keeps running in the tray when you close the window.
