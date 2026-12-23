@@ -179,3 +179,9 @@ html[data-input="key"] .wg-slide, html[data-input="key"] .wg-slide[data-dir="b"]
 html[data-input="key"] .wg-more-p { transition: none; }
 @media (max-width: 599.98px) { .wg-more-t, .wg-more-in > :is(.help, .wg-ok, .st-field) { margin-inline: 16px; } }
 @media (prefers-reduced-motion: reduce) { .wg-more-p, .wg-chev { transition: none; } }
+/* step 1 has to fit a laptop screen: tighter rows and cards */
+.wg-keep .kr-row { padding-block: 4px; }
+.wg-ed { padding: 10px 12px; gap: 2px; }
+.wg-sec .help { margin-top: 4px; }
+.wg-sec { margin-bottom: 8px; }
+.wg-keep .kr-row { padding-inline: 0; }
