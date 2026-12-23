@@ -16,6 +16,13 @@
 @media (hover: hover) { .hm-open:hover { text-decoration: underline; text-underline-offset: 3px; } }
 a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 
+/* ---- the first open of a launch: the tiles fade and rise 8 px, 40 ms apart (arrive.tsx sets data-arrive on #home and --hm-i, 0 to 5, on each tile; total under 460 ms).
+   `translate` is its own property, so it never fights the layout glide's transform. Reduced motion: the fade alone; a key: nothing. ---- */
+#home[data-arrive] > :is(.hm-bento, .hm-tail) > *, #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation: hm-arrive 220ms var(--ease-out) calc(var(--hm-i, 0) * 40ms) both; }
+@keyframes hm-arrive { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { #home[data-arrive] > :is(.hm-bento, .hm-tail) > *, #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation-name: hm-fade; } }
+html[data-input="key"] #home[data-arrive] > :is(.hm-bento, .hm-tail) > *, html[data-input="key"] #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation: none; }
+
 /* ---- Needs you: one question at a time ---- */
 /* Answering the last question: the card fades out (120 ms), then it is gone and every tile below glides up to its new place (arrive.tsx's layout animation) */
 /* the last question answered: the card fades (120 ms), then its row folds shut (a grid row 1fr to 0fr, --duration-unfold) and the tiles below move up with it.
@@ -35,7 +42,7 @@ html[data-input="key"] .hm-needs-fold[data-closing] { grid-template-rows: 1fr; }
 .hm-q:focus-visible { outline: none; } /* focused by code after an answer: no ring */
 .hm-qtext { margin: 0; font-size: 16px; font-weight: 540; overflow-wrap: anywhere; text-wrap: pretty; }
 .hm-qkind { margin: 2px 0 0; font-size: 12.5px; }
-.hm-kbd { margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--fill); font: inherit; font-size: 11px; font-weight: 600; opacity: 0.8; }
+.hm-kbd { margin-left: 6px; padding: 0 5px; border-radius: 5px; background: var(--fill); font: inherit; font-size: 12.5px; font-weight: 600; opacity: 0.8; }
 @media (pointer: coarse) { .hm-kbd { display: none; } }  /* no keyboard on a phone */
 .hm-acts { display: flex; flex: none; align-items: center; gap: 6px; }
 /* the page's one filled button is Start review (Due); Yes is secondary, Not right is ghost, Later is quiet text */
@@ -91,9 +98,23 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)) { grid-template-areas: "due study study"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due"; }
   .hm-bento[data-edition="student"] > .hm-due:only-child { grid-column: 1 / -1; }
-  .hm-subj { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } /* the plans span two columns: two to a row */
-  .hm-subj li + li { border-top: 0; }
-  .hm-subj li:nth-child(n + 3) { border-top: 1px solid var(--hair); }
+  /* Done or idle, the Due tile is only a few lines: it shrinks to them (align-self) and the tiles beside it take the height it would have held. The plans move up under it
+     (Just kept and the brain tile run down both rows); with no plans the tile is a strip across the top. Each selector extends the one for its missing tiles above, so it outranks it. */
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) > .hm-due { align-self: start; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) { grid-template-areas: "due kept grew" "study kept grew"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "study kept kept"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "study grew grew"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-studying)) { grid-template-areas: "due due due" "kept kept grew"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-studying)):not(:has(> .hm-grew)) { grid-template-areas: "due due due" "kept kept kept"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-studying)):not(:has(> .hm-kept)) { grid-template-areas: "due due due" "grew grew grew"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-kept)):not(:has(> .hm-grew)) { grid-template-areas: "due due due" "study study study"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-kept)):not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due due due"; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)) .hm-subj { grid-template-columns: minmax(0, 1fr); } /* the plans in the narrow first column: one to a row */
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)) .hm-subj li:nth-child(n + 2) { border-top: 1px solid var(--hair); }
+  .hm-bento[data-edition="student"] .hm-subj { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } /* the plans span two columns: two to a row (the selector outranks the one-column rule below it) */
+  .hm-bento[data-edition="student"] .hm-subj li + li { border-top: 0; }
+  .hm-bento[data-edition="student"] .hm-subj li:nth-child(n + 3) { border-top: 1px solid var(--hair); }
+  .hm-studying[data-few] .hm-subj li { padding-block: 12px; } /* one or two plans: a little more air, and no fixed row height */
 
   /* the tail and the memory edition: rows of 12 columns (--s of them for a tile), a tile that is not drawn leaves its row to the others, stretched to one height */
   .hm-tail > *, .hm-bento[data-edition="memory"] > * {
@@ -103,6 +124,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-tail > .hm-asked { --s: 8; }
   .hm-tail > .hm-pair { --s: 7; }
   .hm-tail > .hm-back { --s: 5; }
+  .hm-bento[data-edition="memory"] > .hm-pickup { --s: 12; }
   .hm-bento[data-edition="memory"] > .hm-kept { --s: 7; }
   .hm-bento[data-edition="memory"] > .hm-grew { --s: 5; }
   .hm-bento[data-edition="memory"] > :is(.hm-people, .hm-pair, .hm-back) { --s: 4; }
@@ -115,7 +137,8 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 /* the one filled action of the page: Start review, ember fill, 48 px, at the top of the tile; its caption sits under it */
 .hm-start.k-btn { margin-top: 12px; font-weight: 600; }
 .hm-due .k-cap { margin-top: 8px; }
-.hm-due .k-bars { margin-top: 12px; }
+.hm-due .k-bars { margin-top: 6px; }
+.hm-due .hm-wkh { margin: 14px 0 0; }
 .hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
 .hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
 .hm-due-rows li span { overflow-wrap: anywhere; }
@@ -133,15 +156,15 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 @keyframes hm-kept-ring { to { opacity: 0; } }
 @media (forced-colors: active) { :is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { box-shadow: none; outline: 2px solid Highlight; } }
 /* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
-.hm-kept-item[data-main] .hm-open { font-size: 17px; font-weight: 600; font-stretch: var(--w-title); }
-.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 13.5px; }
+.hm-kept-item[data-main] .hm-open { font-size: 20px; font-weight: 600; font-stretch: var(--w-title); }
+.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 14px; }
 .hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
-.hm-kept-item:not([data-main]) .hm-open { font-size: 14.5px; font-weight: 600; }
+.hm-kept-item:not([data-main]) .hm-open { font-size: 14px; font-weight: 600; }
 .hm-dates { margin-top: 0; }
 .hm-kept-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-kept-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
 .hm-kept-list li + li { border-top: 1px solid var(--hair); }
-.hm-kept-list .hm-open { font-size: 14.5px; font-weight: 600; }
+.hm-kept-list .hm-open { font-size: 14px; font-weight: 600; }
 .hm-kind { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; }
 /* a mineral hue (the --cat tokens): a tint of it behind the icon, the hue itself on the icon */
 .hm-kind[data-hue], .hm-face[data-hue] { --hm-hue: var(--cat-1); background: color-mix(in srgb, var(--hm-hue) 16%, var(--cardbg)); color: var(--hm-hue); }
@@ -157,20 +180,22 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-subj li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
 .hm-subj li + li { border-top: 1px solid var(--hair); }
 .hm-subj li > div { min-width: 0; }
-.hm-subj .hm-open { font-size: 15px; font-weight: 600; }
+.hm-subj .hm-open { font-size: 16px; font-weight: 600; }
 /* progress rings are 3 px: the kit's ring draws 4 in its 36-unit box, which is 3.56 px at 32 px; 3.375 units is 3 px */
 .hm-subj .k-ring circle { stroke-width: 3.375; }
-.hm-pct { position: relative; display: grid; place-items: center; flex: none; }
-.hm-pct b { position: absolute; font-size: 11px; font-weight: 650; }  /* the percent sits inside its ring: an empty ring reads 0%, never an empty radio */
+.hm-pct { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; }
+.hm-pct[data-off] { box-sizing: border-box; border: 3px dotted var(--bar); border-radius: 50%; } /* a path not started: the ring's place, empty */
+.hm-pct b { position: absolute; font-size: 12.5px; font-weight: 650; }  /* the percent sits inside its ring: an empty ring reads 0%, never an empty radio */
 .hm-more { margin-top: auto; padding-top: 8px; }
 
 /* Your brain grew: the brain tile, charcoal in both themes with star-coloured text (the picture at the right). Its numbers roll (Roll.tsx). */
-.hm .hm-grew[data-tone] { --stone: #1c1917; --tx: var(--star); --tx2: var(--star-soft); color: var(--star); } /* the design system's charcoal; no token holds it yet */
+.hm .hm-grew[data-tone] { --stone: var(--stone-tile); --tx: var(--star); --tx2: var(--star-soft); color: var(--star); } /* charcoal by day, a lifted warm one at night (tokens.css), so the signature tile still stands out on the dark cards */
+:is([data-sky="night"], [data-page-night], [data-theme="dark"]) .hm .hm-grew[data-tone] { box-shadow: 0 0 0 1px var(--hair), inset 0 0 0 1px rgb(255 255 255 / 0.07); }
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-grew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 12px; }
+.hm-grew-row { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 12px; }
 .hm-grew-n { margin: 0; font-size: 84px; line-height: 0.9; }
-.hm-grew-s { margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
+.hm-grew-s { margin: auto 0 0; max-width: 24ch; font-size: 14px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }
 .hm-sky { flex: 1 1 140px; min-width: 140px; height: 96px; pointer-events: none; } /* beside the count when 140 px are left, else the line under it */
 .hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; }
@@ -187,27 +212,28 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .hm-ask { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 .hm-ask > div { min-width: 0; }
-.hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--tx); color: var(--color-eye); font-size: 12px; font-weight: 700; font-stretch: var(--w-wide); }
+.hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--tx); color: var(--color-eye); font-size: 12.5px; font-weight: 700; font-stretch: var(--w-wide); }
 .hm-ai[data-i="1"] { background: var(--cat-3); color: var(--on-primary); }
 .hm-ai[data-i="2"] { background: var(--cat-5); color: var(--on-primary); }
 .hm-ai[data-i="3"] { background: var(--fill); color: var(--tx); box-shadow: inset 0 0 0 1px var(--hair); }
 .hm-health { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--tx2); }
 .hm-health li::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--cat-4); }  /* a dot: this app was served lately */
 .hm-ask .t-label, .hm-ask-t { margin: 0; }
-.hm-ask-t { margin-top: 3px; font-size: 17px; line-height: 1.3; text-wrap: balance; }
+.hm-ask-t { margin-top: 3px; font-size: 16px; line-height: 1.3; text-wrap: balance; }
 .hm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-chips :is(button, span) { display: inline-block; max-width: 100%; padding: 5px 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12.5px; font-weight: 520; overflow-wrap: anywhere; }
 .hm-chips button { cursor: pointer; }
 @media (hover: hover) { .hm-chips button:hover { background: var(--bar); } }
 .hm-asked .hm-soft { margin: 0; }
+.hm-asked .hm-kept-head { margin-bottom: 12px; } /* room between the header and the first ask */
 .hm-asked .hm-kept-head a { display: inline-block; padding: 10px 0; margin: -10px 0; } /* a 20 px link gets a 40 px target without moving the header */
 
 /* People: up to four rows, a face, a name with the reason under it, and a quiet hide button */
-.hm-face { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; font-size: 13px; font-weight: 680; font-stretch: var(--w-title); }
+.hm-face { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; font-size: 14px; font-weight: 680; font-stretch: var(--w-title); }
 .hm-people-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-people-list li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; }
 .hm-people-list li + li { border-top: 1px solid var(--hair); }
-.hm-people .t-title { font-size: 15px; font-weight: 600; }
+.hm-people .t-title { font-size: 16px; font-weight: 600; }
 .hm-people .hm-when { margin-top: 1px; font-size: 12.5px; }
 /* the hide button: a 28 px target that shows with the row's hover or focus, always on a phone (nothing hovers there) */
 .hm-hide { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out, ease-out), transform var(--dur-hover) var(--ease-out, ease-out); }
@@ -222,10 +248,13 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 @media (forced-colors: active) { .hm-hide { color: ButtonText; opacity: 1; } }
 
 /* This week, and On this day */
-.hm-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; min-height: 100px; margin: 10px 0 0; padding: 0; list-style: none; }
+.hm-week-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; } /* the heading, and the key at its end */
+.hm-week-head .hm-key { margin: 0; }
+.hm-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; min-height: 84px; max-height: 140px; margin: 10px 0 0; padding: 0; list-style: none; }
+.hm-wk li[data-earlier] .hm-wk-dots { opacity: 0.55; } /* a day of last week (the days after today's name): fainter, its count still in its name */
 .hm-wk li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
 .hm-wk-dots { display: flex; flex-direction: column-reverse; align-items: center; gap: 5px; }
-.hm-wk-d { margin-top: 3px; font-size: 11px; font-weight: 520; color: var(--tx2); }
+.hm-wk-d { margin-top: 3px; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
 .hm-wk li[aria-current="date"] .hm-wk-d { color: var(--em); font-weight: 700; }
 .hm-kmark { --hm-hue: var(--cat-1); display: inline-block; flex: none; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--hm-hue); vertical-align: 1px; forced-color-adjust: none; } /* a kept row's kind, as a dot beside the time */
 .hm-pip { --hm-hue: var(--cat-1); display: block; flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--hm-hue); forced-color-adjust: none; }
@@ -233,14 +262,20 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-pip[data-hue="2"], .hm-kmark[data-hue="2"] { --hm-hue: var(--cat-3); }
 .hm-pip[data-hue="3"], .hm-kmark[data-hue="3"] { --hm-hue: var(--cat-4); }
 .hm-pip[data-hue="4"], .hm-kmark[data-hue="4"] { --hm-hue: var(--cat-5); }
-.hm-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--tx2); }
+.hm-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--tx2); }
 .hm-key li { display: inline-flex; align-items: center; gap: 5px; }
 .hm-key .hm-pip { width: 8px; height: 8px; }
 .hm-otd { display: flex; flex-direction: column; align-items: flex-start; padding-left: 22px; border-left: 1px solid var(--hair); }
-.hm-otd-t { margin: 10px 0 0; font-size: 17px; overflow-wrap: anywhere; }
+.hm-otd-t { margin: 10px 0 0; font-size: 16px; overflow-wrap: anywhere; }
 .hm-otd .hm-when { font-size: 14px; margin-top: 4px; }
 .hm-look { margin-top: auto; align-self: flex-end; }
 .hm-week .hm-soft, .hm-otd .hm-soft { margin-top: 12px; }
+
+/* Pick up: where you left off, and the way back in */
+.hm-pickup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.hm-pickup > div { flex: 1 1 240px; min-width: 0; }
+.hm-pickup .hm-pick-t { margin: 4px 0 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-pickup .k-btn { flex: none; }
 
 /* Ideas you came back to */
 .hm-ideas { margin: 12px 0 0; padding: 0; list-style: none; }
@@ -253,12 +288,13 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-start li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; }
 .hm-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); }
 .hm-step { margin: 0; font-weight: 600; }
-.hm-start .hm-when { font-size: 13.5px; }
+.hm-start .hm-when { font-size: 14px; }
 .hm-go { flex: none; }
 @container hm (max-width: 559.98px) { .hm-go { grid-column: 2; justify-self: start; margin-top: 6px; } }
-.hm-cli { margin-top: 10px; color: var(--tx2); font-size: 13.5px; }
+.hm-cli { margin-top: 10px; color: var(--tx2); font-size: 14px; }
 .hm-cli summary { padding: 10px 0; cursor: pointer; }
 .hm-cli .hm-when { margin: 0 0 4px; }
+.hm-cli[data-quiet] { margin: 0; padding-inline: 8px; } /* alone, with no tile around it: a row at the foot of the page */
 
 /* the dock's answer: a matte tile that opens above the glass bar */
 .hm-dockbox { display: contents; }
@@ -291,14 +327,14 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-need { flex-direction: column; align-items: stretch; gap: 10px; }
   .hm-tail > * { flex-basis: 100%; }
   .hm-bento[data-edition="memory"] > .hm-back { flex: 1 1 calc(50% - 6px); } /* the one small tile; every other tile is a row */
-  .hm-bento[data-edition="memory"] > :is(.hm-kept, .hm-grew, .hm-pair, .hm-people) { flex-basis: 100%; }
+  .hm-bento[data-edition="memory"] > :is(.hm-pickup, .hm-kept, .hm-grew, .hm-pair, .hm-people) { flex-basis: 100%; }
   .hm-big { font-size: 40px; }
   .hm-bento[data-edition="memory"] :is(.hm-due-rows, .hm-kept-item:not([data-main])) { display: none; }
   .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
   .hm-grew-n { font-size: 64px; }
   .hm-sky { height: 72px; }
   .hm-grew-s { max-width: none; font-size: 12.5px; }
-  .hm-kept-item[data-main] .hm-open { font-size: 19px; }
+  .hm-kept-item[data-main] .hm-open { font-size: 20px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }
   .hm-look { align-self: flex-start; margin-top: 12px; }
   .hm-answer { display: none; }

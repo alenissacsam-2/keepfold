@@ -424,7 +424,7 @@
   "Dry run: nothing was sent or logged.": "ड्राई रन: कुछ भेजा या लॉग नहीं किया गया।",
   "Dry run: {n} characters. Nothing was sent or logged.": "ड्राई रन: {n} अक्षर। कुछ भेजा या लॉग नहीं किया गया।",
   "Due": "ड्यू",
-  "Due each day this week: {days}": "इस हफ़्ते हर दिन देय: {days}",
+  "Due this week: {days}": "इस हफ़्ते देय: {days}",
   "Due today": "आज ड्यू",
   "Due {day}": "{day} को ड्यू",
   "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": "E से स्टेज पूरी विंडो में फैल जाता है और Esc से बाहर आते हैं; R हर कॉन्सेप्ट को इस आधार पर चमकाता है कि वह आज कितना याद है",
@@ -2627,5 +2627,13 @@
   "What you keep will show up here.": "आप जो रखेंगे, वह यहाँ दिखेगा।",
   "Your AI chats, notes and calendar become pages you can ask about.": "आपकी AI चैट, नोट्स और कैलेंडर ऐसे पेज बन जाते हैं जिनके बारे में आप पूछ सकते हैं।",
   "{reviews} due today, about {n} min.": "आज {reviews} देय हैं, लगभग {n} मिनट।",
-  "{things} about you to confirm.": "आपके बारे में {things} पक्का करने हैं।"
+  "{things} about you to confirm.": "आपके बारे में {things} पक्का करने हैं।",
+  "Due this week": "इस हफ़्ते देय",
+  "Kept, last 7 days": "रखा गया, पिछले 7 दिन",
+  "Pick up": "वहीं से शुरू करें",
+  "Continue": "जारी रखें",
+  "Not checked yet.": "अभी जाँचा नहीं।",
+  "Taught today.": "आज पढ़ाया।",
+  "Taught yesterday.": "कल पढ़ाया।",
+  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।"
 }

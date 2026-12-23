@@ -14,8 +14,12 @@ export const MIN_PER_REVIEW = 2, MIN_PER_LINE = 0.5;
 export const minutesFor = (reviews: number, lines: number) => Math.max(1, Math.round(reviews * MIN_PER_REVIEW + lines * MIN_PER_LINE));
 
 /* ---- Due today: this week, a bar a day ---- */
-/** A test's name as the tiles show it: the company (or the id) and its kind, "Acme, online test". */
-export const examTitle = (a: any): string => [a.company || a.id, a.kind].filter(Boolean).join(', ');
+/** A test's name as the tiles show it: the company (or the id) and its kind, "Acme, online test". A kind the name already holds ("Practice OA" with kind oa) is not said twice, and the code oa reads OA. */
+export function examTitle(a: any): string {
+  const name = String(a.company || a.id), kind = a.kind ? String(a.kind) : '';
+  const said = !kind || name.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(kind.toLowerCase());
+  return said ? name : `${name}, ${kind.toLowerCase() === 'oa' ? 'OA' : kind}`;
+}
 /** One thing due: a plan item (`plan`, with its state and the planner's reason) or a dated one (a test, an open loop, a decision to look at again) that is due today or late. */
 export type DueRow = { id: string; title: string; color: string | null; kind: 'plan' | 'test' | 'loop' | 'review'; state?: string; why?: string; late?: boolean };
 export type Due = { count: number; reviews: number; days: { day: string; n: number }[]; todayAt: number; rows: DueRow[] };
@@ -106,9 +110,10 @@ export function weekGrowth(h: Home, byId: Map<string, Page>, now = Date.now()): 
 }
 
 /* ---- This week: a dot for each thing kept, a column for each day, one of five hues for each kind ---- */
-export type WeekDots = { days: { day: string; hues: number[] }[]; legend: { hue: number; kind: string }[]; total: number };
+export type WeekDots = { days: { day: string; hues: number[]; earlier: boolean }[]; legend: { hue: number; kind: string }[]; total: number };
 
-/** The last seven days of the feed (today and this week, de-duplicated): the four most common kinds take hues 0 to 3, the rest share the fifth. */
+/** The last seven days of the feed (today and this week, de-duplicated), laid out Monday first like the due bars above them: a weekday after today's holds that day of the week before
+ *  (`earlier`), so every day sits in the column of its name. The four most common kinds take hues 0 to 3, the rest share the fifth. */
 export function weekDots(h: Home, personal: boolean): WeekDots | null {
   const seen = new Set<string>(), items: any[] = [];
   for (const i of [...feedItems(h, 'today', personal), ...feedItems(h, 'week', personal)]) if (isDay(i.day) && !seen.has(feedKey(i))) { seen.add(feedKey(i)); items.push(i); }
@@ -119,9 +124,9 @@ export function weekDots(h: Home, personal: boolean): WeekDots | null {
   for (const i of items) count.set(kindOf(i.kind), (count.get(kindOf(i.kind)) ?? 0) + 1);
   const kinds = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const hueOf = (k: string) => Math.min(kinds.indexOf(k), HUES - 1);
-  const end = utc(todayOf(h));
-  const days = Array.from({ length: 7 }, (_, n) => ymd(end - (6 - n) * DAY_MS)).map((day) => ({
-    day, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(kindOf(i.kind))).sort().slice(0, 5),
+  const end = utc(todayOf(h)), monday = end - ((new Date(end).getUTCDay() + 6) % 7) * DAY_MS;
+  const days = Array.from({ length: 7 }, (_, n) => ymd(end - (6 - n) * DAY_MS)).sort((a, b) => ((new Date(utc(a)).getUTCDay() + 6) % 7) - ((new Date(utc(b)).getUTCDay() + 6) % 7)).map((day) => ({
+    day, earlier: utc(day) < monday, hues: items.filter((i) => String(i.day).slice(0, 10) === day).map((i) => hueOf(kindOf(i.kind))).sort().slice(0, 5),
   }));
   const used = [...new Set(days.flatMap((d) => d.hues))].sort();
   return { days, total: days.reduce((a, d) => a + d.hues.length, 0), legend: used.map((hue) => ({ hue, kind: hue < HUES - 1 || kinds.length <= HUES ? kinds[hue] : '' })) };
@@ -148,3 +153,10 @@ export function onThisDay(h: Home): Anniversary | null {
 
 /** The minutes shown for today's reviews, in the lead line and on the review button alike: what is due plus the lines waiting for a click. */
 export const dueMinutes = (d: Due, lines: number) => minutesFor(d.count, lines);
+
+/* ---- Pick up: the chat or note worked in last ---- */
+/** The newest chat or note by its last change (else its day), digests left out: where a person left off. */
+export function lastWorked(h: Home): Page | null {
+  const at = (p: Page) => String(p.updated || p.date || '');
+  return h.pages.filter((p) => (p.kind === 'chat' || p.kind === 'note') && at(p)).sort((a, b) => at(b).localeCompare(at(a)))[0] ?? null;
+}

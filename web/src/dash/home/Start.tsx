@@ -15,11 +15,22 @@ function askDock() {
   document.dispatchEvent(new CustomEvent('kf:dock-hint', { detail: t('Tell Keepfold: DSA exam on 14 Dec') }));
 }
 
+// The terminal way, one quiet disclosure: under the steps, or alone as a row once the page holds real content.
+function CommandLine({ quiet }: { quiet?: boolean }) {
+  return (
+    <details className="hm-cli" data-quiet={quiet || undefined}>
+      <summary>{t('Use the command line')}</summary>
+      <p className="hm-when">{t('In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.')}</p>
+    </details>
+  );
+}
+
 // Start here: the first steps for a vault with nothing to show yet (nothing planned and nothing ever checked, or nothing imported). Each is a row with its own button,
 // and the first button is the page's one filled one (Due's is hidden while nothing is due). A snapshot has no app to go to, so its rows have no button. The terminal way
 // is one quiet disclosure under the rows.
-export default function Start() {
+export default function Start({ quiet }: { quiet?: boolean }) {
   const { studies, live } = useCtx();
+  if (quiet) return <CommandLine quiet />;
   const connect: Step = { title: t('Connect an AI app'), sub: t('Claude, ChatGPT, Codex and Cursor then know your preferences.'), go: t('Connect'), href: '/manage#connect' };
   const steps: Step[] = studies ? [
     { title: t('Add your next test'), sub: t('Tell Keepfold the subject and the date.'), go: t('Add a test'), onGo: askDock },
@@ -42,10 +53,7 @@ export default function Start() {
           </li>
         ))}
       </ol>
-      <details className="hm-cli">
-        <summary>{t('Use the command line')}</summary>
-        <p className="hm-when">{t('In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.')}</p>
-      </details>
+      <CommandLine />
     </Tile>
   );
 }

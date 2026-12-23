@@ -2646,6 +2646,15 @@
     ],
     "plural": false
   },
+  "Continue": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Pickup.tsx"
+    ],
+    "plural": false
+  },
   "Continue anyway": {
     "where": [
       "app"
@@ -3820,7 +3829,16 @@
     ],
     "plural": false
   },
-  "Due each day this week: {days}": {
+  "Due this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
+  "Due this week: {days}": {
     "where": [
       "dash"
     ],
@@ -6865,6 +6883,15 @@
     ],
     "plural": false
   },
+  "Kept, last 7 days": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Week.tsx"
+    ],
+    "plural": false
+  },
   "Kept.": {
     "where": [
       "app",
@@ -8951,6 +8978,15 @@
     ],
     "plural": false
   },
+  "Not checked yet.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Not cleared": {
     "where": [
       "dash"
@@ -10483,6 +10519,15 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Pick up": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Pickup.tsx"
     ],
     "plural": false
   },
@@ -13778,6 +13823,15 @@
     ],
     "plural": false
   },
+  "Taught today.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Taught yesterday, not yet checked": {
     "where": [
       "dash"
@@ -13787,12 +13841,30 @@
     ],
     "plural": false
   },
+  "Taught yesterday.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Taught {n} days ago, not yet checked": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Taught {n} days ago.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -14580,7 +14652,6 @@
     ],
     "files": [
       "src/dash/home/Kept.tsx",
-      "src/dash/home/Week.tsx",
       "src/dash/study/Study.tsx",
       "src/screens/tonight.tsx"
     ],

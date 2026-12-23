@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from test_app import (  # noqa: F401  (a fixture)
     fakes,
 )
+from test_web_dash_home import HOME as HOME_READY
 from test_web_dash_home import TODAY, rich
 
 TOAST = "(document.querySelector('.toast-msg') || {}).textContent || ''"
@@ -54,7 +55,7 @@ window.__stub['/api/xray'] = { clients: [
 """
 
 
-HOME = "!!document.querySelector('#home .hm-bento')"
+HOME = HOME_READY
 
 
 def _ago(hours: float) -> str:

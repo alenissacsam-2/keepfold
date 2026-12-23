@@ -423,7 +423,7 @@
   "Dry run: nothing was sent or logged.": "ഡ്രൈ റൺ: ഒന്നും അയച്ചില്ല, ലോഗ് ചെയ്തില്ല.",
   "Dry run: {n} characters. Nothing was sent or logged.": "ഡ്രൈ റൺ: {n} അക്ഷരങ്ങൾ. ഒന്നും അയച്ചില്ല, ലോഗ് ചെയ്തില്ല.",
   "Due": "ബാക്കി",
-  "Due each day this week: {days}": "ഈ ആഴ്ച ഓരോ ദിവസവും ചെയ്യേണ്ടത്: {days}",
+  "Due this week: {days}": "ഈ ആഴ്ച ചെയ്യേണ്ടത്: {days}",
   "Due today": "ഇന്ന് വേണ്ടത്",
   "Due {day}": "{day}-ന് വേണം",
   "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": "E സ്റ്റേജിനെ വിൻഡോ മുഴുവൻ നിറയ്ക്കുന്നു, Esc അതിൽ നിന്ന് പുറത്തുകടക്കുന്നു; ഓരോ ആശയത്തെയും ഇന്ന് എത്ര നന്നായി ഓർമ്മയുണ്ടെന്നതനുസരിച്ച് R തെളിയിക്കുന്നു",
@@ -2626,5 +2626,13 @@
   "What you keep will show up here.": "നിങ്ങൾ സൂക്ഷിക്കുന്നത് ഇവിടെ കാണാം.",
   "Your AI chats, notes and calendar become pages you can ask about.": "നിങ്ങളുടെ AI ചാറ്റുകളും നോട്ടുകളും കലണ്ടറും നിങ്ങൾക്ക് ചോദിക്കാവുന്ന പേജുകൾ ആകും.",
   "{reviews} due today, about {n} min.": "ഇന്ന് {reviews} ചെയ്യാനുണ്ട്, ഏകദേശം {n} മിനിറ്റ്.",
-  "{things} about you to confirm.": "നിങ്ങളെക്കുറിച്ചുള്ള {things} സ്ഥിരീകരിക്കാനുണ്ട്."
+  "{things} about you to confirm.": "നിങ്ങളെക്കുറിച്ചുള്ള {things} സ്ഥിരീകരിക്കാനുണ്ട്.",
+  "Due this week": "ഈ ആഴ്ച ചെയ്യേണ്ടത്",
+  "Kept, last 7 days": "സൂക്ഷിച്ചത്, കഴിഞ്ഞ 7 ദിവസം",
+  "Pick up": "നിർത്തിയിടത്തുനിന്ന് തുടരുക",
+  "Continue": "തുടരുക",
+  "Not checked yet.": "ഇതുവരെ പരിശോധിച്ചില്ല.",
+  "Taught today.": "ഇന്ന് പഠിപ്പിച്ചു.",
+  "Taught yesterday.": "ഇന്നലെ പഠിപ്പിച്ചു.",
+  "Taught {n} days ago.": "{n} ദിവസം മുമ്പ് പഠിപ്പിച്ചു."
 }

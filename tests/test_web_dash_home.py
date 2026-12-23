@@ -243,7 +243,8 @@ window.fetch = (u, o) => {
   return f0(u, o);
 };
 """
-HOME = "!!document.querySelector('#home .hm-bento')"
+# The first open of a launch staggers the tiles in and rolls the counts up (arrive.tsx); a test that measures a tile or reads a count starts after both are over.
+HOME = "!!document.querySelector('#home .hm-bento') && !document.querySelector('#home[data-arrive], .k-roll-out') && !document.querySelector('.hm-due .k-roll[aria-label=\"0\"]')"
 
 
 def app(home=None, extra: str = "", version=None) -> list:
