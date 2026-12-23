@@ -47,6 +47,17 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transp
 .jobline[data-state="idle"] {
   position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; clip-path: inset(50%);
 }
+/* the line slides up in (--dur-toast-in) and down out (--dur-toast-out, JobLine.tsx keeps it mounted that long); the toast stack follows by --job-h (.toasts). A key or reduced motion: a fade. */
+.jobline:not([data-state="idle"]) { animation: job-in var(--dur-toast-in) var(--ease-out) backwards; }
+.jobline[data-leaving] { opacity: 0; transform: translateY(100%); transition: opacity var(--dur-toast-out) var(--ease-exit), transform var(--dur-toast-out) var(--ease-exit); }
+@keyframes job-in { from { opacity: 0; transform: translateY(100%); } }
+@keyframes job-fade { from { opacity: 0; } }
+html[data-input="key"] .jobline:not([data-state="idle"]) { animation-name: job-fade; }
+html[data-input="key"] .jobline[data-leaving] { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .jobline:not([data-state="idle"]) { animation-name: job-fade; }
+  .jobline[data-leaving] { transform: none; }
+}
 .job-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .job-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
 .job-bar { position: absolute; top: -1px; left: 0; right: 0; height: 2px; overflow: hidden; }
@@ -69,7 +80,7 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transp
 .readonly { margin: 0; padding: 8px 16px; background: var(--color-sheet); border-bottom: 1px solid var(--color-edge); }
 
 /* ---- toast (X2) ---- */
-.toasts { position: fixed; right: 24px; bottom: calc(24px + var(--job-h)); z-index: 50; width: min(400px, calc(100vw - 32px)); }
+.toasts { position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(400px, calc(100vw - 32px)); transform: translateY(calc(-1 * var(--job-h))); transition: transform var(--dur-toast-in) var(--ease-out); } /* above the job line, which slides in as it moves */
 .toast {
   position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 16px; overflow: hidden;
   background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-drawer);

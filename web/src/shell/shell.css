@@ -184,7 +184,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 
 /* the job line and the toasts sit above the dock or the tab bar */
 .ks .jobline { bottom: var(--ks-bottom); margin-inline: 0; border-radius: 16px; }
-:root .toasts { bottom: calc(24px + var(--job-h) + var(--ks-bottom)); }
+:root .toasts { bottom: calc(24px + var(--ks-bottom)); }
 
 /* ---- the first load: shapes laid out like a page, never a lone spinner (decoration only) ---- */
 .ks-skel { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }
