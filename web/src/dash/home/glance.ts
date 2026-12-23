@@ -14,25 +14,28 @@ export const MIN_PER_REVIEW = 2, MIN_PER_LINE = 0.5;
 export const minutesFor = (reviews: number, lines: number) => Math.max(1, Math.round(reviews * MIN_PER_REVIEW + lines * MIN_PER_LINE));
 
 /* ---- Due today: this week, a bar a day ---- */
-export type DueRow = { id: string; title: string; color: string | null };
+/** A test's name as the tiles show it: the company (or the id) and its kind, "Acme, online test". */
+export const examTitle = (a: any): string => [a.company || a.id, a.kind].filter(Boolean).join(', ');
+/** One thing due: a plan item (`plan`, with its state and the planner's reason) or a dated one (a test, an open loop, a decision to look at again) that is due today or late. */
+export type DueRow = { id: string; title: string; color: string | null; kind: 'plan' | 'test' | 'loop' | 'review'; state?: string; why?: string; late?: boolean };
 export type Due = { count: number; reviews: number; days: { day: string; n: number }[]; todayAt: number; rows: DueRow[] };
 
 /** The things due this week by day (Monday first): today's plan, and the dated things (tests, loops, decisions to revisit) on their days. */
 export function dueWeek(h: Home, byId: Map<string, Page>): Due {
   const today = todayOf(h), start = utc(today) - ((new Date(utc(today)).getUTCDay() + 6) % 7) * DAY_MS;
-  const dated: { id: string; title: string; day: string }[] = [
-    ...((h.exams || h.assessments || []) as any[]).filter((a) => isDay(a.date) && (a.days_left ?? 0) >= 0).map((a) => ({ id: a.id, title: [a.company || a.id, a.kind].filter(Boolean).join(', '), day: String(a.date).slice(0, 10) })),
-    ...((h.loops || []) as any[]).filter((l) => isDay(l.due)).map((l) => ({ id: l.id, title: l.title, day: String(l.due).slice(0, 10) })),
-    ...((h.follow_ups || []) as any[]).filter((f) => isDay(f.review_on)).map((f) => ({ id: f.id, title: f.title, day: String(f.review_on).slice(0, 10) })),
+  const dated: { id: string; title: string; day: string; kind: DueRow['kind'] }[] = [
+    ...((h.exams || h.assessments || []) as any[]).filter((a) => isDay(a.date) && (a.days_left ?? 0) >= 0).map((a) => ({ id: a.id, title: examTitle(a), day: String(a.date).slice(0, 10), kind: 'test' as const })),
+    ...((h.loops || []) as any[]).filter((l) => isDay(l.due)).map((l) => ({ id: l.id, title: l.title, day: String(l.due).slice(0, 10), kind: 'loop' as const })),
+    ...((h.follow_ups || []) as any[]).filter((f) => isDay(f.review_on)).map((f) => ({ id: f.id, title: f.title, day: String(f.review_on).slice(0, 10), kind: 'review' as const })),
   ];
-  const plan = ((h.today || []) as any[]).map((i) => ({ id: i.id as string, title: i.title as string, day: today }));
+  const plan = ((h.today || []) as any[]).map((i) => ({ id: i.id as string, title: i.title as string, day: today, kind: 'plan' as const, state: i.state as string | undefined, why: i.why as string | undefined }));
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = ymd(start + i * DAY_MS);
     return { day, n: dated.filter((d) => d.day === day).length + (day === today ? plan.length : 0) };
   });
   // a loop or decision already overdue is due today too
   const late = dated.filter((d) => d.day < today);
-  const rows = [...plan, ...dated.filter((d) => d.day === today), ...late].map((r): DueRow => ({ id: r.id, title: r.title, color: regionColor(h, byId.get(r.id)?.cluster) }));
+  const rows = [...plan, ...dated.filter((d) => d.day === today), ...late].map((r): DueRow => ({ ...r, color: regionColor(h, byId.get(r.id)?.cluster), late: r.day < today }));
   const at = days.findIndex((d) => d.day === today);
   if (at >= 0) days[at].n += late.length;
   return { count: rows.length, reviews: plan.length, days, todayAt: at, rows };

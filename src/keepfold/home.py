@@ -433,6 +433,7 @@ class HomeCache:
                 **data,
                 "next_up": _next_up(data, parts, scan["day"]),
                 "exams": [a for a in data["assessments"] if a["date"]],
+                "reviewed_today": _reviewed_today(parts, scan["day"]),
                 "cold_check": bool(
                     cold_due(parts["states"], parts["catalog"], parts["hidden"], scan["day"])
                 ),
@@ -978,6 +979,21 @@ def _stabilities_by_subject(look: _Lookup, states: dict, hidden: set) -> dict:
         ):
             sharp.setdefault(subj["id"], []).append(st.stability)
     return sharp
+
+
+def _reviewed_today(parts: dict, day: str) -> int:
+    """How many concepts were graded today (a fact about today, never a streak): a fold over the
+    events, derived at each build and stored nowhere. A private concept is not counted."""
+    return len(
+        {
+            o
+            for e in live(parts["events"])
+            if e.get("kind") == "grade"
+            and e.get("day") == day
+            and (o := _obj(e))
+            and o not in parts["hidden"]
+        }
+    )
 
 
 def _next_up(data: dict, parts: dict, day: str) -> list[dict]:

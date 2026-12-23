@@ -412,7 +412,7 @@ def test_hostile_loops_follow_ups_and_ideas_are_text_on_the_due_and_back_tiles(t
             wait(400),
             E(
                 "x",
-                "[document.querySelectorAll('.hm-due img, .hm-due script, .hm-due a').length, window.__x || null, [...document.querySelectorAll('.hm-due-rows li span')].map((e) => e.textContent)]",
+                "[document.querySelectorAll('.hm-due img, .hm-due script, .hm-due a').length, window.__x || null, [...document.querySelectorAll('.hm-due-rows .hm-dr-t')].map((e) => e.textContent)]",
             ),
         ],
         init=app(d, ""),

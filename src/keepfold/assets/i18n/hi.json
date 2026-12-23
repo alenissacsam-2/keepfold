@@ -76,7 +76,6 @@
   ", {n} waiting": ", {n} इंतज़ार में",
   "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ फ़िल्टर पर जाता है (Esc उसे साफ़ करके छोड़ देता है), V ब्रेन, गैलेक्सी और सूची के बीच बदलता है",
   "/keepfold review · paste in Claude": "/keepfold review · Claude में पेस्ट करें",
-  "/keepfold review · paste in Claude ({time})": "/keepfold review · Claude में पेस्ट करें ({time})",
   "1 to {n}": "1 से {n}",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "कल 2 मिनट की कोल्ड जाँच: किसी भी AI ऐप से {cmd} कहें।",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "हर क्लस्टर एक तंत्र है और उसकी यादें उसके चारों ओर घूमती हैं। वेबसाइटें गैलेक्सी को घेरती हैं, हर तरह की एक चाप।",
@@ -2625,5 +2624,21 @@
   "Weekly review": "हफ़्ते का रिव्यू",
   "Look back at my week and set up the next one in about fifteen minutes.": "लगभग पंद्रह मिनट में मेरे हफ़्ते को पलटकर देखें और अगले हफ़्ते की तैयारी करें।",
   "Write in my voice": "मेरे लहजे में लिखें",
-  "Draft emails, posts and notes so they sound like me, not like a template.": "ईमेल, पोस्ट और नोट्स ऐसे लिखें कि वे मेरे जैसे लगें, किसी टेम्पलेट जैसे नहीं।"
+  "Draft emails, posts and notes so they sound like me, not like a template.": "ईमेल, पोस्ट और नोट्स ऐसे लिखें कि वे मेरे जैसे लगें, किसी टेम्पलेट जैसे नहीं।",
+  "Copy for Claude": "Claude के लिए कॉपी करें",
+  "Next review on {day}.": "अगला रिवीज़न {day} को।",
+  "Next test": "अगला टेस्ट",
+  "Next: {title} on {day}.": "आगे: {title}, {day} को।",
+  "Nothing due.": "कुछ देय नहीं है।",
+  "Overdue": "ओवरड्यू",
+  "{kind}, {when}": "{kind}, {when}",
+  "{title}, {when}": "{title}, {when}",
+  "{n} card, about {min} min | {n} cards, about {min} min": {
+    "one": "{n} कार्ड, लगभग {min} मिनट",
+    "other": "{n} कार्ड, लगभग {min} मिनट"
+  },
+  "{n} other thing is due. | {n} other things are due.": {
+    "one": "{n} और चीज़ ड्यू है।",
+    "other": "{n} और चीज़ें ड्यू हैं।"
+  }
 }

@@ -1,7 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Btn } from '../../kit';
+import { createStore, useStore } from '../../store';
 import { t, tn } from '../../i18n';
 import { ApiError, dapi } from '../api';
 import { keyHold } from '../layers';
@@ -11,7 +12,7 @@ import { LIVE } from '../mode';
 // question taken from a past ask on that concept and the answer recorded with it (else the page's first lines), all plain text;
 // POST /api/study/review records one self-rating as a grade, and the server stamps every field but the concept and the rating.
 // Live only: a snapshot has no app to ask, so there the button is not drawn.
-type Card = { id: string; title: string; question: string; answer: string };
+export type Card = { id: string; title: string; question: string; answer: string };
 type Queue = { cards: Card[]; due: number };
 
 // the rating is the number sent (1 to 4) and the key that gives it
@@ -58,7 +59,10 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
     const go = () => { const el = document.querySelector<HTMLElement>('.st4-rv [data-st4-next]'); if (el && document.activeElement !== el) el.focus(); };
     go();
     const id = setTimeout(go, 40); // the dialog gives focus to its popup when the button that had it goes; take it back
-    return () => clearTimeout(id);
+    // ...and when it does that later than 40 ms (a busy page): whenever the popup itself holds focus, the next action takes it
+    const back = (e: FocusEvent) => { if ((e.target as HTMLElement).classList?.contains('st4-rv')) go(); };
+    document.addEventListener('focusin', back);
+    return () => { clearTimeout(id); document.removeEventListener('focusin', back); };
   }, [at, shown]);
 
   const rate = async (rating: number) => {
@@ -128,23 +132,39 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
   );
 }
 
+// One list for the whole page: the Study button and Home's Start review read it, so a review done on one is gone from the other.
+const due = createStore<Queue>({ cards: [], due: 0 });
+let asked = false;
+const load = () => (LIVE ? dapi<Queue>('/api/study/review').then((q) => due.set(q), () => {}) : Promise.resolve());
+
+/** The due cards: GET /api/study/review (live only; a snapshot has no app to ask, so the list stays empty), asked once when the first part mounts. `load` asks again, and the promise ends when the list is in. */
+export function useReviewQueue() {
+  useEffect(() => { if (!asked) { asked = true; void load(); } }, []);
+  return { queue: useStore(due), load };
+}
+
+/** The review itself, in a dialog over whatever page opened it. `onClose` runs on every way out (Done, the X, Esc); `finalFocus` says where focus goes then. */
+export function ReviewDialog({ open, cards, onClose, finalFocus }: { open: boolean; cards: Card[]; onClose: () => void; finalFocus?: () => HTMLElement | null }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="scrim st4-rv-scrim" />
+        <Dialog.Popup className="st4-rv" aria-modal="true" initialFocus={() => document.querySelector<HTMLElement>('.st4-rv [data-st4-next]')} finalFocus={finalFocus}>
+          <Session cards={cards} close={onClose} />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 /** The overview's button ("Review 5 due with a question") and the review it opens. Drawn only in the live app and only while a card is due. */
 export function ReviewEntry() {
-  const [q, setQ] = useState<Queue>({ cards: [], due: 0 }), [open, setOpen] = useState(false);
-  const load = useCallback(() => { if (LIVE) dapi<Queue>('/api/study/review').then(setQ, () => {}); }, []);
-  useEffect(load, [load]);
+  const { queue: q, load } = useReviewQueue(), [open, setOpen] = useState(false);
   if (!LIVE || !q.cards.length) return null;
   return (
     <>
       <Btn variant="secondary" className="st4-review" onClick={() => setOpen(true)}>{t('Review {n} due with a question', { n: q.due })}</Btn>
-      <Dialog.Root open={open} onOpenChange={(o) => { if (!o) { setOpen(false); load(); } }}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="scrim st4-rv-scrim" />
-          <Dialog.Popup className="st4-rv" aria-modal="true" initialFocus={() => document.querySelector<HTMLElement>('.st4-rv [data-st4-next]')}>
-            <Session cards={q.cards} close={() => { setOpen(false); load(); }} />
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ReviewDialog open={open} cards={q.cards} onClose={() => { setOpen(false); void load(); }} />
     </>
   );
 }

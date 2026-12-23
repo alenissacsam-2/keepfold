@@ -132,15 +132,6 @@
     ],
     "plural": false
   },
-  "/keepfold review · paste in Claude ({time})": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Due.tsx"
-    ],
-    "plural": false
-  },
   "1 to {n}": {
     "where": [
       "dash"
@@ -2678,7 +2669,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Drawer.tsx"
+      "src/dash/brain/Drawer.tsx",
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -2819,6 +2811,15 @@
     "files": [
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Copy for Claude": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -3513,9 +3514,11 @@
   },
   "Done for today": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Due.tsx",
       "src/screens/review.tsx",
       "src/screens/tonight.tsx"
     ],
@@ -8235,6 +8238,15 @@
     ],
     "plural": false
   },
+  "Next review on {day}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Next section": {
     "where": [
       "dash"
@@ -8250,6 +8262,15 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Next test": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -8295,6 +8316,15 @@
     ],
     "files": [
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Next: {title} on {day}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -9178,6 +9208,15 @@
     ],
     "plural": false
   },
+  "Nothing due.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Nothing else needs you. Keepfold saves and tidies the rest itself.": {
     "where": [
       "app"
@@ -9238,7 +9277,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx",
       "src/dash/home/Lead.tsx"
     ],
     "plural": false
@@ -10153,6 +10191,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Overdue": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -13815,9 +13862,11 @@
   },
   "Test": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Due.tsx",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx"
     ],
@@ -15222,9 +15271,11 @@
   },
   "Up next": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Due.tsx",
       "src/screens/queue.tsx"
     ],
     "plural": false
@@ -16535,6 +16586,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/Due.tsx",
       "src/dash/study/Review.tsx"
     ],
     "plural": true
@@ -17458,6 +17510,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/dueNext.ts",
       "src/dash/study/pathwords.ts"
     ],
     "plural": true
@@ -18298,6 +18351,7 @@
       "src/capture.ts",
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts",
+      "src/dash/home/dueNext.ts",
       "src/dash/study/pathwords.ts"
     ],
     "plural": false
@@ -18783,6 +18837,15 @@
     ],
     "plural": false
   },
+  "{kind}, {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "{kind}: {result}": {
     "where": [
       "dash"
@@ -19156,6 +19219,15 @@
     ],
     "plural": true
   },
+  "{n} card, about {min} min | {n} cards, about {min} min": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": true
+  },
   "{n} change | {n} changes": {
     "where": [
       "app"
@@ -19405,7 +19477,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Due.tsx",
       "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
@@ -19540,6 +19611,15 @@
       "src/screens/setup.tsx"
     ],
     "plural": false
+  },
+  "{n} other thing is due. | {n} other things are due.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": true
   },
   "{n} page that day | {n} pages that day": {
     "where": [
@@ -19912,6 +19992,15 @@
     ],
     "files": [
       "src/cards.tsx"
+    ],
+    "plural": false
+  },
+  "{title}, {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
