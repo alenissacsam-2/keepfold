@@ -1006,3 +1006,33 @@ def test_hidden_parse_child_command_answers_one_request():
     assert r.exit_code == 0, r.output
     assert "Hello child" in r.output and len(r.output.strip().splitlines()) == 1
     assert "_parse-child" not in CliRunner().invoke(app, ["--help"]).output
+
+
+def _cmap_bomb_pdf(mb: int) -> bytes:
+    """A text PDF whose font carries a ToUnicode CMap of `mb` MB of bfchar lines."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
+
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(_pdf("hello"))))
+    font = w.pages[0]["/Resources"]["/Font"]["/F1"].get_object()
+    cmap = DecodedStreamObject()
+    line = b"<0041> <0041>\n"
+    cmap.set_data(b"beginbfchar\n" + line * (mb * 2**20 // len(line)) + b"endbfchar\n")
+    font[NameObject("/ToUnicode")] = w._add_object(cmap)
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+def test_a_pdf_with_a_huge_cmap_does_not_use_unbounded_memory():
+    """pypdf 7.2 fixed the excessive-memory advisory: a 40 MB CMap is read (or refused) in
+    bounded memory, never blowing up, and the PDF path still returns a tuple or a skip."""
+    import tracemalloc
+
+    data = _cmap_bomb_pdf(40)
+    tracemalloc.start()
+    got = more_sources._pdf_pages(data, 10**6)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert got == "unreadable" or got[3] == 1
+    assert peak < 200 * 2**20

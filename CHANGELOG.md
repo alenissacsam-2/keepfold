@@ -4,6 +4,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Security
+
+- pypdf 7.2 (the lock has 7.4.2) so a crafted PDF cannot use excessive memory through its CMap entries.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added
