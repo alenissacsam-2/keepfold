@@ -480,8 +480,12 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
             NEXT,
             wait(60),
             ev(
+                "getComputedStyle(document.querySelector('.wg-slide')).animationName"
+            ),  # first the old screen fades out (wg-out) ...
+            wait(150),
+            ev(
                 "[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"
-            ),
+            ),  # ... then the new one slides in
             until_skip(
                 "!document.getAnimations().some((a) => (a.animationName || '').startsWith('wg-'))",
                 5000,
@@ -496,7 +500,10 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
     )
     clean(out)
     assert (
-        out["v"][0][:2] == ["f", "wg-fwd"] and out["v"][1] == [] and out["v"][2] == "b"
+        out["v"][0] == "wg-out"
+        and out["v"][1][:2] == ["f", "wg-fwd"]
+        and out["v"][2] == []
+        and out["v"][3] == "b"
     )  # forward slides from the right; none left running after
 
 

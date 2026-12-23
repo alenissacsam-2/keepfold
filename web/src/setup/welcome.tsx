@@ -380,7 +380,8 @@ function Landed({ text, ts }: { text: string; ts: string }) {
 function StepTry({ d }: { d: D }) {
   const s = useStore(wg), k = s.ticks;
   const [A, B, a, b] = wgAB(d);
-  const where = [t('{app}, a new chat', { app: A }), A, t('{app}, a new chat', { app: B })];
+  const up = (x: string) => x.charAt(0).toUpperCase() + x.slice(1); // the plain fallbacks (your AI app) start a line
+  const where = [t('{app}, a new chat', { app: up(A) }), up(A), t('{app}, a new chat', { app: up(B) })];
   const said = [k.a && tn(k.a.n, '{client} asked Keepfold about you at {time} and got {n} line.', '{client} asked Keepfold about you at {time} and got {n} lines.', { client: k.a.client, time: wgHM(k.a.ts) }), null,
     k.b && tn(k.b.n, '{client} asked Keepfold and got {n} line. A second app knows you.', '{client} asked Keepfold and got {n} lines. A second app knows you.', { client: k.b.client })];
   const prompts = WG_TRY[s.picks[0]] || WG_TRY.any;

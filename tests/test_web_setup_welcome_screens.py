@@ -64,9 +64,9 @@ STEP1 = {
     "title": "What brings you to Keepfold?",
     "next": "Next",
     "back": True,
-    "done": True,
+    "done": False,
     "now": "1",
-}  # done: the notes folder is set up
+}  # no Done mark on step 1 (the notes folder being set up is not a step to tick)
 
 
 @pytest.mark.slow
