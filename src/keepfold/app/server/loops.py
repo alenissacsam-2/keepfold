@@ -1,5 +1,5 @@
-"""The app's background threads: the idle watch, the live import, the chat import and the quiet
-update check.
+"""The app's background threads: the idle watch, the live import, the chat import, the routines
+and the quiet update check.
 
 Each loop sleeps on `app.stop`, so Quit wakes it at once. Every step runs through
 `night.health.step`, which records its result for Status; a step that fails is echoed as one
@@ -25,6 +25,7 @@ __all__ = (
     "auto",
     "tidy",
     "chats",
+    "routines",
     "updates",
 )
 
@@ -195,6 +196,17 @@ def chats(app, echo) -> None:
         if app.read_only():  # imports, harvest, rules refresh: all write
             continue
         _chat_pass(app, echo)
+
+
+def routines(app, echo) -> None:
+    """The owner's routines (keepfold.routines): a tick every POLL_S seconds, each action
+    through night.health. Other parts add actions with `routines.register_action`."""
+    from keepfold import routines as rt
+
+    while not app.stop.wait(rt.POLL_S):
+        if app.root is None or not (app.root / ".keepfold").is_dir() or app.read_only():
+            continue
+        _attempt(echo, "keepfold app: routines failed: {why}", lambda: rt.tick(app))
 
 
 def updates(app, echo) -> None:

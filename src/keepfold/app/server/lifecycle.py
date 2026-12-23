@@ -20,7 +20,7 @@ from keepfold.secret_rules import log_exc as _log_exc
 from . import opener
 from .application import App
 from .http_handler import _handler
-from .loops import auto, chats, updates, watch
+from .loops import auto, chats, routines, updates, watch
 from .web import HOST
 
 __all__ = (
@@ -322,6 +322,9 @@ def _start_threads(srv, app: App, idle: bool, echo, safe: bool) -> None:
     ).start()
     threading.Thread(
         target=chats, args=(app, echo), daemon=True, name="keepfold-app-chat-import"
+    ).start()
+    threading.Thread(
+        target=routines, args=(app, echo), daemon=True, name="keepfold-app-routines"
     ).start()
     threading.Thread(
         target=updates, args=(app, echo), daemon=True, name="keepfold-app-updates"

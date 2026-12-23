@@ -2656,5 +2656,12 @@
   "Not checked yet.": "अभी जाँचा नहीं।",
   "Taught today.": "आज पढ़ाया।",
   "Taught yesterday.": "कल पढ़ाया।",
-  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।"
+  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।",
+  "Time for your review.": "आपके रिवीज़न का समय हो गया है।",
+  "A deadline is near. Open Keepfold to see it.": "डेडलाइन पास है। देखने के लिए Keepfold खोलें।",
+  "This week: {sessions} sessions, {correct} of {grades} answers right.": "इस हफ़्ते: {sessions} सेशन, {grades} में से {correct} जवाब सही।",
+  "{n} thing is due. Open Keepfold to see it. | {n} things are due. Open Keepfold to see them.": {
+    "one": "{n} चीज़ बाकी है। देखने के लिए Keepfold खोलें।",
+    "other": "{n} चीज़ें बाकी हैं। देखने के लिए Keepfold खोलें।"
+  }
 }

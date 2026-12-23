@@ -2655,5 +2655,12 @@
   "Not checked yet.": "ഇതുവരെ പരിശോധിച്ചില്ല.",
   "Taught today.": "ഇന്ന് പഠിപ്പിച്ചു.",
   "Taught yesterday.": "ഇന്നലെ പഠിപ്പിച്ചു.",
-  "Taught {n} days ago.": "{n} ദിവസം മുമ്പ് പഠിപ്പിച്ചു."
+  "Taught {n} days ago.": "{n} ദിവസം മുമ്പ് പഠിപ്പിച്ചു.",
+  "Time for your review.": "നിങ്ങളുടെ റിവിഷന് സമയമായി.",
+  "A deadline is near. Open Keepfold to see it.": "ഡെഡ്‌ലൈൻ അടുത്തു. കാണാൻ Keepfold തുറക്കുക.",
+  "This week: {sessions} sessions, {correct} of {grades} answers right.": "ഈ ആഴ്ച: {sessions} സെഷനുകൾ, {grades}-ൽ {correct} ഉത്തരം ശരി.",
+  "{n} thing is due. Open Keepfold to see it. | {n} things are due. Open Keepfold to see them.": {
+    "one": "{n} കാര്യം ബാക്കിയുണ്ട്. കാണാൻ Keepfold തുറക്കുക.",
+    "other": "{n} കാര്യങ്ങൾ ബാക്കിയുണ്ട്. കാണാൻ Keepfold തുറക്കുക."
+  }
 }
