@@ -64,9 +64,9 @@ STEP1 = {
     "title": "What brings you to Keepfold?",
     "next": "Next",
     "back": True,
-    "done": True,
+    "done": False,
     "now": "1",
-}  # done: the notes folder is set up
+}  # no Done mark on step 1 (the notes folder being set up is not a step to tick)
 
 
 @pytest.mark.slow
@@ -380,7 +380,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             ev(
                 "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-body').textContent.includes('Keepfold found these. Pick the ones you want to know you.'), document.querySelector('#wg-body').textContent.includes('Found on this computer; not connected.'), "
                 + cb
-                + ".getAttribute('aria-checked'), document.querySelector('#wg-next').dataset.variant, document.querySelector('#wg-connect').dataset.variant, document.querySelector('#wg-connect').textContent]"
+                + ".getAttribute('aria-checked'), document.querySelector('#wg-next').dataset.variant, document.querySelector('#wg-connect').dataset.variant, document.querySelector('#wg-connect').textContent, document.querySelector('#wg-next').hidden]"
             ),
             click("#wg-cb-x [role=checkbox]"),
             wait(200),
@@ -431,10 +431,10 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
     assert (
         v[0][:4] == ["Step 2 of 4", True, True, "true"]
         and v[0][5] == "primary"
-        and v[0][4] == "ghost"
-        and v[0][6] == "Connect 1 app"
-    )  # one primary in the footer, Connect: Next steps back to a ghost
-    assert v[1] == ["Connect 0 apps", True]
+        and v[0][6] == "Connect and continue"
+        and v[0][7] is True
+    )  # one primary in the footer, Connect and continue; Next is out of the way
+    assert v[1] == ["Connect and continue", True]
     assert (
         v[2] == ["Apply these changes?", True] and v[3] == []
     )  # nothing written before the confirm

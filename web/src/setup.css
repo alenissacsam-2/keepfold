@@ -99,8 +99,12 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 .wg-body { padding-bottom: 16px; }
 .wg-slide { position: relative; animation: wg-fwd var(--duration-unfold) var(--ease-fold); }
 .wg-slide[data-dir="b"] { animation-name: wg-back; }
+.wg-slide[data-out] { animation: wg-out 110ms var(--ease-fold) forwards; }
+.wg-slide[data-out][data-dir="b"] { animation-name: wg-out-b; }
 @keyframes wg-fwd { from { opacity: 0; transform: translateX(12px); } }
 @keyframes wg-back { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes wg-out { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes wg-out-b { to { opacity: 0; transform: translateX(8px); } }
 @media (prefers-reduced-motion: reduce) { .wg-slide, .wg-slide[data-dir="b"] { animation: none; } } /* the Back rule above names a longer selector, so it needs its own line here */
 .wg-lead { margin: 0 0 12px; padding: 0 24px; color: var(--tx2); }
 .wg-sec { margin-bottom: 12px; padding: 0 24px; }
@@ -126,7 +130,8 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 .wg-connect-pin { flex: 1 1 100%; min-height: 52px; font-size: 1.0625rem; }
 @media (max-width: 599.98px) {
   .wg-head { padding: 12px 16px 0; }
-  .wg-lead, .wg-sec, .wg-ask-in { padding-inline: 16px; }
+  .wg-lead, .wg-sec, .wg-ask-in, .wg-body .pad, .wgp-head { padding-inline: 16px; }
+  .wg-body > .wg-slide > .help, .wg-body > .wg-slide > .wg-ok, .wg-body > .wg-slide > .st-field, .wg-job { margin-inline: 16px; }
   #welcome .dsheet-title { padding-inline: 16px; font-size: 26px; }
   #welcome .wg-found { margin-inline: 16px; }
   #welcome .dsheet-foot { row-gap: 12px; }

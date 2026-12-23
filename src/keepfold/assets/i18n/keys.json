@@ -17,15 +17,6 @@
     ],
     "plural": false
   },
-  "(pick any)": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
   "(read from a scan)": {
     "where": [
       "app"
@@ -2430,6 +2421,15 @@
     ],
     "plural": false
   },
+  "Connect and continue": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Connect one AI app, then ask it something, and its first call lands here live.": {
     "where": [
       "app"
@@ -2466,15 +2466,6 @@
       "src/setup/welcome.tsx"
     ],
     "plural": false
-  },
-  "Connect {n} app | Connect {n} apps": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
-    ],
-    "plural": true
   },
   "Connect, Agent profiles": {
     "where": [
@@ -9958,6 +9949,15 @@
     ],
     "plural": false
   },
+  "Pick any that fit": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Picks": {
     "where": [
       "app"
@@ -13714,15 +13714,6 @@
     ],
     "plural": false
   },
-  "This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
   "This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.": {
     "where": [
       "app"
@@ -16154,6 +16145,15 @@
     ],
     "plural": false
   },
+  "a second AI app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "about {n} GB": {
     "where": [
       "app"
@@ -16179,24 +16179,6 @@
     "files": [
       "src/chat/Message.tsx",
       "src/screens/queue.tsx"
-    ],
-    "plural": false
-  },
-  "app A": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "app B": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
@@ -17573,6 +17555,15 @@
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "your AI app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
