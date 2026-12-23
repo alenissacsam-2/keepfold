@@ -196,7 +196,9 @@ def test_every_use_renews_the_unlock_and_no_use_lets_it_expire(vault_app, prompt
     asking with ?private=1 and `need_private` each push the end out; idle, it expires."""
     from _chat_helpers import Stream
 
-    monkeypatch.setattr(server, "PRIVATE_S", 1.0)
+    monkeypatch.setattr(
+        server, "PRIVATE_S", 2.0
+    )  # 1 s raced a slow Windows CI reply (0.6 s of sleeps plus the use)
     app = vault_app
     assert app.renew_private() is False  # locked: nothing to renew
     assert app.unlock({})["unlocked"] and app.private_unlocked
@@ -210,15 +212,15 @@ def test_every_use_renews_the_unlock_and_no_use_lets_it_expire(vault_app, prompt
     try:
         for use in uses:
             time.sleep(0.3)
-            use()  # 0.6 s after the last renewal, inside the 1 s: renews again
+            use()  # 0.6 s plus the use after the last renewal, inside the 2 s: renews again
             time.sleep(0.3)
             assert app.private_unlocked, (
                 use
-            )  # by round 2 the first unlock is over 1 s old: open only by renewing
+            )  # by round 4 the first unlock is over 2 s old: open only by renewing
     finally:
         s.close()
     assert prompts.asked == 1  # one Hello prompt for all of it
-    time.sleep(1.1)  # no use: expired
+    time.sleep(2.1)  # no use: expired
     assert not app.private_unlocked and app.renew_private() is False
 
 
