@@ -692,3 +692,42 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_a_hold_button_needs_1200_ms
     assert v[20] is True  # a key held the full 1.2 s fires
     assert v[22] is True  # Esc cancels the dialog path
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+# PH2 + K4/N7: the phone's + is the ember fill (white on it passes AA), and the capture field takes the dock's focus ring, in light and dark
+LUM = "(c) => { const l = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; }"
+PLUS = f"""(() => {{
+  const lum = {LUM}, rgb = (s) => s.match(/[\\d.]+/g).slice(0, 3).map(Number), b = document.querySelector('.ks-keep'), cs = getComputedStyle(b);
+  const [a, z] = [lum(rgb(cs.backgroundColor)), lum(rgb(cs.color))];
+  return [cs.backgroundColor, (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05)];
+}})()"""
+FIELD = "(() => { const f = document.querySelector('.ks-sheet .ks-capture-box'); f.focus(); const cs = getComputedStyle(f); return [cs.outlineStyle, cs.boxShadow]; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_the_phone_plus_is_the_ember_fill_and_the_capture_field_takes_the_dock_focus_ring(tmp_path, url, theme):
+    out = run_page(
+        tmp_path,
+        url + "#xray",
+        [
+            READY,
+            {"op": "viewport", "w": 375, "h": 812},
+            wait(400),
+            ev(f"document.documentElement.dataset.theme = '{theme}'; 0"),
+            wait(200),
+            ev(PLUS),
+            click(".ks-keep"),
+            until("!!document.querySelector('.ks-sheet .ks-capture-box')"),
+            wait(400),
+            ev(FIELD),
+        ],
+        init=[STUB, BUSINESS],
+        focus=True,
+    )
+    fill, ratio = out["vals"][-3]
+    outline, shadow = out["vals"][-1]
+    assert fill == "rgb(186, 78, 54)" and ratio >= 4.5, (fill, ratio)  # --primary under --on-primary
+    assert outline == "none" and "inset" in shadow and "0px 0px 0px 4px" in shadow, shadow  # the dock's rim, 1.5 px ring and 4 px halo, no bright 2 px outline
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
