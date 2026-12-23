@@ -14,9 +14,7 @@ html[data-input="key"] .apal, html[data-input="key"] .apal[data-starting-style],
 @media (prefers-reduced-motion: reduce) { .apal[data-starting-style], .apal[data-ending-style] { transform: none; } }
 .apal[data-morph] { transform-origin: 0 0; transition: none; } /* WAAPI moves it: no CSS scale from the starting or ending style, no CSS fade */
 .apal[data-morph][data-starting-style], .apal[data-morph][data-ending-style] { opacity: 1; transform: none; }
-.apal-input { flex: none; box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 20px; font: inherit; font-size: var(--text-md); color: var(--tx); background: transparent; border: 0; border-bottom: 1px solid var(--hair-solid); }
-.apal-input:focus-visible { outline: none; box-shadow: inset 0 -1px 0 var(--hair-solid); } /* the box holds focus from the start (the caret shows it): the divider stays a quiet crease hairline, not a thick edge-coloured rule */
-@media (forced-colors: active) { .apal-input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } }
+.apal-input { flex: none; min-height: 52px; padding: 0 20px; font-size: var(--text-md); color: var(--tx); }
 .apal-input::placeholder { color: var(--tx-soft); opacity: 1; }
 .apal-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 8px; }
 .apal-head { margin: 0; padding: 10px 12px 4px; font-size: 13px; font-weight: 600; font-stretch: var(--w-wide); color: var(--tx-soft); }

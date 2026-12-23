@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { State, Row as SettingsRow } from '../kit';
+import { Input, State, Row as SettingsRow, Textarea } from '../kit';
 import { Button, Pre, Alert, Panel, Pick, lead } from '../settings/ui';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
 import { api, reopen } from '../api';
@@ -68,7 +68,7 @@ function DomainList({ id, label, help, value, set, save }: { id: string; label: 
   return (
     <Field id={id} label={label} help={help}>
       <div ref={box}>
-        <textarea id={id} className="bro-area" rows={6} spellCheck={false} placeholder="example.com" aria-describedby={`${id}-help`}
+        <Textarea id={id} className="bro-area" rows={6} spellCheck={false} placeholder="example.com" aria-describedby={`${id}-help`}
           value={value} onChange={(e) => set(e.target.value)} onBlur={async () => { if (await save()) mark(box.current); }} />
         <SavedMark on={on} />
       </div>
@@ -297,7 +297,7 @@ function CloudModel({ c }: { c: Cloud }) {
   const dirty = on !== (c.cloud_processing === true) || prov !== (c.provider || '') || model !== (c.model || '') || env !== (c.api_key_env || '') || (prov === 'custom' && base !== (c.base_url || ''));
   const name = c.api_key_env || 'NAME';
   const text = (id: string, value: string, set: (v: string) => void, ph: string) => (
-    <input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
+    <Input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
   );
   return (
     <>
@@ -363,7 +363,7 @@ function AutoHours({ hours }: { hours: number }) {
       actions={(
         <span className="bro-inline">
           <span>{t('every')}</span>
-          <input ref={ref} id="b-auto" className="st-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
+          <Input ref={ref} id="b-auto" className="st-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
             aria-invalid={err ? true : undefined} aria-describedby={err ? 'b-auto-err' : undefined} />
           <span>{t('hours while Keepfold runs (0 = off)')}</span>
           <SavedMark on={on} />

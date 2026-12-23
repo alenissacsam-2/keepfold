@@ -18,13 +18,9 @@
 :is(.st-panel, .st-banner, .setup-top, .setup-egress, .sh-help, #welcome) .k-btn[data-variant="ghost"] { color: var(--tx); text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
 
 /* ---- Fields ---- */
-.st-in {
-  box-sizing: border-box; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2);
-  color: var(--tx); font: inherit; font-size: 15px;
-}
+.st-in { max-width: 100%; font-size: 15px; } /* over the kit Input's skin */
 .st-in::placeholder { color: var(--tx2); }
-.st-in:focus-visible, .k-sel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.st-in { max-width: 100%; }
+.k-sel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st-in.wide { width: min(100%, 52ch); }
 .st-in[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--tx); }
 .st-field { padding: 4px 0 8px; min-width: 0; }

@@ -4,7 +4,7 @@ import { daysAgo } from '../ago';
 import { Bot, Failed, Missing, User } from '../chat/Message';
 import { Composer } from '../chat/Composer';
 import { modelPill, sourcesPill } from '../chat/honest';
-import { Btn, HoldBtn, Icon, Pill, Tile } from '../kit';
+import { Btn, HoldBtn, Icon, Pill, Select, Tile } from '../kit';
 import Tip from '../Tip';
 import { ChatSettings } from '../chat/Settings';
 import {
@@ -171,10 +171,10 @@ function Chat({ d }: { d: ChatData }) {
         <Pill icon={Cpu} id="chat-model-pill">{modelText}</Pill>
         {srcText && <Pill id="chat-src-pill">{srcText}</Pill>}
         <span className="chat-gap" />
-        <select className="chat-pick" id="chat-pick" aria-label={t('Chat')} value={s.id ?? ''} onChange={(e) => openChat(e.target.value || null)}>
-          <option value="">{t('New chat')}</option>
-          {chats.map((c) => <option key={c.id} value={c.id}>{`${c.title}, ${daysAgo(c.updated)}`}</option>)}
-        </select>
+        <Select
+          id="chat-pick" className="chat-pick" name={t('Chat')} value={s.id ?? ''} onChange={(v) => openChat(v || null)}
+          groups={[{ items: [{ value: '', label: t('New chat') }, ...chats.map((c) => ({ value: c.id, label: `${c.title}, ${daysAgo(c.updated)}` }))] }]}
+        />
         <Btn className="chat-new" sm onClick={() => openChat(null)}><Icon icon={Plus} size={16} />{t('New chat')}</Btn>
         <ChatSettings />
       </div>

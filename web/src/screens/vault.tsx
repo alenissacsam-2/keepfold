@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { State, Row as SettingsRow, Unfold } from '../kit';
+import { Input, State, Row as SettingsRow, Unfold } from '../kit';
 import { Banner, Panel, Button } from '../settings/ui';
 import { job, post } from '../actions';
 import { download } from '../api';
@@ -78,7 +78,7 @@ function Change() {
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
         <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
         <div className="inline">
-          <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
+          <Input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
             aria-label={t('Use another folder for your notes')}
             onChange={(e) => vc.set({ text: e.target.value })}
             onKeyDown={(e) => {

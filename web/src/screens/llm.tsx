@@ -4,7 +4,7 @@ import { Progress } from '@base-ui/react/progress';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ChoiceCard, ProgressBtn, State, Tile, Row as SettingsRow } from '../kit';
+import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from '../kit';
 import { Button, Pick, type Opt, ExtLink, Alert, Panel, lead as leads } from '../settings/ui';
 import { job, post } from '../actions';
 import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
@@ -252,7 +252,7 @@ function Download({ d, lead }: { d: Data; lead: boolean }) {
       <SettingsRow id="llm-pull-row" label={t('Model name')}
         detail={tr('A name from {link}, like qwen3.5:2b. Ollama must be running. Cloud models are refused.', { link: <ExtLink href="https://ollama.com/library" name={t('{name}, opens a website', { name: 'ollama.com/library' })}>ollama.com/library</ExtLink> })}
         actions={<>
-          <input id="llm-pull" className="st-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label={t('Model name')} onChange={(e) => setName(e.target.value)} />
+          <Input id="llm-pull" className="st-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label={t('Model name')} onChange={(e) => setName(e.target.value)} />
           <ProgressBtn sm busy={!!running} value={running ? pullOf(running).pct : null} ok={view?.kind === 'ok' && view.j.name.startsWith('Downloading ')}
             busyLabel={(pct) => (pct == null ? t('Downloading…') : t('Downloading {pct}%', { pct: String(pct) }))} doneLabel={t('Done')} onClick={pull}>{t('Download')}</ProgressBtn>
         </>} />
