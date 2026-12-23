@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
+import threading
 import types
 
 import pytest
@@ -206,12 +207,56 @@ def test_a_newer_tint_stops_a_running_fade(monkeypatch):
     assert captions(dwm)[-1] == caption.colorref("#FBF2E9")  # the fade never painted after it
 
 
-def test_a_fade_with_nothing_painted_paints_at_once(monkeypatch):
+def test_a_fade_with_nothing_painted_paints_at_once_without_a_delay(monkeypatch):
     dwm = FakeDwm()
     fake_windll(monkeypatch, dwm)
     monkeypatch.setattr(caption, "_painted", None)
     assert caption.fade(window(), "night", 0, 300) is None
     assert captions(dwm) == [caption.colorref("#111014")]
+
+
+def test_a_fade_with_nothing_painted_still_waits_out_its_delay(monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    monkeypatch.setattr(caption, "_painted", None)
+    t = caption.fade(window(), "night", 150, 300)
+    assert captions(dwm) == []  # the page wash has not reached the bar yet
+    t.join(2)
+    assert captions(dwm) == [caption.colorref("#111014")]
+
+
+def test_a_paint_that_lost_its_claim_never_reaches_dwm(monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    caption.tint(window(), "day")
+    old = caption._claim()
+    caption.tint(window(), "dawn")
+    before = (list(dwm.calls), caption._painted)
+    assert caption._paint(window(), caption.PHASES["night"], old) is False
+    assert (dwm.calls, caption._painted) == before
+
+
+def test_a_tint_landing_during_a_fade_step_ends_the_fade(monkeypatch):
+    class TintingDwm(FakeDwm):
+        def __init__(self):
+            super().__init__()
+            self.tinter = None
+
+        def DwmSetWindowAttribute(self, hwnd, attr, ref, size):  # noqa: N802
+            if self.tinter is None:  # the first fade step: a tint arrives mid-call
+                self.tinter = threading.Thread(target=caption.tint, args=(window(), "dawn"))
+                self.tinter.start()
+            return super().DwmSetWindowAttribute(hwnd, attr, ref, size)
+
+    dwm = TintingDwm()
+    fake_windll(monkeypatch, dwm)
+    caption.tint(window(), "day")
+    dwm.tinter = None
+    t = caption.fade(window(), "night", 0, 400)
+    t.join(2)
+    dwm.tinter.join(2)
+    assert captions(dwm)[-1] == caption.colorref("#FBF2E9")  # the tint is the last paint
+    assert caption._painted == caption.PHASES["dawn"]
 
 
 @pytest.mark.parametrize(
