@@ -129,7 +129,8 @@ def forced_page(tmp_path, live, hash_, ready, probe, *, dash=True, steps=()):
 
 def test_the_chosen_segment_keeps_its_label_under_forced_colours(live, tmp_path):
     # F1: with the pill's adjust off, a label left forced got a Canvas plate behind it, and HighlightText on Canvas vanished
-    probe = "(() => { const b = document.querySelector('.k-seg > button[aria-checked=\"true\"]'); const s = getComputedStyle(b); return [s.forcedColorAdjust, s.color]; })()"
+    # the forced switch starts the label's 120 ms colour transition; a page that is ready early can still hold it at frame 0, so settle it first
+    probe = "(() => { const b = document.querySelector('.k-seg > button[aria-checked=\"true\"]'); b.getAnimations().forEach((a) => a.finish()); const s = getComputedStyle(b); return [s.forcedColorAdjust, s.color]; })()"
     v = forced_page(
         tmp_path,
         live,
