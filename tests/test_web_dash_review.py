@@ -58,15 +58,17 @@ KEYS = {
         str(n): {"op": "key", "key": str(n), "code": f"Digit{n}", "vk": 48 + n} for n in range(1, 5)
     },
 }
+CAP_TEXT = "(document.querySelector('.st4-review .k-cap') || { innerText: '' }).innerText"
 OPEN = [
-    until("!!document.querySelector('.st4-review')"),
-    click(".st4-review"),
+    until(f"/about/.test({CAP_TEXT})"),  # the button opens the review once the cards are in
+    click(".st4-review button"),
     until("!!document.querySelector('.st4-rv .st4-rv-q')"),
 ]
 TXT = lambda sel: f"(document.querySelector({json.dumps(sel)}) || {{ innerText: null }}).innerText"  # noqa: E731
 FOCUS = "document.activeElement.innerText.replace(/\\s+/g, ' ').trim()"
 GONE = "!document.querySelector('.st4-rv')"
 POSTED = "window.__posted"
+X_LEFT = "Math.round(document.querySelector('.st4-rv-x').getBoundingClientRect().left)"
 SECTION = "document.querySelector('#view-study').hidden"
 
 
@@ -79,7 +81,9 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
         [
             *STUDY,
             *OPEN,
-            E("button", "document.querySelector('.st4-review').innerText"),
+            E("button", "document.querySelector('.st4-review button').innerText"),
+            E("cap", TXT(".st4-review .k-cap")),
+            E("x0", X_LEFT),
             E("n", TXT(".st4-rv-n")),
             E("title", TXT(".st4-rv-c")),
             E("q", TXT(".st4-rv-q")),
@@ -110,20 +114,22 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
             until("!!document.querySelector('.st4-rv-end')"),
             E("end", TXT(".st4-rv-end .st4-rv-q")),
             E("posted3", POSTED),
+            E("x_end", X_LEFT),
             wait(200),
             E("focus_end", FOCUS),
             click(".st4-rv-end .k-btn"),
             until(GONE),
             until(
-                "!document.querySelector('.st4-review')"
-            ),  # nothing is due any more: the button goes
+                "document.querySelector('.st4-review .k-cap').innerText === 'Copies /keepfold review'"
+            ),  # nothing is due any more: the button copies the command instead
             E("calls", "window.__calls.filter((c) => c.includes('/api/study'))"),
         ],
         init=app(study(), STUB_JS),
     )
     v = out["by"]
     assert (
-        v["button"] == "Review 2 due with a question"
+        v["button"] == "Start review"
+        and v["cap"] == "2 cards, about 4 min"
         and v["n"] == "Card 1 of 2"
         and v["title"] == "Deadlocks"
     )
@@ -136,6 +142,7 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
     assert v["q2"] == HOSTILE and v["imgs"] == 0 and v["hidden_answer"] == 0  # text, not markup
     assert v["a2"] == "No saved answer for this one. Think it through, then rate it."
     assert v["posted3"] == [{"id": "c/b", "rating": 3}, {"id": "c/c", "rating": 4}]
+    assert v["x_end"] == v["x0"]  # the close button does not move between a card and the end screen
     assert v["end"] == "You reviewed 2 cards." and v["focus_end"] == "Done"
     assert v["calls"] == [
         "GET /api/study/review",
@@ -170,7 +177,9 @@ def test_escape_closes_the_review_and_a_failed_save_stays_on_the_card_until_it_w
             until(GONE),
             E(
                 "open",
-                "[document.querySelectorAll('.st4-review').length, " + TXT(".st4-review") + "]",
+                "[document.querySelectorAll('.st4-review button').length, "
+                + TXT(".st4-review .k-cap")
+                + "]",
             ),
         ],
         init=app(study(), STUB_JS),
@@ -182,7 +191,7 @@ def test_escape_closes_the_review_and_a_failed_save_stays_on_the_card_until_it_w
         and v["posted"] == []
     )
     assert v["posted2"] == [{"id": "c/b", "rating": 2}] and v["err2"] == 0
-    assert v["open"] == [1, "Review 1 due with a question"]  # one card was rated; one is left
+    assert v["open"] == [1, "1 card, about 2 min"]  # one card was rated; one is left
     clean(out)
 
 
@@ -197,12 +206,16 @@ def test_the_snapshot_has_no_review_button_and_calls_nothing(tmp_path):
             until("!!document.querySelector('#view-home h1')"),
             *STUDY,
             wait(500),
-            E("n", "document.querySelectorAll('.st4-review, .st4-rv').length"),
+            E("n", "document.querySelectorAll('.st4-rv').length"),
+            E("cap", TXT(".st4-review .k-cap")),
             E("calls", "window.__calls"),
         ],
         init=[STUB],
     )
     assert out["by"]["n"] == 0 and out["by"]["calls"] == []
+    assert (
+        out["by"]["cap"] == "Copies /keepfold review"
+    )  # a snapshot has no app to ask: the button copies
     assert out["errors"] == [] and out["csp"] == []  # (a snapshot carries its own style block)
 
 

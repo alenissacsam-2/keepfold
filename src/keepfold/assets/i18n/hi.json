@@ -75,7 +75,6 @@
   ", less than a minute left": ", एक मिनट से कम बाकी",
   ", {n} waiting": ", {n} इंतज़ार में",
   "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ फ़िल्टर पर जाता है (Esc उसे साफ़ करके छोड़ देता है), V ब्रेन, गैलेक्सी और सूची के बीच बदलता है",
-  "/keepfold review · paste in Claude": "/keepfold review · Claude में पेस्ट करें",
   "1 to {n}": "1 से {n}",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "कल 2 मिनट की कोल्ड जाँच: किसी भी AI ऐप से {cmd} कहें।",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "हर क्लस्टर एक तंत्र है और उसकी यादें उसके चारों ओर घूमती हैं। वेबसाइटें गैलेक्सी को घेरती हैं, हर तरह की एक चाप।",
@@ -907,7 +906,7 @@
   "No calls yet": "अभी कोई कॉल नहीं",
   "No chats yet. Ask something to start one.": "अभी कोई चैट नहीं। कुछ पूछकर शुरू करें।",
   "No cloud runs yet.": "अभी क्लाउड पर कोई रन नहीं।",
-  "No evidence yet. Try /keepfold learn on it.": "अभी कोई सबूत नहीं। इस पर /keepfold learn आज़माएँ।",
+  "Nothing checked yet. Ask Chat to quiz you.": "अभी कुछ जाँचा नहीं गया। चैट से क्विज़ लेने को कहें।",
   "No goals yet. Add your first one below.": "अभी कोई लक्ष्य नहीं। अपना पहला लक्ष्य नीचे जोड़ें।",
   "No imported chat was made private.": "इम्पोर्ट की गई कोई चैट निजी नहीं की गई।",
   "No line matched": "कोई लाइन मेल नहीं खाई",
@@ -1205,7 +1204,6 @@
   "Retry: {title}": "दोबारा कोशिश करें: {title}",
   "Retrying": "फिर कोशिश हो रही है",
   "Review": "रिवीज़न",
-  "Review {n} due with a question": "सवाल वाले {n} देय रिवीज़न करें",
   "Reword this goal": "यह लक्ष्य दोबारा लिखें",
   "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "फ़ाइल एक्सप्लोरर में अपने नोट्स फ़ोल्डर पर राइट-क्लिक करें और इस डिवाइस पर हमेशा रखें चुनें: Keepfold कोई पेज या इवेंट तभी पढ़ता है जब सिंक ऐप उसे डाउनलोड कर चुका हो।",
   "Rollup pages": "सारांश पेज",
@@ -2114,10 +2112,6 @@
   "{n} min | {n} min": {
     "one": "{n} मिनट",
     "other": "{n} मिनट"
-  },
-  "{n}-day streak | {n}-day streak": {
-    "one": "{n} दिन की लगातार पढ़ाई",
-    "other": "{n} दिन की लगातार पढ़ाई"
   },
   "{n} day | {n} days": {
     "one": "{n} दिन",

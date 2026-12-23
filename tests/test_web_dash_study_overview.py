@@ -98,6 +98,14 @@ def test_the_study_source_has_no_html_sink_no_fetch_no_note_link_and_no_old_scen
             assert 'href="#study"' in tag or "href={pathHref(p.id)}" in tag, (p.name, tag)
 
 
+def test_the_review_dialog_stacks_with_the_other_dialogs_and_no_streak_is_drawn():
+    css = (SRC / "study.css").read_text(encoding="utf-8")
+    assert (
+        "--z-dialog" in css and "--z-sheet" not in css
+    )  # a dialog over the review must sort above it
+    assert "streak" not in "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.ts*")).lower()
+
+
 # ---- the overview ----
 
 
@@ -112,7 +120,12 @@ def test_the_overview_lists_the_paths_as_links_active_first_and_dims_the_finishe
         [
             *STUDY,
             E("h1", H1),
+            E("h1px", "getComputedStyle(document.querySelector('#h-study')).fontSize"),
             E("lead", LEAD),
+            E(
+                "primary",
+                "[...document.querySelectorAll('#view-study .k-btn[data-variant=primary]')].map((b) => b.textContent.trim())",
+            ),
             E("cards", CARDS),
             E(
                 "rings",
@@ -136,6 +149,8 @@ def test_the_overview_lists_the_paths_as_links_active_first_and_dims_the_finishe
         init=app(),
     )
     v = out["by"]
+    assert v["h1px"] == "36px"  # one title size on every top-level page
+    assert v["primary"] == ["Start review"]  # the one ember: Start explaining is a secondary
     assert v["h1"] == "Study" and v["lead"] == "5 paths. Next test in 3 days."
     assert [c[0] for c in v["cards"]] == [
         "Placement prep",
@@ -150,7 +165,6 @@ def test_the_overview_lists_the_paths_as_links_active_first_and_dims_the_finishe
             "Phase 2 sprint · No steps yet",
             "Next: Acme online test in 3 days",
             "1 company · 4 concepts · 1 due now",
-            "3-day streak",
         ],
         "#study/placement",
         None,
@@ -310,8 +324,7 @@ def test_on_a_phone_the_paths_are_full_width_rows_with_a_chevron_and_the_learner
     assert v["cols"] == 1 and len(set(v["rows"])) == 1 and v["rows"][0] > 330
     assert v["chev"] == ["block"] * 3 and v["hidden"] == ["none", "none"]
     assert (
-        v["sub"]
-        == "Phase 2 sprint · No steps yet · Next: Acme online test in 3 days · 3-day streak"
+        v["sub"] == "Phase 2 sprint · No steps yet · Next: Acme online test in 3 days"
     )  # where and next on one line, the counts left to the page
     assert v["folds"] == [
         ["To explain back (1)", False],
@@ -419,9 +432,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     ]  # weakest first
     assert (
         v["week"]
-        == [
-            "This week on this path 77 min this week 3-day streak 10 25 18 7 12 5 Mon Tue Wed Thu Fri Sat Sun"
-        ]
+        == ["This week on this path 77 min this week 10 25 18 7 12 5 Mon Tue Wed Thu Fri Sat Sun"]
         and v["back"] == "Study"
     )
     assert v["sections"] == ["gauge", "where", "phases", "companies", "concepts", "week"]

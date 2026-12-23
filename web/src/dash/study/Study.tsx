@@ -17,9 +17,9 @@ import { explainItems, openMistakes } from './model';
 import PathCard from './PathCard';
 import PathDetail from './PathDetail';
 import { pathsOf } from './paths';
-import { detailLead, overviewLead, pathTitle } from './pathwords';
+import { detailLead, isEnded, overviewLead, pathTitle } from './pathwords';
 import { NewPathDialog, startPath } from './NewPath';
-import { ReviewEntry } from './Review';
+import StartReview from './StartReview';
 import { ExplainTile, MistakesTile, WeekTile } from './Tiles';
 import './study.css';
 
@@ -40,7 +40,7 @@ export function StudyHead() {
   if (!home) return null;
   return (
     <PageHead
-      id="h-study" back={open ? <BackLink href="#study">{t('Study')}</BackLink> : undefined} display={!open} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)}
+      id="h-study" back={open ? <BackLink href="#study">{t('Study')}</BackLink> : undefined} title={open ? pathTitle(open) : t('Study')} lead={open ? detailLead(open) : overviewLead(paths)}
       lock={<PrivateToggle />}
     />
   );
@@ -72,13 +72,13 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
   const explain = explainItems(h).length, today = todayOf(h);
   return (
     <>
-      <ReviewEntry />
       <section className="st4-paths" aria-labelledby="st4-paths-h">
+        {paths.some((p) => !isEnded(p)) && <div className="st4-review"><StartReview className="st4-go" /></div>}
         <h2 id="st4-paths-h" className="t-label">{t('Your paths')}</h2>
         {paths.length
           ? (
             <>
-              <ul className="st4-path-list">{paths.map((p) => <PathCard key={p.id} p={p} today={today} review={paths.length === 1} />)}</ul>
+              <ul className="st4-path-list">{paths.map((p) => <PathCard key={p.id} p={p} today={today} />)}</ul>
               <Btn variant="secondary" className="st4-new" onClick={() => startPath('plan', '/keepfold plan')} data-sound="keep"><Plus size={16} aria-hidden="true" />{t('Start a new path')}</Btn>
             </>
           )

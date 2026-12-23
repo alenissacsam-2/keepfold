@@ -143,6 +143,10 @@ def test_the_concept_block_shows_every_field_and_the_page_view_every_part(tmp_pa
                 "[...document.querySelectorAll('#reader .rd-acts > *')].map((e) => [e.tagName, e.textContent.trim(), e.getAttribute('href')])",
             ),
             E("concept", "document.querySelector('#rd-concept').innerText"),
+            E(
+                "order",
+                "(() => { const q = (s) => document.querySelector(s); const after = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return [after('#rd-md', '#rd-concept'), after('#rd-concept', '#reader details.rd-fold'), q('#reader details.rd-fold summary').textContent, !!q('#reader details.rd-fold .rd-props')]; })()",
+            ),
             E("h3", "[...document.querySelectorAll('#reader h3')].map((h) => h.textContent)"),
             E(
                 "ev",
@@ -184,7 +188,7 @@ def test_the_concept_block_shows_every_field_and_the_page_view_every_part(tmp_pa
                 "watch",
                 "window.__bus = []; document.addEventListener('kf:brain-show', (e) => window.__bus.push(e.detail)); 1",
             ),
-            click("#reader .rd-acts button:nth-child(2)"),
+            click("#reader .rd-acts button:nth-child(1)"),
             E("show", "window.__bus.slice()"),
             E("shown_tab", "document.querySelector('[role=tab][aria-selected=true]').id"),
             tab("library"),
@@ -221,8 +225,8 @@ def test_the_concept_block_shows_every_field_and_the_page_view_every_part(tmp_pa
     v = out["by"]
     assert v["meta"] == ["Concept", "Maths", "1 Dec 2026", "Obsidian"]
     assert v["acts"] == [
-        ["A", "Open in Obsidian", "obsidian://open?vault=My%20Vault&file=notes%2Flimits.md"],
         ["BUTTON", "Show in brain", None],
+        ["A", "Open in Obsidian", "obsidian://open?vault=My%20Vault&file=notes%2Flimits.md"],
         ["BUTTON", "Copy prompt", None],
     ]
     c = v["concept"]
@@ -246,10 +250,11 @@ def test_the_concept_block_shows_every_field_and_the_page_view_every_part(tmp_pa
         "Requires",
         "Required by",
         "Problems",
-        "Properties",
         "Links",
         "Backlinks",
     ], v["h3"]
+    # a concept leads with its own text: the status block follows the body, and the properties wait in a Details fold after it
+    assert v["order"] == [True, True, "Details", True]
     assert v["ev"] == ["1 Dec ✓ correct quiz Claude", "2 Dec ✗ wrong problem Codex"]
     assert v["sum"] == "How a function behaves near a point." and v["tags"] == [
         ["#calculus", "Show pages tagged calculus in the Library"]

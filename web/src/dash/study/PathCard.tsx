@@ -1,10 +1,9 @@
 import { Fragment, useId } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { Btn, Ring, Tile } from '../../kit';
-import { copyText } from '../copy';
-import { t, tn } from '../../i18n';
+import { Ring, Tile } from '../../kit';
+import { t } from '../../i18n';
 import type { PathRow } from '../store';
-import { cardStreak, countsLine } from './paths';
+import { countsLine } from './paths';
 import { isEnded, metaLine, nextLine, pathTitle, stepsOf, stepsTicked, whereLine } from './pathwords';
 
 // One learning path on the overview: a link to its page (#study/<id>), so a keyboard and a screen reader get a list of links. The
@@ -13,9 +12,8 @@ import { isEnded, metaLine, nextLine, pathTitle, stepsOf, stepsTicked, whereLine
 
 export const pathHref = (id: string) => `#study/${encodeURIComponent(id)}`;
 
-/** `review`: the only path on the page, so its card carries the Start review row (the same copy as the path page's). */
-export default function PathCard({ p, today, review }: { p: PathRow; today: string; review?: boolean }) {
-  const uid = useId(), cap = uid + "-rc", c = countsLine(p), s = stepsOf(p), ended = isEnded(p), streak = cardStreak(p);
+export default function PathCard({ p, today }: { p: PathRow; today: string }) {
+  const uid = useId(), c = countsLine(p), s = stepsOf(p), ended = isEnded(p);
   const lines = [whereLine(p), nextLine(p, today), metaLine(p)].filter((x): x is string => !!x);
   return (
     <Tile as="li" className="st4-path" data-ended={ended || undefined} data-kind={p.kind}>
@@ -30,15 +28,8 @@ export default function PathCard({ p, today, review }: { p: PathRow; today: stri
         )}
         <span id={`${uid}-d`} className="st4-path-d">
           {lines.map((l, i) => <Fragment key={i}>{i > 0 && ' '}<span className={i === lines.length - 1 ? 'st4-path-m' : 'st4-path-l'} data-user-content>{l}</span></Fragment>)}
-          {streak > 0 && <>{' '}<span className="st4-path-s">{tn(streak, '{n}-day streak', '{n}-day streak')}</span></>}
         </span>
       </a>
-      {review && !ended && (
-        <div className="st4-path-row">
-          <Btn variant="secondary" size="sm" aria-describedby={cap} onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
-          <span id={cap} className="k-cap">{t('/keepfold review · paste in Claude')}</span>
-        </div>
-      )}
     </Tile>
   );
 }

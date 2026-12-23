@@ -49,7 +49,6 @@
 .reader li:not(.rd-md *) { padding: 2px 0; overflow-wrap: anywhere; }
 .reader p:not(.rd-md *) { margin: 0 0 8px; max-width: var(--measure); }
 .rd-concept { margin: 12px 0; padding: 8px 0; border-block: 1px solid var(--hair-solid); }
-.rd-state { font-weight: 500; }
 .rd-ev li { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }
 .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -109,3 +108,9 @@ html[data-input="key"] .reader, html[data-input="key"] .reader[data-leaving] { a
   @keyframes rd-in { from { opacity: 0; } }
   @keyframes rd-out { to { opacity: 0; } }
 }
+/* a concept's status: its state and when it is next due, one row */
+.rd-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 8px; font-weight: 500; }
+.rd-status .muted { font-weight: 400; }
+/* a link in the properties table keeps its look and gets a 44 px target on a touch screen */
+@media (pointer: coarse) { .rd-props .wl { padding-block: 10px; margin-block: -10px; } }
+.rd-concept .rd-chips + p { margin-top: 12px; }

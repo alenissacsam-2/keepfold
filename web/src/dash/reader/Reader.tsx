@@ -67,9 +67,8 @@ function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
   const ev = (d.evidence ?? []) as any[], mistakes = (d.mistakes ?? []) as string[], problems = (d.problems ?? []) as any[];
   return (
     <div className="rd-concept" id="rd-concept">
-      <p className="rd-state"><State s={STATE_SHAPE[n.state] ?? 'off'} word={stateWord(n.state)} /></p>
+      <div className="rd-status"><State s={STATE_SHAPE[n.state] ?? 'off'} word={stateWord(n.state)} /><span className="muted">{nextText(n.next_due, m.day)}</span></div>
       {(dom || area) && <p className="muted">{[dom?.title, area?.title].filter(Boolean).join(' › ')}</p>}
-      <p>{nextText(n.next_due, m.day)}</p>
       {d.leech && <p>{String(d.leech)}</p>}
       {d.answer_secs != null && <p className="muted">{t('Usually answers in about {n} s', { n: d.answer_secs })}</p>}
       {mistakes.length > 0 && (
@@ -98,7 +97,7 @@ function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
       {problems.length > 0 && (
         <Section title={t('Problems')}><ul>{problems.map((p, i) => <li key={i}>{String(p.title)}{p.status && <span className="muted">{` ${p.status}`}</span>}</li>)}</ul></Section>
       )}
-      {!ev.length && <p className="muted">{t('No evidence yet. Try /keepfold learn on it.')}</p>}
+      {!ev.length && <p className="muted">{t('Nothing checked yet. Ask Chat to quiz you.')}</p>}
     </div>
   );
 }
@@ -159,28 +158,36 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
   const beacons = info.beacons.filter((l) => m.clusters.has(l));
   // a note with its own "Links" list: the chips of the pages it already names would be a second "Links" saying the same
   const own = /^#{1,6}[ \t]*Links[ \t]*$/im.test(chat.body);
+  // a concept leads with its own text: the status block follows the body, and its facts (parent, domain, requires) wait in one Details fold
+  const concept = n?.kind === 'concept';
+  const status = n && (concept || n.kind === 'domain' || n.kind === 'area') ? <Concept home={home} m={m} n={n} /> : null;
+  const plain = concept ? [] : props.rows, mine = concept ? [] : props.own;
+  const tail = concept ? [...props.rows, ...props.own, ...props.details] : props.details;
+  const fold = tail.length > 0 && (
+    <details className="rd-fold"><summary>{t('Details')}</summary>
+      <table className="rd-props"><tbody>{tail.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}</tbody></table>
+    </details>
+  );
   const more = own ? links.filter((id) => !['[[' + id + ']]', '[[' + id + '|', '[[' + id + '#'].some((k) => chat.body.includes(k))) : links;
   return (
     <>
-      {n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area') && <Concept home={home} m={m} n={n} />}
+      {!concept && status}
       {p.summary && <p className="rd-sum" lang={langOf(String(p.summary))}>{String(p.summary)}</p>}
       {tags.length > 0 && (
         <div className="rd-chips" id="rd-tags">{tags.map((tag) => <Chip key={tag} aria-label={t('Show pages tagged {tag} in the Library', { tag })} onClick={() => setTag(tag)}>{'#' + tag}</Chip>)}</div>
       )}
-      {(props.rows.length > 0 || props.own.length > 0) && (
+      {(plain.length > 0 || mine.length > 0) && (
         <Section title={t('Properties')}>
           <table className="rd-props"><tbody>
-            {props.rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
-            {props.own.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}
+            {plain.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}
+            {mine.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}
           </tbody></table>
         </Section>
       )}
-      {props.details.length > 0 && (
-        <details className="rd-fold"><summary>{t('Details')}</summary>
-          <table className="rd-props"><tbody>{props.details.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{shown(v)}</td></tr>)}</tbody></table>
-        </details>
-      )}
+      {!concept && fold}
       <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(chat.body, opts), String(p.title))}</div>
+      {concept && status}
+      {concept && fold}
       {more.length > 0 && <Section title={t('Links')}><div className="rd-chips">{more.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
       {!back.length ? ( // nothing links here: one folded line, not a heading over an empty box
         <details className="rd-fold"><summary>{t('Backlinks')}</summary><p className="muted">{t('No backlinks: no other page links here yet.')}</p></details>
@@ -262,8 +269,8 @@ export default function Reader() {
       </div>
       {p && (
         <div className="rd-acts">
-          {typeof p.path === 'string' && vault && <Btn sm className="rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />{t('Open in Obsidian')}</Btn>}
-          <Btn sm variant="ghost" className="rd-btn" onClick={() => showPage(p.id)}><Crosshair {...ico} />{t('Show in brain')}</Btn>
+          <Btn sm className="rd-btn" onClick={() => showPage(p.id)}><Crosshair {...ico} />{t('Show in brain')}</Btn>
+          {typeof p.path === 'string' && vault && <Btn sm variant="ghost" className="rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />{t('Open in Obsidian')}</Btn>}
           <CopyBtn text={promptFor(p)} label={t('Copy prompt')} />
         </div>
       )}

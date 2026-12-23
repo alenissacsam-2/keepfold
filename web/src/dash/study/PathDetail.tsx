@@ -11,6 +11,7 @@ import MockTimer from './MockTimer';
 import { SEGMENTS } from './model';
 import { STATES, companiesOf, stageOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
 import { dayWord, inDays, isEnded, nextTest, shortDay, stageWord, stepsTicked, testName, whereLine } from './pathwords';
+import StartReview from './StartReview';
 import { Label, WeekTile } from './Tiles';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,10 +30,7 @@ function GaugeTile({ p }: { p: PathRow }) {
       <Gauge big={c.solidPct} unit="%" lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
       <div className="st4-trend">
         <h2 id="st4-g-h" className="t-title st4-head">{t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
-        <div className="st4-start">
-          <Btn variant="primary" size="lg" className="st4-go" aria-describedby="st4-start-cap" onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start review')}</Btn>
-          <p id="st4-start-cap" className="k-cap">{t('/keepfold review · paste in Claude')}</p>
-        </div>
+        <div className="st4-start"><StartReview size="lg" className="st4-go" /></div>
       </div>
     </Tile>
   );
@@ -324,7 +322,7 @@ export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
       {/* kept mounted while another section shows on a phone: a running clock must survive a tap on the Seg */}
       {has.includes('paper') && <div hidden={!on('paper')}><MockTimer p={p} /></div>}
       {on('concepts') && <Concepts h={h} p={p} today={today} />}
-      {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} streak={p.streak} />}
+      {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} />}
     </div>
   );
 }

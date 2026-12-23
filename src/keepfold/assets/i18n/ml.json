@@ -74,7 +74,6 @@
   ", less than a minute left": ", ഒരു മിനിറ്റിൽ താഴെ ബാക്കി",
   ", {n} waiting": ", {n} കാത്തിരിക്കുന്നു",
   "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ ഫിൽട്ടറിലേക്ക് പോകും (Esc അത് മായ്ച്ച് വിടും), V ബ്രെയിൻ, ഗാലക്സി, പട്ടിക എന്നിവയ്ക്കിടയിൽ മാറ്റും",
-  "/keepfold review · paste in Claude": "/keepfold review · Claude-ൽ പേസ്റ്റ് ചെയ്യുക",
   "1 to {n}": "1 മുതൽ {n} വരെ",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "നാളെ 2 മിനിറ്റ് കോൾഡ് ചെക്ക്: ഏതെങ്കിലും AI ആപ്പ് തുറന്ന് {cmd} എന്ന് ചോദിക്കൂ.",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "ഓരോ ക്ലസ്റ്ററും ഒരു സംവിധാനമാണ്, അതിന്റെ ഓർമ്മകൾ അതിനെ ചുറ്റുന്നു. വെബ്സൈറ്റുകൾ ഗാലക്സിയെ വലയം ചെയ്യുന്നു, ഓരോ തരത്തിനും ഒരു ചാപം.",
@@ -906,7 +905,7 @@
   "No calls yet": "കോളുകൾ ഇതുവരെ ഇല്ല",
   "No chats yet. Ask something to start one.": "ചാറ്റുകൾ ഇതുവരെ ഇല്ല. തുടങ്ങാൻ എന്തെങ്കിലും ചോദിക്കൂ.",
   "No cloud runs yet.": "ക്ലൗഡ് റണ്ണുകൾ ഇതുവരെ ഇല്ല.",
-  "No evidence yet. Try /keepfold learn on it.": "തെളിവ് ഇതുവരെ ഇല്ല. ഇതിൽ /keepfold learn പരീക്ഷിക്കൂ.",
+  "Nothing checked yet. Ask Chat to quiz you.": "ഇതുവരെ ഒന്നും പരിശോധിച്ചിട്ടില്ല. ക്വിസ് ചെയ്യാൻ ചാറ്റിനോട് പറയൂ.",
   "No goals yet. Add your first one below.": "ലക്ഷ്യങ്ങൾ ഇതുവരെ ഇല്ല. ആദ്യത്തേത് താഴെ ചേർക്കൂ.",
   "No imported chat was made private.": "ഇംപോർട്ട് ചെയ്ത ഒരു ചാറ്റും സ്വകാര്യം ആക്കിയിട്ടില്ല.",
   "No line matched": "ഒരു വരിയും യോജിച്ചില്ല",
@@ -1204,7 +1203,6 @@
   "Retry: {title}": "വീണ്ടും ശ്രമിക്കുക: {title}",
   "Retrying": "വീണ്ടും ശ്രമിക്കുന്നു",
   "Review": "റിവിഷൻ",
-  "Review {n} due with a question": "ചോദ്യമുള്ള {n} ബാക്കി റിവിഷൻ ചെയ്യുക",
   "Reword this goal": "ഈ ലക്ഷ്യം മാറ്റി എഴുതുക",
   "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "ഫയൽ എക്സ്പ്ലോററിൽ നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡറിൽ റൈറ്റ്-ക്ലിക്ക് ചെയ്ത് ഈ ഉപകരണത്തിൽ എപ്പോഴും സൂക്ഷിക്കുക തിരഞ്ഞെടുക്കൂ: സിങ്ക് ആപ്പ് ഡൗൺലോഡ് ചെയ്തതിന് ശേഷം മാത്രമേ Keepfold ഒരു പേജോ ഇവന്റോ വായിക്കൂ.",
   "Rollup pages": "സംഗ്രഹ പേജുകൾ",
@@ -2113,10 +2111,6 @@
   "{n} min | {n} min": {
     "one": "{n} മിനിറ്റ്",
     "other": "{n} മിനിറ്റ്"
-  },
-  "{n}-day streak | {n}-day streak": {
-    "one": "തുടർച്ചയായി {n} ദിവസം പഠനം",
-    "other": "തുടർച്ചയായി {n} ദിവസം പഠനം"
   },
   "{n} day | {n} days": {
     "one": "{n} ദിവസം",

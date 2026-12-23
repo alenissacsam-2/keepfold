@@ -11,7 +11,6 @@
 .st4-path-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .k-tile.st4-path { display: flex; flex-direction: column; padding: 0; } /* the link takes the height left; a fixed 100% pushed the review row out of the tile (N1) */
 .st4-path-a { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; flex: 1; padding: 20px 22px; border-radius: inherit; color: inherit; text-decoration: none; transition: transform var(--duration-press) var(--ease-fold); }
-.st4-path-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 22px 18px; }
 .st4-path-a:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-path-a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-path-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -22,7 +21,6 @@
 .st4-path-d { display: grid; gap: 2px; font-size: 14px; color: var(--tx2); }
 .st4-path-l, .st4-path-m { overflow-wrap: anywhere; }
 .st4-path-l:first-child { font-weight: 560; color: var(--tx); }
-.st4-path-s { font-weight: 560; color: var(--em); }
 /* a finished or dropped path comes after the going ones and reads softer */
 .st4-path[data-ended] .st4-path-t, .st4-path[data-ended] .st4-path-l:first-child { color: var(--tx2); }
 .st4-path[data-ended] .k-ring { opacity: 0.6; }
@@ -35,7 +33,7 @@
 .st4-start-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
 /* the tiles about the learner as a whole */
-.st4-cross { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.st4-cross { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 16px; align-items: stretch; }
 .st4-fold > summary, .st4-past > summary, .st4-group > summary, .st4-endph > summary { list-style: none; cursor: pointer; }
 .st4-fold > summary::-webkit-details-marker, .st4-past > summary::-webkit-details-marker, .st4-group > summary::-webkit-details-marker, .st4-endph > summary::-webkit-details-marker { display: none; }
 /* the one chevron of every disclosure: it turns when the section opens */
@@ -72,15 +70,17 @@
 /* this week */
 .st4-week .k-bars { margin-top: 14px; }
 .st4-week .k-bars-row { height: 70px; gap: 8px; }
-.st4-streak { margin: 2px 0 0; }
+.st4-week .k-bars-n { color: var(--tx); } /* 4.24:1 in the soft ink at 12 px; the ink is above 4.5 */
 
 /* mistakes and the things to explain back: a name with its note under it, and the quiet action at the right */
 .st4-mlist { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
 .st4-mlist li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-height: 40px; }
 .st4-mname { flex: 1 1 14ch; min-width: 0; overflow-wrap: anywhere; } /* the quiet action drops under a name that would be squeezed under 14 characters (I8) */
 .st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
-.st4-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
-@media (hover: hover) { .st4-link:hover { text-decoration-color: currentColor; } }
+.st4-link { min-height: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; text-underline-offset: 3px; } /* a name like the rows beside it; the underline shows on hover */
+@media (hover: hover) { .st4-link:hover { text-decoration: underline; } }
+.st4-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.st4-mlist .k-btn svg { margin-inline-end: -4px; }
 .st4-explain .st4-go { margin-top: 14px; }
 
 /* ---- a path's page ---- */
@@ -166,8 +166,6 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-path-d { grid-area: lines; display: block; }
   .st4-path-l { display: inline; }
   .st4-path-l + .st4-path-l::before { content: " · "; }
-  .st4-path-d > .st4-path-s::before { content: " · "; font-weight: 400; color: var(--tx2); }
-  .st4-path-row { padding: 0 16px 14px; }
   .st4-new { width: 100%; margin-top: 12px; }
   .st4-start-btns .k-btn { width: 100%; }
   .st4-cross { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -207,10 +205,10 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-pad .st4-sgpa { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 
 /* ---- the review (G5): a full-panel card view over a scrim; live only ---- */
-.st4-review { display: flex; width: fit-content; margin: 6px 0 14px; }
-.scrim.st4-rv-scrim { z-index: var(--z-sheet-scrim); }
+.st4-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 18px; }
+.st4-review .k-cap, .st4-review .st4-go { margin: 0; }
 .st4-rv {
-  position: fixed; inset: 0; z-index: var(--z-sheet); box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: fit-content; min-height: min(480px, 100dvh - 32px);
+  position: fixed; inset: 0; z-index: var(--z-dialog); box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: fit-content; min-height: min(480px, 100dvh - 32px);
   max-height: calc(100dvh - 32px); margin: auto; overflow: hidden auto; overscroll-behavior: contain; background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: calc(var(--radius-sheet) * var(--brm));
   box-shadow: var(--shadow-float); transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
 }
@@ -221,6 +219,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-top { display: flex; align-items: center; gap: 12px; padding: 14px 12px 12px 24px; }
 .st4-rv-t { margin: 0; }
 .st4-rv-n { margin-inline-start: auto; font-size: 13px; color: var(--tx2); }
+.st4-rv-t + .st4-rv-x { margin-inline-start: auto; } /* the end screen has no counter: the X still goes to the far edge */
 .st4-rv-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color var(--duration-press); }
 @media (hover: hover) { .st4-rv-x:hover { background: var(--fill); } }
 .st4-rv-x:active { transform: scale(0.97); transition-duration: 80ms; }
@@ -243,10 +242,11 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-err { color: var(--em); font-weight: 560; }
 .st4-rv-keys { font-size: 13px; }
 .st4-rv-end { justify-content: center; align-items: flex-start; }
+.st4-rv-end .st4-rv-q { margin-bottom: 4px; }
 @keyframes st4-rv-card { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 559.98px) {
   .st4-rv { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-  .st4-review { width: 100%; justify-content: center; }
+  .st4-review { display: grid; }
   .st4-rv-card { padding: 20px 16px 20px; }
   .st4-rv-top { padding-inline-start: 16px; }
   .st4-rv-bar { margin-inline: 16px; }
