@@ -142,8 +142,8 @@ export function makers(cx: Cx) {
     // R10: retiring a //forget card's line sweeps it from every store; the receipt shows above Today's 5
     ...x.candidates.map((c: X): CardSpec => ({
       id: `forgetc:${c.id}`, where: where(c), title: c.text, guess: !!c.guess,
-      why: t('This line matched what you asked to forget.'), change: t('Forget it removes the line everywhere Keepfold keeps it.'),
-      acts: [a(t('Forget it'), t('Forget it: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.')))],
+      why: t('This line matched what you asked to forget.'), change: t('Hold to forget removes the line everywhere Keepfold keeps it.'),
+      acts: [{ ...a(t('Hold to forget'), t('Hold to forget: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'))), hold: true }],
     })),
   ];
   const imported = (x: X): CardSpec => ({

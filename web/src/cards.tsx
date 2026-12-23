@@ -2,10 +2,10 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight, TerminalSquare } from 'lucide-react';
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Btn, Kbd, Pill, Tile } from './kit';
+import { Btn, HoldBtn, Kbd, Pill, Tile } from './kit';
 import Tip from './Tip';
 import { post } from './actions';
-import { savePulse, toast } from './feedback';
+import { confirmDialog, savePulse, toast } from './feedback';
 import { reduced } from './hooks';
 import { t, tr } from './i18n';
 import { createStore } from './store';
@@ -22,7 +22,7 @@ export const rs = { focus: false, busy: false };
 export const bump = createStore({ v: 0 }); // the queue draws again when this changes
 
 export type Variant = 'primary' | 'secondary' | 'ghost';
-export type Act = { text: string; aria: string; key?: 'y' | 'n' | 'r' | 's'; variant?: Variant; run: (card: HTMLElement | null) => unknown };
+export type Act = { text: string; aria: string; key?: 'y' | 'n' | 'r' | 's'; variant?: Variant; hold?: boolean; run: (card: HTMLElement | null) => unknown };
 export type CardSpec = {
   id: string; // React key and data-key
   skip?: string; // the id Later puts in `skipped`; none: the card's own id
@@ -126,6 +126,7 @@ const press = (a: Act) => (e: MouseEvent<HTMLElement>) => {
   (r as Promise<unknown>).then(done, done);
 };
 
+const cardEl = (id: string) => document.querySelector<HTMLElement>(`.rcard[data-key="${CSS.escape(id)}"]`);
 const VARIANT = { y: 'primary', n: 'secondary', r: 'ghost', s: 'ghost' } as const;
 const SOUND = { y: 'keep', n: 'skip', r: 'skip', s: 'skip' } as const;
 
@@ -185,7 +186,13 @@ export function ReviewCard({ c }: { c: CardSpec }) {
       )}
       {acts.length > 0 && (
         <div className="rc-acts">
-          {acts.map((a) => (
+          {acts.map((a) => a.hold ? (
+            <HoldBtn key={a.text} variant="ghost" aria-label={a.aria} data-key={a.key?.toUpperCase()} data-sound={a.key ? SOUND[a.key] : undefined}
+              onHold={() => void a.run(cardEl(c.id))}
+              onOpen={() => confirmDialog({ title: t('Forget this line?'), ok: t('Forget'), cancelFirst: true, run: () => a.run(cardEl(c.id)), body: <p>{t('It is removed everywhere Keepfold keeps it. This cannot be undone.')}</p> })}>
+              {a.text}
+            </HoldBtn>
+          ) : (
             <Btn key={a.text} variant={a.variant ?? (a.key ? VARIANT[a.key] : 'secondary')} data-later={a.key === 's' || undefined}
               aria-label={a.aria} aria-keyshortcuts={a.key?.toUpperCase()} data-key={a.key?.toUpperCase()} data-sound={a.key ? SOUND[a.key] : undefined}
               onClick={press(a)}>

@@ -2532,5 +2532,9 @@
   "Pick any that fit": "जो लागू हों, वे चुनें",
   "your AI app": "आपके AI ऐप",
   "a second AI app": "दूसरे AI ऐप",
-  "Connect and continue": "कनेक्ट करें और आगे बढ़ें"
+  "Connect and continue": "कनेक्ट करें और आगे बढ़ें",
+  "Hold to forget: {text}": "भूलने के लिए दबाए रखें: {text}",
+  "Forget this line?": "इस पंक्ति को भूल जाएँ?",
+  "It is removed everywhere Keepfold keeps it. This cannot be undone.": "यह Keepfold में हर जगह से हट जाती है। इसे वापस नहीं किया जा सकता।",
+  "Hold to forget removes the line everywhere Keepfold keeps it.": "भूलने के लिए दबाए रखने पर पंक्ति Keepfold में हर जगह से हट जाती है।"
 }

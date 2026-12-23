@@ -2531,5 +2531,9 @@
   "Pick any that fit": "യോജിക്കുന്നവ തിരഞ്ഞെടുക്കാം",
   "your AI app": "നിങ്ങളുടെ AI ആപ്പ്",
   "a second AI app": "രണ്ടാമത്തെ AI ആപ്പ്",
-  "Connect and continue": "ബന്ധിപ്പിച്ച് തുടരുക"
+  "Connect and continue": "ബന്ധിപ്പിച്ച് തുടരുക",
+  "Hold to forget: {text}": "മറക്കാൻ അമർത്തിപ്പിടിക്കുക: {text}",
+  "Forget this line?": "ഈ വരി മറക്കട്ടേ?",
+  "It is removed everywhere Keepfold keeps it. This cannot be undone.": "Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും ഇത് നീക്കം ചെയ്യപ്പെടും. ഇത് തിരികെ എടുക്കാൻ കഴിയില്ല.",
+  "Hold to forget removes the line everywhere Keepfold keeps it.": "മറക്കാൻ അമർത്തിപ്പിടിച്ചാൽ വരി Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും നീക്കം ചെയ്യപ്പെടും."
 }
