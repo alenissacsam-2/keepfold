@@ -478,7 +478,7 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
             until("!!document.querySelector('.apal')"),
             ev(ROWS_P),
             ev(
-                "[document.documentElement.dataset.input, getComputedStyle(document.querySelector('.apal')).transitionDuration]"
+                "[document.documentElement.dataset.input, getComputedStyle(document.querySelector('.apal')).transitionProperty.split(', ')]"
             ),
             key("Escape", "Escape", 27),
             until("!document.querySelector('.apal')", 4000),
@@ -509,7 +509,9 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
         "Go to Needs you",
         "Needs you",
     )  # what ran is first next time
-    assert v[9][0] == "key" and v[9][1] == "0s"  # opened by a key: no motion at all
+    assert (
+        v[9][0] == "key" and "opacity" in v[9][1] and "transform" not in v[9][1]
+    )  # opened by a key: a fade and no movement
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

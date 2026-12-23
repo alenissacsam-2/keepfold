@@ -8,9 +8,9 @@
 .dpanel:focus, .dpanel:focus-visible { outline: none; } /* focused by code on a section change: no ring */
 
 /* ---- the command palette: the scrim fades (base.css .scrim), the box scales .98 to 1 and fades in 260 ms and leaves in 180 ms at .99 (a pointer asked), or
-   opens out of the control that asked (Palette.tsx morphFrom: transform and clip-path). A key (Ctrl+K, Esc, Enter) gets none of it: it opens and closes
-   at once. Reduced motion keeps the fade (tokens.css). The box is placed with `translate`, so the `transform` below is free to animate. ---- */
-html[data-input="key"] :is(.palette, .pal-scrim) { transition: none !important; }
+   grows out of the control that asked and goes back into it (Palette.tsx, morph.ts: transform and opacity). A key (Ctrl+K, Esc, Enter) only fades it, with no
+   movement (the keyboard rule in base.css). Reduced motion keeps the fade (tokens.css). The box is placed with `translate`, so the `transform` below is free to animate. ---- */
+html[data-input="key"] .scrim.pal-scrim { transition-duration: 80ms; } /* a key fades the dim too (base.css makes a scrim snap) */
 .palette {
   position: fixed; left: 50%; top: 12vh; z-index: var(--z-dialog); box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100vw);
   max-height: min(70vh, 640px); translate: -50% 0; overflow: hidden; background: var(--color-sheet); color: var(--color-ink);
@@ -18,7 +18,10 @@ html[data-input="key"] :is(.palette, .pal-scrim) { transition: none !important; 
   transform-origin: 50% 0; transition: opacity var(--dur-sheet-in) var(--ease-out), transform var(--dur-sheet-in) var(--ease-out);
 }
 .palette[data-starting-style] { opacity: 0; transform: scale(0.98); }
-.palette[data-morph][data-starting-style] { transform: none; }
+html[data-input="key"] .palette[data-starting-style], html[data-input="key"] .palette[data-ending-style] { transform: none; } /* a key never moves: only the fade is left */
+@media (prefers-reduced-motion: reduce) { .palette[data-starting-style], .palette[data-ending-style] { transform: none; } }
+.palette[data-morph] { transform-origin: 0 0; transition: none; } /* WAAPI moves it: no CSS scale from the starting or ending style, no CSS fade */
+.palette[data-morph][data-starting-style], .palette[data-morph][data-ending-style] { opacity: 1; transform: none; }
 .palette[data-ending-style] { opacity: 0; transform: scale(0.99); transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); }
 .palette [cmdk-root] { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .pal-input {

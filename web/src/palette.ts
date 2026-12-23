@@ -12,8 +12,12 @@ import { createStore } from './store';
 
 export type PaletteAction = { id: string; title: string; verb: string; keywords?: string; run: () => void; when?: () => boolean };
 
-export const paletteUi = createStore({ open: false });
-export const openPalette = () => paletteUi.set({ open: true });
+/** `from`: the control that asked (the sidebar's search pill), so the palette can grow out of it and go back (morph.ts). */
+export const paletteUi = createStore({ open: false, from: null as HTMLElement | null });
+export const openPalette = () => {
+  const a = document.activeElement;
+  paletteUi.set({ open: true, from: a instanceof HTMLElement && a !== document.body ? a : null });
+};
 export const closePalette = () => paletteUi.set({ open: false });
 
 const registry = new Map<string, PaletteAction>();

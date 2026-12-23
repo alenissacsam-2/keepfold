@@ -93,10 +93,10 @@
 .wl { padding: 0; font: inherit; text-align: start; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wl-missing { color: var(--color-ink-soft); }
 
-/* the reader slides in from the right (24 px and a fade, 280 ms) and out faster (200 ms); on a phone it rises from the bottom. A key opens and closes it with no motion; reduced motion keeps the fade */
-.reader { animation: rd-in var(--duration-sheet, 280ms) var(--ease-fold); }
+/* the reader slides in from the right (40 px and a fade, 280 ms, the drawer curve) and out faster (200 ms); on a phone it rises from the bottom. A key opens and closes it with no motion; reduced motion keeps the fade */
+.reader { animation: rd-in var(--duration-sheet, 280ms) cubic-bezier(0.32, 0.72, 0, 1); }
 .reader[data-leaving] { animation: rd-out var(--duration-sheet-out, 200ms) var(--ease-exit, cubic-bezier(0.4, 0, 1, 1)) forwards; pointer-events: none; }
-@keyframes rd-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes rd-in { from { opacity: 0; transform: translateX(40px); } }
 @keyframes rd-out { to { opacity: 0; transform: translateX(24px); } }
 @media (max-width: 767.98px) {
   @keyframes rd-in { from { opacity: 0; transform: translateY(100%); } }

@@ -26,6 +26,9 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
   box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; margin-top: 12px; padding: 0 8px 0 12px; border: 0; border-radius: 16px;
   background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--tx2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
+.ks-search { transition: transform var(--duration-press) var(--ease-fold), background-color var(--dur-hover) var(--ease-fold); } /* the palette grows out of this pill (morph.ts): it answers the press first */
+.ks-search:active { transform: scale(0.97); transition-duration: 80ms; }
+@media (hover: hover) { .ks-search:hover { background: var(--hair); } }
 .ks-search .k-kbd { margin-inline-start: auto; } /* the kit keycap (R5), pushed to the end of the row */
 .ks-side[data-folded] .ks-search { width: 40px; justify-content: center; padding: 0; }
 .ks-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
@@ -166,10 +169,11 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 .ks-sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; max-height: 85dvh; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
   overflow-y: auto; overscroll-behavior: contain; color: var(--color-ink); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  transition: opacity var(--duration-icon), transform var(--duration-sheet) var(--ease-fold);
+  transition: opacity var(--duration-icon), transform var(--duration-sheet) cubic-bezier(0.32, 0.72, 0, 1);
 }
-.ks-sheet[data-starting-style], .ks-sheet[data-ending-style] { opacity: 0; transform: translateY(24px); }
-.ks-sheet[data-ending-style] { transition-duration: var(--duration-sheet-out); }
+/* a bottom sheet rises from the bottom edge and goes back down to it (the drawer curve: it leaves fast and settles softly); the fade only hides the glass edge */
+.ks-sheet[data-starting-style], .ks-sheet[data-ending-style] { opacity: 0; transform: translateY(100%); }
+.ks-sheet[data-ending-style] { transition-duration: var(--duration-sheet-out); transition-timing-function: var(--ease-exit); }
 .ks-grab { flex: none; align-self: center; box-sizing: content-box; width: 36px; height: 4px; margin: -6px 0 -2px; padding: 10px 24px; border-radius: 2px; background: var(--hair2); background-clip: content-box; touch-action: none; }
 .ks-grip { touch-action: none; }
 .ks-sheet-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--w-title); line-height: var(--leading-heading); }
