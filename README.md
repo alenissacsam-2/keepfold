@@ -798,6 +798,7 @@ Keepfold learned from other open-source memory projects. These are the ones an i
 - [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
 - [OpenCC](https://github.com/BYVoid/OpenCC): Chinese search uses its Traditional-to-Simplified character table (Apache-2.0), so a Traditional query finds a Simplified note and back.
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT): ideas from its memory system. The Chat knows you from a few core lines, each prompt carries only what changed, playbooks an agent writes wait for your review, a save nudge comes every few turns, memory lines are checked for injected and invisible characters, and crowded or unused lines go to Review. `keepfold import hermes` reads its memory files and sessions.
+- [ECC](https://github.com/affaan-m/ECC) (MIT): its skill-scout vetting steps and handoff checklist became two starter playbooks, `adopt-a-skill` and `hand-off-to-another-ai`. Notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## MIT and Business
 

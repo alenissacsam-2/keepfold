@@ -5,6 +5,7 @@ description = "One memory for all your AI apps, kept as plain Markdown files on 
 dynamic = ["readme"]  # README.md with absolute links (tool.hatch.metadata.hooks.fancy-pypi-readme)
 requires-python = ">=3.14"
 license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["mcp", "mcp-server", "memory", "second-brain", "local-first", "markdown", "obsidian"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -102,7 +103,7 @@ replacement = '](https://github.com/alenissacsam-2/keepfold#'
 [tool.hatch.build.targets.sdist]
 # an allow-list: a build from a checkout with untracked or local-only files (docs/design, the
 # full-history branch) must not ship them; this is what the wheel's build needs
-only-include = ["src", "skills", "docs/GUIDE.md", "README.md", "LICENSE"]
+only-include = ["src", "skills", "docs/GUIDE.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 exclude = ["ee"]  # the Keepfold Business package is its own wheel under its own license
 
 [tool.hatch.build.targets.wheel]

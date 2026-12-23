@@ -2,6 +2,7 @@
 keepfold_prime serves a copied page. The templates hold no link or image."""
 
 import re
+from pathlib import Path
 
 import pytest
 from conftest import FakeEmbed
@@ -11,6 +12,8 @@ from keepfold.app import server
 from keepfold.app.routes.playbooks import templates
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
+
+ROOT = Path(__file__).resolve().parents[1]
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -26,7 +29,7 @@ def app(root, monkeypatch):
 
 def test_gallery_lists_every_template(app):
     rows = app.get["/api/playbooks/gallery"]()["rows"]
-    assert len(rows) == 11
+    assert len(rows) == 13
     assert {r["id"] for r in rows} == set(templates())
     assert all(r["title"] and r["summary"] and "\n" not in r["summary"] for r in rows)
 
@@ -68,7 +71,20 @@ def test_prime_serves_the_copied_page(app, root):
 def test_new_starters_exist_and_name_no_product():
     ids = set(templates())
     assert {"design-an-app", "build-an-app", "make-slides", "analyse-data"} <= ids
+    assert {"adopt-a-skill", "hand-off-to-another-ai"} <= ids
     deny = ("figma", "canva", "powerpoint", "pandas", "claude", "impeccable", "excel", "github")
     for i, (_, summary, body) in templates().items():
-        text = f"{summary}\n{body}".lower()
-        assert not [n for n in deny if n in text], i
+        # the ECC credit footer names its repo on purpose, so it is not checked
+        text = "\n".join(
+            x for x in f"{summary}\n{body}".splitlines() if not x.startswith("Adapted from ECC")
+        )
+        assert not [n for n in deny if n in text.lower()], i
+
+
+def test_ecc_adapted_playbooks_ship_the_ecc_notice():
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    assert "## ECC" in notices and "Copyright (c) 2026 Affaan Mustafa" in notices
+    assert "Permission is hereby granted, free of charge" in notices
+    for pid, (_, _, body) in templates().items():
+        if "Adapted from ECC" in body:
+            assert "## ECC" in notices, pid

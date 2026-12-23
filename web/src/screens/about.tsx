@@ -16,11 +16,13 @@ type Goal = { id: string; text: string };
 type Playbook = { id: string; title: string; summary: string; ticked?: boolean };
 // the starter playbooks' title and one line, per template id (assets/playbooks/*.md, in English): the list is drawn in the user's language; the copied page stays the English template
 const PLAYBOOK: Record<string, [string, string]> = {
+  'adopt-a-skill': [t('Adopt a skill'), t('Add an AI skill from someone else only after I have read it and checked what it can do.')],
   'analyse-data': [t('Analyse data'), t('Answer a question from data, and check the answer before I trust it.')],
   'build-an-app': [t('Build an app'), t('Build an app in small steps that always run, from a plan to shipping.')],
   'debug-with-me': [t('Debug with me'), t('Find the cause of a bug step by step instead of guessing at fixes.')],
   'design-an-app': [t('Design an app'), t('Shape an app or a screen from a clear brief to a design I can build.')],
   'explain-at-my-level': [t('Explain at my level'), t('Explain a topic so I really follow it, starting from what I already know.')],
+  'hand-off-to-another-ai': [t('Hand off to another AI'), t('Pass a task to another AI app so it can pick up where I stopped, without me re-explaining it.')],
   'interview-prep': [t('Interview prep'), t('Get me ready for a job or internship interview with practice, not a lecture.')],
   'make-slides': [t('Make slides'), t('Turn what I know into a short deck that one audience can follow.')],
   'review-code-my-way': [t('Review code my way'), t('Review my code the way I like it reviewed, in a fixed order.')],
