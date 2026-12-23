@@ -4,6 +4,7 @@ import { post } from '../actions';
 import { Btn, Icon } from '../kit';
 import { t, tn } from '../i18n';
 import { useStore } from '../store';
+import { KeyHint } from '../shell/Dock';
 import {
   attachFile, cs, fileAction, jumpToEnd, pk, pkClose, pkInput, pkKey, pkPick, pkStart, send, sendOrStop, type FileLine,
 } from './state';
@@ -121,7 +122,7 @@ export function Composer() {
             }
           }}
         />
-        <span className="ks-hint">{t('Enter sends, Shift Enter breaks the line')}</span>
+        <KeyHint shift />
         <button type="button" id="chat-send" className="ks-send" aria-label={busy ? t('Stop the answer') : t('Send')} data-sound={busy ? SOUND.stop : SOUND.send} onClick={sendOrStop}>
           {busy ? <Icon icon={Square} size={16} className="chat-stop" /> : <Icon icon={ArrowUp} size={20} />}
         </button>

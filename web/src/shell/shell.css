@@ -123,7 +123,8 @@ html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-p
 .ks-dock { --dock-focus: inset 1px 1px 0 var(--rim-light), inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent), 0 12px 32px -12px var(--drop); }
 .ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: var(--dock-focus); }
 @media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } }
-.ks-hint { flex: none; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
+.ks-hint .k-kbd { vertical-align: middle; }
+.ks-hint { flex: none; white-space: nowrap; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
 /* send is a neutral circle until the field holds text, then it is the view's one primary (the placeholder shows only while the field is empty); Stop stays neutral */
 .ks-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold); }
 .ks-dock:has(:is(.ks-dock-input, textarea):not(:placeholder-shown)) .ks-send:not(:has(.chat-stop)) { background: var(--primary); color: var(--on-primary); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); }
