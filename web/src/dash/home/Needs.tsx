@@ -2,15 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Btn, Tile } from '../../kit';
 import { toast } from '../../feedback';
 import { t } from '../../i18n';
+import { canMove } from '../../motion';
 import { dapi } from '../api';
 import { needs } from '../needs';
 import { snooze, type Answer, type Need } from './needsQueue';
 import { needsQueue } from './needsView';
 
 // Needs you, one question at a time, from the same view the Needs you page reads (GET /api/review), answered through the same calls.
-// Answering slides the next question in (home.css); when none is left the card fades away. Live only: the snapshot has no app to ask.
+// Answering slides the next question in (home.css); when none is left the card fades away and its row folds shut. Live only: the snapshot has no app to ask.
 const errText = (e: unknown) => (e as Error).message || t('The app is not answering.');
-const CLOSE_MS = 120; // the fade (home.css); the page under it then glides up, each tile on its own layout animation (arrive.tsx)
+// Closing: the card fades (FADE_MS), then its row folds shut (FOLD_MS, the grid-row transition in home.css) and the page under it moves up with it. A key or
+// reduced motion: the fade alone, then the row is gone.
+const FADE_MS = 120, FOLD_MS = 220;
+const closeMs = () => FADE_MS + (canMove() ? FOLD_MS : 0);
 
 export default function Needs() {
   const [view, setView] = useState<unknown>(null);
@@ -44,7 +48,7 @@ export default function Needs() {
   useEffect(() => {
     if (now || !view || !last.current) return;
     setClosing(true);
-    const id = window.setTimeout(() => { setClosing(false); last.current = null; }, CLOSE_MS);
+    const id = window.setTimeout(() => { setClosing(false); last.current = null; }, closeMs());
     return () => window.clearTimeout(id);
   }, [now, view]);
 
@@ -84,7 +88,9 @@ export default function Needs() {
   }); // every render: the handler must see the question and `busy` of this render
   if (!shown) return null;
   return (
-    <Tile as="section" className="hm-needs" aria-labelledby="needs-h" data-closing={!now || undefined}>
+    <div className="hm-needs-fold" data-closing={!now || undefined}>
+    <div className="hm-needs-in">
+    <Tile as="section" className="hm-needs" aria-labelledby="needs-h">
       <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
       <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
         <div ref={question} tabIndex={-1} className="hm-q">
@@ -99,5 +105,7 @@ export default function Needs() {
         </div>
       </div>
     </Tile>
+    </div>
+    </div>
   );
 }
