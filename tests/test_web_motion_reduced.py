@@ -11,11 +11,12 @@ PROBE = r"""
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(300);
   const out = {};
+  const $ = (id) => document.getElementById(id);
   const box = document.createElement('div');
   box.className = 'hm';
   box.innerHTML = `
-    <div class="hm-needs-fold" id="t-fold"><div class="hm-needs-in"><section class="hm-needs k-tile" id="t-card"><p style="height:60px;margin:0">card</p></section></div></div>
-    <div id="t-next" style="height:10px"></div>
+    <div class="hm-needs-fold" id="t-fold"><div class="hm-needs-in"><section class="hm-needs k-tile" id="t-card"><p id="t-p">card</p></section></div></div>
+    <div id="t-next"></div>
     <div class="hm-kept-item" id="t-kept" data-fresh>row</div>`;
   const rest = document.createElement('div');
   rest.innerHTML = `
@@ -23,12 +24,15 @@ PROBE = r"""
     <div class="jobline" id="t-job-out" data-state="ok" data-leaving></div>
     <div class="unfold" id="t-unfold"><div class="unfold-in">x</div></div>
     <svg class="k-ring"><circle class="k-ring-arc" id="t-arc" cx="18" cy="18" r="14" stroke-dasharray="10 88"></circle></svg>
-    <button class="k-btn k-pbtn" data-busy id="t-pb"><span class="k-pbtn-bar"><span class="k-pbtn-fill" style="--p:.4"></span></span><span class="k-pbtn-t"><span>Downloading 40%</span></span></button>
+    <button class="k-btn k-pbtn" data-busy id="t-pb"><span class="k-pbtn-bar"><span class="k-pbtn-fill" id="t-fill"></span></span><span class="k-pbtn-t"><span>Downloading 40%</span></span></button>
     <button class="k-btn k-pbtn" data-busy data-indeterminate id="t-pbi"><span class="k-pbtn-bar"><span class="k-pbtn-fill"></span></span><span class="k-pbtn-t"><span>Downloading…</span></span></button>
     <button class="k-sw" id="t-sw" data-checked><span class="k-sw-thumb"></span></button>
     <button class="k-choice" id="t-choice" data-checked>c</button>`;
   document.body.append(box, rest);
-  const $ = (id) => document.getElementById(id);
+  // the page's CSP refuses a style attribute, so the sizes are set through the style object
+  $('t-p').style.cssText = 'height:60px;margin:0';
+  $('t-next').style.height = '10px';
+  $('t-fill').style.setProperty('--p', '.4');
   const cs = (id, pseudo) => getComputedStyle($(id), pseudo);
   const rule = (name) => [...document.styleSheets].flatMap((s) => [...s.cssRules]).find((r) => r.name === name);
   // the job line: the bar slides in, or only fades; leaving, it moves down or stays put
