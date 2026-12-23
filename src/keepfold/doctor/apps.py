@@ -10,6 +10,7 @@ from pathlib import Path
 
 from keepfold import ai_apps, crashlog
 from keepfold.clients import claude_desktop_config_paths
+from keepfold.update import CHECKOUT
 
 from .system import app_place
 
@@ -27,6 +28,7 @@ __all__ = (
     "check_hidden_errors",
     "check_duplicate_servers",
     "check_moved",
+    "check_plugin_hooks",
 )
 
 
@@ -281,6 +283,58 @@ def check_moved(root: Path | None) -> list[tuple[str, str, str, str]]:
                 "Rename "
                 + ", ".join(f"{k} to KEEPFOLD_{k[len('CORTEX_') :]}" for k in old)
                 + ": Keepfold no longer reads the CORTEX_ names.",
+            )
+        )
+    return rows
+
+
+def _hook_keys(hooks_json: Path) -> set[tuple[str, str, str]]:
+    """Every (event, matcher, command) a hooks.json registers."""
+    out = set()
+    for event, groups in (_read_json(hooks_json).get("hooks") or {}).items():
+        for g in groups if isinstance(groups, list) else []:
+            for h in g.get("hooks") or []:
+                out.add((event, g.get("matcher", ""), h.get("command", "")))
+    return out
+
+
+def _hook_label(key: tuple[str, str, str]) -> str:
+    event, matcher, command = key
+    return "skill_use hook" if "skill-hook" in command else f"{event} {matcher}".strip()
+
+
+def check_plugin_hooks() -> list[tuple[str, str, str, str]]:
+    """WARN when the installed Claude Code plugin lacks a hook this Keepfold ships (files only;
+    `claude` never runs). Codex and Gemini get a PASS note: they have no Skill hook."""
+    rows = []
+    ship = CHECKOUT / "plugin"
+    entries = _read_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json")
+    found = (entries.get("plugins") or {}).get("keepfold@keepfold")
+    if isinstance(found, list) and found and ship.is_dir():  # a wheel ships no plugin folder
+        name, got = "Claude Code plugin hooks", found[0]
+        have = _hook_keys(Path(str(got.get("installPath", ""))) / "hooks" / "hooks.json")
+        want = _hook_keys(ship / "hooks" / "hooks.json")
+        new = _read_json(ship / ".claude-plugin" / "plugin.json").get("version", "?")
+        if missing := sorted(_hook_label(k) for k in want - have):
+            rows.append(
+                (
+                    "WARN",
+                    name,
+                    f"plugin {got.get('version', '?')} (this Keepfold ships {new}) lacks: "
+                    + ", ".join(missing),
+                    "Run `claude plugin marketplace update keepfold`, then "
+                    "`claude plugin update keepfold@keepfold`, and restart Claude Code.",
+                )
+            )
+        else:
+            rows.append(("PASS", name, f"plugin {got.get('version', '?')}, hooks match", ""))
+    if any(t.id in ("codex", "gemini") and t.connected() for t in ai_apps.targets()):
+        rows.append(
+            (
+                "PASS",
+                "Skill use in Codex and Gemini",
+                "skill use is recorded only when the AI logs it (no Skill hook there)",
+                "",
             )
         )
     return rows
