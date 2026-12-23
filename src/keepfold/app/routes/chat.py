@@ -5,10 +5,34 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import json
 import time
 
 from keepfold.app import actions, status
 from keepfold.app.routes._common import PAGE_ROWS, Busy, NotFound
+
+
+def _llm_view() -> tuple:
+    """(runner, why, loads) from the local runners' own state; the slow part of `chat_state`."""
+    from keepfold import localllm
+
+    st = localllm.status()  # read-only: a GET never starts LM Studio or loads a model
+    runner, why = st["runner"], st["error"]
+    # set up but not loaded: asking loads it (`localllm.find` -> `ensure_lmstudio`), so it
+    # is not missing; `loads` names it for the "loads when you ask" line
+    config, cfg = localllm._cfg(None)
+    wanted = localllm._wanted(cfg.get("model"))
+    loads = (
+        wanted
+        if runner is None
+        and why is None
+        and wanted
+        and localllm.enabled(config)
+        and (cfg.get("runner") == "lmstudio" or cfg.get("url"))
+        and (st["lmstudio"] or localllm.lmstudio_state(config)) is not None
+        else None
+    )
+    return runner, why, loads
 
 
 class ChatRoutes:
@@ -97,29 +121,24 @@ class ChatRoutes:
             emit({"t": "step", "s": f"{e} Answering without your private notes"})
             return off
 
+    def chat_llm(self) -> tuple:
+        """(runner, why, loads): the local model as the Chat page needs it. The probes (a
+        refused loopback connect waits 0.5 s on Windows, `lms` spawns a process) are `status.kept`:
+        the first read waits, later ones answer at once and a stale answer refreshes in the
+        background; any action, a finished job and Check again drop it. The warm-up at start
+        asks once, so a first visit to Chat does not wait."""
+        # the settings are in the key: a change asks again
+        key = json.dumps(status.llm_settings(), sort_keys=True, default=str)
+        return status.kept(("chat-llm", key), _llm_view)
+
     def chat_state(self) -> dict:
         """What the Chat page needs to open: the missing pieces (search model, local model),
         the model's name, the settings and the past chats."""
-        from keepfold import chat, localllm
+        from keepfold import chat
 
         if self.entry() is None:
             return {"vault": False}
-        st = localllm.status()  # read-only: a GET never starts LM Studio or loads a model
-        runner, why = st["runner"], st["error"]
-        # set up but not loaded: asking loads it (`localllm.find` -> `ensure_lmstudio`), so it
-        # is not missing; `loads` names it for the "loads when you ask" line
-        config, cfg = localllm._cfg(None)
-        wanted = localllm._wanted(cfg.get("model"))
-        loads = (
-            wanted
-            if runner is None
-            and why is None
-            and wanted
-            and localllm.enabled(config)
-            and (cfg.get("runner") == "lmstudio" or cfg.get("url"))
-            and (st["lmstudio"] or localllm.lmstudio_state(config)) is not None
-            else None
-        )
+        runner, why, loads = self.chat_llm()
         missing = [
             k
             for k, gone in (

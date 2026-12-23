@@ -26,6 +26,7 @@ __all__ = [
     "load",
     "_save",
     "_summary",
+    "_SUMMARIES",
     "list",
     "delete",
     "delete_all",
@@ -125,6 +126,25 @@ def _summary(id: str, msgs: list) -> dict | None:
     }
 
 
+# a chat file's summary, kept while the file is as it was (modified time and size): the Chat page
+# lists every chat at each visit, and reading them all is the cost of a long history
+_SUMMARIES: dict[str, tuple[int, int, dict | None]] = {}
+
+
+def _file_summary(vault: Vault, id: str) -> dict | None:
+    """`_summary` of the chat file `id`, read only when the file changed since the last look."""
+    p = _path(vault, id)
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    hit = _SUMMARIES.get(str(p))
+    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size):
+        hit = (st.st_mtime_ns, st.st_size, _summary(id, load(vault, id)))
+        _SUMMARIES[str(p)] = hit
+    return hit[2] and {**hit[2]}
+
+
 def list(vault: Vault) -> list:  # shadows the builtin on purpose: chat.list
     """[{id, title (the first question cut to TITLE characters), updated, count}], newest
     first."""
@@ -136,7 +156,13 @@ def list(vault: Vault) -> list:  # shadows the builtin on purpose: chat.list
     )
     with _LIVE_LOCK:
         live = set(_live)
-    out = [s for i in ids | live if (s := _summary(i, load(vault, i)))]
+    if not seams.allowed(vault.root, "read"):  # a business vault: `load` shows none either
+        return []
+    out = [
+        s
+        for i in ids | live
+        if (s := _summary(i, load(vault, i)) if i in live else _file_summary(vault, i))
+    ]
     return sorted(out, key=lambda s: (s["updated"], s["id"]), reverse=True)
 
 

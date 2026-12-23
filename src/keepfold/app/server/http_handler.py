@@ -132,7 +132,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        self.send_header("Cache-Control", "no-store")
+        if "Cache-Control" not in (extra or {}):  # the built files say otherwise
+            self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -211,6 +212,10 @@ class _Handler(BaseHTTPRequestHandler):
             except ValueError:  # first run: no vault yet, so Setup
                 self._redirect("/manage" + (f"?t={key}" if key else "") + "#setup")
                 return
+        extra = None if route in PAGES else self._file_headers(route, path)
+        if extra and self.headers.get("If-None-Match") == extra["ETag"]:
+            self._head(304, ctype, None, extra)
+            return
         data = path.read_bytes()
         if route in PAGES:
             data = data.replace(b"{{T}}", key.encode()).replace(
@@ -219,7 +224,18 @@ class _Handler(BaseHTTPRequestHandler):
             if route != "/capture":
                 data = data.replace(b"{{READONLY}}", app.banner(), 1)
             data = i18n.fill_page(data.decode(), PAGES[route])[0].encode()
-        self._send(200, data, ctype)
+        self._send(200, data, ctype, extra)
+
+    @staticmethod
+    def _file_headers(route: str, path) -> dict:
+        """What the browser may keep of a built script, style, font or icon (no key in it, no user
+        data): the second page load then skips the download and compiles from the script's code
+        cache. A hashed font never changes under its name; the rest is asked again on every load
+        (`no-cache`) and answered 304 while the file is the same, so an update is never stale (the
+        page's own `?t=` is empty in a followed link)."""
+        st = path.stat()
+        keep = "public, max-age=31536000, immutable" if route.startswith("/fonts/") else "no-cache"
+        return {"ETag": f'"{st.st_mtime_ns:x}-{st.st_size:x}"', "Cache-Control": keep}
 
     def do_POST(self):
         path = urlsplit(self.path).path
