@@ -4,6 +4,35 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-23
+
+### Added
+
+- The light and dark switch washes from one theme to the other, spreading out softly from the theme control you clicked. A keyboard switch, or Reduce motion, gets a short plain fade.
+- A shared set of controls across the app: segmented tabs with a gliding pill, chips, choice cards in place of radio dots, switches that apply at once, plain-text status, toasts with Undo, menus and popovers that open from their button, sheets you can drag down to close, and short skeletons that hand over to the page.
+- Tooltips on the copy buttons, the update chip, dates, row times and the weekly bars. They open on keyboard focus, and Esc still reaches the dialog behind them.
+- The reader opens as a floating sheet with a Backlinks disclosure. Its actions are ordered: Open in Obsidian first, Show in brain second, Copy as an icon. While a page is open, the dock reads "Ask about this page…".
+- Settings that apply at once show a Saved mark and offer Undo. A change that lets cloud AI apps read more of your browsing, or shows them your ID numbers, asks first.
+
+### Changed
+
+- One button style everywhere: a caption sits under its button, never inside, and each page has at most one highlighted action. "Start review" is the same words everywhere. Buttons have no resting glow, and focus rings are softer.
+- Titles and details read cleanly, for example "Journal, Tue 22 Dec" in place of raw dates and metadata. The palette shows the sentence that matched; with nothing typed, it shows your recent notes and actions.
+- Home sizes its cards to their content and rolls a count when it changes. Brain uses one typeface, a single bottom bar with a key that folds away, round stars and a halo behind cluster names. It turns slowly when idle and stays 3D under Reduce motion.
+- Wrap-up, Needs you, Status and Settings are calmer: one-line page intros, status as words, a What's new sheet, app logos in Connect AI apps and a clearer "What can leave this PC" dialog. Night shift opens folded, with a count of what ran.
+- Chat streams its answer in soft fades, shows a typing indicator and has a "Jump to latest" button. Study shows clear counts, and its Start review stays inside the path card.
+- Reduce motion keeps colour and opacity fades but stops everything that moves.
+- On a phone, the Brain tools wrap onto two lines instead of being cut off, and the update chip no longer covers the dock.
+- Prime answers within 200 ms at the 95th percentile on a 50,000-page vault.
+- The Brain's title typeface (Instrument Serif) is gone: one 22 KB font file less to load.
+
+### Fixed
+
+- Moving between Home, Brain and Chat no longer flashes an empty page. A page opened from another one waits briefly for its first data, then draws once. Switching places within a page is a cross-fade.
+- A failed request is retried, and the app recovers on its own ("Reconnecting…") instead of saying it stopped.
+- Wrap-up no longer shows calendar metadata lines as things waiting for you.
+- The first visit to a page asks the server for its data once, not twice.
+
 ## [0.16.0] - 2026-12-22
 
 ### Added

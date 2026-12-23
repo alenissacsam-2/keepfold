@@ -27,7 +27,9 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.16.0, the current release.** Your AI apps learn how you usually work: the skills, tools and steps you use for each kind of task, from what you do and from your Claude Code history. To-dos and decisions come up when you mention their topic, prime says "new ground" instead of listing loose pages, a fact about you changes only in the chat where it came up, and in Studying a solution comes after your attempt.
+> **New in 0.17.0, the current release.** A calmer, more polished app: the theme switch washes softly from light to dark, moving between Home, Brain and Chat no longer flashes, every page has one highlighted action, settings save at once with Undo, and widening what cloud AI apps may read now asks first.
+>
+> **0.16.0:** Your AI apps learn how you usually work: the skills, tools and steps you use for each kind of task, from what you do and from your Claude Code history. To-dos and decisions come up when you mention their topic, prime says "new ground" instead of listing loose pages, a fact about you changes only in the chat where it came up, and in Studying a solution comes after your attempt.
 >
 > **0.15.0:** In Studying, your AI apps teach your way: a Teacher card for "teach me" and "I'm stuck", and a whole course's syllabus becomes topics, concepts and steps in one call. The night passes run on their own, search ranks topic pages lower and folds near-copies, placement prep is cleaner, and saves survive a power cut on Mac and Linux.
 >

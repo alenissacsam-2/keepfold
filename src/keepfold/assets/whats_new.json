@@ -1,4 +1,14 @@
 {
+  "0.17.0": {
+    "items": [
+      "The light and dark switch now washes softly from one theme to the other, starting where you clicked.",
+      "Moving between Home, Brain and Chat no longer flashes an empty page.",
+      "One button style, one highlighted action a page, and clearer settings that save at once with Undo.",
+      "The reader opens as a floating sheet, and the Brain, Study and Home pages are calmer and easier to scan.",
+      "A change that lets cloud AI apps read more of your browsing, or see your ID numbers, now asks first."
+    ],
+    "do": []
+  },
   "0.16.0": {
     "items": [
       "When you start a kind of task you have done before, your AI app sees how you usually do it: your skills, your tools and your steps.",
