@@ -97,7 +97,7 @@
 .bk-tip span { color: var(--tx2); font-size: 12px; }
 
 /* ---- the card at the right, and the key under it ---- */
-.bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 96px - var(--bk-leg-b) - var(--bk-leg-h, 0px) - 12px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; transform-origin: 100% 0; animation: bk-card-in var(--dur-sheet-in) var(--ease-out) backwards; }
+.bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 96px - var(--bk-leg-b) - var(--bk-leg-h, 0px) - 12px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; transform-origin: 100% 0; animation: bk-card-in 300ms var(--bk-spring) backwards; }
 @keyframes bk-card-in { from { opacity: 0; translate: 20px 0; scale: 0.97; } }
 .bk .bk-card[data-leaving] { pointer-events: none; animation: bk-card-out var(--dur-sheet-out) var(--ease-exit) forwards; }
 @keyframes bk-card-out { to { opacity: 0; translate: 12px 0; scale: 0.98; } }
@@ -123,6 +123,8 @@
 .bk-acts { display: flex; gap: 10px; margin-top: 20px; }
 .bk-acts .k-btn:first-child { flex: 1; }
 .bk-note { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
+/* what the person opens (the card, a menu) settles like a spring (bounce .08, so no visible overshoot), the kit's SPRING.sheet as a CSS curve; what closes uses --ease-exit */
+.bk { --bk-spring: linear(0, 0.035, 0.116, 0.221, 0.332, 0.44, 0.54, 0.627, 0.703, 0.766, 0.819, 0.861, 0.895, 0.921, 0.942, 0.958, 0.97, 0.979, 0.986, 0.991, 0.994, 0.996, 1); }
 .bk { --bk-leg-b: 26px; } /* where the key stands above the bottom edge; the wide layouts raise it above the ask bar (below) */
 .bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: var(--bk-leg-b); box-sizing: border-box; width: 352px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
 .bk .bk-legend[data-folded] { width: auto; padding: 4px; }
@@ -267,7 +269,7 @@
 /* a menu on the stage is a solid sheet (the stage's matte card, never glass over the names): nothing shows through it, and it opens from the ⋯ it hangs on */
 .bk-more-pop {
   box-sizing: border-box; padding: 12px 14px 8px; border-radius: 24px; color: var(--tx); background: var(--cardbg); box-shadow: var(--cardsh), 0 16px 36px -12px rgb(0 0 0 / 0.6);
-  transform-origin: var(--transform-origin, 50% 100%); transition: opacity var(--dur-pop-in) var(--ease-out), scale var(--dur-pop-in) var(--ease-out);
+  transform-origin: var(--transform-origin, 50% 100%); transition: opacity var(--dur-pop-in) var(--ease-out), scale 260ms var(--bk-spring);
 }
 .bk-more-pop[data-starting-style] { opacity: 0; scale: 0.94; }
 .bk-more-pop[data-ending-style] { opacity: 0; scale: 0.97; transition-duration: var(--dur-pop-out); transition-timing-function: var(--ease-exit); }
@@ -318,3 +320,7 @@ html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }
 .bk-key-body:not([hidden]), .bk-top-clusters { animation: bk-rise var(--dur-pop-in) var(--ease-out) backwards; }
 @keyframes bk-rise { from { opacity: 0; translate: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .bk-key-body:not([hidden]), .bk-top-clusters { animation-name: bk-fade; } }
+
+/* a key opens things without moving them: the card, the key's rise and the menu only fade */
+html[data-input="key"] .bk .bk-card:not([data-leaving]), html[data-input="key"] :is(.bk-key-body:not([hidden]), .bk-top-clusters) { animation-name: bk-fade; }
+html[data-input="key"] .bk-more-pop[data-starting-style] { scale: 1; }
