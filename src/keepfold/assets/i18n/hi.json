@@ -422,7 +422,7 @@
   "Dry run: nothing was sent or logged.": "ड्राई रन: कुछ भेजा या लॉग नहीं किया गया।",
   "Dry run: {n} characters. Nothing was sent or logged.": "ड्राई रन: {n} अक्षर। कुछ भेजा या लॉग नहीं किया गया।",
   "Due": "ड्यू",
-  "Due each day this week: {days}": "इस हफ़्ते हर दिन देय: {days}",
+  "Due this week: {days}": "इस हफ़्ते देय: {days}",
   "Due today": "आज ड्यू",
   "Due {day}": "{day} को ड्यू",
   "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": "E से स्टेज पूरी विंडो में फैल जाता है और Esc से बाहर आते हैं; R हर कॉन्सेप्ट को इस आधार पर चमकाता है कि वह आज कितना याद है",
@@ -2648,5 +2648,13 @@
   "Adopt a skill": "स्किल अपनाएँ",
   "Add an AI skill from someone else only after I have read it and checked what it can do.": "किसी और की AI स्किल तभी जोड़ें जब मैंने उसे पढ़ लिया हो और जाँच लिया हो कि वह क्या कर सकती है।",
   "Hand off to another AI": "दूसरे AI को काम सौंपें",
-  "Pass a task to another AI app so it can pick up where I stopped, without me re-explaining it.": "कोई काम दूसरे AI ऐप को सौंपें ताकि वह वहीं से आगे बढ़ सके जहाँ मैंने छोड़ा, मुझे दोबारा समझाना न पड़े।"
+  "Pass a task to another AI app so it can pick up where I stopped, without me re-explaining it.": "कोई काम दूसरे AI ऐप को सौंपें ताकि वह वहीं से आगे बढ़ सके जहाँ मैंने छोड़ा, मुझे दोबारा समझाना न पड़े।",
+  "Due this week": "इस हफ़्ते देय",
+  "Kept this week": "इस हफ़्ते रखा गया",
+  "Pick up": "वहीं से शुरू करें",
+  "Continue": "जारी रखें",
+  "Not checked yet.": "अभी जाँचा नहीं।",
+  "Taught today.": "आज पढ़ाया।",
+  "Taught yesterday.": "कल पढ़ाया।",
+  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।"
 }

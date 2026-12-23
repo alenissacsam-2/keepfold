@@ -8,7 +8,7 @@ import { readerBus } from '../reader/bus';
 import { show } from '../route';
 import { pollNow } from '../store';
 import { ReviewDialog, useReviewQueue } from '../study/Review';
-import { MLi, MTile, useArrive } from './arrive';
+import { MLi, MTile, useArrive, useLaunchCount } from './arrive';
 import { useCtx } from './ctx';
 import { dueWeek, minutesFor, type DueRow } from './glance';
 import { nextReview, nextTest, testWhen } from './dueNext';
@@ -21,6 +21,11 @@ const SHOWN = 3;
 // What a row says under its title: a plan item its state and the planner's reason ("Needs refresh, Due for review"), a dated one what it is and when ("Test, due today").
 // The planner's own lines may join facts with a middle dot; commas read better.
 function rowLine(r: DueRow): string {
+  const taught = r.kind === 'plan' && r.why ? /^Taught(?: (today|yesterday|(\d+) days ago))?, not yet checked$/.exec(r.why) : null;
+  if (taught) { // a concept taught and not checked yet: one short line, what is missing first ("Not checked yet. Taught yesterday.")
+    const when = !taught[1] ? '' : taught[1] === 'today' ? t('Taught today.') : taught[1] === 'yesterday' ? t('Taught yesterday.') : t('Taught {n} days ago.', { n: taught[2] });
+    return [t('Not checked yet.'), when].filter(Boolean).join(' ');
+  }
   if (r.kind === 'plan') return [r.state && STATE_WORD[r.state], r.why && whyText(r.why)].filter(Boolean).join(', ').replaceAll(' · ', ', ');
   const what = r.kind === 'test' ? t('Test') : r.kind === 'loop' ? KIND_WORDS.loop : KIND_WORDS.decision;
   return t('{kind}, {when}', { kind: what, when: r.late ? t('Overdue') : t('Due today') });
@@ -43,6 +48,7 @@ export default function Due() {
   const arrive = useArrive(), row = useArrive(true);
   const d = useMemo(() => dueWeek(home, byId), [home, byId]);
   const { queue, load } = useReviewQueue();
+  const shownCount = useLaunchCount(d.count);
   const [open, setOpen] = useState(false);
   const closed = useRef(0); // when the review last closed: focus has to land somewhere if the button went with the last card
   const top = Math.max(1, ...d.days.map((x) => x.n));
@@ -78,14 +84,15 @@ export default function Due() {
     caption = other > 0 ? `${first}. ${tn(other, '{n} other thing is due.', '{n} other things are due.')}` : first;
   }
   const testText = test && tr('{title}, {when}', { title: <span data-user-content>{test.title}</span>, when: testWhen(test.left) });
+  const quiet = mode === 'idle' && !next && !test; // nothing at all to say but that: the lead line says it too, so it is said here only when the tile would be bare
   const next_ = next && (mode === 'done' ? tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when }) : t('Next review on {day}.', { day: next.when }));
 
   return (
     <MTile as="section" className="hm-due" aria-labelledby="due-h" data-state={mode} {...arrive}>
-      <h2 id="due-h" className="t-label">{t('Due today')}</h2>
+      <h2 id="due-h" className="t-label" {...(mode === 'idle' && !next && !quiet ? { tabIndex: -1, 'data-after': '' } : {})}>{t('Due today')}</h2>
       {mode === 'due' && (
         <>
-          <p className="t-display hm-big" data-count={d.count}><Roll value={d.count} /></p>
+          <p className="t-display hm-big" data-count={d.count}><Roll value={shownCount} /></p>
           {d.reviews > 0 && (
             <>
               <Btn variant="primary" size="lg" className="hm-wide hm-start" data-sound="keep" aria-describedby="due-cap" onClick={() => (inApp ? setOpen(true) : void copy())}>
@@ -95,8 +102,9 @@ export default function Due() {
               {inApp && <Btn variant="ghost" sm className="hm-copy" onClick={() => void copy()}>{t('Copy for Claude')}</Btn>}
             </>
           )}
+          <p className="t-label hm-wkh" aria-hidden="true">{t('Due this week')}</p>
           <Bars values={d.days.map((x) => (x.n ? 24 + (76 * x.n) / top : 0))} lit={d.todayAt} labels={d.days.map((x) => dayLetter(x.day))} counts={d.days.map((x) => x.n)}
-            label={t('Due each day this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
+            label={t('Due this week: {days}', { days: d.days.map((x) => `${dayLong(x.day)} ${x.n}`).join(', ') })} />
           <p id="due-up" className="t-label hm-up">{t('Up next')}</p>
           <ul className="hm-due-rows" aria-labelledby="due-up">
             {d.rows.slice(0, SHOWN).map((r, i) => <MLi key={r.id + i} {...row}><Row r={r} open={openable(r.id)} /></MLi>)}
@@ -115,8 +123,8 @@ export default function Due() {
       )}
       {mode === 'idle' && (
         <>
-          <p className="hm-due-done" tabIndex={-1} data-after>{t('Nothing due.')}</p>
-          {next_ && <p className="hm-due-line">{next_}</p>}
+          {quiet && <p className="hm-due-done" tabIndex={-1} data-after>{t('Nothing due.')}</p>}
+          {next_ && <p className="hm-due-line hm-due-first" tabIndex={-1} data-after>{next_}</p>}
         </>
       )}
       {test && (

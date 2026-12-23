@@ -342,7 +342,7 @@ def test_due_rows_are_44_px_buttons_under_an_up_next_label_with_a_state_a_reason
     assert v["tags"] == ["BUTTON"] * 3 and min(v["h"]) >= 44 and all(v["glyphs"])  # 3 rows, never 4
     assert v["lines"] == [
         ["Limits and continuity", "Needs refresh, Due for review"],
-        ["Series", "Learning, Taught, not yet checked"],
+        ["Series", "Not checked yet."],
         ["Rust ownership", "Not started, Ready to learn"],
     ]
     assert v["all"] == "See all 5" and v["over"] <= w
@@ -413,7 +413,7 @@ def test_a_day_with_nothing_due_is_done_if_something_was_reviewed_else_idle_and_
     ]
     idle = run(tmp_path, url, steps, init=app(student(**empty, reviewed_today=0), NEEDS))["by"]
     assert idle["state"] == "idle" and idle["gone"] == 0
-    assert idle["text"].startswith("Due today Nothing due. Next review on Fri.")
+    assert idle["text"].startswith("Due today Next review on Fri.")
     done = run(tmp_path, url, steps, init=app(student(**empty, reviewed_today=2), NEEDS))["by"]
     assert done["state"] == "done" and done["gone"] == 0
     assert done["text"].startswith(

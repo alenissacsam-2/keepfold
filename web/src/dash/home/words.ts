@@ -34,8 +34,8 @@ export function initials(name: string): string {
 /** "11:20": the clock of a stamp. */
 export const clock = (ts: string) => { const d = new Date(ts); return isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-/** The seven weekday letters of the days given (a column's name; the full day is its accessible name). Hindi's one letters repeat (श for शनि and शुक्र), so it gets the short names. */
-export const dayLetter = (day: string) => dateFormat({ weekday: lang() === 'hi' ? 'short' : 'narrow', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
+/** The short weekday name of a day (a column's name: Mon, Tue; the full day is its accessible name). One letters repeat (T and T, S and S; Hindi's श for शनि and शुक्र), so those get the short names. Malayalam's short names are whole words that break inside a seven-bar column; its narrow ones (തി, ചൊ, ബു) are two letters and all different. */
+export const dayLetter = (day: string) => dateFormat({ weekday: lang() === 'ml' ? 'narrow' : 'short', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
 export const dayLong = (day: string) => dateFormat({ weekday: 'long', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
 
 export const KIND_WORDS: Record<string, string> = {

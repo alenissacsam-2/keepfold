@@ -28,18 +28,23 @@ function keepFocus(e: MouseEvent<HTMLElement>) {
   (next ?? e.currentTarget.closest('section')?.querySelector<HTMLElement>('h2'))?.focus();
 }
 
-// People: who matters now, not who was touched last. Ranked by the notes and chats of the last week or month that name or link them (peopleRank.ts),
-// up to four, each with the reason in a line; a person can be hidden from here (the note stays). A person's page stays private unless it says
-// private: false, so what shows here is what the dashboard may show.
-export default function People() {
+/** The people the tile shows (up to four, best first) and how many are hidden: the tile, and Home's layout (a tile of one or two people stacks with the ideas), read the same list. */
+export function usePeople() {
   const { home, today } = useCtx();
-  const arrive = useArrive(), row = useArrive(true);
   const hiddenIds = useHiddenPeople();
   const hidden = useMemo(() => new Set(hiddenIds), [hiddenIds]);
   const ranked = useMemo(() => rankPeople(home.pages, today, hidden), [home.pages, today, hidden]);
   const away = useMemo(() => home.pages.filter((p) => p.kind === 'person' && hidden.has(p.id)).length, [home.pages, hidden]);
   const active = ranked.filter((r) => r.month || r.linked); // a person nothing names is shown only when no one else is
-  const shown = (active.length ? active : ranked).slice(0, FACES);
+  return { shown: (active.length ? active : ranked).slice(0, FACES), away };
+}
+
+// People: who matters now, not who was touched last. Ranked by the notes and chats of the last week or month that name or link them (peopleRank.ts),
+// up to four, each with the reason in a line; a person can be hidden from here (the note stays). A person's page stays private unless it says
+// private: false, so what shows here is what the dashboard may show.
+export default function People() {
+  const arrive = useArrive(), row = useArrive(true);
+  const { shown, away } = usePeople();
   if (!shown.length && !away) return null; // no empty box
   const hide = (e: MouseEvent<HTMLButtonElement>, id: string, name: string) => {
     keepFocus(e);

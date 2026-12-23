@@ -34,7 +34,7 @@ pytestmark = [
 ]
 
 # every tile's box by its hm- class: [left, top, width, height], rounded
-BOXES = """(() => { const o = {}; for (const e of document.querySelectorAll('.hm-bento > *, .hm-tail > *')) { const c = [...e.classList].find((x) => x.startsWith('hm-')), b = e.getBoundingClientRect(); o[c] = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; } return o; })()"""
+BOXES = """(() => { const o = {}; for (const e of document.querySelectorAll('.hm-bento > *, .hm-tail > *, .hm-stack > *')) { const c = [...e.classList].find((x) => x.startsWith('hm-')), b = e.getBoundingClientRect(); o[c] = [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; } return o; })()"""
 
 
 def _near(a, b, tol=2):
@@ -127,7 +127,10 @@ def test_the_tail_rows_are_twelve_columns_and_stretch(tmp_path, url):
     )
     b = out["by"]["b"]
     people, asked, pair, back = b["hm-people"], b["hm-asked"], b["hm-pair"], b["hm-back"]
-    assert _near(people[1], asked[1]) and _near(people[3], asked[3]), "one row, one height"
+    assert _near(people[1], asked[1]), "one row, one top"
+    assert (
+        people[3] <= asked[3]
+    )  # a short People tile (one person) is as tall as it is, not as the tile beside it
     assert _near(pair[1], back[1]) and _near(pair[3], back[3])
     assert 0.45 < people[2] / asked[2] < 0.55  # 4 and 8 of 12
     assert 1.2 < pair[2] / back[2] < 1.6  # 7 and 5 of 12
@@ -159,7 +162,10 @@ def test_the_memory_edition_stacks_a_few_people_with_the_ideas_in_a_third_column
     assert out["by"]["few"] == "true"  # the demo has one person
     assert _near(kept[1], grew[1]) and _near(grew[1], people[1]) and kept[0] < grew[0] < people[0]
     assert _near(people[0], back[0]) and back[1] > people[1]  # People over the ideas, one column
-    assert _near(pair[1], back[1]) and pair[2] > kept[2]  # the week and the day under the first two
+    assert _near(back[1], people[1] + people[3] + 16)  # the ideas right under the short tile
+    assert (
+        pair[1] >= kept[1] + kept[3] and pair[2] > kept[2]
+    )  # the week and the day take the row under all three
 
 
 def test_many_people_put_the_memory_edition_in_two_rows_of_three_tiles(tmp_path, url):

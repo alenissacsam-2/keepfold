@@ -271,7 +271,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "Studying now",
         "People",
         "AI activity",
-        "This week",
+        "Kept this week",
         "Back on your mind",
     ]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
@@ -300,9 +300,9 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "Just kept",
         "Your brain grew",
         "People",
-        "This week",
+        "Back on your mind",  # one person: the ideas stack under it
+        "Kept this week",
         "On this day, a year ago",
-        "Back on your mind",
     ]
     assert v["ph"] == "Keep a thought, or ask about anything" and "Study" not in v["nav"]
     assert s["errors"] == [] and m["errors"] == []
@@ -348,7 +348,7 @@ def test_just_kept_has_no_today_label_and_the_tiles_read_the_pages(tmp_path, url
     )  # the brain tile is charcoal #1C1917 by day too: today is the one lit bar
 
 
-def test_the_brain_tile_is_the_same_charcoal_at_night(tmp_path, url):
+def test_the_brain_tile_is_charcoal_by_day_and_the_lifted_stone_at_night(tmp_path, url):
     out = run(
         tmp_path,
         url + "&sky=night",
@@ -359,7 +359,9 @@ def test_the_brain_tile_is_the_same_charcoal_at_night(tmp_path, url):
         ],
         init=app(student(), ""),
     )
-    assert out["by"]["stone"] == "rgb(28, 25, 23)"  # #1C1917 in both themes (premium pass H9)
+    assert (
+        out["by"]["stone"] == "rgb(43, 39, 36)"
+    )  # --stone-tile at night, #2B2724: lifted off the near-black cards (hcrit 9); by day it is #1C1917, above
 
 
 # ---- untrusted text stays text ----

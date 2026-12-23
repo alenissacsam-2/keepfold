@@ -208,7 +208,7 @@
   --field-bg: color-mix(in srgb, var(--tx) 5%, var(--cardbg)); /* every field: opaque (a card colour with a breath of ink), so text never bleeds through and a select or a textarea looks like a text input */
   --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 1); /* the porcelain tile: the card, its ring, a white inner top rim */
   --onbg: rgb(255 255 255 / 0.92); --gc: 255 255 255; --drop: rgb(50 40 80 / 0.22);
-  --star: #f4f2f7; --star-soft: #a9a5b6; --stone: #ede4d8; /* the brain tile: warm stone by day, charcoal at night */
+  --star: #f4f2f7; --star-soft: #a9a5b6; --stone: #ede4d8; --stone-tile: #1c1917; /* the brain tile: warm stone by day (the chat and the mascot); the Home tile is charcoal (--stone-tile) */
   color-scheme: light;
 }
 @supports (corner-shape: squircle) { :root { --brm: 2; } }
@@ -262,7 +262,7 @@
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --scroll-thumb: rgb(170 178 198 / 0.30);
   --tile-bg: rgb(34 32 42 / 0.86); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12); /* night tiles: lit glass over the sky, a hairline, a faint inner top rim (kit.css). 86%, over a lifted charcoal: the tile reads about 1.2:1 off the near-black ground, and soft text stays 4.5:1 even at the instant the sky turns from dusk to night */
-  --onbg: rgb(255 255 255 / 0.12); --gc: 30 28 35; --drop: rgb(0 0 0 / 0.5); --stone: #2b2724;
+  --onbg: rgb(255 255 255 / 0.12); --gc: 30 28 35; --drop: rgb(0 0 0 / 0.5); --stone: #2b2724; --stone-tile: #2b2724;
   color-scheme: dark;
 }
 :root[data-sky="night"],

@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../../store';
+import { needsAnswered } from '../needs';
 import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
-import { MTile, SettledProvider, useArrive, useSettled } from './arrive';
+import { MTile, SettledProvider, useArrive, useLaunch, useSettled } from './arrive';
 import Anniversary from './Anniversary';
 import Asked from './Asked';
 import Back from './Back';
@@ -9,17 +11,21 @@ import Due from './Due';
 import Grew from './Grew';
 import JustKept from './Kept';
 import Needs from './Needs';
-import People from './People';
+import People, { usePeople } from './People';
+import Pickup from './Pickup';
 import Start from './Start';
 import Studying from './Studying';
 import Week from './Week';
-import { dueWeek, onThisDay, weekDots } from './glance';
+import { dueWeek, keptItems, onThisDay, weekDots } from './glance';
 
-// Nothing planned and nothing ever checked, or (memory edition) nothing imported: the first steps lead the page.
-function useFirstRun() {
+// What leads the page. The student's, nothing planned and nothing ever checked: the first steps. The memory edition's, nothing imported: the first steps too, until three things
+// are kept (the page then holds real content); after that only the command line stays, as one quiet row at the foot.
+function useFirstRun(): 'steps' | 'cli' | null {
   const c = useCtx(), h = c.home;
-  if (c.studies) return !!h.first_run && dueWeek(h, c.byId).count === 0;
-  return !h.imported;
+  const kept = useMemo(() => (c.studies || h.imported ? 3 : keptItems(h, c.byId, 3).length), [c.studies, c.byId, h]);
+  if (c.studies) return !!h.first_run && dueWeek(h, c.byId).count === 0 ? 'steps' : null;
+  if (h.imported) return null;
+  return kept < 3 ? 'steps' : 'cli';
 }
 
 // The student edition: Needs you, then a bento of what is due (the tall tile at the left, holding the one filled button) beside what was just kept, how the brain
@@ -54,33 +60,54 @@ function Pair() {
   return <MTile className="hm-pair" {...arrive}><div className="hm-pair-in"><Week /><Anniversary /></div></MTile>;
 }
 
-// The memory edition: what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back. A tile with nothing
+// The memory edition: where you left off (a strip across the top), what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back. A tile with nothing
 // to say is not drawn, so a new vault shows the first steps (Start) and one quiet line; the line hides itself (home.css) as soon as one tile is drawn.
 function Memory() {
+  const few = usePeople().shown.length <= 2; // one or two people: the tile is short, so the ideas go under it in the same column and nothing stretches
   return (
     <>
       <div className="hm-bento" data-edition="memory">
+        <Pickup />
         <JustKept list />
         <Grew />
-        <People />
+        {few ? <div className="hm-stack"><People /><Back /></div> : <People />}
         <Pair />
-        <Back />
+        {!few && <Back />}
       </div>
       <p className="hm-quiet">{t('What you keep will show up here.')}</p>
     </>
   );
 }
 
+// The first draw waits for the Needs you answer (at most HOLD_MS): the card pushes every tile down, so tiles drawn before it would draw, then glide. Only the page's first Home, only live.
+const HOLD_MS = 300;
+function useHold(live: boolean): boolean {
+  const answered = useStore(needsAnswered).done, [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!live || answered) return;
+    const id = setTimeout(() => setLate(true), HOLD_MS);
+    return () => clearTimeout(id);
+  }, [live, answered]);
+  return live && !answered && !late;
+}
+
 function Body() {
   const c = useCtx();
-  const first = useFirstRun(), settled = useSettled();
+  const held = useHold(c.live), ready = !held;
+  const first = useFirstRun(), settled = useSettled(ready), root = useRef<HTMLDivElement>(null);
+  useLaunch(root, ready);
   return (
     <SettledProvider value={settled}>
-      <div className="hm" id="home">
+      <div className="hm" id="home" ref={root}>
         {c.live && <Needs />}
-        {first && <Start />}
-        {c.studies ? <Student /> : <Memory />}
-        {c.live && typeof c.home.no_backup === 'string' && <p className="hm-need-line hm-backup">{t('No backup yet.')} <code>{c.home.no_backup}</code></p>}
+        {!held && (
+          <>
+            {first === 'steps' && <Start />}
+            {c.studies ? <Student /> : <Memory />}
+            {first === 'cli' && <Start quiet />}
+            {c.live && typeof c.home.no_backup === 'string' && <p className="hm-need-line hm-backup">{t('No backup yet.')} <code>{c.home.no_backup}</code></p>}
+          </>
+        )}
       </div>
     </SettledProvider>
   );

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import * as m from 'motion/react-m';
 import { Tile } from '../../kit';
 import { useReduced } from '../../hooks';
@@ -13,10 +13,14 @@ const FADE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
 // true once Home has drawn its first frame: a tile that mounts after that arrived by a live update
 const Settled = createContext<MutableRefObject<boolean>>({ current: false });
 
-/** Wraps the page body: from the first frame on, what mounts is an arrival. */
-export function useSettled() {
+/** Wraps the page body: from the first frame on, what mounts is an arrival. `ready` is false while Home holds its first draw (Home.tsx): nothing has drawn yet, so nothing is an arrival. */
+export function useSettled(ready = true) {
   const ref = useRef(false);
-  useEffect(() => { ref.current = true; return () => { ref.current = false; }; }, []);
+  useEffect(() => {
+    if (!ready) return;
+    ref.current = true;
+    return () => { ref.current = false; };
+  }, [ready]);
   return ref;
 }
 export const SettledProvider = Settled.Provider;
@@ -49,6 +53,43 @@ export function useFresh(ids: string[]): ReadonlySet<string> {
     setTimeout(() => setFresh((f) => new Set([...f].filter((id) => !added.includes(id)))), ring + 50); // the ring has played: drop the flag, so a re-mount plays nothing
   }, [ids.join('\n')]); // `ids` is a new array every render: its content is the dependency
   return fresh;
+}
+
+// The first open of a launch (the premium pass, hcrit 14): the page is seen once a day, so it gets its one moment. The tiles fade and rise 8 px, 40 ms apart (six at most,
+// home.css, #home[data-arrive]), and the Due and brain counts roll up from 0. Once per launch (a module flag, no storage): coming back through the rail, a key press and a
+// later live arrival play nothing of it. Reduced motion keeps the fade and drops the rise (home.css; Roll's own css for the digits).
+let unseen = true, launching = false;
+const LAUNCH_MS = 800;
+
+/** True for the first Home body of a launch, and only when no key started it; it marks `home` (the page's root) so the tiles' arrival runs, and clears the mark when it is over. */
+export function useLaunch(home: RefObject<HTMLElement | null>, ready = true): boolean {
+  const [on] = useState(() => {
+    if (!unseen) return false;
+    unseen = false;
+    launching = !byKey();
+    return launching;
+  });
+  useLayoutEffect(() => {
+    const el = home.current;
+    if (!on || !ready || !el) return;
+    el.querySelectorAll<HTMLElement>('#home > :is(.hm-needs-fold, .hm-start), #home > :is(.hm-bento, .hm-tail) > *').forEach((tile, i) => tile.style.setProperty('--hm-i', String(Math.min(i, 5))));
+    el.setAttribute('data-arrive', '');
+    const end = setTimeout(() => { el.removeAttribute('data-arrive'); launching = false; }, LAUNCH_MS);
+    return () => { clearTimeout(end); el.removeAttribute('data-arrive'); launching = false; };
+  }, [on, ready, home]);
+  return on;
+}
+
+/** A count that rolls up from 0 on the launch's first draw (Roll draws the change), and is the real count at every other time. */
+export function useLaunchCount(n: number): number {
+  const [start] = useState(launching);
+  const [rolled, setRolled] = useState(!start);
+  useEffect(() => {
+    if (rolled) return;
+    const id = setTimeout(() => setRolled(true), 160); // after the tiles have begun to arrive
+    return () => clearTimeout(id);
+  }, [rolled]);
+  return rolled ? n : 0;
 }
 
 export const MTile = m.create(Tile);

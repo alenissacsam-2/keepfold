@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Roll } from '../../kit';
 import { t, tn, tr } from '../../i18n';
-import { MTile, useArrive } from './arrive';
+import { MTile, useArrive, useLaunchCount } from './arrive';
 import { useCtx } from './ctx';
 import { weekGrowth } from './glance';
 
@@ -13,7 +13,7 @@ export default function Grew() {
   const { home, byId } = useCtx();
   const arrive = useArrive();
   const g = useMemo(() => weekGrowth(home, byId), [home, byId]);
-  const n = g?.n ?? 0;
+  const n = g?.n ?? 0, shownN = useLaunchCount(n);
   if (!n) return null; // no empty box, and never a bare +0
   const at = (i: number) => ({ x: g!.dots[i].x * W, y: g!.dots[i].y * H });
   return (
@@ -21,7 +21,7 @@ export default function Grew() {
       <h2 id="grew-h" className="t-label hm-grew-l">{t('Your brain grew')}</h2>
       {/* the count and the constellation share a row that wraps: the picture takes the room beside the count, or the line under it, and never crosses it */}
       <div className="hm-grew-row">
-        <p className="t-display hm-grew-n" data-count={n}><Roll value={n} prefix="+" /></p>
+        <p className="t-display hm-grew-n" data-count={n}><Roll value={shownN} prefix="+" /></p>
         {g && g.dots.length > 0 && (
           <svg className="hm-sky" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
             {g.links.map(([a, b]) => <line key={`${a}-${b}`} className="hm-link" x1={at(a).x} y1={at(a).y} x2={at(b).x} y2={at(b).y} />)}
