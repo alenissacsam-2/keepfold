@@ -6,6 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- Routines: timed rules the app runs by itself. By default a weekly review on Sunday at 18:00, the night passes at 02:00 once nothing has called Keepfold for 30 minutes, a sealed backup at 21:00 (when backups are set up) and a daily check at 18:00 that notifies only when reviews, loops or tests are due. Triggers are `daily HH:MM`, `weekly <day> HH:MM`, `every <N>h`, `quiet <N>m` and `before <test> <N>d`; actions are a closed list of Keepfold's own work, with no shell and no model. A slot fires once, even across restarts; after time off a rule catches up once; a failing action waits longer each time, up to 6 hours, and shows on Status. `keepfold routines list|on|off|set|test|run` (`test` is a dry run). Only you set routines: an AI app cannot.
 - Chat answers "What did I start to learn recently?", "What am I studying these days?", "What are my subjects?", "When did I start History?" and "How am I doing in History?" from your own study paths, with no local model. It lists the paths by when they began, newest first, each with its steps and the states of its concepts, and the concepts first taught in that time. Recently, lately and these days mean the last 30 days. Hindi and Malayalam work too, typed in English letters or in script.
 - Chat answers "When is my next test?" and "What exams are coming up?" from your dated assessments.
 
