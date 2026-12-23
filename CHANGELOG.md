@@ -4,6 +4,12 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-23
+
+### Changed
+
+- The Brain is back to its earlier look by default: squares in each topic's own muted colour (Spectrum), with websites in their category colours. The orange Ember colours are gone, and a saved Ember choice now shows Spectrum. Dots and White are still in Appearance & sound.
+
 ## [0.18.0] - 2026-12-23
 
 ### Added
