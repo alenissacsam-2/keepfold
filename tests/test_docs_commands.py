@@ -13,7 +13,14 @@ from keepfold.cli import app
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = [
     ROOT / p
-    for p in ("docs/GUIDE.md", "docs/INSTALL.md", "README.md", "docs/PRIVACY.md", "docs/TEAM.md")
+    for p in (
+        "docs/GUIDE.md",
+        "docs/INSTALL.md",
+        "docs/AGENT-INSTALL.md",
+        "README.md",
+        "docs/PRIVACY.md",
+        "docs/TEAM.md",
+    )
     if (ROOT / p).is_file()
 ]
 HOOKS = {"prime-hook", "taint"}  # hook entry points, handled before the CLI loads (entry.main)
