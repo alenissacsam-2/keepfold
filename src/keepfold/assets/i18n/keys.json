@@ -2181,6 +2181,15 @@
     ],
     "plural": false
   },
+  "Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Cloud model": {
     "where": [
       "app"
@@ -6825,12 +6834,30 @@
     ],
     "plural": false
   },
+  "Let cloud AI apps read your browsing?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Let the mascot fidget": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Let them read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },

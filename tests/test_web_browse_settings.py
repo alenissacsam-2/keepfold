@@ -161,7 +161,10 @@ def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tm
             ev(POSTS + ".length"),  # typing posts nothing
             click(
                 "#b-vis [role=switch]"
-            ),  # leaving the field posts the list, then the switch posts
+            ),  # leaving the field posts the list; the switch asks first (it widens what cloud apps read)
+            wt("!!document.querySelector('#confirm-ok')"),
+            ev("[document.querySelector('.dialog-title').textContent, " + POSTS + ".length]"),
+            click("#confirm-ok"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             ev(POSTS),
             ev("document.querySelector('#b-vis .saved') !== null"),
@@ -169,6 +172,10 @@ def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tm
             wt("!!document.querySelector('.k-pop[data-open] .k-pop-item')"),
             click(".k-pop-item[data-opt=cloud]"),
             wt("!document.querySelector('.k-pop[data-open]')"),
+            wt(
+                "!!document.querySelector('#confirm-ok')"
+            ),  # a category to cloud while the switch is on asks too
+            click("#confirm-ok"),
             wait(300),
             click("#b-local [role=switch]"),
             wait(300),
@@ -183,16 +190,22 @@ def test_privacy_changes_apply_at_once_and_a_list_applies_when_it_loses_focus(tm
     v = out["v"]
     assert v[0] == 0  # no Save button, no primary
     assert v[1] == 0
+    assert v[2] == [
+        "Let cloud AI apps read your browsing?",
+        1,
+    ]  # only the list was posted before the yes
     on = {**base, "visible_to_claude": True}
-    assert v[2] == [["/api/browse/settings", base], ["/api/browse/settings", on]]
-    assert v[3] is True
+    assert v[3] == [["/api/browse/settings", base], ["/api/browse/settings", on]]
+    assert (
+        v[4] is False
+    )  # after the yes the toast says Saved (with Undo); the row's own mark is for one-click changes
     cloud = {**on, "audience": {**AUDIENCE, "adult": "cloud"}}
     mcp = {**cloud, "private_mcp": True}
-    assert v[4] == [
+    assert v[5] == [
         ["/api/browse/settings", b]
         for b in (base, on, cloud, mcp, {**mcp, "allow": "only.example.com"})
     ]
-    assert v[5] >= 5
+    assert v[6] >= 5
 
 
 @pytest.mark.slow
@@ -205,6 +218,15 @@ def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts
         init,
         [
             click("#b-vis [role=switch]"),
+            wt("!!document.querySelector('#confirm-ok')"),
+            click("#confirm-no"),
+            wait(400),
+            ev(
+                "[document.querySelector('#b-vis [role=switch]').getAttribute('aria-checked'), window.__posts.length]"
+            ),
+            click("#b-vis [role=switch]"),
+            wt("!!document.querySelector('#confirm-ok')"),
+            click("#confirm-ok"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             click(".toast .k-btn"),  # Undo
             wait(400),
@@ -226,11 +248,12 @@ def test_privacy_undo_puts_the_old_value_back_and_a_refusal_says_why_and_reverts
     )
     clean(out)
     v = out["v"]
-    assert v[0] == ["false", [True, False]]  # the switch is off again and the old value was posted
+    assert v[0] == ["false", 0]  # Cancel: nothing posted, the switch stays off
+    assert v[1] == ["false", [True, False]]  # the switch is off again and the old value was posted
     assert (
-        v[1] == "edited.example.net" and v[2] is True
+        v[2] == "edited.example.net" and v[3] is True
     )  # the edit stays, with the reason in an error toast
-    assert v[3] == "false"  # a refused switch goes back
+    assert v[4] == "false"  # a refused switch goes back
 
 
 # ---- Cloud model: the switch refreshes the badge; provider and base URL; the key variable; one OS ----

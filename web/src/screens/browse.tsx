@@ -4,7 +4,7 @@ import { Button, Pre, Alert, Panel, Pick, lead } from '../settings/ui';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
 import { api, reopen } from '../api';
 import { job, post } from '../actions';
-import { SavedMark, announceLater, toast, useSaved } from '../feedback';
+import { SavedMark, announceLater, confirmDialog, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
 import { t, tn } from '../i18n';
 import { loadSection } from '../lifecycle';
@@ -114,6 +114,15 @@ function Privacy({ s }: { s: Settings }) {
     toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { undo(); void put(back); }] });
     return true;
   };
+  // a change that lets cloud AI apps read more of the browsing waits for a yes (instant apply with Undo would already have shared it); narrowing applies at once
+  const widen = (go: () => Promise<boolean>) => {
+    confirmDialog({
+      title: t('Let cloud AI apps read your browsing?'), ok: t('Let them read'), cancelFirst: true,
+      body: <p>{t("Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.")}</p>,
+      run: () => { void go(); },
+    });
+    return false;
+  };
   const list = (k: 'deny' | 'allow' | 'private', id: string, label: string, help: string) => (
     <DomainList id={id} label={label} help={help} value={lists[k]} set={(v) => setLists({ ...lists, [k]: v })}
       save={async () => (lists[k] === kept.current.lists[k] ? false : put((c) => ({ ...c, lists: { ...c.lists, [k]: lists[k] } })))} />
@@ -124,9 +133,12 @@ function Privacy({ s }: { s: Settings }) {
         detail={t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}
         check={{ switch: true, checked: vis, onChange: async (v) => {
           const was = vis;
-          if (!(await apply((c) => ({ ...c, vis: v }), () => setVis(was), (c) => ({ ...c, vis: was })))) return false;
-          setVis(v);
-          return true;
+          const go = async () => {
+            if (!(await apply((c) => ({ ...c, vis: v }), () => setVis(was), (c) => ({ ...c, vis: was })))) return false;
+            setVis(v);
+            return true;
+          };
+          return v && !was ? widen(go) : go();
         } }} />
       <SettingsRow label={t('Sensitive categories')}
         detail={t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")} />
@@ -134,11 +146,14 @@ function Privacy({ s }: { s: Settings }) {
         <SettingsRow key={c} label={CATEGORY_NAMES[c] || c}
           actions={<Audience id={`b-aud-${c}`} name={CATEGORY_NAMES[c] || c} value={aud[c]} change={async (v) => {
             const was = aud[c];
-            setAud((a) => ({ ...a, [c]: v }));
-            const set = (to: string) => (k: Priv) => ({ ...k, aud: { ...k.aud, [c]: to } });
-            if (await apply(set(v), () => setAud((a) => ({ ...a, [c]: was })), set(was))) return true;
-            setAud((a) => ({ ...a, [c]: was }));
-            return false;
+            const go = async () => {
+              setAud((a) => ({ ...a, [c]: v }));
+              const set = (to: string) => (k: Priv) => ({ ...k, aud: { ...k.aud, [c]: to } });
+              if (await apply(set(v), () => setAud((a) => ({ ...a, [c]: was })), set(was))) return true;
+              setAud((a) => ({ ...a, [c]: was }));
+              return false;
+            };
+            return v === 'cloud' && vis ? widen(go) : go();
           }} />} />
       ))}
       <SettingsRow id="b-local" label={t('Local AI access (LM Studio only)')}
