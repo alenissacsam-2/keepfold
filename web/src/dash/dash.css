@@ -32,7 +32,8 @@ html[data-input="key"] :is(.palette, .pal-scrim) { transition: none !important; 
 .pal-row {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 8px; border-radius: calc((var(--radius-control) - 8px) * var(--brm)); cursor: pointer;
 }
-.pal-row[data-selected="true"] { background: color-mix(in srgb, var(--color-ink) 9%, transparent); }
+.pal-pill { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--color-ink) 9%, transparent); }
+.pal-ttl, .pal-right, .pal-sub { position: relative; }
 .pal-ttl { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
 .pal-ttl > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pal-ico { flex: none; color: var(--color-ink-soft); }
@@ -49,7 +50,8 @@ html[data-input="key"] :is(.palette, .pal-scrim) { transition: none !important; 
 }
 
 @media (forced-colors: active) {
-  .pal-row[data-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .pal-pill { forced-color-adjust: none; background: Highlight; }
+  .pal-row[data-selected="true"] { color: HighlightText; forced-color-adjust: none; }
   .pal-row[data-selected="true"] .pal-right, .pal-row[data-selected="true"] .pal-sub { color: HighlightText; }
   .pal-row[data-selected="true"]::before { background: HighlightText; }
 }
