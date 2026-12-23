@@ -15,7 +15,7 @@
 .cn-pad { padding: 0 24px 16px; }
 
 /* the files an Apply or an Undo touches: one per line, scrolling past half the screen */
-.cn-chg { max-height: 50vh; margin: 12px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.cn-chg { max-height: 50vh; margin: 12px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
 .cn-chg li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--hair); }
 .cn-op { display: inline-flex; align-items: center; gap: 4px; min-width: 6ch; font-weight: 600; }
 

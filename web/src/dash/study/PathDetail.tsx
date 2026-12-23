@@ -157,7 +157,7 @@ function companyDetail({ c, count }: { c: Company; count: string }) {
       {count && <span>{count}</span>}
       {rounds.length > 0 && <span>{rounds.map(roundWord).join(' · ')}</span>}
       {asked.length > 0 && <Asked topics={asked} />}
-      {c.last_note && <span className="t-soft st4-note" data-user-content>{t('Last note: {note}', { note: c.last_note })}</span>}
+      {c.last_note && <span className="t-soft st4-note" data-user-content title={c.last_note}>{t('Last note: {note}', { note: c.last_note })}</span>}
     </span>
   );
 }

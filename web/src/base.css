@@ -96,7 +96,7 @@ html[data-input="key"] .toast { transition: opacity 120ms linear; }
 .scrim[data-ending-style] { transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); } /* a layer leaves faster than it arrives */
 .dialog {
   position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
-  padding: 24px; overflow-y: auto; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
+  padding: 24px; overflow-y: auto; overscroll-behavior: contain; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
   border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
   transition: opacity var(--dur-sheet-in, 220ms) var(--ease-fold), transform var(--dur-sheet-in, 220ms) var(--ease-fold);
 }
@@ -186,7 +186,7 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
   display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--color-ink); background: transparent;
   border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
 }
-.dbtn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
+@media (hover: hover) { .dbtn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); } }
 .dbtn:active { transform: scale(0.97); }
 .dbtn[aria-pressed="true"] { border-color: var(--color-edge); }
 @media (forced-colors: active) { .dbtn[aria-pressed="true"] { border-color: Highlight; } }

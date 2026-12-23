@@ -211,7 +211,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .scrim.st4-rv-scrim { z-index: 55; }
 .st4-rv {
   position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: fit-content; min-height: min(480px, 100dvh - 32px);
-  max-height: calc(100dvh - 32px); margin: auto; overflow: hidden auto; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: calc(var(--radius-sheet) * var(--brm));
+  max-height: calc(100dvh - 32px); margin: auto; overflow: hidden auto; overscroll-behavior: contain; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: calc(var(--radius-sheet) * var(--brm));
   box-shadow: var(--shadow-float); transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
 }
 .st4-rv:focus { outline: none; }
