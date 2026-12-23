@@ -73,12 +73,8 @@ def main() -> None:
     raw = None
     if sys.argv[1:2] == ["taint"]:  # after every Read and Bash, so the no is decided first
         raw = taint.read_stdin()
-        try:
-            quiet = taint._exposing(raw) is None
-        except Exception:  # noqa: BLE001  (garbage stdin: taint.run() would write nothing either)
-            quiet = True
-        if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
-            return  # waits for the next call that does more
+        if _taint_is_quiet(raw):  # it reads no home and writes nothing, so the ~/.cortex move
+            return  # (migrate below) waits for the next call that does more
     if sys.argv[1:2] == ["skill-hook"]:  # after every Skill and Agent call: no CLI import
         raw = taint.read_stdin()
     taint.cap_blas()
@@ -89,88 +85,125 @@ def main() -> None:
     # `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
     if raw is not None:  # taint's, or skill-hook's: nothing on stdout, exit 0
-        if sys.argv[1:2] == ["skill-hook"]:
-            from keepfold import skill_hook
+        _run_exposure_hook(raw)
+    elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
+        _prime_hook(client)
+    elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
+        _serve_mcp(opts)
+    else:
+        from keepfold.cli import app
 
-            skill_hook.run(raw)
-        else:
-            taint.run(raw)
+        app()
+
+
+def _taint_is_quiet(raw: str) -> bool:
+    """Whether the taint hook has nothing to do for `raw`; garbage stdin counts as quiet, as
+    taint.run() would write nothing either."""
+    try:
+        return taint._exposing(raw) is None
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _run_exposure_hook(raw: str) -> None:
+    """The taint or skill-hook run: it reads `raw`, writes nothing and exits 0."""
+    if sys.argv[1:2] == ["skill-hook"]:
+        from keepfold import skill_hook
+
+        skill_hook.run(raw)
+    else:
+        taint.run(raw)
+
+
+def _prime_hook(client: str | None) -> None:
+    """`keepfold prime-hook`: the running app answers first, else the cold path in this process.
+    On a team-joined computer the plugin's hook primes from the team instead."""
+    if taint.joined_team():  # as `business hook`
+        _prime_from_team(client)
         return
-    if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        if taint.joined_team():  # the plugin's hook primes from the team, as `business hook`
-            try:
-                taint.utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
-                if taint.to_team(["hook", "--client", client or "claude-code"]) is None:
-                    taint.read_stdin()  # no business package: nothing to prime from, and no split
-            except Exception as e:  # noqa: BLE001  (a hook never fails the chat)
-                from keepfold import crashlog  # a hook's stderr is unseen
+    from keepfold import brain_client
 
-                crashlog.record("prime_hook", e)
-            return
-        from keepfold import brain_client
+    raw = taint.read_stdin()
+    start = time.monotonic()
+    out = brain_client.prime(raw, client or "claude-code")  # the running app first
+    if out is None:  # no app to ask, or it refused before acting: the cold path
+        _prime_cold(raw, client, start)
+    elif out:
+        sys.stdout.write(out)
 
-        raw, pending = taint.read_stdin(), None
-        start = time.monotonic()
-        out = brain_client.prime(raw, client or "claude-code")  # the running app first
-        cold = out is None  # no app to ask, or it refused before acting: the cold path
-        if cold:
-            from keepfold import logwriter, prime_hook
 
-            logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
-            out, pending = prime_hook.answer(
-                raw,
-                *([client] if client else []),
-                budget=max(prime_hook.BUDGET - (time.monotonic() - start), 0.5),
-            )
-        if out:
-            sys.stdout.write(out)
-        if cold:
-            sys.stdout.flush()  # the answer first: the ring row never delays it
-            late = pending is not None and pending.is_alive()
-            prime_hook.ring_add(
-                prime_hook.root_for(),
-                {
-                    "c": "cold-late" if late else "cold",
-                    "ms": round((time.monotonic() - start) * 1000),
-                },
-            )
-        if pending is not None and pending.is_alive():
-            sys.stdout.flush()  # a prime still running past its budget must not hold the exit
-            logwriter.at_exit()  # os._exit skips atexit: the late X-ray row first
-            os._exit(0)
+def _prime_from_team(client: str | None) -> None:
+    """Prime from the team through the business package; a hook never fails the chat."""
+    try:
+        taint.utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
+        if taint.to_team(["hook", "--client", client or "claude-code"]) is None:
+            taint.read_stdin()  # no business package: nothing to prime from, and no split
+    except Exception as e:  # noqa: BLE001
+        from keepfold import crashlog  # a hook's stderr is unseen
+
+        crashlog.record("prime_hook", e)
+
+
+def _prime_cold(raw: str, client: str | None, start: float) -> None:
+    """The prime hook with no app to ask: answer in this process within the budget, then log the
+    ring row. A prime still running past its budget must not hold the exit."""
+    from keepfold import logwriter, prime_hook
+
+    logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
+    out, pending = prime_hook.answer(
+        raw,
+        *([client] if client else []),
+        budget=max(prime_hook.BUDGET - (time.monotonic() - start), 0.5),
+    )
+    if out:
+        sys.stdout.write(out)
+    sys.stdout.flush()  # the answer first: the ring row never delays it
+    late = pending is not None and pending.is_alive()
+    prime_hook.ring_add(
+        prime_hook.root_for(),
+        {"c": "cold-late" if late else "cold", "ms": round((time.monotonic() - start) * 1000)},
+    )
+    if pending is not None and pending.is_alive():
+        sys.stdout.flush()
+        logwriter.at_exit()  # os._exit skips atexit: the late X-ray row first
+        os._exit(0)
+
+
+def _serve_mcp(opts: dict) -> None:
+    """`keepfold mcp` with options `_mcp_options` understood: through the brain's proxy when it
+    is wanted, else the server in this process."""
+    taint.utf8_stdio()  # as the CLI's callback does
+    from keepfold import mcp_proxy  # the proxy imports neither the SDK
+
+    if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
+        _mcp_through_proxy(mcp_proxy, opts)
         return
-    if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
-        taint.utf8_stdio()  # as the CLI's callback does
-        from keepfold import mcp_proxy  # the proxy imports neither the SDK
+    from keepfold import mcp_server
+    from keepfold.vault import VaultError
 
-        if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
-            try:
-                if code := mcp_proxy.main(**opts):
-                    raise SystemExit(code)
-            except KeyboardInterrupt:
-                raise SystemExit(130) from None
-            except Exception as e:  # the in-process fallback's VaultError, as below
-                from keepfold.vault import VaultError
+    try:
+        mcp_server.main(**opts)
+    except VaultError as e:  # as cli._errors prints it
+        print(f"error ({e.code}): {e}", file=sys.stderr)
+        raise SystemExit(1) from None
+    except KeyboardInterrupt:  # as typer exits on Ctrl+C
+        raise SystemExit(130) from None
 
-                if not isinstance(e, VaultError):
-                    raise
-                print(f"error ({e.code}): {e}", file=sys.stderr)
-                raise SystemExit(1) from None
-            return
-        from keepfold import mcp_server
+
+def _mcp_through_proxy(mcp_proxy, opts: dict) -> None:
+    """Run the brain's proxy; its in-process fallback's VaultError prints as the CLI prints it."""
+    try:
+        if code := mcp_proxy.main(**opts):
+            raise SystemExit(code)
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
+    except Exception as e:
         from keepfold.vault import VaultError
 
-        try:
-            mcp_server.main(**opts)
-        except VaultError as e:  # as cli._errors prints it
-            print(f"error ({e.code}): {e}", file=sys.stderr)
-            raise SystemExit(1) from None
-        except KeyboardInterrupt:  # as typer exits on Ctrl+C
-            raise SystemExit(130) from None
-        return
-    from keepfold.cli import app
-
-    app()
+        if not isinstance(e, VaultError):
+            raise
+        print(f"error ({e.code}): {e}", file=sys.stderr)
+        raise SystemExit(1) from None
 
 
 def _mcp_options(args: list[str]) -> dict | None:
