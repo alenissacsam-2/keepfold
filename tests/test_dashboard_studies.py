@@ -753,8 +753,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,672,915 measured at merge, caps +2 KB.
 # after the pe5 merge: code 1,106,053, snapshot 1,282,589,
 # Hindi 1,673,362 measured at merge, caps +2 KB.
-CODE_CAP = 1_108_200
-SNAPSHOT_CAP = 1_284_700
+# pmo (23 Dec, wave F motion: the job bar, unfold, Needs fold, kept ring, number tweens, data flags, ProgressBtn):
+# code 1,110,549, snapshot 1,287,085, Hindi 1,677,858 measured (+4,496 B each), caps +2 KB.
+CODE_CAP = 1_112_600
+SNAPSHOT_CAP = 1_289_200
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -790,7 +792,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pbtn + ptitle (22 Dec), Hindi: 1,642,016 measured, cap +2 KB.
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_675_500
+# pmo (23 Dec, wave F): 1,677,858 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_679_900
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
