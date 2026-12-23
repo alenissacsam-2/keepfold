@@ -68,3 +68,35 @@ def test_the_index_pass_is_registered(root_plain):
     from keepfold.night import health
 
     assert health.PASSES["index"] == "Index map"
+
+
+def test_a_deleted_page_triggers_a_rewrite(root_plain, writes):
+    r = root_plain
+    gone = note(r, "notes/gone.md", 'id: "gone"\n', "x")
+    passes._index(_app(r), time.monotonic() + 30)
+    assert "gone" in (r / "index.md").read_text(encoding="utf-8")
+    past = time.time() - 3600  # the deletion below must not be hidden by a newer mtime
+    os.utime(r / "index.md", (past + 1800, past + 1800))
+    gone.unlink()
+
+    assert passes._index(_app(r), time.monotonic() + 30) == {"index": 1}
+    assert len(writes) == 2 and "gone" not in (r / "index.md").read_text(encoding="utf-8")
+
+
+def test_an_appended_event_triggers_a_rewrite(root_plain, writes):
+    r = root_plain
+    passes._index(_app(r), time.monotonic() + 30)
+    (r / "events").mkdir(exist_ok=True)
+    ev = r / "events" / "2026-12-24.jsonl"
+    ev.write_text('{"kind": "log"}\n', encoding="utf-8")
+    later = time.time() + 60  # the event lands after index.md
+    os.utime(ev, (later, later))
+
+    assert passes._index(_app(r), time.monotonic() + 30) == {"index": 1}
+    assert len(writes) == 2
+
+
+def test_a_past_deadline_skips_the_write(root_plain, writes):
+    r = root_plain
+    assert passes._index(_app(r), time.monotonic() - 1) == {}
+    assert writes == [] and not (r / "index.md").exists()
