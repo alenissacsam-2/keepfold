@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { swapView, type Origin } from './motion';
+import { captionTiming, swapView, type Origin } from './motion';
+import { captionFade } from './solar';
 
 // One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
 // this page's own key before and is only read. data-theme on <html> is set only once the user chose
@@ -52,6 +53,7 @@ function flip(mode: ThemeMode, from: Origin, commit: () => void): Promise<void> 
     void getComputedStyle(html).color;
     applied();
   };
+  captionFade(captionTiming(from)); // the native title bar fades as the wash crosses it (solar.ts tells the app)
   void swapView(apply, 'theme', from).then(() => html.classList.remove('theme-flip'));
   return ran;
 }

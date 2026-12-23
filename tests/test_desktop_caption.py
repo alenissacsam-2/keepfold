@@ -170,3 +170,65 @@ def test_sky_paints_the_stage_but_saves_the_sky(state, monkeypatch):
     assert dwm.calls[0] == (42, 35, caption.colorref("#111014"))
     assert caption.saved_phase() == "day"
     assert api.sky("day", "noon") is False
+
+
+def test_mix_walks_each_channel():
+    assert caption.mix("#000000", "#FFFFFF", 0) == "#000000"
+    assert caption.mix("#000000", "#FFFFFF", 1) == "#FFFFFF"
+    assert caption.mix("#111014", "#F2F7FF", 0.5) == "#82848A"
+
+
+def captions(dwm):
+    return [v for _, attr, v in dwm.calls if attr == caption.DWMWA_CAPTION_COLOR]
+
+
+def test_a_fade_steps_the_caption_from_its_colour_to_the_new_phase(monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    monkeypatch.setattr(caption, "_painted", None)
+    caption.tint(window(), "day")
+    t = caption.fade(window(), "night", 0, 120)
+    t.join(2)
+    steps = captions(dwm)[1:]
+    assert steps[-1] == caption.colorref("#111014")
+    assert len(steps) >= 3  # in between colours, not a jump
+    assert len(set(steps)) >= 3
+
+
+def test_a_newer_tint_stops_a_running_fade(monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    monkeypatch.setattr(caption, "_painted", None)
+    caption.tint(window(), "day")
+    t = caption.fade(window(), "night", 300, 120)  # still waiting out its delay
+    caption.tint(window(), "dawn")
+    t.join(2)
+    assert captions(dwm)[-1] == caption.colorref("#FBF2E9")  # the fade never painted after it
+
+
+def test_a_fade_with_nothing_painted_paints_at_once(monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    monkeypatch.setattr(caption, "_painted", None)
+    assert caption.fade(window(), "night", 0, 300) is None
+    assert captions(dwm) == [caption.colorref("#111014")]
+
+
+@pytest.mark.parametrize(
+    "delay, ms, faded",
+    [
+        (120, 400, True),
+        (0.0, 300.5, True),
+        (None, None, False),
+        (5000, 300, False),
+        (True, 300, False),
+        ("1", 300, False),
+        (-1, 300, False),
+    ],
+)
+def test_sky_fades_only_for_two_sane_numbers(state, monkeypatch, delay, ms, faded):
+    seen = []
+    monkeypatch.setattr(caption, "fade", lambda w, p, d, m: seen.append(("fade", p, d, m)))
+    monkeypatch.setattr(caption, "tint", lambda w, p: seen.append(("tint", p)))
+    assert caption.SkyApi(lambda: window()).sky("night", None, delay, ms) is True
+    assert seen == ([("fade", "night", delay, ms)] if faded else [("tint", "night")])
