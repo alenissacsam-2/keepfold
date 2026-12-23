@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import { route } from '../route';
 import { Chip, Icon } from '../../kit';
@@ -26,8 +26,18 @@ export default function Legend({ D, view }: { D: BrainData; view: View }) {
   const onBrain = useStore(route).current === 'brain'; // the page is mounted while Home shows: the first visit is the first time it is on screen
   useEffect(() => { if (onBrain) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked: it opens each time */ } }, [onBrain]);
   const top = [...D.L.clusters].sort((a, b) => b.n - a.n).slice(0, TOP);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { // the card above the key ends where the key begins: the stage learns the key's height
+    const el = box.current, stage = el?.closest<HTMLElement>('.bk');
+    if (!el || !stage) return;
+    const tell = () => stage.style.setProperty('--bk-leg-h', el.offsetHeight + 'px');
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    tell();
+    return () => { ro.disconnect(); stage.style.removeProperty('--bk-leg-h'); };
+  }, []);
   return (
-    <div className="bk-legend k-tile" role="group" aria-label={t('Key')} data-folded={shown ? undefined : ''}>
+    <div ref={box} className="bk-legend k-tile" role="group" aria-label={t('Key')} data-folded={shown ? undefined : ''}>
       <Chip className="bk-key-toggle" aria-expanded={shown} aria-controls="bk-key-body" onClick={() => setShown(!shown)}>{t('Key')}<Icon icon={shown ? ChevronDown : ChevronUp} size={14} /></Chip>
       <div id="bk-key-body" className="bk-key-body" hidden={!shown}>
         {CHIPS.filter((c) => !c.three || three).map((c) => (

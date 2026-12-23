@@ -1,14 +1,15 @@
 import { X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { Btn, Icon } from '../../kit';
 import { langOf, t, tn } from '../../i18n';
 import { useStore } from '../../store';
+import { DUR, keyInput } from '../../motion';
 import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import { kindWord } from '../search';
 import type { BrainData } from './data';
 import { stateOf, stateWord, fmtFull } from './model';
-import { bk, openCluster, pick, unpick } from './store';
+import { bk, openCluster, pick, unpick, type Sel } from './store';
 import { agoText, keptAgo, keptWords } from './words';
 
 // The card at the right (a sheet above the tab bar on a phone): a cluster with its recent memories and the clusters it is tied to,
@@ -106,12 +107,26 @@ function SiteCard({ title, words }: { title: string; words: string[] }) {
   );
 }
 
+/** The card as it is now, or as it was until it has left: closing plays a short exit (brain.css, data-leaving) before the card goes. A key closes it at once. */
+function useLeaving(sel: Sel): { shown: Sel; leaving: boolean } {
+  const [held, setHeld] = useState<Sel>(sel);
+  useLayoutEffect(() => {
+    if (sel) { setHeld(sel); return; }
+    if (!held) return;
+    if (keyInput()) { setHeld(null); return; }
+    const id = setTimeout(() => setHeld(null), DUR.sheetOut + 20);
+    return () => clearTimeout(id);
+  }, [sel, held]);
+  return { shown: sel ?? held, leaving: !sel && !!held };
+}
+
 export default function Drawer({ D }: { D: BrainData }) {
-  const { sel } = useStore(bk);
+  const { shown: sel, leaving } = useLeaving(useStore(bk).sel);
   if (!sel) return null;
+  const gone = leaving ? { 'data-leaving': '', inert: true } : {};
   if (sel.kind === 'site') {
     return (
-      <aside className="bk-card k-tile" id="bk-drawer" aria-labelledby="bk-card-h">
+      <aside className="bk-card k-tile" id="bk-drawer" aria-labelledby="bk-card-h" {...gone}>
         <button type="button" className="bk-x" aria-label={t('Close')} onClick={unpick}><Icon icon={X} size={18} /></button>
         <SiteCard title={sel.title} words={sel.words} />
       </aside>
@@ -120,7 +135,7 @@ export default function Drawer({ D }: { D: BrainData }) {
   const c = sel.kind === 'cluster' ? D.clusterAt.get(sel.id) : undefined, i = sel.kind === 'page' ? D.at.get(sel.id) : undefined;
   if (c === undefined && i === undefined) return null;
   return (
-    <aside className="bk-card k-tile" id="bk-drawer" aria-labelledby="bk-card-h">
+    <aside className="bk-card k-tile" id="bk-drawer" aria-labelledby="bk-card-h" {...gone}>
       <button type="button" className="bk-x" aria-label={t('Close')} onClick={unpick}><Icon icon={X} size={18} /></button>
       {c !== undefined ? <ClusterCard D={D} c={c} /> : <PageCard D={D} i={i!} />}
     </aside>
