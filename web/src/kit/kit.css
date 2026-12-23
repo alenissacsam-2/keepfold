@@ -88,7 +88,15 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 
 /* ---- Ring ---- */
 .k-roll { font-variant-numeric: tabular-nums; } /* Roll: one box a digit, so the digits stack while one leaves and one comes in */
-.k-roll-d { position: relative; display: inline-block; }
+.k-roll-d { display: inline-grid; }
+.k-roll-d > * { grid-area: 1 / 1; } /* the leaving digit and the new one stack in one cell: no popLayout, whose injected <style> the app's CSP rule forbids */
+.k-roll-in { animation: k-roll-in var(--dur-number) var(--ease-fold); }
+.k-roll-out { animation: k-roll-out var(--dur-number) var(--ease-fold) forwards; pointer-events: none; }
+@keyframes k-roll-in { from { opacity: 0; transform: translateY(40%); } }
+@keyframes k-roll-out { to { opacity: 0; transform: translateY(-40%); } }
+html[data-input="key"] .k-roll-in { animation-name: k-fade-in; } /* a key never moves: the fade stays */
+html[data-input="key"] .k-roll-out { animation-name: k-fade-out; }
+@media (prefers-reduced-motion: reduce) { .k-roll-in { animation-name: k-fade-in; } .k-roll-out { animation-name: k-fade-out; } }
 .k-ring { flex: none; color: var(--tx); }
 .k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
 .k-ring-arc { stroke: currentColor; transition: stroke-dasharray var(--dur-number) var(--ease-out); } /* a new value draws the arc on from the old one; a key or reduced motion snaps it (tokens.css) */

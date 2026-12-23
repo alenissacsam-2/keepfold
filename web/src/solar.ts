@@ -135,7 +135,7 @@ const tell = () => {
   }
 };
 
-/** The theme is about to change on screen (theme.ts): the caption's change starts `delay` ms from now and takes `ms` (motion.ts captionTiming), so the
+/** The theme is about to change on screen (theme.ts): the caption's change starts `delay` ms from now and takes `ms` (captionTiming in the motion module), so the
  *  native title bar fades with the page under it instead of jumping ahead of it. Kept for a second: a theme change that leaves the phase alone tells nothing. */
 export function captionFade([delay, ms]: [number, number]): void {
   timed = { delay, ms, at: performance.now() };

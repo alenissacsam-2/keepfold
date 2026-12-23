@@ -18,7 +18,7 @@ export function KeyHint({ shift }: { shift?: boolean }) {
   const key = (k: string) => <Kbd>{k}</Kbd>;
   return (
     <span className="ks-hint">
-      {shift ? tr('{enter} sends · {shift}+{enter} for a new line', { enter: key('Enter'), shift: key('Shift') }) : tr('{enter} asks · {ctrl}+{enter} keeps', { enter: key('Enter'), ctrl: key('Ctrl') })}
+      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key('Enter'), shift: key('Shift') }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key('Enter'), ctrl: key('Ctrl') })}
     </span>
   );
 }

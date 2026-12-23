@@ -1,27 +1,32 @@
-import { AnimatePresence } from 'motion/react';
-import * as m from 'motion/react-m';
-import { useReduced } from '../hooks';
-import { DUR, EASE, keyInput } from '../motion';
+import { useEffect, useRef, useState } from 'react';
 
 /** A number whose digits roll to the new value (the premium pass, 4.4): the Home counts, the readiness gauge, the wrap-up figures. The old digit leaves up
- *  40% of its height and fades, the new one rises the same way, 450 ms ease-out (--dur-number). Tabular figures keep every digit's width, so nothing around
- *  it shifts. The first value is drawn at once; reduced motion keeps the fade and drops the movement. A screen reader hears the whole number once.
- *  `prefix` and `suffix` are drawn with it ("+", "%"). */
-const ROLL = { duration: DUR.number / 1000, ease: EASE.out } as const;
-
+ *  40% of its height and fades, the new one rises the same way, 450 ms ease-out (--dur-number, kit.css). Tabular figures keep every digit's width, so nothing
+ *  around it shifts. The first value is drawn at once; reduced motion and a key keep the fade and drop the movement (kit.css). A screen reader hears the
+ *  whole number once. `prefix` and `suffix` are drawn with it ("+", "%"). Plain CSS animations: the app bundle carries no motion-library presence, whose
+ *  popLayout injects a <style> the app's CSP rule forbids. */
 export default function Roll({ value, prefix = '', suffix = '' }: { value: number; prefix?: string; suffix?: string }) {
-  const reduced = useReduced(), text = prefix + String(value) + suffix;
-  const rise = reduced || keyInput() ? 0 : '40%';
+  const text = prefix + String(value) + suffix;
   return (
     <span className="k-roll" role="img" aria-label={text}>
-      {[...text].map((ch, i) => (
-        // keyed from the right, so a new leading digit (9 to 10) does not hand its key to the digits that were there
-        <span key={text.length - i} className="k-roll-d" aria-hidden="true">
-          <AnimatePresence initial={false} mode="popLayout">
-            <m.span key={ch} initial={{ opacity: 0, y: rise }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: rise ? '-40%' : 0 }} transition={ROLL}>{ch}</m.span>
-          </AnimatePresence>
-        </span>
-      ))}
+      {/* keyed from the right, so a new leading digit (9 to 10) does not hand its key to the digits that were there */}
+      {[...text].map((ch, i) => <Digit key={text.length - i} ch={ch} />)}
+    </span>
+  );
+}
+
+/** One digit's box: when its character changes, the old one stays a moment to leave while the new one comes in (both in one grid cell). */
+function Digit({ ch }: { ch: string }) {
+  const [shown, setShown] = useState({ ch, old: null as string | null, n: 0 });
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setShown((s) => (s.ch === ch ? s : { ch, old: s.ch, n: s.n + 1 }));
+  }, [ch]);
+  return (
+    <span className="k-roll-d" aria-hidden="true">
+      {shown.old !== null && <span key={`o${shown.n}`} className="k-roll-out" onAnimationEnd={() => setShown((s) => ({ ...s, old: null }))}>{shown.old}</span>}
+      <span key={`i${shown.n}`} className={shown.n ? 'k-roll-in' : undefined}>{shown.ch}</span>
     </span>
   );
 }

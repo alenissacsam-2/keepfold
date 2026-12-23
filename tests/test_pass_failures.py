@@ -369,6 +369,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 THREADS = {
     ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
     ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
+    ("app/desktop/caption.py", "run"): "the title bar's colour fade, timed to the theme wash",
     ("app/desktop/window.py", "self.hide"): "hides the window off the window toolkit's thread",
     ("app/desktop/window.py", "self.hide_box"): "hides the capture box off the toolkit's thread",
     ("app/desktop/tray.py", "icon.run"): "the tray icon's own event loop",

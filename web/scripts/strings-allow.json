@@ -249,6 +249,11 @@
   "src/kit/Badge.tsx": [
     "k-badge{}"
   ],
+  "src/kit/Roll.tsx": [
+    "o{}",
+    "i{}",
+    "k-roll-in"
+  ],
   "src/kit/Bars.tsx": [
     "img"
   ],

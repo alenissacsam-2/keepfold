@@ -17848,7 +17848,7 @@
     ],
     "plural": true
   },
-  "{enter} asks · {ctrl}+{enter} keeps": {
+  "{enter} asks, {ctrl}+{enter} keeps": {
     "where": [
       "app",
       "dash"
@@ -17858,7 +17858,7 @@
     ],
     "plural": false
   },
-  "{enter} sends · {shift}+{enter} for a new line": {
+  "{enter} sends, {shift}+{enter} for a new line": {
     "where": [
       "app",
       "dash"
