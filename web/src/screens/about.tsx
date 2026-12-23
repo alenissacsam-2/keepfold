@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Panel, Empty, Button, Choices } from '../settings/ui';
-import { Row as SettingsRow } from '../kit';
+import { Input, Row as SettingsRow } from '../kit';
 import { post, setEdition } from '../actions';
 import { toast } from '../feedback';
 import { t, tn } from '../i18n';
@@ -88,7 +88,7 @@ function GoalEdit({ g, max, done }: { g: Goal; max: number; done: () => void }) 
   useEffect(() => ref.current?.focus(), []);
   return (
     <SettingsRow
-      label={<input ref={ref} id="about-goal-edit" className="st-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label={t('Reword this goal')}
+      label={<Input ref={ref} id="about-goal-edit" className="st-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label={t('Reword this goal')}
         onChange={(e) => setText(e.target.value)} />}
       actions={(
         <>
@@ -128,7 +128,7 @@ function Goals({ d }: { d: Data }) {
         )))}
       {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? t('All goals retired. Add the next one below.') : t('No goals yet. Add your first one below.')}</Empty>}
       <SettingsRow
-        label={<input id="about-goal-new" className="st-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
+        label={<Input id="about-goal-new" className="st-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
           aria-label={t('Add a goal')} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
         actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add goal')}</Button>} />

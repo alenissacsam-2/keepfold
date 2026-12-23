@@ -5,6 +5,7 @@ export { default as Chip } from './Chip';
 export { default as ChoiceCard } from './ChoiceCard';
 export { default as HoldBtn } from './HoldBtn';
 export { default as Icon } from './Icon';
+export { Input, Textarea } from './Input';
 export { default as Kbd } from './Kbd';
 export { default as Pill } from './Pill';
 export { default as ProgressBtn } from './ProgressBtn';

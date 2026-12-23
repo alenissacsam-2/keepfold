@@ -6,17 +6,13 @@
 .chat-side { grid-area: side; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .chat-bar .chat-gap { flex: 1; }
 .chat-bar .k-pill { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 100%; }
-.soft { color: var(--tx2); }
 .small { font-size: var(--text-xs); }
-.chat-pick {
-  display: none; flex: 1; min-width: 0; height: 40px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--tx); background: var(--cardbg);
-  border: 0; border-radius: 20px; box-shadow: 0 0 0 1px var(--hair2);
-}
+.k-sel.chat-pick { display: none; flex: 1; min-width: 0; } /* the kit Select, for a window too narrow for the past-chats list */
 @media (max-width: 999.98px) {
   .chat { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main" "side"; }
   .chat-side { position: static; }
   .chat-past { display: none; }
-  .chat-pick { display: block; flex: 1 1 100%; order: 3; }
+  .k-sel.chat-pick { display: inline-flex; flex: 1 1 100%; order: 3; }
 }
 
 /* ---- the thread ---- */
@@ -27,7 +23,7 @@
 .msg { min-width: 0; }
 .msg.you { align-self: flex-end; max-width: min(520px, 100%); }
 .msg.you .bub {
-  padding: 13px 18px; border-radius: 22px 22px 6px 22px; background: var(--color-ink); color: var(--color-eye); font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere;
+  padding: 13px 18px; border-radius: 22px 22px 6px 22px; background: var(--tx); color: var(--color-eye); font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere;
 }
 .msg.you .md p:last-child { margin-bottom: 0; }
 .msg.bot { display: flex; align-items: flex-start; gap: 14px; }
@@ -54,7 +50,7 @@
   box-sizing: border-box; display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin: 0 2px; padding: 0 5px; border: 0; border-radius: 6px; font: inherit;
   font-size: 11px; font-weight: 620; font-stretch: 87.5%; font-variant-numeric: tabular-nums; line-height: 1; color: var(--em); background: rgb(186 78 54 / 0.12); cursor: pointer; vertical-align: 2px;
 }
-.cite[aria-pressed="true"] { color: var(--color-eye); background: var(--color-ink); }
+.cite[aria-pressed="true"] { color: var(--color-eye); background: var(--tx); }
 .cite[aria-pressed="true"] .num, .src-pill[aria-pressed="true"] .tag, .src-pill[aria-pressed="true"] .num { color: inherit; }
 .chat-src { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 /* a source is a kit Chip (the page opens in the reader) or, for a file, a kit Pill: only the number and the kind are styled here */
@@ -147,14 +143,10 @@
 .crow textarea:focus-visible { outline: none; }
 .composer:has(textarea:focus-visible) { box-shadow: var(--dock-focus); }
 .chat-stop { fill: currentColor; }
-.pk-list {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); z-index: 6; box-sizing: border-box; max-height: calc(6 * 44px + 8px); margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; list-style: none;
-  background: var(--cardbg); border-radius: 20px; box-shadow: var(--cardsh), 0 0 0 1px var(--hair2);
-}
-.pk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 4px 12px; border-radius: 14px; cursor: pointer; }
-.pk-row[aria-selected="true"] { background: var(--fill); }
-.pk-t { overflow-wrap: anywhere; font-size: 14.5px; }
-.pk-k { flex: none; font-size: var(--text-xs); color: var(--tx2); }
+/* the "#" list of pages: the kit's popup look (k-pop) over the composer; the box keeps focus, so the highlight is data-highlighted, set from the active option */
+.pk-list.k-pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); z-index: 6; max-height: calc(6 * 44px + 8px); margin: 0; list-style: none; }
+.pk-list .pk-row { min-height: 44px; }
+.pk-t { overflow-wrap: anywhere; }
 .new-text.k-btn { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); width: fit-content; margin-inline: auto; animation: chat-rise var(--duration-icon) var(--ease-fold); }
 @keyframes chat-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes chat-fade { from { opacity: 0; } }
@@ -170,15 +162,17 @@
 }
 
 /* ---- Chat settings: a popover from the bar ---- */
-.pop-pos { z-index: 40; }
+.pop-pos { z-index: var(--z-raised); }
 .pop {
   box-sizing: border-box; width: min(400px, calc(100vw - 32px)); max-height: min(var(--available-height, 80dvh), 680px); padding: 18px 18px 2px; overflow-y: auto; overscroll-behavior: contain; color: var(--tx);
   background: var(--cardbg); border-radius: calc(24px * var(--brm)); box-shadow: var(--cardsh), 0 0 0 1px var(--hair2), 0 24px 48px -20px var(--drop);
 }
 .pop:focus { outline: none; }
-.field { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
-.field > label:not(.check), .field > .lbl, legend.lbl { display: block; margin: 0 0 4px; padding: 0; font-weight: 600; }
-.field .help { margin-top: 4px; }
+/* a row of the chat settings panel (was .field, which base.css also drew: the two rules met on these rows) */
+.chat-field { min-width: 0; margin: 0 0 16px; padding: 12px 24px 16px; border: 0; border-top: 1px solid var(--hair-solid); transform-origin: top; }
+.chat-field label { display: block; margin-bottom: 8px; font-weight: 500; }
+.chat-field > label:not(.check), .chat-field > .lbl, legend.lbl { display: block; margin: 0 0 4px; padding: 0; font-weight: 600; }
+.chat-field .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--tx-soft); }
 .ctl { display: flex; align-items: center; gap: 8px; }
 .sl { width: min(240px, 100%); }
 .sl-ctl { display: flex; align-items: center; height: 44px; touch-action: none; }
@@ -188,7 +182,7 @@
 .sl-thumb:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .chat-cb { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 22px; height: 22px; padding: 0; color: var(--color-eye); background: var(--cardbg); border: 0; border-radius: 7px; box-shadow: 0 0 0 1.5px var(--tx2); }
-.chat-cb[data-checked] { background: var(--color-ink); box-shadow: none; }
+.chat-cb[data-checked] { background: var(--tx); box-shadow: none; }
 .test-out { margin-top: 8px; padding: 10px 14px; background: var(--fill); border-radius: 14px; overflow-wrap: anywhere; }
 .test-out h3 { margin: 0 0 4px; font-size: var(--text-sm); font-weight: 700; }
 .test-out p, .test-out ul { margin: 0 0 4px; }
@@ -200,7 +194,6 @@
   .msg.you .bub * { color: CanvasText; background: transparent; }
   .cite[aria-pressed="true"] { border: 2px solid Highlight; }
   .chat-item.on .chat-open { outline: 2px solid Highlight; }
-  .pk-row[aria-selected="true"] { outline: 2px solid Highlight; }
   .chat-cb { forced-color-adjust: none; box-shadow: none; border: 1px solid ButtonText; }
   .chat-cb[data-checked] { border-width: 3px; background: Canvas; color: CanvasText; }
   .sl-thumb { forced-color-adjust: none; background: ButtonText; border-color: Canvas; }

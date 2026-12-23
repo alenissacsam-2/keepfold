@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { State, Row as SettingsRow, Unfold } from '../kit';
+import { Input, State, Row as SettingsRow, Unfold } from '../kit';
 import { Panel, Empty, Button } from '../settings/ui';
 import { Eye, KeyRound, Pencil } from 'lucide-react';
 import { job, post, setEdition } from '../actions';
@@ -51,7 +51,7 @@ function JoinFields() {
   const field = (k: keyof typeof BIZ, id: string, label: string, ph: string, cls = '') => (
     <div>
       <label htmlFor={id}>{label}</label>
-      <input id={id} className={'st-in ' + cls} type="text" value={v[k]} placeholder={ph} spellCheck={false} autoComplete="off"
+      <Input id={id} className={'st-in ' + cls} type="text" value={v[k]} placeholder={ph} spellCheck={false} autoComplete="off"
         onChange={(e) => { BIZ[k] = e.target.value; set({ ...BIZ }); }} />
     </div>
   );

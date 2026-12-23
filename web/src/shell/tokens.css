@@ -1,9 +1,9 @@
 /* Keepfold design tokens: lit from inside. A sky that follows the sun (the sky section below, solar.ts), matte cards for what you keep, glass
    only on what floats (the glass section below), one ember light for memory moving. Tailwind v4 reads @theme. Static CSS only: the app CSP has
    no unsafe-inline, so nothing here is injected at run time. tests/test_web_tokens.py measures the contrast of every pair below.
-   The colour names keep their old roles so every screen reads them: kraft is the page ground (the sky's middle stop), sheet is
-   the matte card, crease is the hairline, rail is the frame, ink is the text, vermilion is ember as light, vermilion-ink is ember
-   as words. */
+   The colour roles: --tx is the text, --tx-strong, --tx-soft and --tx-faint its quieter steps, --ground the page (the sky's middle stop),
+   --cardbg the matte card, --hair-solid the solid hairline, --edge a control's border, --ember ember as light, --em ember as words.
+   --color-* keeps the colours that have one name only (the frame, the data set, eye, slip, greige-2). */
 /* source(none): no file scan. The app uses its own class names, and a scan turned words in code or comments ("outline", "lowercase") into live utilities that changed styles (D0, 12 Dec). */
 @import "tailwindcss" source(none);
 
@@ -47,21 +47,21 @@
 }
 
 @theme static {
-  /* Light: the day set. Ink on the sky and on cards; soft inks on cards only. The page ground (kraft) is the sky's
-     middle stop, set per phase below (data-sky, solar.ts). The card (sheet) is matte. */
-  --color-ink: #17151c;            /* text, on every sky and card; the secondary button's label */
-  --color-ink-2: #302c38;          /* strong secondary text */
-  --color-ink-soft: #443f4d;       /* meta text: 4.76:1 on the dusk horizon (#b0aed2, the darkest sky stop), 10.03:1 on a card (RS-10) */
-  --color-ink-faint: #6e6878;      /* captions and placeholders: cards only */
-  --color-kraft: #fae5d9;          /* the page ground: the sky's middle stop (dawn here; day, dusk and night below) */
+  /* Light: the day set. Ink on the sky and on cards; soft inks on cards only. The page ground (--ground) is the sky's
+     middle stop, set per phase below (data-sky, solar.ts). The card (--cardbg) is matte. */
+  --tx: #17151c;                 /* text, on every sky and card; the secondary button's label */
+  --tx-strong: #302c38;          /* strong secondary text */
+  --tx-soft: #443f4d;       /* meta text: 4.76:1 on the dusk horizon (#b0aed2, the darkest sky stop), 10.03:1 on a card (RS-10) */
+  --tx-faint: #6e6878;      /* captions and placeholders: cards only */
+  --ground: #fae5d9;          /* the page ground: the sky's middle stop (dawn here; day, dusk and night below) */
   --color-greige-2: #efeaec;       /* pressed, skeleton fills */
-  --color-sheet: #fffdfb;          /* the matte card: dialogs, inputs, tiles */
+  --cardbg: #fffdfb;          /* the matte card: dialogs, inputs, tiles */
   --color-slip: #fbf8f5;           /* slips and sheets */
-  --color-edge: #6b6576;           /* control borders (WCAG 1.4.11, 3:1 on every sky's middle stop) */
-  --color-crease: #dcd6d8;         /* hairlines and card rules: never text, never a control's only boundary */
+  --edge: #6b6576;           /* control borders (WCAG 1.4.11, 3:1 on every sky's middle stop) */
+  --hair-solid: #dcd6d8;         /* hairlines and card rules: never text, never a control's only boundary */
   --color-eye: #f4f2f7;            /* text and icons on an ink fill */
-  --color-vermilion: #ff5b36;      /* ember as light: glows, dots, fills. Never behind white text */
-  --color-vermilion-ink: #ba4e36;  /* ember you read: words on cards, the primary button fill (white label 4.96:1) */
+  --ember: #ff5b36;      /* ember as light: glows, dots, fills. Never behind white text */
+  --em: #ba4e36;  /* ember you read: words on cards, the primary button fill (white label 4.96:1) */
   --color-rail: #141414;           /* the frame: rail, top bar, tab bar (until the floating rail lands) */
   --color-rail-line: #2a2826;
   --color-rail-text: #f6f2ea;      /* text on the frame */
@@ -106,11 +106,16 @@
   --radius-drawer: 12px;   /* drawer fronts */
   --radius-sheet: 28px;    /* floating glass sheets */
   --radius-chip: 9999px;
+  --radius-pill: 20px;     /* a 40 px pill: chips, the segmented control, the chat picker (always round, whatever Corners says) */
+  --radius-dock: 31px;     /* the 62 px dock */
+  --radius-tabbar: 35px;   /* the 70 px phone tab bar */
 
   /* Depth: a matte card is a hairline ring and two soft drops; chrome that floats takes the float shadow */
   --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06), 0 2px 4px rgb(0 0 0 / 0.04);
-  --shadow-drawer: inset 0 -2px 0 rgb(20 20 20 / 0.10), 0 1px 0 rgb(255 255 255 / 0.55);
   --shadow-float: 0 12px 32px -12px rgb(50 40 80 / 0.22);
+  --shadow-inset: inset 0 1px 0 rgb(20 20 20 / 0.10);  /* a pressed-in well (.inset): a one-pixel shade along the top */
+  --ground-shadow: rgb(40 30 70 / 0.26);  /* the mascot's soft shadow on the sky (the night set darkens it) */
+  --on-primary-tag: rgb(0 0 0 / 0.24);    /* the count tag on the ember button: a darker chip keeps the white label above 4.5:1 */
 
   --ease-fold: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
@@ -155,11 +160,12 @@
   --bevel-b: rgb(23 21 28 / 0.12);
   --glass-blur: blur(18px) saturate(140%);  /* Tier 1 */
   --glass-blur-2: var(--glass-blur);        /* Tier 2: html.glass-t2 (glass.ts) puts the refraction in front of a 10 px blur */
-  --glass-a2: 0.72;                         /* Tier 2 tint, where a surface sets no --ga of its own */
-  --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
+  --glass-a: 0.72;                          /* the tint the glass reads: Tier 2 here; each surface sets its own below (the tints that differ are --glass-a-*) */
+  --glass-a-side: 0.8; --glass-a-stage: 0.86; --glass-a-stage-hover: 0.9; --glass-a-dock: 0.9; --glass-a-dock-night: 0.88;
+  --glass-soft: color-mix(in srgb, var(--tx) 40%, var(--tx-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
   --scrim: rgb(23 21 28 / 0.12); /* the layer behind a dialog, a sheet or the palette: a solid tint, no blur (the layer itself blurs) */
-  /* layers, low to high: popups sit above dialogs so a select inside a dialog opens over it */
-  --z-sticky: 10; --z-reader: 15; --z-dock: 30; --z-scrim: 60; --z-dialog: 61; --z-popup: 70; --z-toast: 80;
+  /* layers, low to high, every z-index that crosses one component (a small number that orders the parts of one component stays in its file); popups sit above dialogs so a select inside a dialog opens over it */
+  --z-reader: 15; --z-raised: 40; --z-toasts: 50; --z-sheet-scrim: 55; --z-sheet: 56; --z-scrim: 60; --z-dialog: 61; --z-popup: 70; --z-skip: 100;
   /* Sky phases, top to horizon, drawn in OKLCH by the sky section below. Text on the raw sky is full ink (star at night) only. */
   --sky-dawn-1: #fbf2e9; --sky-dawn-2: #fae5d9; --sky-dawn-3: #fbc4b3;
   --sky-day-1: #f2f7ff; --sky-day-2: #d6e6ff; --sky-day-3: #b9d3ff;
@@ -172,11 +178,10 @@
   --rim-light: rgb(255 255 255 / 0.3); /* the upper-left rim of glass; the night sets it lower */
   --primary: #ba4e36;          /* the primary button fill, with --on-primary (white, 4.96:1) */
   --on-primary: #ffffff;
-  --ember-bar: color-mix(in srgb, var(--color-vermilion) 50%, var(--primary)); /* the lit bar: halfway from ember light to the button fill, one ramp (3.8:1 on the day tile, 4.4:1 on the night one) */
+  --ember-bar: color-mix(in srgb, var(--ember) 50%, var(--primary)); /* the lit bar: halfway from ember light to the button fill, one ramp (3.8:1 on the day tile, 4.4:1 on the night one) */
   --brain-card: #1c1917;       /* the "your brain grew" tile */
   --cat-1: #00879e; --cat-2: #a07a10; --cat-3: #5a5fb8; --cat-4: #4f8a3c; --cat-5: #9a4c8c; /* teal, ochre, indigo, sage, heather */
   --brain-1: #6e9bf2; --brain-2: #c49428; --brain-3: #39b3a2; --brain-4: #a08bee; --brain-5: #68ad4a; --brain-6: #d27aa1; /* the six cluster lights on the brain stage, in the mockup's order */
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 32px; --space-8: 40px; --space-9: 56px; --space-10: 72px;
   --hit-min: 40px;
   --brm: 1; /* the squircle multiplier */
   /* font-stretch by role: drawer tabs and call numbers, reading, dates and numbers, the greeting */
@@ -193,14 +198,14 @@
   --leading-heading: 1.2;
   --leading-indic: 1.7;      /* Devanagari and Malayalam need room for matras and conjuncts */
   --leading-heading-indic: 1.4; /* headings over two lines: stacked matras must not clip */
-  --focus-ring: var(--color-ink);
+  --focus-ring: var(--tx);
   /* The frame variables every shell and kit piece reads: text, ember as words, the matte card, hairlines, fills, the lit
      active row and the glass tint (an r g b triple) and drop. They follow the sky: the night blocks below redo them. */
-  --tx: var(--color-ink); --tx2: var(--color-ink-soft); --em: var(--color-vermilion-ink);
-  --cardbg: var(--color-sheet); --cardsh: var(--shadow-card);
+  --tx2: var(--tx-soft);
+  --cardsh: var(--shadow-card);
   --hair: rgb(23 21 28 / 0.08); --hair2: rgb(23 21 28 / 0.12); --fill: rgb(23 21 28 / 0.06); --bar: rgb(23 21 28 / 0.14);
   --scroll-thumb: rgb(128 136 154 / 0.28); /* the thin scrollbar thumb everywhere (the base rule below) */
-  --field-bg: color-mix(in srgb, var(--color-ink) 5%, var(--color-sheet)); /* every field: opaque (a card colour with a breath of ink), so text never bleeds through and a select or a textarea looks like a text input */
+  --field-bg: color-mix(in srgb, var(--tx) 5%, var(--cardbg)); /* every field: opaque (a card colour with a breath of ink), so text never bleeds through and a select or a textarea looks like a text input */
   --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 1); /* the porcelain tile: the card, its ring, a white inner top rim */
   --onbg: rgb(255 255 255 / 0.92); --gc: 255 255 255; --drop: rgb(50 40 80 / 0.22);
   --star: #f4f2f7; --star-soft: #a9a5b6; --stone: #ede4d8; /* the brain tile: warm stone by day, charcoal at night */
@@ -210,32 +215,13 @@
 @media (max-width: 899.98px) { :root { --radius-card: 28px; --text-display: 2.5rem; --text-title: 1.5rem; } }
 
 /* The sky's phase sets the page ground; solar.ts sets html[data-sky] (dawn is the default above). */
-:root[data-sky="day"] { --color-kraft: #d6e6ff; }
-:root[data-sky="dusk"] { --color-kraft: #cfc6da; }
+:root[data-sky="day"] { --ground: #d6e6ff; }
+:root[data-sky="dusk"] { --ground: #cfc6da; }
 
 /* Night: matte charcoal, lit from inside. The sky is night (solar.ts sets html[data-sky="night"]; a user who chose Dark
    forces it), a night page is on (Shell.tsx sets html[data-page-night] on the Brain, whatever the sky), or before any script runs the system decides: the same values again under prefers-color-scheme with
-   scripting off. tests/test_web_tokens.py asserts the two blocks (and .stage's data set) stay identical. */
-:root[data-sky="night"],
-:root[data-page-night],
-:root[data-theme="dark"] {
-  --color-ink: #f4f2f7;
-  --color-ink-2: #d9d5e0;
-  --color-ink-soft: #a9a5b6;
-  --color-ink-faint: #9d98ab;
-  --color-kraft: #09080c;
-  --color-greige-2: #2a2832;
-  --color-sheet: #1e1c23;
-  --color-slip: #222029;
-  --color-edge: #8a8499;
-  --color-crease: #3a3643;
-  --color-eye: #17151c;
-  --color-vermilion: #ff5b36;
-  --color-vermilion-ink: #ff7a57;
-  --color-rail: #0c0c0b;
-  --color-rail-line: #26231f;
-  --color-rail-text: #f1ece2;
-  --color-rail-text-2: #b7b1a6;
+   scripting off. The values are said once, in the two utilities below; the two rules that apply them (and .stage) only name them. */
+@utility kf-night-data {
   --color-data-1: #6295d4;
   --color-data-2: #6da361;
   --color-data-3: #b47ab7;
@@ -244,9 +230,29 @@
   --color-data-6: #b58a3a;
   --color-data-7: #20a89b;
   --color-data-8: #9186d1;
+}
+@utility kf-night {
+  @apply kf-night-data;
+  --tx: #f4f2f7;
+  --tx-strong: #d9d5e0;
+  --tx-soft: #a9a5b6;
+  --tx-faint: #9d98ab;
+  --ground: #09080c;
+  --color-greige-2: #2a2832;
+  --cardbg: #1e1c23;
+  --color-slip: #222029;
+  --edge: #8a8499;
+  --hair-solid: #3a3643;
+  --color-eye: #17151c;
+  --ember: #ff5b36;
+  --em: #ff7a57;
+  --color-rail: #0c0c0b;
+  --color-rail-line: #26231f;
+  --color-rail-text: #f1ece2;
+  --color-rail-text-2: #b7b1a6;
   --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08);
-  --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --ground-shadow: rgb(0 0 0 / 0.5);
   --glass-bg: rgb(30 28 35 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
   --rim-light: rgb(255 255 255 / 0.14);
@@ -259,71 +265,31 @@
   --onbg: rgb(255 255 255 / 0.12); --gc: 30 28 35; --drop: rgb(0 0 0 / 0.5); --stone: #2b2724;
   color-scheme: dark;
 }
+:root[data-sky="night"],
+:root[data-page-night],
+:root[data-theme="dark"] {
+  @apply kf-night;
+}
 @media (prefers-color-scheme: dark) and (scripting: none) {
   :root:not([data-theme="light"]) {
-    --color-ink: #f4f2f7;
-    --color-ink-2: #d9d5e0;
-    --color-ink-soft: #a9a5b6;
-    --color-ink-faint: #9d98ab;
-    --color-kraft: #09080c;
-    --color-greige-2: #2a2832;
-    --color-sheet: #1e1c23;
-    --color-slip: #222029;
-    --color-edge: #8a8499;
-    --color-crease: #3a3643;
-    --color-eye: #17151c;
-    --color-vermilion: #ff5b36;
-    --color-vermilion-ink: #ff7a57;
-    --color-rail: #0c0c0b;
-    --color-rail-line: #26231f;
-    --color-rail-text: #f1ece2;
-    --color-rail-text-2: #b7b1a6;
-    --color-data-1: #6295d4;
-    --color-data-2: #6da361;
-    --color-data-3: #b47ab7;
-    --color-data-4: #969841;
-    --color-data-5: #32a0c5;
-    --color-data-6: #b58a3a;
-    --color-data-7: #20a89b;
-    --color-data-8: #9186d1;
-    --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08);
-    --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-    --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
-    --glass-bg: rgb(30 28 35 / 0.8);
-    --glass-edge: rgb(255 255 255 / 0.08); --scrim: rgb(0 0 0 / 0.4);
-    --rim-light: rgb(255 255 255 / 0.14);
-  --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
-    --bevel-a: rgb(255 255 255 / 0.30);
-    --bevel-b: rgb(255 255 255 / 0.05);
-    --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
-    --scroll-thumb: rgb(170 178 198 / 0.30);
-    --tile-bg: rgb(34 32 42 / 0.86); --tile-ring: 0 0 0 1px rgb(255 255 255 / 0.09); --tile-rim: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --onbg: rgb(255 255 255 / 0.12); --gc: 30 28 35; --drop: rgb(0 0 0 / 0.5); --stone: #2b2724;
-    color-scheme: dark;
+    @apply kf-night;
   }
 }
 
 /* The brain stage is dark in either theme, so it takes the dark data set. */
 .stage {
-  --color-data-1: #6295d4;
-  --color-data-2: #6da361;
-  --color-data-3: #b47ab7;
-  --color-data-4: #969841;
-  --color-data-5: #32a0c5;
-  --color-data-6: #b58a3a;
-  --color-data-7: #20a89b;
-  --color-data-8: #9186d1;
+  @apply kf-night-data;
 }
 
 /* More contrast: soft text becomes ink, borders become ink, fold lines take the border's colour.
    var() keeps it right in both themes. */
 @media (prefers-contrast: more) {
   :root:root:root {
-    --color-ink-2: var(--color-ink);
-    --color-ink-soft: var(--color-ink);
-    --color-ink-faint: var(--color-ink);
-    --color-edge: var(--color-ink);
-    --color-crease: var(--color-edge);
+    --tx-strong: var(--tx);
+    --tx-soft: var(--tx);
+    --tx-faint: var(--tx);
+    --edge: var(--tx);
+    --hair-solid: var(--edge);
   }
 }
 
@@ -332,19 +298,19 @@
    they only support the names and positions drawn on the brain. */
 @media (forced-colors: active) {
   :root:root:root {
-    --color-ink: CanvasText;
-    --color-ink-2: CanvasText;
-    --color-ink-soft: CanvasText;
-    --color-ink-faint: CanvasText;
-    --color-kraft: Canvas;
+    --tx: CanvasText;
+    --tx-strong: CanvasText;
+    --tx-soft: CanvasText;
+    --tx-faint: CanvasText;
+    --ground: Canvas;
     --color-greige-2: Canvas;
-    --color-sheet: Canvas;
+    --cardbg: Canvas;
     --color-slip: Canvas;
-    --color-edge: ButtonText;
-    --color-crease: GrayText;
+    --edge: ButtonText;
+    --hair-solid: GrayText;
     --color-eye: Canvas;
-    --color-vermilion: Highlight;
-    --color-vermilion-ink: CanvasText;
+    --ember: Highlight;
+    --em: CanvasText;
     --color-rail: Canvas;
     --color-rail-line: ButtonText;
     --color-rail-text: CanvasText;
@@ -367,8 +333,8 @@
   html[data-fullview] { scrollbar-gutter: auto; }
   body {
     margin: 0;
-    background: var(--color-kraft);
-    color: var(--color-ink);
+    background: var(--ground);
+    color: var(--tx);
     font-size: var(--text-sm);
     line-height: var(--leading-body);
   }
@@ -442,7 +408,7 @@ html[data-script="indic"] :is(.vchip, .sp-badge, .cn-tag, .kind, .ks-date) {
 @media (forced-colors: active), (prefers-contrast: more) { .sky { display: none; } }
 
 /* ======== Glass (was glass.css and the dashboard's glass.css) ========
-   Glass on floating chrome only, never on content. Four surfaces, one value each (--glass-blur, --glass-blur-2, --glass-a2, --glass-bg):
+   Glass on floating chrome only, never on content. Four surfaces, one value each (--glass-blur, --glass-blur-2, --glass-a, --glass-bg):
    Tier 2, small floating chrome (the dock, the phone tab bar, toasts): SVG refraction (#kf-glass, Chromium, html.glass-t2 from glass.ts) in front of
      blur(10px) saturate(150%), tint .72 (the dock sets .90 in shell.css). Other engines get the Tier 1 blur.
    Tier 1, a frosted panel that holds text (the sidebar, menus, the palette, dialogs, phone sheets): blur(18px) saturate(140%) under a tint of .80.
@@ -463,20 +429,24 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 /* Tier 2: the shell's small floating chrome (kit class: .k-glass) */
 .k-glass {
   --tx2: var(--glass-soft);
-  background: rgb(var(--gc) / var(--ga, var(--glass-a2))); -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2);
+  background: rgb(var(--gc) / var(--glass-a)); -webkit-backdrop-filter: var(--glass-blur-2); backdrop-filter: var(--glass-blur-2);
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.30), inset -1px -1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop);
 }
 /* Tier 1: the sidebar is a tall panel over scrolling content, so it frosts instead of refracting (a tall refracting panel samples a large backdrop every frame) */
-:root .ks-side { --ga: 0.8; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root .ks-side { --glass-a: var(--glass-a-side); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* the Brain's controls float over a canvas stage: a denser tint and no blur, because the stage is a canvas (a blur of it costs a layer for nothing) and
    the budget is three backdrop-filter surfaces in view (the Brain page counted five) */
-:root :is(.bk-filter, .bk-seg, .bk-bar, .bk-pill) { --ga: 0.86; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root :is(.bk-filter, .bk-seg, .bk-bar, .bk-pill) { --glass-a: var(--glass-a-stage); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (hover: hover) and (pointer: fine) { .bk-pill:not([data-focus]):hover { --glass-a: var(--glass-a-stage-hover); } }
+/* the dock and the phone tab bar: a denser tint than Tier 2, a little lighter at night */
+.ks-dock, .ks-tabs { --glass-a: var(--glass-a-dock); }
+html[data-sky="night"] :is(.ks-dock, .ks-tabs), :root[data-theme="dark"] :is(.ks-dock, .ks-tabs), :root[data-page-night] :is(.ks-dock, .ks-tabs) { --glass-a: var(--glass-a-dock-night); }
 /* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
 :root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 60%, transparent), transparent); }
 
 /* Tier 1: dialogs, menus, the palette and the phone sheets take the 80% tint; the toast is Tier 2 */
 :root :is(.dialog, .toast, .apal, .palette, .look, .ks-sheet) {
-  --color-ink-soft: var(--glass-soft);
+  --tx-soft: var(--glass-soft);
   background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-color: transparent; box-shadow: var(--glass-hi), 0 0 0 1px var(--glass-edge), var(--shadow-float);
 }
@@ -499,19 +469,19 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 
 /* the layer budget: a confirm covers the sheet and the palette it opened over. Their blur goes off and, with it, the tint goes solid, or the
    text behind would show through a layer that no longer blurs it. (A scrim blurs nothing now, so it no longer needs this.) */
-:root[data-dialog] :is(.ks-sheet, .apal, .palette) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--color-sheet); }
+:root[data-dialog] :is(.ks-sheet, .apal, .palette) { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--cardbg); }
 
 /* Tier 0 where the engine has no backdrop-filter: a near-solid tint */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root:root:root { --glass-bg: color-mix(in srgb, var(--color-sheet) 96%, transparent); }
+  :root:root:root { --glass-bg: color-mix(in srgb, var(--cardbg) 96%, transparent); }
   .k-glass { background: var(--cardbg); }
-  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
+  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--edge); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-blur-2: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
-  .k-glass { background: var(--cardbg); box-shadow: 0 0 0 1px var(--color-edge); }
-  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
-  .reader { border-left: 1px solid var(--color-edge); }
+  :root:root:root { --glass-bg: var(--cardbg); --glass-blur: none; --glass-blur-2: none; --glass-edge: var(--edge); --glass-hi: 0 0 0 0 transparent; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
+  .k-glass { background: var(--cardbg); box-shadow: 0 0 0 1px var(--edge); }
+  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--edge); }
+  .reader { border-left: 1px solid var(--edge); }
 }
 @media (forced-colors: active) {
   :root:root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-blur-2: none; --glass-hi: 0 0 0 0 transparent; } /* Tier 0 */
@@ -553,14 +523,14 @@ html[data-wash]::view-transition-new(root) { mask-image: radial-gradient(closest
    label (4.5:1 and over), the words are 4.5:1 and over on the day card (#fffdfb) and 5.5:1 and over on the night card (#1e1c23). Each rule beats the theme blocks by its
    selector (the night rule by :is()), so the order of the sections does not matter. Ember is the default and has no rule. Corners: the radius tokens by hierarchy; the
    squircle multiplier and the kit controls are prefs.css. */
-html[data-accent="tide"] { --primary: #3a72c3; --color-vermilion: #4596ff; --color-vermilion-ink: #3970c2; --ember-rgb: 69 150 255; }
-html[data-accent="tide"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #4596ff; --color-vermilion-ink: #5e97ec; }
-html[data-accent="moss"] { --primary: #38804f; --color-vermilion: #47b16b; --color-vermilion-ink: #367e4e; --ember-rgb: 71 177 107; }
-html[data-accent="moss"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #47b16b; --color-vermilion-ink: #5da572; }
-html[data-accent="plum"] { --primary: #a85398; --color-vermilion: #dc63c6; --color-vermilion-ink: #a85398; --ember-rgb: 220 99 198; }
-html[data-accent="plum"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #dc63c6; --color-vermilion-ink: #d078be; }
-html[data-accent="graphite"] { --primary: #727181; --color-vermilion: #9795ac; --color-vermilion-ink: #716f80; --ember-rgb: 151 149 172; }
-html[data-accent="graphite"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --color-vermilion: #9795ac; --color-vermilion-ink: #9593a4; }
+html[data-accent="tide"] { --primary: #3a72c3; --ember: #4596ff; --em: #3970c2; --ember-rgb: 69 150 255; }
+html[data-accent="tide"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --ember: #4596ff; --em: #5e97ec; }
+html[data-accent="moss"] { --primary: #38804f; --ember: #47b16b; --em: #367e4e; --ember-rgb: 71 177 107; }
+html[data-accent="moss"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --ember: #47b16b; --em: #5da572; }
+html[data-accent="plum"] { --primary: #a85398; --ember: #dc63c6; --em: #a85398; --ember-rgb: 220 99 198; }
+html[data-accent="plum"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --ember: #dc63c6; --em: #d078be; }
+html[data-accent="graphite"] { --primary: #727181; --ember: #9795ac; --em: #716f80; --ember-rgb: 151 149 172; }
+html[data-accent="graphite"]:is([data-sky="night"], [data-page-night], [data-theme="dark"]) { --ember: #9795ac; --em: #9593a4; }
 
 html[data-corners="soft"] { --radius-card: 14px; --radius-control: 9px; --radius-drawer: 7px; --radius-sheet: 16px; --radius-chip: 10px; }
 html[data-corners="square"] { --radius-card: 4px; --radius-control: 3px; --radius-drawer: 2px; --radius-sheet: 5px; --radius-chip: 3px; }

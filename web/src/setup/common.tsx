@@ -6,6 +6,7 @@ import { post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
 import { t } from '../i18n';
 import { show } from '../route';
+import { Input } from '../kit';
 
 export const gb = (b?: number | null) => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
 // a runner's state, the same words here and on the Local model page (wizard.runner_state)
@@ -123,4 +124,4 @@ export function Field({ id, label, help, children }: { id: string; label: string
     </div>
   );
 }
-export const TextInput = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input type="text" spellCheck={false} autoComplete="off" {...p} className={'st-in wide ' + (p.className ?? '')} />;
+export const TextInput = (p: React.InputHTMLAttributes<HTMLInputElement>) => <Input type="text" spellCheck={false} autoComplete="off" {...p} className={'st-in wide ' + (p.className ?? '')} />;

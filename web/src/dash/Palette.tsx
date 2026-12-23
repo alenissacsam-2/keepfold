@@ -187,7 +187,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
           >
             <Command.Input
               ref={input}
-              className="pal-input"
+              className="k-line pal-input"
               placeholder={t('Search pages, sections and commands')}
               aria-label={t('Search pages, sections and commands')}
               value={text}

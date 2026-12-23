@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Chip as KitChip, Row as KRow, State, TabPanel, Tabs, Unfold } from '../kit';
+import { Chip as KitChip, Input, Row as KRow, State, TabPanel, Tabs, Textarea, Unfold } from '../kit';
 import { Panel, Empty, Choices, Button, Pick as Picker } from '../settings/ui';
 import { show } from '../route';
 import { post } from '../actions';
@@ -201,7 +201,7 @@ function Dryrun({ g, k }: { g: Client; k: number }) {
       <div className="xfield" ref={box}>
         <label htmlFor={id}>{t('What would {client} get for this prompt?', { client: g.client })}</label>
         <div className="xline">
-          <input id={id} className="xin" type="text" value={st.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
+          <Input id={id} className="xin" type="text" value={st.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
             onChange={(e) => { st.prompt = e.target.value; touch(); }} onKeyDown={enter(() => st.prompt.trim() && click())} />
           <Button disabled={!st.prompt.trim()} onClick={go}>{t('Show')}</Button>
         </div>
@@ -239,7 +239,7 @@ function Trace({ g, k }: { g: Client; k: number }) {
       <div className="xfield" ref={box}>
         <label htmlFor={id}>{t('Paste a reply from {client} that surprised you', { client: g.client })}</label>
         <div className="xline">
-          <textarea id={id} className="xin" rows={4} maxLength={4000} spellCheck={false} value={st.text}
+          <Textarea id={id} className="xin" rows={4} maxLength={4000} spellCheck={false} value={st.text}
             onChange={(e) => { st.text = e.target.value; touch(); }} onKeyDown={enter(() => st.text.trim() && click(), true)} />
           <Button disabled={!st.text.trim()} onClick={go}>{t('Trace')}</Button>
         </div>
@@ -373,7 +373,7 @@ function Compare({ apps }: { apps: Client[] }) {
     <Panel id="xray-compare" title={t('Compare two apps')}>
       <div className="xfield" ref={box}>
         <label htmlFor="xray-cmp-prompt">{t('Prompt')}</label>
-        <input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
+        <Input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
           onChange={(e) => { xrayCmp.prompt = e.target.value; touch(); }} onKeyDown={enter(() => ok && click())} />
         <div className="xline xpicks">
           <Pick id="xray-cmp-a" label={t('First app')} value={a} apps={apps} onChange={(n) => { xrayCmp.a = n; touch(); }} />
@@ -421,7 +421,7 @@ function Recall({ apps }: { apps: Client[] }) {
         <div>
           <label htmlFor="xray-recall-q">{t('Question')}</label>
           <div className="xline">
-            <input id="xray-recall-q" className="xin" type="text" value={st.q} maxLength={500} spellCheck={false} autoComplete="off" placeholder={t('What did I decide about the exam date?')}
+            <Input id="xray-recall-q" className="xin" type="text" value={st.q} maxLength={500} spellCheck={false} autoComplete="off" placeholder={t('What did I decide about the exam date?')}
               onChange={(e) => { st.q = e.target.value; touch(); }} onKeyDown={enter(() => st.q.trim() && click())} />
             <Button variant="primary" disabled={!st.q.trim()} onClick={go}>{t('Test recall')}</Button>
           </div>

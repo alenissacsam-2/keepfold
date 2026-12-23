@@ -187,41 +187,43 @@ def test_opening_a_past_chat_shows_it_marks_where_the_model_remembers_and_the_na
     )
     r.ev(
         "open",
-        "[[...document.querySelectorAll('.msg')].map((m) => m.className), document.querySelector('.chat-item.on .chat-open').getAttribute('aria-current'), document.activeElement.id, document.getElementById('chat-pick').value]",
+        "[[...document.querySelectorAll('.msg')].map((m) => m.className), document.querySelector('.chat-item.on .chat-open').getAttribute('aria-current'), document.activeElement.id, document.getElementById('chat-pick').textContent]",
     )
     r.ev(
         "mem",
         "(() => { const m = document.querySelector('.chat-mem'); return [m.textContent, m.previousElementSibling.textContent.includes('graphs?')]; })()",
     )
-    r.ev("opts", "[...document.querySelectorAll('#chat-pick option')].map((o) => o.textContent)")
     r.do({"op": "viewport", "w": 600, "h": 800}, wait(300))
     r.ev(
         "narrow",
         "[getComputedStyle(document.querySelector('.chat-past')).display, getComputedStyle(document.getElementById('chat-pick')).display]",
     )
-    r.js(
-        "(() => { const s = document.getElementById('chat-pick'); s.value = 'c1'; s.dispatchEvent(new Event('change', {bubbles: true})); })()"
-    )
+    r.do(click("#chat-pick"), until("!!document.querySelector('.k-pop-item')"))
+    r.ev("opts", "[...document.querySelectorAll('.k-pop-item')].map((o) => o.textContent)")
+    r.do(click(".k-pop-item[data-opt=c1]"))
     r.until("document.querySelectorAll('.msg').length === 2")
     r.ev(
         "viaSelect",
-        "[document.getElementById('chat-pick').value, document.querySelector('.chat-mem')]",
+        "[document.getElementById('chat-pick').textContent, document.querySelector('.chat-mem')]",
     )
-    r.js(
-        "(() => { const s = document.getElementById('chat-pick'); s.value = ''; s.dispatchEvent(new Event('change', {bubbles: true})); })()"
+    r.do(
+        wait(400),
+        click("#chat-pick"),
+        until("!!document.querySelector('.k-pop-item')"),
+        click(".k-pop-item[data-opt='']"),
     )
     r.until("!!document.querySelector('.chat-empty')")
     r.ev(
         "fresh",
-        "[document.getElementById('chat-pick').value, !!document.querySelector('.chat-empty')]",
+        "[document.getElementById('chat-pick').textContent, !!document.querySelector('.chat-empty')]",
     )
     g = r.go(tmp_path, url)
-    assert g["open"][1:] == ["true", "chat-input", "c2"]
+    assert g["open"][1:] == ["true", "chat-input", "Graphs <b>x</b>, 2 Jan 2020"]
     assert g["open"][0] == ["msg you", "msg bot", "msg you", "msg bot"]
     assert g["mem"] == ["The model remembers from here", True]
     assert g["opts"] == ["New chat", "Heaps, today", "Graphs <b>x</b>, 2 Jan 2020"]
-    assert g["narrow"] == ["none", "block"]
-    assert g["viaSelect"] == ["c1", None] and g["fresh"] == ["", True]
+    assert g["narrow"] == ["none", "flex"]
+    assert g["viaSelect"] == ["Heaps, today", None] and g["fresh"] == ["New chat", True]
 
 
 @SLOW
@@ -559,7 +561,13 @@ def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_t
         "side",
         "[...document.querySelectorAll('.chat-list .chat-open')].map((b) => [b.querySelector('.t').textContent, b.querySelector('.d').textContent])",
     )
-    r.ev("pick", "[...document.querySelectorAll('#chat-pick option')].map((o) => o.textContent)")
+    r.do(
+        {"op": "viewport", "w": 600, "h": 800},
+        wait(300),
+        click("#chat-pick"),
+        until("!!document.querySelector('.k-pop-item')"),
+    )
+    r.ev("pick", "[...document.querySelectorAll('.k-pop-item')].map((o) => o.textContent)")
     g = r.go(tmp_path, url, timezone=tz, init=[CHAT_STUB, days_init(tz, hour), patch])
     d = g["days"]
     assert (
@@ -596,7 +604,7 @@ def test_at_320_the_list_hides_the_select_shows_and_nothing_scrolls_sideways(tmp
         + ", document.querySelector('.pop').getBoundingClientRect().right <= innerWidth]",
     )
     g = r.go(tmp_path, url)
-    assert g["n"][0] == "none" and g["n"][1] == "block" and g["n"][2] is True and g["n"][4] == 1
+    assert g["n"][0] == "none" and g["n"][1] == "flex" and g["n"][2] is True and g["n"][4] == 1
     assert g["pop"] == [True, True]
 
 

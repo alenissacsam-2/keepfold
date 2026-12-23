@@ -25,7 +25,7 @@ a.k-btn[data-variant="ghost"] { text-decoration: underline; }
 
 /* ---- a step: a tile whose body folds shut when the step is done and unfolds when it is current ---- */
 .st-step-band { position: relative; flex-wrap: nowrap; align-items: flex-start; gap: 8px 16px; }
-.step-mark { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--color-edge); color: var(--tx2); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-mark { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--edge); color: var(--tx2); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .step-t { flex: 1 1 24ch; min-width: 0; }
 .step-h { display: flex; flex-wrap: wrap; align-items: center; }
 .step-h h2 { flex: 0 1 auto; }
@@ -36,7 +36,7 @@ a.k-btn[data-variant="ghost"] { text-decoration: underline; }
 .step-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold) 60ms; }
 .step-in { min-height: 0; overflow: hidden; }
 .st-step[data-collapsed] .step-fold { grid-template-rows: 0fr; transition-delay: 0s; visibility: hidden; }
-.st-step[data-done] .step-mark { background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
+.st-step[data-done] .step-mark { background: var(--tx); color: var(--color-eye); box-shadow: none; }
 .st-step[data-current] .step-mark { color: var(--tx); box-shadow: 0 0 0 2.5px var(--tx); }
 .first-call .fc-body { padding: 4px 24px 12px; }
 .first-call .fc-body p { margin: 0 0 8px; text-wrap: pretty; }
@@ -68,7 +68,7 @@ a.k-btn[data-variant="ghost"] { text-decoration: underline; }
 .gsteps > li.on > .gstep-t { color: var(--tx); font-weight: 650; }
 .gstep-b { margin: 8px 0 8px 4px; }
 .gfound p { margin: 0 0 4px; }
-.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 120px; margin-bottom: 12px; padding: 12px; text-align: center; border: 2px dashed var(--color-edge); border-radius: 18px; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 120px; margin-bottom: 12px; padding: 12px; text-align: center; border: 2px dashed var(--edge); border-radius: 18px; }
 .drop[data-over] { border-style: solid; border-color: var(--tx); background: var(--fill); }
 .drop-pick:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .drop-pick[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }

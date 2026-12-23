@@ -390,7 +390,7 @@
 .logo[data-on='ink'] .lg-legs, [data-theme="dark"] .logo[data-on='paper'] .lg-legs {
   stroke: var(--mk-crease); stroke-width: 6.3; stroke-linejoin: round; paint-order: stroke;
 }
-.lg-word { fill: var(--color-ink); }
+.lg-word { fill: var(--tx); }
 .logo[data-on='ink'] .lg-word { fill: var(--color-rail-text); }
 [data-theme="dark"] .logo[data-on='paper'] { --lg-hair: var(--mk-crease); }
 @media (prefers-color-scheme: dark) {

@@ -5,7 +5,7 @@ cards, soft inks on cards, ember text on cards, white on the primary fill) in th
 sky phase's ground, and in the night set: text pairs at least 4.5, non-text pairs (borders, ember as a
 mark, data colours) at least 3. Also: the two night blocks hold identical values, forced-colors maps
 the tokens to system colours, prefers-contrast raises soft text and borders, and crease is never a
-text colour."""
+text colour. The night set is said once (@utility kf-night) and applied by two rules."""
 
 import re
 from pathlib import Path
@@ -54,21 +54,40 @@ def _find(selector: str, *at: str) -> dict[str, str]:
     return hits[0]
 
 
+# the short names this file's pairs use, and the custom property each one is in tokens.css (the rest are --color-<name>)
+RENAMED = {
+    "ink": "--tx",
+    "ink-2": "--tx-strong",
+    "ink-soft": "--tx-soft",
+    "ink-faint": "--tx-faint",
+    "sheet": "--cardbg",
+    "crease": "--hair-solid",
+    "edge": "--edge",
+    "kraft": "--ground",
+    "vermilion": "--ember",
+    "vermilion-ink": "--em",
+}
+
+
 def _colors(d: dict[str, str]) -> dict[str, str]:
-    return {k[len("--color-") :]: v for k, v in d.items() if k.startswith("--color-")}
+    out = {k[len("--color-") :]: v for k, v in d.items() if k.startswith("--color-")}
+    out.update({short: d[prop] for short, prop in RENAMED.items() if prop in d})
+    return out
 
 
 NIGHT_SELECTOR = ':root[data-sky="night"], :root[data-page-night], :root[data-theme="dark"]'
 LIGHT = _colors(_find("@theme static"))
-DARK = {**LIGHT, **_colors(_find(NIGHT_SELECTOR))}
+NIGHT = {**_find("@utility kf-night-data"), **_find("@utility kf-night")}
+APPLY_NIGHT = {"@apply kf-night": ""}
+DARK = {**LIGHT, **_colors(NIGHT)}
 SYSTEM_DARK = _find(
     ':root:not([data-theme="light"])', "@media (prefers-color-scheme: dark) and (scripting: none)"
 )
 # the page ground per light phase: the sky's middle stop (dawn is the default in @theme)
 GROUND = {
     "dawn": LIGHT["kraft"],
-    "day": _find(':root[data-sky="day"]')["--color-kraft"],
-    "dusk": _find(':root[data-sky="dusk"]')["--color-kraft"],
+    "day": _find(':root[data-sky="day"]')["--ground"],
+    "dusk": _find(':root[data-sky="dusk"]')["--ground"],
 }
 DATA = [f"data-{i}" for i in range(1, 9)]
 
@@ -221,7 +240,8 @@ def test_the_colour_glass_and_sky_tokens_are_declared_in_tokens_css_and_nowhere_
 
 
 def test_the_stage_is_dark_and_takes_the_dark_data_set():
-    stage = _colors(_find(".stage"))
+    assert _find(".stage") == {"@apply kf-night-data": ""}
+    stage = _colors(_find("@utility kf-night-data"))
     assert stage == {d: DARK[d] for d in DATA}
     for d in DATA:  # the brain's marks on the stage ground, in either theme
         assert ratio(stage[d], LIGHT["stage"]) >= MARK
@@ -237,29 +257,29 @@ def test_crease_is_a_fold_line_so_it_is_not_text_contrast_and_never_a_text_colou
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if re.search(
-                r"(?<![\w-])(?:[\w:]*:)?text-crease\b|(?<![\w-])color\s*:\s*var\(--color-crease\)",
+                r"(?<![\w-])(?:[\w:]*:)?text-crease\b|(?<![\w-])color\s*:\s*var\(--hair-solid\)",
                 line,
             ):
                 bad.append(f"{p.name}:{n}: {line.strip()}")
     assert not bad, bad
 
 
-def test_the_two_dark_blocks_hold_identical_values():
-    explicit = _find(NIGHT_SELECTOR)
-    assert explicit == SYSTEM_DARK
-    assert set(_colors(explicit)) == set(LIGHT) - {"stage"}  # every token but the stage is themed
-    assert explicit["color-scheme"] == "dark" and _find(":root")["color-scheme"] == "light"
+def test_the_two_dark_rules_apply_the_one_night_set():
+    # the values are said once (@utility kf-night); the class rule and the system rule (no script) only name it
+    assert _find(NIGHT_SELECTOR) == APPLY_NIGHT == SYSTEM_DARK
+    assert set(_colors(NIGHT)) == set(LIGHT) - {"stage"}  # every token but the stage is themed
+    assert NIGHT["color-scheme"] == "dark" and _find(":root")["color-scheme"] == "light"
 
 
 def test_more_contrast_raises_soft_text_and_borders_in_both_themes():
     d = _find(":root:root:root", "@media (prefers-contrast: more)")
     # var() keeps it theme-proof: soft text is the theme's ink, the border is ink, a crease is the border
     assert d == {
-        "--color-ink-2": "var(--color-ink)",
-        "--color-ink-soft": "var(--color-ink)",
-        "--color-ink-faint": "var(--color-ink)",
-        "--color-edge": "var(--color-ink)",
-        "--color-crease": "var(--color-edge)",
+        "--tx-strong": "var(--tx)",
+        "--tx-soft": "var(--tx)",
+        "--tx-faint": "var(--tx)",
+        "--edge": "var(--tx)",
+        "--hair-solid": "var(--edge)",
     }
     for theme in (LIGHT, DARK):
         assert (
@@ -280,13 +300,13 @@ def test_forced_colors_maps_every_themed_token_to_a_system_colour():
         "LinkText",
         "GrayText",
     }
-    tokens = {k[len("--color-") :] for k in d if k.startswith("--color-")}
+    tokens = set(_colors(d))
     # the data set and the stage stay: they only support names and positions drawn on the brain
     assert tokens == set(LIGHT) - set(DATA) - {"stage"}
     assert set(d.values()) <= system and d["--focus-ring"] == "Highlight"
-    assert d["--color-ink"] == "CanvasText" and d["--color-sheet"] == d["--color-kraft"] == "Canvas"
-    assert d["--color-edge"] == "ButtonText"  # a border stays visible
-    assert d["--color-eye"] != d["--color-ink"]  # text on an ink fill stays readable
+    assert d["--tx"] == "CanvasText" and d["--cardbg"] == d["--ground"] == "Canvas"
+    assert d["--edge"] == "ButtonText"  # a border stays visible
+    assert d["--color-eye"] != d["--tx"]  # text on an ink fill stays readable
 
 
 def test_reduced_motion_block_is_kept():
@@ -378,7 +398,7 @@ def _blend(fg: tuple[int, int, int], alpha: float, bg: str) -> str:
 def test_night_has_elevation_the_card_and_the_tile_lift_off_a_darker_ground():
     """Review 21 Dec: at night the tiles melted into the ground. The matte card and the lit-glass tile are each at least
     1.15:1 off the ground, the stone tile is warm charcoal (red above blue), and soft text still holds on the tile."""
-    night = _find(NIGHT_SELECTOR)
+    night = NIGHT
     assert ratio(DARK["sheet"], DARK["kraft"]) >= 1.15
     m = re.fullmatch(r"rgb\((\d+) (\d+) (\d+) / ([\d.]+)\)", night["--tile-bg"].split(";")[0])
     assert m, night["--tile-bg"]
@@ -397,8 +417,8 @@ def test_text_placed_straight_on_the_sky_takes_ink_never_the_soft_inks():
     variable is lifted to ink-2, and its own rules never set a soft colour."""
     css = (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
     head = [d for _, s, d in _blocks(css) if s.strip() == ".ks-head"]
-    assert head and head[0]["--tx2"] == "var(--color-ink-2)"
-    soft = re.compile(r"var\(--(?:color-ink-soft|color-ink-faint|tx2)\)")
+    assert head and head[0]["--tx2"] == "var(--tx-strong)"
+    soft = re.compile(r"var\(--(?:tx-soft|tx-faint|tx2)\)")
     for _, s, d in _blocks(css):
         if re.search(r"\.ks-(?:lead|date|hero-text|top)\b", s):
             assert not soft.search(d.get("color", "")), (s, d["color"])

@@ -568,6 +568,7 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
     pkg = json.loads((ROOT / "web" / "package.json").read_text(encoding="utf-8"))
     assert pkg["dependencies"] == {
         "@base-ui/react": "1.9.0",
+        "@number-flow/react": "0.6.2",  # animated counts; checked 23 Dec: MIT, no install script
         "cmdk": "1.1.1",
         "lucide-react": "1.89.0",  # cmdk:'s palette
         "motion": "15.0.2",
@@ -592,6 +593,8 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
         ("cmdk", "1.1.1"),
         ("lucide-react", "1.89.0"),
         ("motion", "15.0.2"),
+        ("@number-flow/react", "0.6.2"),
+        ("number-flow", "0.6.2"),
     ):
         assert lock[f"node_modules/{name}"]["version"] == ver
         assert lock[f"node_modules/{name}"]["integrity"].startswith("sha512-")
@@ -619,6 +622,9 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
         "use-sidecar",
         "use-callback-ref",
         "react-remove-scroll-bar",
+        "@number-flow/react",
+        "number-flow",
+        "esm-env",
     }
     assert not [n for n in new if lock[f"node_modules/{n}"].get("hasInstallScript")]
 
@@ -650,13 +656,14 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
     )  # sentence case, no tracked eyebrows
     assert "text-transform" not in (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
     assert "text-transform" not in (SRC / "kit" / "kit.css").read_text(encoding="utf-8")
-    # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks, a system colour when forced
+    # the frame (rail) tokens: light in @theme, a deeper frame in the one night set, a system colour when forced
     theme = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
-    assert theme.count("--color-rail:") == 4 and theme.count("--color-rail-text:") == 4
+    assert theme.count("--color-rail:") == 3 and theme.count("--color-rail-text:") == 3
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
     assert (
-        theme.count("--color-rail: #0c0c0b") == 2 and theme.count("--color-rail-text: #f1ece2") == 2
-    )
+        theme.count("--color-rail: #0c0c0b") == 1 and theme.count("--color-rail-text: #f1ece2") == 1
+    )  # the night set is said once and applied twice (the class rule, the system rule)
+    assert theme.count("@apply kf-night;") == 2
     # the one fetch is api.ts's, and the key stays a header (never in an address)
     assert [n for n, t in files.items() if re.search(r"\bfetch\(", t)] == [
         "api.ts",

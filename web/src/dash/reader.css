@@ -4,13 +4,13 @@
 .dash { --rd-w: 480px; }
 @media (min-width: 1300px) { .dash { --rd-w: 600px; } }
 .tabular { font-variant-numeric: tabular-nums; }
-.muted { color: var(--color-ink-soft); }
+.muted { color: var(--tx-soft); }
 
 /* ---- the reader: a floating card, 16 px inset from the window, scrolling on its own ---- */
 .reader {
   --rd-gap: 16px; --rd-pad: 24px;
   position: fixed; top: var(--rd-gap); right: var(--rd-gap); bottom: calc(var(--rd-gap) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-reader); box-sizing: border-box; width: var(--rd-w); max-width: calc(100vw - 2 * var(--rd-gap));
-  overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--rd-pad) 32px; color: var(--color-ink); background: var(--cardbg); border-radius: calc(24px * var(--brm));
+  overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--rd-pad) 32px; color: var(--tx); background: var(--cardbg); border-radius: calc(24px * var(--brm));
 }
 @supports (corner-shape: squircle) { .reader { corner-shape: squircle; } }
 /* The tokens' matte rule gives the card and the float shadow. The third shadow spreads over the window and dims what lies behind, so it fades
@@ -20,7 +20,7 @@
 /* with the dock showing (768 px and up) the sheet stops above it, so the ask bar stays whole and clickable */
 @media (min-width: 768px) { html[data-docked] .reader { bottom: calc(var(--ks-clear) + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 767.98px) { .reader { --rd-pad: 20px; } }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root .reader { border: 1px solid var(--color-edge); } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { :root .reader { border: 1px solid var(--edge); } }
 /* title and close stay put while the text scrolls under them: sticky to the top of the reader's own scroll */
 .rd-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 calc(-1 * var(--rd-pad)); padding: 16px var(--rd-pad) 8px; background: var(--cardbg); }
 .rd-fold { margin: 20px 0 8px; }
@@ -28,7 +28,7 @@
 .rd-fold summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: var(--text-sm); font-weight: 700; list-style: none; cursor: pointer; }
 .rd-fold summary::-webkit-details-marker { display: none; }
 .rd-fold summary::before {
-  content: ""; flex: none; width: 7px; height: 7px; margin-inline-start: 3px; border-inline-end: 2px solid var(--color-ink-soft); border-block-end: 2px solid var(--color-ink-soft);
+  content: ""; flex: none; width: 7px; height: 7px; margin-inline-start: 3px; border-inline-end: 2px solid var(--tx-soft); border-block-end: 2px solid var(--tx-soft);
   rotate: -45deg; transition: rotate 150ms var(--ease-fold);
 }
 .rd-fold[open] summary::before { rotate: 45deg; }
@@ -38,7 +38,7 @@
 .rd-head h2:focus { outline: none; }
 .rd-head h2:focus-visible { outline: none; } /* focused by code when the reader opens: no ring */
 .rd-head .dbtn { flex: none; }
-.rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; color: var(--color-ink-soft); }
+.rd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; color: var(--tx-soft); }
 .rd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .rd-acts .dbtn { margin-block: -4px; } /* the 40 px icon button lies level with the 32 px ones; its hit area keeps the 40 */
 .ic-swap { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; }
@@ -48,7 +48,7 @@
 .reader ul:not(.rd-md *) { margin: 0; padding: 0; list-style: none; }
 .reader li:not(.rd-md *) { padding: 2px 0; overflow-wrap: anywhere; }
 .reader p:not(.rd-md *) { margin: 0 0 8px; max-width: var(--measure); }
-.rd-concept { margin: 12px 0; padding: 8px 0; border-block: 1px solid var(--color-crease); }
+.rd-concept { margin: 12px 0; padding: 8px 0; border-block: 1px solid var(--hair-solid); }
 .rd-state { font-weight: 500; }
 .rd-ev li { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }
@@ -56,23 +56,23 @@
 .reader .k-chip { min-height: 32px; text-align: left; overflow-wrap: anywhere; }
 .reader .k-chip { position: relative; }
 .reader .k-chip::after { content: ""; position: absolute; inset: -4px 0; } /* look 32 px, hit area 40 */
-.reader .wl-missing { color: var(--color-ink-soft); }
+.reader .wl-missing { color: var(--tx-soft); }
 .rd-props { width: 100%; border-collapse: collapse; }
-.rd-props th, .rd-props td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--color-crease); overflow-wrap: anywhere; }
-.rd-props th { width: 30%; font-weight: 500; color: var(--color-ink-soft); }
+.rd-props th, .rd-props td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--hair-solid); overflow-wrap: anywhere; }
+.rd-props th { width: 30%; font-weight: 500; color: var(--tx-soft); }
 .rd-md { max-width: var(--measure); margin-top: 16px; font-size: var(--text-sm); line-height: var(--leading-body); }
 .rd-md:lang(hi), .rd-md:lang(ml), .rd-sum:lang(hi), .rd-sum:lang(ml) { line-height: var(--leading-indic); }
 .md:lang(hi) :is(h4, h5, h6), .md:lang(ml) :is(h4, h5, h6) { line-height: var(--leading-heading-indic); }
-.rd-back li, .rd-from li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; border-top: 1px solid var(--color-crease); }
+.rd-back li, .rd-from li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; border-top: 1px solid var(--hair-solid); }
 .rd-back .muted { font-size: var(--text-xs); }
 .linkbtn {
-  display: inline-block; min-height: 24px; margin: 0; padding: 0; font: inherit; color: var(--color-ink); text-align: left; background: none; border: 0;
+  display: inline-block; min-height: 24px; margin: 0; padding: 0; font: inherit; color: var(--tx); text-align: left; background: none; border: 0;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere;
 }
 
 /* the topic: the region's data colour, then its name (the dot is never alone) */
 .rdot { flex: none; width: 10px; height: 10px; border-radius: 50%; forced-color-adjust: none; }
-.rdot-none { border: 1.5px solid var(--color-ink-soft); box-sizing: border-box; }
+.rdot-none { border: 1.5px solid var(--tx-soft); box-sizing: border-box; }
 
 /* ---- the Markdown of md(): the note's text ---- */
 .md { max-width: calc(var(--measure) + 24ch); }
@@ -83,17 +83,17 @@
 .md ul, .md ol { padding-left: 24px; }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
-.md blockquote { padding-left: 12px; color: var(--color-ink-soft); border-left: 2px solid color-mix(in srgb, var(--color-crease) 60%, transparent); }
-.md code { padding: 0 4px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: 3px; }
-.md pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--color-ink) 7%, transparent); border-radius: var(--radius-card); }
+.md blockquote { padding-left: 12px; color: var(--tx-soft); border-left: 2px solid color-mix(in srgb, var(--hair-solid) 60%, transparent); }
+.md code { padding: 0 4px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--tx) 7%, transparent); border-radius: 3px; }
+.md pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--tx) 7%, transparent); border-radius: var(--radius-card); }
 .md pre code { padding: 0; background: none; }
-.md hr { border: 0; border-top: 1px solid var(--color-crease); }
+.md hr { border: 0; border-top: 1px solid var(--hair-solid); }
 .md table { width: 100%; border-collapse: collapse; }
-.md th, .md td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-crease); overflow-wrap: anywhere; }
-.md th { font-weight: 500; color: var(--color-ink-soft); }
+.md th, .md td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--hair-solid); overflow-wrap: anywhere; }
+.md th { font-weight: 500; color: var(--tx-soft); }
 .md :is(p, li, blockquote) { max-width: 65ch; }
-.wl { padding: 0; font: inherit; text-align: start; color: var(--color-ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.wl-missing { color: var(--color-ink-soft); }
+.wl { padding: 0; font: inherit; text-align: start; color: var(--tx); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wl-missing { color: var(--tx-soft); }
 
 /* the reader slides in from the right (40 px and a fade, 280 ms, the drawer curve) and out faster (200 ms); on a phone it rises from the bottom. A key opens and closes it with no motion; reduced motion keeps the fade */
 .reader { animation: rd-in var(--duration-sheet, 280ms) cubic-bezier(0.32, 0.72, 0, 1); }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Panel, Empty, Button } from '../settings/ui';
-import { Row as SettingsRow } from '../kit';
+import { Input, Row as SettingsRow } from '../kit';
 import { t } from '../i18n';
 
 /* About you, "How I work" (T8): per kind of task, the owner's tools list (a `## Tools` section of their own playbook) and what AI apps
@@ -33,7 +33,7 @@ function Kind({ k, edit }: { k: How; edit: Edit }) {
             onClick={() => edit({ id: k.id, op: 'remove', name: tool }, t('Tool removed.'))}>{t('Remove')}</Button>} />
       ))}
       {k.page && (
-        <SettingsRow label={<input className="st-in abt-in" type="text" value={name} maxLength={80} spellCheck={false} placeholder={t('Name a tool, like impeccable')}
+        <SettingsRow label={<Input className="st-in abt-in" type="text" value={name} maxLength={80} spellCheck={false} placeholder={t('Name a tool, like impeccable')}
           aria-label={t('Add a tool to {kind}', { kind: label })} onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
         actions={<Button variant={name.trim() ? 'primary' : 'secondary'} aria-label={t('Add tool to {kind}', { kind: label })} onClick={add}>{t('Add tool')}</Button>} />

@@ -196,9 +196,7 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
         JOURNAL,
     ]
     assert by["addr"] == ["/capture", ""]
-    assert by["bg"] == (
-        "rgb(255, 253, 251)" if theme == "day" else "rgb(30, 28, 35)"
-    )  # --color-sheet
+    assert by["bg"] == ("rgb(255, 253, 251)" if theme == "day" else "rgb(30, 28, 35)")  # --cardbg
     assert by["meta"] == ["en", "Quick capture", 1, "Quick capture"]
 
 

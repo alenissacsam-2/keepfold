@@ -129,7 +129,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-kept-item { margin-top: 10px; }
 /* the kept moment: the row just added gets one ember ring that fades out (--dur-kept, opacity only; the shadow itself never changes). A key press or the first draw: none. */
 .hm-kept-item, .hm-kept-list li { position: relative; }
-:is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { content: ""; position: absolute; inset: -6px -8px; border-radius: 14px; box-shadow: 0 0 0 2px var(--color-vermilion), var(--ember-glow); pointer-events: none; animation: hm-kept-ring var(--dur-kept) var(--ease-out) both; }
+:is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { content: ""; position: absolute; inset: -6px -8px; border-radius: 14px; box-shadow: 0 0 0 2px var(--ember), var(--ember-glow); pointer-events: none; animation: hm-kept-ring var(--dur-kept) var(--ease-out) both; }
 @keyframes hm-kept-ring { to { opacity: 0; } }
 @media (forced-colors: active) { :is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { box-shadow: none; outline: 2px solid Highlight; } }
 /* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
@@ -181,13 +181,13 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-star[data-hue="4"] { --hm-hue: var(--cat-5); }
 /* the newest memory is ember for 1.5 s after it lands, then settles to its hue: no halo, nothing lit at rest */
 .hm-star[data-fresh] { animation: hm-fresh 300ms var(--ease-fold) 1.2s both; }  /* held ember through the delay (fill both), then a 300 ms settle */
-@keyframes hm-fresh { from { fill: var(--color-vermilion); fill-opacity: 1; } }
+@keyframes hm-fresh { from { fill: var(--ember); fill-opacity: 1; } }
 
 /* AI asked */
 .hm-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .hm-ask { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
 .hm-ask > div { min-width: 0; }
-.hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--color-ink); color: var(--color-eye); font-size: 12px; font-weight: 700; font-stretch: var(--w-wide); }
+.hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--tx); color: var(--color-eye); font-size: 12px; font-weight: 700; font-stretch: var(--w-wide); }
 .hm-ai[data-i="1"] { background: var(--cat-3); color: var(--on-primary); }
 .hm-ai[data-i="2"] { background: var(--cat-5); color: var(--on-primary); }
 .hm-ai[data-i="3"] { background: var(--fill); color: var(--tx); box-shadow: inset 0 0 0 1px var(--hair); }

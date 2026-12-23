@@ -3,11 +3,11 @@
    a layer opened or closed with a key does not animate (html[data-input="key"], input.ts); reduced motion keeps the fade and drops the scale. */
 
 /* ---- the dialog sheet ---- */
-.sheet-scrim { z-index: 55; }
+.sheet-scrim { z-index: var(--z-sheet-scrim); }
 .dsheet {
-  position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px));
+  position: fixed; inset: 0; z-index: var(--z-sheet); box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px));
   height: fit-content; max-height: 85vh; margin: auto; overflow: hidden; transform-origin: center;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
+  background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
   transition: opacity var(--dur-sheet-in, 260ms) var(--ease-fold), transform var(--dur-sheet-in, 260ms) var(--ease-fold);
 }
 .dsheet[data-wide] { width: min(640px, calc(100vw - 32px)); }
@@ -17,7 +17,7 @@
 .dsheet-title:focus, .dsheet-title:focus-visible { outline: none; } /* focused by code when a sheet opens: no ring */
 .dsheet-mid { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .dsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.dsheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
+.dsheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--hair-solid); }
 /* the toast inside a modal: over the foot of the body, above the pinned row */
 .dsheet-toasts { position: absolute; right: 16px; bottom: 8px; left: 16px; z-index: 2; height: 0; }
 .toasts-in { position: absolute; right: 0; bottom: 0; width: min(400px, 100%); margin-left: auto; }
@@ -31,14 +31,14 @@
 
 /* ---- the Local badge: a chip; the ochre border and a half glyph mean something automatic is on ---- */
 .local-badge {
-  box-sizing: border-box; min-height: 32px; padding: 4px 12px; font: inherit; font-size: var(--text-xs); color: var(--color-ink); text-align: left; cursor: pointer;
-  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+  box-sizing: border-box; min-height: 32px; padding: 4px 12px; font: inherit; font-size: var(--text-xs); color: var(--tx); text-align: left; cursor: pointer;
+  background: var(--cardbg); border: 1px solid var(--edge); border-radius: var(--radius-chip);
 }
 .local-badge[data-on="true"] { padding: 3px 11px; border: 2px solid var(--color-data-6); }
 .local-badge[aria-busy="true"] { cursor: progress; }
 .local-badge { position: relative; }
 .local-badge::after { content: ""; position: absolute; inset: -4px 0; } /* look 32 px, hit area 40 */
-@media (min-width: 480px) { .lb-apps { padding-left: 8px; border-left: 1px solid var(--color-crease); } }
+@media (min-width: 480px) { .lb-apps { padding-left: 8px; border-left: 1px solid var(--hair-solid); } }
 
 /* ---- popups: one skin, one motion. They open from their trigger (Base UI sets --transform-origin on the positioner), 160 ms in, 110 ms out ---- */
 .k-pop, .pop, .tip {
@@ -57,7 +57,7 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
   .k-pop[data-starting-style], .pop[data-starting-style], .tip[data-starting-style], .k-pop[data-ending-style], .pop[data-ending-style], .tip[data-ending-style] { transform: none; }
 }
 
-.k-pop-pos { z-index: 70; }
+.k-pop-pos { z-index: var(--z-popup); }
 .k-pop {
   box-sizing: border-box; min-width: var(--anchor-width); max-height: min(60vh, 360px); padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; color: var(--tx);
   background: var(--cardbg); box-shadow: var(--cardsh), 0 0 0 1px var(--hair2), 0 24px 48px -20px var(--drop);
@@ -72,6 +72,7 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
 @media (forced-colors: active) {
   .k-pop { border: 1px solid CanvasText; box-shadow: none; }
   .k-pop-item[data-highlighted] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .k-pop-item[data-highlighted] .k-pop-extra { color: HighlightText; }
 }
 
 /* the picker's trigger: a field-shaped pill; its chevron turns while the list is open */

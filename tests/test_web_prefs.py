@@ -46,17 +46,11 @@ def _accents():
 def test_every_accent_passes_aa_in_the_day_and_the_night():
     for name, (day, night) in _accents().items():
         assert _ratio("#ffffff", day["primary"]) >= 4.5, name  # the white label on the fill
-        assert _ratio(day["color-vermilion-ink"], "#fffdfb") >= 4.5, name  # words on the day card
-        assert _ratio(night["color-vermilion-ink"], "#1e1c23") >= 5.5, (
-            name
-        )  # words on the night card
-        assert _ratio(night["color-vermilion-ink"], "#09080c") >= 5.5, (
-            name
-        )  # and on the night ground
+        assert _ratio(day["em"], "#fffdfb") >= 4.5, name  # words on the day card
+        assert _ratio(night["em"], "#1e1c23") >= 5.5, name  # words on the night card
+        assert _ratio(night["em"], "#09080c") >= 5.5, name  # and on the night ground
         # the night rule restates the light as well: the theme's night block would otherwise put the ember light back
-        assert "color-vermilion" in night and night["color-vermilion"] == day["color-vermilion"], (
-            name
-        )
+        assert "ember" in night and night["ember"] == day["ember"], name
 
 
 def test_an_accent_beats_both_theme_blocks_by_its_selector():

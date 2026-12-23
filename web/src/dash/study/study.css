@@ -208,10 +208,10 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 
 /* ---- the review (G5): a full-panel card view over a scrim; live only ---- */
 .st4-review { display: flex; width: fit-content; margin: 6px 0 14px; }
-.scrim.st4-rv-scrim { z-index: 55; }
+.scrim.st4-rv-scrim { z-index: var(--z-sheet-scrim); }
 .st4-rv {
-  position: fixed; inset: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: fit-content; min-height: min(480px, 100dvh - 32px);
-  max-height: calc(100dvh - 32px); margin: auto; overflow: hidden auto; overscroll-behavior: contain; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: calc(var(--radius-sheet) * var(--brm));
+  position: fixed; inset: 0; z-index: var(--z-sheet); box-sizing: border-box; display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); height: fit-content; min-height: min(480px, 100dvh - 32px);
+  max-height: calc(100dvh - 32px); margin: auto; overflow: hidden auto; overscroll-behavior: contain; background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: calc(var(--radius-sheet) * var(--brm));
   box-shadow: var(--shadow-float); transition: opacity var(--duration-icon), transform var(--duration-icon) var(--ease-fold);
 }
 .st4-rv:focus { outline: none; }

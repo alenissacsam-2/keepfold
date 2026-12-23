@@ -15,7 +15,7 @@
 .lm-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lm-pull { padding: 0; }
 .lm-track { display: block; position: relative; height: 6px; overflow: hidden; background: var(--bar); border-radius: 3px; }
-.lm-fill { display: block; height: 100%; background: var(--color-ink); border-radius: 3px; }
+.lm-fill { display: block; height: 100%; background: var(--tx); border-radius: 3px; }
 .lm-bar[data-indeterminate] .lm-fill { width: 30%; animation: lm-sweep 1.6s ease-in-out infinite; }
 @keyframes lm-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .lm-bar[data-indeterminate] .lm-fill { animation: none; width: 30%; } }

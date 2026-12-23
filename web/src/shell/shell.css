@@ -94,7 +94,7 @@ html[data-fullview] .ks::after { display: none !important; }
 
 /* ---- the page head ---- */
 /* the head sits straight on the sky, where only ink and ink-2 are safe (tokens.css): a soft text colour inside it reads ink-2 */
-.ks-head { --tx2: var(--color-ink-2); }
+.ks-head { --tx2: var(--tx-strong); }
 .ks-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
 .ks-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: 10px; min-height: 120px; }
 .ks-hero:not([data-mascot]) { grid-template-columns: minmax(0, 1fr); min-height: 0; margin-bottom: 20px; }
@@ -108,16 +108,14 @@ html[data-fullview] .ks::after { display: none !important; }
 /* the mascot stands on the sky in a spot of its own beside the greeting: its feet and its ground shadow stay inside this box, so it never reaches the tile below. A soft ground shadow, no disc behind it. Night: the ink body gets the crease outline so it reads. */
 .ks-mascot { position: relative; display: grid; place-items: end center; width: 140px; }
 .ks-mascot .mascot { position: relative; z-index: 1; margin-bottom: 8px; overflow: visible; }
-.ks-mascot::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 84px; height: 14px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(40 30 70 / 0.26), transparent); }
+.ks-mascot::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 84px; height: 14px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, var(--ground-shadow), transparent); }
 html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) { stroke: var(--mk-crease); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
-html[data-sky="night"] .ks-mascot::after { background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent); }
 
 /* ---- the dock: glass, centred in the main column ---- */
 .ks-dock {
-  --ga: 0.9; position: fixed; bottom: 26px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-  width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); height: 62px; padding: 0 9px 0 11px; border-radius: 31px; translate: -50% 0; view-transition-name: ks-dock;
+  position: fixed; bottom: 26px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); height: 62px; padding: 0 9px 0 11px; border-radius: var(--radius-dock); translate: -50% 0; view-transition-name: ks-dock;
 }
-html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-page-night] .ks-dock { --ga: 0.88; }
 .ks-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .ks-plus svg { stroke-width: 2; }
 .ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; text-overflow: ellipsis; }
@@ -139,11 +137,10 @@ html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-p
 
 /* ---- the phone tab bar (under 768 px): Home, Brain, +, Study or Chat, You ---- */
 .ks-tabs {
-  --ga: 0.9; position: fixed; left: 16px; right: 16px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); z-index: 6; box-sizing: border-box; display: none;
-  grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; height: 70px; border-radius: 35px; view-transition-name: ks-tabs;
+  position: fixed; left: 16px; right: 16px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); z-index: 6; box-sizing: border-box; display: none;
+  grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; height: 70px; border-radius: var(--radius-tabbar); view-transition-name: ks-tabs;
 }
 .ks-tabs[data-capture] { grid-template-columns: 1fr 1fr 84px 1fr 1fr; }
-html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-page-night] .ks-tabs { --ga: 0.88; }
 .ks-tab {
   position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; align-self: stretch; min-height: 44px; padding: 0; border: 0; background: transparent;
   color: var(--tx2); font: inherit; font-size: 11px; font-weight: 560; text-decoration: none; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
@@ -166,10 +163,10 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 @media (forced-colors: active) { .ks-keep { border: 1px solid ButtonText; } }
 
 /* ---- the phone's sheets (You, quick capture): glass from the bottom edge (tokens.css lays the material) ---- */
-.scrim.ks-sheet-scrim { z-index: 55; }
+.scrim.ks-sheet-scrim { z-index: var(--z-sheet-scrim); }
 .ks-sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; max-height: 85dvh; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
-  overflow-y: auto; overscroll-behavior: contain; color: var(--color-ink); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; max-height: 85dvh; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overscroll-behavior: contain; color: var(--tx); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   transition: opacity var(--duration-icon), transform var(--duration-sheet) cubic-bezier(0.32, 0.72, 0, 1);
 }
 /* a bottom sheet rises from the bottom edge and goes back down to it (the drawer curve: it leaves fast and settles softly); the fade only hides the glass edge */
@@ -180,13 +177,13 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 .ks-sheet-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--w-title); line-height: var(--leading-heading); }
 .ks-sheet-title:focus { outline: none; }
 .ks-sheet-list { display: flex; flex-direction: column; gap: 2px; }
-.ks-sheet .ks-item { height: 48px; color: var(--color-ink); }
-.ks-sheet .ks-item svg { color: var(--color-ink-soft); }
+.ks-sheet .ks-item { height: 48px; color: var(--tx); }
+.ks-sheet .ks-item svg { color: var(--tx-soft); }
 .ks-sheet-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 12px; }
 .ks-sheet-list + .ks-sheet-acts { border-top: 1px solid var(--hair); justify-content: space-between; }
-.ks-sheet .ks-theme button { color: var(--color-ink-soft); }
-.ks-sheet .ks-theme button[aria-checked="true"] { color: var(--color-ink); }
-.ks-capture-box { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--color-ink); font: inherit; resize: none; }
+.ks-sheet .ks-theme button { color: var(--tx-soft); }
+.ks-sheet .ks-theme button[aria-checked="true"] { color: var(--tx); }
+.ks-capture-box { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--tx); font: inherit; resize: none; }
 .ks-capture-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* the job line and the toasts sit above the dock or the tab bar */
@@ -269,7 +266,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-p
 /* ---- the back link (BackLink.tsx): one style on every sub-page (Study's paths and Vault & Settings), a text button above the title ---- */
 .ks-back {
   position: relative; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin: 0 0 4px -6px; padding: 0 10px 0 2px; border-radius: 10px;
-  color: var(--color-ink-2); font-size: 14px; font-weight: 560; text-decoration: none;
+  color: var(--tx-strong); font-size: 14px; font-weight: 560; text-decoration: none;
 }
 .ks-back svg { flex: none; width: 14px; height: 14px; }
 .ks-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */

@@ -54,19 +54,20 @@ function AttachedChips({ s }: { s: ReturnType<typeof cs.get> }) {
 // the "#" list of notes to reference; the box keeps focus while one is picked
 function PickList({ p, ta, open }: { p: ReturnType<typeof pk.get>; ta: React.RefObject<HTMLTextAreaElement | null>; open: boolean }) {
   return (
-      <ul id="chat-pk" className="pk-list" role="listbox" aria-label={t('Pages to attach')} hidden={!open}>
+      <ul id="chat-pk" className="k-pop pk-list" role="listbox" aria-label={t('Pages to attach')} hidden={!open}>
         {p.rows.map((r, i) => (
           <li
             key={r.id}
             id={`chat-pk-${i}`}
             role="option"
-            className="pk-row"
+            className="k-pop-item pk-row"
             aria-selected={i === p.at}
+            data-highlighted={i === p.at ? '' : undefined}
             onMouseDown={(e) => e.preventDefault()} // the box keeps focus
             onClick={() => ta.current && pkPick(ta.current, i)}
           >
             <span className="pk-t">{r.title}</span>
-            <span className="pk-k">{r.kind}</span>
+            <span className="k-pop-extra pk-k">{r.kind}</span>
           </li>
         ))}
       </ul>

@@ -691,7 +691,7 @@ def test_the_heat_grid_is_a_grid_with_one_tab_stop_arrows_and_a_day_list_that_ta
 def test_the_bin_sizes_hold_in_forced_colours_and_the_dots_use_the_ink_tokens(tmp_path, url):
     SIZES = "['2026-12-03', '2026-12-10', '2026-12-09', '2026-12-11'].map((d) => Math.round(document.querySelector(`td[data-day='${d}'] .dot`).getBoundingClientRect().width))"
     COL = "['2026-12-03', '2026-12-10', '2026-12-09', '2026-12-11'].map((d) => getComputedStyle(document.querySelector(`td[data-day='${d}'] .dot`)).backgroundColor)"
-    TOK = "['--color-crease', '--color-edge', '--color-ink-soft', '--color-ink'].map((t) => { const e = document.createElement('i'); e.style.setProperty('background-color', `var(${t})`); document.body.append(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; })"
+    TOK = "['--hair-solid', '--edge', '--tx-soft', '--tx'].map((t) => { const e = document.createElement('i'); e.style.setProperty('background-color', `var(${t})`); document.body.append(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; })"
     out = run(
         tmp_path,
         url,

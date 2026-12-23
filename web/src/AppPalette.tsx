@@ -9,6 +9,7 @@ import { Search } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, headText, type PaletteAction } from './palette';
+import { Input } from './kit';
 import { t } from './i18n';
 import { morphClose, morphOpen } from './morph';
 import { SPRING, canMove } from './motion';
@@ -90,8 +91,8 @@ export default function AppPalette() {
         <Dialog.Popup ref={mounted} id="palette" className="apal" aria-modal="true" initialFocus={() => input.current}
           onKeyDown={(e) => { if (e.key === 'Tab') { e.preventDefault(); input.current?.focus(); } }}>
           <Dialog.Title className="visually-hidden">{t('Search and actions')}</Dialog.Title>
-          <input
-            ref={input} className="apal-input" role="combobox" aria-expanded="true" aria-controls="apal-list" aria-autocomplete="list"
+          <Input
+            ref={input} look="line" className="apal-input" role="combobox" aria-expanded="true" aria-controls="apal-list" aria-autocomplete="list"
             aria-activedescendant={flat.length ? 'apal-opt-' + at : undefined} placeholder={t('Search or run an action')} aria-label={t('Search or run an action')}
             value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }}
             onKeyDown={(e) => {

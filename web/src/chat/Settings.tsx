@@ -22,7 +22,7 @@ function Pick<V extends string | number>({ id, label, items, value, onChange, ma
   id: string; label: string; items: { label: string; value: V }[]; value: V; onChange: (v: V) => void; mark: React.ReactNode;
 }) {
   return (
-    <div className="field">
+    <div className="chat-field">
       <label htmlFor={id}>{label}</label>
       <div className="ctl">
         <Select id={id} value={value} onChange={onChange} groups={[{ items }]} />
@@ -88,7 +88,7 @@ function Body({ set }: { set: Settings }) {
   return (
     <>
       <Pick id="chat-length" label={t('Answer length')} items={LENGTHS} value={set.length} onChange={(v) => change('length', { length: v }, 'chat-length')} mark={mark('length')} />
-      <div className="field">
+      <div className="chat-field">
         <span id="chat-temp-l" className="lbl">{t('Creativity')}</span>
         <div className="ctl" id="chat-temp">
           <Slider.Root
@@ -112,18 +112,18 @@ function Body({ set }: { set: Settings }) {
         <p className="help">{t('Left: sticks closely to your pages. Right: freer wording.')}</p>
       </div>
       <Pick id="chat-k" label={t('Pages read per answer')} items={PASSAGES} value={set.passages} onChange={(v) => change('k', { passages: v }, 'chat-k')} mark={mark('k')} />
-      <fieldset className="field">
+      <fieldset className="chat-field">
         <legend className="lbl">{t('Search in')}</legend>
         {SOURCES.map(([key, label]) => (
           <Check1 key={key} id={`chat-src-${key}`} label={label} checked={!!set.sources[key]} onChange={(b) => change('src-' + key, { sources: { [key]: b } }, `chat-src-${key}-label`)} mark={mark('src-' + key)} />
         ))}
       </fieldset>
-      <div className="field">
+      <div className="chat-field">
         <Check1 id="chat-keep" label={t('Keep chat history')} checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
         <p className="help">{t('Off: new chats are forgotten when the app stops; nothing is written.')}</p>
       </div>
-      <div className="field"><HoldBtn onHold={() => void removeAll()} onOpen={deleteAll}>{t('Hold to delete all chats')}</HoldBtn></div>
-      <div className="field">
+      <div className="chat-field"><HoldBtn onHold={() => void removeAll()} onOpen={deleteAll}>{t('Hold to delete all chats')}</HoldBtn></div>
+      <div className="chat-field">
         <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
         <p className="help">{t('Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
         {test && <TestResult j={test} />}

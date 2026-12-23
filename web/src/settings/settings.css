@@ -18,13 +18,9 @@
 :is(.st-panel, .st-banner, .setup-top, .setup-egress, .sh-help, #welcome) .k-btn[data-variant="ghost"] { color: var(--tx); text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
 
 /* ---- Fields ---- */
-.st-in {
-  box-sizing: border-box; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2);
-  color: var(--tx); font: inherit; font-size: 15px;
-}
+.st-in { max-width: 100%; font-size: 15px; } /* over the kit Input's skin */
 .st-in::placeholder { color: var(--tx2); }
-.st-in:focus-visible, .k-sel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.st-in { max-width: 100%; }
+.k-sel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st-in.wide { width: min(100%, 52ch); }
 .st-in[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--tx); }
 .st-field { padding: 4px 0 8px; min-width: 0; }
@@ -39,7 +35,7 @@
 .st-head .k-btn { max-width: 100%; height: auto; min-height: var(--btn-h); padding-block: 6px; white-space: normal; } /* so does a long action in a panel's head (I11) */
 
 /* a disclosure: the chevron turns; the trigger is a quiet pill */
-.st-more, .lm-trigger { display: inline-flex; align-items: center; gap: 6px; text-align: start; min-height: 40px; margin: 2px 0; padding: 0 12px; border: 0; border-radius: 20px; background: transparent; color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.st-more, .lm-trigger { display: inline-flex; align-items: center; gap: 6px; text-align: start; min-height: 40px; margin: 2px 0; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--tx); font: inherit; font-weight: 560; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
 .st-more:active, .lm-trigger:active { transform: scale(0.97); transition-duration: 80ms; }
 @media (hover: hover) { .st-more:hover, .lm-trigger:hover { background: var(--fill); } }
 .st-chev { transition: transform var(--duration-icon) var(--ease-fold); }
@@ -74,7 +70,6 @@ pre.st-well, textarea.st-well { display: block; width: 100%; max-width: 72ch; fo
 .st-life[data-life="failed"] { box-shadow: 0 0 0 2px var(--tx); }
 
 /* small things the pages share */
-.num { font-variant-numeric: tabular-nums; }
 .glyph { vertical-align: -2px; margin-inline-end: 4px; }
 .st-tag { display: inline-block; margin-inline-start: 8px; padding: 1px 10px; border-radius: 10px; background: var(--fill); font-size: 12.5px; font-weight: 600; }
 .st-problem { margin: 0 0 20px; max-width: 62ch; font-size: 1.125rem; line-height: 1.4; }
@@ -86,11 +81,11 @@ pre.st-well, textarea.st-well { display: block; width: 100%; max-width: 72ch; fo
 
 /* the lit line, and the stepper */
 .st-lit { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 8px; }
-.st-dot { flex: none; width: 8px; height: 8px; margin-top: 0.55em; border-radius: 50%; background: var(--color-vermilion); }
+.st-dot { flex: none; width: 8px; height: 8px; margin-top: 0.55em; border-radius: 50%; background: var(--ember); }
 .st-steps { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
 .st-track { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: 8px; }
 .st-seg { border-radius: 4px; background: var(--bar); transition: background-color var(--duration-unfold) var(--ease-fold); }
-.st-seg[data-done] { background: var(--color-ink); }
+.st-seg[data-done] { background: var(--tx); }
 .st-steptext { color: var(--tx); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .st-in-fade { animation: st-fade var(--duration-icon) ease-out; }
 @keyframes st-fade { from { opacity: 0; } }
