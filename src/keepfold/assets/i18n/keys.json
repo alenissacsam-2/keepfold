@@ -13024,12 +13024,10 @@
   },
   "Solid": {
     "where": [
-      "app",
       "dash"
     ],
     "files": [
-      "src/dash/home/model.ts",
-      "src/screens/appearance.tsx"
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -17416,6 +17414,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "glass::Solid": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },

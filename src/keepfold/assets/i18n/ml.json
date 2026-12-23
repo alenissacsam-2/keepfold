@@ -1838,6 +1838,7 @@
   "missed twice": "രണ്ടു തവണ തെറ്റി",
   "missed {n} times": "{n} തവണ തെറ്റി",
   "model {model}": "മോഡൽ {model}",
+  "glass::Solid": "സോളിഡ്",
   "month::Apr": "ഏപ്രി",
   "month::Aug": "ഓഗ",
   "month::Dec": "ഡിസം",

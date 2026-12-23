@@ -6,7 +6,7 @@ import { api } from '../api';
 import { LABEL_MODES, LOOK_DEFAULT, SHAPES, TONES, brainLook, setBrainLook, type BrainLook } from '../dash/brain/look';
 import { setFidget, useFidget } from '../eyes';
 import { SavedMark, toast, useSaved } from '../feedback';
-import { t } from '../i18n';
+import { t, tc } from '../i18n';
 import { ACCENTS, CORNERS, DENSITIES, GLASSES, MOTIONS, PREFS_DEFAULT, SIZES, prefs, setPrefs, usePrefs, type Prefs } from '../prefs';
 import {
   SOUND_MODES, SOUND_NAMES, VOLUMES, getSoundMode, getSoundVolume, play, setSoundMode, setSoundPlays, setSoundVolume, soundPlays, watchSoundMode,
@@ -125,7 +125,7 @@ function Look() {
       <SettingsRow id="row-corners" label={t('Corners')} detail={t('How round cards, buttons and chips are.')}
         actions={<Choice k="corners" label={t('Corners')} names={{ round: t('Round'), soft: t('Soft'), square: t('Square') }} />} />
       <SettingsRow id="row-glass" label={t('Glass')} detail={t('Solid draws menus and the dock as plain cards. Glass follows this computer, which can ask for less transparency.')}
-        actions={<Choice k="glass" label={t('Glass')} names={{ glass: t('Glass'), solid: t('Solid') }} />} />
+        actions={<Choice k="glass" label={t('Glass')} names={{ glass: t('Glass'), solid: tc('glass', 'Solid') }} />} />
       <SettingsRow id="row-motion" label={t('Motion')} detail={t('Full follows this computer. Reduced keeps fades and drops movement. Off makes every change instant.')}
         actions={<Choice k="motion" label={t('Motion')} names={{ full: t('Full'), reduced: t('Reduced'), off: t('Off') }} />} />
       <SettingsRow id="row-fidget" label={t('Let the mascot fidget')}

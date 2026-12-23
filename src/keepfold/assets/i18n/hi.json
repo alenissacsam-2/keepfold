@@ -1839,6 +1839,7 @@
   "missed twice": "दो बार छूटा",
   "missed {n} times": "{n} बार छूटा",
   "model {model}": "मॉडल {model}",
+  "glass::Solid": "ठोस",
   "month::Apr": "अप्रैल",
   "month::Aug": "अग.",
   "month::Dec": "दिस.",
