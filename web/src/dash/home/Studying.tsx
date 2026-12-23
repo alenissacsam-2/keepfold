@@ -27,8 +27,9 @@ export default function Studying() {
         {rows.slice(0, SHOWN).map((p) => {
           const c = countsLine(p), w = whereYouAre(p);
           const started = c.solidPct > 0;
-          // a one-phase plan's phase is named like the path: not said twice; a path with no progress says so in words, with no empty ring
-          const line = w.finished ? '' : [!started && t('Not started'), w.phase?.title, w.step ?? w.phase?.next].filter((x) => x && x !== p.title).join(' · ');
+          // a one-phase plan's phase is named like the path: not said twice; a path with no progress says so in words (and what comes first), with no empty ring
+          const next = w.step ?? w.phase?.next;
+          const line = w.finished ? '' : started ? [w.phase?.title, next].filter((x) => x && x !== p.title).join(', ') : next && next !== p.title ? t('Not started. Next: {step}.', { step: next }) : t('Not started.');
           return (
             <li key={p.id}>
               {started && <span className="hm-pct"><Ring value={c.solidPct} hot size={36} /><b>{`${c.solidPct}%`}</b></span>}

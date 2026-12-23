@@ -784,8 +784,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,702,728 measured at merge, caps +2 KB.
 # pleft (23 Dec: reader above the dock, switch tap area): code 1,134,643, snapshot 1,311,179,
 # Hindi 1,702,840 measured at merge, caps +2 KB.
-CODE_CAP = 1_136_700
-SNAPSHOT_CAP = 1_313_300
+CODE_CAP = 1_139_200  # hgrid (23 Dec, Home grid, Start rows, Needs keys): 1,137,097 measured, +2 KB
+SNAPSHOT_CAP = 1_315_700  # hgrid: 1,313,633 measured, +2 KB
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():

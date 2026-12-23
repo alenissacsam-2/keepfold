@@ -10,11 +10,11 @@ const W = 330, H = 172;
 // Your brain grew: the pages the brain took in this week, as a count and the links between them drawn as a small constellation.
 // The charcoal tile in both themes (home.css): matte, never glass. The one kept in the last hour is lit in ember.
 export default function Grew() {
-  const { home, byId, studies } = useCtx();
+  const { home, byId } = useCtx();
   const arrive = useArrive();
   const g = useMemo(() => weekGrowth(home, byId), [home, byId]);
   const n = g?.n ?? 0;
-  if (studies && !n) return null; // the student's Home shows no empty box
+  if (!n) return null; // no empty box, and never a bare +0
   const at = (i: number) => ({ x: g!.dots[i].x * W, y: g!.dots[i].y * H });
   return (
     <MTile as="section" tone="brain" className="hm-grew" aria-labelledby="grew-h" {...arrive}>

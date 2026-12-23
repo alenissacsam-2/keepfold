@@ -32,15 +32,14 @@ function Open({ k, today }: { k: Kept; today: string }) {
 // Just kept: the newest pages. The student's Home has the newest one large and the rest under it; the memory edition lists four with what each is.
 // A page that is new arrives at the top and the others slide down (arrive.tsx).
 export default function JustKept({ list }: { list?: boolean }) {
-  const { home, byId, studies, today } = useCtx();
+  const { home, byId, today } = useCtx();
   const arrive = useArrive(), row = useArrive(true);
   const items = useMemo(() => keptItems(home, byId, 4), [home, byId]);
   const fresh = useFresh(items.map((k) => k.id)); // the page just kept lands with an ember ring
-  if (studies && !items.length) return null; // the student's Home shows no empty box
+  if (!items.length) return null; // no empty box, in either edition
   return (
     <MTile as="section" className="hm-kept" data-list={list || undefined} aria-labelledby="kept-h" {...arrive}>
       <div className="hm-kept-head"><h2 id="kept-h" className="t-label">{t('Just kept')}</h2></div>
-      {items.length === 0 && <p className="hm-soft">{t('Nothing kept yet. What you keep shows up here.')}</p>}
       {list ? (
         <ul className="hm-kept-list">
           {items.map((k) => {
@@ -59,7 +58,7 @@ export default function JustKept({ list }: { list?: boolean }) {
           <When k={k} />
         </MDiv>
       ))}
-      {list && items.length > 0 && <div className="hm-foot"><Btn variant="secondary" className="hm-wide" onClick={() => show('brain')}>{t('See all you kept')}</Btn></div>}
+      {list && <div className="hm-foot"><Btn variant="secondary" className="hm-wide" onClick={() => show('brain')}>{t('See all you kept')}</Btn></div>}
     </MTile>
   );
 }

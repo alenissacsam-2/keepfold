@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import * as m from 'motion/react-m';
 import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import { MTile, SettledProvider, useArrive, useSettled } from './arrive';
@@ -23,20 +22,18 @@ function useFirstRun() {
   return !h.imported;
 }
 
-// The student edition: Needs you, then a bento of what is due (the tall tile at the left, holding the one filled button), beside it what was just
-// kept, how the brain grew and the plans going at once; under it the people, what AI apps asked, the week and the ideas that came back.
-// A tile with nothing to say is not drawn, and the ones left share the row (home.css), so no cell is empty.
+// The student edition: Needs you, then a bento of what is due (the tall tile at the left, holding the one filled button) beside what was just kept, how the brain
+// grew and the plans going at once; under it the people, what AI apps asked, the week and the ideas that came back. A tile with nothing to say is not drawn, and
+// home.css re-places the ones left (named areas, :has() for each way a tile can be missing), so no cell is empty.
 function Student() {
   const live = useCtx().live;
   return (
     <>
       <div className="hm-bento" data-edition="student">
         <Due />
-        <m.div layout="position" className="hm-rest">
-          <JustKept />
-          <Grew />
-          <Studying />
-        </m.div>
+        <JustKept />
+        <Grew />
+        <Studying />
       </div>
       <div className="hm-tail" data-ai={live || undefined}>
         <People />
@@ -48,25 +45,29 @@ function Student() {
   );
 }
 
-// This week beside On this day, one tile; a half with nothing to show leaves the other the whole tile (none at all for the student).
+// This week beside On this day, one tile; a half with nothing to show leaves the other the whole tile (none at all when both are empty).
 function Pair() {
-  const { home, personal, studies } = useCtx();
+  const { home, personal } = useCtx();
   const arrive = useArrive();
   const week = useMemo(() => weekDots(home, personal), [home, personal]), day = useMemo(() => onThisDay(home), [home]);
-  if (studies && !week && !day) return null;
-  return <MTile className="hm-pair" {...arrive}><Week /><Anniversary /></MTile>;
+  if (!week && !day) return null;
+  return <MTile className="hm-pair" {...arrive}><div className="hm-pair-in"><Week /><Anniversary /></div></MTile>;
 }
 
-// The memory edition: what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back.
+// The memory edition: what was kept, how the brain grew, the people, the week, this day in an earlier year and the ideas that came back. A tile with nothing
+// to say is not drawn, so a new vault shows the first steps (Start) and one quiet line; the line hides itself (home.css) as soon as one tile is drawn.
 function Memory() {
   return (
-    <div className="hm-bento" data-edition="memory">
-      <JustKept list />
-      <Grew />
-      <People />
-      <Pair />
-      <Back />
-    </div>
+    <>
+      <div className="hm-bento" data-edition="memory">
+        <JustKept list />
+        <Grew />
+        <People />
+        <Pair />
+        <Back />
+      </div>
+      <p className="hm-quiet">{t('What you keep will show up here.')}</p>
+    </>
   );
 }
 

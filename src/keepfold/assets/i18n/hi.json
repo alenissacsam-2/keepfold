@@ -98,14 +98,12 @@
   "AI apps do not get this line until you keep it.": "जब तक आप इस लाइन को रखते नहीं, AI ऐप को यह नहीं मिलती।",
   "About me": "मेरे बारे में",
   "About you": "आपके बारे में",
-  "About {min} in all.": "कुल मिलाकर लगभग {min}।",
   "About-me tidy": "‘मेरे बारे में’ की सफ़ाई",
   "Actions": "एक्शन",
   "Active": "चालू",
   "Add": "जोड़ें",
   "Add a goal": "लक्ष्य जोड़ें",
   "Add a note": "नोट जोड़ें",
-  "Add a test date": "टेस्ट की तारीख जोड़ें",
   "Add a tool to {kind}": "{kind} में टूल जोड़ें",
   "Add goal": "लक्ष्य जोड़ें",
   "Add it": "जोड़ दें",
@@ -115,7 +113,6 @@
   "Add this topic from your syllabus?": "सिलेबस से यह विषय जोड़ें?",
   "Add tool": "टूल जोड़ें",
   "Add tool to {kind}": "{kind} में टूल जोड़ें",
-  "Add your chats": "अपनी चैट जोड़ें",
   "Add your history": "अपनी हिस्ट्री जोड़ें",
   "Add {file}": "{file} जोड़ें",
   "Added to your core lines.": "आपकी कोर लाइनों में जोड़ दिया गया।",
@@ -599,8 +596,6 @@
   "I have the file": "मेरे पास फ़ाइल है",
   "I want my AI apps to remember me": "मेरे AI ऐप मुझे याद रखें, यही चाहिए",
   "Ideas": "विचार",
-  "Ideas that return to your mind show up here.": "जो विचार आपके मन में लौटते हैं, वे यहाँ दिखते हैं।",
-  "Ideas you came back to": "जिन विचारों पर आप लौटे",
   "If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.": "अगर ले जाएँ काम न करे: Keepfold बंद करें, उसे डिस्क इमेज या डाउनलोड फ़ोल्डर से खींचकर Finder में Applications में डालें, और वहीं से खोलें।",
   "Import": "इम्पोर्ट करें",
   "Import my past history": "मेरी पुरानी हिस्ट्री इम्पोर्ट करें",
@@ -608,7 +603,6 @@
   "Import new history automatically": "नई हिस्ट्री अपने आप इम्पोर्ट करें",
   "Import new history now": "नई हिस्ट्री अभी इम्पोर्ट करें",
   "Import status": "इम्पोर्ट की स्थिति",
-  "Import your notes or chats": "अपने नोट्स या चैट इम्पोर्ट करें",
   "Import your past history once under Browsing; after that Keepfold keeps it up to date.": "अपनी पुरानी हिस्ट्री ब्राउज़िंग में एक बार इम्पोर्ट करें; उसके बाद Keepfold उसे अपडेट रखता है।",
   "Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.": "इम्पोर्ट की गई AI चैट जिन्हें Keepfold ने निजी पेज के रूप में सेव किया, क्योंकि वे ऐसी संवेदनशील कैटेगरी में आती हैं जो सिर्फ़ लोकल AI पर सेट है। इन्हें सिर्फ़ इसी कंप्यूटर के मॉडल पढ़ते हैं।",
   "Importing; the progress shows at the top.": "इम्पोर्ट हो रहा है; प्रोग्रेस ऊपर दिखती है।",
@@ -617,10 +611,6 @@
   "Imports, clips and chats": "इम्पोर्ट, क्लिप और चैट",
   "In the Brain": "ब्रेन में",
   "In the Brain and the Galaxy": "ब्रेन और गैलेक्सी में",
-  "In the Keepfold app: Chat. Ask about anything you've saved.": "Keepfold ऐप में: चैट। जो कुछ आपने सेव किया है, उसके बारे में कुछ भी पूछें।",
-  "In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.": "Keepfold ऐप में: AI ऐप कनेक्ट करें। फिर Claude, ChatGPT, Codex या Cursor आपकी पसंद जान जाते हैं।",
-  "In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.": "Keepfold ऐप में: सेटअप → अपनी हिस्ट्री जोड़ें। या टर्मिनल में: keepfold import <file>।",
-  "In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.": "Keepfold ऐप में: सेटअप → अपनी हिस्ट्री जोड़ें। आपकी AI चैट, नोट्स और कैलेंडर ऐसे पेज बन जाते हैं जिनके बारे में आप पूछ सकते हैं।",
   "In the map": "नक्शे में",
   "In use": "इस्तेमाल में",
   "In {cluster}: {text}": "{cluster} में: {text}",
@@ -981,7 +971,6 @@
   "Nothing in your notes matched “{asked}” for {who}. Try other words, or pick another app above.": "{who} के लिए आपके नोट्स में “{asked}” से कुछ मेल नहीं खाया। दूसरे शब्द आज़माएँ, या ऊपर से कोई और ऐप चुनें।",
   "Nothing is due today.": "आज कुछ देय नहीं है।",
   "Nothing kept this week yet.": "इस हफ़्ते अभी कुछ नहीं रखा गया।",
-  "Nothing kept yet. What you keep shows up here.": "अभी कुछ नहीं रखा गया। आप जो रखते हैं, वह यहाँ दिखता है।",
   "Nothing left this computer": "इस कंप्यूटर से कुछ बाहर नहीं गया",
   "Nothing matches “{q}”. Clear the filter to see everything.": "“{q}” से कुछ मेल नहीं खाता। सब कुछ देखने के लिए फ़िल्टर साफ़ करें।",
   "Nothing matches. Clear the filter to see everything.": "कुछ मेल नहीं खाता। सब कुछ देखने के लिए फ़िल्टर साफ़ करें।",
@@ -1000,7 +989,6 @@
   "Nothing to count.": "गिनने को कुछ नहीं।",
   "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": "अभी पैक करने को कुछ नहीं: me/core.md या me/preferences.md में लाइनें जोड़ें।",
   "Nothing was installed; update again any time.": "कुछ इंस्टॉल नहीं हुआ; जब चाहें फिर अपडेट करें।",
-  "Nothing was kept on this day in an earlier year.": "पिछले सालों में इस दिन कुछ नहीं रखा गया था।",
   "Nothing was served.": "कुछ नहीं दिया गया।",
   "Nothing would be served.": "कुछ नहीं दिया जाता।",
   "Nothing yet. When the Night shift files or links this chat, it shows here with Undo.": "अभी कुछ नहीं। जब नाइट शिफ़्ट इस चैट को रखती या जोड़ती है, तो वह अनडू के साथ यहाँ दिखता है।",
@@ -1020,7 +1008,6 @@
   "On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.": "चालू (डिफ़ॉल्ट): Claude, ChatGPT, Gemini या किसी भी दूसरे क्लाउड AI ऐप को आपके पेज मिलने से पहले आधार, PAN, पासपोर्ट और कार्ड नंबर एक नोट से बदल दिए जाते हैं। आपका नोट्स फ़ोल्डर और आपका लोकल मॉडल पूरे नंबर रखते हैं।",
   "On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.": "चालू (डिफ़ॉल्ट): हर सेशन एक git कमिट के रूप में सेव होता है जिसे आप अनडू कर सकते हैं। बंद: कोई नई हिस्ट्री नहीं रखी जाती और अनडू बंद हो जाता है; जो हिस्ट्री पहले से है वह जैसी है वैसी रहती है।",
   "On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.": "चालू (डिफ़ॉल्ट): मैस्कॉट बीच-बीच में थोड़ी हरकत करता है। बंद: वह सिर्फ़ पलकें झपकाता है और इधर-उधर देखता है।",
-  "On this day": "आज के दिन",
   "On this day, a year ago": "आज के दिन, एक साल पहले",
   "On this day, {n} years ago": "आज के दिन, {n} साल पहले",
   "On, but LM Studio is not on this computer. Open Local model to set it up.": "चालू, लेकिन इस कंप्यूटर पर LM Studio नहीं है। उसे सेट अप करने के लिए लोकल मॉडल खोलें।",
@@ -1226,7 +1213,6 @@
   "Routines, projects and the rest": "रूटीन, प्रोजेक्ट और बाकी",
   "Rule": "नियम",
   "Rules files": "नियम फ़ाइलें",
-  "Run /keepfold in Claude": "Claude में /keepfold चलाएँ",
   "Run a team server, join one, or stay on your own for now.": "टीम सर्वर चलाएँ, किसी में शामिल हों, या अभी अकेले रहें।",
   "Run Chat test": "चैट टेस्ट चलाएँ",
   "Run `keepfold backup setup` first, then `keepfold backup`.": "पहले `keepfold backup setup` चलाकर बैकअप सेट करें, फिर `keepfold backup` चलाएँ।",
@@ -1438,7 +1424,6 @@
   "Teaching rule": "पढ़ाने का नियम",
   "Team address": "टीम का पता",
   "Tell Keepfold one thing about you": "Keepfold को अपने बारे में एक बात बताएँ",
-  "Tell any Claude chat about a test and its date, or add one in assessments/.": "किसी भी Claude चैट में टेस्ट और उसकी तारीख बताएँ, या assessments/ में एक जोड़ें।",
   "Test": "टेस्ट",
   "Test recall": "रीकॉल टेस्ट करें",
   "Test the newest backup": "सबसे नए बैकअप का टेस्ट करें",
@@ -1473,7 +1458,6 @@
   "The names, in plain words": "नाम, सीधे शब्दों में",
   "The notes folder is not writable. Pick another folder in Setup.": "नोट्स फ़ोल्डर लिखने लायक नहीं है। सेटअप में कोई और फ़ोल्डर चुनें।",
   "The pages and lines each AI app was served.": "हर AI ऐप को दिए गए पेज और पंक्तियाँ।",
-  "The people you keep notes about show up here.": "जिन लोगों के बारे में आप नोट रखते हैं, वे यहाँ दिखते हैं।",
   "The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:": "रिसीवर नई ब्राउज़र हिस्ट्री बैकग्राउंड में बिना विंडो के इम्पोर्ट करता है। यह उसकी लॉगिन एंट्री जोड़ता या हटाता है (Windows में Run एंट्री, macOS में LaunchAgent, Linux में यूज़र सर्विस), वह भी सिर्फ़ तब जब आप क्लिक करें। यह चलाता है:",
   "The receiver now starts at login.": "रिसीवर अब लॉगिन पर शुरू होता है।",
   "The size a model can use well depends on this.": "मॉडल किस साइज़ तक अच्छा चल सकता है, यह इसी पर निर्भर करता है।",
@@ -1715,11 +1699,6 @@
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": "आपके Spotify के साल: घंटे, टॉप आर्टिस्ट, ट्रैक और पॉडकास्ट; हर प्ले का कुछ नहीं।",
   "Your brain": "आपका ब्रेन",
   "Your computer asks for your PIN, face or fingerprint once; your private notes then stay open while you use them.": "आपका कंप्यूटर एक बार आपका पिन, चेहरा या फ़िंगरप्रिंट माँगता है; फिर आपके निजी नोट्स इस्तेमाल के दौरान खुले रहते हैं।",
-  "Your test is today.": "आपकी परीक्षा आज है।",
-  "Your test is in {n} day. | Your test is in {n} days.": {
-    "one": "आपकी परीक्षा {n} दिन में है।",
-    "other": "आपकी परीक्षा {n} दिन में है।"
-  },
   "Your brain grew": "आपका ब्रेन बढ़ा",
   "Your browsing pages are for you only: open them in Obsidian.": "आपके ब्राउज़िंग पेज सिर्फ़ आपके लिए हैं: उन्हें Obsidian में खोलें।",
   "Your choice: Keepfold keeps no history of your notes folder, so undo is off.": "आपका चुनाव: Keepfold आपके नोट्स फ़ोल्डर की कोई हिस्ट्री नहीं रखता, इसलिए अनडू बंद है।",
@@ -1729,7 +1708,6 @@
   "Your events, from an .ics calendar file.": "आपके इवेंट, .ics कैलेंडर फ़ाइल से।",
   "Your first call": "आपकी पहली कॉल",
   "Your goals": "आपके लक्ष्य",
-  "Your home card, what is due and what is waiting for you.": "आपका होम कार्ड, क्या ड्यू है और क्या आपका इंतज़ार कर रहा है।",
   "Your list is what AI apps are told to reach for, in this order. Seen counts are only what they logged.": "आपकी सूची वही है जिसके लिए AI ऐप से इसी क्रम में कहा जाता है। दिखी गिनती सिर्फ़ वही है जो उन्होंने दर्ज की।",
   "Your notes": "आपके नोट",
   "Your notes are in {path}": "आपके नोट्स {path} में हैं",
@@ -2022,7 +2000,6 @@
   "{kept} you changed since stayed as you made them.": "{kept} जो आपने बाद में बदले, वैसे ही रहे जैसे आपने बनाए थे।",
   "{key} is taken by another app. Pick another.": "{key} किसी और ऐप के पास है। कोई और चुनें।",
   "{label}: {title}": "{label}: {title}",
-  "{lines} wait for your click.": "{lines} आपके क्लिक का इंतज़ार कर रहे हैं।",
   "{matches}. Also searched: {list}": "{matches}। इनमें भी सर्च हुआ: {list}",
   "{memories} in {clusters}": "{clusters} में {memories}",
   "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": "{model} सेट अप है; पूछने पर LM Studio उसे मेमोरी में लोड करता है। इसे बंद करने के लिए: {link}।",
@@ -2161,10 +2138,6 @@
     "one": "{n} अंदाज़ा है",
     "other": "{n} अंदाज़े हैं"
   },
-  "{n} item needs your approval. | {n} items need your approval.": {
-    "one": "{n} चीज़ को आपकी मंज़ूरी चाहिए।",
-    "other": "{n} चीज़ों को आपकी मंज़ूरी चाहिए।"
-  },
   "{n} line learned | {n} lines learned": {
     "one": "{n} लाइन सीखी गई",
     "other": "{n} लाइनें सीखी गईं"
@@ -2176,10 +2149,6 @@
   "{n} line served this week | {n} lines served this week": {
     "one": "इस हफ़्ते {n} लाइन दी गई",
     "other": "इस हफ़्ते {n} लाइनें दी गईं"
-  },
-  "{n} line | {n} lines": {
-    "one": "{n} लाइन",
-    "other": "{n} लाइनें"
   },
   "{n} link | {n} links": {
     "one": "{n} लिंक",
@@ -2198,10 +2167,6 @@
     "other": "{n} यादें"
   },
   "{n} min": "{n} मिनट",
-  "{n} minute | {n} minutes": {
-    "one": "{n} मिनट",
-    "other": "{n} मिनट"
-  },
   "{n} model | {n} models": {
     "one": "{n} मॉडल",
     "other": "{n} मॉडल"
@@ -2319,7 +2284,6 @@
   "{pct}% solid": "{pct}% पक्का",
   "{results} for “{asked}” as {who}, in {ms} ms": "“{asked}” के लिए {results}, {who} के रूप में, {ms} ms में",
   "{result}: {passed} of {ran} passed": "{result}: {ran} में से {passed} पास",
-  "{reviews} due today.": "आज {reviews} देय हैं।",
   "{rule}: {scope}": "{rule}: {scope}",
   "{runner}, in use": "{runner}, इस्तेमाल में",
   "{shown} of {total} chats shown.": "{total} में से {shown} चैट दिखाई गईं।",
@@ -2625,5 +2589,28 @@
   "Weekly review": "हफ़्ते का रिव्यू",
   "Look back at my week and set up the next one in about fifteen minutes.": "लगभग पंद्रह मिनट में मेरे हफ़्ते को पलटकर देखें और अगले हफ़्ते की तैयारी करें।",
   "Write in my voice": "मेरे लहजे में लिखें",
-  "Draft emails, posts and notes so they sound like me, not like a template.": "ईमेल, पोस्ट और नोट्स ऐसे लिखें कि वे मेरे जैसे लगें, किसी टेम्पलेट जैसे नहीं।"
+  "Draft emails, posts and notes so they sound like me, not like a template.": "ईमेल, पोस्ट और नोट्स ऐसे लिखें कि वे मेरे जैसे लगें, किसी टेम्पलेट जैसे नहीं।",
+  "Add a test": "टेस्ट जोड़ें",
+  "Add history": "हिस्ट्री जोड़ें",
+  "Add your next test": "अपना अगला टेस्ट जोड़ें",
+  "Ask about what you have saved": "जो आपने सेव किया है, उसके बारे में पूछें",
+  "Back on your mind": "फिर से मन में",
+  "Bring in the notes and chats you already have.": "जो नोट्स और चैट आपके पास पहले से हैं, उन्हें ले आएँ।",
+  "Chat answers from your notes, chats and files.": "चैट आपके नोट्स, चैट और फ़ाइलों से जवाब देती है।",
+  "Claude, ChatGPT, Codex and Cursor then know your preferences.": "फिर Claude, ChatGPT, Codex और Cursor आपकी पसंद जान जाते हैं।",
+  "In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.": "Claude में /keepfold लिखें, तो दिखेगा कि क्या ड्यू है। टर्मिनल में keepfold import <file> आपके नोट्स या चैट जोड़ता है।",
+  "Keepfold’s guess. You have not confirmed it.": "Keepfold का अंदाज़ा। आपने इसे पक्का नहीं किया है।",
+  "Linked from {n} note this week | Linked from {n} notes this week": {
+    "one": "इस हफ़्ते {n} नोट से जुड़ा",
+    "other": "इस हफ़्ते {n} नोट से जुड़ा"
+  },
+  "Not started.": "शुरू नहीं हुआ।",
+  "Not started. Next: {step}.": "शुरू नहीं हुआ। अगला: {step}।",
+  "Tell Keepfold the subject and the date.": "Keepfold को विषय और तारीख बताएँ।",
+  "Tell Keepfold: DSA exam on 14 Dec": "Keepfold को बताएँ: 14 दिसंबर को DSA की परीक्षा",
+  "Use the command line": "कमांड लाइन इस्तेमाल करें",
+  "What you keep will show up here.": "आप जो रखेंगे, वह यहाँ दिखेगा।",
+  "Your AI chats, notes and calendar become pages you can ask about.": "आपकी AI चैट, नोट्स और कैलेंडर ऐसे पेज बन जाते हैं जिनके बारे में आप पूछ सकते हैं।",
+  "{reviews} due today, about {n} min.": "आज {reviews} देय हैं, लगभग {n} मिनट।",
+  "{things} about you to confirm.": "आपके बारे में {things} पक्का करने हैं।"
 }

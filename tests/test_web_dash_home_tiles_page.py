@@ -133,7 +133,7 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
     assert v["head"] == "Needs you · 1 of 3"  # the conflict is answered in Needs you itself
     assert v["first"] == [
         "Paging exam is on 14 Jan. Still right?  <img src=x onerror=alert(1)>",
-        "Waiting for your approval",
+        "Keepfold’s guess. You have not confirmed it.",
         0,
     ]  # the link keeps its words, the image is gone, the markup stays text
     assert v["btns"] == [
@@ -188,7 +188,7 @@ def test_a_review_with_nothing_to_answer_has_no_card_and_the_line_says_so(tmp_pa
         ],
         init=app(student(), quiet),
     )
-    assert out["by"]["card"] is False and "wait for your click" not in out["by"]["lead"]
+    assert out["by"]["card"] is False and "to confirm" not in out["by"]["lead"]
 
 
 # ---- the snapshot: no Needs, no dock, no call ----
@@ -261,7 +261,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
     )
     v = s["by"]
     assert (
-        v["lead"] == ["5 reviews"] and v["due"] == "5"
+        v["lead"] == ["5 reviews", "10"] and v["due"] == "5"
     )  # 3 in the plan, a loop due today, a decision already late
     assert v["h2"] == [
         "Needs you · 1 of 3",
@@ -272,7 +272,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "People",
         "AI activity",
         "This week",
-        "Ideas you came back to",
+        "Back on your mind",
     ]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
         tmp_path,
@@ -280,6 +280,9 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         [
             until(HOME),
             wait(500),
+            U(
+                "waiting", "document.querySelectorAll('.ks-lead b').length === 2"
+            ),  # the count of what waits comes with the card's own load
             E("lead", "[...document.querySelectorAll('.ks-lead b')].map((b) => b.textContent)"),
             E("h2", "[...document.querySelectorAll('#home h2')].map((h) => h.textContent)"),
             E("ph", "document.querySelector('.ks-dock-input').placeholder"),
@@ -291,7 +294,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         init=app(memory(), NEEDS),
     )
     v = m["by"]
-    assert v["lead"] == ["7 things", "4 lines"]
+    assert v["lead"] == ["7 things", "4 things"]
     assert v["h2"] == [
         "Needs you · 1 of 3",
         "Just kept",
@@ -299,7 +302,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "People",
         "This week",
         "On this day, a year ago",
-        "Ideas you came back to",
+        "Back on your mind",
     ]
     assert v["ph"] == "Keep a thought, or ask about anything" and "Study" not in v["nav"]
     assert s["errors"] == [] and m["errors"] == []
