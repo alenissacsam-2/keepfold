@@ -374,6 +374,11 @@
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
+  /* prose wraps and hyphenates; URLs, ids, code and keycaps never do */
+  :where(p, li, dd, blockquote, .help) { text-wrap: pretty; overflow-wrap: break-word; hyphens: auto; }
+  :where(a, code, kbd, samp, .k-kbd, .callno, [data-id], [data-no-hyphen]) { hyphens: manual; }
+  .t-title, .k-tile b { text-wrap: balance; }
+  html { font-variant-numeric: tabular-nums; } /* counts and times line up everywhere */
   time, output, .num { font-variant-numeric: tabular-nums; } /* numbers that line up */
   [data-script="indic"] body {
     line-height: var(--leading-indic);

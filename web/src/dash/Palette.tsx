@@ -129,7 +129,7 @@ function ResultList({ groups, go }: { groups: ReturnType<typeof build>; go: (r: 
         <Command.Group key={g.heading} heading={g.heading} className="pal-group">
           {g.rows.map((r) => (
             <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
-              <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<span>{r.title}</span></span>
+              <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<span title={r.title}>{r.title}</span></span>
               <span className="pal-right">{r.right}</span>
               {r.sub && <span className="pal-sub" data-user-content>{r.words ? marked(r.sub, r.words).map((m, i) => (m.hit ? <b key={i}>{m.s}</b> : <Fragment key={i}>{m.s}</Fragment>)) : r.sub}</span>}
             </Command.Item>

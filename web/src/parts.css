@@ -36,6 +36,8 @@
 }
 .local-badge[data-on="true"] { padding: 3px 11px; border: 2px solid var(--color-data-6); }
 .local-badge[aria-busy="true"] { cursor: progress; }
+.local-badge { position: relative; }
+.local-badge::after { content: ""; position: absolute; inset: -4px 0; } /* look 32 px, hit area 40 */
 @media (min-width: 480px) { .lb-apps { padding-left: 8px; border-left: 1px solid var(--color-crease); } }
 
 /* ---- popups: one skin, one motion. They open from their trigger (Base UI sets --transform-origin on the positioner), 160 ms in, 110 ms out ---- */
@@ -98,5 +100,14 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
     animation: edge-t linear both, edge-b linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0 24px, calc(100% - 24px) 100%;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+  }
+}
+
+/* a sideways scroller fades at the edge that still has more to show (the same two timelines, along the inline axis) */
+@supports (animation-timeline: scroll()) {
+  :is(.cn-tbl, .cn-lw) {
+    animation: edge-t linear both, edge-b linear both; animation-timeline: scroll(self inline), scroll(self inline); animation-range: 0 24px, calc(100% - 24px) 100%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
   }
 }
