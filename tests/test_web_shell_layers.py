@@ -288,7 +288,7 @@ def test_the_glass_stays_on_floating_layers_in_two_tiers_and_a_card_is_matte_and
 def test_the_glass_falls_back_to_the_solid_sheet_for_reduced_transparency_more_contrast_and_forced_colours():
     css = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
     assert re.search(
-        r"@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*:root:root:root \{ --glass-bg: var\(--color-sheet\); --glass-blur: none;",
+        r"@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*:root:root:root \{ --glass-bg: var\(--cardbg\); --glass-blur: none;",
         css,
     )
     assert re.search(
@@ -297,7 +297,7 @@ def test_the_glass_falls_back_to_the_solid_sheet_for_reduced_transparency_more_c
     )
     # Tier 0 also solidifies the shell's own glass chrome
     assert re.search(
-        r"\.k-glass \{ background: var\(--cardbg\); box-shadow: 0 0 0 1px var\(--color-edge\); \}",
+        r"\.k-glass \{ background: var\(--cardbg\); box-shadow: 0 0 0 1px var\(--edge\); \}",
         css,
     )
     assert not re.search(
@@ -366,9 +366,10 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
     )
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
     assert (
-        theme.count("--glass-bg: rgb(30 28 35 / 0.8)") == 2
-        and theme.count("--color-ink-soft: #a9a5b6") == 2
-    )
+        theme.count("--glass-bg: rgb(30 28 35 / 0.8)") == 1
+        and theme.count("--tx-soft: #a9a5b6") == 1
+        and theme.count("@apply kf-night;") == 2
+    )  # said once, applied by the class rule and the system rule
     assert not re.search(
         r"--ease-spring",
         "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.css")),

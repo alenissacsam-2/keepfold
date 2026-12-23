@@ -845,7 +845,7 @@ GEOM = """(() => { const r = (s) => { const e = document.querySelector(s); const
   const cs = (e) => getComputedStyle(e);
   return { cols, hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, field: [Math.round(dry.getBoundingClientRect().top), Math.round(btn.getBoundingClientRect().top), Math.round(dry.getBoundingClientRect().bottom)],
     chip: [Math.round(chip.getBoundingClientRect().height), cs(chip).borderRadius, cs(chip).backgroundColor, cs(chip).color, cs(off).backgroundColor, cs(lock).borderStyle, cs(lock).color, cs(chip).borderStyle],
-    ink: cs(document.documentElement).getPropertyValue('--color-ink').trim(), soft: cs(document.documentElement).getPropertyValue('--color-ink-soft').trim() }; })()"""
+    ink: cs(document.documentElement).getPropertyValue('--tx').trim(), soft: cs(document.documentElement).getPropertyValue('--tx-soft').trim() }; })()"""
 
 
 @pytest.mark.slow

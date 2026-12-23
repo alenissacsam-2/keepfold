@@ -846,15 +846,17 @@ def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
 
 
 def test_window_ground_matches_the_page_ground():
-    """The window colour before the page paints is the page ground (--color-kraft) in each theme."""
+    """The window colour before the page paints is the page ground (--ground) in each theme."""
     import re
 
     css = (Path(__file__).parent.parent / "web" / "src" / "shell" / "tokens.css").read_text(
         encoding="utf-8"
     )
-    kraft = lambda block: re.search(r"--color-kraft:\s*(#[0-9a-fA-F]{6})", block).group(1).lower()  # noqa: E731
+    kraft = lambda block: re.search(r"--ground:\s*(#[0-9a-fA-F]{6})", block).group(1).lower()  # noqa: E731
     light = kraft(css)  # the first one in the file is the light theme
-    dark = kraft(css[css.index(':root[data-theme="dark"] {') :])
-    system_dark = kraft(css[css.index(':root:not([data-theme="light"]) {') :])
+    dark = kraft(css[css.index("@utility kf-night {") :])  # the night set, said once
     assert (light, dark) == (desktop.LIGHT_GROUND, desktop.DARK_GROUND)
-    assert system_dark == dark
+    # the class rule and the system rule (no script) both apply that set
+    system = css[css.index(":root:not([data-theme=\"light\"]) {") :]
+    assert system.split("}")[0].count("@apply kf-night;") == 1
+    assert ':root[data-theme="dark"] {\n  @apply kf-night;' in css

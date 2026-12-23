@@ -5,7 +5,7 @@
 /* ---- the night set: the 3D and map stages are dark under any sky, so they and the dock over them take the night frame variables;
    the List is a page of the day (or the user's dark theme) and keeps the frame variables the sky gives it ---- */
 .bk:not([data-view="list"]), :root[data-stage-dark] :is(.ks-dock, .hm-answer) {
-  --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: var(--stage-card); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --tx: var(--star); --tx2: var(--star-soft); --em: var(--ember); --cardbg: var(--stage-card); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
   --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
   --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --focus-ring: var(--star);
   color-scheme: dark; color: var(--tx);
@@ -66,7 +66,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 @media (min-width: 768px) and (max-width: 1099.98px) { .bk-filter { --bk-fw: 190px; } } /* the title takes the room beside it: a narrower field */
 @media (max-width: 767.98px) { .bk-fslot { display: contents; } }
 .bk[data-view="list"] { background: none; }
-.bk-seg { display: inline-flex; border-radius: 20px; }
+.bk-seg { display: inline-flex; border-radius: var(--radius-pill); }
 .bk-seg .k-seg { background: transparent; box-shadow: none; }
 .bk-due { color: var(--tx2); }
 
@@ -221,7 +221,6 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-list::-webkit-scrollbar-thumb, .bk .bk-card::-webkit-scrollbar-thumb { background-color: var(--bar); }
 @supports not selector(::-webkit-scrollbar) { .bk-list, .bk .bk-card { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; } }
 @media (hover: hover) and (pointer: fine) {
-  .bk-pill:not([data-focus]):hover { --ga: 0.9; }
   .bk-link:hover, .bk-zoom button:hover { background: var(--bar); }
   .bk-table tbody tr:hover td { background: var(--fill); }
 }
@@ -306,7 +305,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   .bk-bar:not(:has(.bk-stagebar)) { display: none; } /* the map has only the zoom buttons: a phone pinches */
 }
 /* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
-.bk[data-full] { z-index: 40; }
+.bk[data-full] { z-index: var(--z-raised); }
 .bk[data-full] .bk-top, .bk[data-full] .bk-legend { display: none; }
 .bk[data-full] .bk-stage3d.bk-view { top: 0; bottom: 0; left: 0; --brain-crumbs-left: 24px; --brain-crumbs-top: 24px; }
 .bk[data-full] .bk-bar { max-width: calc(100% - 48px); }

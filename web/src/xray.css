@@ -32,7 +32,7 @@ textarea.xin + .k-btn { align-self: flex-end; }
 .xchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .xchips .lbl { margin: 0; font-weight: 560; }
 .k-chip[aria-disabled="true"] { color: var(--tx2); box-shadow: 0 0 0 1px var(--hair2); border: 1px dashed var(--tx2); cursor: not-allowed; }
-.k-chip[aria-disabled="true"][aria-pressed="true"] { background: var(--color-ink); color: var(--color-eye); opacity: 0.72; }
+.k-chip[aria-disabled="true"][aria-pressed="true"] { background: var(--tx); color: var(--color-eye); opacity: 0.72; }
 .xtog[aria-pressed="true"] { text-decoration-thickness: 3px; }
 
 /* a result opens under its field as a quiet well (220 ms from its top edge) */

@@ -650,13 +650,14 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
     )  # sentence case, no tracked eyebrows
     assert "text-transform" not in (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
     assert "text-transform" not in (SRC / "kit" / "kit.css").read_text(encoding="utf-8")
-    # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks, a system colour when forced
+    # the frame (rail) tokens: light in @theme, a deeper frame in the one night set, a system colour when forced
     theme = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
-    assert theme.count("--color-rail:") == 4 and theme.count("--color-rail-text:") == 4
+    assert theme.count("--color-rail:") == 3 and theme.count("--color-rail-text:") == 3
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
     assert (
-        theme.count("--color-rail: #0c0c0b") == 2 and theme.count("--color-rail-text: #f1ece2") == 2
-    )
+        theme.count("--color-rail: #0c0c0b") == 1 and theme.count("--color-rail-text: #f1ece2") == 1
+    )  # the night set is said once and applied twice (the class rule, the system rule)
+    assert theme.count("@apply kf-night;") == 2
     # the one fetch is api.ts's, and the key stays a header (never in an address)
     assert [n for n, t in files.items() if re.search(r"\bfetch\(", t)] == [
         "api.ts",

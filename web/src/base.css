@@ -1,13 +1,11 @@
 /* The base the shell and the dialogs stand on: the skip link, buttons, the job line, the gone banner, toasts, the confirm dialog, tooltips,
-   and the classes the page bodies not yet rebuilt still use (the sheet, the board, the settings row). Static CSS over tokens.css. */
+   and the classes the page bodies not yet rebuilt still use (the board, the settings row). Static CSS over tokens.css. */
 :root {
   --job-h: 0px;
-  /* the torn edge: a zigzag strip, the marker of an error or a stopped app (never red) */
-  --torn: polygon(0 0, 100% 0, 55% 10%, 100% 20%, 55% 30%, 100% 40%, 55% 50%, 100% 60%, 55% 70%, 100% 80%, 55% 90%, 100% 100%, 0 100%);
 }
 [hidden] { display: none !important; }
 /* a native select and its options take explicit colours, so a Windows dropdown stays readable in both themes */
-select, option { color: var(--color-ink); background-color: var(--color-sheet); }
+select, option { color: var(--tx); background-color: var(--cardbg); }
 /* fields: one opaque background (--field-bg, tokens.css) for text inputs, selects and textareas alike. The chat composer, the read-only wells and the options of an open list keep their own. */
 :root :is(select, textarea:not(.st-well, .crow *), .st-in, .st-select, .xin, .bro-area) { background-color: var(--field-bg); }
 /* A keyboard action never moves (4.2, input.ts sets html[data-input]): after a key, only fades and paint changes transition; transform, translate, scale,
@@ -28,21 +26,19 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transp
 }
 
 .skip {
-  position: absolute; left: 8px; top: -100px; z-index: 100; padding: 8px 16px; font-weight: 500;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+  position: absolute; left: 8px; top: -100px; z-index: var(--z-skip); padding: 8px 16px; font-weight: 500;
+  background: var(--cardbg); color: var(--tx); border: 1px solid var(--edge); border-radius: var(--radius-control);
 }
 .skip:focus { top: 8px; }
 
-.sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
 
-.saved { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.saved { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--text-xs); color: var(--tx-soft); }
 
 /* ---- the job line (R18) ---- */
 .jobline {
   position: sticky; bottom: 0; z-index: 5; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
-  margin-inline: calc(-1 * var(--pad)); padding: 10px var(--pad); background: var(--color-sheet); border-top: 1px solid var(--color-crease);
+  margin-inline: calc(-1 * var(--pad)); padding: 10px var(--pad); background: var(--cardbg); border-top: 1px solid var(--hair-solid);
 }
 .jobline[data-state="idle"] {
   position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; white-space: nowrap; clip-path: inset(50%);
@@ -59,9 +55,9 @@ html[data-input="key"] .jobline[data-leaving] { transform: none; }
   .jobline[data-leaving] { transform: none; }
 }
 .job-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-.job-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
+.job-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--tx-soft); }
 .job-bar { position: absolute; top: -1px; left: 0; right: 0; height: 2px; overflow: hidden; }
-.job-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--color-ink); animation: job-sweep 1.2s linear infinite; }
+.job-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--tx); animation: job-sweep 1.2s linear infinite; }
 @keyframes job-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .jobline[data-determinate] .job-bar::after { width: 100%; transform-origin: left; transform: scaleX(var(--f, 0)); animation: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -70,20 +66,20 @@ html[data-input="key"] .jobline[data-leaving] { transform: none; }
 
 /* ---- gone banner (X1): an icon, one sentence, Try again; a raised glass bar, no paper edge ---- */
 .gone-bar {
-  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px 10px 16px; border: 1px solid var(--color-edge);
-  border-radius: var(--radius-card); background: var(--color-sheet); box-shadow: var(--shadow-card);
+  display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px 10px 16px; border: 1px solid var(--edge);
+  border-radius: var(--radius-card); background: var(--cardbg); box-shadow: var(--shadow-card);
 }
 .gone-bar > svg { flex: none; }
 .gone { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
 .gone-bar .k-btn { flex: none; }
 @media (max-width: 599.98px) { .gone-bar { flex-wrap: wrap; } .gone { flex-basis: calc(100% - 40px); } }
-.readonly { margin: 0; padding: 8px 16px; background: var(--color-sheet); border-bottom: 1px solid var(--color-edge); }
+.readonly { margin: 0; padding: 8px 16px; background: var(--cardbg); border-bottom: 1px solid var(--edge); }
 
 /* ---- toast (X2) ---- */
-.toasts { position: fixed; right: 24px; bottom: 24px; z-index: 50; width: min(400px, calc(100vw - 32px)); transform: translateY(calc(-1 * var(--job-h))); transition: transform var(--dur-toast-in) var(--ease-out); } /* above the job line, which slides in as it moves */
+.toasts { position: fixed; right: 24px; bottom: 24px; z-index: var(--z-toasts); width: min(400px, calc(100vw - 32px)); transform: translateY(calc(-1 * var(--job-h))); transition: transform var(--dur-toast-in) var(--ease-out); } /* above the job line, which slides in as it moves */
 .toast {
   position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 100%; padding: 12px 12px 12px 16px; overflow: hidden;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-drawer);
+  background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: var(--radius-drawer);
   box-shadow: var(--shadow-float); transition: opacity var(--dur-toast-in, 240ms) var(--ease-fold), transform var(--dur-toast-in, 240ms) var(--ease-fold);
 }
 /* in: 12 px up and fading in; out: opacity only and shorter. A toast that replaces another is the old one fading while the new one rises (120 ms) */
@@ -99,16 +95,16 @@ html[data-input="key"] .toast { transition: opacity 120ms linear; }
 .toast-x::after { content: ""; position: absolute; inset: -4px; } /* the look stays 32 px, the hit area is 40 */
 /* a toast that shows progress: a bar along its foot fills left to right (transform only), then the toast turns into its result in place */
 .toast-bar { position: absolute; inset: auto 0 0 0; height: 3px; background: var(--fill); }
-.toast-bar::after { content: ""; position: absolute; inset: 0; background: var(--color-ink); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms linear; }
+.toast-bar::after { content: ""; position: absolute; inset: 0; background: var(--tx); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms linear; }
 
 /* ---- confirm dialog (R14) ---- */
 .scrim { position: fixed; inset: 0; z-index: var(--z-scrim); background: var(--scrim); transition: opacity var(--dur-sheet-in) var(--ease-out); }
 .scrim[data-starting-style], .scrim[data-ending-style] { opacity: 0; }
 .scrim[data-ending-style] { transition-duration: var(--dur-sheet-out); transition-timing-function: var(--ease-exit); } /* a layer leaves faster than it arrives */
 .dialog {
-  position: fixed; left: 50%; top: 50%; z-index: 61; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
-  padding: 24px; overflow-y: auto; overscroll-behavior: contain; transform: translate(-50%, -50%); background: var(--color-sheet); color: var(--color-ink);
-  border: 1px solid var(--color-crease); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
+  position: fixed; left: 50%; top: 50%; z-index: var(--z-dialog); box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  padding: 24px; overflow-y: auto; overscroll-behavior: contain; transform: translate(-50%, -50%); background: var(--cardbg); color: var(--tx);
+  border: 1px solid var(--hair-solid); border-radius: var(--radius-sheet); box-shadow: var(--shadow-float);
   transition: opacity var(--dur-sheet-in, 220ms) var(--ease-fold), transform var(--dur-sheet-in, 220ms) var(--ease-fold);
 }
 /* in: 220 ms from .98; out: 150 ms to .99. No drift, no squash */
@@ -121,9 +117,9 @@ html[data-input="key"] .dialog, html[data-input="key"] .scrim { transition-durat
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
 /* ---- tooltip (motion: parts.css) and the save slip ---- */
-.tip-pos { z-index: 70; }
-.tip { padding: 4px 8px; font-size: var(--text-xs); background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
-.slip { position: fixed; z-index: 70; width: 8px; height: 12px; background: var(--color-vermilion); pointer-events: none; }
+.tip-pos { z-index: var(--z-popup); }
+.tip { padding: 4px 8px; font-size: var(--text-xs); background: var(--cardbg); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: var(--radius-card); box-shadow: var(--shadow-float); }
+.slip { position: fixed; z-index: var(--z-popup); width: 8px; height: 12px; background: var(--ember); pointer-events: none; }
 
 /* Base UI's scrollbar-hiding rules, as static CSS (LIBRARY-AUDIT): CSPProvider disableStyleElements
    stops the \3c style> they would inject; only the scroll-area parts it styles use these classes. */
@@ -143,7 +139,7 @@ html[data-input="key"] .dialog, html[data-input="key"] .scrim { transition-durat
 /* ---- a date: a plain quiet label ---- */
 .date-label {
   font-size: 14px; font-weight: 560; font-stretch: var(--w-wide); line-height: 1.2; font-variant-numeric: tabular-nums;
-  color: var(--color-ink-soft); white-space: nowrap; border-radius: 2px;
+  color: var(--tx-soft); white-space: nowrap; border-radius: 2px;
 }
 
 /* ---- the section body: loading sheets, a refresh, the not-available board, the board and its rows ---- */
@@ -151,24 +147,21 @@ html[data-input="key"] .dialog, html[data-input="key"] .scrim { transition-durat
 .body { transition: opacity var(--dur-pop-in) var(--ease-out); }
 .body.refreshing { opacity: 0.6; transition-delay: 300ms; }
 .ph { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-.link { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
-.sheet p + p { margin-top: 12px; }
+.link { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
 .pad { padding: 16px 24px; margin: 0; }
 .state { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---- the settings row (SettingsRow.tsx): state, label and detail, value, actions ---- */
-.soft { color: var(--color-ink-soft); }
+.soft { color: var(--tx-soft); }
 .strong { font-weight: 700; }
 .block { display: block; }
 .mono, code, pre { font-family: var(--font-code); }
 code, pre { font-size: 14px; }
-.count { font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
-.cb-i { display: grid; place-items: center; }
-.cb-i[hidden] { display: none; }
+.count { font-variant-numeric: tabular-nums; color: var(--tx-soft); }
 
 /* ---- Status ---- */
 /* What's new: a sheet with its top-right corner folded down; folds up along its top edge on Got it */
-.inset { box-sizing: border-box; background: var(--color-kraft); color: var(--color-ink); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: inset 0 1px 0 rgb(20 20 20 / 0.10); }
+.inset { box-sizing: border-box; background: var(--ground); color: var(--tx); border: 1px solid var(--hair-solid); border-radius: var(--radius-card); box-shadow: var(--shadow-inset); }
 .cmd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 24px 12px; padding: 8px 8px 8px 16px; font-size: var(--text-sm); }
 .cmd code { min-width: 0; overflow-wrap: anywhere; }
 textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16px; font-size: var(--text-sm); line-height: 1.5; resize: vertical; }
@@ -177,15 +170,7 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 .hk { display: inline-flex; align-items: center; }
 
 /* ---- Dashboard and notes folder ---- */
-.path { color: var(--color-ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.field { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); transform-origin: top; }
-.field label { display: block; margin-bottom: 8px; font-weight: 500; }
-.field .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.field input[type="text"] {
-  flex: 1 1 24ch; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink);
-  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
-}
-.field .help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.path { color: var(--tx); font-size: var(--text-sm); overflow-wrap: anywhere; }
 /* an opening panel (kit Unfold): the grid row goes 0fr to 1fr while it fades in, no squash. The inner clips 6 px past its edge, so a focus ring is not cut.
    A key or reduced motion: the row snaps and the fade stays (tokens.css). */
 .unfold { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold), opacity var(--duration-unfold) var(--ease-fold); }
@@ -194,20 +179,15 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 
 /* ---- shared by page bodies that are still the old ones (each goes when its page is rebuilt on shell/ and kit/) ---- */
 /* the segmented choice (the Sound row in vault.tsx): one pill glides to the chosen option */
-/* the old chip and icon button (cards, chat, the Brain's panels, the reader) */
+/* the reader's icon button (Reader.tsx, CopyBtn.tsx) */
 .dbtn {
-  display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--color-ink); background: transparent;
+  display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--tx); background: transparent;
   border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
 }
-@media (hover: hover) { .dbtn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); } }
+@media (hover: hover) { .dbtn:hover { background: color-mix(in srgb, var(--tx) 8%, transparent); } }
 .dbtn:active { transform: scale(0.97); }
-.dbtn[aria-pressed="true"] { border-color: var(--color-edge); }
+.dbtn[aria-pressed="true"] { border-color: var(--edge); }
 @media (forced-colors: active) { .dbtn[aria-pressed="true"] { border-color: Highlight; } }
-.chip {
-  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; box-sizing: border-box; min-height: 32px; margin: 0; padding: 4px 12px;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
-  font: inherit; font-size: var(--text-xs); text-decoration: none;
-}
 
 /* ---- scrollbars: thin, rounded, themed, no arrow buttons (the thumb is --scroll-thumb, light and dark). Chromium (WebView2, Chrome,
    Edge) draws its classic bar with arrow buttons as soon as scrollbar-width or scrollbar-color is set, and then ignores the

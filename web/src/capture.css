@@ -3,7 +3,7 @@
 body.capture {
   height: 100vh;
   overflow: hidden;
-  background: var(--color-sheet);
+  background: var(--cardbg);
 }
 .cap-sheet {
   box-sizing: border-box;
@@ -15,17 +15,17 @@ body.capture {
   align-content: center;
   align-content: safe center; /* a grown box (the ? hits) never clips its top */
   padding: 12px 24px;
-  border: 1px solid var(--color-crease);
+  border: 1px solid var(--hair-solid);
 }
 .cap-mascot { margin-top: 8px; }
 .cap-field {
   /* the rule under the input: 1 px edge, 2 px ink on focus (the padding gives the pixel back) */
   padding-bottom: 5px;
-  border-bottom: 1px solid var(--color-edge);
+  border-bottom: 1px solid var(--edge);
 }
 .cap-field:focus-within {
   padding-bottom: 4px;
-  border-bottom: 2px solid var(--color-ink);
+  border-bottom: 2px solid var(--tx);
 }
 #cap {
   display: block;
@@ -34,18 +34,18 @@ body.capture {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-ink);
+  color: var(--tx);
   font: inherit;
   font-size: var(--text-lg);
   line-height: var(--leading-heading);
   font-weight: 500;
 }
-#cap::placeholder { color: var(--color-ink-soft); opacity: 1; }
+#cap::placeholder { color: var(--tx-soft); opacity: 1; }
 #cap:focus, #cap:focus-visible { outline: none; } /* the field's rule is the focus mark */
 .cap-hint {
   margin: 8px 0 0;
   font-size: var(--text-xs);
-  color: var(--color-ink-soft);
+  color: var(--tx-soft);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
@@ -67,12 +67,12 @@ body.capture {
 }
 .cap-opt[aria-selected='true'] {
   background: var(--color-slip);
-  box-shadow: inset 2px 0 0 var(--color-ink);
+  box-shadow: inset 2px 0 0 var(--tx);
 }
 .cap-t, .cap-x { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cap-t { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
-.cap-m { font-size: var(--text-xs); color: var(--color-ink-soft); align-self: center; text-align: end; }
-.cap-x { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.cap-t { font-size: var(--text-sm); font-weight: 600; color: var(--tx); }
+.cap-m { font-size: var(--text-xs); color: var(--tx-soft); align-self: center; text-align: end; }
+.cap-x { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--tx-soft); }
 /* narrow (reflow at 320 px, 400 % zoom): nothing is cut, the lines wrap */
 @media (max-width: 480px) {
   .cap-t, .cap-x { white-space: normal; overflow-wrap: anywhere; }
