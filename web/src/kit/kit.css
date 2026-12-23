@@ -179,6 +179,21 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-hold[data-phase="holding"] .k-hold-fill, .k-hold[data-phase="done"] .k-hold-fill { visibility: visible; clip-path: inset(0); transition: visibility 0s; }
 .k-hold[data-phase="holding"] .k-hold-fill { transition: clip-path var(--hold-ms) linear, visibility 0s; }
 .k-hold-t { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+/* ---- ProgressBtn: the fill is inside the button's own shape; the three labels share one box while it is not idle, so the width never changes ---- */
+.k-pbtn[data-busy] { cursor: progress; }
+.k-pbtn-bar { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.k-pbtn-fill { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 8%, transparent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms linear; }
+.k-pbtn[data-variant="primary"] .k-pbtn-fill { background: color-mix(in srgb, currentColor 20%, transparent); }
+.k-pbtn:not([data-busy], [data-done]) .k-pbtn-fill { transform: scaleX(0); transition: none; }
+.k-pbtn[data-done] .k-pbtn-fill { transform: scaleX(1); }
+.k-pbtn[data-indeterminate] .k-pbtn-fill { right: auto; width: 30%; transform: none; animation: k-pbtn-sweep 1.6s ease-in-out infinite; }
+@keyframes k-pbtn-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .k-pbtn[data-indeterminate] .k-pbtn-fill { animation: none; } }
+.k-pbtn-t { position: relative; display: inline-grid; justify-items: center; font-variant-numeric: tabular-nums; }
+.k-pbtn-t > span:first-child { grid-area: 1 / 1; }
+.k-pbtn-size { display: grid; grid-area: 1 / 1; visibility: hidden; }
+.k-pbtn-size > span { grid-area: 1 / 1; }
+@media (forced-colors: active) { .k-pbtn-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; } }
 @media (forced-colors: active) { .k-hold-fill { forced-color-adjust: none; background: Highlight; opacity: 0.4; } }
 
 /* ---- Skeleton: static tinted bars (no shimmer) in the shape of the page, shown by Handoff after 300 ms and cross-faded out ---- */

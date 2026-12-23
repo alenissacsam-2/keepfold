@@ -7,6 +7,7 @@ export { default as HoldBtn } from './HoldBtn';
 export { default as Icon } from './Icon';
 export { default as Kbd } from './Kbd';
 export { default as Pill } from './Pill';
+export { default as ProgressBtn } from './ProgressBtn';
 export { default as Ring } from './Ring';
 export { default as Roll } from './Roll';
 export { default as Seg } from './Seg';

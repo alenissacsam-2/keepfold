@@ -4,11 +4,12 @@
 import { useState, type ReactNode } from 'react';
 import { Button, ExtLink, Steps, Alert } from '../settings/ui';
 import HistoryRows from '../HistoryRows';
-import { Row as SettingsRow } from '../kit';
+import { ProgressBtn, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { toast } from '../feedback';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
+import { jobs } from '../job';
 import { useStore } from '../store';
 import { AUDIENCE, Field, Filled, Pick, TextInput } from './common';
 import { check, guided, reload, setGuide, setOpened, ui, upload, type Guide } from './state';
@@ -96,6 +97,7 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
   const guide = useStore(ui).guide as Guide;
   const g = d.guides[id], s = guide.step;
   const [tier, setTier] = useState<string | null>(null);
+  const view = useStore(jobs).view, running = view?.j.running ? view.j : null; // the Import button shows this job's percent
   const back = (to: 1 | 2 | 3) => <Button onClick={() => setGuide({ step: to, error: null })}>{t('Back')}</Button>;
   const p = guide.preview, done = guide.done, again = !!(done && done.result && done.result.need);
   let host = '';
@@ -132,7 +134,9 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
                       onChange={(v) => { setTier(v); setGuide({ tier: v }); }} />} />
                 )}
                 <div className="inline">
-                  <Button variant="primary" disabled={!!guide.wait || !p.found} onClick={() => guided('/api/import/run', 'import', p.tier ? { tier: cur } : {})}>{t('Import')}</Button>
+                  <ProgressBtn sm variant="primary" disabled={!p.found} busy={guide.wait === 'import'} value={running?.progress?.overall ?? null} ok={view?.kind === 'ok'}
+                    busyLabel={(pct) => (pct == null ? t('Importing…') : t('Importing {pct}%', { pct: String(pct) }))} doneLabel={t('Done')}
+                    onClick={() => guided('/api/import/run', 'import', p.tier ? { tier: cur } : {})}>{t('Import')}</ProgressBtn>
                   {guide.wait ? <span className="soft">{t('Importing; the progress shows at the top.')}</span> : back(2)}
                 </div>
               </>
