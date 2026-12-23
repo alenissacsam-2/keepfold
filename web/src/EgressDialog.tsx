@@ -10,8 +10,8 @@ import { egress } from './actions';
 import { app, type EgressRow } from './state';
 import { createStore, useStore } from './store';
 
-/* R16 "What can leave this PC": opened from the header badge (#local-badge). The destinations of egress.REGISTRY come in groups (Always,
-   Only when you click, Off, Stays on this PC); each is a settings row: site icon and domain, one sentence of what is sent, the last
+/* R16 "What can leave this computer": opened from the header badge (#local-badge). The destinations of egress.REGISTRY come in groups (Always,
+   Only when you click, Off, Stays on this computer); each is a settings row: site icon and domain, one sentence of what is sent, the last
    run at the right, and when it runs behind a chevron. GET /api/egress runs on each badge click before the dialog opens (the badge
    is aria-busy until it answers); boot and the switches' POSTs refresh it elsewhere (App, actions.tsx). Close takes the first
    focus. gone() closes it. */
@@ -55,9 +55,9 @@ function Dest({ r }: { r: EgressRow }) {
   );
 }
 
-/** The three ways a destination is used, then the ones that never leave this PC. */
+/** The three ways a destination is used, then the ones that never leave this computer. */
 const groupOf = (r: EgressRow) => (r.loopback ? 'local' : r.switch === 'click' ? 'click' : r.on ? 'always' : 'off');
-const GROUPS: [string, () => string][] = [['always', () => t('Always')], ['click', () => t('Only when you click')], ['off', () => t('Off')], ['local', () => t('Stays on this PC')]];
+const GROUPS: [string, () => string][] = [['always', () => t('Always')], ['click', () => t('Only when you click')], ['off', () => t('Off')], ['local', () => t('Stays on this computer')]];
 
 export default function EgressDialog() {
   const { open } = useStore(ui);
@@ -72,7 +72,7 @@ export default function EgressDialog() {
       open={open}
       onClose={close}
       id="egress"
-      title={t('What can leave this PC')}
+      title={t('What can leave this computer')}
       titleId="egress-title"
       bodyId="egress-body"
       initialFocus={() => document.getElementById('egress-close')}

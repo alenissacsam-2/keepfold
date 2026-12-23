@@ -6,7 +6,7 @@ import { useMedia } from '../hooks';
 import { t } from '../i18n';
 
 type PillProps = {
-  /** the privacy pill is a button when something opens from it (the app's "What can leave this PC" dialog) */
+  /** the privacy pill is a button when something opens from it (the app's "What can leave this computer" dialog) */
   onOpen?: () => void;
   /** where the pill leads when this page has no dialog of its own (the dashboard: the app's page, which opens it) */
   href?: string;
@@ -23,7 +23,7 @@ type PillProps = {
 };
 
 /** The privacy pill, the same on `/` and on every `/manage` page: a lock and "Kept on this computer" (just "Local" on a phone),
- *  neutral in style. A click opens what can leave this PC (here, or on the app's page); only a snapshot, which has no app, is a plain statement. */
+ *  neutral in style. A click opens what can leave this computer (here, or on the app's page); only a snapshot, which has no app, is a plain statement. */
 export function PrivacyPill({ onOpen, href, note, busy, id, wordsId, on, children }: PillProps) {
   const phone = useMedia('(max-width: 767.98px)');
   const body = (

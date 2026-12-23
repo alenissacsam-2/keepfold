@@ -656,15 +656,6 @@
     ],
     "plural": false
   },
-  "After 1.0": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/setup/editions.tsx"
-    ],
-    "plural": false
-  },
   "After:": {
     "where": [
       "app"
@@ -4837,21 +4828,21 @@
     ],
     "plural": false
   },
+  "Found on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Found on this computer; not connected.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx",
-      "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "Found on this laptop": {
-    "where": [
-      "app"
-    ],
-    "files": [
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -6182,7 +6173,7 @@
     ],
     "plural": false
   },
-  "Keep Keepfold running when you sign in (it saves chats as you go).": {
+  "Keep Keepfold running when you sign in": {
     "where": [
       "app"
     ],
@@ -6191,7 +6182,7 @@
     ],
     "plural": false
   },
-  "Keep Keepfold running when you sign in to Windows (it saves chats as you go).": {
+  "Keep Keepfold running when you sign in to Windows": {
     "where": [
       "app"
     ],
@@ -7144,6 +7135,15 @@
     "files": [
       "src/cards.tsx",
       "src/dash/home/Needs.tsx"
+    ],
+    "plural": false
+  },
+  "Later, in Settings": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
     ],
     "plural": false
   },
@@ -9020,6 +9020,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Not indexed yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -12560,6 +12569,15 @@
     ],
     "plural": false
   },
+  "Set up in Settings, under Business.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/editions.tsx"
+    ],
+    "plural": false
+  },
   "Set up the notes folder first.": {
     "where": [
       "app"
@@ -13397,7 +13415,7 @@
     ],
     "plural": false
   },
-  "Stays on this PC": {
+  "Stays on this computer": {
     "where": [
       "app"
     ],
@@ -15869,7 +15887,7 @@
     ],
     "plural": false
   },
-  "What can leave this PC": {
+  "What can leave this computer": {
     "where": [
       "app"
     ],
@@ -17896,8 +17914,7 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx",
-      "src/screens/vault.tsx"
+      "src/screens/setup.tsx"
     ],
     "plural": false
   },

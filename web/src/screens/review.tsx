@@ -36,7 +36,7 @@ export const Clear = () => (
     <div>
       <h2 id="rq-clear-h" className="t-title">{t('Done for today')}</h2>
       <p>{t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>
-      <Btn variant="ghost" onClick={() => show('tonight', true)}>{t('Open today’s wrap-up')}</Btn>
+      <Btn variant="ghost" data-flush onClick={() => show('tonight', true)}>{t('Open today’s wrap-up')}</Btn>
     </div>
   </Tile>
 );

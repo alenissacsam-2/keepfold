@@ -256,12 +256,11 @@ function StepYou({ d }: { d: D }) {
   return (
     <>
       <div className="wg-sec">
-        <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
         <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
       </div>
       <div className="wg-sec wg-keep">
         {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-          label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+          label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows') : t('Keep Keepfold running when you sign in')} />}
         {d.vault.done ? (
           <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
         ) : !d.vault.moved && (
@@ -352,7 +351,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
   const todo = apps.filter((x) => !x.connected && !s.unticked.includes(x.id));
   return (
     <>
-      <Panel level={3} className="wg-found" title={t('Found on this laptop')} note={tn(apps.length, '{n} app', '{n} apps')}>
+      <Panel level={3} className="wg-found" title={t('Found on this computer')} note={tn(apps.length, '{n} app', '{n} apps')}>
         {apps.map((x) => x.connected ? <RestartRow key={x.id} x={x} /> : (
           <Tick key={x.id} id={`wg-cb-${x.id}`} label={<span className="cn-name"><AppLogo id={x.id} /><span data-user-content>{x.label}</span></span>} detail={t('Found on this computer; not connected.')} checked={!s.unticked.includes(x.id)}
             onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((y) => y !== x.id) : [...S().unticked, x.id] })} />
@@ -425,7 +424,7 @@ function StepTry({ d }: { d: D }) {
   );
 }
 
-const TITLES = [t('What brings you to Keepfold?'), t('Connect your AI apps'), t('Bring in what you already have'), t('Try it: three prompts')];
+const TITLES = [t('What will you use Keepfold for?'), t('Connect your AI apps'), t('Bring in what you already have'), t('Try it: three prompts')];
 const LEADS = [t('Keepfold is one memory that all your AI apps share. It lives in a folder on this computer, and you own it. Only what an app you connect asks for leaves it.'),
   t('Keepfold found these. Pick the ones you want to know you.'), t('This gives Keepfold your past. It can wait.')];
 

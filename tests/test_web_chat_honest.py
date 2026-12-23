@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """What Chat says about where things go, in a real headless browser (see _web_chat_helpers.py for the page stub):
 the two pills state the real setting (local model, cloud processing on, no model; the sources that are on), and
-"Nothing left this computer" shows only when the egress record, the one the "What can leave this PC" dialog
+"Nothing left this computer" shows only when the egress record, the one the "What can leave this computer" dialog
 reads, shows no automatic call after the question was sent."""
 
 import json

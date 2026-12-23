@@ -115,7 +115,7 @@ def test_it_opens_by_itself_only_on_a_first_run_not_after_welcome_done_not_with_
         clean(out)
         assert out["v"][0][0] is opens, name
         if opens:
-            assert out["v"][0][1] == "What brings you to Keepfold?", name
+            assert out["v"][0][1] == "What will you use Keepfold for?", name
 
 
 @pytest.mark.slow
@@ -813,7 +813,7 @@ def test_an_empty_setup_answer_throws_nothing_setup_and_the_guide_still_draw_a_r
     )
     clean(out)  # no page error, no CSP report
     v = out["v"]
-    assert v[0] == [True, "What brings you to Keepfold?"]
+    assert v[0] == [True, "What will you use Keepfold for?"]
     assert v[1][0] == "0 of 6 done"
     assert v[1][1] == [
         "Notes folder",

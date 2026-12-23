@@ -52,7 +52,7 @@ export default function App() {
       receiptsTick();
     };
     ask();
-    if (wantEgress) void openEgress(); // the dashboard's privacy pill led here (/manage#egress): What can leave this PC opens
+    if (wantEgress) void openEgress(); // the dashboard's privacy pill led here (/manage#egress): What can leave this computer opens
     hooks.onBack = () => {
       const page = route.get().current;
       if (page && page !== 'settings') void loadSection(page);

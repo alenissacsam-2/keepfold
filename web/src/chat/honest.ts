@@ -3,7 +3,7 @@ import type { Egress } from '../state';
 import type { ChatData, Settings } from './state';
 
 /* What Chat claims about privacy, each line backed by the setting or the egress record it reads. The egress rows are the
-   ones the "What can leave this PC" dialog shows (GET /api/egress). */
+   ones the "What can leave this computer" dialog shows (GET /api/egress). */
 
 const andList = (xs: string[]): string => new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' }).format(xs);
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -12,7 +12,7 @@ html[data-text="115"] { --ts: 1.15; font-size: 115%; }
 html[data-text="130"] { --ts: 1.3; font-size: 130%; }
 
 /* ---- density: the room inside tiles, rows and tables; a hit area stays 40 px ---- */
-html[data-density="compact"] .k-tile { padding: 14px 18px; }
+html[data-density="compact"] .k-tile:not(.st-panel) { padding: 14px 18px; }
 html[data-density="compact"] .kr-row { padding-block: 9px; }
 html[data-density="compact"] .st-head { padding-block: 12px 8px; }
 html[data-density="compact"] .bk-table :is(th, td) { padding-block: 7px; }

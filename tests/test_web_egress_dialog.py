@@ -172,7 +172,7 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     _, head, rows, inert, _, closed, _, _, again, gets = out["v"]
     assert head == [
         "dialog",
-        "What can leave this PC",
+        "What can leave this computer",
         "egress-title",
         "21.5px",
         "egress-close",
@@ -191,13 +191,13 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
     assert any(r["state"] == "Only when you click" and r["last"] is None for r in rows)
     loop = [r for r in rows if r["label"].startswith("localhost")]
     assert loop and all(
-        r["state"] == "Stays on this PC" and r["last"] is None for r in loop
+        r["state"] == "Stays on this computer" and r["last"] is None for r in loop
     )  # a loopback entry has no last run
     assert {r["state"] for r in rows} == {
         "Always",
         "Off",
         "Only when you click",
-        "Stays on this PC",
+        "Stays on this computer",
     }
     assert inert is True
     assert closed == [False, "local-badge"] and again == [

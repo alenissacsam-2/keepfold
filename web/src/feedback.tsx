@@ -264,11 +264,11 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                   {t('Cancel')}
                 </AlertDialog.Close>
                 {s.alt && (
-                  <Btn id="confirm-alt" variant="secondary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.alt!.run()); }}>
+                  <Btn id="confirm-alt" variant="secondary" onClick={() => { closeConfirm(); return Promise.resolve(s.alt!.run()); }}>
                     {s.alt.label}
                   </Btn>
                 )}
-                <Btn id="confirm-ok" variant="primary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
+                <Btn id="confirm-ok" variant="primary" onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
                   {s.ok}
                 </Btn>
               </div>

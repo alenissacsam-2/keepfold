@@ -704,7 +704,7 @@ def test_the_guides_connect_step_is_one_found_card_with_a_count_and_connect_foll
     clean(out)
     v = out["v"][-2]
     assert (
-        v["card"] == "Found on this laptop"
+        v["card"] == "Found on this computer"
         and v["note"] == "3 apps"
         and v["rows"] == ["Claude Desktop", "Cursor", "Hermes"]
     )

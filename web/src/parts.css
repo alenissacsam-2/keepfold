@@ -16,7 +16,11 @@
 .dsheet-title { flex: none; margin: 0; padding: 20px 24px 12px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); text-wrap: balance; }
 .dsheet-title:focus, .dsheet-title:focus-visible { outline: none; } /* focused by code when a sheet opens: no ring */
 .dsheet-mid { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.dsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; } /* a section that opens and adds a scrollbar no longer re-flows the cards */
+/* the egress sheet: the last run sits at the top of its row, and the sentence uses the whole width */
+#egress .kr-row:has(.eg-dest) { align-items: start; }
+#egress .kr-row:has(.eg-dest) .kr-detail { max-width: none; }
+#egress .kr-row:has(.eg-dest) .kr-side { align-self: start; }
 .dsheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--hair-solid); }
 /* the toast inside a modal: over the foot of the body, above the pinned row */
 .dsheet-toasts { position: absolute; right: 16px; bottom: 8px; left: 16px; z-index: 2; height: 0; }
