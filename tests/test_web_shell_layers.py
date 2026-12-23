@@ -663,3 +663,37 @@ def test_a_manage_page_wears_the_same_privacy_pill_and_private_lock_as_home_and_
     assert v[6][-1] == "More" and "You" not in v[6]
     assert v[7] is True
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+# 4.3-4: the palette's selection pill glides between rows for a pointer (a layoutId pill, spring `lens`) and jumps under reduced motion or a key
+PILL = "(() => { const p = document.querySelector('.apal-pill'), r = document.querySelector('.apal [aria-selected=true]'); return [!!p, document.querySelectorAll('.apal-pill').length, Math.round(p.getBoundingClientRect().top - r.getBoundingClientRect().top)]; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("reduced", [False, True])
+def test_the_palette_selection_pill_glides_for_a_pointer_and_jumps_when_reduced(tmp_path, url, reduced):
+    out = run_page(
+        tmp_path,
+        url + "#status",
+        [
+            READY,
+            CTRL_K,
+            until("!!document.querySelector('.apal-row')"),
+            {"op": "eval", "js": "window.dispatchEvent(new Event('pointerdown')); 0", "skip": True},  # Ctrl+K left the input mode on key: a pointer takes it back
+            {"op": "move", "sel": ".apal-row:nth-of-type(2)"},
+            wait(600),
+            {"op": "move", "sel": ".apal-group:nth-of-type(2) .apal-row:nth-of-type(3)"},
+            wait(40),
+            ev(PILL),  # mid-flight: the pill has not reached the row yet (unless reduced)
+            wait(900),
+            ev(PILL),  # settled: one pill, on the selected row
+            ev("document.querySelector('.apal-row[aria-selected=true]').textContent"),
+        ],
+        init=[STUB, NEEDS],
+        reduced=reduced,
+    )
+    mid, done = out["vals"][-3], out["vals"][-2]
+    assert done[:2] == [True, 1] and abs(done[2]) <= 1
+    assert (abs(mid[2]) <= 1) if reduced else (abs(mid[2]) > 3), mid
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
