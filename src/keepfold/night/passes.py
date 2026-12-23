@@ -7,10 +7,15 @@ returns at once. A pass is called as `fn(app, until)` and must return by `until`
 
 from __future__ import annotations
 
+import json
+import os
 import threading
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 from keepfold.night import health
+from keepfold.vault import Vault
 
 CAP_S = 30.0
 _passes: dict = {}  # name -> fn(app, until)
@@ -121,3 +126,62 @@ def _nli(app, until):
 
 
 register("nli", _nli, "Disagreement check")  # flags statements that disagree (lead copy)
+
+INDEX_RESERVE_S = 5.0  # the time a write_index needs; a tick with less left skips it
+INDEX_STATE = ".keepfold/index-state.json"  # the page count the last write saw (tool-owned)
+
+
+def _scan(vault: Vault) -> tuple[int, float, float]:
+    """(page count, newest page mtime, newest event-log mtime): stats only, no page parse.
+    Browse pages stay out of index.md, so their writes do not count."""
+    pages, newest = 0, 0.0
+    for kind in vault.KIND_DIRS:
+        if kind == "browse":
+            continue
+        for d in vault.dirs(kind):
+            folder = vault.root / d
+            for e in _entries(folder, ".md"):
+                pages += 1
+                newest = max(newest, e.stat().st_mtime)
+    events = max([0.0, *(e.stat().st_mtime for e in _entries(vault.root / "events", ".jsonl"))])
+    return pages, newest, events
+
+
+def _entries(folder: Path, suffix: str) -> list[os.DirEntry]:
+    """The files of `folder` ending in `suffix`; none when the folder is missing."""
+    if not folder.is_dir():
+        return []
+    with os.scandir(folder) as it:
+        return [e for e in it if e.name.endswith(suffix)]
+
+
+def _state_pages(path: Path) -> int | None:
+    """The page count the last write saw; None when there is no state yet or it is unreadable."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    return data.get("pages") if isinstance(data, dict) else None
+
+
+def _index(app, until):
+    """Rewrite index.md when its text would change: a page was added, edited or deleted, or an
+    event was appended (levels and glyphs come from events). Skipped on a read-only vault and
+    when the tick has less than INDEX_RESERVE_S left."""
+    from keepfold.dashboard.files import write_index
+
+    if app.read_only() or time.monotonic() + INDEX_RESERVE_S > until:
+        return {}
+    vault = Vault(app.root)
+    pages, newest, events = _scan(vault)
+    idx = vault.root / "index.md"
+    if idx.is_file():
+        stamp = idx.stat().st_mtime
+        if newest <= stamp and events <= stamp and _state_pages(vault.root / INDEX_STATE) == pages:
+            return {}
+    write_index(vault, now=datetime.now(UTC))
+    vault.write_text(vault.root / INDEX_STATE, json.dumps({"pages": pages}))  # after index.md
+    return {"index": 1}
+
+
+register("index", _index, "Index map")  # index.md kept current after a page or event changes

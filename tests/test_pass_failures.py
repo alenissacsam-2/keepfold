@@ -25,6 +25,7 @@ from keepfold import (
     rollups,
 )
 from keepfold.app import server, status
+from keepfold.dashboard import files as dash_files
 from keepfold.night import extract, health, ledger, passes
 from keepfold.night import file as night_file
 from keepfold.night import lint as night_lint
@@ -54,6 +55,7 @@ CALLEES = {
     "brain": (brainmap, "refresh"),
     "ann": (ann_usearch, "night"),
     "nli": (night_nli, "run"),
+    "index": (dash_files, "write_index"),
 }
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
