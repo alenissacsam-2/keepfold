@@ -155,6 +155,7 @@ def gui(monkeypatch):
     monkeypatch.setattr(desktop, "_shutting_down", lambda: False)
     monkeypatch.setattr(desktop, "_tray_host", lambda: True)
     monkeypatch.setattr(desktop, "_watch_logout", lambda quit: None)
+    monkeypatch.setattr(desktop, "_watch_session", lambda lock: None)
     monkeypatch.setattr(desktop, "_when_launched", lambda fn: None)
     monkeypatch.delenv("PYSTRAY_BACKEND", raising=False)  # Linux sets it: restored afterwards
     # the fake screens only: on Windows the real work area (a CI runner's small screen) clamps

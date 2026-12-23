@@ -23,6 +23,7 @@ __all__ = (
     "_unc",
     "_tray_host",
     "_watch_logout",
+    "_watch_session",
     "_when_launched",
     "_place",
     "_app_terminating",
@@ -140,6 +141,45 @@ def _watch_logout(quit):  # tests replace this
         on_signal,
     )
     return bus
+
+
+def _watch_session(lock):  # tests replace this
+    """Windows: `lock()` when Windows locks or the PC goes to sleep (SystemEvents' SessionSwitch
+    and PowerModeChanged, pythonnet from pywebview's WinForms backend). Returns the function that
+    unsubscribes; None elsewhere. A failure is logged and the watch is skipped."""
+    # shortcut: Mac and Linux are not watched; a Mac needs the "com.apple.screenIsLocked" and
+    # NSWorkspaceWillSleepNotification observers, Linux logind's Lock and PrepareForSleep signals
+    # (as `_watch_logout` reads them); add them when those editions ship a Private switch.
+    if sys.platform != "win32":
+        return None
+    import clr  # pythonnet
+
+    clr.AddReference("System")  # SystemEvents is in System.dll on .NET Framework
+    from Microsoft.Win32 import (
+        PowerModeChangedEventHandler,
+        PowerModes,
+        SessionSwitchEventHandler,
+        SessionSwitchReason,
+        SystemEvents,
+    )
+
+    def on_switch(_sender, e) -> None:
+        if e.Reason == SessionSwitchReason.SessionLock:
+            lock()
+
+    def on_power(_sender, e) -> None:
+        if e.Mode == PowerModes.Suspend:
+            lock()
+
+    switch, power = SessionSwitchEventHandler(on_switch), PowerModeChangedEventHandler(on_power)
+    SystemEvents.SessionSwitch += switch
+    SystemEvents.PowerModeChanged += power
+
+    def unwatch() -> None:
+        SystemEvents.SessionSwitch -= switch
+        SystemEvents.PowerModeChanged -= power
+
+    return unwatch
 
 
 def _when_launched(fn):  # tests replace this

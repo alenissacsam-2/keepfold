@@ -763,6 +763,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,678,899 measured at merge, caps +2 KB.
 # static fixes: code 1,107,134, snapshot 1,283,670,
 # Hindi 1,674,592 measured at merge, caps +2 KB.
+# ppriv merge: code 1,107,134, snapshot 1,283,670,
+# Hindi 1,674,592 measured at merge, caps +2 KB.
 CODE_CAP = 1_109_200
 SNAPSHOT_CAP = 1_285_800
 

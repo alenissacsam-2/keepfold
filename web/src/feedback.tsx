@@ -228,7 +228,8 @@ export function SavedMark({ on }: { on: boolean }) {
 
 /* ---- confirm (R14): one alert dialog for the page. An irreversible action is a HoldBtn (kit) that confirms by being held; this dialog is
    its screen-reader path and the confirm of everything else. cancelFirst: Cancel takes focus first ---- */
-export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; cancelFirst?: boolean };
+/** `alt`: an optional second answer, drawn between Cancel and the primary button. */
+export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; cancelFirst?: boolean; alt?: { label: string; run: () => unknown } };
 const cf = createStore({ spec: null as ConfirmSpec | null });
 export const confirmDialog = (spec: ConfirmSpec) => cf.set({ spec });
 export const closeConfirm = () => cf.set({ spec: null });
@@ -262,6 +263,11 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                 <AlertDialog.Close id="confirm-no" className="k-btn" data-variant="secondary">
                   {t('Cancel')}
                 </AlertDialog.Close>
+                {s.alt && (
+                  <Btn id="confirm-alt" variant="secondary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.alt!.run()); }}>
+                    {s.alt.label}
+                  </Btn>
+                )}
                 <Btn id="confirm-ok" variant="primary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
                   {s.ok}
                 </Btn>

@@ -362,8 +362,9 @@ def test_the_capture_box_sleeps_while_hidden_and_a_show_keeps_it_awake(monkeypat
     assert log == [] and d.box.native.Visible and d.box.calls == []
 
 
-def test_minimise_and_hide_to_the_tray_relock_the_private_switch(gui, vault, monkeypatch):
-    """The Private switch relocks when the window is minimised or hidden to the tray."""
+def test_minimise_and_hide_to_the_tray_keep_the_private_switch_open(gui, vault, monkeypatch):
+    """The Private switch stays open when the window is minimised or hidden to the tray: only
+    Windows locking or sleeping, a restart, the lock button or 30 idle minutes relock it."""
     apps, seen, real = [], {}, server.start
 
     def start_server(*a, **k):
@@ -384,7 +385,76 @@ def test_minimise_and_hide_to_the_tray_relock_the_private_switch(gui, vault, mon
     monkeypatch.setattr(server, "start", start_server)
     gui(start)
     desktop.run(vault, echo=lambda s: None)
-    assert seen == {"minimized": False, "closing": False}
+    assert seen == {"minimized": True, "closing": True}
+
+
+def test_windows_locking_or_sleeping_relocks_the_private_switch(gui, vault, monkeypatch):
+    """`run` hands the app's lock to the session watch and unsubscribes it at Quit."""
+    watched, stopped, seen = [], [], {}
+    monkeypatch.setattr(
+        desktop, "_watch_session", lambda lock: watched.append(lock) or (lambda: stopped.append(1))
+    )
+
+    def start(wv):
+        d = wv.windows[0].events.closing.fns[0].__self__  # the Desktop
+        seen["same"] = watched == [d.app.lock]
+        d.app.private_until = time.monotonic() + 600
+        watched[0]()  # Windows locks
+        seen["locked"] = not d.app.private_unlocked
+        FakeIcon.made[-1].item("Quit").action()
+        assert wv.windows[0].destroyed.wait(10)
+
+    gui(start)
+    desktop.run(vault, echo=lambda s: None)
+    assert seen == {"same": True, "locked": True} and stopped == [1]
+
+
+def test_the_session_watch_calls_lock_for_a_lock_or_a_suspend_only(monkeypatch):
+    """The Windows hook behind SystemEvents (a fake of it here, as pythonnet gives it): the
+    lock and the suspend call `lock`, nothing else does, and `unwatch` unsubscribes both."""
+
+    class Event:
+        def __init__(self):
+            self.fns = []
+
+        def __iadd__(self, fn):
+            self.fns.append(fn)
+            return self
+
+        def __isub__(self, fn):
+            self.fns.remove(fn)
+            return self
+
+    class SystemEvents:
+        SessionSwitch, PowerModeChanged = Event(), Event()
+
+    win32 = types.ModuleType("Microsoft.Win32")
+    win32.SystemEvents = SystemEvents
+    win32.SessionSwitchEventHandler = win32.PowerModeChangedEventHandler = lambda fn: fn
+    win32.SessionSwitchReason = types.SimpleNamespace(SessionLock="lock", SessionUnlock="unlock")
+    win32.PowerModes = types.SimpleNamespace(Suspend="suspend", Resume="resume")
+    clr = types.ModuleType("clr")
+    clr.AddReference = lambda name: None
+    for name, mod in (
+        ("clr", clr),
+        ("Microsoft", types.ModuleType("Microsoft")),
+        ("Microsoft.Win32", win32),
+    ):
+        monkeypatch.setitem(sys.modules, name, mod)
+    monkeypatch.setattr(sys, "platform", "win32")
+    locks = []
+    unwatch = desktop._watch_session(lambda: locks.append(1))
+    (switch,), (power,) = SystemEvents.SessionSwitch.fns, SystemEvents.PowerModeChanged.fns
+    switch(None, types.SimpleNamespace(Reason="unlock"))
+    power(None, types.SimpleNamespace(Mode="resume"))
+    assert locks == []
+    switch(None, types.SimpleNamespace(Reason="lock"))
+    power(None, types.SimpleNamespace(Mode="suspend"))
+    assert locks == [1, 1]
+    unwatch()
+    assert SystemEvents.SessionSwitch.fns == [] and SystemEvents.PowerModeChanged.fns == []
+    monkeypatch.setattr(sys, "platform", "darwin")  # Mac and Linux: not watched (a shortcut)
+    assert desktop._watch_session(lambda: None) is None
 
 
 def test_no_pywebview_or_no_webview2_falls_back_to_the_browser(gui, vault, monkeypatch):

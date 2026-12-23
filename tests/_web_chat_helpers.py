@@ -41,6 +41,7 @@ CHAT_STUB = r"""
     '/api/chat/settings': (b) => { Object.assign(settings, b, b.sources ? {sources: {...settings.sources, ...b.sources}} : {}); return {...settings}; },
     '/api/chat/delete': (b) => ({deleted: b.all ? 2 : 1}),
     '/api/chat/pages': {pages: []},
+    '/api/chat/private': {ask: false},
     '/api/chat/attach': {id: 'f1', name: 'notes.pdf', unit: 'page', count: 12, cut: 0, saved: null},
     '/api/chat/file/save': {files: [{id: 'f1', name: 'notes.pdf', unit: 'page', count: 12, cut: 0, saved: {title: 'Notes', path: 'imports/docs/notes.md'}}]},
     '/api/chat/file/remove': {files: []},

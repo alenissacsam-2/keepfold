@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from keepfold.app import server
+from keepfold.secret_rules import log_exc
 
 from . import caption, os_hooks
 from .hotkeys import _hotkey
@@ -137,7 +138,8 @@ def _no_window_fallback(root, error, *, hidden: bool, port: int, echo, smoke: bo
 
 
 def _add_tray_and_logout_watch(d: Desktop, echo) -> None:
-    """The tray icon and the logout watch; each is optional and its absence is noted."""
+    """The tray icon, the logout watch and the Windows lock and sleep watch; each is optional
+    and its absence is noted."""
     try:
         d.tray = _tray(d)
     except Exception as e:  # noqa: BLE001  (no tray: closing the window quits)
@@ -146,6 +148,10 @@ def _add_tray_and_logout_watch(d: Desktop, echo) -> None:
         d.logout_watch = os_hooks._watch_logout(d.quit)
     except Exception as e:  # noqa: BLE001  (no pyobjc or gi: the OS ends the app as before)
         echo(f"Keepfold app: logout is not watched ({type(e).__name__}: {e})")
+    try:  # Windows locking or sleeping relocks the Private switch
+        d.session_watch = os_hooks._watch_session(d.app.lock)
+    except Exception:  # noqa: BLE001  (no pythonnet or SystemEvents: the switch relocks on idle)
+        log_exc()
 
 
 def _create_windows(d: Desktop, webview, url: str, *, hidden: bool):
@@ -246,6 +252,11 @@ def _stop_everything(d: Desktop, srv, app, *, smoke: bool) -> None:
     app.stop.set()
     if d.hotkey is not None:
         d.hotkey.stop()
+    if d.session_watch is not None:
+        try:
+            d.session_watch()  # unsubscribe from SystemEvents
+        except Exception:  # noqa: BLE001  (the process ends next)
+            log_exc()
     srv.shutdown()
     if d.tray is not None:
         d.tray.stop()
