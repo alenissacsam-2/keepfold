@@ -2643,5 +2643,9 @@
     "one": "{n} മാറ്റം തയ്യാർ",
     "other": "{n} മാറ്റങ്ങൾ തയ്യാർ"
   },
-  "Open Backups": "ബാക്കപ്പുകൾ തുറക്കുക"
+  "Open Backups": "ബാക്കപ്പുകൾ തുറക്കുക",
+  "Adopt a skill": "ഒരു സ്കിൽ സ്വീകരിക്കുക",
+  "Add an AI skill from someone else only after I have read it and checked what it can do.": "മറ്റൊരാളുടെ AI സ്കിൽ, ഞാൻ അത് വായിച്ച് അതിന് എന്ത് ചെയ്യാനാകുമെന്ന് പരിശോധിച്ച ശേഷം മാത്രം ചേർക്കുക.",
+  "Hand off to another AI": "മറ്റൊരു AI-ക്ക് ജോലി കൈമാറുക",
+  "Pass a task to another AI app so it can pick up where I stopped, without me re-explaining it.": "ഞാൻ നിർത്തിയിടത്തുനിന്ന് തുടരാൻ മറ്റൊരു AI ആപ്പിന് ജോലി കൈമാറുക, ഞാൻ വീണ്ടും വിശദീകരിക്കേണ്ടതില്ല."
 }
