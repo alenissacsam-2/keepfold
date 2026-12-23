@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -66,8 +67,22 @@ def _path_key(p: str) -> str:
     return p.lower() if sys.platform == "win32" else p
 
 
+WHICH_TTL_S = 30.0  # how long a PATH answer stands; an app installed meanwhile shows up after it
+_which_seen: dict[tuple[str, str], tuple[float, str | None]] = {}  # (cmd, PATH) -> (when, path)
+
+
 def _which(cmd: str) -> str | None:  # tests replace this: never the real `claude`
-    return shutil.which(cmd, path=_env().get("PATH"))
+    """Where `cmd` is on PATH. One walk of PATH x PATHEXT costs ~25 ms on Windows and the setup
+    and connect pages ask for a dozen commands, so an answer is kept for WHICH_TTL_S; a command
+    run through `_run` (an install may add one) clears them."""
+    path = _env().get("PATH") or ""
+    now = time.monotonic()
+    seen = _which_seen.get((cmd, path))
+    if seen is not None and now - seen[0] < WHICH_TTL_S:
+        return seen[1]
+    found = shutil.which(cmd, path=path)
+    _which_seen[cmd, path] = (now, found)
+    return found
 
 
 def _run(args: list[str], timeout: float = 300) -> tuple[bool, str]:
@@ -86,6 +101,8 @@ def _run(args: list[str], timeout: float = 300) -> tuple[bool, str]:
         )
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
+    finally:
+        _which_seen.clear()
     return r.returncode == 0, (r.stdout + r.stderr).strip()[-2000:]
 
 
