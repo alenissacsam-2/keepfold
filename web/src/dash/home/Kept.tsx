@@ -3,7 +3,7 @@ import { Btn, Icon } from '../../kit';
 import { t } from '../../i18n';
 import { readerBus } from '../reader/bus';
 import { show } from '../route';
-import { MDiv, MLi, MTile, useArrive } from './arrive';
+import { MDiv, MLi, MTile, useArrive, useFresh } from './arrive';
 import { useCtx } from './ctx';
 import { keptItems, type Kept } from './glance';
 import { fmtDay } from './model';
@@ -35,6 +35,7 @@ export default function JustKept({ list }: { list?: boolean }) {
   const { home, byId, studies, today } = useCtx();
   const arrive = useArrive(), row = useArrive(true);
   const items = useMemo(() => keptItems(home, byId, 4), [home, byId]);
+  const fresh = useFresh(items.map((k) => k.id)); // the page just kept lands with an ember ring
   if (studies && !items.length) return null; // the student's Home shows no empty box
   return (
     <MTile as="section" className="hm-kept" data-list={list || undefined} aria-labelledby="kept-h" {...arrive}>
@@ -45,7 +46,7 @@ export default function JustKept({ list }: { list?: boolean }) {
           {items.map((k) => {
             const kd = kindOf(k.kind);
             return (
-              <MLi key={k.id} {...row}>
+              <MLi key={k.id} data-fresh={fresh.has(k.id) || undefined} {...row}>
                 <span className="hm-kind" data-hue={kd.hue} aria-hidden="true"><Icon icon={kd.icon} size={18} /></span>
                 <div><Open k={k} today={today} /><When k={k} /></div>
               </MLi>
@@ -53,7 +54,7 @@ export default function JustKept({ list }: { list?: boolean }) {
           })}
         </ul>
       ) : items.map((k, i) => (
-        <MDiv key={k.id} className="hm-kept-item" data-main={i === 0 || undefined} {...row}>
+        <MDiv key={k.id} className="hm-kept-item" data-main={i === 0 || undefined} data-fresh={fresh.has(k.id) || undefined} {...row}>
           <Open k={k} today={today} />
           <When k={k} />
         </MDiv>

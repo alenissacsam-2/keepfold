@@ -35,6 +35,15 @@ export function useArrive(rise = false) {
   };
 }
 
+/** The ids that arrived after Home first drew (the kept moment: a one-time ember ring on the row just added, home.css). What is on the page at the first draw, and
+ *  what arrives after a key press, is never in it. A row keeps its place in the set, but the ring is a CSS animation that runs once, when the row mounts. */
+export function useFresh(ids: string[]): Set<string> {
+  const settled = useContext(Settled), seen = useRef<Set<string> | null>(null), fresh = useRef(new Set<string>());
+  if (seen.current === null) seen.current = new Set(ids);
+  else for (const id of ids) if (!seen.current.has(id)) { seen.current.add(id); if (settled.current && !byKey()) fresh.current.add(id); }
+  return fresh.current;
+}
+
 export const MTile = m.create(Tile);
 export const MLi = m.li;
 export const MDiv = m.div;

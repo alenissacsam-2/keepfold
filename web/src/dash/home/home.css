@@ -91,6 +91,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hm-kept-head h2, .hm-asked h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
 .hm-kept-item { margin-top: 10px; }
+/* the kept moment: the row just added gets one ember ring that fades out (--dur-kept, opacity only; the shadow itself never changes). A key press or the first draw: none. */
+.hm-kept-item, .hm-kept-list li { position: relative; }
+:is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { content: ""; position: absolute; inset: -6px -8px; border-radius: 14px; box-shadow: 0 0 0 2px var(--color-vermilion), var(--ember-glow); pointer-events: none; animation: hm-kept-ring var(--dur-kept) var(--ease-out) both; }
+@keyframes hm-kept-ring { to { opacity: 0; } }
+@media (forced-colors: active) { :is(.hm-kept-item, .hm-kept-list li)[data-fresh]::after { box-shadow: none; outline: 2px solid Highlight; } }
 /* the item's title is the strong thing, what it is and when the muted one (a long title wraps whole: a clamp would clip it under the text-spacing check) */
 .hm-kept-item[data-main] .hm-open { font-size: 17px; font-weight: 600; font-stretch: var(--w-title); }
 .hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 13.5px; }
