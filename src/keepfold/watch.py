@@ -105,14 +105,16 @@ def _folder(vault: Vault, path, source: str) -> Path:
     return folder
 
 
-def _source(source: str, folder: Path, todo: list) -> sources.Source:
+def _source(source: str, folder: Path, todo: list, images: bool = False) -> sources.Source:
     """The import of `todo` (walked entries) from `folder`, as `keepfold import` would make it."""
     if source == "zotero":
         from keepfold import zotero
 
         return zotero.source(folder, todo)
     if source == "docs":  # keyed by the watched folder and its path in it (`updates`): a
-        src = more_sources.docs_source(folder, files=todo)  # changed document rewrites its page
+        src = more_sources.docs_source(
+            folder, files=todo, images=images
+        )  # changed document rewrites its page
         at = f"docs {_norm(folder)} "
         return replace(
             src,
@@ -131,11 +133,14 @@ def _source(source: str, folder: Path, todo: list) -> sources.Source:
     }[source](folder)
 
 
-def add(vault: Vault, path, source: str = "docs", tier: str | None = None, said=None) -> dict:
+def add(
+    vault: Vault, path, source: str = "docs", tier: str | None = None, said=None, *, images=False
+) -> dict:
     """Watch `path` (for Zotero, None finds the library) as `source` at `tier` (a CLI word or
     an Audience value; None: the source's last choice, else its default). A given tier is
     remembered for the source and a stricter one reaches its earlier pages (sources.pick_tier;
-    its line goes to `said`). Adding a watched folder again replaces its source and tier."""
+    its line goes to `said`). `images` (docs only) also reads the folder's images by OCR. Adding a
+    watched folder again replaces its source, tier and images choice."""
     if source not in SOURCES:
         raise VaultError("invalid_argument", f"source must be one of {', '.join(SOURCES)}.")
     if tier is not None:
@@ -148,6 +153,8 @@ def add(vault: Vault, path, source: str = "docs", tier: str | None = None, said=
         vault, _source(source, folder, []), tier, save=tier is not None, said=said
     )
     entry = {"path": str(folder), "source": source, "tier": t.value}
+    if images and source == "docs":
+        entry["images"] = True
     with vault.lock():
         rows = watched(vault)
         old = next((w for w in rows if _norm(w["path"]) == _norm(folder)), None)
@@ -287,13 +294,15 @@ def _pass(vault: Vault, w: dict, old: dict) -> dict:
     elif source == "repos":
         entries, whole = _repos(folder, vroot)
     else:
-        entries, whole = walk(folder, vroot, SUFFIXES[source])
+        images = bool(w.get("images")) and source == "docs"
+        suffixes = SUFFIXES[source] + (more_sources.IMAGE_SUFFIXES if images else ())
+        entries, whole = walk(folder, vroot, suffixes)
     todo = sorted(k for k, (sig, _) in entries.items() if old.get(k) != sig)
     batch = todo[:PER_PASS]
     files = dict(old) if not whole else {k: old[k] for k in entries if k in old}
     files.pop("", None)
     if batch:
-        src = _source(source, folder, [entries[k][1] for k in batch])
+        src = _source(source, folder, [entries[k][1] for k in batch], bool(w.get("images")))
         r = sources.run(vault, src, sources.Audience(w["tier"]))
         r.pop("gone", None)  # a pass reads the changed files only: the others are not gone
         out.update(

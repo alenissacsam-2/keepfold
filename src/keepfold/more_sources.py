@@ -49,7 +49,8 @@ from keepfold import importers, life_sources, sources
 from keepfold._proc import NO_WINDOW
 from keepfold.vault import VaultError, is_private
 
-DOC_SUFFIXES = (".pdf", ".docx")
+DOC_SUFFIXES = (".pdf", ".docx", ".pptx")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")  # read only when asked for (`docs_source`)
 DOC_CHARS, README_CHARS, SUBJECTS, MANY = 1500, 800, 20, 50
 # a document page keeps its full text up to this (about 250 dense pages), so embedding it
 # and opening it in Obsidian stay quick; DOC_CHARS is only the dedupe key (what the import
@@ -81,6 +82,7 @@ DOC_SKIPS = (
     "not UTF-8 text",
     "a shortcut, not the file",
     "parse timed out",
+    "no text recognition on this computer",  # NO_OCR
 )
 # folders never walked (any hidden folder too), and shortcut files that only point at a
 # document somewhere else (a cloud doc, a link) and hold none of its text
@@ -95,6 +97,8 @@ OCR_PAGES, OCR_BUDGET = 100, 20.0
 OCR_LINE = "Read with Windows OCR: check names and numbers."  # an OCR'd document page's mark
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _OLE = b"\xd0\xcf\x11\xe0"  # a password-protected .docx is an OLE container, not a zip
 # manifest file name -> stack; only names are looked at, never their contents
 STACKS = {
@@ -389,13 +393,122 @@ def _docx(data: bytes) -> tuple[str, str, str] | str:
             " ".join("".join(t.text or "" for t in p.iter(_W + "t")).split())
             for p in doc.iter(_W + "p")
         )
-        title = ""
-        if "docProps/core.xml" in z.namelist():
-            t = ElementTree.fromstring(z.read("docProps/core.xml")).find(_DC + "title")
-            title = (t.text or "").strip() if t is not None else ""
+        title = _core_title(z)
     except zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError:
         return "unreadable"
     return title, "", "\n".join(p for p in paras if p)
+
+
+def _core_title(z: zipfile.ZipFile) -> str:
+    if "docProps/core.xml" not in z.namelist():
+        return ""
+    t = ElementTree.fromstring(z.read("docProps/core.xml")).find(_DC + "title")
+    return (t.text or "").strip() if t is not None else ""
+
+
+def _shape_lines(tree, only: str | None = None) -> list[str]:
+    """The text of each shape (`p:sp`) in a slide or notes XML, a line per paragraph, the title
+    placeholder first; with `only`, just the shapes of that placeholder type (notes: "body")."""
+    title, rest = [], []
+    for sp in tree.iter(_P + "sp"):
+        ph = sp.find(f"{_P}nvSpPr/{_P}nvPr/{_P}ph")
+        kind = ph.get("type", "body") if ph is not None else None
+        if only and kind != only:
+            continue
+        lines = [
+            " ".join("".join(t.text or "" for t in p.iter(_A + "t")).split())
+            for p in sp.iter(_A + "p")
+        ]
+        (title if kind in ("title", "ctrTitle") else rest).extend(ln for ln in lines if ln)
+    return title + rest
+
+
+def _slide_notes(z: zipfile.ZipFile, slide: str) -> list[str]:
+    """The speaker notes of `slide` (a zip name), found through its relationships file."""
+    rels = f"ppt/slides/_rels/{slide.rsplit('/', 1)[1]}.rels"
+    if rels not in z.namelist():
+        return []
+    for r in ElementTree.fromstring(z.read(rels)):
+        if r.get("Type", "").endswith("/notesSlide"):
+            name = "ppt/notesSlides/" + r.get("Target", "").rsplit("/", 1)[-1]
+            if name in z.namelist():
+                return _shape_lines(ElementTree.fromstring(z.read(name)), "body")
+    return []
+
+
+def _pptx(data: bytes) -> tuple[str, str, str] | str:
+    """A .pptx as (title, "", text): per slide in order a `Slide N: <title>` line, its other
+    text, then `Notes:` and its speaker notes; through zipfile, as `_docx` does."""
+    if data[:4] == _OLE:
+        return "encrypted"
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        slides = sorted(
+            (n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+            key=lambda n: int(re.search(r"(\d+)\.xml", n)[1]),
+        )
+        if any(z.getinfo(n).file_size > importers.MAX_ENTRY for n in slides):
+            return "over 200 MB"
+        out = []
+        for i, name in enumerate(slides, 1):
+            lines = _shape_lines(ElementTree.fromstring(z.read(name)))
+            if notes := _slide_notes(z, name):
+                lines += ["Notes:"] + notes
+            if lines:
+                out.append(f"Slide {i}: " + "\n".join(lines))
+        title = _core_title(z)
+    except zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError:
+        return "unreadable"
+    return title, "", "\n".join(out)
+
+
+NO_OCR = "no text recognition on this computer"  # the skip reason of an image without an engine
+
+
+def _gps_place(exif) -> str:
+    """ "Taken near 12.9, 77.6" from the EXIF GPS block rounded to 0.1 degree (about 11 km), or
+    ""; the exact position is never kept."""
+    gps = exif.get_ifd(0x8825)
+    try:
+        lat, lon = (
+            round(
+                sum(float(v) / 60**i for i, v in enumerate(gps[k])) * (-1 if gps[r] in "SW" else 1),
+                1,
+            )
+            for k, r in ((2, 1), (4, 3))
+        )
+    except Exception:  # noqa: BLE001 - no GPS, or a malformed block: no place
+        return ""
+    return f"Taken near {lat}, {lon}."
+
+
+def _image(data: bytes) -> tuple[str, str, str, int] | str:
+    """An image as (title, date, text, 1): the text the OCR engine reads (`_ocr`), the EXIF
+    capture date and a coarse place; nothing else of the metadata. NO_OCR when this computer has
+    no engine; an image that reads no text gives empty text, which `_doc_item` skips."""
+    from types import SimpleNamespace
+
+    engine = _ocr_engine()
+    if engine is None:
+        return NO_OCR
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as im:
+            im.load()
+            exif = im.getexif()
+            raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
+            place = _gps_place(exif)
+            text = _ocr(engine, SimpleNamespace(images=[SimpleNamespace(image=im)]))
+    except Exception:  # noqa: BLE001 - Pillow raises many types on a damaged image
+        return "unreadable"
+    day = re.match(r"(\d{4}):(\d\d):(\d\d)", str(raw or ""))
+    return (
+        "",
+        "-".join(day.groups()) if day else "",
+        (f"{text}\n{place}" if text.strip() else ""),
+        1,
+    )
 
 
 PAGES_CHARS = 2_400_000  # a "pdfpages" parse stops past this many characters (askfile's cap)
@@ -415,6 +528,10 @@ def _parse_child() -> None:
                 if kind == b"pdf"
                 else _pdf_pages(data, PAGES_CHARS)
                 if kind == b"pdfpages"
+                else _pptx(data)
+                if kind == b"pptx"
+                else _image(data)
+                if kind == b"image"
                 else _docx(data)
             )
             + "\n"
@@ -507,19 +624,21 @@ def skip_folder(rel: str, rules: tuple[str, ...] = ()) -> bool:
 
 
 def docs_source(
-    path: Path, skip: tuple[str, ...] = (), files: list | None = None
+    path: Path, skip: tuple[str, ...] = (), files: list | None = None, images: bool = False
 ) -> sources.Source:
     """One page per document in the folder (or the one file); see the module docstring. The
-    walk leaves out `skip_folder`'s folders (`skip`: more folder rules) and shortcut files.
+    walk leaves out `skip_folder`'s folders (`skip`: more folder rules) and shortcut files, and
+    images unless `images` (a watched folder's opt-in) or `path` is itself an image.
     `files`: `importers._files` entries already walked (a watched folder's changed ones)."""
     path = Path(path)
+    images = images or path.suffix.lower() in IMAGE_SUFFIXES
     if files is None:
         files = importers._files(path, skip_dir=lambda rel: skip_folder(rel, skip))
 
     def items():
         parse = _Parser()
         try:
-            yield from _doc_items(path, files, skip, parse)
+            yield from _doc_items(path, files, skip, parse, images)
         finally:
             parse.close()
 
@@ -544,17 +663,18 @@ def _docs(items) -> sources.Source:
 def doc_source(name: str, size: int, mtime: float, read, parse) -> sources.Source:
     """The documents import of one file already read (the app Chat's Save to your brain,
     askfile): `read` gives its bytes, `parse` stands in for the child (`_Parser`'s result)."""
-    return _docs(lambda: _doc_items(Path(name), [(name, size, mtime, read)], (), parse))
+    image = Path(name).suffix.lower() in IMAGE_SUFFIXES  # one image given by name is asked for
+    return _docs(lambda: _doc_items(Path(name), [(name, size, mtime, read)], (), parse, image))
 
 
-def _skip_reason(name: str, skip: tuple[str, ...]) -> str | None:
+def _skip_reason(name: str, skip: tuple[str, ...], images: bool = False) -> str | None:
     """Why a file is no document (a hidden file, a skipped folder, a shortcut, another type)."""
     low, folder = name.lower(), PurePosixPath(name).parent.as_posix()
     if PurePosixPath(name).name.startswith(".") or skip_folder(folder, skip):
         return "not a document"  # a hidden file, or a skipped folder inside a .zip
     if low.endswith(POINTERS):
         return "a shortcut, not the file"
-    if not low.endswith(DOC_SUFFIXES + importers.NOTE_SUFFIXES):
+    if not low.endswith(DOC_SUFFIXES + importers.NOTE_SUFFIXES + IMAGE_SUFFIXES * images):
         return "not a document"
     return None
 
@@ -567,12 +687,16 @@ def _parsed(low: str, size: int, read, parse) -> tuple | str:
         data = None
     if data is None:
         return "over 200 MB"
-    return parse("pdf" if low.endswith(".pdf") else "docx", data)
+    kind = next((k for k in ("pdf", "pptx") if low.endswith("." + k)), None)
+    return parse(kind or ("image" if low.endswith(IMAGE_SUFFIXES) else "docx"), data)
 
 
 def _doc_item(path: Path, name: str, mtime: float, got: tuple) -> sources.Item | str:
     """The page of one parsed document, or "scanned or no text"."""
-    if isinstance(got[2], list):  # a PDF: `_pdf_pages`' pages
+    if len(got) == 4:  # an image: `_image`'s text, read by OCR
+        (title, made, flat), ocr = got[:3], got[3]
+        text = _clip(flat, DOC_FULL_CHARS)
+    elif isinstance(got[2], list):  # a PDF: `_pdf_pages`' pages
         title, made, pages, total, ocr = got
         text, flat = _paged(pages, total)
     else:
@@ -593,10 +717,12 @@ def _doc_item(path: Path, name: str, mtime: float, got: tuple) -> sources.Item |
     )
 
 
-def _doc_entry(path: Path, file: tuple, skip: tuple[str, ...], parse) -> sources.Item | str:
+def _doc_entry(
+    path: Path, file: tuple, skip: tuple[str, ...], parse, images: bool = False
+) -> sources.Item | str:
     """One `importers._files` entry as an Item, or the reason it is skipped."""
     name, size, mtime, read = file
-    if reason := _skip_reason(name, skip):
+    if reason := _skip_reason(name, skip, images):
         return reason
     low = name.lower()
     if low.endswith(importers.NOTE_SUFFIXES):
@@ -605,9 +731,9 @@ def _doc_entry(path: Path, file: tuple, skip: tuple[str, ...], parse) -> sources
     return got if isinstance(got, str) else _doc_item(path, name, mtime, got)
 
 
-def _doc_items(path: Path, files: list, skip: tuple[str, ...], parse: _Parser):
+def _doc_items(path: Path, files: list, skip: tuple[str, ...], parse: _Parser, images=False):
     for file in files:
-        yield _doc_entry(path, file, skip, parse)
+        yield _doc_entry(path, file, skip, parse, images)
 
 
 # ---- repos ----

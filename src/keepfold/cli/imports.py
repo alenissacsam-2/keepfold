@@ -646,6 +646,14 @@ def watch_add_cmd(
             "last choice (or normal)."
         ),
     ] = None,
+    images: Annotated[
+        bool,
+        typer.Option(
+            "--images",
+            help="Also read text in the folder's images (.png .jpg .jpeg .webp) on this "
+            "computer (docs only).",
+        ),
+    ] = False,
     vault: VaultOpt = None,
 ) -> None:
     """Watch a folder: the Keepfold app imports its new and changed files by itself."""
@@ -653,7 +661,7 @@ def watch_add_cmd(
 
     _check_tier(tier)
     told: list[str] = []
-    w = watch.add(open_vault(vault), path, source, tier, said=told.append)
+    w = watch.add(open_vault(vault), path, source, tier, said=told.append, images=images)
     typer.echo(
         render.term(
             f"Watching {w['path']} as {w['source']}, tier "
