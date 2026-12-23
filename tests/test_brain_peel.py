@@ -201,3 +201,57 @@ def test_reduced_motion_keeps_the_3d_engine_and_the_view_switch(tmp_path, demo_p
     )
     assert out["errors"] == []
     assert out["probe"] == {"map": False, "engine": True, "views": ["Brain", "Galaxy", "List"]}
+
+
+STILL = r"""(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await __T.go('brain');
+  await __L.ready();
+  await sleep(300);
+  const b = __L.brain(), out = {};
+  const box = document.querySelector('.brain-host [role=application]');
+  const gap = (a, c) => Math.max(...Object.keys(a).map((k) => Math.abs(a[k] - c[k])));
+  b.setAlive(false);
+  // the idle turn: spin on, nothing touched
+  const y0 = b.camera.yaw;
+  b.setSpin(true);
+  await sleep(1500);
+  out.spin = Math.abs(b.camera.yaw - y0);
+  b.setSpin(false);
+  await sleep(300);
+  // an arrow key: the camera turns by a step, then coasts only when motion is allowed
+  box.focus();
+  const y1 = b.camera.yaw;
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  await sleep(120);
+  const y2 = b.camera.yaw;
+  await sleep(900);
+  out.key = { step: Math.abs(y2 - y1), coast: Math.abs(b.camera.yaw - y2) };
+  // a view switch: the camera flies, or it jumps (the scene fades)
+  b.setView('galaxy');
+  await sleep(150);
+  const c150 = b.camera;
+  await sleep(300);
+  const c450 = b.camera;
+  await sleep(900);
+  out.view = { early: gap(c150, b.camera), late: gap(c450, b.camera) };
+  return out;
+})()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("reduced", [False, True])
+def test_the_3d_scene_is_still_under_reduced_motion(tmp_path, demo_page, reduced):  # noqa: F811
+    """Under reduced motion the 3D scene has no idle turn, no key inertia and no camera flight (the view jumps); with motion allowed the same probe sees all three."""
+    out = engine_run(tmp_path, demo_page, STILL, reduced=reduced)
+    assert out["errors"] == []
+    p = out["probe"]
+    if reduced:
+        assert p["spin"] == 0
+        assert p["key"]["step"] > 0 and p["key"]["coast"] == 0
+        assert p["view"]["late"] == 0  # it jumped: nothing moves after the first moments
+    else:
+        assert p["spin"] > 0.01
+        assert p["key"]["coast"] > 0.01
+        assert p["view"]["early"] > 0.01  # still flying at 150 ms
