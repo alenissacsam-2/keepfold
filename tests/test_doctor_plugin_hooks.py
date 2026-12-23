@@ -8,7 +8,8 @@ import pytest
 from keepfold import ai_apps, doctor
 from keepfold.update import CHECKOUT
 
-SHIPPED = CHECKOUT / "plugin" / "hooks" / "hooks.json"
+PLUGIN = CHECKOUT / "plugin"
+ASSETS = CHECKOUT / "src" / "keepfold" / "assets"
 pytestmark = pytest.mark.usefixtures("home")
 
 
@@ -28,7 +29,7 @@ def install(home, hooks: dict, version="0.9.0"):
 
 
 def shipped() -> dict:
-    return json.loads(SHIPPED.read_text(encoding="utf-8"))["hooks"]
+    return json.loads((ASSETS / "plugin_hooks.json").read_text(encoding="utf-8"))["hooks"]
 
 
 def test_a_090_plugin_without_the_skill_hook_warns(home):
@@ -42,7 +43,7 @@ def test_a_090_plugin_without_the_skill_hook_warns(home):
 
 
 def test_the_current_hooks_pass(home):
-    install(home, shipped(), version="0.18.1")
+    install(home, shipped(), version=(ASSETS / "plugin_version.txt").read_text().strip())
     [(status, *_)] = doctor.check_plugin_hooks()
     assert status == "PASS"
 
@@ -61,3 +62,19 @@ def test_codex_or_gemini_connected_adds_the_info_row(home, monkeypatch):
     monkeypatch.setattr(ai_apps, "targets", lambda: [T()])
     [(status, name, detail, _)] = doctor.check_plugin_hooks()
     assert status == "PASS" and "Codex and Gemini" in name and "no Skill hook" in detail
+
+
+def test_a_current_hooks_file_with_an_old_version_warns(home):
+    install(home, shipped(), version="0.17.0")
+    [(status, _, detail, _)] = doctor.check_plugin_hooks()
+    assert status == "WARN" and detail.startswith("plugin 0.17.0, this Keepfold ships ")
+
+
+def test_the_packaged_copies_equal_the_plugin_source():
+    """Refresh with: cp plugin/hooks/hooks.json src/keepfold/assets/plugin_hooks.json, and put the
+    version from plugin/.claude-plugin/plugin.json in assets/plugin_version.txt."""
+    assert (ASSETS / "plugin_hooks.json").read_bytes() == (
+        PLUGIN / "hooks" / "hooks.json"
+    ).read_bytes()
+    want = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))["version"]
+    assert (ASSETS / "plugin_version.txt").read_text("utf-8").strip() == want

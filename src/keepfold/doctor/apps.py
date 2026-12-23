@@ -10,7 +10,6 @@ from pathlib import Path
 
 from keepfold import ai_apps, crashlog
 from keepfold.clients import claude_desktop_config_paths
-from keepfold.update import CHECKOUT
 
 from .system import app_place
 
@@ -307,27 +306,27 @@ def check_plugin_hooks() -> list[tuple[str, str, str, str]]:
     """WARN when the installed Claude Code plugin lacks a hook this Keepfold ships (files only;
     `claude` never runs). Codex and Gemini get a PASS note: they have no Skill hook."""
     rows = []
-    ship = CHECKOUT / "plugin"
+    assets = Path(__file__).parent.parent / "assets"  # copies of plugin/hooks and its version
     entries = _read_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json")
     found = (entries.get("plugins") or {}).get("keepfold@keepfold")
-    if isinstance(found, list) and found and ship.is_dir():  # a wheel ships no plugin folder
+    if isinstance(found, list) and found:
         name, got = "Claude Code plugin hooks", found[0]
+        old = str(got.get("version", "?"))
+        new = (assets / "plugin_version.txt").read_text("utf-8").strip()
         have = _hook_keys(Path(str(got.get("installPath", ""))) / "hooks" / "hooks.json")
-        want = _hook_keys(ship / "hooks" / "hooks.json")
-        new = _read_json(ship / ".claude-plugin" / "plugin.json").get("version", "?")
-        if missing := sorted(_hook_label(k) for k in want - have):
-            rows.append(
-                (
-                    "WARN",
-                    name,
-                    f"plugin {got.get('version', '?')} (this Keepfold ships {new}) lacks: "
-                    + ", ".join(missing),
-                    "Run `claude plugin marketplace update keepfold`, then "
-                    "`claude plugin update keepfold@keepfold`, and restart Claude Code.",
-                )
-            )
+        missing = sorted(_hook_label(k) for k in _hook_keys(assets / "plugin_hooks.json") - have)
+        fix = (
+            "Run `claude plugin marketplace update keepfold`, then "
+            "`claude plugin update keepfold@keepfold`, and restart Claude Code."
+        )
+        if missing:
+            detail = f"plugin {old} (this Keepfold ships {new}) lacks: " + ", ".join(missing)
+            rows.append(("WARN", name, detail, fix))
+        elif old != new:
+            detail = f"plugin {old}, this Keepfold ships {new}; update it"
+            rows.append(("WARN", name, detail, fix))
         else:
-            rows.append(("PASS", name, f"plugin {got.get('version', '?')}, hooks match", ""))
+            rows.append(("PASS", name, f"plugin {old}, hooks match", ""))
     if any(t.id in ("codex", "gemini") and t.connected() for t in ai_apps.targets()):
         rows.append(
             (
