@@ -4,8 +4,10 @@ small pages the server builds itself (the expired-link page, the snapshot name, 
 
 from __future__ import annotations
 
+import hashlib
 import sys
 import time
+from functools import cache
 from pathlib import Path
 
 from keepfold import i18n, update
@@ -28,6 +30,7 @@ __all__ = (
     "expired",
     "snapshot_name",
     "reopen",
+    "build_id",
 )
 
 
@@ -54,7 +57,7 @@ WEB = Path(__file__).resolve().parents[2] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
 # path -> (its file, type); "/" is the dashboard (the live home) and "/manage" the app, both
-# filled by the same templating (`{{T}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
+# filled by the same templating (`{{V}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
 # shortcut: built files keep the next.* names, rename with the dashboard cut-over
 STATIC = {
     "/": (WEB / "dash.html", _HTML),
@@ -90,6 +93,18 @@ CSP = (
     "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'"
 )
+
+
+@cache
+def build_id() -> str:
+    """What the page puts after `?v=` on its scripts and styles: the version and each built file's
+    size and mtime. It changes when the build does and not on every launch, so the browser keeps
+    the script (and its compiled code) across app starts. The launch key is never in it."""
+    parts = [update.current()]
+    for p in sorted((*WEB.glob("*.js"), *WEB.glob("*.css"))):
+        st = p.stat()
+        parts.append(f"{p.name}:{st.st_size}:{st.st_mtime_ns}")
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:12]
 
 
 def expired(installed: bool) -> bytes:

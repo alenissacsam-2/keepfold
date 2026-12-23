@@ -47,8 +47,9 @@ def test_no_token_401_and_the_page_takes_it_from_the_url(app):
     status_, _, raw, _ = call(app, "GET", "/manage", token=False)
     assert status_ == 200 and app.token.encode() not in raw
     status_, _, raw, r = call(app, "GET", f"/manage?t={app.token}", token=False)
-    assert status_ == 200 and f"./next.js?t={app.token}".encode() in raw
-    assert b"<script>" not in raw and b"{{T}}" not in raw  # no inline script
+    assert status_ == 200 and f"./next.js?v={server.build_id()}".encode() in raw
+    assert app.token.encode() not in raw  # the key stays in the address, never in the page
+    assert b"<script>" not in raw and b"{{" not in raw  # no inline script
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
@@ -69,7 +70,7 @@ def test_home_is_the_live_dashboard(app):
     assert status_ == 200 and b'id="data"' not in raw and b"{{" not in raw
     assert b"<script>" not in raw and b"<style>" not in raw and b"http-equiv" not in raw
     for name in ("dash.css", "dash.js"):
-        assert f"./{name}?t={app.token}".encode() in raw
+        assert f"./{name}?v={server.build_id()}".encode() in raw
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
         assert st == 200 and body == (server.WEB / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
@@ -80,7 +81,7 @@ def test_home_is_the_live_dashboard(app):
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
     raw = call(app, "GET", "/?t=wrong", token=False)[2]
-    assert app.token.encode() not in raw and b'./dash.js?t="' in raw
+    assert app.token.encode() not in raw and f"./dash.js?v={server.build_id()}".encode() in raw
     assert call(app, "GET", "/api/home", token=False)[0] == 401
     assert call(app, "GET", "/api/home/version", token="wrong")[0] == 401
     assert call(app, "GET", "/api/home/version")[0] == 200
@@ -146,7 +147,9 @@ def test_get_never_changes_anything(app, vault, home, fakes):
     for path in [*app.get, *app.post]:  # a site or passage with none named: not found
         code = call(app, "GET", path)[0]
         assert code in (
-            (404,) if path in ("/api/home/site", "/api/chat/passage") else (200, 405)
+            (404,)
+            if path in ("/api/home/site", "/api/chat/passage", "/api/home/mesh")
+            else (200, 405)
         ), path
     after = snapshot(home, vault)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and

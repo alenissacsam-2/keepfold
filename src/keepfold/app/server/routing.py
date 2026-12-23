@@ -25,6 +25,7 @@ GET_ROUTES: dict[str, str | None] = {
     "/api/home/check": "cold_check",
     "/api/import/pickup": "pickup",
     "/api/vault/snapshot": None,
+    "/api/home/mesh": None,  # the handler: the mesh with an ETag
     "/api/llm": "llm",
     "/api/browse": "browse",
     "/api/vault": "vault",

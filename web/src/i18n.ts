@@ -32,7 +32,18 @@ const LOC = tag(META.locale);
 export const lang = (): string => META.code;
 export const meta = (): Meta => META;
 
-const num = (n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(LOC, opts).format(n);
+// Making an Intl formatter costs about as much as formatting a row of a list, so each is made once per locale and options.
+const made = new Map<string, unknown>();
+function once<T>(kind: string, loc: string, opts: object | undefined, make: () => T): T {
+  const key = `${kind}|${loc}|${opts ? JSON.stringify(opts) : ''}`;
+  let v = made.get(key) as T | undefined;
+  if (!v) made.set(key, (v = make()));
+  return v;
+}
+/** The shared formatters: the page's locale unless one is given. */
+export const dateFormat = (opts: Intl.DateTimeFormatOptions, loc = LOC) => once('date', loc, opts, () => new Intl.DateTimeFormat(loc, opts));
+export const relativeFormat = (opts: Intl.RelativeTimeFormatOptions, loc = LOC) => once('rel', loc, opts, () => new Intl.RelativeTimeFormat(loc, opts));
+const num = (n: number, opts?: Intl.NumberFormatOptions): string => once('num', LOC, opts, () => new Intl.NumberFormat(LOC, opts)).format(n);
 const MARK = /\{\{|\}\}|\{([A-Za-z]+)\}/g; // {{ and }} are literal braces; {name} is a placeholder
 
 function fill(text: string, vars?: Record<string, unknown>): string {
@@ -78,14 +89,14 @@ export const fmt = {
   num,
   date(d: string | number | Date, opts: Intl.DateTimeFormatOptions): string {
     const x = when(d);
-    return x ? new Intl.DateTimeFormat(LOC, opts).format(x) : '';
+    return x ? dateFormat(opts).format(x) : '';
   },
   // ago.ts's cut-offs: with `hours`, under a day in hours and every older day as "N days ago"; without,
   // today, yesterday, "N days ago" under a week, then the local date (ISO, the same in every language).
   ago(ts: string, hours = false): string {
     const d = when(ts);
     if (!d) return '';
-    const rtf = new Intl.RelativeTimeFormat(LOC, { numeric: 'auto' });
+    const rtf = relativeFormat({ numeric: 'auto' });
     const hr = Math.floor((Date.now() - d.getTime()) / 36e5);
     if (hours && hr < 24) return rtf.format(-Math.max(hr, 0), 'hour');
     const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);

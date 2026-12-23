@@ -30,6 +30,7 @@ import threading
 from collections import OrderedDict
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from time import monotonic
 
 import numpy as np
 
@@ -66,6 +67,8 @@ PER_GROUP = 20  # items of one kind for one subject on one day (an import adds h
 NEXT_SUBJECTS, NEXT_ITEMS = 8, 5
 KEEP_MIN = 3  # concepts with a stability a subject needs before its sharp line shows a number
 KEEP = 5  # homes kept per Private setting, for deltas
+# seconds a version poll trusts its last per-page listing (a page made or removed is seen at once)
+DEEP_S = 4.0
 # the brain stem's websites: the STEM_TOP most visited, then up to STEM_RECENT more visited in
 # the last STEM_DAYS days (the rest stay in the browsing store; the legend says how many)
 STEM_TOP, STEM_RECENT, STEM_DAYS = 1500, 1000, 30
@@ -94,11 +97,11 @@ def _md(folder: str) -> list:
 def _kind_md(root: str, kind: str) -> list:
     """(vault-relative path, mtime_ns, size) of a kind's *.md pages in all its folders
     (Vault.dirs: an archived chat page in archive/chats/ too)."""
-    return [
-        (os.path.join(*d.split("/"), n), m, s)
-        for d in Vault.dirs(kind)
-        for n, m, s in _md(os.path.join(root, *d.split("/")))
-    ]
+    out = []
+    for d in Vault.dirs(kind):
+        rel = os.path.join(*d.split("/")) + os.sep  # one join a folder, not one a file
+        out += [(rel + n, m, s) for n, m, s in _md(os.path.join(root, *d.split("/")))]
+    return out
 
 
 def _browse(root: str) -> list:
@@ -168,14 +171,26 @@ def _stat(path: str) -> tuple[int, int] | None:
     return st.st_mtime_ns, st.st_size
 
 
-def _scan(root: Path, day: str) -> dict:
+def _folders(root: Path) -> tuple:
+    """The mtimes of every folder a kind's pages sit in: a page made, removed or renamed moves
+    one. (A page rewritten in place moves none: the per-file listing finds that.)"""
+    out = []
+    for kind in Vault.KIND_DIRS:
+        for d in Vault.dirs(kind):
+            out.append(_stat(os.path.join(str(root), *d.split("/"))))
+    return tuple(out)
+
+
+def _scan(root: Path, day: str, notes: dict | None = None) -> dict:
     """The listings `version` hashes: {"events", "notes": {kind: files}, FILES..., "day"}, in
-    directory order (stable while a folder is unchanged)."""
+    directory order (stable while a folder is unchanged). `notes`: the per-file listing of an
+    earlier scan, reused (the cheap poll)."""
     r = str(root)
-    notes = {
-        kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
-        for kind in Vault.KIND_DIRS
-    }
+    if notes is None:
+        notes = {
+            kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
+            for kind in Vault.KIND_DIRS
+        }
     db = os.path.join(r, *store.PATH.split("/"))
     # the store of the model search uses (a switch moves to another file); saves
     # land in its -wal
@@ -242,6 +257,8 @@ class HomeCache:
         self._notes: dict[str, tuple] = {}
         self._memo: dict = {}  # dashboard.build_data's
         self._scan: dict | None = None
+        # the last full scan for `version`: (scan, when it was made, the folders' mtimes before it)
+        self._seen: tuple[dict, float, tuple] | None = None
         self._data: dict | None = None
         self._items: list[dict] = []  # the feed, every audience
         self._homes = {False: OrderedDict(), True: OrderedDict()}
@@ -251,7 +268,22 @@ class HomeCache:
         self._stems: dict = {}
 
     def version(self) -> str:
-        return version(self.vault, self._clock())
+        """The stamp of the home's inputs: `version(vault)`, but the page's poll does not list every
+        page each time. Within DEEP_S of the last full listing, with no page folder moved, the
+        pages are taken from it and only the folders, the event files and the index files are
+        looked at; the full listing then runs again, so a page rewritten in place (an Obsidian
+        edit) still shows within DEEP_S."""
+        root, day = self.vault.root, local_day(self._clock())
+        now, seen, folders = monotonic(), self._seen, _folders(self.vault.root)
+        if seen and now - seen[1] < DEEP_S and seen[2] == folders:
+            return _hash(_scan(root, day, seen[0]["notes"]))
+        scan = _scan(root, day)
+        self._seen = (scan, now, folders)
+        return _hash(scan)
+
+    def pages_seen(self) -> set[str]:
+        """The ids of the pages of the home last built (none before the first), with no listing."""
+        return {p["id"] for p in (self._data or {}).get("pages", ())}
 
     def get(self, private: bool = False, stem: bool = True) -> dict:
         """The whole home: build_data's keys, `feed`, `next_up`, `exams` and its version `v`.
@@ -392,9 +424,11 @@ class HomeCache:
             self._reset()
             raise
         now = self._clock()
+        folders, at = _folders(self.vault.root), monotonic()
         scan = _scan(self.vault.root, local_day(now))
         v = _hash(scan)
         homes = self._homes[private]
+        self._seen = (scan, at, folders)  # a full listing: the poll's next look starts from it
         if v in homes:
             homes.move_to_end(v)
             return homes[v]
@@ -410,6 +444,7 @@ class HomeCache:
             ):
                 scan = {**scan, "layout": wrote[0]}
                 v = _hash(scan)
+                self._seen = (scan, at, folders)
             self._scan = scan
         home = {
             **self._data,

@@ -1,5 +1,5 @@
 import { BookOpen, FileText, Lightbulb, Link, MessageSquare, Mic, User, type LucideIcon } from 'lucide-react';
-import { fmt, lang, meta, t } from '../../i18n';
+import { dateFormat, fmt, lang, meta, t } from '../../i18n';
 import { fmtDay, isDay } from './model';
 
 // The small words and shapes the tiles share.
@@ -35,8 +35,8 @@ export function initials(name: string): string {
 export const clock = (ts: string) => { const d = new Date(ts); return isNaN(+d) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** The seven weekday letters of the days given (a column's name; the full day is its accessible name). Hindi's one letters repeat (श for शनि and शुक्र), so it gets the short names. */
-export const dayLetter = (day: string) => new Intl.DateTimeFormat(meta().locale, { weekday: lang() === 'hi' ? 'short' : 'narrow', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'));
-export const dayLong = (day: string) => new Intl.DateTimeFormat(meta().locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'));
+export const dayLetter = (day: string) => dateFormat({ weekday: lang() === 'hi' ? 'short' : 'narrow', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
+export const dayLong = (day: string) => dateFormat({ weekday: 'long', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
 
 export const KIND_WORDS: Record<string, string> = {
   concept: t('Concept'), domain: t('Domain'), area: t('Area'), project: t('Project'), resource: t('Resource'), note: t('Note'), decision: t('Decision'),

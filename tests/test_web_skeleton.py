@@ -1,5 +1,5 @@
 """The built React page (web/, committed in src/keepfold/assets/web) under the app's real CSP.
-`/manage` serves it with the app header and the {{T}}/{{REOPEN}}/{{READONLY}} templating; the page
+`/manage` serves it with the app header and the {{V}}/{{REOPEN}}/{{READONLY}} templating; the page
 keeps the key and opens on the section /api/status names (the shell itself is tested in
 test_web_shell_*.py); the old pages and their routes are gone; the dashboard snapshot's inlining is
 tested here against the build's own escapes; the committed build is not stale; the bundle holds no
@@ -188,10 +188,10 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',  # The language table, data not code
-        '<script type="module" blocking="render" crossorigin src="./next.js?t={{T}}">',
+        '<script type="module" blocking="render" crossorigin src="./next.js?v={{V}}">',
     ]
     assert "<style" not in html and 'style="' not in html
-    assert 'href="./next.css?t={{T}}"' in html
+    assert 'href="./next.css?v={{V}}"' in html
     # the three tokens /manage has, for the server to fill
     assert "{{READONLY}}" in html and 'data-reopen="{{REOPEN}}"' in html
 
@@ -201,8 +201,8 @@ def test_manage_serves_the_build_under_the_app_csp_with_the_templating_filled(li
     assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP
     assert r.getheader("Content-Type") == "text/html; charset=utf-8"
     assert r.getheader("Cache-Control") == "no-store"
-    assert b"{{" not in raw and f'src="./next.js?t={live.token}"'.encode() in raw
-    assert f'href="./next.css?t={live.token}"'.encode() in raw
+    assert b"{{" not in raw and f'src="./next.js?v={server.build_id()}"'.encode() in raw
+    assert f'href="./next.css?v={server.build_id()}"'.encode() in raw
     assert server.reopen().encode() in raw
     fonts = sorted((WEB / "fonts").iterdir())
     assert fonts and {"/fonts/" + p.name for p in fonts} <= set(server.STATIC)
@@ -219,7 +219,11 @@ def test_manage_serves_the_build_under_the_app_csp_with_the_templating_filled(li
         assert r.getheader("Content-Security-Policy") == server.CSP
     # without the key in the link, none goes into the page
     raw = call(live, "GET", "/manage", token=False)[2]
-    assert live.token.encode() not in raw and b'next.js?t="' in raw and b"{{" not in raw
+    assert (
+        live.token.encode() not in raw
+        and f"next.js?v={server.build_id()}".encode() in raw
+        and b"{{" not in raw
+    )
     raw = call(live, "GET", "/manage?t=wrong", token=False)[2]
     assert live.token.encode() not in raw
     # the retired pages and scripts are not routes any more; the API still needs the key

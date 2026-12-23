@@ -81,8 +81,8 @@ def test_the_root_serves_the_dashboard_under_the_app_csp_with_the_templating_fil
     )
     assert (
         b"{{" not in raw
-        and f'src="./dash.js?t={live.token}"'.encode() in raw
-        and f'href="./dash.css?t={live.token}"'.encode() in raw
+        and f'src="./dash.js?v={server.build_id()}"'.encode() in raw
+        and f'href="./dash.css?v={server.build_id()}"'.encode() in raw
     )
     assert server.reopen().encode() in raw
     for name, ctype in (("dash.js", server._JS), ("dash.css", server._CSS)):
@@ -92,7 +92,11 @@ def test_the_root_serves_the_dashboard_under_the_app_csp_with_the_templating_fil
         )
     # without the key in the link, none goes into the page
     raw = call(live, "GET", "/", token=False)[2]
-    assert live.token.encode() not in raw and b'dash.js?t="' in raw and b"{{" not in raw
+    assert (
+        live.token.encode() not in raw
+        and f"dash.js?v={server.build_id()}".encode() in raw
+        and b"{{" not in raw
+    )
     assert call(live, "GET", "/api/home", token=False)[0] == 401  # the API still needs the key
 
 
@@ -108,7 +112,7 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
     html = (WEB / "dash.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',
-        '<script type="module" blocking="render" crossorigin src="./dash.js?t={{T}}">',
+        '<script type="module" blocking="render" crossorigin src="./dash.js?v={{V}}">',
     ]
     assert (
         "<style" not in html

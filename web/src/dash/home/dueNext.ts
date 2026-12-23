@@ -1,4 +1,4 @@
-import { meta, tn, t } from '../../i18n';
+import { dateFormat, meta, tn, t } from '../../i18n';
 import type { Home } from '../store';
 import { examTitle } from './glance';
 import { fmtDay, isDay, todayOf } from './model';
@@ -18,7 +18,7 @@ export function nextTest(h: Home): NextTest | null {
 /** "today", "in 2 days": how far a test is. */
 export const testWhen = (left: number) => (left === 0 ? t('today') : tn(left, 'in {n} day', 'in {n} days'));
 
-const weekday = (day: string) => new Intl.DateTimeFormat(meta().locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z'));
+const weekday = (day: string) => dateFormat({ weekday: 'short', timeZone: 'UTC' }, meta().locale).format(new Date(day + 'T00:00:00Z'));
 
 /** The soonest concept review after today, from each concept's due day in the graph: its title and a day word that reads after "on" (a weekday inside the week, else the date). */
 export function nextReview(h: Home): { title: string; when: string } | null {
