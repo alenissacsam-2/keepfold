@@ -1,4 +1,15 @@
 {
+  "0.18.0": {
+    "items": [
+      "Appearance has more choices: an accent colour, text size, density, corner shape and motion, each applying at once with Undo.",
+      "Appearance & sound has a Brain section: dots or squares, colours, labels and which sites show.",
+      "On Home, Start review opens the review right there, and a finished day says Done for today.",
+      "People on Home shows who your notes named this week and month, and why.",
+      "Chat and Home open faster, including on a big vault.",
+      "Private notes stay unlocked for 30 minutes, and Chat asks first whether an answer should use them."
+    ],
+    "do": []
+  },
   "0.17.0": {
     "items": [
       "The light and dark switch now washes softly from one theme to the other, starting where you clicked.",

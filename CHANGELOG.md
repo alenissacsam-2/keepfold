@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-23
+
 ### Added
 
 - Appearance & sound has more choices: an accent colour (Ember, Tide, Moss, Plum or Graphite), text size from 90% to 130%, density, corner shape, glass or solid menus, motion (Full, Reduced or Off), sound volume and which sounds play. Each one applies at once and offers Undo, and each panel has a Reset.
