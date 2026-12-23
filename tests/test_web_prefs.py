@@ -14,7 +14,9 @@ from keepfold import dashboard
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PREFS = (WEB / "src" / "prefs.css").read_text(encoding="utf-8")
-CSS = (WEB / "src" / "shell" / "tokens.css").read_text(encoding="utf-8")  # the accents are tokens: they live with the others
+CSS = (WEB / "src" / "shell" / "tokens.css").read_text(
+    encoding="utf-8"
+)  # the accents are tokens: they live with the others
 
 
 def _lin(v):
