@@ -39,8 +39,9 @@ BACKOFF_S, BACKOFF_MAX_S = 300, 6 * 3600
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 ACTIONS = ("notify", "week", "night", "import", "backup", "check", "remind")
 TEMPLATES = ("review", "deadline")  # `notify`'s fixed texts: no note text ever reaches one
-# delivers the reminders a chat set on loops (`remind_at`); a routines file saved before it
-# existed needs `keepfold routines set reminders --trigger "every 1m" --action remind`
+# delivers the reminders a chat set on loops (`remind_at`); `load` adds it to a file saved before
+# it existed (not for business), once: SEEDED in the file's `seeded` list says it was offered
+SEEDED = "reminders"
 REMINDERS = {"id": "reminders", "trigger": "every 1m", "action": "remind"}
 DEFAULTS = (
     {"id": "weekly-review", "trigger": "weekly sun 18:00", "action": "week"},
@@ -153,13 +154,22 @@ def _read(vault: Vault, rel: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def load(vault: Vault) -> list[dict]:
-    """The rules, each checked (a bad one carries `error` and never fires; a repeated id too)."""
-    items = _read(vault, PATH).get("rules")
-    if not isinstance(items, list):  # no file (or no list): the edition's defaults
-        from keepfold import flags
+def load(vault: Vault, persist: bool = False) -> list[dict]:
+    """The rules, each checked (a bad one carries `error` and never fires; a repeated id too).
+    A file saved before `reminders` existed gets that rule added, once: `save` records it in
+    the file's `seeded` list, so a rule the owner removes never comes back. `persist` writes
+    the migrated file at once (the app's tick); a read for `routines test` writes nothing."""
+    from keepfold import flags
 
-        items = [] if flags.edition() == "business" else DEFAULTS
+    data = _read(vault, PATH)
+    items, business = data.get("rules"), flags.edition() == "business"
+    migrate = False
+    if not isinstance(items, list):  # no file (or no list): the edition's defaults
+        items = [] if business else DEFAULTS
+    elif not business and SEEDED not in (data.get("seeded") or ()):
+        migrate = True
+        if not any(isinstance(i, dict) and i.get("action") == "remind" for i in items):
+            items = [*items, REMINDERS]
     seen, out = set(), []
     for item in items:
         r = _norm(item)
@@ -167,13 +177,19 @@ def load(vault: Vault) -> list[dict]:
             r["error"] = "this id is used twice"
         seen.add(r["id"])
         out.append(r)
+    if migrate and persist:
+        save(vault, out)
     return out
 
 
 def save(vault: Vault, rules: list[dict]) -> None:
-    """Write the rules (`error` dropped) through the vault."""
+    """Write the rules (`error` dropped) through the vault. Every caller loaded first, so a
+    list with no `reminders` rule is the owner's removal: `seeded` records that it was offered."""
     clean = [{k: v for k, v in r.items() if k != "error"} for r in rules]
-    vault.write_text(vault.root / PATH, json.dumps({"rules": clean}, indent=1) + "\n")
+    seeded = sorted({*(_read(vault, PATH).get("seeded") or ()), SEEDED})
+    vault.write_text(
+        vault.root / PATH, json.dumps({"rules": clean, "seeded": seeded}, indent=1) + "\n"
+    )
 
 
 def state(vault: Vault) -> dict[str, dict]:
@@ -322,7 +338,7 @@ def tick(app, now: datetime | None = None) -> list[str]:
     fired = []
     try:
         vault = Vault(app.root)
-        rules, st = load(vault), state(vault)
+        rules, st = load(vault, persist=True), state(vault)
         ids = {r["id"] for r in rules}
         st = {k: v for k, v in st.items() if k in ids}  # a removed rule's memory goes
         stamped = [i for i in ids if i not in st]

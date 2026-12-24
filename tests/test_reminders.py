@@ -196,3 +196,50 @@ def test_the_default_routines_hold_the_reminders_rule_but_not_for_business(root,
     assert (rule["id"], rule["trigger"], "error" in rule) == ("reminders", "every 1m", False)
     monkeypatch.setattr(flags, "edition", lambda: "business")
     assert routines.load(vault) == []  # business sets its own rules
+
+
+def legacy_file(root, *rules):
+    """A routines file from before the reminders rule: no `seeded` list."""
+    (root / routines.PATH).parent.mkdir(exist_ok=True)
+    (root / routines.PATH).write_text(json.dumps({"rules": list(rules)}), encoding="utf-8")
+
+
+def test_a_routines_file_from_before_gets_the_reminders_rule_once(root, app, sent):
+    old = {"id": "night", "trigger": "daily 02:00", "action": "night"}
+    legacy_file(root, old)
+    vault, before = Vault(root), (root / routines.PATH).read_bytes()
+    assert [r["id"] for r in routines.load(vault)] == ["night", "reminders"]
+    assert (root / routines.PATH).read_bytes() == before  # a plain read writes nothing
+    add(root)
+    routines.tick(app, at("09:59"))
+    assert json.loads((root / routines.PATH).read_text("utf-8"))["seeded"] == ["reminders"]
+    assert routines.tick(app, at("10:00")) == ["reminders"] and sent == [
+        "Reminder: Call the dentist"
+    ]
+
+
+def test_a_removed_reminders_rule_never_comes_back(root, app):
+    legacy_file(root, {"id": "night", "trigger": "daily 02:00", "action": "night"})
+    vault = Vault(root)
+    rules = [r for r in routines.load(vault, persist=True) if r["id"] != "reminders"]
+    routines.save(vault, rules)  # the owner removes it
+    assert [r["id"] for r in routines.load(vault, persist=True)] == ["night"]
+    off = {"id": "reminders", "trigger": "every 5m", "action": "remind", "on": False}
+    routines.save(vault, [*rules, off])  # their own rule, switched off, stays theirs
+    assert [(r["id"], r["on"]) for r in routines.load(vault)] == [
+        ("night", True),
+        ("reminders", False),
+    ]
+
+
+def test_a_file_with_its_own_remind_rule_is_not_given_a_second(root):
+    mine = {"id": "mine", "trigger": "every 5m", "action": "remind", "on": True}
+    legacy_file(root, mine)
+    assert [r["id"] for r in routines.load(Vault(root), persist=True)] == ["mine"]
+
+
+def test_business_keeps_no_defaults_and_no_migration(root, monkeypatch):
+    monkeypatch.setattr(flags, "edition", lambda: "business")
+    legacy_file(root, {"id": "night", "trigger": "daily 02:00", "action": "night"})
+    assert [r["id"] for r in routines.load(Vault(root), persist=True)] == ["night"]
+    assert "seeded" not in json.loads((root / routines.PATH).read_text("utf-8"))

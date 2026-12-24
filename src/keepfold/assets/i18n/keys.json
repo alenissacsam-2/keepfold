@@ -547,7 +547,34 @@
     ],
     "plural": false
   },
+  "Add this deadline from your chat?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Add this from your chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Add this promise from your chat?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Add this reminder from your chat?": {
     "where": [
       "app"
     ],
