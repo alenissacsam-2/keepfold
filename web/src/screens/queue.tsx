@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Tile } from '../kit';
-import { bump, KeysHelp, QueueCtx, ReviewCard, rs, skipped, type CardSpec } from '../cards';
+import { bump, KeysHelp, open, QueueCtx, ReviewCard, rs, skipped, type CardSpec } from '../cards';
 import { t } from '../i18n';
 import { app } from '../state';
 import { useStore } from '../store';
@@ -34,7 +34,7 @@ const typing = (el: HTMLElement) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.
 
 export function QueueView({ items: all, heading, compact, empty }: { items: QItem[]; heading: string; compact?: boolean; empty?: ReactNode }) {
   useStore(bump);
-  const items = inOrder(all); // a card sent to Later draws the line again
+  const items = inOrder(open(all)); // a card sent to Later draws the line again; an answered one is gone at once
   const root = useRef<HTMLDivElement>(null);
   const [want, setAt] = useState(0);
   const n = items.length;
@@ -45,6 +45,11 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
   };
   // after an answer, a J/K or a click on the list: focus goes to the card (the page title when nothing is left)
   useLayoutEffect(() => {
+    if (rs.back) { // an answer failed: its card is back, and it is the one on show
+      const i = items.findIndex((x) => x.id === rs.back);
+      rs.back = null;
+      if (i >= 0 && i !== at) { setAt(i); return; }
+    }
     if (!rs.focus) return;
     rs.focus = false;
     const el = n ? root.current?.querySelector<HTMLElement>('.rcard') : document.querySelector<HTMLElement>('main h1');

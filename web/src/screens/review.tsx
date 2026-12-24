@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { Btn, Seg, Tile } from '../kit';
 import Mascot from '../Mascot';
-import { post, receiptsTick, setReview } from '../actions';
-import { act, rs, type CardSpec } from '../cards';
+import { receiptsTick, setReview } from '../actions';
+import { answered, bump, enqueue, open, type CardSpec, type Cx } from '../cards';
 import { putSection } from '../lifecycle';
 import { ChatCard, chatTitle, makers, todayCards } from '../makers';
 import { t, tn, tr } from '../i18n';
+import { useStore } from '../store';
 import { show } from '../route';
 import type { Screen } from '../screens';
 import { item, QueueView, type QItem } from './queue';
@@ -45,24 +45,13 @@ export const Clear = () => (
 const BATCHED = ['area', 'batch'];
 
 /** The Tidy chats header: what the batch does and its button (one session on the server, so one Undo takes it all back). */
-function FileAll({ n, cx }: { n: number; cx: { commit: (v: unknown) => void } }) {
-  const run = async () => {
-    if (rs.busy) return;
-    rs.busy = true;
-    try {
-      const r = await post('/api/review/chats/file-all', {}); // the same answer as one card's yes, for each card, in one session
-      if (!r) return;
-      rs.focus = true;
-      flushSync(() => cx.commit(r));
-      void receiptsTick(); // the receipt's toast carries Undo
-    } finally {
-      rs.busy = false;
-    }
-  };
+function FileAll({ n, ids, cx }: { n: number; ids: string[]; cx: Cx }) {
+  // the cards go at once; the server files them in the queue, and the receipt's toast carries Undo
+  const run = () => enqueue({ cx, ids, path: '/api/review/chats/file-all', body: {}, after: () => void receiptsTick() }, true);
   return (
     <div className="rq-batch">
       <p className="t-raw">{t('Files every suggestion that goes under a topic you already have. A suggestion that needs a name or a choice stays here for you.')}</p>
-      <Btn variant="primary" sm data-sound="keep" onClick={() => void run()}>{tn(n, 'File all suggested ({n} chat)', 'File all suggested ({n} chats)')}</Btn>
+      <Btn variant="primary" sm data-sound="keep" onClick={run}>{tn(n, 'File all suggested ({n} chat)', 'File all suggested ({n} chats)')}</Btn>
     </div>
   );
 }
@@ -71,6 +60,7 @@ function FileAll({ n, cx }: { n: number; cx: { commit: (v: unknown) => void } })
    beside it. The server's view is the one source: a POST answers with the new view, which replaces the cached answer. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function Needs({ d }: { d: any }) {
+  useStore(bump); // an answered card leaves the lists at once
   useEffect(() => setReview(d.count), [d.count]);
   const cx = useMemo(() => ({ commit: (r: unknown) => putSection('review', r) }), []);
   const m = makers(cx);
@@ -80,7 +70,7 @@ function Needs({ d }: { d: any }) {
   const pairs = rest('conflict', d.conflicts), rules = rest('rule', d.rules), stale = rest('goal', d.stale);
   const allRules = rules.length > 1 ? (
     <Btn sm aria-label={t('Approve all {n} repeated corrections', { n: rules.length })} data-sound="keep"
-      onClick={(e) => act(cx, e.currentTarget.closest<HTMLElement>('.rcard'), 'keep', '/api/review/rule/approve-all', { keys: rules.map((x) => x.key) }, 'Added to your lines.')}>
+      onClick={() => enqueue({ cx, ids: rules.map((x) => `rule:${x.key}`), path: '/api/review/rule/approve-all', body: { keys: rules.map((x) => x.key) }, said: 'Added to your lines.' }, true)}>
       {t('Approve all')}
     </Btn>
   ) : undefined;
@@ -106,9 +96,10 @@ function Needs({ d }: { d: any }) {
     ...rest('outside', d.outside).map((x) => m.outside(x)),
   ];
   // two queues over one API: what is about you (the badge and the box count these), and the chat-filing suggestions
-  const chats: QItem[] = (d.chats || []).map((c: any) => ({ id: `chats:${c.pid}`, kind: t('Unsorted chats'), title: chatTitle(c), later: `chats:${c.pid}`, keys: c.type === 'choose' ? ['y'] : ['y', 'n'], node: <ChatCard c={c} cx={cx} /> }));
-  const about = [...specs.map(item), ...later.map(item)];
-  const batch = (d.chats || []).filter((c: any) => BATCHED.includes(c.type)).reduce((k: number, c: any) => k + c.n, 0);
+  const chats: QItem[] = open((d.chats || []).map((c: any) => ({ id: `chats:${c.pid}`, kind: t('Unsorted chats'), title: chatTitle(c), later: `chats:${c.pid}`, keys: c.type === 'choose' ? ['y'] : ['y', 'n'], node: <ChatCard c={c} cx={cx} /> })));
+  const about = open([...specs.map(item), ...later.map(item)]);
+  const batched = (d.chats || []).filter((c: any) => BATCHED.includes(c.type) && !answered.has(`chats:${c.pid}`));
+  const batch = batched.reduce((k: number, c: any) => k + c.n, 0);
   const [pick, setPick] = useState<'about' | 'tidy'>('about');
   const tab = !chats.length ? 'about' : !about.length ? 'tidy' : pick;
   const items = tab === 'tidy' ? chats : about;
@@ -129,7 +120,7 @@ function Needs({ d }: { d: any }) {
             items={[{ id: 'about', label: t('About you ({n})', { n: about.length }) }, { id: 'tidy', label: t('Tidy chats ({n})', { n: chats.length }) }]} />
         </div>
       )}
-      {tab === 'tidy' && batch > 0 && <FileAll n={batch} cx={cx} />}
+      {tab === 'tidy' && batch > 0 && <FileAll n={batch} ids={batched.map((c: any) => `chats:${c.pid}`)} cx={cx} />}
       <QueueView key={tab} items={items} heading={tab === 'tidy' ? t('Tidy chats') : t('Needs you')} empty={<Clear />} />
       {chips && tab === 'about' && items.length > 0 && <VocabLegend />}
     </div>
