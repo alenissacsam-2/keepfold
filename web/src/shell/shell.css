@@ -29,7 +29,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
 .ks-search span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long translation cuts with an ellipsis, never wraps in the 40 px pill (I1) */
 .ks-search { transition: transform var(--duration-press) var(--ease-fold), background-color var(--dur-hover) var(--ease-fold); } /* the palette grows out of this pill (morph.ts): it answers the press first */
 .ks-search:active { transform: scale(0.97); transition-duration: 80ms; }
-@media (hover: hover) { .ks-search:hover { background: var(--hair); } }
+@media (hover: hover) and (pointer: fine) { .ks-search:hover { background: var(--hair); } }
 .ks-search .k-kbd { flex: none; margin-inline-start: auto; } /* the kit keycap (R5), pushed to the end of the row */
 .ks-side[data-folded] .ks-search { width: 40px; justify-content: center; padding: 0; }
 .ks-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
@@ -40,7 +40,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
   transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold);
 }
 .ks-item svg { color: var(--tx2); flex: none; }
-@media (hover: hover) { .ks-item:hover:not([aria-current="page"]) { background: var(--fill); } }
+@media (hover: hover) and (pointer: fine) { .ks-item:hover:not([aria-current="page"]) { background: var(--fill); } }
 .ks-item:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-item .k-badge { margin-left: auto; }
 /* the active row is a neutral lit pill, never ember. In the sidebar one lens (Sidebar.tsx places it from the active row's box) glides between the rows
@@ -277,7 +277,7 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 .ks-back svg { flex: none; width: 14px; height: 14px; }
 .ks-back::after { content: ""; position: absolute; inset: -4px 0; } /* a 40 px hit area */
 .ks-top > .ks-back { margin: 0 0 0 -6px; } /* in the top row (PageHead): the row sets the height */
-@media (hover: hover) { .ks-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .ks-back:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* ---- a night page (nav.ts `night`, Shell.tsx): the sky is night whatever the hour or theme, and the tokens are the night set (tokens.css) ---- */
 html[data-page-night] :is(.sky-dawn, .sky-day, .sky-dusk) { opacity: 0 !important; }

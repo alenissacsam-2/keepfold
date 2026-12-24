@@ -89,7 +89,7 @@ html[data-input="key"] :is(.k-pop, .pop, .tip) { transition: none; }
 .k-sel:disabled, .k-sel[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 .k-sel-chev { display: inline-grid; transition: transform 150ms var(--ease-fold); }
 .k-sel[data-popup-open] .k-sel-chev { transform: rotate(180deg); }
-@media (hover: hover) { .k-sel:not(:disabled):hover { background: color-mix(in srgb, var(--field-bg, var(--fill)), var(--tx) 4%); } }
+@media (hover: hover) and (pointer: fine) { .k-sel:not(:disabled):hover { background: color-mix(in srgb, var(--field-bg, var(--fill)), var(--tx) 4%); } }
 @media (prefers-reduced-motion: reduce) { .k-sel-chev { transition: none; } .k-sel[data-popup-open] .k-sel-chev { transform: none; } }
 @media (forced-colors: active) { .k-sel { border: 1px solid CanvasText; box-shadow: none; } }
 

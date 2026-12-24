@@ -105,7 +105,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk .bk-card[data-leaving] { pointer-events: none; animation: bk-card-out var(--dur-sheet-out) var(--ease-exit) forwards; }
 @keyframes bk-card-out { to { opacity: 0; translate: 12px 0; scale: 0.98; } }
 .bk-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx2); cursor: pointer; }
-@media (hover: hover) { .bk-x:hover { background: var(--fill); } }
+@media (hover: hover) and (pointer: fine) { .bk-x:hover { background: var(--fill); } }
 .bk-card-head { display: flex; align-items: center; gap: 11px; padding-right: 36px; }
 .bk-card-head .bk-dot { width: 13px; height: 13px; box-shadow: 0 0 12px var(--dot); }
 .bk-card-h { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
@@ -115,7 +115,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-recent li + li { border-top: 1px solid var(--hair); }
 .bk-recent-row { box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 10px 0; border: 0; background: none; color: var(--tx); font: inherit; font-size: 14.5px; font-weight: 520; text-align: left; cursor: pointer; }
 .bk-recent-row span { min-width: 0; overflow-wrap: anywhere; }
-@media (hover: hover) { .bk-recent-row:hover span { text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .bk-recent-row:hover span { text-decoration: underline; text-underline-offset: 3px; } }
 .bk-recent-row em { flex: none; font-style: normal; font-size: 13px; font-stretch: var(--w-data); color: var(--tx2); }
 .bk-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .bk-link { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 40px; padding: 6px 11px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx); font: inherit; font-size: 13px; cursor: pointer; }
@@ -157,7 +157,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   .bk[data-picked] .bk-presets { margin-right: 376px; }
 }
 .bk-table td:first-child { min-width: 16ch; } /* a name breaks between words; a long unbroken one still wraps inside its cell */
-@media (hover: hover) { .bk-name:hover { text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .bk-name:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .bk-in { display: inline-flex; align-items: center; gap: 7px; }
 .bk-empty, .bk-more { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px; border-top: 1px solid var(--hair); color: var(--tx2); }
 .bk-more { color: var(--tx2); }
@@ -245,12 +245,12 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-key-note { flex-basis: 100%; text-align: center; }
 /* B5: the due count is a switch too: a pointer, a hover and the focus ring of every chip */
 .bk-due { cursor: pointer; }
-@media (hover: hover) { .bk-due:hover:not([aria-pressed="true"]) { background: var(--bar); } }
+@media (hover: hover) and (pointer: fine) { .bk-due:hover:not([aria-pressed="true"]) { background: var(--bar); } }
 /* B4: a name that does not fit fades out instead of snapping, and counts wait for the cluster to be looked at close */
 .bk-pill[data-hidden]:not([data-focus]) { opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease-fold), visibility 0s 160ms; }
 .bk-map[data-level="halo"] .bk-pill em { display: none; }
 /* B6: pointing at a cluster name rings it in the cluster's colour, as a picked one is */
-@media (hover: hover) { .bk-pill:hover:not([data-focus]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot); } }
+@media (hover: hover) and (pointer: fine) { .bk-pill:hover:not([data-focus]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot); } }
 .bk-pill:focus-visible:not([data-focus]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1.5px var(--dot); }
 .bk-legend .bk-key { padding: 0 11px; font-size: 12px; white-space: nowrap; }
 

@@ -1,5 +1,5 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import JobLine from './JobLine';
 import AppPrivateLock from './AppPrivateLock';
 import LocalBadge, { LivePill } from './LocalBadge';
@@ -33,6 +33,7 @@ import PageHead from './shell/PageHead';
 import { ITEMS, where, type NavId } from './shell/nav';
 import { PillContext } from './shell/search';
 import Shell from './shell/Shell';
+import { enterPage } from './pageEntry';
 
 // Keeps a thought through the app's own capture route (the phone's + opens the sheet that calls this).
 const capture = (text: string) => api('/api/capture', { text }).then(() => undefined);
@@ -89,6 +90,10 @@ export default function App() {
       document.removeEventListener('visibilitychange', vis);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (onApp && current) enterPage('app:' + current); // the counters and the tiles of a page shown again (pageEntry.ts); the dashboard group's own pages say it in useDash
+  }, [onApp, current]);
 
   // a click on the sidebar moves focus to the page's h1 and the page to the top (INVENTORY 2.0)
   useEffect(() => {

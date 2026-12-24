@@ -1,10 +1,11 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { useEffect, useMemo, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useMemo, type ComponentType } from 'react';
 import Mascot from '../Mascot';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { flash, useEyes } from '../eyes';
 import { t } from '../i18n';
 import { Bone, Handoff } from '../kit';
+import { enterPage } from '../pageEntry';
 import { useStore } from '../store';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
@@ -83,6 +84,9 @@ export function useDash(active: boolean) {
   useEffect(() => {
     if (active) void boot(); // once: boot() ignores a second call
   }, [active]);
+  useLayoutEffect(() => { // before the first paint, so a tile that is to rise is never seen at rest first
+    if (active) enterPage('dash:' + cur);
+  }, [active, cur]);
   useEffect(() => (active ? installKeys(() => sections) : undefined), [sections, active]);
   // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31): the reader opens once the pages are in
   const loaded = !!home;
