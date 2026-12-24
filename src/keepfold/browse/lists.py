@@ -777,7 +777,29 @@ _SITES = {
     "tradingview.com finance.yahoo.com marketwatch.com cnbc.com "
     "screener.in tickertape.in valueresearchonline.com investopedia.com",
 }
-SITE_HOSTS = {d: c for c, ds in _SITES.items() for d in ds.split()}
+# Chinese sites (video and live streams first: what a student there watches), so their history
+# is not all "other". Sensitive categories still win (`privacy.category` on the host).
+_SITES_ZH = {
+    "video": "bilibili.com b23.tv iqiyi.com youku.com v.qq.com mgtv.com douyin.com ixigua.com "
+    "acfun.cn huya.com douyu.com kuaishou.com tv.sohu.com le.com pptv.com",
+    "social": "weibo.com weibo.cn zhihu.com xiaohongshu.com douban.com tieba.baidu.com "
+    "qzone.qq.com",
+    "shopping": "taobao.com tmall.com jd.com pinduoduo.com 1688.com suning.com vip.com "
+    "xianyu.com dangdang.com",
+    "learning": "icourse163.org xuetangx.com chaoxing.com zhihuishu.com cnki.net "
+    "wanfangdata.com.cn tsinghua.edu.cn pku.edu.cn zju.edu.cn",
+    "ai": "kimi.com moonshot.cn doubao.com tongyi.aliyun.com qwen.ai yiyan.baidu.com "
+    "chatglm.cn zhipuai.cn yuanbao.tencent.com minimax.io sensetime.com",
+    "music": "music.163.com y.qq.com kugou.com kuwo.cn xiami.com",
+    "reference": "baidu.com baike.baidu.com zhidao.baidu.com sogou.com so.com wenku.baidu.com",
+    "news": "xinhuanet.com people.com.cn cctv.com sina.com.cn sohu.com ifeng.com "
+    "thepaper.cn caixin.com",
+    "work": "dingtalk.com feishu.cn larksuite.com wps.cn shimo.im yuque.com",
+    "programming": "csdn.net gitee.com juejin.cn cnblogs.com oschina.net segmentfault.com",
+    "travel": "ctrip.com trip.com 12306.cn qunar.com fliggy.com",
+    "food": "meituan.com dianping.com ele.me xiachufang.com",
+}
+SITE_HOSTS = {d: c for table in (_SITES, _SITES_ZH) for c, ds in table.items() for d in ds.split()}
 # hosts where each subdomain is someone's own site ("ana.github.io"); medium.com/@user and
 # substack-style paths are handled in build/sites.site_of
 MULTI_TENANT = (

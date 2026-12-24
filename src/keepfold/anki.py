@@ -291,19 +291,47 @@ def item(d: dict) -> sources.Item | str:
     return sources.Item(f"{LABEL}: {name}", day, "\n".join(lines) + "\n", key=f"anki {d['id']}")
 
 
-def source(path: Path | str, now: float | None = None) -> sources.Source:
+def _signature(path: Path | str, now: float | None) -> str:
+    """What a cursor compares: each collection file's size and time (with its -wal) and the day,
+    since the 30-day figures move with the date."""
+    parts = []
+    for f in _inputs(Path(path)):
+        for g in (f, f.with_name(f.name + "-wal")):
+            if g.is_file():
+                st = g.stat()
+                parts.append(f"{g.name}:{st.st_size}:{st.st_mtime_ns}")
+    return "|".join(parts) + "|" + importers._day(time.time() if now is None else now)
+
+
+def source(
+    path: Path | str, now: float | None = None, cursor: importers.Cursor | None = None
+) -> sources.Source:
     """Every deck of the collections at `path` as a page, keyed by the deck's id, so a re-import
-    updates the page in place (unless the owner edited it). Read now: a bad file refuses here."""
-    got = [item(d) for d in _tree(decks(path, now))]
+    updates the page in place (unless the owner edited it). Read now: a bad file refuses here.
+    With a `cursor` the collection is read when the import runs, and not at all when it and the
+    day are as the last import left them."""
+    got = None if cursor else [item(d) for d in _tree(decks(path, now))]
+    sig = _signature(path, now) if cursor else ""
+
+    def items():
+        if not cursor:
+            yield from got
+        elif cursor.same("collection", sig):
+            yield cursor.UNCHANGED
+        else:
+            yield from (item(d) for d in _tree(decks(path, now)))
+            cursor.after_run("collection", sig)
+
     return sources.Source(
         "anki",
         LABEL,
         "file",
-        lambda: iter(got),
+        items,
         prefix="deck",
         skips=("empty deck",),
         updates=True,
         keeps_edits=True,
+        cursor=cursor,
     )
 
 

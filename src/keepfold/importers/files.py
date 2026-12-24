@@ -51,7 +51,7 @@ MAX_TOTAL = 2 * 1024**3  # everything one import decompresses, so a zip bomb fai
 STREAM_CHUNK = 1 << 20
 
 
-NOTE_SUFFIXES = (".md", ".txt")
+NOTE_SUFFIXES = (".md", ".txt", ".srt", ".vtt")  # subtitles are notes: `transcript.clean`
 
 
 def _files(

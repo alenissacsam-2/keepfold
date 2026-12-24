@@ -127,11 +127,22 @@ def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
     typer.echo(NEXT_SCAN)
 
 
-def _read_takeout(takeout: Path):
-    """The activity rows of a Google Takeout export, and how many it read and skipped."""
+TAKEOUT_DAYS = 365  # a Takeout's rows older than this are left out unless --all
+
+
+def _read_takeout(takeout: Path, everything: bool = False):
+    """The activity rows of a Google Takeout export, and how many it read and skipped. Rows
+    older than TAKEOUT_DAYS are left out (counted in the line) unless `everything`."""
+    from datetime import UTC, datetime, timedelta
+
     from keepfold.browse import takeout as takeout_mod
 
     google = takeout_mod.records(takeout)
+    old = 0
+    if not everything:
+        cut = datetime.now(UTC) - timedelta(days=TAKEOUT_DAYS)
+        kept = takeout_mod.Rows(v for v in google if v.start >= cut)
+        kept.skipped, old, google = google.skipped, len(google) - len(kept), kept
     typer.echo(
         f"takeout: {len(google)} activity rows read"
         + (
@@ -139,6 +150,7 @@ def _read_takeout(takeout: Path):
             if google.skipped
             else ""
         )
+        + (f"; {old} older than 12 months left out (--all keeps them)" if old else "")
     )
     return google
 
@@ -264,6 +276,14 @@ BrowseImportDryRun = Annotated[
     bool, typer.Option("--dry-run", help="Do everything except writing; print counts only.")
 ]
 
+BrowseImportAll = Annotated[
+    bool,
+    typer.Option(
+        "--all",
+        help="With --takeout: keep the rows older than 12 months too (the default skips them).",
+    ),
+]
+
 BrowseImportTakeout = Annotated[
     Path | None,
     typer.Option(
@@ -284,6 +304,7 @@ def browse_import(
     profile: ProfileOpt = None,
     dry_run: BrowseImportDryRun = False,
     takeout: BrowseImportTakeout = None,
+    everything: BrowseImportAll = False,
     vault: VaultOpt = None,
 ) -> None:
     """Write or update the browse day pages and the lines drawn from them.
@@ -300,7 +321,7 @@ def browse_import(
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
     t0 = time.perf_counter()
     v = open_vault(vault)
-    google = _read_takeout(takeout) if takeout is not None else None
+    google = _read_takeout(takeout, everything) if takeout is not None else None
     srcs = browse_sources(browser, profile)
     if not srcs:
         typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, are read")

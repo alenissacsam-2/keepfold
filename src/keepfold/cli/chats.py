@@ -134,12 +134,23 @@ ImportChatsAuto = Annotated[
 ]
 
 
+ImportChatsAll = Annotated[
+    bool,
+    typer.Option(
+        "--all",
+        help="With --auto: keep the exported chats older than 12 months and the ones with a "
+        "single question too (the default leaves them out).",
+    ),
+]
+
+
 @app.command("import-chats")
 @cli_command
 def import_chats_cmd(
     export: ImportChatsExport = None,
     source: ImportChatsSource = None,
     auto: ImportChatsAuto = False,
+    everything: ImportChatsAll = False,
     vault: VaultOpt = None,
 ) -> None:
     """Import chats from a claude.ai, ChatGPT, Gemini or Perplexity export.
@@ -155,8 +166,15 @@ def import_chats_cmd(
 
         v = open_vault(vault)
         apply_synced_forgets(v)
+        hint = chat_import.estimate(v)
+        if hint["older"] and not everything:
+            typer.echo(
+                f"{hint['waiting']} chats to save; {hint['older']} exported chats older than "
+                f"{chat_import.CAP_DAYS // 30} months are left out (--all keeps them)."
+            )
         counts = chat_import.run(
             v,
+            everything=everything,
             progress=lambda k, n, s: (
                 typer.echo(chat_import.eta(k, n, s)) if k == n or k % 25 == 0 else None
             ),

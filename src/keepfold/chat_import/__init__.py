@@ -158,6 +158,8 @@ from keepfold.chat_import.summary import (
     strip_thinking,
 )
 from keepfold.chat_import.transcripts import (
+    CAP_DAYS,
+    EXPORTED,
     LOCK,
     REST_S,
     SLICE_S,
@@ -167,6 +169,7 @@ from keepfold.chat_import.transcripts import (
     _key,
     _Stop,
     _transcripts,
+    estimate,
     pending,
 )
 from keepfold.events import EventLog, local_day
@@ -279,6 +282,9 @@ __all__ = [
     "one_chat",
     "page_id",
     "pending",
+    "estimate",
+    "CAP_DAYS",
+    "EXPORTED",
     "read",
     "run",
     "strip_thinking",
@@ -339,19 +345,23 @@ def run(
     cancelled: Callable[[], bool] | None = None,
     settings: privacy.Settings | None = None,
     now: float | None = None,
+    everything: bool = False,
 ) -> dict:
     """One pass over pending() under LOCK (VaultError("busy") while another runs), newest
     first, STATE saved after each transcript. Returns counts: saved, updated, unchanged, failed
-    and each kind of skip; `stopped` when cancelled. `progress(done, total, seconds)` follows
-    each chat."""
+    and each kind of skip (`one_turn`: an exported chat with one question); `stopped` when
+    cancelled. `progress(done, total, seconds)` follows each chat. Exported chats older than
+    CAP_DAYS and one-turn ones are left out unless `everything`."""
     taint.check_config("the chat import")
     with vault.job_lock(LOCK, 0, BUSY), closing(State(vault)) as state:
-        todo = pending(vault, now, state.sigs())
+        todo = pending(vault, now, state.sigs(), everything)
         if not todo:
             return {}
         counts: Counter = Counter()
         evlog = EventLog(vault)
-        writer = Writer(vault, evlog, Ctx(vault, settings), _ledger(evlog.iter_events()))
+        writer = Writer(
+            vault, evlog, Ctx(vault, settings), _ledger(evlog.iter_events()), everything=everything
+        )
         started, pace = time.monotonic(), Pace(cancelled)
         if writer.ctx.folder:
             chat_archive.ensure_ignored(vault)  # an older vault: before a page lands there

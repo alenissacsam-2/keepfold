@@ -454,6 +454,8 @@ def test_guides_for_notes_and_calendar():
         "highlights",
         "mail",
         "selfchat",
+        "whatsapp",
+        "sheets",
         "location",
         "photos",
         "spotify",

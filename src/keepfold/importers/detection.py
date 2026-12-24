@@ -11,6 +11,8 @@ from keepfold.vault import VaultError
 
 from .files import _files
 from .notes import _is_note
+from .tabular import is_sheet
+from .whatsapp import is_whatsapp
 
 __all__ = [
     "_GEMINI_HEAD",
@@ -105,21 +107,28 @@ def _kind_from_content(path: Path, files: list, names: list[str], has_html: bool
             f"{Path(path).name} holds HTML activity but no "
             "Search, YouTube, Chrome or Gemini Apps rows Keepfold can read. " + takeout.READ_HINT,
         )
-    if any(more_sources.highlight_format(n, read) for n, _, _, read in files):
-        return "highlights"
-    if any(_is_note(n) for n in names):
-        return "notes"
-    if any(n.endswith(more_sources.DOC_SUFFIXES) for n in names):
-        return "docs"  # PDFs among notes (attachments) still mean notes
-    if any(n.endswith(voice_memos.AUDIO) for n in names):
-        return "voice-memos"  # last: a notes folder with a recording is still notes
-    return None
+    chat_txt = not any(n.endswith(".md") for n in names) and any(
+        n.endswith(".txt") and is_whatsapp(n, read(512)) for n, _, _, read in files
+    )
+    # the first that holds wins: a WhatsApp .txt before notes (which would take it), PDFs among
+    # notes (attachments) still mean notes, a Notion export's .csv databases still mean notes,
+    # and a notes folder with a recording is still notes
+    found = (
+        ("highlights", any(more_sources.highlight_format(n, read) for n, _, _, read in files)),
+        ("whatsapp", chat_txt),
+        ("notes", any(_is_note(n) for n in names)),
+        ("docs", any(n.endswith(more_sources.DOC_SUFFIXES) for n in names)),
+        ("sheets", any(is_sheet(n) for n in names)),
+        ("voice-memos", any(n.endswith(voice_memos.AUDIO) for n in names)),
+    )
+    return next((kind for kind, hit in found if hit), None)
 
 
 def detect(path: Path) -> list[str]:
     """The importers an export needs, in order: "chats" (claude.ai, ChatGPT, Gemini,
     Perplexity), "takeout" (Search, YouTube, Chrome activity), "calendar", "notes", "anki"
-    (an .apkg/.colpkg export or Anki's profile collection) and the rest of SOURCES' kinds."""
+    (an .apkg/.colpkg export or Anki's profile collection), "whatsapp" (a chat .txt), "sheets"
+    (.csv, .tsv, .xlsx) and the rest of SOURCES' kinds."""
     from keepfold import anki, more_sources  # they import this package
     from keepfold.browse import takeout  # takeout imports this package
 

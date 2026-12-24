@@ -18,6 +18,7 @@ coarse daily summary, never other people's text, addresses, coordinates or files
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections import Counter, defaultdict
@@ -26,6 +27,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from keepfold import importers, sources, voice_memos
+from keepfold.importers.mbox import MboxScan
 from keepfold.vault import VaultError
 
 LOCAL = sources.Audience.LOCAL
@@ -117,28 +119,15 @@ def own_text(body: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", body).strip()
 
 
+@functools.lru_cache(maxsize=1 << 14)  # a mailbox repeats its senders
 def _addr(value) -> str:
     from email.utils import parseaddr
 
     return parseaddr(str(value or ""))[1].lower()
 
 
-def _labels(head) -> set[str]:
-    return {x.strip().lower() for x in str(head.get("X-Gmail-Labels") or "").split(",")}
-
-
-def _head(box, key):
-    """A message's headers only, read up to the blank line (the first pass)."""
-    from email import policy
-    from email.parser import BytesHeaderParser
-
-    lines = []
-    with box.get_file(key) as f:
-        for line in iter(f.readline, b""):
-            if line in (b"\n", b"\r\n"):
-                break
-            lines.append(line)
-    return BytesHeaderParser(policy=policy.default).parsebytes(b"".join(lines))
+def _labels(text: str) -> set[str]:
+    return {x.strip().lower() for x in text.split(",")}
 
 
 def _names(msg) -> str:
@@ -189,70 +178,55 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " …"
 
 
-def _open_box(path: Path):
-    """(the open mbox, {key: its headers or None when malformed}); None when not an mbox."""
-    import mailbox
-
+def _open_box(path: Path) -> MboxScan | None:
+    """The scanned .mbox (importers.mbox), or None when it cannot be opened."""
     try:
-        box = mailbox.mbox(path, create=False)
-        keys = list(box.iterkeys())
-    except OSError, mailbox.Error, ValueError:
+        return MboxScan(path)
+    except OSError:
         return None
-    heads = {}
-    for k in keys:
-        try:
-            heads[k] = _head(box, k)
-        except Exception:  # noqa: BLE001 - email raises many types on a malformed message
-            heads[k] = None
-    return box, heads
 
 
-def _sent_from(path: Path, heads: dict) -> set[str]:
+def _sent_from(path: Path, box: MboxScan) -> set[str]:
     """The owner's addresses in one box: the senders of its messages labelled Sent; in a box
     with no Gmail labels (a mail app's export), every sender when the box is a Sent folder."""
-    heads = [h for h in heads.values() if h]
-    if any(h.get("X-Gmail-Labels") for h in heads):
-        return {_addr(h["From"]) for h in heads if "sent" in _labels(h)}
-    return (
-        {_addr(h["From"]) for h in heads}
-        if re.search(r"\bsent\b", path.stem, re.IGNORECASE)
-        else set()
-    )
+    if any(box.labels(i) for i in range(len(box))):
+        return {_addr(box.sender(i)) for i in range(len(box)) if "sent" in _labels(box.labels(i))}
+    if re.search(r"\bsent\b", path.stem, re.IGNORECASE):
+        return {_addr(box.sender(i)) for i in range(len(box))}
+    return set()
 
 
-def _skip_reason(head, owners: set[str], seen: set) -> str | None:
-    """Why a message of a box is not the owner's, or None. A kept message's id joins `seen`."""
-    if head is None:
-        return "malformed message"
-    labels = _labels(head)
+def _skip_reason(box: MboxScan, i: int, owners: set[str], seen: set) -> str | None:
+    """Why message `i` of a box is not the owner's, or None. A kept message's id joins `seen`."""
+    labels = _labels(box.labels(i))
     if "draft" in labels or "drafts" in labels:
         return "a draft"
-    if _addr(head["From"]) not in owners:
+    if _addr(box.sender(i)) not in owners:
         return "not sent by you"
-    mid = str(head["Message-ID"] or "").strip()
-    if mid and mid in seen:
-        return "the same message twice"
-    seen.add(mid)
+    if mid := box.mid(i):
+        if mid in seen:
+            return "the same message twice"
+        seen.add(mid)
     return None
 
 
-def _read_message(box, key) -> tuple[str, str] | str:
+def _read_message(box: MboxScan, i: int) -> tuple[str, str] | str:
     try:
-        return _message(box.get_bytes(key))
+        return _message(box.raw(i))
     except Exception:  # noqa: BLE001 - a broken charset, header or MIME part
         return "malformed message"
 
 
-def _mail_box(box, heads: dict, owners: set[str], months: dict, seen: set):
-    """Skip reasons for one open .mbox, filling `months` (month -> [(day, section)]). Only
+def _mail_box(box: MboxScan, owners: set[str], months: dict, seen: set):
+    """Skip reasons for one scanned .mbox, filling `months` (month -> [(day, section)]). Only
     mail from `owners` (`_sent_from` across all the boxes) is the owner's."""
-    if not heads:
+    if not len(box):
         yield "not an mbox file"
-    for key, head in heads.items():
-        if reason := _skip_reason(head, owners, seen):
+    for i in range(len(box)):
+        if reason := _skip_reason(box, i, owners, seen):
             yield reason
             continue
-        got = _read_message(box, key)
+        got = _read_message(box, i)
         if isinstance(got, str):
             yield got
         else:
@@ -288,16 +262,14 @@ def _read_boxes(boxes: list[Path], months: dict, seen: set):
             opened.append(_open_box(p))
             if not opened[-1]:
                 yield "not an mbox file"
-        owners = set().union(
-            *(_sent_from(p, o[1]) for p, o in zip(boxes, opened, strict=True) if o)
-        )
+        owners = set().union(*(_sent_from(p, o) for p, o in zip(boxes, opened, strict=True) if o))
         for o in opened:
             if o:
-                yield from _mail_box(*o, owners, months, seen)
+                yield from _mail_box(o, owners, months, seen)
     finally:
         for o in opened:
             if o:
-                o[0].close()
+                o.close()
 
 
 def _month_pages(months: dict, origin: str):

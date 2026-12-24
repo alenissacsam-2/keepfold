@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from keepfold import loops, sources
 from keepfold.vault import Vault, truthy
 
-from . import files
+from . import files, transcript
 from .files import NOTE_SUFFIXES, _day, _files
 from .guides import LABELS
 from .reporting import REPORT, _tier
@@ -166,10 +166,13 @@ def note_item(name: str, size: int, mtime: float, read) -> sources.Item | str:
         )
     rel = _clean(name)
     fm = _FRONT.match(text)
+    body = text[fm.end() :] if fm else text
+    if transcript.is_transcript(name, body):  # times and filler out; the key keeps the file
+        body = transcript.clean(body)
     return sources.Item(
         PurePosixPath(rel).stem,
         _day(mtime),
-        text[fm.end() :] if fm else text,
+        body,
         rel,
         private=bool(fm and _is_private(fm.group(1))),
         key=text,

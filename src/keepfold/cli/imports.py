@@ -306,13 +306,29 @@ def _import_chat_export(path: Path, source: str | None, *, dry_run: bool, tomb_v
         f"{chats.export_root()}. Run /keepfold to learn from them."
     )
     typer.echo(importers.report_line(name, got.report()))
+    if tomb_vault is not None and not dry_run:
+        _say_chat_caps(tomb_vault)
+
+
+def _say_chat_caps(vault) -> None:
+    """Before the chat pages are written: how many there will be, and what the caps leave out."""
+    from keepfold import chat_import
+
+    hint = chat_import.estimate(vault)
+    typer.echo(
+        f"{hint['waiting']} chats will become pages; chats with a single question"
+        + (f" and {hint['older']} older than 12 months" if hint["older"] else "")
+        + " are left out (keepfold import-chats --auto --all keeps them)."
+    )
 
 
 def _dry_note(dry_run: bool) -> str:
     return " (dry run: nothing written)" if dry_run else ""
 
 
-def _pick_source_and_tier(kind: str, path: Path | None, source: str | None, *, given, v, dry_run):
+def _pick_source_and_tier(
+    kind: str, path: Path | None, source: str | None, *, given, v, dry_run, me: str | None = None
+):
     """The source reader for `kind`, the tier it is imported at, and the flavor of a notes
     folder. A terminal is asked once per source, then the answer is remembered."""
     from keepfold import importers, more_sources, sources
@@ -323,6 +339,8 @@ def _pick_source_and_tier(kind: str, path: Path | None, source: str | None, *, g
         if kind == "notes"
         else importers.calendar_source(path)
         if kind == "calendar"
+        else importers.whatsapp_source(path, me)
+        if kind == "whatsapp"
         else more_sources.SOURCE_OF[kind](path)
     )
     ask = _ask_tier if given is None and is_terminal() else None
@@ -337,14 +355,40 @@ def _pick_source_and_tier(kind: str, path: Path | None, source: str | None, *, g
     return src, t, flavor
 
 
+def _stage_whatsapp(src, v, dry_run: bool) -> None:
+    """The owner's first-person sentences wait in Review (never saved as facts)."""
+    from keepfold.importers import whatsapp
+
+    if src.staged and not dry_run:
+        n = whatsapp.stage(v, src.staged)
+        typer.echo(f"{n} sentence{'s' * (n != 1)} about you wait in Review for your click.")
+
+
+def _link_citations(v) -> None:
+    """Papers that cite the same arXiv id or DOI become related."""
+    from keepfold.importers import citations
+
+    if n := citations.link_citations(v):
+        typer.echo(f"{n} page{'s' * (n != 1)} linked to papers that cite the same source.")
+
+
 def _import_tiered(
-    kind: str, path: Path | None, source: str | None, *, given, dry_run: bool, vault
+    kind: str,
+    path: Path | None,
+    source: str | None,
+    *,
+    given,
+    dry_run: bool,
+    vault,
+    me: str | None = None,
 ) -> None:
     """One kind of import that takes a tier: notes, a calendar, or a source of more_sources."""
     from keepfold import importers, more_sources, sources
 
     v = open_vault(vault)
-    src, t, flavor = _pick_source_and_tier(kind, path, source, given=given, v=v, dry_run=dry_run)
+    src, t, flavor = _pick_source_and_tier(
+        kind, path, source, given=given, v=v, dry_run=dry_run, me=me
+    )
     dry = _dry_note(dry_run)
     if t is sources.Audience.SKIP:
         typer.echo(f"{src.label}: skip, so nothing was imported.")
@@ -358,6 +402,10 @@ def _import_tiered(
         typer.echo(importers.report_line(importers.LABELS[r["source"]], r))
     elif kind in more_sources.SOURCE_OF:
         typer.echo(importers.report_line(src.label, sources.run(v, src, t, dry_run)) + dry)
+        if kind == "whatsapp":
+            _stage_whatsapp(src, v, dry_run)
+        if kind in ("docs", "zotero") and not dry_run:
+            _link_citations(v)
         if kind == "anki" and not dry_run:  # parent decks and concepts, once pages exist
             from keepfold import anki
 
@@ -401,6 +449,7 @@ ImportSource = Annotated[
         help="Force the kind: claude, chatgpt, gemini, perplexity, google-activity, "
         "obsidian, notion, notes, calendar, docs, repos, highlights, mail, "
         "selfchat (a WhatsApp chat with yourself, Telegram Saved Messages), "
+        "whatsapp (a chat with others: add --me), sheets (.csv, .xlsx), "
         "location (Google Timeline), photos (a photo folder), spotify, "
         "voice-memos (a folder of recordings), zotero (a Zotero library) or anki "
         "(Anki decks), hermes (Hermes Agent), or another memory tool: "
@@ -410,6 +459,23 @@ ImportSource = Annotated[
 ]
 
 ImportDryRun = Annotated[bool, typer.Option("--dry-run", help="Print counts only; write nothing.")]
+
+ImportMe = Annotated[
+    str | None,
+    typer.Option(
+        help="For a WhatsApp chat with other people: your own name as the chat shows it. Only "
+        "your messages are imported."
+    ),
+]
+
+ImportAll = Annotated[
+    bool,
+    typer.Option(
+        "--all",
+        help="Keep everything: Google activity older than 12 months, and (with import-chats "
+        "--auto) old and one-question chats. The default leaves them out.",
+    ),
+]
 
 ImportYes = Annotated[
     bool,
@@ -455,6 +521,8 @@ def import_cmd(
     home: ImportHome = None,
     private: Annotated[bool, typer.Option("--private", help="The same as --tier private.")] = False,
     tier: ImportTier = None,
+    me: ImportMe = None,
+    everything: ImportAll = False,
     vault: VaultOpt = None,
 ) -> None:
     """Import anything about you; the kind is detected from the file.
@@ -485,10 +553,16 @@ def import_cmd(
             _import_chat_export(path, source, dry_run=dry_run, tomb_vault=tomb_vault)
         elif kind == "takeout":  # also reads the browsers, as `browse import --takeout` does
             browse_import(
-                since=None, browser=None, profile=None, dry_run=dry_run, takeout=path, vault=vault
+                since=None,
+                browser=None,
+                profile=None,
+                dry_run=dry_run,
+                takeout=path,
+                everything=everything,
+                vault=vault,
             )
         else:
-            _import_tiered(kind, path, source, given=given, dry_run=dry_run, vault=vault)
+            _import_tiered(kind, path, source, given=given, dry_run=dry_run, vault=vault, me=me)
 
 
 CLIP_FILE_MAX = 1 << 20
