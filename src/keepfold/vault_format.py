@@ -22,7 +22,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CODE_FORMAT = 1  # the highest vault format this code may write
+CODE_FORMAT = 2  # the highest vault format this code may write
+LEGACY_FORMAT = 1  # what a vault in the kind-folder layout is stamped; the default
+# format 2 is the room folders (keepfold.rooms): an older Keepfold sees it as too_new, read-only
+ROOMS_LAYOUT, ROOMS_FORMAT = "rooms-1", 2
 STAMP = ".keepfold/format.json"
 # init and the app stamp a vault that has none (tests turn it off: conftest)
 AUTO_STAMP = True
@@ -223,6 +226,31 @@ def save(vault, stamp: dict) -> None:
     vault._track(path)
 
 
+def layout(root) -> str | None:
+    """The stamp's `layout` id (`rooms-1`); None for a legacy vault, or one with no stamp."""
+    got = state(root).stamp.get("layout")
+    return got if isinstance(got, str) else None
+
+
+def with_layout(stamp: dict, name: str | None) -> dict:
+    """A copy of `stamp` set to layout `name`: `rooms-1` gets format 2 and the `dirs` map of every
+    kind's folders in it; None is the legacy layout again (format 1, no `layout`, the chat folder
+    alone in `dirs`), which an undo writes. Other keys, and the `dirs` of kinds this code does
+    not know, are kept."""
+    from keepfold.vault import Vault  # here: vault imports this module
+    from keepfold.vault.schema import CHAT_ARCHIVE
+
+    out = {k: v for k, v in stamp.items() if k != "layout"}
+    kept = {k: v for k, v in (out.get("dirs") or {}).items() if k not in Vault.KIND_DIRS}
+    if name is None:
+        return {**out, "format": LEGACY_FORMAT, "dirs": {**kept, "resource": [CHAT_ARCHIVE]}}
+    if name != ROOMS_LAYOUT:
+        raise ValueError(f"unknown vault layout {name!r}")
+    dirs = {k: [Vault.ROOM_DIRS.get(k, d)] for k, d in Vault.KIND_DIRS.items()}
+    dirs["resource"].append(Vault.ROOM_CHATS)
+    return {**out, "layout": name, "format": ROOMS_FORMAT, "dirs": {**kept, **dirs}}
+
+
 def declared_dirs(root) -> list[str]:
     """Every page folder the stamp declares (`dirs`, any kind, even one this code does not
     know), vault-relative; folders that are not plain relative names are dropped."""
@@ -266,7 +294,7 @@ def write_stamp(vault, *, created: bool = False) -> bool:
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         by = _version()
         stamp = {
-            "format": CODE_FORMAT,
+            "format": LEGACY_FORMAT,
             "vault_id": (old or {}).get("vault_id") or str(ULID()),
             "created_by": by if created else "pre-1.0",
             "created_at": now if created else None,
@@ -284,7 +312,7 @@ def write_stamp(vault, *, created: bool = False) -> bool:
                 fields={
                     "payload": {
                         "note": "format",
-                        "format": CODE_FORMAT,
+                        "format": LEGACY_FORMAT,
                         "vault_id": stamp["vault_id"],
                         "applied": stamp["applied"],
                         "by": by,

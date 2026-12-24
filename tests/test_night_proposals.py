@@ -255,7 +255,8 @@ def test_review_lists_waiting_proposals_as_shown_text(app, vault):
     assert "SQLite" in card["after"] and card["sources"] == ["Chat c1"] and card["why"]
     assert view["more"] >= 1
     status, after, _, _ = _click(app, {"pid": pid, "answer": "dismiss"})
-    assert status == 200 and after["night"] == []
+    assert status == 200 and after == {"ok": True}
+    assert call(app, "GET", "/api/review")[1]["night"] == []
 
 
 # ---- a paused producer hides only its own kind of card --------------------------------

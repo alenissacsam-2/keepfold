@@ -8,13 +8,13 @@ import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from keepfold import prefetch
+from keepfold import prefetch, rooms, vault_format
 
 from .errors import VaultError, invalid
 from .lockfile import LockMixin
 from .note import Note
 from .reading import ReadMixin
-from .schema import CHAT_ARCHIVE, ID_RE
+from .schema import CHAT_ARCHIVE, ID_RE, ROOM_CHATS
 from .writing import WriteMixin
 
 log = logging.getLogger(__package__)
@@ -24,6 +24,7 @@ __all__ = [
     "_bump",
     "read_notes",
     "on_track",
+    "logical",
     "Vault",
 ]
 
@@ -90,14 +91,27 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         "browse": "browse",  # generated day pages; browse/private/ is not read
         "rollup": "rollups",  # keepfold.rollups: generated week, month and year pages
     }
+    # A kind's folder in the rooms layout (keepfold.rooms decides the rooms); browse has none.
+    ROOM_DIRS = rooms.room_dirs(KIND_DIRS)
+    ROOM_CHATS = ROOM_CHATS  # the chat pages' folder in the rooms layout
     # more folders a kind's pages may sit in, read like its own; a new page goes to the main
     # folder unless create_note names one of these (keepfold.chat_archive)
-    EXTRA_DIRS = {"resource": (CHAT_ARCHIVE,)}
+    EXTRA_DIRS = {"resource": (CHAT_ARCHIVE, ROOM_CHATS)}
 
     @classmethod
     def dirs(cls, kind: str) -> tuple[str, ...]:
-        """A kind's folders, vault-relative: its own, then EXTRA_DIRS."""
-        return (cls.KIND_DIRS[kind], *cls.EXTRA_DIRS.get(kind, ()))
+        """A kind's folders, vault-relative, in both layouts so a half-moved vault reads whole:
+        the room folder, the legacy one, then EXTRA_DIRS. A folder that is not there costs a
+        reader one failed scandir."""
+        room = cls.ROOM_DIRS.get(kind)
+        return (*((room,) if room else ()), cls.KIND_DIRS[kind], *cls.EXTRA_DIRS.get(kind, ()))
+
+    def home(self, kind: str) -> str:
+        """The folder a new page of `kind` goes in: the room folder when the format stamp says
+        layout `rooms-1`, else the legacy one (a vault with no stamp is legacy)."""
+        if vault_format.layout(self.root) == vault_format.ROOMS_LAYOUT and kind in self.ROOM_DIRS:
+            return self.ROOM_DIRS[kind]
+        return self.KIND_DIRS[kind]
 
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -141,25 +155,20 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         return {p for p, n in list(self.written.items()) if n > mark}
 
     def path_for(self, kind: str, id: str) -> Path:
-        """The file of page `id` of `kind`: in its folder, or in one of the kind's extra folders
-        when the page is there. VaultError for an unknown kind, a bad id or a path outside."""
+        """The file of page `id` of `kind`: in whichever of the kind's folders (`dirs`) holds it,
+        else in its `home` folder, where a new page goes. VaultError for an unknown kind, a bad id
+        or a path outside."""
         if kind not in self.KIND_DIRS:
             raise invalid(
                 f"Unknown kind '{kind}'; use one of {', '.join(self.KIND_DIRS)}.",
             )
         if not isinstance(id, str) or not ID_RE.fullmatch(id):
             raise VaultError("invalid_id", "IDs must match ^[a-z0-9][a-z0-9.-]{0,80}$.")
-        path = self._contained(self.root / self.KIND_DIRS[kind] / f"{id}.md")
-        if not path.is_file():  # an extra folder's page; else the main folder's path
-            return next(
-                (
-                    p
-                    for d in self.EXTRA_DIRS.get(kind, ())
-                    if (p := self._contained(self.root / d / f"{id}.md")).is_file()
-                ),
-                path,
-            )
-        return path
+        home = self.home(kind)
+        for d in (home, *(d for d in self.dirs(kind) if d != home)):
+            if (p := self.root / d / f"{id}.md").is_file():
+                return self._contained(p)
+        return self._contained(self.root / home / f"{id}.md")  # not there yet: where it goes
 
     def _contained(self, path: Path) -> Path:
         p = Path(path)
@@ -167,3 +176,21 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         if not p.is_relative_to(self.root):
             raise VaultError("invalid_id", "The path must stay inside the vault.")
         return p
+
+
+# (room folder, legacy folder) pairs for `logical`, chats included
+_TO_LEGACY = (
+    *((room, Vault.KIND_DIRS[kind]) for kind, room in Vault.ROOM_DIRS.items()),
+    (ROOM_CHATS, CHAT_ARCHIVE),
+)
+
+
+def logical(rel: str) -> str:
+    """A vault-relative path with a room folder mapped back to its legacy one (`4-knowledge/
+    concepts/x.md` -> `concepts/x.md`, `1-me/core.md` -> `me/core.md`, `8-episodes/chats/c.md` ->
+    `archive/chats/c.md`); any other path comes back as it is. Pure and forward-slash: the
+    prefix checks and refs that name the legacy folders (`people/`, `me/`) wrap a path in it."""
+    for room, legacy in _TO_LEGACY:
+        if rel == room or rel.startswith(room + "/"):
+            return legacy + rel[len(room) :]
+    return rel

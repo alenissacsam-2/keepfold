@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { Btn, HoldBtn, Kbd, Pill, Tile } from './kit';
 import Tip from './Tip';
 import { post } from './actions';
+import { api } from './api';
 import { confirmDialog, savePulse, toast } from './feedback';
 import { reduced } from './hooks';
 import { t, tr } from './i18n';
@@ -16,10 +17,105 @@ import './cards.css';
    card leaves, the next one comes in and focus stays at its index. Every text is the server's, drawn as text. */
 
 // what outlives a redraw: the cards sent to the back of the queue (in the order they were sent), whether focus goes to the card
-// after the next draw, and a busy action
+// after the next draw, a busy action (Later, which is the one answer that waits), and the card a failed answer gives back
 export const skipped = new Set<string>();
-export const rs = { focus: false, busy: false };
+export const rs = { focus: false, busy: false, back: null as string | null };
 export const bump = createStore({ v: 0 }); // the queue draws again when this changes
+const redraw = () => bump.set({ v: bump.get().v + 1 });
+
+/* ---- answers: the click hands the work to a queue and the card goes at once ----
+   An answer's server work can take seconds (a Create files dozens of chats), so the page never waits for it. `answered` holds the cards
+   the owner has answered: the queue and the counts leave them out until the list is asked again, after the last answer settled. The POSTs
+   run one after another in the order of the clicks. Each answer ends in a toast; answers that finish together share one. A failed one puts
+   its card back, with the server's words in the toast. */
+export const answered = new Set<string>();
+const leaving = new Set<string>(); // answered, the card is still fading: a second press on it does nothing
+const fading = new Set<Promise<void>>(); // the cards still fading: the list is not asked again before they are gone
+/** The cards the owner has not answered yet. */
+export const open = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x) => !answered.has(x.id));
+
+type Job = { cx: Cx; ids: string[]; path: string; body: unknown; said?: string; many?: string; after?: () => void };
+const jobs: Job[] = [];
+let draining = false;
+let lastError = 0; // an error toast stays 6 s: no success toast may take its place
+const finished: Job[] = []; // answers done, not yet said
+let sayTimer = 0;
+let carry: Record<string, unknown> = {}; // what an answer sends besides "done" (the forget receipt) goes into the next view
+
+const restore = (ids: string[]) => {
+  ids.forEach((id) => { answered.delete(id); leaving.delete(id); });
+  rs.back = ids[0] ?? null;
+  rs.focus = true;
+  redraw();
+};
+
+/** The toast for the answers that finished together: its own words for one, the group's words when they share one, else a count. */
+function sayFinished() {
+  const done = finished.splice(0).filter((j) => j.said);
+  if (!done.length || Date.now() - lastError < 6000) return;
+  if (done.length === 1) return toast.ok(done[0].said!);
+  const many = done.every((j) => j.many && j.many === done[0].many) ? done[0].many! : t('{n} answers saved.');
+  toast.ok(many.replace('{n}', String(done.length))); // already in the page's language; a count only
+}
+
+async function runJob(j: Job): Promise<unknown> {
+  const r = await post(j.path, j.body);
+  if (!r) {
+    lastError = Date.now(); // post() toasted the error
+    restore(j.ids);
+    return null;
+  }
+  if (r.receipt_lines) carry = { receipt: r.receipt, receipt_lines: r.receipt_lines };
+  j.after?.();
+  finished.push(j);
+  clearTimeout(sayTimer); // answers that end within 0.4 s of each other share a toast
+  sayTimer = window.setTimeout(sayFinished, jobs.length ? 400 : 0);
+  return r;
+}
+
+/** After the last answer: the list asked again and drawn in place (no skeleton, nothing dims), then the answered cards are let go. */
+async function refresh(cx: Cx, last: unknown) {
+  const mine = [...answered];
+  let view = last && Array.isArray((last as { today?: unknown }).today) ? last : null; // a POST that sent the view whole
+  if (!view) view = await api('/api/review').catch(() => null);
+  if (!view) return; // the cards stay answered; the next refresh draws them
+  const send = { ...(view as object), ...carry };
+  carry = {};
+  rs.focus = true;
+  flushSync(() => {
+    cx.commit(send);
+    mine.forEach((id) => answered.delete(id));
+    redraw();
+  });
+}
+
+async function drain() {
+  if (draining) return;
+  draining = true;
+  try {
+    while (jobs.length) {
+      let cx: Cx | null = null, last: unknown = null;
+      while (jobs.length) {
+        const j = jobs.shift()!;
+        cx = j.cx;
+        last = await runJob(j);
+      }
+      await Promise.all([...fading]); // a card that is still leaving is let go after it, never before
+      if (cx) await refresh(cx, last);
+    }
+  } finally {
+    draining = false;
+  }
+}
+
+/** Put an answer in the queue (its POST starts when the ones before it are done). `ids`: the cards it answers; `many`: the words for two or
+ *  more of its kind ({n}). `now`: the cards go at once (an answer from a button that is not on the card, which has no fade of its own). */
+export function enqueue(job: Job, now = false) {
+  job.ids.forEach((id) => (now ? answered : leaving).add(id));
+  jobs.push(job);
+  if (now) { rs.focus = true; redraw(); }
+  void drain();
+}
 
 export type Variant = 'primary' | 'secondary' | 'ghost';
 export type Act = { text: string; aria: string; key?: 'y' | 'n' | 'r' | 's'; variant?: Variant; hold?: boolean; run: (card: HTMLElement | null) => unknown };
@@ -60,22 +156,24 @@ async function leave(el: HTMLElement | null, kind: Leave) {
   return () => a.cancel();
 }
 
-/** A POST answered with the section's new view: the card leaves, the view is drawn, focus stays at the same place in the queue. */
-export async function act(cx: Cx, card: HTMLElement | null, kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string) {
-  if (rs.busy) return;
-  rs.busy = true;
-  try {
-    const r = await post(path, body);
-    if (!r) return; // post() toasted the error: the card stays
-    toast.ok(said);
-    if (kind === 'keep') savePulse(card); // saved: the slip flies to the rail eyes
+/** An answer: the card leaves at once and the next one is ready; the POST goes in the queue (see `enqueue`). `many`: the toast's words when two or more of its kind finish together. */
+export async function act(cx: Cx, card: HTMLElement | null, kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string) {
+  const id = card?.dataset.key;
+  if (!id || leaving.has(id) || answered.has(id)) return;
+  enqueue({ cx, ids: [id], path, body, said, many });
+  if (kind === 'keep') savePulse(card); // saved: the slip flies to the rail eyes
+  const fade = (async () => {
     const done = await leave(card, kind === 'dismiss' ? 'drop' : 'keep');
-    rs.focus = true;
-    flushSync(() => cx.commit(r));
+    if (leaving.delete(id)) { // else the answer failed meanwhile and the card stays
+      answered.add(id);
+      rs.focus = true;
+      flushSync(redraw);
+    }
     done();
-  } finally {
-    rs.busy = false;
-  }
+  })();
+  fading.add(fade);
+  await fade;
+  fading.delete(fade);
 }
 /** Later: the card goes to the back of the queue; nothing is sent. */
 async function later(card: HTMLElement | null, id: string) {

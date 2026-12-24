@@ -5,12 +5,15 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from keepfold.rooms import ROOM_DIR
+
 from .errors import invalid
 
 __all__ = [
     "ID_RE",
     "PRIVATE_BROWSE_DIR",
     "CHAT_ARCHIVE",
+    "ROOM_CHATS",
     "SET_FIELD_WHITELIST",
     "TOOL_PROPS",
     "CUED_KINDS",
@@ -27,6 +30,8 @@ ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")
 PRIVATE_BROWSE_DIR = "browse/private"
 # C5: imported AI chat pages (resources), vault-relative; git-ignored, read like resources/
 CHAT_ARCHIVE = "archive/chats"
+# the same pages in the rooms layout (keepfold.rooms): Episodes/chats
+ROOM_CHATS = f"{ROOM_DIR['episodes']}/chats"  # 8-episodes/chats
 
 # The fields a tool may set, per kind. TOOL_PROPS are written only by set_tool_props.
 SET_FIELD_WHITELIST = {

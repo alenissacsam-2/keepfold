@@ -102,7 +102,7 @@ def test_stamp_written_once(v):
     assert vault_format.write_stamp(v) is True
     assert vault_format.write_stamp(v) is False
     data = json.loads((v.root / vault_format.STAMP).read_text(encoding="utf-8"))
-    assert data["format"] == vault_format.CODE_FORMAT == 1
+    assert data["format"] == vault_format.LEGACY_FORMAT == 1
     assert len(data["vault_id"]) == 26 and data["applied"] == []
     assert data["dirs"] == {"resource": ["archive/chats"]}
     assert data["created_by"] == "pre-1.0" and data["created_at"] is None

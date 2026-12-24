@@ -113,7 +113,8 @@ def test_a_paused_producer_leaves_review_and_status_offers_resume(root, app):  #
     (row,) = [r for r in app.status()["rows"] if r.get("resume")]
     assert row["resume"] == "corrections" and row["value"] == "Corrections you repeat paused"
     assert "20 of the last 20" in row["detail"]
-    view = app.review_resume({"producer": "corrections"})
+    app.review_resume({"producer": "corrections"})
+    view = app.review()  # the click answers only that it is written
     assert view["rules"] != [] and view["paused"] == []
     assert not [r for r in app.status()["rows"] if r.get("resume")]
     (c,) = [
