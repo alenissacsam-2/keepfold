@@ -158,6 +158,8 @@ class IndexStore(
         self._folds: dict[str, tuple[int, str, dict[str, Any]]] = {}
         self._depth = 0
         self._dirty: set[Path] = set()
+        # guards `_dirty` alone: a write never waits for a long `sync`, which holds `lock`
+        self._dirty_lock = threading.Lock()
         # (monotonic time, the server's scan mark) of the last full stat scan a server's view of
         # this store ran; the next view within RESCAN_S under the same mark skips its own
         # (tools.keepfold.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.

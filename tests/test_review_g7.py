@@ -121,7 +121,8 @@ def test_a_line_cut_in_most_primes_is_offered_and_keep_pins_it(root, app):  # no
         (a, 5, 6, 10)
     ]  # d was cut in 3 of 6: not most
     assert view["crowded"][0]["text"] == "Crowded line" and view["more"] == 1
-    view = app.review_crowded_keep({"id": a})
+    app.review_crowded_keep({"id": a})
+    view = app.review()  # the click answers only that it is written
     assert xray.settings(Vault(root))["pin"] == {xray.claim(a)}
     assert view["crowded"] == []  # pinned: prime serves it first from now on
     (c_,) = changes(root, "crowded")
@@ -145,11 +146,13 @@ def test_retire_on_a_crowded_card_counts_and_the_cap_is_shared(root, app):  # no
         book(root, f"old-{n}", 90)
     view = cards(root)
     assert len(view["crowded"]) == 3 and view["unused"] == []  # 3 a month, crowded first
-    view = app.review_retire({"id": view["crowded"][0]["id"]})
+    app.review_retire({"id": view["crowded"][0]["id"]})
+    view = app.review()  # the click answers only that it is written
     *_, c = changes(root, "preferences")
     assert (c["op"], c["card"]) == ("retire", "crowded")
     assert len(view["crowded"]) == 2 and view["unused"] == []  # 2 left this month
-    view = app.review_crowded_keep({"id": view["crowded"][0]["id"]})
+    app.review_crowded_keep({"id": view["crowded"][0]["id"]})
+    view = app.review()  # the click answers only that it is written
     assert len(view["crowded"]) == 1 and view["unused"] == []
     next_month = (
         (dt.date.fromisoformat(today()).replace(day=1) + dt.timedelta(days=32))
@@ -196,7 +199,8 @@ def test_unused_playbooks_keep_and_open(root, app, monkeypatch):  # noqa: F811
     assert app.open({"what": "page", "path": x["path"]})["obsidian"] is True
     assert opened[0].startswith("obsidian://open?path=") and "old-unused.md" in opened[0]
     # Keep: not asked again for 60 days
-    view = app.review_playbook_keep({"id": "old-unused"})
+    app.review_playbook_keep({"id": "old-unused"})
+    view = app.review()  # the click answers only that it is written
     assert view["unused"] == []
     (c,) = changes(root, "playbooks")
     assert (c["card"], c["hash"]) == ("unused", review.text_hash("old-unused"))
@@ -222,7 +226,8 @@ def test_the_api_escapes_and_guards_the_new_cards(root, app):  # noqa: F811
         assert call(a, "POST", "/api/review/crowded/keep", {"id": "c-zzzzz"})[0] == 404
         assert call(a, "POST", "/api/review/playbook/keep", {"id": "nope"})[0] == 404
         code, js, _, _ = call(a, "POST", "/api/review/crowded/keep", {"id": js["crowded"][0]["id"]})
-        assert code == 200 and js["crowded"] == []
+        assert code == 200 and js == {"ok": True}
+        assert call(a, "GET", "/api/review")[1]["crowded"] == []
     finally:
         srv.shutdown()
         srv.server_close()

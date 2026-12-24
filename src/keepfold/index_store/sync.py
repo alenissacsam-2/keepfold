@@ -28,7 +28,8 @@ class _SyncMixin:
     def mark_dirty(self, path: Path) -> None:
         """The `Vault._track` callback: `sync` reads this file next time (a page file only)."""
         if self._rel_kind(path) is not None:
-            with self.lock:
+            # not `lock`: a long sync holds that, and a click's write would wait for it
+            with self._dirty_lock:
                 self._dirty.add(Path(path))
 
     def pending(self) -> bool:
@@ -49,7 +50,8 @@ class _SyncMixin:
         if not seams.allowed(self.vault.root, "read"):  # an empty listing would drop every page
             return set()
         with self.lock:
-            dirty, self._dirty = self._dirty, set()
+            with self._dirty_lock:
+                dirty, self._dirty = self._dirty, set()
             wanted = None if paths is None else {Path(p) for p in paths} | dirty
             if self._bad_check:  # the background quick_check failed
                 self.quarantine("quick_check")
@@ -74,7 +76,8 @@ class _SyncMixin:
         if not _busy(e):
             return False
         log.warning("index store busy, will retry")
-        self._dirty |= wanted if wanted is not None else dirty
+        with self._dirty_lock:
+            self._dirty |= wanted if wanted is not None else dirty
         return True
 
     def _sync(
