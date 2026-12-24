@@ -261,3 +261,32 @@ def find(vault, ids: list[str], events=None) -> list[str]:
     events = list(EventLog(vault).iter_events() if events is None else events)
     want = set(ids)
     return [e["id"] for e in events if e.get("id") in want and writes(e)]
+
+
+def first_asks(vault, since: str) -> list[dict]:
+    """The AI apps whose first `keepfold_prime` in the X-ray ring came at or after `since` (a
+    stamp): [{client (display name), ts, lines (ids served)}], oldest first. The app toasts each
+    once ("Claude just asked Keepfold, got 3 lines"), so a person sees a new link work.
+    shortcut: the ring holds the last 500 calls, so an app whose first call it has since dropped
+    may read as new; a stored first-seen list if that ever shows."""
+    from keepfold import tonight, xray
+
+    first: dict[str, dict] = {}
+    for r in xray.rows(vault):
+        c = r.get("client")
+        if (
+            r.get("tool") == "keepfold_prime"
+            and isinstance(c, str)
+            and c not in tonight.OWN_CLIENTS
+        ):
+            first.setdefault(c, r)
+    out = [
+        {
+            "client": plain(xray.CLIENTS.get(c, c), 60),
+            "ts": r["ts"],
+            "lines": len(xray.block_ids(r.get("served"))),
+        }
+        for c, r in first.items()
+        if isinstance(r.get("ts"), str) and r["ts"] >= since
+    ]
+    return sorted(out, key=lambda x: x["ts"])

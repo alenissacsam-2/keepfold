@@ -150,8 +150,28 @@ def _vault_detail(v: dict, hot: bool) -> str:
     if hot:
         return t(TEMP_VAULT)
     if v["ok"]:
-        return t("Last indexed {when}.", when=v["last_index"] or t("not yet"))
+        return " ".join(
+            [t("Last indexed {when}.", when=v["last_index"] or t("not yet")), *_coverage_lines(v)]
+        )
     return t("This folder is not a Keepfold notes folder yet.")
+
+
+def _coverage_lines(v: dict) -> list[str]:
+    """What search holds: "12,400 of 12,431 notes indexed, 31 failed.", and when some failed, the
+    line that answers "why isn't search finding my notes". Nothing before the first index."""
+    c = v.get("coverage")
+    if not c:
+        return []
+    n = {"indexed": f"{c['indexed']:,}", "notes": f"{c['notes']:,}", "failed": f"{c['failed']:,}"}
+    if not c["failed"]:
+        return [t("{indexed} of {notes} notes indexed.", **n)]
+    return [
+        t("{indexed} of {notes} notes indexed, {failed} failed.", **n),
+        t(
+            "Not finding a note in search? A note that failed cannot be found. Check that its "
+            "file opens as Markdown, then press Index my notes."
+        ),
+    ]
 
 
 def _vault_action(v: dict, hot: bool) -> dict | None:

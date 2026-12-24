@@ -74,5 +74,18 @@ export function receiptsTick() {
   }, () => {});
 }
 
+/* ---- A new AI app's first ask: its first keepfold_prime after this page opened toasts once, polled every 2 s ---- */
+const opened = isoAgo(0);
+const asked = new Set<string>();
+export function asksTick() {
+  api<{ asks?: { client: string; lines: number }[] }>('/api/receipts/asks?since=' + encodeURIComponent(opened), undefined, false, true).then((d) => {
+    for (const a of d?.asks ?? []) {
+      if (asked.has(a.client)) continue;
+      asked.add(a.client);
+      toast(tn(a.lines, '{app} just asked Keepfold and got {n} line.', '{app} just asked Keepfold and got {n} lines.', { app: a.client, n: a.lines }), { long: true });
+    }
+  }, () => {});
+}
+
 /** Quit: after the confirm (Stop Keepfold?), POST /api/quit, then the gone banner. */
 export const quit = () => post('/api/quit', {}).then((r) => r && gone(t('The Keepfold app has stopped. You can close this tab. {reopen}', { reopen: reopen() })));

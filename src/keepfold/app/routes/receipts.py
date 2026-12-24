@@ -13,11 +13,12 @@ from keepfold.events import DAY_ROLLOVER, EventLog, parse_ts
 EVENT_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 MAX_EVENTS = 1000  # one receipt's events: a minute of one client's writes
 
+_ASKS: dict = {}  # the last first_asks, kept by (vault, ring size and time, since)
 _LAST: dict = {}  # the last fold, kept by (vault, event files, since minute)
 
 
 class ReceiptsRoutes:
-    GET = {"/api/receipts": "receipts"}
+    GET = {"/api/receipts": "receipts", "/api/receipts/asks": "receipts_asks"}
     POST = {"/api/receipts/undo": "receipts_undo"}
 
     def receipts(self, query: dict | None = None) -> dict:
@@ -44,6 +45,25 @@ class ReceiptsRoutes:
             "undo_for": receipts.UNDO_FOR,
             "now": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
+
+    def receipts_asks(self, query: dict | None = None) -> dict:
+        """AI apps whose first prime came since `since` (keepfold.receipts.first_asks); the page
+        polls it every 2 s, so the ring's size and time key what it reads."""
+        from keepfold import receipts, xray
+
+        raw = ((query or {}).get("since") or [None])[0]
+        if not isinstance(raw, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", raw):
+            raise ValueError("since looks like 2026-12-03T10:00:00Z")
+        v = self._vault()
+        try:
+            st = (v.root / xray.RING).stat()
+            sig = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return {"asks": []}
+        key = (v.root, sig, raw)
+        if _ASKS.get("key") != key:
+            _ASKS.update(key=key, out=receipts.first_asks(v, raw))
+        return {"asks": _ASKS["out"]}
 
     def receipts_undo(self, body: dict) -> dict:
         from keepfold import receipts, undo

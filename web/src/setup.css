@@ -56,6 +56,17 @@ a.k-btn[data-variant="ghost"] { text-decoration: underline; }
 .gcard-top .st-tag { margin-inline-start: 0; }
 .gcard > .k-btn { flex: none; }
 .gcard-blurb { font-size: 13.5px; }
+.gcard-dial { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: 13px; }
+.gcard-dial dt { color: var(--tx2); }
+.gcard-dial dd { margin: 0; overflow-wrap: anywhere; }
+.silo h3 { margin: 0 0 4px; }
+.silo h4 { margin: 12px 0 4px; font-size: 14px; }
+.silo-grid { display: grid; gap: 8px 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .silo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.silo-grid textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.silo-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.silo-list li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.silo-out { margin-top: 12px; }
 @media (max-width: 599.98px) { .gcard { padding-inline: 16px; } }
 .gpanel-slot { grid-column: 1 / -1; min-width: 0; padding: 8px 16px 12px; }
 .gpanel { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold); }

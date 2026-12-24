@@ -11,8 +11,14 @@ from pathlib import Path
 from keepfold.app import actions, exports, status
 from keepfold.app.routes._common import IMPORTS, Busy, _bool
 
+LIST_MAX = 200_000  # characters of one pasted memory list
+MERGE_MAX = 100  # lines one click sends to Review
+
 
 class ImportsRoutes:
+    GET = {"/api/silo/dial": "silo_dial"}
+    POST = {"/api/silo": "silo", "/api/silo/merge": "silo_merge"}
+
     def auto_import(self) -> dict | None:
         """The live import, every AUTO_EVERY_S (browse.auto_import_hours 0 turns it off): only
         the new visits of the browsers and profiles imported before, quietly (no job: it takes
@@ -248,3 +254,51 @@ class ImportsRoutes:
         finally:
             if v.writes:
                 session._commit(v, "keepfold: forget a line", v.wrote_since(0))
+
+    # ---- Silo Diff: what each AI app knows about you, side by side (keepfold.review.silo) ----
+    def silo_dial(self) -> dict:
+        """The two lines of every import card: what enters, what stays out."""
+        from keepfold import source_dial
+
+        return {"dial": source_dial.dial()}
+
+    def silo(self, body: dict) -> dict:
+        """{"lists": {"chatgpt": "<pasted memories>", "claude": ..., "gemini": ...}}: what only
+        one app knows, what several know and where they disagree. Nothing is written."""
+        from keepfold import mem_paste
+        from keepfold.review import silo
+
+        lists = body.get("lists")
+        if not isinstance(lists, dict) or any(
+            k not in mem_paste.TOOLS or not isinstance(v, str) or len(v) > LIST_MAX
+            for k, v in lists.items()
+        ):
+            raise ValueError("Paste each app's memory list as text, under its app's name.")
+        lists = {k: v for k, v in lists.items() if v.strip()}
+        if len(lists) < 2:
+            raise ValueError("Paste the lists of at least two apps to compare.")
+        return silo.diff(lists)
+
+    def silo_merge(self, body: dict) -> dict:
+        """{"lines": [...]}: the lines the person picked go to Review as proposals; nothing
+        changes until they click there."""
+        from keepfold import session
+        from keepfold.review import silo
+
+        lines = body.get("lines")
+        if (
+            not isinstance(lines, list)
+            or not 0 < len(lines) <= MERGE_MAX
+            or not all(isinstance(x, str) and x.strip() for x in lines)
+        ):
+            raise ValueError(f"Pick up to {MERGE_MAX} lines to send to Review.")
+        v = self._vault()
+        with self.reviewing:
+            try:
+                n = silo.propose(v, [x.strip() for x in lines])
+            finally:
+                if v.writes:
+                    session._commit(
+                        v, "keepfold: lines from your AI apps wait in Review", v.wrote_since(0)
+                    )
+        return {"proposed": n}
