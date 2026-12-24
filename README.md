@@ -16,7 +16,7 @@
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)](#install)
 [![macOS 14+ on Apple silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20silicon-555555)](#on-a-mac-from-keepfold-070)
 [![Ubuntu 24.04+](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)](#on-ubuntu-from-keepfold-070)
-[![Works through MCP](https://img.shields.io/badge/MCP-Claude%20%7C%20Cursor%20%7C%20Codex%20%7C%20Gemini%20CLI-8A5700)](#using-it)
+[![Works through MCP](https://img.shields.io/badge/MCP-Claude%20%7C%20Cursor%20%7C%20Codex%20%7C%20Gemini%20CLI-BA4E36)](#using-it)
 [![License: MIT](https://img.shields.io/github/license/alenissacsam-2/keepfold)](LICENSE)
 [![alenissacsam-2/keepfold MCP server](https://glama.ai/mcp/servers/alenissacsam-2/keepfold/badges/score.svg)](https://glama.ai/mcp/servers/alenissacsam-2/keepfold)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-alenissacsam-2-keepfold-5ccffc21/badge.svg)](https://www.tensorblock.co/mcp/servers/github-alenissacsam-2-keepfold-5ccffc21)
