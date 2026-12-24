@@ -31,17 +31,24 @@ def test_an_empty_log_gives_the_clock(tmp_path):
 
 
 def test_the_newest_of_the_last_lines_counts_even_out_of_order(tmp_path):
-    soon = ts(timedelta(hours=1))
+    soon = ts(timedelta(minutes=50))
     write(tmp_path, "s1", [ts(timedelta(minutes=-5)), soon, ts(timedelta(minutes=-30))])
     assert eventclock.newest_ts(tmp_path) == soon
     assert eventclock.server_now(tmp_path).strftime(FMT) == soon
 
 
-def test_a_log_more_than_a_day_ahead_or_a_torn_last_line_is_ignored(tmp_path):
+def test_a_log_more_than_an_hour_ahead_or_a_torn_last_line_is_ignored(tmp_path):
     path = write(tmp_path, "s1", [ts(timedelta(days=3))])
     assert abs(eventclock.server_now(tmp_path) - datetime.now(UTC)) < timedelta(seconds=5)
     path.write_bytes(path.read_bytes() + b'{"id": "torn", "ts": "2026-')
     assert eventclock.newest_ts(tmp_path) == json.loads(path.read_bytes().split(b"\n")[0])["ts"]
+
+
+def test_a_newest_stamp_23_hours_ahead_is_ignored(tmp_path):
+    write(tmp_path, "s1", [ts(timedelta(hours=23))])
+    assert abs(eventclock.server_now(tmp_path) - datetime.now(UTC)) < timedelta(seconds=5)
+    assert eventclock.too_far(ts(timedelta(hours=2)))
+    assert not eventclock.too_far(ts(timedelta(minutes=50)))
 
 
 def test_the_file_written_last_is_the_one_read(tmp_path):
@@ -57,7 +64,7 @@ def test_the_file_written_last_is_the_one_read(tmp_path):
 def test_a_50k_line_log_is_read_in_milliseconds(tmp_path):
     base = datetime.now(UTC) - timedelta(days=30)
     stamps = [(base + timedelta(seconds=i)).strftime(FMT) for i in range(50_000)]
-    soon = ts(timedelta(hours=2))
+    soon = ts(timedelta(minutes=50))
     stamps[-3] = soon  # a merged line out of order near the end
     write(tmp_path, "s1", stamps)
     t0 = time.perf_counter()

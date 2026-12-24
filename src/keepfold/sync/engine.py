@@ -136,7 +136,8 @@ def _receive(vault: Vault, folder: Path, state: dict, kid: str, *, me: str, repo
                 raise VaultError("bundle_replay", "A bundle repeats one already applied.")
             counts = apply.apply_bundle(vault, state, got)
         except VaultError as e:
-            report.problems.append(f"{kid}/{seq}: {e.code}")
+            said = f" ({e})" if e.code == "clock_ahead" else ""  # its fix is the person's to do
+            report.problems.append(f"{kid}/{seq}: {e.code}{said}")
             return
         state["peers"][kid] = seq
         state["resolve"] = state["resolve"] or counts["conflict"] > 0  # owed until it ran

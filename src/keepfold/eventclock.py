@@ -3,8 +3,9 @@
 Sync merges events from devices whose clocks differ. A new event is stamped `max(now, the newest
 ts at the end of the log)`, so it is never ordered before an event already here (which sync's
 cursor would also skip sending). The newest only counts when it is at most `FUTURE_LIMIT` ahead of
-the clock: a log dated further ahead is another clock's mistake and is ignored, and an incoming
-event that far ahead is held back (`keepfold.sync.apply`).
+the clock: a log dated further ahead is another clock's mistake and is ignored (a new event then
+sorts before it by `(ts, id)`; voids and refs are read by id, so that order does not matter), and an
+incoming event that far ahead is held back (`keepfold.sync.apply`).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-FUTURE_LIMIT = timedelta(hours=24)
+FUTURE_LIMIT = timedelta(hours=1)  # a peer's clock can move this device's stamps, days and
+# forget grace by at most this
 TAIL_BYTES = (
     64 << 10
 )  # most events fit several times; one over it (up to 256 KB) is skipped: no read
