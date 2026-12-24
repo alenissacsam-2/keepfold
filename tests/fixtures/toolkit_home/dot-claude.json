@@ -11,7 +11,7 @@
     "magicui-mcp"
    ],
    "env": {
-    "API_TOKEN": "sk-FAKE-SECRET-VALUE-1234"
+    "API_TOKEN": "sk-FAKE-SECRET-VALUE-ABCD"
    }
   },
   "keepfold": {

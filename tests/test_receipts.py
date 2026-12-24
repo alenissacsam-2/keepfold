@@ -58,7 +58,7 @@ WRITE_TOOLS = sorted(
 )
 HOOK_TAGS = sorted(re.search(r"\(([a-z|]+)\)", tags.TAG.pattern).group(1).split("|"))
 HOUSE_DIRS = (".keepfold/", "events/", ".git/", "sessions/", "journal/")
-HOUSE_FILES = ("Today.md", "log.md", ".gitignore")
+HOUSE_FILES = ("Today.md", "index.md", "log.md", ".gitignore")  # index.md: a derived view
 CLAIM_PAGES = {f"me/{p}.md" for p in claims.PAGES}
 PROPS = re.compile(r"^keepfold_(status|next):.*\r?\n", re.MULTILINE)
 
@@ -438,6 +438,23 @@ def _night_ann(request, monkeypatch):
     )
 
 
+def _night_index(request, monkeypatch):
+    r = request.getfixturevalue("root")  # Rewrites index.md, a derived view (housekeeping)
+    app = SimpleNamespace(root=r, read_only=lambda: False)
+    return check(
+        r, lambda: passes._passes["index"](app, time.monotonic() + 60), monkeypatch, write=False
+    )
+
+
+def _night_toolkit(request, monkeypatch):
+    r = request.getfixturevalue("root")  # Keeps the skills catalog under .keepfold only
+    request.getfixturevalue("home")  # the owner's real skill folders are never scanned
+    app = SimpleNamespace(root=r)
+    return check(
+        r, lambda: passes._passes["toolkit"](app, time.monotonic() + 60), monkeypatch, write=False
+    )
+
+
 NIGHT = {
     "file": _night_file,
     "extract": _night_extract,
@@ -446,6 +463,8 @@ NIGHT = {
     "brain": _night_brain,
     "ann": _night_ann,
     "nli": _night_nli,
+    "index": _night_index,
+    "toolkit": _night_toolkit,
 }
 
 
@@ -453,10 +472,10 @@ NIGHT = {
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
-    if name in ("lint", "edges", "brain", "ann", "nli"):
+    if name in ("lint", "edges", "brain", "ann", "nli", "index", "toolkit"):
         assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
-        # events of edges and nli are bookkeeping (receipts.writes skips them); brain and ann
-        # keep caches under .keepfold only
+        # events of edges and nli are bookkeeping (receipts.writes skips them); brain, ann and
+        # toolkit keep caches under .keepfold only; index rewrites index.md (house, like Today.md)
         return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 

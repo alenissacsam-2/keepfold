@@ -93,6 +93,9 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `model` (`download`, `build`, `status`) | The local search model |
 | `index rebuild` (`--vectors`) | Rebuild the search index from your notes folder; `--vectors` also rebuilds the search vectors |
 | `browse` (`scan`, `import`, `status`, `pair`, `serve`) / `llm status` | Your browsing as day pages, filtered on this laptop / the optional local LLM |
+| `routines` (`list`, `on`, `off`, `set`, `test`, `run`) | The timed rules the app runs: a weekly review, the night passes, a backup |
+| `devices` (`pair`, `approve`, `join`, `list`, `revoke`) | Pair a new computer with this notes folder, list your devices, revoke one |
+| `toolkit` (`scan`, `list`, `tag`, `decline`, `taste`, `report`) | The skills and tools your AI apps have, which skill to use for which kind of task, and your taste |
 | `exclude add\|list\|remove` | Folders where Keepfold stays off (e.g. a work repo) |
 | `watch add\|list\|remove` | Folders (or Zotero) the app imports by itself: their new and changed files, every 10 minutes |
 | `voice import` / `forget` / `kill` / `access` | Your writing samples / delete a person's page / emergency stop / what was read as you |
