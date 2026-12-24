@@ -888,7 +888,7 @@ class EventLog:
         for s in _strings([fields, grader, key]):
             scan_secrets(s)
 
-        now = now or eventclock.server_now(self.view().events)
+        now = now or eventclock.server_now(self._dir())
         now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
         with self.vault.lock():
             keys = self._key_map() if key is not None else {}  # unkeyed: no repeat to find
