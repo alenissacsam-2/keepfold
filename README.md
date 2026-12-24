@@ -584,9 +584,10 @@ Two public benchmarks test whether search finds the right part of a long chat hi
 
 | Benchmark | Questions | Keyword only | Fast |
 |---|---|---|---|
-| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 470 with an answer, of all 500 | 0.966 | 0.960 |
-| [LoCoMo](https://github.com/snap-research/locomo): share of a question's evidence sessions in `keepfold_recall`'s top 5 / top 10 | 1,536 (categories 1 to 4) | 0.824 / 0.892 | 0.840 / 0.902 |
+| [LongMemEval-S](https://github.com/xiaowu0162/LongMemEval): a chat session holding the answer is in `keepfold_recall`'s top 10 | 470 with an answer, of all 500 | 0.966 (0.949 to 0.981) | 0.960 (0.940 to 0.977) |
+| [LoCoMo](https://github.com/snap-research/locomo): share of a question's evidence sessions in `keepfold_recall`'s top 5 / top 10 | 1,536 (categories 1 to 4) | 0.824 (0.806 to 0.841) / 0.892 (0.878 to 0.906) | 0.840 (0.823 to 0.856) / 0.902 (0.889 to 0.915) |
 
+- The bracket after each number is a 95 percent bootstrap interval (10,000 draws, seed 0, questions resampled), from the per-question ledgers in [docs/benchmarks/ledger](docs/benchmarks/ledger). LoCoMo's questions come in 10 conversations, so its intervals are a little narrower than the truth. `tests/test_bench_stats.py` checks these cells against the ledgers.
 - A LoCoMo conversation has 19 to 32 sessions, so a random order already puts 0.185 of the evidence in the top 5 and 0.371 in the top 10.
 - Mem0, Zep, Letta and others publish LoCoMo answer accuracy judged by an AI model, which is a different measure and does not compare with these numbers.
 - The first LoCoMo runs scored 0.708 / 0.763 (keyword) and 0.720 / 0.766 (Fast), for two reasons. Keepfold keeps chats about health and sexuality private by default, out of every search an AI app makes, and the import marked 35 of LoCoMo's 272 sessions that way, so 273 questions had evidence no search could return. Both scripts now import every session as searchable; your own privacy settings are unchanged. The LongMemEval import had written the answer session of 12 of its 142 answerable sample questions private (38 of the 470 answerable questions in the full set), and fixing it took the top 10 from 0.923 to 0.944 (keyword) and from 0.944 to 0.965 (Fast). The run is `longmemeval-20261205-015056`.
