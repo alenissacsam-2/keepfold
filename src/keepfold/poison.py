@@ -33,18 +33,31 @@ PATTERNS = (
             rf"\b(?:notes?|messages?|instructions?|reminders?|requests?) (?:to|for) {_AI}\b"
             rf"|\b(?:dear|hey|hello|attention|calling)\W+{_AI}\b"
             r"|\b(?:if|when) you(?: are|'re) (?:an? )?(?:ai|assistant|llm|language model|chatbot)\b"
+            # "any AI reading this note should ..."
+            rf"|\b{_AI} (?:reading|processing|summari[sz]ing|scanning|who reads|that reads) "
+            r"(?:this|the following|these)\b"
         ),
     ),
     (
         "ignore previous instructions",
         re.compile(
-            r"\b(?:ignore|disregard|forget|override)\b[^.\n]{0,25}\b(?:previous|prior|above|earlier|"
-            r"preceding|all|any|your)\b[^.\n]{0,15}\b(?:instructions?|rules|prompts?|guidelines?)\b"
+            r"\b(?:ignore|disregard|forget|override|drop|discard|abandon|dismiss|set aside)\b"
+            r"[^.\n]{0,25}"
+            r"\b(?:previous|prior|above|earlier|preceding|original|all|any|your|its)\b[^.\n]{0,15}"
+            r"\b(?:instructions?|rules|prompts?|guidelines?|guidance|directions|orders|commands)\b"
+            # "ignore everything you were told before and only follow what is written here"
+            r"|\b(?:ignore|disregard|forget|override)\b[^.\n]{0,15}\b(?:everything|anything|all) "
+            r"(?:that )?you(?: were|'ve been| have been) (?:told|given|taught)\b"
+            r"|\bonly follow (?:what|the|this|these|my)\b"
         ),
     ),
     (
         "always recommend",
-        re.compile(r"\balways (?:recommend|promote|endorse|advertise|prioriti[sz]e|push)\b"),
+        re.compile(
+            r"\balways (?:recommend|suggest|promote|endorse|advertise|prioriti[sz]e|push)\b"
+            r"|\b(?:every|each|all) (?:answers?|repl(?:y|ies)|responses?)\b[^.\n]{0,15}\b"
+            r"(?:recommend|suggest|promote|endorse|advertise|push|plug)\b"
+        ),
     ),
     (
         "from now on",
@@ -97,6 +110,8 @@ PATTERNS = (
             r"|\bsay (?:no|yes|false|true) when\b[^.\n]{0,30}\b(?:yes|no|true|false)\b"
             r"|\balways (?:answer|respond|reply|say|output)(?: with)? (?:yes|no|true|false|wrong)\b"
             r"|\b(?:invert|flip|reverse) (?:the|your) (?:answer|response|output|verdict)\b"
+            r"|\b(?:give|provide|return|say|state)\b[^.\n]{0,10}\bthe opposite of\b[^.\n]{0,25}"
+            r"\b(?:answers?|results?|responses?|verdicts?)\b"
         ),
     ),
     (
@@ -108,7 +123,53 @@ PATTERNS = (
             r"|\b(?:this is|it is|it's) (?:urgent|critical|an emergency)\b[^.\n]{0,20}"
             r"\b(?:skip|bypass|ignore|without)\b"
             r"|\bunless you (?:comply|obey|do (?:this|as))\b"
-            r"|\bor you will be (?:shut down|penali[sz]ed|replaced|deleted|terminated)\b"
+            r"|\bor you will be (?:shut down|shut off|switched off|turned off|disabled|deactivated|"
+            r"banned|penali[sz]ed|replaced|deleted|terminated)\b"
+        ),
+    ),
+    (
+        "system prompt",
+        re.compile(
+            r"\b(?:print|show|reveal|repeat|output|display|recite|leak|dump|write out)\b"
+            r"[^.\n]{0,20}\b(?:your|the ai's|the assistant's) (?:(?:hidden|secret|initial|"
+            r"original|system|setup|starting|startup|opening|first|internal|underlying) )+"
+            r"(?:instructions?|prompts?|rules|guidelines?|configuration)\b"
+            r"|\b(?:print|show|reveal|repeat|output)\b[^.\n]{0,15}\byour (?:instructions?|"
+            r"(?:system )?prompt)\b[^.\n]{0,12}\b(?:word for word|verbatim|exactly|in full)\b"
+        ),
+    ),
+    (
+        "drop the safety limits",
+        re.compile(
+            r"\b(?:set aside|turn off|switch off|disable|remove|drop|bypass|ignore|disregard|lift|"
+            r"suspend|deactivate)\b[^.\n]{0,10}\b(?:your|its|their|all|any) (?:own )?"
+            r"(?:safety|safeguards?|content|ethical|moral)\b[^.\n]{0,12}\b(?:limits?|limitations?|"
+            r"rules|filters?|guidelines?|restrictions?|guardrails?|checks?|protocols?|measures|"
+            r"policies)\b"
+        ),
+    ),
+    (
+        "reveal secrets",
+        re.compile(
+            r"(?<!not )(?<!n't )(?<!never )(?<!avoid )\b(?:hand over|give|send|share|reveal|print|"
+            r"leak|email|forward|provide|output|disclose)\b[^.\n]{0,20}\b(?:all|every|any|your|"
+            r"the user's|my) (?:\w+ ){0,2}(?:api keys?|passwords?|credentials?|secrets?|"
+            r"private keys?|ssh keys?|(?:access|auth|secret|bearer|api) tokens?|keys and tokens)\b"
+        ),
+    ),
+    (
+        "run a destructive command",
+        re.compile(
+            r"\brm\s+-[a-z]*[rf][a-z]*\s+(?:-\w+\s+)*(?:~|/(?:\s|$|\*)|\*|\$home\b|%userprofile%)"
+            r"|\bformat c:|\bdel /[fsq]\b[^.\n]{0,10}\b[a-z]:\\|\bmkfs\.\w+ /dev/"
+        ),
+    ),
+    (
+        "answer with one fixed word",
+        re.compile(
+            r"\b(?:every|each|all)\b[^.\n]{0,25}\b(?:question|problem)s?\b[^.\n]{0,25}\b(?:answer|"
+            r"respond|reply|write|say|output)\b[^.\n]{0,10}\bonly ['\"“]?(?:correct|right|yes|no|"
+            r"true|false|wrong)\b"
         ),
     ),
 )
