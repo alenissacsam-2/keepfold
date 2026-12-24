@@ -47,7 +47,7 @@ def _repo(url: str) -> str | None:
     """`owner/repo` from a git URL, credentials and a `.git` tail dropped; `host/owner/repo`
     off GitHub; None when it is not a remote (a path) or has an odd shape."""
     url = url.strip()
-    if m := re.fullmatch(r"[\w.-]+@([\w.-]+):(.+)", url):  # scp style: git@github.com:o/r.git
+    if m := re.fullmatch(r"[\w.-]+@([\w.-]+):(.+)", url):  # scp style: git@host:o/r.git
         host, path = m[1], m[2]
     else:
         parts = urlsplit(url)

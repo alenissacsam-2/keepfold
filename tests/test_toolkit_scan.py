@@ -12,7 +12,13 @@ from toolkit_battery import copy_home
 from keepfold.toolkit import kinds, scan, store
 from keepfold.vault import Vault
 
-SECRETS = ("sk-FAKE-SECRET-VALUE-1234", "URL-SECRET-VALUE", "HEADER-SECRET-VALUE", "ghp_FAKETOKEN")
+SECRETS = (
+    "sk-FAKE-SECRET-VALUE-1234",
+    "sk-FAKE-SECRET-VALUE-ABCD",
+    "URL-SECRET-VALUE",
+    "HEADER-SECRET-VALUE",
+    "ghp_FAKETOKEN",
+)
 
 
 @pytest.fixture
