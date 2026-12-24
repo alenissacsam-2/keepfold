@@ -37,6 +37,7 @@ def _machine_checks() -> list[tuple]:
         doctor_mod.check_ai_apps(),
         *doctor_mod.check_plugin_hooks(),
         *doctor_mod.check_skills(),
+        doctor_mod.check_skill_use(),
     ]
 
 

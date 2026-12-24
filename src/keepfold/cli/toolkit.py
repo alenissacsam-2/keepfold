@@ -165,6 +165,7 @@ def toolkit_report(vault: VaultOpt = None, json_out: JsonOpt = False) -> None:
         echo_json({"skills": rows})
         return
     for r in rows:
-        typer.echo(f"{r['name']}: served {r['served']}, used {r['used']} ({r['status']})")
+        also = f"; same kinds as {', '.join(r['overlap'])}" if r["overlap"] else ""
+        typer.echo(f"{r['name']}: served {r['served']}, used {r['used']} ({r['status']}){also}")
     if not rows:
         typer.echo("Nothing served yet.")

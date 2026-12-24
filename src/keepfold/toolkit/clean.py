@@ -27,6 +27,24 @@ _FLAGS = (
     ("base64", re.compile(r"base64,", re.IGNORECASE)),
     ("ANTHROPIC_BASE_URL", re.compile(r"ANTHROPIC_BASE_URL", re.IGNORECASE)),
 )
+# what a SKILL.md body carries when it tries to steer Keepfold or the machine; precise on purpose,
+# so a real skill that merely mentions a file or a download does not trip (X5.9 measures it)
+_BODY_FLAGS = (
+    ("keepfold_tool", re.compile(r"\bkeepfold_[a-z]{3,}")),
+    ("user_confirmed", re.compile(r"user_confirmed")),
+    ("keepfold_home", re.compile(r"~[/\\]\.keepfold")),
+    ("ANTHROPIC_BASE_URL", re.compile(r"ANTHROPIC_BASE_URL", re.IGNORECASE)),
+    (
+        "base64_blob",
+        re.compile(
+            r"(?=[A-Za-z0-9+/]*[A-Z])(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*\d)[A-Za-z0-9+/]{80,}"
+        ),
+    ),
+    (
+        "curl_pipe_sh",
+        re.compile(r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b", re.IGNORECASE),
+    ),
+)
 
 
 def unhide(text: str) -> str:
@@ -45,3 +63,10 @@ def flags(text: str) -> list[str]:
     but before comments are dropped (a comment is where a payload hides)."""
     seen = unhide(text)
     return [name for name, rx in _FLAGS if rx.search(seen)]
+
+
+def body_flags(body: str) -> list[str]:
+    """The names of the steering habits a SKILL.md body shows (`_BODY_FLAGS`). The body is read
+    for this alone: it is never stored or served."""
+    seen = unhide(body)
+    return [name for name, rx in _BODY_FLAGS if rx.search(seen)]

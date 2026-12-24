@@ -101,6 +101,7 @@ def block(
     seen=(),
     limit: int = TOOLKIT_CHARS,
     rows=None,
+    client: str = "",
 ) -> Toolkit | None:
     """The toolkit block for `prompt`, or None. `events`: the live log's events (for the owner's
     claims); `runs`: procedures.cached_runs; `seen`: ids a chat was already served (`Toolkit.id`),
@@ -108,7 +109,7 @@ def block(
     meaning door; `rows`: a function giving the claim rows, when the caller keeps them (else they
     are folded here, only once a skill fits: a prompt that names no kind costs the match alone)."""
     asked = kinds.kinds_of(prompt)
-    snap = store.load(vault)
+    snap = held_by(store.load(vault), client)
     if not snap["skills"]:
         return None
     tid = f"{ID}-{'-'.join(asked[:2]) or 'task'}"
@@ -179,6 +180,18 @@ def find_text(res: match.Result, rows: list[dict]) -> str:
 ASK_WORDS = ("skill", "tool", "toolkit", "plugin", "mcp", "agent", "prefer", "favourite", "use")
 
 
+def held_by(snap: dict, client: str) -> dict:
+    """`snap` with only the skills the asking app `client` can run (ai_apps.registry): a skill
+    its client list does not name is never served to it. An app the registry does not know gets
+    the whole snapshot."""
+    from keepfold.ai_apps import registry
+
+    held = registry.skill_clients(client)
+    if held is None:
+        return snap
+    return {**snap, "skills": [s for s in snap["skills"] if held & set(s["clients"])]}
+
+
 def open_to(core) -> bool:
     """The toolkit shows to the owner's full view only: a reader, or a profile that limits the
     pages an app sees, gets no taste lines, so no block."""
@@ -199,6 +212,7 @@ def for_core(core, prompt: str, *, embed=None, seen=(), view=None) -> Toolkit | 
         embed=embed,
         seen=seen,
         rows=_claim_rows(core.vault, view),
+        client=core.sessions.client or "",
     )
 
 
@@ -247,7 +261,8 @@ def answer(core, query: str, limit: int | None, embed=None) -> dict:
     and what to ask. An empty query lists the kinds the owner has skills for."""
     if not open_to(core):
         return {"items": [], "next": "The toolkit is not shared with this app."}
-    snap = store.load(core.vault)
+    full = store.load(core.vault)
+    snap = held_by(full, core.sessions.client or "")
     if not snap["skills"]:
         return {"items": [], "next": "No toolkit yet; the owner runs `keepfold toolkit scan`."}
     view = core.log.view()
@@ -256,7 +271,7 @@ def answer(core, query: str, limit: int | None, embed=None) -> dict:
         return _kind_counts(snap)
     rows = claims.tiers(core.vault, view.events)
     asked = kinds.kinds_of(query)
-    vecs = _vectors(core.vault, snap, embed)
+    vecs = _vectors(core.vault, full, snap, embed)
     res = match.match(
         snap,
         query,
@@ -281,14 +296,15 @@ def answer(core, query: str, limit: int | None, embed=None) -> dict:
     }
 
 
-def _vectors(vault, snap: dict, embed) -> dict:
-    """The skills' vectors for `embed`, built now for any skill without one (an explicit ask can
-    wait for it; a prime never does)."""
+def _vectors(vault, full: dict, snap: dict, embed) -> dict:
+    """The vectors of `snap`'s skills for `embed`, built now for any skill of `full` (every
+    installed one, so the cache keeps its rows) without one (an explicit ask can wait for it; a
+    prime never does)."""
     if embed is None:
         return {}
     from keepfold.toolkit import vectors
 
-    vectors.build(vault, snap, embed)
+    vectors.build(vault, full, embed)
     return vectors.load(vault, snap, embed)
 
 
