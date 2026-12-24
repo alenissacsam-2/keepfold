@@ -112,17 +112,22 @@ def _want(dim: int, model: str = presets.MODEL) -> dict:
 
 
 def _stamp_ok(conn, dim: int, model: str, adopt: bool) -> bool:
-    """The store's stamp is `_want`. A legacy stamp (the same four values) counts too: the vectors
-    were made with the same prefixes, so with `adopt` it is upgraded in place, not emptied."""
-    got = vecstore.get_meta(conn, "settings")
-    if got == _want(dim, model):
+    """The store's stamp matches `_want` in everything but the runtime (kept for diagnostics: an
+    onnxruntime minor gives practically the same vectors, and a re-embed of a big vault takes
+    hours). A legacy stamp (the four old values) counts too: those vectors were made with the
+    same prefixes. With `adopt`, a stamp that differs only so is rewritten in place."""
+    got, want = vecstore.get_meta(conn, "settings"), _want(dim, model)
+    if got == want:
         return True
-    if got != _legacy(dim, model):
-        return False
-    if adopt:
+    same = isinstance(got, dict) and (
+        {k: v for k, v in got.items() if k != "runtime"}
+        == {k: v for k, v in want.items() if k != "runtime"}
+        or got == _legacy(dim, model)
+    )
+    if same and adopt:
         with vecstore.tx(conn):
-            vecstore.set_meta(conn, "settings", _want(dim, model))
-    return True
+            vecstore.set_meta(conn, "settings", want)
+    return same
 
 
 def _mem_key(root: Path, model: str):

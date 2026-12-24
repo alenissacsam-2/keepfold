@@ -106,6 +106,17 @@ def test_an_old_stamp_is_upgraded_in_place_not_emptied(tmp_path):
         assert vecstore.get_meta(con, "complete") is True
 
 
+def test_another_onnxruntime_minor_does_not_rebuild(tmp_path):
+    with _store(tmp_path, semantic.MODEL) as con:
+        vecstore.set_meta(con, "complete", True)
+        vecstore.set_meta(con, "settings", {**vector_cache._want(4), "runtime": "0.0"})
+    assert (con2 := vector_cache._connect(tmp_path, 4, write=False)) is not None  # a dry run too
+    con2.close()
+    with _store(tmp_path, semantic.MODEL) as con:
+        assert vecstore.get_meta(con, "complete") is True  # nothing was emptied
+        assert vecstore.get_meta(con, "settings")["runtime"] == vector_cache._runtime()
+
+
 def test_other_prefixes_empty_the_store_and_drop_the_complete_mark(tmp_path):
     with _store(tmp_path, semantic.MODEL) as con:
         vecstore.set_meta(con, "complete", True)
