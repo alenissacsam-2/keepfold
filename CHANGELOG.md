@@ -52,9 +52,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A device that joins a sync folder late is complete after one `keepfold sync now`: a device that finds a new computer on the list sends it every event and page once. A page that differs lands as a conflict copy, never lost.
 - A page you delete on one device is deleted on the others at the next sync, when they have not changed it since. A page changed on the other device stays and goes back. A forgotten page keeps its own, stronger path.
 - The app feels alive on entry: Home, Study, the Brain's list and the wrap-up fade and rise their tiles in (short, uneven, under 400 ms), and the counts and rings roll up each time you come back to a page. Under reduced motion, or with the Motion setting off, it is a fade only. The toast's close button, the Local badge and chat rows give more press feedback, hover tints show only for a real mouse, and the Copy button's "Copied" fades in.
+- Spreadsheets: `keepfold import grades.xlsx` (or a .csv, a .tsv, or a folder of them) makes one private page per sheet, with the header row and the first 500 rows as a table. Hidden sheets are skipped, and a row that does not fit its header is counted and left out.
+- WhatsApp chats with other people: `keepfold import chat.txt --me "Your Name"` keeps only your own lines, on private month pages. Sentences where you talk about yourself wait in Review, up to 20 a run.
+- Reimporting is a no-op: Zotero, Anki and a folder of documents remember what the last import saw, so a rerun reads nothing unchanged and a cancelled import goes on where it stopped.
+- Papers that cite the same arXiv id or DOI are linked as related after a documents or Zotero import. Nothing is fetched, and a public page never links to a private one.
+- Subtitle and transcript files (.srt, .vtt, timed transcripts) are imported as their spoken words, without cue numbers, timestamps or "um"s.
+- `keepfold_recall` tells the AI app how the search ran (keyword only, or keyword plus meaning) and how much of your vault has meaning vectors; `keepfold search --explain` names a code or file name you typed that no page holds.
 
 ### Changed
 
+- An import you start yourself from an exported chat file or Google Takeout skips chats older than 12 months and exported one-question chats by default, and shows the count first (`--all` keeps everything). The app's automatic chat import still keeps every new chat.
+- A large mailbox imports in one pass: a synthetic 2 GB mailbox took about 80 seconds with a peak of about 200 MB.
 - Automatic backups keep the newest 7 daily ones plus 4 weekly ones (was the newest 4, about 4 days with the daily backup routine). Manual, update and migrate backups keep their own counts. `keepfold doctor` shows a "Backup size" row.
 - A question made only of words like "start", "learn" or "recently" ("What did I do lately?") no longer lists pages that happen to hold those words. With no local model, Chat says what it can answer and shows the closest study answer. Recently and lately also put the newest matching pages first when a question does name a topic.
 - Practiced is counted apart from Solid everywhere a count shows (rings, percentages, "N of M solid", the week's wins, Lately, Coming up, exam readiness, `keepfold paths` and chat answers).
