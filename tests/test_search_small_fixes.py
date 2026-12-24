@@ -1,8 +1,7 @@
-"""P1-08 small search fixes: the score-multiplier bound, identifiers that no page holds, and what a
-recall says of its own index."""
+"""P1-08 small search fixes: the score-multiplier bound and identifiers that no page holds."""
 
 import pytest
-from conftest import FakeEmbed, note
+from conftest import note
 
 from keepfold import semantic
 from keepfold.mcp_server import Keepfold
@@ -46,17 +45,3 @@ def test_an_identifier_no_page_holds_is_reported_a_held_one_is_not(brain):
     got = semantic.unmatched(brain.index, "21CS045 21CS054 parse_config_v2 parse_conf_v3 notes.pdf")
     assert got == ["21CS054", "parse_conf_v3"]
     assert semantic.unmatched(brain.index, "what did I submit") == []  # plain words are no ids
-
-
-def test_recall_says_it_ran_keywords_only_without_the_model(brain):
-    out = brain.keepfold_recall("lab sheet")
-    assert out["index"] == {"arm": "keyword", "meaning_filled": None}
-
-
-def test_recall_reports_how_much_of_the_meaning_index_is_filled(root, monkeypatch):
-    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    monkeypatch.setattr(semantic.vector_fill, "FILL_LATER", False)  # embed in the call
-    note(root, "notes/car.md", "title: Car\n", "# Car\n\nMy vehicle is a car.")
-    out = Keepfold(Vault(root)).keepfold_recall("vehicle")
-    assert out["index"]["arm"] == "keyword + meaning"
-    assert 0 < out["index"]["meaning_filled"] <= 1

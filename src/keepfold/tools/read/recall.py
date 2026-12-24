@@ -386,24 +386,6 @@ class RecallTools:
             out["visits"] = _wrap("visits", "\n".join(seen))  # no page ids
         if serve.wanted(call.query) and (tk := serve.for_core(self, call.query)):
             out["toolkit"] = serve.wrapped(tk)  # the owner's skills and taste for this kind
-        out["index"] = self._index_state(call.topic)
-
-    def _index_state(self, topic: str) -> dict[str, Any]:
-        """{arm, meaning_filled}: which arms ran, and the share of pages the meaning index holds
-        (None without the model, or for a client with a withhold set: a count could probe it)."""
-        from keepfold import semantic
-
-        embed = semantic.embedder_at(self.vault.root)
-        if embed is None:
-            return {"arm": "keyword", "meaning_filled": None}
-        arm = "keyword + meaning" if semantic.cosine_counts(topic, embed) else "keyword"
-        if self.index._withheld:
-            return {"arm": arm, "meaning_filled": None}
-        dim = len(semantic.vector_fill.query_vector(embed, semantic.presets.QUERY_PREFIX + topic))
-        ids = semantic.vector_fill.search_vectors(self.index, embed, dim)[0]
-        notes = self.index._notes
-        filled = sum(1 for i in ids if i in notes) / len(notes) if notes else 1.0
-        return {"arm": arm, "meaning_filled": round(filled, 2)}
 
     def _as_of_range(self, as_of: str) -> tuple[str, str] | None:
         """`keepfold_recall`'s as_of (YYYY-MM-DD, or YYYY-MM for the whole month) as the (lo, hi)

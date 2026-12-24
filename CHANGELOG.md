@@ -57,7 +57,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Reimporting is a no-op: Zotero, Anki and a folder of documents remember what the last import saw, so a rerun reads nothing unchanged and a cancelled import goes on where it stopped.
 - Papers that cite the same arXiv id or DOI are linked as related after a documents or Zotero import. Nothing is fetched, and a public page never links to a private one.
 - Subtitle and transcript files (.srt, .vtt, timed transcripts) are imported as their spoken words, without cue numbers, timestamps or "um"s.
-- `keepfold_recall` tells the AI app how the search ran (keyword only, or keyword plus meaning) and how much of your vault has meaning vectors; `keepfold recall --explain` names a code or file name you typed that no page holds.
+- `keepfold recall --explain` names a code or file name you typed that no page holds.
 
 ### Changed
 
