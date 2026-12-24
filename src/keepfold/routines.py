@@ -5,9 +5,9 @@ A rule is `{id, trigger, action, on, quiet?, template?}`, kept in `.keepfold/rou
 rule, in the app or with `keepfold routines`: an AI app cannot (no MCP tool, and the server text
 says so).
 
-Triggers: `daily HH:MM`, `weekly <mon..sun> HH:MM`, `every <N>h`, `quiet <N>m` (no AI app has
-called Keepfold for N minutes, from the client marks the MCP server writes, one a minute) and
-`before <assessment id> <N>d`. `quiet` on a rule (minutes) holds a time slot until that silence.
+Triggers: `daily HH:MM`, `weekly <mon..sun> HH:MM`, `every <N>h` or `every <N>m`, `quiet <N>m`
+(no AI app has called Keepfold for N minutes, from the client marks the MCP server writes, one a
+minute) and `before <assessment id> <N>d`. `quiet` on a rule (minutes) holds a slot until then.
 
 Actions are a closed list of Keepfold's own work, no shell and no model: ACTIONS, plus what
 another part registers with `register_action` (`sync`, `bot`). An action is `fn(app, rule)`: it
@@ -49,7 +49,7 @@ _HM = r"([01]\d|2[0-3]):([0-5]\d)"
 _TRIGGERS = {
     "daily": re.compile(rf"daily {_HM}", re.IGNORECASE),
     "weekly": re.compile(rf"weekly ({'|'.join(DAYS)}) {_HM}", re.IGNORECASE),
-    "every": re.compile(r"every ([1-9]\d{0,2})h", re.IGNORECASE),
+    "every": re.compile(r"every ([1-9]\d{0,2})([hm])", re.IGNORECASE),
     "quiet": re.compile(r"quiet ([1-9]\d{0,3})m", re.IGNORECASE),
     "before": re.compile(r"before ([A-Za-z0-9_.-]{1,64}) ([1-9]\d{0,2})d", re.IGNORECASE),
 }
@@ -90,8 +90,8 @@ def parse_trigger(text) -> tuple[str, tuple]:
         if isinstance(text, str) and (m := rx.fullmatch(text.strip())):
             return kind, m.groups()
     raise ValueError(
-        "a trigger is `daily HH:MM`, `weekly <mon..sun> HH:MM`, `every <N>h`, `quiet <N>m` "
-        "or `before <assessment> <N>d`"
+        "a trigger is `daily HH:MM`, `weekly <mon..sun> HH:MM`, `every <N>h` or `every <N>m`, "
+        "`quiet <N>m` or `before <assessment> <N>d`"
     )
 
 
@@ -226,8 +226,9 @@ def _quiet_slot(vault: Vault, kind: str, parts: tuple, now: datetime, since: dat
 
 
 def _every_slot(vault: Vault, kind: str, parts: tuple, now: datetime, since: datetime):
-    """`every <N>h`: slots are N-hour steps of the epoch, so a restart keeps them."""
-    step = int(parts[0]) * 3600
+    """`every <N>h` or `every <N>m`: slots are N-hour or N-minute steps of the epoch, so a restart
+    keeps them."""
+    step = int(parts[0]) * (3600 if parts[1].lower() == "h" else 60)
     start = int(now.timestamp()) // step * step
     return str(start) if start > since.timestamp() else None
 
@@ -441,3 +442,19 @@ _BUILTIN = {
     "backup": _backup,
     "check": _check,
 }
+
+
+def _sync(app, rule: dict) -> dict:
+    """One sync round (keepfold.sync.engine) when `keepfold sync setup` ran. A problem with a
+    device's bundles fails the action, so Status shows it and the rule backs off."""
+    from keepfold.sync import engine, relay
+
+    if relay.configured() is None:
+        return {"skipped": 1}
+    r = engine.sync_now(Vault(app.root))
+    if r.problems:
+        raise RuntimeError("; ".join(r.problems))
+    return {"sent": r.sent, "applied": r.applied, "conflicts": r.conflicts}
+
+
+register_action("sync", _sync, "Routine: sync")

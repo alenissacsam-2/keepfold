@@ -1,0 +1,73 @@
+"""This device's record of where it stands with the relay, one file per vault in
+`~/.keepfold/sync/<vault id>.json`: outside the vault on purpose, since a restored copy of the vault
+is another device's start, not a continuation of this one. Holds ids, counters and hashes only,
+never page or event text.
+
+    seq          the last bundle this device wrote
+    last_to      {kid: seq} the last bundle of mine addressed to that device (a bundle names it so
+                 the receiver can tell a missing bundle from one it was never sent)
+    peers        {kid: seq} the last bundle of that device applied here (replays and old bundles
+                 are refused by it)
+    ev_cursor    events dated before this are settled: sent, received, or older than the start
+    ev_recent    {id: ts} of the events at or after the cursor that are settled too
+    pages        {"<kind>:<id>": {m, s, h, k}} mtime_ns and size of the page file, its hash with
+                 the derived status lines left out, and the hash last agreed with the relay
+    resolve      conflict copies were written and `sync_resolve` has not run since
+    last_ok      epoch seconds of the last round that finished
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from keepfold import atomic, vault_format
+from keepfold.vault import Vault
+
+VERSION = 1
+
+
+def _key(vault: Vault) -> str:
+    """The vault's id from its format stamp (a restored vault has a new one), else a hash of its
+    folder."""
+    vid = vault_format.state(vault.root).stamp.get("vault_id")
+    if isinstance(vid, str) and vid.isalnum():
+        return vid
+    return hashlib.sha256(str(vault.root).encode()).hexdigest()[:26]
+
+
+def path(vault: Vault) -> Path:
+    return Path.home() / ".keepfold" / "sync" / f"{_key(vault)}.json"
+
+
+def blank() -> dict:
+    return {
+        "v": VERSION,
+        "seq": 0,
+        "last_to": {},
+        "peers": {},
+        "ev_cursor": None,
+        "ev_recent": {},
+        "pages": {},
+        "last_ok": 0,
+        "resolve": False,
+    }
+
+
+def load(vault: Vault) -> dict:
+    """The state, blank when there is none or it is damaged (the next round then starts as a
+    first one: it sends everything and applies by the rules that make a repeat harmless)."""
+    try:
+        doc = json.loads(atomic.read_text(path(vault)) or "null")
+    except ValueError:
+        doc = None
+    if not isinstance(doc, dict) or doc.get("v") != VERSION:
+        return blank()
+    return {**blank(), **doc}
+
+
+def save(vault: Vault, state: dict) -> None:
+    p = path(vault)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    atomic.replace(p, json.dumps(state, sort_keys=True, separators=(",", ":")))

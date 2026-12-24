@@ -19,6 +19,7 @@ __all__ = (
     "check_me_pages",
     "SYNC_COPY_FIX",
     "check_sync_copies",
+    "check_sync",
     "check_damaged_stores",
     "check_id_clashes",
     "_IMPORT_HEAD",
@@ -129,6 +130,35 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
         f"{SYNC_COPY_FIX} Keepfold does not read a copied page, so an edit made on the "
         f"other device is only in the copy.{hint}",
     )
+
+
+def check_sync(root: Path) -> list[tuple[str, str, str, str]]:
+    """One row about sync between devices when `keepfold sync setup` ran: the sync folder is
+    there, the last finished round and the bundles waiting to be applied here. None otherwise."""
+    from datetime import datetime
+
+    from keepfold.sync import engine, relay
+    from keepfold.vault import VaultError
+
+    name = "Device sync"
+    if relay.configured() is None:
+        return []
+    try:
+        s = engine.status(Vault(root))
+    except VaultError as e:
+        return [("WARN", name, f"sync cannot start ({e.code})", "Run `keepfold sync status`.")]
+    if not s["folder_exists"]:
+        fix = "Reconnect the drive or sync tool that holds it, or run `keepfold sync setup`."
+        return [("WARN", name, f"the sync folder {s['folder']} is missing", fix)]
+    last = (
+        f"last sync {datetime.fromtimestamp(s['last_ok']).isoformat(' ', 'minutes')}"
+        if s["last_ok"]
+        else "no sync has finished yet"
+    )
+    detail = f"{last}; {s['waiting']} bundle(s) waiting to be applied here"
+    if s["waiting"] or not s["last_ok"]:
+        return [("WARN", name, detail, "Run `keepfold sync now`.")]
+    return [("PASS", name, detail, "")]
 
 
 def check_damaged_stores(root: Path) -> list[tuple[str, str, str, str]]:

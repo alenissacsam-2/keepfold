@@ -109,7 +109,11 @@ class _Cards:
 
 
 def stale(
-    rows: list[dict], events: list[dict], today: str, known: dict | None = None
+    rows: list[dict],
+    events: list[dict],
+    today: str,
+    known: dict | None = None,
+    served: dict | None = None,
 ) -> list[dict]:
     """Live confirmed lines on the STALE_DAYS pages whose last confirm (a `(confirmed DAY)`
     marker, the confirming change event, a yes reconfirm or the line coming back (`reinforced`'s
@@ -123,7 +127,7 @@ def stale(
     (`ask`), outside the monthly cap (Retire moves it to `## Past`)."""
     said, clicked = _reconfirmed(events, today)
     answered = clicked + _clicked_retires(events, today)
-    cards = _Cards(today, said, repeats.reinforced(events, known), quoted(events))
+    cards = _Cards(today, said, repeats.reinforced(events, known, served), quoted(events))
     out = [card for r in rows if (card := cards.card(r))]
     out.sort(key=lambda x: (x["since"], x["page"], x["id"]))
     out = [
