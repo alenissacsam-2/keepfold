@@ -265,7 +265,15 @@ def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
     return tool
 
 
-AI_WRITES = ("keepfold_add", "keepfold_patch", "keepfold_log", "keepfold_end", "keepfold_write")
+AI_WRITES = (
+    "keepfold_add",
+    "keepfold_patch",
+    "keepfold_log",
+    "keepfold_end",
+    "keepfold_write",
+    "keepfold_grade",
+    "keepfold_ask",
+)
 STRUCTURE = ("id", "kind", "op", "key", "target", "mode", "chat", "ctx")  # never text to redact
 LEFT_OUT = "A forgotten phrase was left out."
 
