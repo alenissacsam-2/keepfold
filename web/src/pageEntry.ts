@@ -8,7 +8,7 @@ import { keyInput } from './motion';
 const TILES: Record<string, string> = {
   'dash:home': '#home > :is(.hm-needs-fold, .hm-start), #home > :is(.hm-bento, .hm-tail) > *',
   'dash:study': '#view-study .dash > section, #view-study .dash > .st4-cross > *',
-  'dash:brain': '#brain-stage[data-view="list"] .bk-list > *',
+  'dash:brain': '#brain-stage[data-view="list"] .bk-list > *, #brain-stage:not([data-view="list"]) .bk-rails',
   'app:tonight': '#s-tonight .wu > :not(.wu-cols), #s-tonight .wu-cols > *',
 };
 const STEPS = [0, 40, 95, 130, 180]; // ms: uneven gaps of 30 to 55, so the tiles do not tick like a metronome; the sixth tile on arrives with the fifth

@@ -139,6 +139,40 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-key-coral { background: var(--bk-coral); box-shadow: 0 0 10px var(--bk-coral); }
 .bk-key-ring { box-sizing: border-box; border: 1.5px solid var(--bk-ring); }
 
+/* ---- the rails: what to look at, a matte tile at the left of the stage under the title, above the stage's own bar (the List has none; a phone has none, like the key) ----
+   Opened it holds five short lists; folded it is one chip. Titles are note text and only ever text. The stage's labels keep off it (Stage3D.tsx overlays). */
+.bk .bk-rails { position: absolute; z-index: 5; top: 112px; left: calc(var(--ks-left) + 24px); box-sizing: border-box; width: 312px; max-height: calc(100dvh - 112px - 188px); display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 12.5px; color: var(--tx2); }
+.bk .bk-rails[data-folded] { width: auto; align-self: flex-start; padding: 4px; }
+.bk-rails-toggle { min-height: 36px; padding: 0 11px; font-size: 12px; align-self: flex-start; }
+.bk-rails-toggle svg { margin-left: 6px; }
+.bk-rails-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.bk-rails-body[hidden] { display: none; }
+.bk-rails-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-rails-tabs .k-chip { min-height: 32px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.bk-rails-tabs em { margin-inline-start: 6px; font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.bk-rail-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.bk-rail-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--hair); }
+.bk-rail-list > li:first-child { border-top: 0; }
+.bk-rail-list em { flex: none; margin-inline-start: auto; padding-inline-end: 6px; font-style: normal; font-size: 12px; color: var(--tx2); }
+.bk-rail-name { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--tx); font: inherit; font-size: 13px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.bk-rail-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .bk-rail-name:hover { background: var(--fill); } }
+.bk-rail-sub, .bk-rail-pair { flex-basis: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 4px; }
+.bk-rail-sub { justify-content: space-between; font-size: 12px; color: var(--tx2); }
+.bk-rail-sub > span { min-width: 0; overflow-wrap: anywhere; }
+.bk-rail-pair { padding: 0 0 2px; color: var(--tx2); }
+.bk-rail-pair .bk-rail-name { flex: 0 1 auto; padding-inline: 8px; }
+.bk-rail-q { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-inline-start: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--tx2); font-size: 12px; font-weight: 620; color: var(--tx2); }
+.bk-rail-list .k-btn { flex: none; min-height: 32px; }
+/* the stage's second menu: the slab and the topics kept off the stage */
+.bk-more[data-on] { box-shadow: 0 0 0 1.5px var(--star); }
+.bk-slab { display: block; box-sizing: border-box; width: 100%; min-width: 200px; margin: 8px 0 6px; accent-color: var(--star); }
+.bk-hide-lab { margin-top: 12px; }
+.bk-hide { max-height: 184px; min-width: 220px; margin: 0; padding: 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.bk-hide label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; font-size: 13px; cursor: pointer; }
+.bk-hide input { flex: none; width: 18px; height: 18px; accent-color: var(--star); }
+.bk-hide span { min-width: 0; overflow-wrap: anywhere; }
+
 /* ---- the List ---- */
 .bk-list { position: absolute; z-index: 2; top: 150px; right: 0; bottom: 0; left: var(--ks-left); box-sizing: border-box; overflow-y: auto; padding: 0 40px 120px; overscroll-behavior: contain; }
 .bk-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -174,7 +208,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   .bk-row > * { flex: none; order: 1; }
   .bk-row > .bk-seg { order: 2; }
   .bk-row > .bk-due { order: 3; }
-  .bk-zoom, .bk .bk-legend { display: none; }
+  .bk-zoom, .bk .bk-legend, .bk .bk-rails { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }
   /* the List's header is as tall as its words need (Indic scripts wrap the title and the tools onto more lines): the page is a column, so the list starts below it and never under it (I4) */
@@ -306,7 +340,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 }
 /* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
 .bk[data-full] { z-index: var(--z-raised); }
-.bk[data-full] .bk-top, .bk[data-full] .bk-legend { display: none; }
+.bk[data-full] .bk-top, .bk[data-full] .bk-legend, .bk[data-full] .bk-rails { display: none; }
 .bk[data-full] .bk-stage3d.bk-view { top: 0; bottom: 0; left: 0; --brain-crumbs-left: 24px; --brain-crumbs-top: 24px; }
 .bk[data-full] .bk-bar { max-width: calc(100% - 48px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
@@ -326,10 +360,10 @@ html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }
 .bk-stage3d .brain-host svg text { paint-order: stroke fill; stroke: var(--sky-night-1); stroke-width: 3px; stroke-linejoin: round; }
 
 /* G1: the key's fold opens its body and the cluster list with a short rise (a fade only under reduced motion); the tile itself is the one box that changes size, so it is not animated */
-.bk-key-body:not([hidden]), .bk-top-clusters { animation: bk-rise var(--dur-pop-in) var(--ease-out) backwards; }
+.bk-key-body:not([hidden]), .bk-top-clusters, .bk-rails-body:not([hidden]) .bk-rail-list { animation: bk-rise var(--dur-pop-in) var(--ease-out) backwards; }
 @keyframes bk-rise { from { opacity: 0; translate: 0 6px; } }
-@media (prefers-reduced-motion: reduce) { .bk-key-body:not([hidden]), .bk-top-clusters { animation-name: bk-fade; } }
+@media (prefers-reduced-motion: reduce) { .bk-key-body:not([hidden]), .bk-top-clusters, .bk-rails-body:not([hidden]) .bk-rail-list { animation-name: bk-fade; } }
 
 /* a key opens things without moving them: the card, the key's rise and the menu only fade */
-html[data-input="key"] .bk .bk-card:not([data-leaving]), html[data-input="key"] :is(.bk-key-body:not([hidden]), .bk-top-clusters) { animation-name: bk-fade; }
+html[data-input="key"] .bk .bk-card:not([data-leaving]), html[data-input="key"] :is(.bk-key-body:not([hidden]), .bk-top-clusters, .bk-rails-body:not([hidden]) .bk-rail-list) { animation-name: bk-fade; }
 html[data-input="key"] .bk-more-pop[data-starting-style] { scale: 1; }

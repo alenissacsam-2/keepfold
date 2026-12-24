@@ -23,10 +23,10 @@ const CHIPS: { id: Exclude<Layer, null>; word: () => string; key: string; three?
 ];
 
 export default function Legend({ D, view }: { D: BrainData; view: View }) {
-  const { layer, lens, sel } = useStore(bk), three = view === 'brain' || view === 'galaxy', first = useState(() => !seenBefore())[0], [open, setOpen] = useState(first), [shown, setShown] = useState(first);
+  const { layer, lens, sel, hide } = useStore(bk), three = view === 'brain' || view === 'galaxy', first = useState(() => !seenBefore())[0], [open, setOpen] = useState(first), [shown, setShown] = useState(first);
   const here = useStore(where).g === 'dash', onBrain = useStore(route).current === 'brain' && here; // the page is mounted while Home shows: the first visit is the first time it is on screen
   useEffect(() => { if (onBrain) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked: it opens each time */ } }, [onBrain]);
-  const top = [...D.L.clusters].sort((a, b) => b.n - a.n).slice(0, TOP);
+  const top = D.L.clusters.filter((c) => !hide.includes(c.id)).sort((a, b) => b.n - a.n).slice(0, TOP); // a topic hidden for a shared screen is not named
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { // the card above the key ends where the key begins: the stage learns the key's height
     const el = box.current, stage = el?.closest<HTMLElement>('.bk');

@@ -6,6 +6,9 @@ import { Chip, Icon, Seg } from '../../kit';
 import Tip from '../../Tip';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
+import { dapi } from '../api';
+import { asksOf } from '../home/Asked';
+import { LIVE } from '../mode';
 import type { BrainData } from './data';
 import { COLORS, engine, h3 } from './host';
 import HoverCard, { SiteTip } from './HoverCard';
@@ -13,6 +16,7 @@ import { useHits } from './hits';
 import { useMesh } from './mesh';
 import { enginePages, siteWords } from './model';
 import { keptLastHour } from './rules';
+import ViewMenu from './ViewMenu';
 import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, type View } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,7 +33,7 @@ const LOOK_WORD: Record<Look, () => string> = { low: () => t('Low'), balanced: (
 /** The boxes the stage's labels keep off: the title, the tools, the card, the key and the bottom bar, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-bar')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-rails, .bk-bar')) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }
@@ -37,7 +41,7 @@ function overlays(box: HTMLElement): number[][] {
 }
 
 // the lens and full view over the stage; the look quality (an engineering choice, picked once) is in the menu at the end, opening upward inside the stage so it wears the night
-function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null }) {
+function StageBar({ s, room, D }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null; D: BrainData }) {
   return (
     <div className="bk-stagebar" role="group" aria-label={t('Stage options')}>
       <Tip label={t('Memory lens (R)')} side="top"><Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" onClick={toggleLens}>{t('Memory lens')}</Chip></Tip>
@@ -53,6 +57,7 @@ function StageBar({ s, room }: { s: ReturnType<typeof bk.get>; room: HTMLElement
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+      <ViewMenu D={D} room={room} />
     </div>
   );
 }
@@ -117,6 +122,35 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   // the Memory lens (R) and the look quality: the engine's Memory mode and render tier; a mode the learner chose on the stage (M, G) is left alone while the lens is off
   useEffect(() => { const c = ctl.current; if (c && (c.mode === 'memory') !== s.lens) c.setMode(s.lens ? 'memory' : 'activity'); }, [s.lens, D]);
   useEffect(() => { ctl.current?.setStyle({ quality: s.look }); }, [s.look, D]);
+
+  // topics hidden for a shared screen are off the stage (the engine's filter), and a picked page or topic of one lets go; the slicing slab keeps one band bright
+  useEffect(() => {
+    const c = ctl.current, off = new Set(s.hide);
+    if (!c) return;
+    c.setFilter(off.size ? (p: any) => !off.has(p.cluster) : null);
+    const sel = bk.get().sel, at = !sel || sel.kind === 'site' ? undefined : sel.kind === 'cluster' ? sel.id : D.m.pages.get(sel.id)?.cluster;
+    if (at && off.has(at)) unpick();
+  }, [s.hide, D]);
+  useEffect(() => { ctl.current?.setSlab(s.slab ? s.slab.axis : null, s.slab?.pos ?? 0); }, [s.slab, s.look, D]);
+
+  // an AI app asked Keepfold for pages: each is ringed once (the engine keeps a still ring under reduced motion). Live only, read from the X-ray while the stage shows; the first look
+  // only sets the line, so nothing from before the page opened rings
+  useEffect(() => {
+    if (!LIVE || hidden) return;
+    let dead = false, line = '';
+    const look = () => {
+      if (document.hidden) return;
+      dapi('/api/xray').then((x) => {
+        const asks = asksOf(x, (id) => latest.current.m.pages.has(id)), fresh = line ? asks.filter((a) => a.ts > line) : [];
+        if (asks.length && asks[0].ts > line) line = asks[0].ts;
+        if (!dead && fresh.length) ctl.current?.read(fresh.flatMap((a) => a.titles.map((p) => p.id)));
+      }, () => {});
+    };
+    look();
+    const timer = setInterval(look, 30000);
+    document.addEventListener('visibilitychange', look); // the window shows again: read at once, as Home's AI activity does
+    return () => { dead = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
+  }, [hidden]);
 
   // the full view (E): the stage fills the window, the sidebar behind it is inert; focus moves onto the stage when it opens, and a screen reader hears both ways
   const fullSeen = useRef(false);
@@ -186,7 +220,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
       <div className="bk-bar k-glass">
         <ZoomPill press={press} />
-        <StageBar s={s} room={room} />
+        <StageBar s={s} room={room} D={D} />
       </div>
     </div>
   );

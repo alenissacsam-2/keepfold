@@ -138,6 +138,7 @@
   const PEEL = 0.35, LOBE_K = 100, LOBE_C = 2 * 0.8 * 10, CLICK_N = 24, CLICK_MS = 800, CLICK_STILL = 600;
   const TRAIL_CAP = 120, HISTORY = 20, STYLE_MS = 300, SEL_ORBIT = 0.02, DIM_NODE = 0.2, DIM_FIB = 0.15;
   const MODES = ['activity', 'mastery', 'growth', 'memory'];
+  const SLAB_OFF = new Float32Array(4), SLAB_THICK = 0.3;  // the slicing slab (setSlab): off, and its share of the brain's depth
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
   // what the rest of the brain dims to while Today or the moment holds the stage
   const READ_MS = 1300, READ_STILL = 2500, READ_CAP = 60;  // a read pulse: one expanding ring (ms), twice; a still ring's time
@@ -672,6 +673,7 @@ layout(location=0) in vec3 aPos; layout(location=1) in float aSize; layout(locat
 layout(location=3) in vec4 aFx; layout(location=4) in vec2 aCorner; layout(location=5) in float aLobe; layout(location=6) in float aGal;
 uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uDof; uniform float uHubK;
 uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq; uniform vec2 uSqS;
+uniform vec4 uSlab; uniform vec2 uSlabR;  // the slicing slab: xyz the axis, w on; its two faces along the axis
 uniform int uPick, uSprite;
 ${ARR}
 out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat out int vId;
@@ -720,6 +722,7 @@ void main() {
   vBig = clamp((s - 7.0) / 10.0, 0.0, 1.0);  // a big hub drops the moat and the halo ring: a filled dot
   // a page right at the eye fades rather than filling the view
   vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck) * galA * (uSprite == 1 ? 1.0 - uMorph : 1.0));  // glimmers and blinks are the brain's
+  if (uSprite == 0 && uSlab.w > 0.5) { float d = dot(wp, uSlab.xyz); vCol.a *= d >= uSlabR.x && d <= uSlabR.y ? 1.0 : 0.07; }
   vFx = aFx; vId = gl_InstanceID;
   vPulse = uPulse > 0.5 ? 0.55 + 0.45 * sin(uTime * 2.4 + float(gl_InstanceID) * 2.399) : 1.0;
 }`;
@@ -1157,6 +1160,8 @@ void main() {
       gl.uniform1f(u.uHubK, F.hubK);
       gl.uniform1f(u.uNodeK, F.nodeK);
       gl.uniform1f(u.uSq, F.squares);
+      gl.uniform4fv(u.uSlab, F.slab || SLAB_OFF);
+      gl.uniform2fv(u.uSlabR, F.slabR || SLAB_OFF.subarray(0, 2));
       gl.uniform1f(u.uBox, F.box);
       gl.uniform2fv(u.uSqS, F.sqSize);
       gl.uniform3fv(u.uDof, F.dof);
@@ -3041,6 +3046,7 @@ void main() {
     let picked = false;  // a page or region was chosen once: `hover` labels stop showing every region name
     let beaconLobes = [], beaconT0 = 0, selOrbit = false, crumbKey = '', walk = null;
     const hist = [], userVis = new Uint8Array(N).fill(1);
+    let slab = null, slabU = [null, null];  // the slicing slab: {axis 0 side to side, 1 top to bottom, 2 front to back; pos 0-1}, and what frameParams hands the shader
     // v3 animation: the brain is alive by default (ambient trails, region breathing) until 2 minutes
     // pass without input; one-shots: search pop, hover breath, mode and style cross-fades
     let alive = style.alive, lastActive = performance.now(), popT0 = -1e9, breathT0 = -1e9, fade = null, lwave = null;
@@ -3606,7 +3612,7 @@ void main() {
         flash: reduced ? 0 : Math.max(0, 1 - (t - flashT0) / 1200),
         breath: reduced || t - breathT0 >= BREATH_MS ? 0 : 0.5 * Math.sin(Math.PI * Math.max(0, t - breathT0) / BREATH_MS),
         pop: !hl ? 0 : reduced || t - popT0 >= POP_MS ? 0.2 : ((p) => (p < 0.5 ? 1.2 * p : 0.6 - 0.8 * (p - 0.5)))((t - popT0) / POP_MS),
-        wave: wv[0], waveK: wv[1], moved: nAct > 0 };
+        wave: wv[0], waveK: wv[1], moved: nAct > 0, slab: slabU[0], slabR: slabU[1] };
     }
 
     /* ---- Save picture: the brain from this camera, drawn again at w x h by a second renderer of
@@ -5217,6 +5223,22 @@ void main() {
         flashT0 = performance.now();
         if (mode !== 'growth') setMode('growth'); else restyle();
       },
+      // The slicing slab: only the pages inside a slab (SLAB_THICK of the brain's depth along `axis`, at `pos` from 0 to 1) are bright, the rest almost gone; axis null (or -1) puts every page back
+      setSlab(axis, pos) {
+        const a = Number(axis), p = Math.min(1, Math.max(0, Number(pos) || 0));
+        slab = axis === null || axis === undefined || !(a >= 0 && a <= 2) ? null : { axis: a, pos: p };
+        if (!slab) slabU = [null, null];
+        else {
+          // shortcut: the depth is measured where the pages are now (arranged); a look that spreads the topics needs setSlab again
+          let min = Infinity, max = -Infinity;
+          for (let i = 0; i < SF; i++) { const v = TP[i * 3 + a]; if (v < min) min = v; if (v > max) max = v; }
+          const from = min + (max - min) * p * (1 - SLAB_THICK), dir = [0, 0, 0, 1];
+          dir[a] = 1;
+          slabU = [new Float32Array(dir), new Float32Array([from, from + (max - min) * SLAB_THICK])];
+        }
+        invalidate();
+      },
+      get slab() { return slab && { axis: slab.axis, pos: slab.pos }; },
       setArchive(on) {
         archiveOn = !!on;
         if (!archiveOn && selected >= 0 && ARCH[selected]) { select(-1, false); beaconLobes = []; }

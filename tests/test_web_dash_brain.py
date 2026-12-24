@@ -28,6 +28,7 @@ from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 from keepfold import dashboard, taint
+from keepfold.dashboard import rails
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -180,6 +181,7 @@ def made_up(demo: dict, n: int, hostile: bool = False, fresh: int = 2) -> dict:
         {"id": x["id"], "title": x["title"], "kind": "topic", "count": x["count"]} for x in lobes
     ]
     d["graph"] = {"nodes": nodes, "edges": []}
+    d["rails"] = rails.build(pages, d["clusters"], nodes, set(ids), demo["day"])
     d["brain"] = {
         "version": 3,
         "legend": "",
@@ -258,11 +260,14 @@ def test_the_page_source_has_no_html_sink_no_link_or_image_and_no_call_of_its_ow
     for f in PAGE_FILES:
         text = f.read_text(encoding="utf-8")
         assert not sinks.search(text), (f.name, sinks.search(text).group(0))
-    # the ask bar is Home's (home/HomeDock.tsx), only in the live app: the page itself calls nothing
+    # the ask bar is Home's (home/HomeDock.tsx), only in the live app: the page itself calls only what the rails and the AI pulses need
     calls = {
         f.name: re.findall(r"dapi\(([^)]*)\)", f.read_text(encoding="utf-8")) for f in PAGE_FILES
     }
-    assert {k: v for k, v in calls.items() if v} == {}
+    assert {k: v for k, v in calls.items() if v} == {
+        "Rails.tsx": ["'/api/brain/link', { from, to }"],  # "Link it": one click, one write
+        "Stage3D.tsx": ["'/api/xray'"],  # the pages an AI app was just given, ringed on the stage
+    }
     assert "<HomeDock" in (SRC / "Brain.tsx").read_text(encoding="utf-8")
     assert "LIVE && onBrain" in (SRC / "Brain.tsx").read_text(encoding="utf-8")
 
