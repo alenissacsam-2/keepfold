@@ -2851,5 +2851,12 @@
   "{n} note is still in an old folder, probably from another device. Moving again puts it in its room. | {n} notes are still in old folders, probably from another device. Moving again puts them in their rooms.": {
     "one": "{n} नोट अब भी पुराने फ़ोल्डर में है, शायद दूसरे डिवाइस से। दोबारा ले जाने पर वह अपने रूम में चला जाएगा।",
     "other": "{n} नोट्स अब भी पुराने फ़ोल्डरों में हैं, शायद दूसरे डिवाइस से। दोबारा ले जाने पर वे अपने रूम में चले जाएँगे।"
-  }
+  },
+  "Saved in the same chat as a flagged line": "फ़्लैग की गई पंक्ति वाली चैट में ही सहेजा गया",
+  "The same chat also saved this line: {text}": "उसी चैट ने यह पंक्ति भी सहेजी: {text}",
+  "This page links to a page from that chat. The flagged line is: {text}": "यह पेज उस चैट के एक पेज से जुड़ा है। फ़्लैग की गई पंक्ति: {text}",
+  "A chat that saved a line that may steer an AI can have saved this too.": "जिस चैट ने AI को भटका सकने वाली पंक्ति सहेजी, उसने यह भी सहेजा हो सकता है।",
+  "Retire moves the line to Past. Keep it leaves it as it is.": "“रिटायर करें” दबाने पर पंक्ति “Past” में चली जाती है। “इसे रखें” दबाने पर वह जैसी है वैसी रहती है।",
+  "Open shows the page. Keep it stops this question.": "“खोलें” पेज दिखाता है। “इसे रखें” दबाने पर यह सवाल दोबारा नहीं आएगा।",
+  "Kept. This question will not come back.": "रख लिया गया। यह सवाल दोबारा नहीं आएगा।"
 }

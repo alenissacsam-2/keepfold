@@ -95,6 +95,7 @@ function Needs({ d }: { d: any }) {
     ...(d.retire_asks || []).map(m.retireAsk),
     ...(d.imports || []).map(m.imported),
     ...rest('unsafe', d.unsafe).map((x) => m.unsafe(x)),
+    ...(d.unsafe || []).flatMap((x: any) => (x.siblings || []).map((s: any) => m.sibling(x, s))),
     ...rest('outside', d.outside).map((x) => m.outside(x)),
   ];
   // two queues over one API: what is about you (the badge and the box count these), and the chat-filing suggestions
