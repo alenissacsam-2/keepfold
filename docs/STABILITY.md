@@ -8,7 +8,7 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 
 ## What stays the same in 1.x
 
-**The vault format.** Your vault is a folder of Markdown notes with YAML front matter, plus an event log. Keepfold stamps the vault with `.keepfold/format.json`, which holds `format: 1`. In 1.x the folders, note ids and front-matter keys you have today keep their meaning. A new optional key, folder or event kind may appear. When Keepfold edits a note, it keeps front-matter keys it does not know. The `format` number changes only in a major release.
+**The vault format.** Your vault is a folder of Markdown notes with YAML front matter, plus an event log. Keepfold stamps the vault with `.keepfold/format.json`, which holds `format: 1`, or `format: 2` once the notes folder is in room folders (`1-me`, `4-knowledge`, ...: a new notes folder starts there, and `keepfold vault move-to-rooms` moves an older one, with a backup and an undo). Both layouts stay readable and writable in 1.x, note ids do not change when pages move, and an older Keepfold opens a `format: 2` folder read-only. In 1.x the kinds of folder, note ids and front-matter keys you have today keep their meaning. A new optional key, folder or event kind may appear. When Keepfold edits a note, it keeps front-matter keys it does not know. Apart from the move to room folders, which you start yourself, the `format` number changes only in a major release.
 
 **The event log.** Evidence is written to `events/YYYY/MM/<session>.jsonl`, one JSON object per line, with `schema: 1`.
 - Keepfold sets `id`, `ts`, `day`, `source`, `predicted_p` and `grader.client` itself. They are never taken from an AI app.
