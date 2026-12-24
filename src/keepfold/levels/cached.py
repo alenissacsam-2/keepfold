@@ -141,7 +141,11 @@ class _Levels:
         over the events the state folded."""
         return not any(
             _events.kind_key(e) in _BACK_KINDS
-            and (e.get("kind") != "log" or "regrade_of" in e["payload"])
+            and (
+                e.get("kind") != "log"
+                or "regrade_of" in e["payload"]
+                or e["payload"].get("kind") == "spot_check"
+            )
             for e in tail
         )
 

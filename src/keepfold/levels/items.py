@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from operator import is_
 
 from keepfold import events as _events
+from keepfold.events import norm_answer
 
-from .states import EVIDENCE_LOG_KINDS, FOLD_KINDS
+from .states import APP_CLIENT, EVIDENCE_LOG_KINDS, FOLD_KINDS
 
 __all__ = (
     "_Item",
@@ -23,6 +24,7 @@ __all__ = (
     "placed",
     "_ASK_KEYS",
     "_ask_fields",
+    "verified_grades",
     "_remap_map",
     "_Items",
     "_PLAN",
@@ -50,6 +52,7 @@ class _Item:
     credit: bool = False  # an `also` copy on a secondary concept: one Hard review, nothing else
     warm: bool = False  # the concept was already taught or exercised earlier this local day
     primed: bool = False  # ... taught or `also`-credited, not just graded (ends the cold block)
+    verified: bool = False  # something other than the model's own verdict settled it (`_verified`)
 
 
 def _prefixed(value, prefix: str) -> str | None:
@@ -80,7 +83,7 @@ def placed(events: Iterable[dict]) -> list[dict]:
     return [e for *_, e in sorted(out, key=lambda t: t[:2])]
 
 
-_ASK_KEYS = ("object", "problem", "also", "targets_mistakes", "item_type")
+_ASK_KEYS = ("object", "problem", "also", "targets_mistakes", "item_type", "answer_key")
 
 
 def _ask_fields(ev: dict) -> dict:
@@ -95,6 +98,27 @@ def _remap_map(events, voided=()) -> dict[str, str]:
         for e in events
         if e.get("kind") == "remap" and e["id"] not in voided and e.get("ref") and e.get("object")
     }
+
+
+def _spot_agreed(e: dict) -> str | None:
+    """The grade a spot_check the owner clicked in the app kept (verdict = what the model gave),
+    else None. A relayed one (any MCP client) proves nothing, so it is not read."""
+    pl = e.get("payload")
+    if (
+        e.get("kind") == "log"
+        and isinstance(pl, dict)
+        and pl.get("kind") == "spot_check"
+        and (e.get("grader") or {}).get("client") == APP_CLIENT
+        and pl.get("verdict") == pl.get("was")
+        and isinstance(pl.get("event"), str)
+    ):
+        return pl["event"]
+    return None
+
+
+def verified_grades(events: Iterable[dict]) -> set[str]:
+    """Ids of the grades the owner kept with a spot_check click in the app, over live events."""
+    return {g for e in events if (g := _spot_agreed(e))}
 
 
 _PLAN = object()  # `_Items._verdict`: a problem still to do, which is not evidence
@@ -125,6 +149,7 @@ class _Items:
         self.primed: set[tuple[str | None, str | None]] = set()  # (concept, day) taught/credited
         self.solved: dict[str, str] = {}  # problem id -> first day it had a correct item
         self.graded: set[tuple[str | None, str | None]] = set()  # (problem id, day) with a grade
+        self.verified: set[str] = set()  # grades a spot_check click kept (`verified_grades`)
 
     def follow(self, obj: str | None) -> str | None:
         """The object after every remap that names it (transitive, cycle-safe)."""
@@ -174,9 +199,43 @@ class _Items:
         item.hints = hints if isinstance(hints, int) else 0
         item.confidence = ev.get("confidence", payload.get("confidence"))
         item.item_type = self._item_type(ev, pkind, pid, problem)
+        item.verified = self._verified(ev, kind)
+        if self._disputed(ev, kind, item):
+            item.verdict = "partial"  # the key says no: half credit until a click says yes
         if kind != "ask":
             self._remember(item, pid)
         return item
+
+    def _key_match(self, ev: dict) -> bool | None:
+        """Does a grade's answer match its ask's answer_key? None when it has no key or answer."""
+        key, answer = ev.get("answer_key"), ev.get("learner_answer")
+        if not isinstance(key, str) or not isinstance(answer, str):
+            return None
+        return norm_answer(answer) == norm_answer(key)
+
+    def _verified(self, ev: dict, kind: str) -> bool:
+        """Was this settled by something other than the model's own verdict: the owner's click in
+        the app (grader.client, server-stamped), an `external` source, a key the verdict agrees
+        with (a match, or a wrong on a miss), or a spot_check click that kept it. A model-only
+        verdict, a model-logged `problem_status` and a key the verdict went against are not."""
+        if (
+            ev.get("source") == "external"
+            or (ev.get("grader") or {}).get("client") == APP_CLIENT
+            or ev.get("id") in self.verified
+        ):
+            return True
+        match = self._key_match(ev) if kind == "grade" else None
+        return match is True or (match is False and ev.get("verdict") == "wrong")  # key agrees
+
+    def _disputed(self, ev: dict, kind: str, item: _Item) -> bool:
+        """A grade the model passed that its own answer_key does not match, not yet kept by the
+        owner: no full credit, so it cannot lift a concept to Solid."""
+        return (
+            kind == "grade"
+            and item.verdict == "correct"
+            and not item.verified
+            and self._key_match(ev) is False
+        )
 
     def _locate(self, ev: dict, payload: dict, problem) -> tuple:
         """(problem id, concept, secondary concepts) an event lands on, remaps followed."""
@@ -279,6 +338,7 @@ def _stream(
     evs = placed(events)
     resolver = _Items(pcs)
     resolver.remap = _remap_map(evs)
+    resolver.verified = verified_grades(evs)
     resolver.asks = {e["id"]: _ask_fields(e) for e in evs if e.get("kind") == "ask"}
     its = [resolver.item(ev) for ev in evs]
     if cache is not None:

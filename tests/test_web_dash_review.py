@@ -147,6 +147,7 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
     assert v["end"] == "You reviewed 2 cards." and v["focus_end"] == "Done"
     assert v["calls"] == [
         "GET /api/study/review",
+        "GET /api/study/spotcheck",  # the spot-check card, asked once as the Study page opens
         "POST /api/study/review",
         "POST /api/study/review",
         "GET /api/study/review",

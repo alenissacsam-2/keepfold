@@ -496,6 +496,8 @@ def _graph_node(b: _Build, e) -> dict:
         "open_mistakes": len(open_mistakes),
         "next_due": st.next_due if st else None,
     }
+    if st and st.ai_only:  # Solid but for a checked answer: the Study page badges it
+        node["ai_only"] = True
     # the Memory lens: FSRS retrievability today (a fold over the events, never stored),
     # only for a concept with a stability
     if e.kind == "concept" and st and st.stability is not None and st.retrievability is not None:

@@ -91,7 +91,7 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
     f = teacher.Facts(
         cid,
         _text(e.title, 40),
-        levels.LABEL[getattr(st, "state", "not_started")],
+        levels.label(st),
         checked=_checked_days(st, p.today),
         forgotten=getattr(st, "retrievability", None) is not None
         and st.retrievability < LOW_RECALL,
@@ -100,8 +100,7 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
         return f
     notes = p.notes
     f.needs = [
-        f"{_text(core.catalog.entries[r].title, 40)} "
-        f"({levels.LABEL[getattr(core.index.states.get(r), 'state', 'not_started')]})"
+        f"{_text(core.catalog.entries[r].title, 40)} ({levels.label(core.index.states.get(r))})"
         for r in e.requires
         if r in notes and r in core.catalog.entries
     ][:NEEDS_MAX]

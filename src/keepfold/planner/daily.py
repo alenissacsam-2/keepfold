@@ -414,6 +414,8 @@ def _refresh_lanes(
 def _refresh_why(plan: _Plan, exam_clock: dict, concept: str) -> str:
     if concept in exam_clock:
         return exam_clock[concept][1]
+    if getattr(plan.states.get(concept), "ai_only", False):  # only a checked answer is missing
+        return "Needs one checked answer"
     if getattr(
         plan.states.get(concept), "solid_after", None
     ):  # only the gap check keeps it off Solid

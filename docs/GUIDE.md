@@ -718,7 +718,7 @@ For everyone: tell Keepfold about you in any chat (`//fact: I'm on the payments 
 | **Ambient** | A session the chat opened automatically, not a `/keepfold` study session |
 | **Today** | Your capped daily plan (also in `Today.md`) |
 | **States ○ ◌ ◐ ↻ ●** | Not started, Unverified, Learning, Needs refresh, Solid |
-| **Solid** | Passed more than once, including after a break of 7+ days and at least once applying it, not just recalling |
+| **Solid** | Passed more than once, including after a break of 7+ days and at least once applying it, not just recalling, and at least one pass was checked: matched a saved answer key, or you confirmed it yourself (Study's "Check an answer" card, a self-rating in the app). An AI app's verdict alone stops at Learning (AI-graded) |
 | **Confident miss** | Wrong when you said you were sure; it stays at the top of Today until you get it right on a later day |
 | **Taught, not yet checked** | Explained but not tested; comes first next time |
 | **Hub / topic tree** | Topic pages that group your chats and notes (e.g. "SQL and databases") |

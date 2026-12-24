@@ -20,6 +20,7 @@ MIN_PAIRS = 30  # fewer pairs than this in a row: noise
 EPS = 1e-6
 SPLITS = ("mode", "grader", "source", "item_type", "confidence", "first", "prior")
 SPOT_SHOWN = 3  # model-graded answers a reflect pack offers to keep or flip
+SPOT_DAILY = 3  # spot-check cards the app offers in a day (answered ones count)
 # confidence mirror: 10 answers per band (each of the 4 bands is asked)
 MIN_BAND = 10
 CONFIDENCE_LABELS = {1: "1 (guessing)", 2: "2", 3: "3", 4: "4 (certain)"}
@@ -53,6 +54,11 @@ def _spot(e: dict) -> bool:
     )
 
 
+def _clicked(e: dict) -> bool:
+    """Written by the owner's own click in the app (grader.client is server-stamped)."""
+    return (e.get("grader") or {}).get("client") == levels.APP_CLIENT
+
+
 def spot_checks(
     events: Iterable[dict], limit: int | None = SPOT_SHOWN, hide: set[str] = frozenset()
 ) -> list[dict]:
@@ -70,6 +76,7 @@ def spot_checks(
             e.get("kind") != "grade"
             or e.get("source") != "tutor"
             or e["id"] in done
+            or _clicked(e)  # the owner's own grade: nothing left to check
             or not obj.startswith("concept:")
             or obj.split(":", 1)[1] in hide
         ):
@@ -94,6 +101,23 @@ def spot_checks(
         if len(rows) == limit:
             break
     return rows
+
+
+def spot_cards(events: Iterable[dict], today: str, hide: set[str] = frozenset()) -> list[dict]:
+    """The app's spot-check cards for `today`: the newest answers the model passed that no click
+    has checked, as {event_id, concept, question, answer, key}, at most SPOT_DAILY less the cards
+    answered in the app today. Question, answer and key are untrusted text."""
+    live = _events.live(list(events))
+    left = SPOT_DAILY - sum(_spot(e) and _clicked(e) and e.get("day") == today for e in live)
+    if left <= 0:
+        return []
+    asks = {e["id"]: e for e in live if e.get("kind") == "ask"}
+    refs = {e["id"]: e.get("ref") for e in live if e.get("kind") == "grade"}
+    rows = [r for r in spot_checks(live, None, hide) if r["verdict"] == "correct"][:left]
+    return [
+        {**r, "key": str(asks.get(refs.get(r["event_id"]), {}).get("answer_key") or "")}
+        for r in rows
+    ]
 
 
 def agreement(events: Iterable[dict]) -> dict:

@@ -2669,5 +2669,14 @@
   "Created {n} topics.": "{n} വിഷയങ്ങൾ സൃഷ്ടിച്ചു.",
   "Created: {name}": "സൃഷ്ടിച്ചു: {name}",
   "Kept both for {n} pairs.": "{n} ജോഡികളിൽ രണ്ടും സൂക്ഷിച്ചു.",
-  "{n} answers saved.": "{n} ഉത്തരങ്ങൾ സൂക്ഷിച്ചു."
+  "{n} answers saved.": "{n} ഉത്തരങ്ങൾ സൂക്ഷിച്ചു.",
+  "Learning (AI-graded)": "പഠിക്കുന്നത് (AI ഗ്രേഡ് ചെയ്തത്)",
+  "Solid (checked)": "ഉറച്ചത് (പരിശോധിച്ചത്)",
+  "Needs one checked answer": "പരിശോധിച്ച ഒരു ഉത്തരം വേണം",
+  "Check an answer": "ഒരു ഉത്തരം പരിശോധിക്കൂ",
+  "Your answer": "നിങ്ങളുടെ ഉത്തരം",
+  "Saved key": "സേവ് ചെയ്ത ശരിയുത്തരം",
+  "An AI app marked this right. Was this really right?": "ഒരു AI ആപ്പ് ഇത് ശരി എന്ന് അടയാളപ്പെടുത്തി. ഇത് ശരിക്കും ശരിയായിരുന്നോ?",
+  "Yes": "അതെ",
+  "No": "അല്ല"
 }

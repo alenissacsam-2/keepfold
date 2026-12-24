@@ -612,6 +612,11 @@ BACK = {
         "id": "a",
         "payload": {"kind": "self_report", "regrade_of": "b"},
     },
+    "log:spot_check": {
+        "kind": "log",
+        "id": "a",
+        "payload": {"kind": "spot_check", "event": "b", "verdict": "correct", "was": "correct"},
+    },
     "grade": {"kind": "grade", "id": "a"},
     "ask": {"kind": "ask", "id": "a"},
 }

@@ -25,6 +25,7 @@ from pathlib import Path
 from keepfold import sample, taint
 from keepfold.catalog import sync as catalog_sync
 from keepfold.events import EventLog
+from keepfold.levels import APP_CLIENT
 from keepfold.vault import Vault
 
 CONCEPTS = {  # id: (title, area, requires, note line)
@@ -259,6 +260,7 @@ def events(vault: Vault, now: datetime) -> int:
                 source=source,
                 key=key,
                 fields=fields,
+                grader={"client": APP_CLIENT, "model": "self"},  # the demo learner checks answers
                 now=now - timedelta(days=days, hours=n % 5),
             )
 

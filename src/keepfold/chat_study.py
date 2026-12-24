@@ -290,7 +290,7 @@ def _day(d: date, today: date) -> str:
 
 def _state(st) -> str:
     s = st.state if st else "not_started"
-    return f"{levels.GLYPH[s]} {levels.LABEL[s]}"
+    return f"{levels.GLYPH[s]} {levels.label(st)}"
 
 
 def study_answer(

@@ -199,9 +199,9 @@ def test_confidence_four_wrong_is_not_a_pass_day(log):
 def test_solid_needs_a_depth_pass(log):
     # Good on 11-01 and 11-08 gives stability ≥ 10, two pass days and the 7-day gap.
     for day in (1, 8):
-        grades(log, "deep", day, ["correct"], item_type="application")
-        grades(log, "shallow", day, ["correct"])
-        grades(log, "hinted", day, ["correct"], item_type="transfer", hints=2)
+        grades(log, "deep", day, ["correct"], item_type="application", source="external")
+        grades(log, "shallow", day, ["correct"], source="external")
+        grades(log, "hinted", day, ["correct"], item_type="transfer", hints=2, source="external")
     concepts, _ = states(log, "2026-11-08")
     deep, shallow = concepts["deep"], concepts["shallow"]
     assert deep.stability >= 10 and deep.pass_days == 2 and deep.depth_pass
@@ -223,7 +223,7 @@ def test_solid_needs_stability_and_two_pass_days(log):
 def test_last_graded_day_must_be_a_pass_day(log):
     for c in ("passed", "slipped"):
         for day in (1, 8):
-            grades(log, c, day, ["correct"], item_type="application")
+            grades(log, c, day, ["correct"], item_type="application", source="external")
     grades(log, "passed", 9, ["correct"] * 3 + ["partial"] * 2)  # share 0.8 -> pass
     grades(log, "slipped", 9, ["correct"] * 2 + ["partial"] * 3)  # share 0.7 -> no pass
     concepts, _ = states(log, "2026-11-09")
@@ -233,8 +233,8 @@ def test_last_graded_day_must_be_a_pass_day(log):
 
 def test_needs_refresh_only_when_solid_was_met(log):
     for day in (1, 8):
-        grades(log, "deep", day, ["correct"], item_type="application")
-        grades(log, "shallow", day, ["correct"])
+        grades(log, "deep", day, ["correct"], item_type="application", source="external")
+        grades(log, "shallow", day, ["correct"], source="external")
     st = states(log, "2026-11-08")[0]["deep"]
     due = datetime.fromisoformat(st.next_due).date()
     assert st.interval_days == (due - datetime(2026, 11, 8).date()).days > 0
@@ -455,7 +455,7 @@ def test_solid_waits_for_a_gap_pass(log):
     from keepfold.levels import gap_note
 
     for day in (1, 2):
-        grades(log, "c", day, ["correct"], item_type="application", confidence=4)
+        grades(log, "c", day, ["correct"], item_type="application", confidence=4, source="external")
     st = states(log, "2026-11-02")[0]["c"]
     assert st.stability >= 10 and st.pass_days == 2 and st.depth_pass  # the old Solid rule
     # solid_after = max(first pass 11-01 + 7, last graded 11-02 + 3)
@@ -470,9 +470,19 @@ def test_solid_waits_for_a_gap_pass(log):
 
 def test_gap_pass_needs_seven_days_from_the_first_pass_and_three_days_off(log):
     for day in (1, 4, 8):  # FSRS-like 1 -> 3 -> 7 spacing: day 8 earns the gap pass
-        grades(log, "spaced", day, ["correct"], item_type="application", confidence=4)
+        grades(
+            log,
+            "spaced",
+            day,
+            ["correct"],
+            item_type="application",
+            confidence=4,
+            source="external",
+        )
     for day in range(1, 9):  # daily passes: never 3 days off
-        grades(log, "daily", day, ["correct"], item_type="application", confidence=4)
+        grades(
+            log, "daily", day, ["correct"], item_type="application", confidence=4, source="external"
+        )
     concepts, _ = states(log, "2026-11-08")
     assert concepts["spaced"].gap_pass and concepts["spaced"].state == "solid"
     daily = concepts["daily"]

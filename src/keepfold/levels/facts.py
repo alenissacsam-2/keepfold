@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .items import _remap_map
+from .items import _remap_map, verified_grades
 from .states import EVIDENCE_LOG_KINDS
 
 __all__ = (
@@ -29,10 +29,10 @@ class _Facts:
     before the events they change, so they ride in the slot's `inputs`: when one changes the
     fold starts over."""
 
-    __slots__ = ("voided", "remap", "at", "moved", "digest")
+    __slots__ = ("voided", "remap", "at", "moved", "verified", "digest")
 
-    def __init__(self, voided, remap, at, ooo=()):
-        self.voided, self.remap, self.at = voided, remap, at
+    def __init__(self, voided, remap, at, ooo=(), verified=frozenset()):
+        self.voided, self.remap, self.at, self.verified = voided, remap, at, verified
         self.moved = {r["id"] for rs in at.values() for r in rs}
         self.digest = hashlib.blake2b(
             json.dumps(
@@ -41,6 +41,7 @@ class _Facts:
                     sorted(remap.items()),
                     sorted(at.items()),
                     list(ooo),
+                    sorted(verified),
                 ],
                 sort_keys=True,
                 default=str,
@@ -53,7 +54,7 @@ class _Facts:
 # self_report with `regrade_of`): `_facts` reads them, and a disk slot is not resumed over a tail
 # that holds one (`cold_ok`). One set, so the two cannot drift; grade and ask are read by
 # `_facts` too (`ooo`) but only append.
-_BACK_KINDS = frozenset({"void", "remap", "log:self_report"})
+_BACK_KINDS = frozenset({"void", "remap", "log:self_report", "log:spot_check"})
 _FACT_KINDS = _BACK_KINDS | {"grade", "ask"}
 _FACTS: dict[str, tuple] = {}
 
@@ -93,7 +94,8 @@ def _facts(view) -> _Facts:
             and asked[r] > (g["ts"], g["id"])
         }
     )
-    facts = _Facts(voided, remap, at, ooo)
+    kept = verified_grades(e for e in view.of_kinds(("log:spot_check",)) if e["id"] not in voided)
+    facts = _Facts(voided, remap, at, ooo, kept)
     _FACTS["last"] = (key, facts)
     return facts
 

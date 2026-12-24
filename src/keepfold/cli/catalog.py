@@ -241,7 +241,7 @@ def state_reason(st) -> str:
         )
     if st.pass_days < levels.SOLID_PASS_DAYS:
         why.append(f"{st.pass_days} pass day{'s' * (st.pass_days != 1)} < {levels.SOLID_PASS_DAYS}")
-    if st.solid_after:
+    if st.solid_after or st.ai_only:
         why.append(levels.gap_note(st))
     elif not st.gap_pass and st.pass_days:
         why.append(
