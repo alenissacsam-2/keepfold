@@ -13,10 +13,17 @@ from mcp.types import Implementation
 from keepfold import mcp_server, mcp_text, profiles
 from keepfold.vault import Vault
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "all_tools")
 
 CORE = "- Answer in short sentences.\n- Never use semicolons.\n"
 HEAD = mcp_text.CORE_RULES_HEAD
+
+
+@pytest.fixture
+def all_tools(home):
+    """The student default is the five tools; these tests are about the full set."""
+    (home / ".keepfold").mkdir(exist_ok=True)
+    (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: all}\n", encoding="utf-8")
 
 
 @pytest.fixture

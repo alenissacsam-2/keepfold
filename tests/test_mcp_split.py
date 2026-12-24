@@ -10,6 +10,7 @@ import anyio
 import pytest
 from mcp import Client
 
+from keepfold import taint
 from keepfold.mcp_server import Keepfold, build_server
 from keepfold.vault import Vault
 
@@ -20,6 +21,9 @@ SNAP = Path(__file__).parent / "fixtures" / "mcp_split"
 
 def tools_list(root) -> str:
     """The tools/list result as a client receives it, as stable JSON."""
+
+    if not taint.config().get("mcp"):  # the snapshot is the "all" set, not the student default
+        taint.write_config({"mcp": {"tools": "all"}})
 
     async def main():
         async with Client(build_server(Vault(root))) as c:

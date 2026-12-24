@@ -8,10 +8,17 @@ import pytest
 from conftest import CONTRACT, events, git, run
 from mcp import Client
 
+from keepfold import taint
 from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
+
+
+@pytest.fixture(autouse=True)
+def _all_tools(home):
+    """These tests are about the full tool set; the student default is the five."""
+    taint.write_config({"mcp": {"tools": "all"}})
 
 
 # exactly these 15: resurface, void, quiz_result, lint and split are actions of find, log,

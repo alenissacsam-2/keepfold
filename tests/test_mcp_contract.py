@@ -57,9 +57,8 @@ def snapshot(root) -> dict:
 
     async def tools(server, five=False, study=False):
         cfg = Path.home() / ".keepfold" / "config.yaml"
-        if five:
-            cfg.parent.mkdir(exist_ok=True)
-            cfg.write_text("mcp: {tools: five}\n", encoding="utf-8")
+        cfg.parent.mkdir(exist_ok=True)  # the student default is five: pin "all" for the others
+        cfg.write_text(f"mcp: {{tools: {'five' if five else 'all'}}}\n", encoding="utf-8")
         try:
             async with Client(server) as c:
                 if study:  # TOOLS5 option A: a study session lists the study tools too
@@ -68,8 +67,7 @@ def snapshot(root) -> dict:
                 if study:
                     await c.call_tool("keepfold_end", {})
         finally:
-            if five:
-                cfg.unlink(missing_ok=True)
+            cfg.unlink(missing_ok=True)
         out = {}
         for t in listed:
             wire = t.model_dump(mode="json", by_alias=True, exclude_none=True)

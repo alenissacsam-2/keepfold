@@ -3,6 +3,7 @@ repeat call on the open track appends; the cap, the name limits and the instruct
 
 import re
 from datetime import date
+from pathlib import Path
 
 import anyio
 from conftest import run
@@ -219,6 +220,8 @@ def test_only_the_student_edition_is_told_to_teach_and_every_edition_keeps_ask_a
         async with Client(build_server(Vault(root))) as c:
             return c.instructions
 
+    (Path.home() / ".keepfold").mkdir(exist_ok=True)
+    (Path.home() / ".keepfold" / "config.yaml").write_text("mcp: {tools: all}\n", encoding="utf-8")
     for edition in ("student", "personal", "business"):
         flags.set_edition(edition)
         got = anyio.run(text)
