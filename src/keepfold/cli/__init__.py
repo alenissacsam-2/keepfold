@@ -15,6 +15,7 @@ import types
 from keepfold.cli import (
     about_you,
     backups,
+    bot,
     browse,
     catalog,
     chats,
@@ -140,6 +141,7 @@ for _name, _sub in (
     ("harvest", chats.harvest_app),
     ("sync", exchange.sync_app),
     ("devices", devices.devices_app),
+    ("bot", bot.bot_app),
     ("export", exchange.export_app),
     ("browse", browse.browse_app),
     ("llm", llm.llm_app),

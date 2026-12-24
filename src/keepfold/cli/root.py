@@ -54,6 +54,7 @@ PANELS = {
         "backup",
         "sync",
         "devices",
+        "bot",
     ),
     "Learning": ("log", "lessons", "concept", "catalog", "topics", "paths", "sheet", "session"),
     "Search and models": (

@@ -313,8 +313,9 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
     t = (SRC / "actions.tsx").read_text(encoding="utf-8")
     assert (
-        "EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud']" in t
-    )  # the second switch has no screen yet: its list is pinned
+        "EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud', '/api/phone/set', '/api/phone/forget']"
+        in t
+    )  # the second switch has no screen yet: its list is pinned (the phone bot's two are on it)
 
 
 @pytest.mark.slow

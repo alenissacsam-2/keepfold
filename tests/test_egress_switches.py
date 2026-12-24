@@ -159,6 +159,23 @@ def web_on(e):
         webfetch.fetch("http://example.com/")
 
 
+def bot_run(e):
+    from keepfold.bot import client
+
+    with contextlib.suppress(client.BotError):  # offline here: the attempt is what counts
+        client.call("123456:" + "A" * 35, "getMe")
+
+
+def bot_off(e):
+    _config(LOCAL_ONLY + "bot:\n  enabled: false\n")
+    bot_run(e)
+
+
+def bot_on(e):
+    _config(LOCAL_ONLY + "bot:\n  enabled: true\n")
+    bot_run(e)
+
+
 # ---- click-only entries: no click, nothing; the click, its attempt -----------------------------
 
 
@@ -231,6 +248,7 @@ SWITCHES = {
     "update.py": (update_off, update_on),
     "cloudllm.py": (cloud_off, cloud_on),
     "webfetch.py": (web_off, web_on),
+    "bot/client.py": (bot_off, bot_on),
     "app/wizard.py": (no_click, click_wizard),
     "voice_memos.py": (no_click, click_voice),
     "ann_usearch.py": (no_click, click_ann),
@@ -243,6 +261,7 @@ WANT = {
     "update.py": "api.github.com",
     "cloudllm.py": "api.openai.com",
     "webfetch.py": "example.com",
+    "bot/client.py": "api.telegram.org",
     "app/wizard.py": "registry.ollama.ai",
     "voice_memos.py": "pip install",
     "ann_usearch.py": "pip install",

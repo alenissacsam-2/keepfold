@@ -34,7 +34,7 @@ export async function job(path: string, body: Record<string, unknown> = {}): Pro
 
 /* ---- Local only (R16): GET /api/egress at boot and after a POST to a switch it names. The
    badge hides when the route fails or has no rows (an app without it). The dialog is Phase 3's. ---- */
-const EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud'];
+const EGRESS_POSTS = ['/api/app/update-check', '/api/browse/cloud', '/api/phone/set', '/api/phone/forget'];
 export const egress = () => api('/api/egress').then((d) => { app.set({ egress: d }); return d; }, () => { app.set({ egress: null }); return null; });
 
 /* ---- the Needs you count for the rail, only once a vault exists (without one /api/review is 400) ---- */

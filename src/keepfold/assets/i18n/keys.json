@@ -547,6 +547,15 @@
     ],
     "plural": false
   },
+  "Add the bot token below to switch it on.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Add this computer": {
     "where": [
       "app"
@@ -1573,6 +1582,15 @@
     ],
     "plural": false
   },
+  "Bot token": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Both hold": {
     "where": [
       "app"
@@ -1869,6 +1887,15 @@
     ],
     "files": [
       "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Capture, check what is due and do your daily review from Telegram on your phone. Off until you switch it on.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -5454,6 +5481,24 @@
     ],
     "plural": false
   },
+  "Get a new code": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Get a pairing code here and send it to your new bot from your phone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Get me ready for a job or internship interview with practice, not a lecture.": {
     "where": [
       "app"
@@ -6227,6 +6272,15 @@
     ],
     "files": [
       "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "In Telegram, open @BotFather, send /newbot and follow it. It gives you a token.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -7341,6 +7395,15 @@
     ],
     "plural": false
   },
+  "Kept in {store}, never in your notes. It is not shown again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Kept on this computer": {
     "where": [
       "app",
@@ -7576,6 +7639,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Last checked {time}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -9827,6 +9899,15 @@
     ],
     "plural": false
   },
+  "Not paired": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Not read yet: the first pass runs within 10 minutes.": {
     "where": [
       "app"
@@ -10403,9 +10484,11 @@
     ],
     "files": [
       "src/EgressDialog.tsx",
+      "src/SettingsIndex.tsx",
       "src/kit/State.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
+      "src/screens/phone.tsx",
       "src/screens/routines.tsx"
     ],
     "plural": false
@@ -10479,7 +10562,9 @@
       "app"
     ],
     "files": [
-      "src/screens/browse.tsx"
+      "src/SettingsIndex.tsx",
+      "src/screens/browse.tsx",
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -10527,6 +10612,15 @@
     ],
     "files": [
       "src/dash/home/Anniversary.tsx"
+    ],
+    "plural": false
+  },
+  "On your phone, send this to your bot: {cmd}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -10669,6 +10763,15 @@
     ],
     "plural": false
   },
+  "Only the chat you paired is answered. Anyone else who messages the bot is ignored and counted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. {link} lists each one.": {
     "where": [
       "app"
@@ -10693,6 +10796,15 @@
     ],
     "files": [
       "src/EgressDialog.tsx"
+    ],
+    "plural": false
+  },
+  "Only while the switch is on, Keepfold asks api.telegram.org for new messages about every 25 seconds. While it is off, nothing is sent.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -10940,6 +11052,15 @@
     ],
     "plural": false
   },
+  "Open your bot in Telegram, then get a code and send it back to the bot.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Open {host}": {
     "where": [
       "app"
@@ -11152,7 +11273,17 @@
       "app"
     ],
     "files": [
-      "src/screens/devices.tsx"
+      "src/screens/devices.tsx",
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Paired.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -11276,6 +11407,24 @@
     ],
     "plural": false
   },
+  "Paste the token BotFather gave you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Paste the token here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Paste this at the start of a ChatGPT chat or into its custom instructions.": {
     "where": [
       "app"
@@ -11343,6 +11492,35 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Phone": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Phone bot": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Phone bot removed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -11569,6 +11747,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Private notes and your browsing are never in a reply. Nothing else in your notes leaves unless you ask for it with /ask.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -12170,7 +12357,17 @@
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/screens/how.tsx",
+      "src/screens/phone.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Remove the phone bot?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -12227,6 +12424,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Replace the bot token": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -13003,6 +13209,15 @@
     ],
     "plural": false
   },
+  "Save token": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Save your work in it first.": {
     "where": [
       "app"
@@ -13435,6 +13650,15 @@
     ],
     "plural": false
   },
+  "Send your bot a note to save it. /due lists what is due, /review asks three questions, /ask searches your notes. Reminders arrive here too. Keepfold has to be running.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Sending your question": {
     "where": [
       "app"
@@ -13599,7 +13823,8 @@
     "files": [
       "src/SettingsIndex.tsx",
       "src/screens/business.tsx",
-      "src/screens/chat.tsx"
+      "src/screens/chat.tsx",
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -13845,6 +14070,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show a pairing code": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -14832,6 +15066,15 @@
     ],
     "plural": false
   },
+  "Switch the bot on at the top of this page.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Switch to the day theme": {
     "where": [
       "app",
@@ -15226,6 +15469,15 @@
     ],
     "plural": false
   },
+  "The code works for about {n} more minute. | The code works for about {n} more minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": true
+  },
   "The colour of buttons, links and the ember light.": {
     "where": [
       "app"
@@ -15341,6 +15593,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "The last check failed ({why}). It tries again by itself.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -15468,6 +15729,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "The token stays in the credential store of this computer, not in your notes or in settings.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -15812,6 +16082,15 @@
     ],
     "plural": false
   },
+  "This switches the bot off, deletes its token from this computer and unpairs your phone. The bot itself stays in Telegram until you delete it with BotFather.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "This week": {
     "where": [
       "app",
@@ -15943,6 +16222,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Token saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -16680,6 +16968,15 @@
     ],
     "plural": false
   },
+  "Use Telegram on my phone": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "Use another folder for your notes": {
     "where": [
       "app"
@@ -16959,6 +17256,15 @@
     "files": [
       "src/dash/home/needsView.ts",
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for your phone. Pair it below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -17325,6 +17631,15 @@
     ],
     "plural": false
   },
+  "What leaves your computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
   "What should I study today?": {
     "where": [
       "app"
@@ -17406,6 +17721,15 @@
     ],
     "files": [
       "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "What you send your bot, and its replies, pass through Telegram: the due list, the questions and answers of a review, the title of a reminder, and the title and first line of each note /ask finds. Telegram can read them; bot chats are not end-to-end encrypted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -18339,6 +18663,15 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "Your phone is paired. A new code pairs a different chat instead.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": false
   },
@@ -19498,6 +19831,15 @@
     ],
     "files": [
       "src/screens/vocab.tsx"
+    ],
+    "plural": false
+  },
+  "phone bot": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/LocalBadge.tsx"
     ],
     "plural": false
   },
@@ -20963,6 +21305,15 @@
       "src/dash/brain/Bar.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/brain/Map2D.tsx"
+    ],
+    "plural": true
+  },
+  "{n} message from another chat was ignored. | {n} messages from other chats were ignored.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/phone.tsx"
     ],
     "plural": true
   },
