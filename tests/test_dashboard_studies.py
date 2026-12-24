@@ -808,9 +808,12 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # mastery (24 Dec, the spot-check card, Practiced label): code 1,155,093, Hindi 1,723,680 measured,
 # caps +2 KB.
 # P1-04 (24 Dec, Study's Reality check tile): code 1,159,472 measured, cap +2 KB.
-CODE_CAP = 1_161_500
+# Wave Z (25 Dec: Home dock clip + prep button, Silo Diff, first-asks poll, tidy cards, Roll
+# stagger, their strings): code 1,162,420 measured, cap +2 KB.
+CODE_CAP = 1_164_500
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_338_100
+# Wave Z: snapshot 1,338,956 measured, cap +2 KB.
+SNAPSHOT_CAP = 1_341_000
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -848,7 +851,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
 # mastery (24 Dec): 1,723,680 measured, cap +2 KB.
 # P1-04 (24 Dec, Reality check tile): 1,729,039 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_731_100
+# Wave Z (25 Dec): 1,732,560 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_734_600
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
