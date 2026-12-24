@@ -91,7 +91,7 @@ def test_stability_names_only_real_surfaces(root):
     # rules-file markers, byte for byte
     assert ai_apps.START in TEXT and ai_apps.END in TEXT
     # the stamp, the config file and its last good copy
-    assert f"`{vault_format.STAMP}`" in TEXT and f"`format: {vault_format.CODE_FORMAT}`" in TEXT
+    assert f"`{vault_format.STAMP}`" in TEXT and f"`format: {vault_format.LEGACY_FORMAT}`" in TEXT
     assert "~/.keepfold/config.yaml" in TEXT
     assert taint._config_path().parts[-2:] == (".keepfold", "config.yaml")
     assert f"`{taint._backup_path().name}`" in TEXT

@@ -1,9 +1,10 @@
 """The nine rooms: what each page is for, as a mapping over the page kinds.
 
-Rooms are a mapping, not folders, in 1.0. Pages stay in the folders of `Vault.KIND_DIRS`, and
-AI apps reach a page by its id, so moving folders would change every path for no gain yet.
-Physical moves wait for a backed-up, reversible migration after 1.0. Until then this file is
-the one place that decides a page's room, and `index.md` groups pages by it.
+Rooms are a mapping first: this file is the one place that decides a page's room, and
+`index.md` groups pages by it. A vault in the `rooms-1` layout also has one folder per room
+(`4-knowledge/concepts/`), named here by `ROOM_DIR` and `room_dirs`; `Vault.ROOM_DIRS` is that
+map. A legacy vault keeps the folders of `Vault.KIND_DIRS`, and AI apps reach a page by its id
+either way.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ ROOMS = (
     Room("machine", "Machine", "not for reading"),
 )
 
+ROOM_DIR = {room.id: f"{n}-{room.id}" for n, room in enumerate(ROOMS, 1)}  # 1-me ... 9-machine
+
 ROOM_OF_KIND = {
     "me": "me",
     "loop": "wants",
@@ -56,6 +59,22 @@ ROOM_OF_KIND = {
 
 # `me/` pages that live in another room than the `me` kind's own
 ROOM_OF_ME_PAGE = {"goals": "wants", "preferences": "ways"}
+
+
+FLAT_KINDS = ("me", "person")  # their pages sit directly in the room folder
+UNMOVED_KINDS = ("browse",)  # browse/ keeps its place: the privacy guards key on browse/private
+
+
+def room_dirs(kind_dirs: dict[str, str]) -> dict[str, str]:
+    """Each movable kind's folder in the rooms layout (`1-me`, `4-knowledge/concepts`), from its
+    legacy folder name in `kind_dirs`. A kind with no room, or in UNMOVED_KINDS, has none."""
+    return {
+        kind: ROOM_DIR[ROOM_OF_KIND[kind]]
+        if kind in FLAT_KINDS
+        else f"{ROOM_DIR[ROOM_OF_KIND[kind]]}/{legacy}"
+        for kind, legacy in kind_dirs.items()
+        if kind in ROOM_OF_KIND and kind not in UNMOVED_KINDS
+    }
 
 
 def room_of(kind: str, page_id: str | None = None) -> str:

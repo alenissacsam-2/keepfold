@@ -192,20 +192,24 @@ class ReadMixin:
             raise invalid(f"{path.name} cannot be parsed: {parse_error(e)}") from e
 
     def read_path(self, path: Path) -> Note:
-        """Read a vault file outside the kind folders, such as BRIEF.md, Today.md or inbox.md."""
+        """Read a vault file, such as BRIEF.md, Today.md or inbox.md, or a page by its path: its
+        kind is the one whose folder (either layout's) holds it. A page missing from the folder
+        given is looked for in the kind's other folders."""
         p = self._contained(path)
+        folders = {d: k for k in self.KIND_DIRS for d in self.dirs(k)}  # both layouts' folders
+        kind = (
+            "file"
+            if p.parent == self.root
+            else folders.get(p.parent.relative_to(self.root).as_posix())
+        )
+        if (
+            not p.is_file() and kind in self.KIND_DIRS
+        ):  # a path an AI app kept from the other layout
+            p = next((q for d in self.dirs(kind) if (q := self.root / d / p.name).is_file()), p)
         if not p.is_file() or not seams.allowed(self.root, "read"):
             raise VaultError("unknown_id", f"{p.name} does not exist in the vault.")
-        kinds = {d: k for k, d in self.KIND_DIRS.items()}
-        extra = {d: k for k, ds in self.EXTRA_DIRS.items() for d in ds}
         try:
-            return self._parse(
-                p,
-                "file"
-                if p.parent == self.root
-                else extra.get(p.parent.relative_to(self.root).as_posix())
-                or kinds.get(p.parent.name, "file"),
-            )
+            return self._parse(p, kind or "file")
         except Exception as e:
             raise invalid(f"{p.name} cannot be parsed: {parse_error(e)}") from e
 
