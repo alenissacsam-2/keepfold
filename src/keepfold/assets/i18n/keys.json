@@ -765,7 +765,7 @@
     ],
     "plural": false
   },
-  "An AI app asked to retire a line you wrote or confirmed.": {
+  "An AI app asked to retire this line": {
     "where": [
       "app"
     ],
@@ -12097,7 +12097,7 @@
     ],
     "plural": false
   },
-  "Retire moves it to Past.": {
+  "Retire it": {
     "where": [
       "app"
     ],
@@ -12106,7 +12106,25 @@
     ],
     "plural": false
   },
-  "Retire moves it to your past lines. Dismiss keeps it.": {
+  "Retire it moves the line to Past, and AI apps stop getting it. Keep it leaves the line as it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Retire it: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Retire moves it to Past.": {
     "where": [
       "app"
     ],
@@ -17383,6 +17401,15 @@
     "plural": false
   },
   "You wrote a //forget line that matched no line, or several.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "You wrote or confirmed this line, so an AI app cannot retire it without you. It is still on your page.": {
     "where": [
       "app"
     ],
