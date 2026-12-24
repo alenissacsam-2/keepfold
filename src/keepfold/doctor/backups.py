@@ -29,12 +29,20 @@ def _age_rows(root: Path) -> list[tuple[str, str, str, str]]:
     """When the newest backup was made, and the free space on the vault's drive."""
 
     from keepfold import backup
+    from keepfold.backup import paths
+    from keepfold.vault import VaultError
 
     age = backup.age_days(root)
     if age is not None and age < 8:
         rows = [("PASS", "Last backup", f"{age} days ago", "")]
     else:
         rows = [("WARN", "Last backup", *backup.stale(root))]
+    try:
+        mb = paths.folder_size(backup.folder(root)) / 1e6
+        if mb:
+            rows.append(("PASS", "Backup size", f"{mb:.0f} MB in all", ""))
+    except OSError, VaultError:
+        pass
     try:
         free = shutil.disk_usage(root).free
     except OSError:
