@@ -1,17 +1,19 @@
 /* "Add your history" (INVENTORY R5): one card per source, each export source opening a three-step guide; the Browser card is
    HistoryRows (web/src/HistoryRows.tsx), the one list the Browsing section (R8) shares; watched folders. Behaviour is app.js's (CARDS, guidePanel,
    historyRows, watchedRows); the guide's state lives in state.ts. Everything a source or a file says is set as text. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, ExtLink, Steps, Alert } from '../settings/ui';
 import HistoryRows from '../HistoryRows';
 import { ProgressBtn, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
+import { api } from '../api';
 import { toast } from '../feedback';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
 import { jobs } from '../job';
 import { useStore } from '../store';
 import { AUDIENCE, Field, Filled, Pick, TextInput } from './common';
+import Silo from './silo';
 import { check, guided, reload, setGuide, setOpened, ui, upload, type Guide } from './state';
 
 /** A tick row for a local choice (nothing is saved on a tick, so no Saved mark): the box, its label, a value and a detail. */
@@ -199,6 +201,8 @@ export function HistoryBody({ d }: { d: D }) {
   const wide = useMedia('(min-width: 1100px)');
   const cols = wide ? 2 : 1;
   const hi = d.history;
+  const [dial, setDial] = useState<Record<string, { enters: string; stays_out: string }>>({}); // Source Dial: two lines on every card
+  useEffect(() => { void api<{ dial?: typeof dial }>('/api/silo/dial').then((r) => setDial(r.dial || {}), () => {}); }, []);
   const open = guide ? CARDS.indexOf(guide.source) : -1;
   // the open card's panel spans the grid under that card's row: after the last card of the row
   const after = open < 0 ? -1 : Math.min(CARDS.length - 1, Math.ceil((open + 1) / cols) * cols - 1);
@@ -214,6 +218,7 @@ export function HistoryBody({ d }: { d: D }) {
         <div className="gcard-main">
           <div className="gcard-top"><strong className="gcard-name">{name}</strong>{stat && <span className="st-tag gcard-stat num">{stat}</span>}</div>
           <span className="gcard-blurb soft">{blurb}</span>
+          {dial[id] && <dl className="gcard-dial"><dt>{t('What enters')}</dt><dd>{dial[id].enters}</dd><dt>{t('What stays out')}</dt><dd>{dial[id].stays_out}</dd></dl>}
         </div>
         <Button aria-expanded={isOpen} aria-label={isOpen ? t('Close: {name}', { name }) : t('Start: {name}', { name })}
           onClick={() => { ui.set({ guide: isOpen ? null : { source: id, step: 1 } }); setOpened('history', true); }}>{isOpen ? t('Close') : t('Start')}</Button>
@@ -227,6 +232,7 @@ export function HistoryBody({ d }: { d: D }) {
     <>
       <p className="pad soft">{t('Bring in what you already have, one source at a time. Each guide shows how to get the file, then checks it before anything is imported.')}</p>
       <div className="gcards">{items}</div>
+      <Silo />
       {d.watched && <Watched wd={d.watched} />}
     </>
   );

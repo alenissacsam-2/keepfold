@@ -7,7 +7,7 @@ import Section from './Section';
 import SettingsIndex from './SettingsIndex';
 import SpaceSlot from './SpaceSlot';
 import './ShellStory';
-import { egress, receiptsTick, reviewCount, setEdition } from './actions';
+import { asksTick, egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded, hooks } from './api';
 import { app, setSpaces } from './state';
 import AppPalette from './AppPalette';
@@ -78,6 +78,7 @@ export default function App() {
       }
     };
     const t = setInterval(look, 15000);
+    const asks = setInterval(() => { if (!app.get().gone && !document.hidden) asksTick(); }, 2000); // a new AI app's first ask toasts within 2 s
     const vis = () => {
       if (!document.hidden) flash('wake', 700); // the eyes wake when the page shows again
       look();
@@ -87,6 +88,7 @@ export default function App() {
       off();
       hooks.onBack = () => {};
       clearInterval(t);
+      clearInterval(asks);
       document.removeEventListener('visibilitychange', vis);
     };
   }, []);

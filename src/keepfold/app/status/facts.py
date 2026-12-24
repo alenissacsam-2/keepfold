@@ -69,6 +69,19 @@ def notes(root: Path) -> int:
     return n
 
 
+def coverage(root: Path, n_notes: int | None = None) -> dict | None:
+    """{notes, indexed, failed}: the pages on disk against the pages the search store holds. A
+    page the store lacks is one it could not read yet (a broken file, a build still running).
+    None without a readable store (a first run)."""
+    from keepfold import index_ro
+
+    held = index_ro.stored(root)
+    if held is None:
+        return None
+    n = notes(root) if n_notes is None else n_notes
+    return {"notes": n, "indexed": min(held, n), "failed": max(0, n - held)}
+
+
 def vault(root: Path | None) -> dict:
     """The notes folder's facts: a Keepfold folder or not, pages, index, backups, restore test."""
     if root is None:
@@ -82,13 +95,15 @@ def vault(root: Path | None) -> dict:
     except VaultError:  # backup.folder is inside the vault: no backup can be made there
         where = None
     zips = backup.zips(where) if where else []
+    n_notes = notes(root) if ok else 0
     return {
         "path": str(root),
         "ok": ok,
         "exists": root.is_dir(),
         "temp": in_temp_folder(root),
-        "notes": notes(root) if ok else 0,
+        "notes": n_notes,
         "last_index": indexed(root),
+        "coverage": coverage(root, n_notes) if ok else None,
         "backups": len(zips),
         "last_backup": when(zips[-1]) if zips else None,
         "backup_folder": str(where) if where else None,

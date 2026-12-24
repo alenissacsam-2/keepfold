@@ -83,6 +83,18 @@ def summary(root: Path) -> tuple[int, bool] | None:
         return None
 
 
+def stored(root: Path) -> int | None:
+    """Every page the store holds, private and hidden ones too (counted, never read); None when
+    the store cannot be read."""
+    if (con := connect(root)) is None:
+        return None
+    try:
+        with closing(con):
+            return con.execute("SELECT count(*) FROM pages").fetchone()[0]
+    except sqlite3.Error:
+        return None
+
+
 def pages(
     root: Path, kinds: Iterable[str] | None = None, markers: bool = False, playbooks: bool = False
 ) -> list[Row]:

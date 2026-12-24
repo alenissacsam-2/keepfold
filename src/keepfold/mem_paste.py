@@ -92,6 +92,20 @@ def _items(lines: list[str], tool: str, rep: memrec.Report) -> Iterator[tuple[in
             yield n, _entry(s, in_fence, tool, seen)
 
 
+def plain_lines(text: str, tool: str = "paste") -> list[str]:
+    """The memories of a pasted list: every non-blank line outside a fence counts, bulleted or
+    not (the Silo Diff's boxes hold one memory a line), a leading date is dropped."""
+    seen: set[str] = set()
+    out = []
+    for raw in _LINE_END.split(text.removeprefix("﻿")):
+        s = raw.lstrip()
+        if s.strip() and not s.startswith(("```", "~~~")):
+            item = _entry(s, True, _tool(tool), seen)
+            if isinstance(item, dict):
+                out.append(item["text"])
+    return out
+
+
 def read(
     path: str | Path, report: memrec.Report | None = None, *, tool: str = "paste"
 ) -> Iterator[memrec.Record]:

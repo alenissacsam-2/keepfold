@@ -71,6 +71,39 @@ def seed(vault: Vault, now: datetime | None = None) -> tuple[list[str], list[str
     return did, skipped
 
 
+WELCOME_ID = "welcome-to-keepfold"
+WELCOME = """---
+id: "welcome-to-keepfold"
+title: "Welcome to Keepfold"
+kind: "note"
+note_type: "permanent"
+summary: "Three things worth knowing on day one."
+sample: true
+---
+# Welcome to Keepfold
+
+A page Keepfold wrote so your notes are never empty. Delete it any time:
+`keepfold sample remove` does.
+
+- **It works offline.** Your notes, search and review all run on this computer. Only the
+  downloads at setup (the search model) and updates need the internet.
+- **A download can stop and resume.** If the search model stops half way (a dropped
+  connection, a closed lid), open Setup again: it carries on from where it stopped.
+- **Link an AI app.** Under Connect, pick Claude, ChatGPT or another app. Once linked, it asks
+  Keepfold about you before it answers, and a toast shows what it got.
+"""
+
+
+def seed_welcome(vault: Vault) -> bool:
+    """Write the Welcome note when it is missing; True when it did. Not private, so every
+    connected app can read it, and `remove` deletes it with the sample pages (`sample: true`)."""
+    dest = vault.path_for("note", WELCOME_ID)
+    if dest.exists():
+        return False
+    vault.write_text(dest, WELCOME)
+    return True
+
+
 def _is_sample(vault: Vault, path: Path) -> bool:
     try:
         return vault.read_path(path).fields.get("sample") is True

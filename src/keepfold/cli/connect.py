@@ -246,6 +246,8 @@ def _create_vault(plan: _SetupPlan) -> None:
         d, s = sample_mod.seed(Vault(plan.root))
         did, skipped = [f"sample {x}" for x in d], [f"sample {x}" for x in s]
     d, s, warned = init_vault(plan.root, default=True)  # the wizard's vault choice is explicit
+    if plan.new and not plan.sample and sample_mod.seed_welcome(Vault(plan.root)):
+        d.append("note welcome-to-keepfold")
     print_init_report(did + d, skipped + s, warned)
 
 

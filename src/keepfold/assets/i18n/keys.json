@@ -2682,12 +2682,30 @@
     ],
     "plural": false
   },
+  "Compare": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Compare two apps": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Compare what your AI apps know about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -3752,6 +3770,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Different details": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -8798,6 +8825,15 @@
     ],
     "plural": false
   },
+  "More than one app knows": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Moss": {
     "where": [
       "app"
@@ -10502,6 +10538,15 @@
     ],
     "plural": false
   },
+  "Nothing to compare in these lists.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Nothing to count.": {
     "where": [
       "app"
@@ -10892,6 +10937,15 @@
     ],
     "plural": false
   },
+  "Only the first 300 lines of {apps} were compared.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. {link} lists each one.": {
     "where": [
       "app"
@@ -10925,6 +10979,15 @@
     ],
     "files": [
       "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Only {app} knows": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -11017,6 +11080,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Open each app’s memory or personalization page, copy the list, and paste it here, one memory to a line. Nothing is saved from this box.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -11223,6 +11295,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Opposite statements": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -11516,6 +11597,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Paste the lists of at least two apps.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": false
   },
@@ -13808,6 +13898,15 @@
     ],
     "plural": false
   },
+  "Send both to Review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Send browsing pages to a cloud model?": {
     "where": [
       "app"
@@ -13834,6 +13933,15 @@
       "src/screens/phone.tsx"
     ],
     "plural": false
+  },
+  "Send {n} line to Review | Send {n} lines to Review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": true
   },
   "Sending your question": {
     "where": [
@@ -16018,6 +16126,15 @@
     ],
     "plural": false
   },
+  "They disagree": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "Thin": {
     "where": [
       "app"
@@ -17798,6 +17915,15 @@
     ],
     "plural": false
   },
+  "What enters": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
   "What happened today, what waits for you, what is due tomorrow.": {
     "where": [
       "app"
@@ -17849,6 +17975,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "What stays out": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
     ],
     "plural": false
   },
@@ -20505,6 +20640,24 @@
     ],
     "plural": false
   },
+  "{app} just asked Keepfold and got {n} line. | {app} just asked Keepfold and got {n} lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
+    ],
+    "plural": true
+  },
+  "{app} memories": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
+    ],
+    "plural": false
+  },
   "{app} · {ago}": {
     "where": [
       "app",
@@ -21521,6 +21674,15 @@
     ],
     "files": [
       "src/receiptText.ts"
+    ],
+    "plural": true
+  },
+  "{n} line is waiting in Review. Nothing changes until you click there. | {n} lines are waiting in Review. Nothing changes until you click there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/silo.tsx"
     ],
     "plural": true
   },
