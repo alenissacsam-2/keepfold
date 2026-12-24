@@ -563,13 +563,13 @@ def test_the_full_body_mascot_gets_a_crease_outline_in_dark_and_on_the_stage_nev
 # ---- the files (no browser) ----
 
 
-def test_route_ids_are_the_thirteen_section_ids_in_the_same_order():
+def test_route_ids_are_the_fifteen_section_ids_in_the_same_order():
     assert _web_sections() == SECTION_IDS
     # every id has a title and a lede in sections.ts
     src = (SRC / "sections.ts").read_text(encoding="utf-8")
     for s in _web_sections():
         assert re.search(rf"\b{s}: \{{ title: (?:t\()?'", src), s
-    assert len(re.findall(r"\n\s+\w+: \{ title: (?:t\()?'([^']+)'", src)) == 13
+    assert len(re.findall(r"\n\s+\w+: \{ title: (?:t\()?'([^']+)'", src)) == 15
 
 
 def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():

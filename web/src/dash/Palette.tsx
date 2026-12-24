@@ -43,6 +43,8 @@ const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
   { id: 'vault', title: t('Dashboard and notes folder'), words: 'export back up notes folder' },
   { id: 'status', title: t('Status'), words: 'health check updates' },
   { id: 'setup', title: t('Setup'), words: 'install first run' },
+  { id: 'routines', title: t('Routines'), words: 'schedule timed jobs backup night weekly test' },
+  { id: 'devices', title: t('Devices'), words: 'pair sync computers laptop phone code revoke' },
 ];
 const KEY = (n: number) => <Kbd>{n}</Kbd>;
 

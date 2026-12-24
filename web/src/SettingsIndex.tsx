@@ -22,7 +22,7 @@ type Any = any;
 const GROUPS: { name: () => string; ids: SectionId[] }[] = [
   { name: () => t('Your notes'), ids: ['vault', 'setup', 'about', 'browse'] },
   { name: () => t('AI apps'), ids: ['connect', 'xray', 'llm'] },
-  { name: () => t('This computer'), ids: ['appearance', 'status', 'business'] },
+  { name: () => t('This computer'), ids: ['appearance', 'routines', 'devices', 'status', 'business'] },
 ];
 
 /** A moment in the owner's own words and clock: "today 20:47", "yesterday", a date; a stamp it cannot read stays as the app sent it. */
@@ -49,6 +49,8 @@ const LINES: Partial<Record<SectionId, (d: Any) => string | undefined>> = {
   llm: (d) => (d.available === false ? t('Not available in this version yet') : d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')),
   browse: (d) => (d.available === false ? t('Not available in this version yet') : d.history?.imported ? t('last import {date}', { date: when(d.history.imported) }) : t('never imported')),
   appearance: () => t('Theme, language, sound and quick capture key'),
+  routines: (d) => ((d.routines ?? []).length ? t('{on} of {total} on', { on: String((d.routines ?? []).filter((r: Any) => r.on && !r.error).length), total: String(d.routines.length) }) : undefined),
+  devices: (d) => (d.enrolled ? tn((d.devices ?? []).filter((x: Any) => !x.revoked_at).length, '{n} device', '{n} devices') : t('Not syncing yet')),
   business: (d) => (d.choice ? BIZ[d.choice]?.() : t('Not set up')),
   status: (d) => {
     const n = (d.rows ?? []).filter((r: Any) => r.state === 'warn' || r.state === 'bad').length;

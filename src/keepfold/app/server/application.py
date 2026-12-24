@@ -18,6 +18,7 @@ from keepfold.app.routes._common import (
     _checkout,
 )
 from keepfold.app.routes.chat import ChatRoutes
+from keepfold.app.routes.devices import DevicesRoutes
 from keepfold.app.routes.egress import EgressRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
@@ -26,6 +27,7 @@ from keepfold.app.routes.night import NightRoutes
 from keepfold.app.routes.playbooks import PlaybooksRoutes
 from keepfold.app.routes.receipts import ReceiptsRoutes
 from keepfold.app.routes.review import ReviewRoutes
+from keepfold.app.routes.routines import RoutinesRoutes
 from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.study import StudyRoutes
 from keepfold.app.routes.system import SystemRoutes
@@ -75,6 +77,8 @@ class App(
     ReceiptsRoutes,
     LangRoutes,
     StudyRoutes,
+    RoutinesRoutes,
+    DevicesRoutes,
 ):
     """One running Keepfold app: the vault it serves, its token, jobs, locks and route tables.
     The route mixins add the handlers; the ones here are not tied to a page."""

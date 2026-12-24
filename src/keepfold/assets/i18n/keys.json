@@ -501,6 +501,15 @@
     ],
     "plural": false
   },
+  "Add another computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Add goal": {
     "where": [
       "app"
@@ -535,6 +544,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Add this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -635,6 +653,15 @@
     ],
     "plural": false
   },
+  "Added {name}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Adding {name}…": {
     "where": [
       "app"
@@ -670,6 +697,15 @@
       "src/screens/connect.tsx"
     ],
     "plural": false
+  },
+  "After {n} minute without an AI app | After {n} minutes without an AI app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": true
   },
   "After:": {
     "where": [
@@ -1397,6 +1433,15 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Backup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -2459,6 +2504,15 @@
     ],
     "plural": false
   },
+  "Code shown on {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Coding": {
     "where": [
       "app",
@@ -2571,6 +2625,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Computers that share your notes through a sync folder. A short code adds a new one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -3356,6 +3419,15 @@
     ],
     "plural": false
   },
+  "Daily check": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Dark": {
     "where": [
       "app",
@@ -3540,6 +3612,17 @@
     "files": [
       "src/dash/reader/Reader.tsx",
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Devices": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -4305,6 +4388,24 @@
     ],
     "plural": false
   },
+  "Every day at {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Every hour": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Every saved chat is deleted from this computer. This cannot be undone.": {
     "where": [
       "app"
@@ -4313,6 +4414,33 @@
       "src/chat/state.tsx"
     ],
     "plural": false
+  },
+  "Every {day} at {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Every {n} hour | Every {n} hours": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": true
+  },
+  "Every {n} minute | Every {n} minutes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": true
   },
   "Everyone is hidden.": {
     "where": [
@@ -5757,6 +5885,15 @@
     ],
     "plural": false
   },
+  "Holds public keys and encrypted files only.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Home": {
     "where": [
       "app",
@@ -5907,6 +6044,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Ignored": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -6247,6 +6393,15 @@
     ],
     "plural": false
   },
+  "It gets no new data from now on, and anything it sends is ignored. What it already has stays on it. To use it again, add it as a new computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "It is removed everywhere Keepfold keeps it. This cannot be undone.": {
     "where": [
       "app"
@@ -6336,6 +6491,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Jobs Keepfold does for you on a schedule. Switch one off, or run it once to see it work.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -7444,6 +7608,24 @@
     ],
     "plural": false
   },
+  "Last run {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Last run {time}, it failed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Last run: {ts}": {
     "where": [
       "app"
@@ -7461,6 +7643,15 @@
     "files": [
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Last sync {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -8245,6 +8436,15 @@
     ],
     "plural": false
   },
+  "Missing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Mistake": {
     "where": [
       "app",
@@ -8725,6 +8925,15 @@
     ],
     "plural": false
   },
+  "Next {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Next: restart Claude Desktop": {
     "where": [
       "app"
@@ -8752,6 +8961,15 @@
     "files": [
       "src/dash/home/Due.tsx",
       "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
+  "Night passes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -8981,6 +9199,15 @@
     ],
     "plural": false
   },
+  "No computer is waiting. On the new one, open Devices and choose Show code. Its request reaches this computer through the sync folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "No concepts yet": {
     "where": [
       "app",
@@ -8998,6 +9225,15 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "No devices yet. On your first computer, choose a sync folder with this command. On a new computer, add it below instead.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -9136,6 +9372,15 @@
     ],
     "plural": false
   },
+  "No routines yet. Run keepfold routines set in a terminal to add one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “{name}”.": {
     "where": [
       "app"
@@ -9247,6 +9492,15 @@
     "files": [
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "No sync yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -9543,6 +9797,7 @@
       "app"
     ],
     "files": [
+      "src/screens/routines.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -9613,6 +9868,16 @@
     "files": [
       "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
+    ],
+    "plural": false
+  },
+  "Not syncing yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx",
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -10076,7 +10341,8 @@
       "src/EgressDialog.tsx",
       "src/kit/State.tsx",
       "src/screens/appearance.tsx",
-      "src/screens/browse.tsx"
+      "src/screens/browse.tsx",
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -10197,6 +10463,15 @@
     ],
     "files": [
       "src/dash/home/Anniversary.tsx"
+    ],
+    "plural": false
+  },
+  "On {name}, open Devices in Keepfold and type this code. Keep it to yourself until then.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -10805,6 +11080,15 @@
     ],
     "files": [
       "src/capture.ts"
+    ],
+    "plural": false
+  },
+  "Paired": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -11492,6 +11776,15 @@
     ],
     "plural": false
   },
+  "Ran “{name}”.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Ranked by keywords only: the search model is not on this computer. Download it in Setup.": {
     "where": [
       "app"
@@ -11780,6 +12073,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Reminder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -12229,6 +12531,60 @@
     ],
     "plural": false
   },
+  "Revoke": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Revoke {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Revoke {name}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Revoked": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Revoked {name}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Revoked {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Reword this goal": {
     "where": [
       "app"
@@ -12265,6 +12621,17 @@
     "files": [
       "src/dash/study/PathDetail.tsx",
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Routines": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -13426,6 +13793,15 @@
     ],
     "plural": false
   },
+  "Show code": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Show concepts": {
     "where": [
       "app",
@@ -14382,6 +14758,24 @@
     ],
     "plural": false
   },
+  "Sync folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Sync with your devices": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "System": {
     "where": [
       "app",
@@ -14546,6 +14940,7 @@
     "files": [
       "src/dash/home/Due.tsx",
       "src/screens/llm.tsx",
+      "src/screens/routines.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -14556,6 +14951,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Test runs the job once now. It does not change its schedule.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -14778,6 +15182,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The folder your first computer set up and your sync tool carries.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -15098,9 +15511,19 @@
     ],
     "files": [
       "src/SettingsIndex.tsx",
+      "src/screens/devices.tsx",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx",
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "This computer cannot see the folder now. Plug it in, or wait for your sync tool.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -15313,6 +15736,15 @@
     ],
     "files": [
       "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Timed jobs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -15628,6 +16060,15 @@
     ],
     "plural": false
   },
+  "Type the 6 digits shown on {name}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Type the marks for at least one section.": {
     "where": [
       "app",
@@ -15635,6 +16076,15 @@
     ],
     "files": [
       "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "Type the sync folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -16433,6 +16883,7 @@
       "app"
     ],
     "files": [
+      "src/screens/routines.tsx",
       "src/screens/tonight.tsx",
       "src/setup/history.tsx"
     ],
@@ -16499,7 +16950,8 @@
       "app"
     ],
     "files": [
-      "src/screens/about.tsx"
+      "src/screens/about.tsx",
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },
@@ -16895,6 +17347,15 @@
     ],
     "files": [
       "src/EgressDialog.tsx"
+    ],
+    "plural": false
+  },
+  "When it says added, run this here to bring your notes over:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -17565,6 +18026,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Your devices": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -19164,7 +19634,8 @@
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts",
       "src/dash/home/dueNext.ts",
-      "src/dash/study/pathwords.ts"
+      "src/dash/study/pathwords.ts",
+      "src/screens/moment.ts"
     ],
     "plural": false
   },
@@ -19183,7 +19654,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/pathwords.ts"
+      "src/dash/study/pathwords.ts",
+      "src/screens/moment.ts"
     ],
     "plural": false
   },
@@ -19271,7 +19743,8 @@
       "src/capture.ts",
       "src/dash/brain/model.ts",
       "src/dash/brain/words.ts",
-      "src/dash/study/pathwords.ts"
+      "src/dash/study/pathwords.ts",
+      "src/screens/moment.ts"
     ],
     "plural": false
   },
@@ -19427,6 +19900,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "{day} {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/moment.ts"
     ],
     "plural": false
   },
@@ -20170,6 +20652,15 @@
     ],
     "plural": true
   },
+  "{n} day before “{what}” | {n} days before “{what}”": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": true
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -20215,6 +20706,15 @@
       "src/ago.ts"
     ],
     "plural": false
+  },
+  "{n} device | {n} devices": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": true
   },
   "{n} due now": {
     "where": [
@@ -20444,6 +20944,15 @@
     ],
     "plural": false
   },
+  "{n} on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "{n} other thing is due. | {n} other things are due.": {
     "where": [
       "app",
@@ -20634,6 +21143,15 @@
       "src/chat/Message.tsx"
     ],
     "plural": true
+  },
+  "{on} of {total} on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": false
   },
   "{pages}, most in {topic}": {
     "where": [
@@ -20933,6 +21451,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "“{name}” did not finish. Status shows why.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
     ],
     "plural": false
   },

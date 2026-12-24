@@ -1,0 +1,11 @@
+/* Settings > Devices: the code form and the code shown on the new computer. Tokens only (shell/tokens.css). */
+.dv-form { padding: 4px 24px 8px; }
+.dv-form.pad { padding-inline: 24px; }
+.dv-form label { display: block; margin-bottom: 6px; font-weight: 560; }
+.dv-form .help { margin: 0 0 8px; }
+.dv-in { width: 9ch; font-variant-numeric: tabular-nums; letter-spacing: 0.18em; }
+.dv-err { display: flex; align-items: center; gap: 6px; min-height: 1.5em; margin: 6px 0 0; font-size: 14px; color: var(--tx); }
+.dv-shown { display: grid; gap: 10px; }
+.dv-shown p { margin: 0; }
+.dv-code { margin: 0; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
+@media (max-width: 639.98px) { .dv-form, .dv-form.pad { padding-inline: 16px; } }

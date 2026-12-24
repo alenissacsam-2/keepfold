@@ -3,6 +3,8 @@ import { chatScreen } from './screens/chat';
 import { connectScreen } from './screens/connect';
 import { llmScreen } from './screens/llm';
 import { appearanceScreen } from './screens/appearance';
+import { routinesScreen } from './screens/routines';
+import { devicesScreen } from './screens/devices';
 import { aboutScreen } from './screens/about';
 import { setupScreen } from './screens/setup';
 import { browseScreen } from './screens/browse';
@@ -34,4 +36,6 @@ export const SCREENS: Record<SectionId, Screen> = {
   about: aboutScreen,
   business: businessScreen,
   appearance: appearanceScreen,
+  routines: routinesScreen,
+  devices: devicesScreen,
 };
