@@ -109,7 +109,14 @@ def old_items(
             ev = {
                 **{
                     k: ask[k]
-                    for k in ("object", "problem", "also", "targets_mistakes", "item_type")
+                    for k in (
+                        "object",
+                        "problem",
+                        "also",
+                        "targets_mistakes",
+                        "item_type",
+                        "answer_key",
+                    )
                     if k in ask
                 },
                 **ev,

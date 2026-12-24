@@ -53,7 +53,7 @@ def _seen(cell: _Cell, day: str | None) -> None:
 def _day_tuple(it: _Item, *, credit: bool) -> tuple:
     """The reduced item a cell keeps for a day: an `also` credit carries no verdict."""
     verdict = None if credit else it.verdict
-    return (credit, verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed)
+    return (credit, verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed, it.verified)
 
 
 def _open_by_concept(mistakes: dict[str, MistakeState]) -> dict[str, list[str]]:
@@ -89,6 +89,9 @@ def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: boo
         st.state = "unverified"
     elif _could_be_solid(st, last_graded=rec["loop"][5]):
         _solid_state(st, rec, asof)
+        # Solid on the model's word alone still counts as Solid (nothing waits for a check),
+        # but it is not proven: no pass day holds a verified correct
+        st.ai_only = st.state in ("solid", "needs_refresh") and not rec["loop"][7]
     else:
         st.state = "learning"
 
@@ -159,6 +162,7 @@ class _Acc:
             facts.moved,
             facts.remap,
         )
+        self.resolver.verified = facts.verified
 
     def cell(self, c: str) -> _Cell:
         """The concept's cell, made on first sight."""
@@ -390,6 +394,7 @@ class _Acc:
             "remap": resolver.remap,
             "asks": resolver.asks,
             "solved": resolver.solved,
+            "verified": sorted(resolver.verified),
             "touched": sorted(map(list, resolver.touched), key=repr),
             "primed": sorted(map(list, resolver.primed), key=repr),
             "graded": sorted(map(list, resolver.graded), key=repr),
@@ -429,6 +434,7 @@ class _Acc:
         s = cls(d["pcs"])
         resolver = s.resolver
         resolver.remap, resolver.asks, resolver.solved = d["remap"], d["asks"], d["solved"]
+        resolver.verified = set(d.get("verified", ()))
         resolver.touched = {tuple(x) for x in d["touched"]}
         resolver.primed = {tuple(x) for x in d["primed"]}
         resolver.graded = {tuple(x) for x in d["graded"]}

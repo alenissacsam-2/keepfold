@@ -5,6 +5,11 @@ levels fold treats it like any grade. The server stamps id, ts, day, source, pre
 grader.client; the body names only the concept and the rating, and the question is the
 concept's latest past ask, read here, never taken from the request.
 
+GET /api/study/spotcheck offers the answers an AI app passed that the owner has not checked (a few
+a day); POST /api/study/spotcheck `{"id", "right"}` is the owner's click on one, written as a
+`spot_check` event through keepfold_log's own code path: Yes keeps the grade and makes it a checked
+pass, No voids it and records the owner's wrong. The body names only the event and the click.
+
 POST /api/study/path starts a learning path: a `track` page written by keepfold_add's own code
 path (`_ambient_call`), its `path` field set from the kind the learner picked.
 
@@ -15,16 +20,18 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from keepfold import planner, study_review
+from keepfold import learning_eval, planner, study_review
 from keepfold.app.routes._common import NotFound
 from keepfold.catalog import page_slug
+from keepfold.events import EventLog
 from keepfold.vault import VaultError
 
 
 class StudyRoutes:
-    GET = {"/api/study/review": "study_review"}
+    GET = {"/api/study/review": "study_review", "/api/study/spotcheck": "study_spotcheck"}
     POST = {
         "/api/study/review": "study_review_grade",
+        "/api/study/spotcheck": "study_spotcheck_click",
         "/api/study/path": "study_path_new",
         "/api/study/mock": "study_mock",
     }
@@ -33,6 +40,57 @@ class StudyRoutes:
 
     def study_review(self) -> dict:
         return study_review.queue(self._vault(), datetime.now(UTC))
+
+    def _spot_offer(self, v) -> list[dict]:
+        """The cards offered now: learning_eval.spot_cards over the log, never a hidden concept."""
+        from keepfold.catalog import Catalog
+
+        catalog = Catalog.load(v)
+        events = list(EventLog(v).iter_events())
+        return learning_eval.spot_cards(events, self._today(), planner.hidden(v, catalog))
+
+    def study_spotcheck(self) -> dict:
+        """`{"cards": [{id, concept, title, question, answer, key}]}`, plain text."""
+        from keepfold.catalog import Catalog
+        from keepfold.render import plain
+
+        v = self._vault()
+        entries = Catalog.load(v).entries
+        return {
+            "cards": [
+                {
+                    "id": r["event_id"],
+                    "concept": r["concept"],
+                    "title": plain(entries[r["concept"]].title) if r["concept"] in entries else "",
+                    "question": plain(r["question"], study_review.QUESTION_MAX),
+                    "answer": plain(r["answer"], study_review.ANSWER_MAX),
+                    "key": plain(r["key"], study_review.ANSWER_MAX),
+                }
+                for r in self._spot_offer(v)
+            ]
+        }
+
+    def study_spotcheck_click(self, body: dict) -> dict:
+        """`{"id": a card's id, "right": true|false}`; 404 for an event the app does not offer now.
+        Yes keeps the model's verdict (a checked pass); No records the owner's verdict, wrong.
+        Answers `{"recorded": true, "left": cards still offered}`."""
+        cid, right = body.get("id"), body.get("right")
+        if set(body) != {"id", "right"} or not isinstance(cid, str) or type(right) is not bool:
+            raise ValueError('send {"id": a card id, "right": true or false}')
+        root = self.need_root()
+        with self.reviewing:  # one click at a time; the offer is checked inside it
+            v = self._vault()
+            if cid not in {r["event_id"] for r in self._spot_offer(v)}:
+                raise NotFound
+            payload = {"event_id": cid, "verdict": "correct" if right else "wrong"}
+            self._ambient_call(
+                root,
+                "keepfold_log",
+                {"kind": "spot_check", "payload": payload},
+                "Answer checked in the Keepfold app",
+            )
+            left = len(self._spot_offer(v))
+        return {"recorded": True, "left": left}
 
     def study_review_grade(self, body: dict) -> dict:
         """`{"id": concept, "rating": 1..4}` (Again, Hard, Good, Easy); 404 for a concept the

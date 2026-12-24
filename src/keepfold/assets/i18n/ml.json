@@ -2677,5 +2677,14 @@
   "Undo cancels the removal. The line stays in your past lines.": "അൺഡൂ നീക്കം റദ്ദാക്കും. വരി നിങ്ങളുടെ മുൻ വരികളിൽ തുടരും.",
   "Undo forgetting: {text}": "മറക്കൽ അൺഡൂ ചെയ്യുക: {text}",
   "Undone. Nothing will be removed.": "അൺഡൂ ചെയ്തു. ഒന്നും നീക്കം ചെയ്യില്ല.",
-  "Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.": "നിങ്ങളുടെ //forget വരി ഈ വരി അവസാനിപ്പിച്ചു. ഈ കാത്തിരിപ്പിനു ശേഷം Keepfold ഇത് സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും നീക്കം ചെയ്യും."
+  "Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.": "നിങ്ങളുടെ //forget വരി ഈ വരി അവസാനിപ്പിച്ചു. ഈ കാത്തിരിപ്പിനു ശേഷം Keepfold ഇത് സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും നീക്കം ചെയ്യും.",
+  "Solid (AI-graded)": "ഉറച്ചത് (AI ഗ്രേഡ് ചെയ്തത്)",
+  "Solid (checked)": "ഉറച്ചത് (പരിശോധിച്ചത്)",
+  "Needs one checked answer": "പരിശോധിച്ച ഒരു ഉത്തരം വേണം",
+  "Check an answer": "ഒരു ഉത്തരം പരിശോധിക്കൂ",
+  "Your answer": "നിങ്ങളുടെ ഉത്തരം",
+  "Saved key": "സേവ് ചെയ്ത ശരിയുത്തരം",
+  "An AI app marked this right. Was this really right?": "ഒരു AI ആപ്പ് ഇത് ശരി എന്ന് അടയാളപ്പെടുത്തി. ഇത് ശരിക്കും ശരിയായിരുന്നോ?",
+  "Yes": "അതെ",
+  "No": "അല്ല"
 }

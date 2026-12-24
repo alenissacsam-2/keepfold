@@ -309,8 +309,8 @@ class Engine:
         self.over_mcp = self.over_mcp or ctx is not None
         if name == "keepfold_log":
             self._owed.logged()
-        if client := client_name(ctx):
-            self.sessions.client = client
+        if client := client_name(ctx):  # the app's own name is never one a client can take
+            self.sessions.client = f"mcp:{client}" if client == levels.APP_CLIENT else client
         if self.sessions.client:
             self._seen(self.sessions.client)
         if _code_changed():  # run no tool on mixed old and new modules

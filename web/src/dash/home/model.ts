@@ -16,6 +16,9 @@ export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok',
 export const STATE_WORD: Record<string, string> = {
   solid: t('Solid'), learning: t('Learning'), needs_refresh: t('Needs refresh'), unverified: t('Unverified'), not_started: t('Not started'),
 };
+/** A concept's state in words, and how it was graded where that matters: Solid is either checked (an answer key, your own click or a kept spot-check) or AI-graded (an AI app's word alone). */
+export const stateWord = (c: { state?: string | null; ai_only?: boolean }): string =>
+  c.state === 'solid' ? (c.ai_only ? t('Solid (AI-graded)') : t('Solid (checked)')) : STATE_WORD[c.state ?? ''] ?? '';
 export const GROUPS: Record<string, string> = {
   unchecked: t('Taught, not yet checked'), asked: t('Asked, not graded'), confident_miss: t('Confident miss'), track: t('Plan steps'),
   warmup: t('Warm-up'), refresh: t('Refresh'), new: t('Ready to learn'),
@@ -24,7 +27,7 @@ export const GROUPS: Record<string, string> = {
 // The planner's reason lines (planner.py), English with numbers in them: worded here; any other line shows as the server sent it.
 const WHY: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Ready to learn$/, () => t('Ready to learn')], [/^Warm-up after a break$/, () => t('Warm-up after a break')],
-  [/^One more check after a break$/, () => t('One more check after a break')], [/^Taught, not yet checked$/, () => t('Taught, not yet checked')],
+  [/^One more check after a break$/, () => t('One more check after a break')], [/^Needs one checked answer$/, () => t('Needs one checked answer')], [/^Taught, not yet checked$/, () => t('Taught, not yet checked')],
   [/^Taught today, not yet checked$/, () => t('Taught today, not yet checked')], [/^Taught yesterday, not yet checked$/, () => t('Taught yesterday, not yet checked')],
   [/^Taught (\d+) days ago, not yet checked$/, (m) => t('Taught {n} days ago, not yet checked', { n: m[1] })],
   [/^(\d+) asked, not graded$/, (m) => t('{n} asked, not graded', { n: m[1] })], [/^confident miss on (\d+)$/, (m) => t('confident miss on {n}', { n: m[1] })],

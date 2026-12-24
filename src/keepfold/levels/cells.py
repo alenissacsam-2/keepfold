@@ -38,7 +38,7 @@ class _Cell:
         self.taught_n: int | None = None  # item number of the latest `taught`
         self.verdict_n = -1  # item number of the latest verdict
         self.days: dict[str, list[tuple]] = {}  # day -> (credit, verdict, confidence, hints,
-        self.key = ""  #                                   item_type, warm, primed) per item
+        self.key = ""  #                           item_type, warm, primed, verified) per item
 
 
 def _chain(key: str, day: str | None, t: tuple) -> str:
@@ -57,6 +57,7 @@ def _item_of(day: str, concept: str, t: tuple) -> _Item:
         credit=t[0],
         warm=t[5],
         primed=t[6],
+        verified=t[7],
     )
 
 

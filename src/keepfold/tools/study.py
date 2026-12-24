@@ -403,6 +403,10 @@ class StudyTools:
             "total": len(tested),
             "more": len(up) - 1,
             "solid": sum(self._state(states, c) == "solid" for c in tested),
+            "checked": sum(
+                self._state(states, c) == "solid" and not getattr(states[c], "ai_only", False)
+                for c in tested
+            ),
             "forecast": planner.recall_on_day(self.vault, self.catalog, states, up[0], now)
             if ok
             else None,

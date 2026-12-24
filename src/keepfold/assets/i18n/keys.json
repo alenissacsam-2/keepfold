@@ -774,6 +774,16 @@
     ],
     "plural": false
   },
+  "An AI app marked this right. Was this really right?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
+    ],
+    "plural": false
+  },
   "An AI app wrote this line in me/{page}, and it holds a command to run: {what}. AI apps don't get it until you keep it.": {
     "where": [
       "app"
@@ -1997,6 +2007,16 @@
       "src/screens/vault.tsx",
       "src/setup/history.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Check an answer": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
     ],
     "plural": false
   },
@@ -8462,6 +8482,16 @@
     ],
     "plural": false
   },
+  "Needs one checked answer": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Needs refresh": {
     "where": [
       "app",
@@ -8732,6 +8762,16 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "No": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
     ],
     "plural": false
   },
@@ -12555,6 +12595,16 @@
     ],
     "plural": false
   },
+  "Saved key": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
+    ],
+    "plural": false
+  },
   "Saved {since}": {
     "where": [
       "app"
@@ -13622,6 +13672,26 @@
     ],
     "plural": false
   },
+  "Solid (AI-graded)": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Solid (checked)": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Solid draws menus and the dock as plain cards. Glass follows this computer, which can ask for less transparency.": {
     "where": [
       "app"
@@ -14533,7 +14603,8 @@
     "files": [
       "src/dash/study/MockTimer.tsx",
       "src/dash/study/NewPath.tsx",
-      "src/dash/study/Review.tsx"
+      "src/dash/study/Review.tsx",
+      "src/dash/study/SpotCheck.tsx"
     ],
     "plural": false
   },
@@ -17147,6 +17218,16 @@
     ],
     "plural": false
   },
+  "Yes": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
+    ],
+    "plural": false
+  },
   "Yes adds it to your lines, so AI apps follow it from now on.": {
     "where": [
       "app"
@@ -17408,6 +17489,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your answer": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/SpotCheck.tsx"
     ],
     "plural": false
   },

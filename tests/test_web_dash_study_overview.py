@@ -428,7 +428,7 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     assert v["rows"] == [
         "Paging Not started",
         "Deadlocks Learning Due today",
-        "Scheduling Solid Due 20 Dec",
+        "Scheduling Solid (checked) Due 20 Dec",
     ]  # weakest first
     assert (
         v["week"]

@@ -452,7 +452,7 @@ def test_confident_miss_clears_only_on_a_later_day(log):
 
 
 def test_solid_waits_for_a_gap_pass(log):
-    from keepfold.levels import gap_note
+    from keepfold.levels import AI_NOTE, gap_note
 
     for day in (1, 2):
         grades(log, "c", day, ["correct"], item_type="application", confidence=4)
@@ -465,7 +465,9 @@ def test_solid_waits_for_a_gap_pass(log):
     assert (st.next_due, st.interval_days) == ("2026-11-08", 6)
     grades(log, "c", 8, ["correct"])  # 7 days after the first pass, 6 days off
     st = states(log, "2026-11-08")[0]["c"]
-    assert (st.state, st.gap_pass, st.solid_after, gap_note(st)) == ("solid", True, None, "")
+    # solid on the model's verdicts alone: still Solid, and the note says no answer was checked
+    assert (st.state, st.gap_pass, st.solid_after) == ("solid", True, None)
+    assert (st.ai_only, gap_note(st)) == (True, AI_NOTE)
 
 
 def test_gap_pass_needs_seven_days_from_the_first_pass_and_three_days_off(log):

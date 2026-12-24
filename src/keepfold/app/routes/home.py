@@ -19,6 +19,7 @@ from keepfold import ai_apps, backup, xray
 from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
+from keepfold.levels import APP_CLIENT
 from keepfold.secret_rules import log_where
 
 MESHES_KEPT = 4
@@ -408,7 +409,7 @@ class HomeRoutes:
             self.core = (root, core)
         core = self.core[1]
         client = core.sessions.client
-        core.sessions.client = "keepfold-app"
+        core.sessions.client = APP_CLIENT
         try:
             core.session = core.sessions.start("ambient", None, "self")
             core._reset()

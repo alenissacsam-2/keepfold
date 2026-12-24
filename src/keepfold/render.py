@@ -224,7 +224,9 @@ def _coming_up_line(coming: Mapping) -> str:
     """The home card's Coming up line for the nearest test (see home_card's `coming_up`)."""
     bits = [esc(_label(coming)), _when(coming["days"])]
     if coming.get("total"):
-        bits.append(f"{coming['solid']} of {coming['total']} tested topics solid")
+        checked = coming.get("checked", coming["solid"])
+        proof = f" ({checked} checked)" if checked < coming["solid"] else ""
+        bits.append(f"{coming['solid']} of {coming['total']} tested topics solid{proof}")
     forecast = _forecast_text(coming)
     if forecast is not None:
         bits.append(forecast)

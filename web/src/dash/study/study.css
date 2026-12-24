@@ -344,3 +344,13 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 :is(.st4-fold, .st4-past, .st4-group, .st4-endph)[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) { :is(.st4-fold, .st4-past, .st4-group, .st4-endph)::details-content { transition: none; } }
 html[data-input="key"] .st4-rv-card { animation: none; }
+
+/* the spot-check card: one AI-passed answer to confirm */
+.st4-spot { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.st4-spot p, .st4-spot dl, .st4-spot dd { margin: 0; }
+.st4-spot-c, .st4-spot-q { overflow-wrap: anywhere; }
+.st4-spot-q { font-size: 17px; font-weight: 600; }
+.st4-spot-l { display: grid; gap: 4px; }
+.st4-spot-l dt { font-size: 13px; color: var(--tx2); }
+.st4-spot-l dd { padding: 10px 14px; border-radius: 12px; background: var(--fill); white-space: pre-line; overflow-wrap: anywhere; }
+.st4-spot-btns { display: flex; flex-wrap: wrap; gap: 10px; }

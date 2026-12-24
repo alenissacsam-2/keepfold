@@ -251,10 +251,10 @@ def _scan_items(
 
 def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
     """The day loop of `fold`: (pass_days, last_pass_day, gap_pass, confident_miss, depth_pass,
-    last_graded, first_pass). `last_graded` is the last day with primary items; `also` credit
-    never passes a day."""
+    last_graded, first_pass, checked). `last_graded` is the last day with primary items; `also`
+    credit never passes a day; `checked`: a pass day held a verified correct item."""
     last_graded = first_pass = last_pass_day = confident_miss = None
-    pass_days, gap_pass, depth_pass = 0, False, False
+    pass_days, gap_pass, depth_pass, checked = 0, False, False, False
     for day in sorted(per_day):
         items = [i for i in per_day[day] if not i.credit]
         if not items:
@@ -267,7 +267,17 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
             pass_days, last_pass_day = pass_days + 1, day
             gap_pass = gap_pass or gap
             first_pass = first_pass or day
-    return pass_days, last_pass_day, gap_pass, confident_miss, depth_pass, last_graded, first_pass
+            checked = checked or any(i.verified and i.verdict == "correct" for i in items)
+    return (
+        pass_days,
+        last_pass_day,
+        gap_pass,
+        confident_miss,
+        depth_pass,
+        last_graded,
+        first_pass,
+        checked,
+    )
 
 
 def _new_scheduler(retention: float) -> Scheduler:

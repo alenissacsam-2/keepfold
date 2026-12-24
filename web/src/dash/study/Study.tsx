@@ -19,6 +19,7 @@ import PathDetail from './PathDetail';
 import { pathsOf } from './paths';
 import { detailLead, isEnded, overviewLead, pathTitle } from './pathwords';
 import { NewPathDialog, startPath } from './NewPath';
+import SpotCheck from './SpotCheck';
 import StartReview from './StartReview';
 import { ExplainTile, MistakesTile, WeekTile } from './Tiles';
 import './study.css';
@@ -84,6 +85,7 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
           )
           : <NoPath />}
       </section>
+      <SpotCheck />
       <div className="st4-cross">
         {explain > 0 && <Fold label={t('To explain back')} n={explain}><ExplainTile h={h} /></Fold>}
         <Fold label={t('Mistakes to retry')} n={openMistakes(h).length}><MistakesTile h={h} /></Fold>
