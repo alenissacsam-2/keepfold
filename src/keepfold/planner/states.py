@@ -163,3 +163,10 @@ def is_ready(state: str | None, concept, states: dict) -> bool:
         or getattr(states.get(r), "pass_days", 0) >= levels.SOLID_PASS_DAYS
         for r in concept.requires
     )
+
+
+def unchecked_prerequisites(concept, states: dict) -> list[str]:
+    """The prerequisites of `concept` whose Solid rests on the model's verdicts alone (no checked
+    pass). For a ready concept these are what its unlock leaned on: the planner offers one
+    checked answer on them first; the unlock itself never waits (see `is_ready`)."""
+    return [r for r in concept.requires if getattr(states.get(r), "ai_only", False)]
