@@ -186,7 +186,8 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
     )
     core.sessions.close(summary="test")
     p = next(x for x in a.review()["pending"] if x["page"] == "core")
-    assert a.review_approve({"key": p["key"]})["count"] == 0
+    assert a.review_approve({"key": p["key"]}) == {"ok": True}
+    assert a.review()["count"] == 0
 
 
 def test_cursor_and_vscode_rules_files(home, vroot):
@@ -655,12 +656,15 @@ def test_app_shows_packs_and_saves_profiles(vroot):
         srv.server_close()
 
 
-def test_changed_since_your_last_copy(vroot):
+def test_changed_since_your_last_copy(vroot, monkeypatch):
     """Copy records one log event (pack, chars, hash only; the log stamps the rest);
     Connect says a pack changed only when it was copied before and its text differs now."""
     from test_app import _serve, call
 
+    from keepfold import home
     from keepfold.events import EventLog
+
+    monkeypatch.setattr(home, "DEEP_S", 0)  # a page rewritten in place shows at once
 
     def coding(js, size=1500):
         return next(

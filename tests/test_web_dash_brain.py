@@ -620,7 +620,7 @@ def test_coral_is_only_what_was_kept_in_the_last_hour_and_nothing_draws_while_th
             E(
                 "paused",
                 A(
-                    f"const e = {SEL}; window.dispatchEvent(new Event('blur')); await sleep(50); const a = e.stats.frames; e.zoomBy(1.1); await sleep(250); const b = e.stats.frames; window.dispatchEvent(new Event('focus')); await sleep(250); return [a, b, e.stats.frames];"
+                    f"const e = {SEL}; window.dispatchEvent(new Event('blur')); await sleep(50); const a = e.stats.frames; e.zoomBy(1.1); await sleep(250); const b = e.stats.frames; window.dispatchEvent(new Event('focus')); for (let i = 0; i < 40 && e.stats.frames === b; i++) await sleep(50); return [a, b, e.stats.frames];"
                 ),
             ),
             E(
