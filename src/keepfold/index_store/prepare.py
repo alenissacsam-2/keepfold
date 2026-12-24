@@ -45,8 +45,8 @@ class _PrepareMixin:
         """The page at `path`: from `data` when given (the bytes its hash covers), else through
         the vault's parse cache (the planner and levels then reuse the parse)."""
         if data is None:
-            return self.vault._parse(self.vault._contained(path), kind)
-        self.vault._contained(path)
+            return self.vault._parse(self.vault._contained(path, listed=True), kind)
+        self.vault._contained(path, listed=True)
         text = data.decode("utf-8")
         parts = vault_mod._split(text)
         return Note(

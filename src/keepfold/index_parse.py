@@ -16,7 +16,7 @@ from ruamel.yaml.comments import CommentedMap
 
 from keepfold import index_cols
 from keepfold import vault as vault_mod
-from keepfold.vault import Note
+from keepfold.vault import Note, paths
 
 
 def parse_one(job: tuple[str, str, str, bool, str]) -> tuple[Any, ...]:
@@ -25,7 +25,7 @@ def parse_one(job: tuple[str, str, str, bool, str]) -> tuple[Any, ...]:
     rel, kind, p, hash_it, root = job
     try:
         path = Path(p)
-        if not path.resolve().is_relative_to(root):  # vault._contained, here so workers pay for it
+        if not paths.inside(Path(root), path):  # vault._contained, here so workers pay for it
             raise ValueError("The path must stay inside the vault.")
         data = path.read_bytes()
         text = data.decode("utf-8")

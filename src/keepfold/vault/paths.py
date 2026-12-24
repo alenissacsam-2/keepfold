@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
 from pathlib import Path, PurePath
 
@@ -10,6 +11,8 @@ from .errors import invalid
 
 __all__ = [
     "in_temp_folder",
+    "inside",
+    "plainly_inside",
     "sqlite_ro_uri",
     "vault_dir",
 ]
@@ -25,6 +28,39 @@ def in_temp_folder(p: Path | str) -> bool:
     if os.name == "nt":
         t, q = tuple(x.casefold() for x in t), tuple(x.casefold() for x in q)
     return q[: len(t)] == t
+
+
+def plainly_inside(root: Path, path: Path) -> bool:
+    """Whether `path` is known to resolve to itself under `root` (a resolved folder), by a
+    few lstat calls instead of a resolve (0.5 ms a page on Windows, a cold index build asks it
+    for every page): spelled under `root`, no `..`, and no link, junction or other reparse
+    point on the way. A path that does not exist yet is plain as far as it exists. False
+    means "ask resolve", never "outside"."""
+    n = len(root.parts)
+    rel = path.parts[n:]
+    if path.parts[:n] != root.parts or ".." in rel:
+        return False
+    at = root
+    for part in rel:
+        at = at / part
+        try:
+            st = os.lstat(at)
+        except FileNotFoundError:
+            return True  # nothing below can be a link either
+        except OSError:
+            return False
+        if (
+            stat.S_ISLNK(st.st_mode)
+            or getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            return False
+    return True
+
+
+def inside(root: Path, path: Path) -> bool:
+    """Whether `path` resolves to somewhere under `root` (a resolved folder): `..` and links
+    that lead out are outside."""
+    return plainly_inside(root, path) or path.resolve().is_relative_to(root)
 
 
 def sqlite_ro_uri(p: PurePath) -> str:
