@@ -731,25 +731,24 @@ def _slug(text) -> str:
 
 
 def _project_here(pages: dict, cwd) -> str | None:
-    """The id of the project page of the repo `cwd` is in: its root folder (else the folder
-    itself) names the project, by id, title or alias."""
+    """The id of the project page of the repo `cwd` is in: the names projectid gives it (the
+    main working tree's folder, the origin's repo name, this worktree's folder; else the folder
+    itself) name the project, by id, title or alias, so every worktree of a repo finds it."""
+    from keepfold import projectid
     from keepfold.index import aliases
 
     if not (isinstance(cwd, str) and cwd):
         return None
-    d = Path(cwd)
-    name = _slug(next((p for p in (d, *d.parents) if (p / ".git").exists()), d).name)
-    if not name:
-        return None
-    return next(
-        (
-            i
-            for i, e in sorted(pages.items())
-            if e.kind == "project"
-            and name in {i, _slug(e.fields.get("title") or ""), *map(_slug, aliases(e.fields))}
-        ),
-        None,
-    )
+    wanted = [_slug(n) for n in projectid.names(cwd) or [Path(cwd).name]]
+    for name in filter(None, wanted):
+        for i, e in sorted(pages.items()):
+            if e.kind == "project" and name in {
+                i,
+                _slug(e.fields.get("title") or ""),
+                *map(_slug, aliases(e.fields)),
+            }:
+                return i
+    return None
 
 
 def _page_score(page, words) -> int:

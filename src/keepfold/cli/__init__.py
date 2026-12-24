@@ -43,6 +43,7 @@ from keepfold.cli import (
     serve,  # noqa: F401
     session,
     sheet,
+    statusline,  # noqa: F401
     study,  # noqa: F401
     toolkit,
     topics,
