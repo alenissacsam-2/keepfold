@@ -38,13 +38,18 @@ def test_two_quick_answers_on_home_both_apply_in_order_without_waiting(tmp_path,
         tmp_path,
         url,
         [
-            U("ready", f"!!document.querySelector('.hm-needs') && {TEXT}.startsWith('Paging exam')"),
+            U(
+                "ready",
+                f"!!document.querySelector('.hm-needs') && {TEXT}.startsWith('Paging exam')",
+            ),
             E("slow", SLOW),
             click(".hm-no"),  # the first question: dismissed
             U("second", f"{TEXT} === 'You prefer morning study. Still true?'", 600),
             click(".hm-yes"),  # the second: still true
             U("third", f"{TEXT} === 'You told 3 chats: Use short sentences'", 600),
-            E("mid", "[window.__posts.length, window.__ended]"),  # one POST started, none came back: nothing waited
+            E(
+                "mid", "[window.__posts.length, window.__ended]"
+            ),  # one POST started, none came back: nothing waited
             U("both", "window.__ended === 2", 6000),
             E("posts", "window.__posts"),
             E("calls", "window.__calls.filter((c) => c === 'GET /api/review').length"),
@@ -54,6 +59,9 @@ def test_two_quick_answers_on_home_both_apply_in_order_without_waiting(tmp_path,
     )
     v = out["by"]
     assert v["mid"] == [1, 0]
-    assert v["posts"] == [["/api/review/dismiss", {"key": "p1"}], ["/api/review/still", {"id": "g1"}]]
+    assert v["posts"] == [
+        ["/api/review/dismiss", {"key": "p1"}],
+        ["/api/review/still", {"id": "g1"}],
+    ]
     assert v["text"] == "You told 3 chats: Use short sentences"
     assert out["errors"] == [] and out["csp"] == []
