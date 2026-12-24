@@ -57,12 +57,22 @@ export function show(name: string) {
 
 export const useSections = (): Section[] => sectionsFor(useStore(dash).home);
 
+/** The page is drawn only after its first data (firstpaint.ts, up to 700 ms), and `route` read the address when this file loaded: a hashchange in between
+ *  (a link or a script that moved the hash in that window) had no listener yet. Called once on mount: show the place the address names now. */
+function catchUp() {
+  const h = location.hash.slice(1);
+  if (!h || h.startsWith('read=') || groupOf(location.hash) !== 'dash') return; // #read= is the reader's link (useDash); the app's hashes are its router's
+  const { head, sub } = split(h), cur = route.get();
+  if (resolve(head) !== cur.current || (head === 'study' && sub !== cur.sub)) show(h);
+}
+
 /** hashchange shows the section; a hash for a tab this edition lacks (Study) falls back to Home. */
 export function useRoute(sections: Section[]) {
   const cur = useStore(route).current;
   useEffect(() => {
     const f = () => { if (groupOf(location.hash) === 'dash') show(location.hash.slice(1)); }; // the app's hashes are its router's
     addEventListener('hashchange', f);
+    catchUp();
     return () => removeEventListener('hashchange', f);
   }, []);
   const mine = useStore(where).g === 'dash';
