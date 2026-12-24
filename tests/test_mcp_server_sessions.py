@@ -30,6 +30,7 @@ def test_end_card_lists_changes_and_budget_hint(root, monkeypatch):
             "op": "append_to_section",
             "target": "Brief",
             "text": "- Short drills.",
+            "user_confirmed": True,
         }
         first = await call("keepfold_patch", args)
         assert "consider wrapping up" not in first["next"]

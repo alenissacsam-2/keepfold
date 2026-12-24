@@ -35,7 +35,7 @@ from keepfold.index import Index
 from keepfold.index_store import IndexStore
 from keepfold.log_owed import LogOwed
 from keepfold.prime import PRIME_PROMPT
-from keepfold.tools.client import client_name
+from keepfold.tools.client import MCP_CALL, client_name
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import CORE_ONLY_NEXT, ERROR_NEXT, KILLED_NEXT, MORE_NEXT
 from keepfold.tools.limits import (
@@ -292,8 +292,12 @@ class Engine:
     # ---- plumbing -------------------------------------------------------------
 
     def _call(self, name: str, fn, kwargs: dict) -> dict:
-        with callgate.running(), retrieval.as_role(self.role):  # the background loops rest
-            out = self._call_in(name, fn, kwargs)
+        token = MCP_CALL.set(kwargs.get("ctx") is not None)
+        try:
+            with callgate.running(), retrieval.as_role(self.role):  # the background loops rest
+                out = self._call_in(name, fn, kwargs)
+        finally:
+            MCP_CALL.reset(token)
         self._calls += 1
         index = self._index  # None on a server that refuses every tool
         if (

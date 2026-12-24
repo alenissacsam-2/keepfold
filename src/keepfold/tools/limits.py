@@ -211,6 +211,9 @@ CONFIRM_PAGES = (
 )
 
 STEER_PAGES = ("core", "setup")  # claim pages whose guesses still wait for Approve
+# claim pages where an AI app's own MCP call (not Keepfold's harvest, night or import passes,
+# which stamp their guesses) waits for Approve: the profile is who the user is
+APP_CARD_PAGES = ("profile",)
 SAID = 0.6  # the share of a line's content words one logged user turn must hold
 
 # keepfold_patch ops that need `target` (revise, retire and reject: _claim_op; set_topics: none)

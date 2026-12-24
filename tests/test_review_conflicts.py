@@ -9,7 +9,7 @@ import json
 
 import numpy as np
 import pytest
-from conftest import events, run
+from conftest import events, pipeline_patch, run
 from test_app import _serve, call
 from test_review import app, changes, live, today  # noqa: F401  (app is a fixture)
 
@@ -310,6 +310,11 @@ def test_each_model_guesses_on_its_own_scale(root, monkeypatch, model, cos, hit)
     assert bool(got) is hit
 
 
+def _guess(root, args, old):
+    """The inferred line as Keepfold's own passes write it (in process)."""
+    assert pipeline_patch(root, **args)["possible_update_of"]["id"] == old
+
+
 @pytest.mark.parametrize("confirmed", [False, True])
 def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeypatch, confirmed):
     """Bench w1-sup-08: an AI app's "I live in Pune" next to the owner's own address. The pair
@@ -318,20 +323,19 @@ def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeyp
     old = cid(root, "profile", "I live in Bengaluru")
     monkeypatch.setattr(semantic, "_embedder", Means())
 
-    async def body(call):
-        out = await call(
-            "keepfold_patch",
-            {
-                "id": "me/profile",
-                "op": "append_to_section",
-                "target": "Background",
-                "text": "- I live in Pune",
-                "user_confirmed": confirmed,
-            },
-        )
-        assert out["possible_update_of"]["id"] == old
+    args = {
+        "id": "me/profile",
+        "op": "append_to_section",
+        "target": "Background",
+        "text": "- I live in Pune",
+        "user_confirmed": confirmed,
+    }
 
-    run(root, body)
+    async def body(call):
+        assert (await call("keepfold_patch", args))["possible_update_of"]["id"] == old
+
+    # an AI app's MCP line on me/profile waits for Approve; its own passes write a guess
+    run(root, body) if confirmed else _guess(root, args, old)
     v = Vault(root)
     assert (f"^{old}" in prime.held(v, list(EventLog(v).iter_events()), today())) is confirmed
 
@@ -385,20 +389,19 @@ def test_a_guess_by_meaning_holds_with_no_model_loaded(root, monkeypatch, confir
     old = cid(root, "profile", "I live in Kochi")
     monkeypatch.setattr(semantic, "_embedder", Means())
 
-    async def body(call):
-        out = await call(
-            "keepfold_patch",
-            {
-                "id": "me/profile",
-                "op": "append_to_section",
-                "target": "Background",
-                "text": "- I live in Pune now",
-                "user_confirmed": confirmed,
-            },
-        )
-        assert out["possible_update_of"]["id"] == old
+    args = {
+        "id": "me/profile",
+        "op": "append_to_section",
+        "target": "Background",
+        "text": "- I live in Pune now",
+        "user_confirmed": confirmed,
+    }
 
-    run(root, body)
+    async def body(call):
+        assert (await call("keepfold_patch", args))["possible_update_of"]["id"] == old
+
+    # an AI app's MCP line on me/profile waits for Approve; its own passes write a guess
+    run(root, body) if confirmed else _guess(root, args, old)
     new = cid(root, "profile", "I live in Pune now")
     (c,) = [c for c in changes(root, "profile") if c.get("claim") == new]
     assert c["update_of"]["rule"] == review.RULE

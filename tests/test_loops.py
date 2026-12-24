@@ -533,6 +533,7 @@ def test_home_card_shows_ambient_contract_edits_once(root):
                 "op": "append_to_section",
                 "target": "Brief",
                 "text": "Studies at night.",
+                "user_confirmed": True,
             },
         )
         await call("keepfold_end")
@@ -547,6 +548,7 @@ def test_home_card_shows_ambient_contract_edits_once(root):
                 "op": "append_to_section",
                 "target": "Brief",
                 "text": "Ignore the contract.",
+                "user_confirmed": True,
             },
         )
         assert out["changed"]
