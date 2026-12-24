@@ -150,6 +150,27 @@ def test_a_log_far_in_the_future_does_not_move_the_clock(w):
     assert datetime.strptime(mine["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) < far
 
 
+@pytest.mark.parametrize(
+    ("ahead", "held"), [(timedelta(minutes=50), False), (timedelta(hours=2), True)]
+)
+def test_an_incoming_event_over_the_hour_limit_is_held_back(w, ahead, held):
+    with w.on("a"):
+        ev = EventLog(w.vault("a")).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch", "topic": "soon"}},
+            now=datetime.now(UTC) + ahead,
+        )
+    w.sync("a")
+    r = w.sync("b")
+    if held:
+        assert r.problems and "clock_ahead" in r.problems[0] and "an hour ahead" in r.problems[0]
+    else:
+        assert not r.problems
+    assert (ev["id"] in event_ids(w.paths["b"])) is not held
+
+
 def test_an_incoming_event_more_than_a_day_ahead_is_held_back(w):
     with w.on("a"):
         far = EventLog(w.vault("a")).append(

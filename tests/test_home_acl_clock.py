@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from keepfold import doctor, taint
-from keepfold.events import EventLog
+from keepfold.events import EventLog, local_day, void_event
+from keepfold.forget import entry
 from keepfold.levels import fold
 from keepfold.vault import Vault
 
@@ -71,8 +72,17 @@ def grade(log, when, verdict="correct"):
 def test_clock_row_ok_without_events_and_with_recent_ones(log):
     assert doctor.check_clock(log.vault.root)[0] == "PASS"
     grade(log, datetime.now(UTC) - timedelta(days=2))
-    grade(log, datetime.now(UTC) + timedelta(hours=3))  # within the day of slack
+    grade(log, datetime.now(UTC) + timedelta(minutes=2))  # inside the 5 minutes of slack
     assert doctor.check_clock(log.vault.root)[0] == "PASS"
+
+
+def test_clock_row_warns_a_little_ahead_and_fails_over_an_hour(log):
+    grade(log, datetime.now(UTC))
+    e = grade(log, datetime.now(UTC) + timedelta(minutes=30))
+    status, _, detail, fix = doctor.check_clock(log.vault.root)
+    assert status == "WARN" and e["id"] in detail and "keepfold void" in fix
+    grade(log, datetime.now(UTC) + timedelta(hours=2))
+    assert doctor.check_clock(log.vault.root)[0] == "FAIL"
 
 
 def test_clock_row_fails_on_a_future_event_naming_it(log):
@@ -90,3 +100,61 @@ def test_a_far_future_event_folds_without_a_crash(log):
     concepts, _ = fold(log.iter_events(), "2026-11-11")
     c = concepts["two-pointers"]  # today's behaviour: the future day counts as a pass day
     assert (c.last_pass_day, c.pass_days, c.retrievability) == ("2027-12-15", 2, 1.0)
+
+
+def concept_of(log):
+    c = fold(log.iter_events(), local_day(datetime.now(UTC)))[0].get("two-pointers")
+    return c and (c.last_pass_day, c.pass_days, c.retrievability)
+
+
+def test_a_new_event_that_sorts_before_a_held_peer_event_still_voids_and_refs_it(log):
+    """23 hours ahead is no longer adopted, so a void or a grade of that event is stamped now and
+    sorts before it by (ts, id); both are read by id, so the folds equal the tidy order's."""
+    now = datetime.now(UTC)
+    peer = grade(log, now + timedelta(hours=23))
+    void, _ = void_event(
+        log, session="cli", event_id=peer["id"], reason="peer clock", source="self"
+    )
+    assert void["ts"] < peer["ts"]  # the void sorts first
+    clean = EventLog(Vault(shutil.copytree(FIXTURES / "vault_mini", log.vault.root.parent / "c")))
+    assert concept_of(log) == concept_of(clean)  # the voided grade counts for nothing
+
+    ask = log.append(
+        session="cli",
+        kind="ask",
+        source="tutor",
+        now=now + timedelta(hours=23),
+        fields={"object": "concept:two-pointers", "question": "q"},
+    )
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        fields={"ref": ask["id"], "verdict": "correct"},
+    )
+    tidy = EventLog(Vault(shutil.copytree(FIXTURES / "vault_mini", log.vault.root.parent / "t")))
+    a2 = tidy.append(
+        session="cli",
+        kind="ask",
+        source="tutor",
+        now=now - timedelta(minutes=1),
+        fields={"object": "concept:two-pointers", "question": "q"},
+    )
+    tidy.append(
+        session="cli", kind="grade", source="tutor", fields={"ref": a2["id"], "verdict": "correct"}
+    )
+    assert concept_of(log) == concept_of(tidy) and concept_of(log) != concept_of(clean)
+
+
+def test_a_forget_made_after_a_far_ahead_event_is_due_a_day_later(log):
+    now = datetime.now(UTC)
+    grade(log, now + timedelta(hours=23))  # was adopted as the clock before the 1 hour limit
+    log.append(
+        session="cli",
+        kind="log",
+        source="self",
+        fields={"payload": {"kind": "forget_due", "page": "me/goals", "claim": "c", "text": "t"}},
+    )
+    events = list(log.iter_events())
+    assert entry.due(events, now + timedelta(hours=24, minutes=1))
+    assert not entry.due(events, now + timedelta(hours=23))

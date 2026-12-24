@@ -93,8 +93,8 @@ def _refuse_future(events: list[dict]) -> None:
     if any(_valid_event(e) and eventclock.too_far(e["ts"]) for e in events):
         raise VaultError(
             "clock_ahead",
-            "A bundle holds an event dated more than a day ahead, so it waits: fix the clock of "
-            "the device that wrote it.",
+            "A bundle holds an event dated more than an hour ahead, so it waits: set the clock of "
+            "the device that wrote it right (its time, date and zone), then sync again.",
         )
 
 

@@ -119,9 +119,12 @@ def _newest_event(root: Path) -> dict | None:
 
 
 def check_clock(root: Path, now=None) -> tuple[str, str, str, str]:
-    """FAIL when the newest event is dated over a day ahead of now (a clock set too far
-    ahead; the log is append-only, so such an event is cancelled with `keepfold void`)."""
+    """The newest event's stamp against this clock: WARN over 5 minutes ahead, FAIL over an hour
+    (the limit `eventclock.FUTURE_LIMIT`; a log dated further ahead is ignored for new stamps, and
+    the log is append-only, so such an event is cancelled with `keepfold void`)."""
     from datetime import UTC, datetime, timedelta
+
+    from keepfold import eventclock
 
     name, now = "Clock skew", now or datetime.now(UTC)
     e = _newest_event(root)
@@ -131,14 +134,14 @@ def check_clock(root: Path, now=None) -> tuple[str, str, str, str]:
         ts = datetime.strptime(e["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     except ValueError:
         return "PASS", name, "newest event has no readable time", ""
-    if ts > now + timedelta(days=1):
-        return (
-            "FAIL",
-            name,
-            f"event {e.get('id')} is dated {e['ts']}, in the future",
-            "Fix the computer's clock, then run `keepfold void <id> --reason \"clock was "
-            'wrong"` for each future event.',
-        )
+    fix = (
+        'Fix the computer\'s clock, then run `keepfold void <id> --reason "clock was wrong"` '
+        "for each future event."
+    )
+    if ts > now + eventclock.FUTURE_LIMIT:
+        return "FAIL", name, f"event {e.get('id')} is dated {e['ts']}, in the future", fix
+    if ts > now + timedelta(minutes=5):
+        return "WARN", name, f"event {e.get('id')} is dated {e['ts']}, ahead of this clock", fix
     return "PASS", name, "the newest event is not in the future", ""
 
 
