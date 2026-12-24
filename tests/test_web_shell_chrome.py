@@ -157,8 +157,8 @@ def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_la
     _, items, hrefs, navs, _, _, tabs, _, _, _, sheet, navs_phone = out["results"]
     # the student edition: Study sits between Chat and Needs you; Vault & Settings is the foot's one row
     assert items == ["Home", "Brain", "Chat", "Study", "Needs you", "Wrap-up", "Vault & Settings"]
-    # Home, Brain and Study belong to the dashboard's page; Chat, Needs you, Wrap-up and Settings to this one
-    assert hrefs == ["/#home", "/#brain", "#chat", "/#study", "#review", "#tonight", "#settings"]
+    # one document holds both groups, so every row is a plain hash link (no page crossing)
+    assert hrefs == ["#home", "#brain", "#chat", "#study", "#review", "#tonight", "#settings"]
     assert navs == 1 and navs_phone == 1  # one Sections landmark at a time
     assert tabs == [
         "Home",
