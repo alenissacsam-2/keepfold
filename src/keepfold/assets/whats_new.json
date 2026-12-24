@@ -1,4 +1,15 @@
 {
+  "0.19.0": {
+    "items": [
+      "Home, Study and the Brain's list fade in, and counts roll up each time you come back.",
+      "A new notes folder is made in room folders, and Settings can move an old one with Undo.",
+      "Chat answers in the language you ask in, with Hindi and Malayalam wording for its fixed lines.",
+      "Export your flashcards as CSV or Anki, and copy a morning prep prompt from Home. The night proposes tidy-ups as Review cards.",
+      "A Phone page sets up an optional Telegram bot to take notes, see what is due and do the daily review.",
+      "Safer writes and forget: an AI app cannot bring a forgotten phrase back, and a forget finishes even if it is interrupted."
+    ],
+    "do": []
+  },
   "0.18.0": {
     "items": [
       "Appearance has more choices: an accent colour, text size, density, corner shape and motion, each applying at once with Undo.",

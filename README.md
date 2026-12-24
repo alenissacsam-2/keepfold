@@ -27,7 +27,9 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.18.0, the current release.** More ways to make Keepfold yours: an accent colour, text size, density and motion in Appearance, and a Brain look with dots or squares. On Home, Start review opens the review right there, a finished day says so, and People shows who your notes named this week. Chat and Home open faster, private notes stay unlocked for 30 minutes, and Chat asks before an answer uses them.
+> **New in 0.19.0, the current release.** Pages fade in and counts roll up, a new notes folder uses room folders, and Chat answers in the language you ask in. You can export flashcards to Anki and copy a morning prep prompt, the night proposes tidy-up cards, and an optional Telegram bot takes notes and runs your daily review from a phone. Writes and forget are safer, and sync now covers late-joining computers and deletions.
+>
+> **0.18.0:** More ways to make Keepfold yours: an accent colour, text size, density and motion in Appearance, and a Brain look with dots or squares. On Home, Start review opens the review right there, a finished day says so, and People shows who your notes named this week. Chat and Home open faster, private notes stay unlocked for 30 minutes, and Chat asks before an answer uses them.
 >
 > **0.17.0:** A calmer, more polished app: the theme switch washes softly from light to dark, moving between Home, Brain and Chat no longer flashes, every page has one highlighted action, settings save at once with Undo, and widening what cloud AI apps may read now asks first.
 >
