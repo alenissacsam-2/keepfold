@@ -64,7 +64,7 @@ def test_stability_names_only_real_surfaces(root):
     for groups in hooks_json["hooks"].values():
         for g in groups:
             for h in g["hooks"]:
-                cmd = h["command"].split(";")[0]
+                cmd = next(c for c in h["command"].split(";") if "keepfold " in c).strip()
                 assert f"`{cmd}`" in TEXT, f"the plugin runs `{cmd}`; the page does not name it"
     assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(ai_apps)
     # backups: where, how many, and what the app's Update does first

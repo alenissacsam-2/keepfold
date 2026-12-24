@@ -52,7 +52,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "keepfold file-guard; exit 0",
+            "shell": "bash",
+            "command": "[ -f \"$HOME/.keepfold/file-guard.on\" ] || exit 0; keepfold file-guard; exit 0",
             "timeout": 5
           }
         ]

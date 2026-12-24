@@ -154,5 +154,34 @@ def test_the_plugin_registers_the_hook():
 
     hooks = json.loads((CHECKOUT / "plugin/hooks/hooks.json").read_text("utf-8"))["hooks"]
     [g] = hooks["PreToolUse"]
-    assert g["hooks"][0]["command"].startswith("keepfold file-guard")
+    assert "keepfold file-guard" in g["hooks"][0]["command"]
     assert {"Read", "Grep", "Glob", "Bash"} <= set(g["matcher"].strip("^()$").split("|"))
+
+
+def test_guard_on_and_off_keep_the_marker_and_doctor_checks_they_agree(vault, home, monkeypatch):
+    from keepfold import doctor
+
+    r = CliRunner()
+    marker = home / ".keepfold" / "file-guard.on"
+    assert not marker.exists()
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    out = r.invoke(app, ["guard", "on"])
+    assert marker.is_file() and "bash was not found" in out.output
+    assert doctor.check_file_guard()[0] == "PASS"
+    marker.unlink()  # config says on, the hook's gate says off
+    assert doctor.check_file_guard()[0] == "WARN"
+    r.invoke(app, ["guard", "on"])
+    r.invoke(app, ["guard", "off"])
+    assert not marker.exists() and doctor.check_file_guard()[2] == "off"
+
+
+def test_the_hook_gates_in_the_shell_before_starting_keepfold():
+    from keepfold.update import CHECKOUT
+
+    hooks = json.loads((CHECKOUT / "plugin/hooks/hooks.json").read_text("utf-8"))["hooks"]
+    h = hooks["PreToolUse"][0]["hooks"][0]
+    assert h["shell"] == "bash"
+    assert h["command"] == (
+        '[ -f "$HOME/.keepfold/file-guard.on" ] || exit 0; keepfold file-guard; exit 0'
+    )
+    assert file_guard.marker().name == "file-guard.on"

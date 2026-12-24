@@ -2,7 +2,8 @@
 
 The vault is plain files, so an agent with Read, Grep or Bash could open a private page, the
 private browsing pages or `.keepfold/` without asking the MCP gate. With `guard.file_reads: true`
-in ~/.keepfold/config.yaml this hook denies those paths; everything else passes silently. It runs
+in ~/.keepfold/config.yaml (and the marker file `marker()`, which the plugin's shell tests first)
+this hook denies those paths; everything else passes silently. It runs
 only for the agent (Claude Code calls it), never for the user's own shell or editor.
 
 It reads no index and imports no vault code, so it stays fast. A page is private when its front
@@ -35,6 +36,21 @@ _PATH_KEYS = ("file_path", "notebook_path", "path")
 _TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps them equal)
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
 _MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
+
+
+def marker() -> Path:
+    """The hook's fast gate: the plugin's shell tests for this file before it starts Python, so a
+    guard that is off costs no process. `keepfold guard on|off` keeps it and the config equal."""
+    return Path.home() / ".keepfold" / "file-guard.on"
+
+
+def set_marker(on: bool) -> None:
+    m = marker()
+    if on:
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text("on\n", encoding="utf-8")
+    else:
+        m.unlink(missing_ok=True)
 
 
 def enabled(cfg: dict) -> bool:

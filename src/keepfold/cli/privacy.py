@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -393,8 +394,17 @@ guard_app = typer.Typer(
 def guard_on() -> None:
     """Turn the file guard on (restart Claude Code)."""
     taint.check_config("`keepfold guard on`")
+    from keepfold import file_guard
+
     taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": True}})
+    file_guard.set_marker(True)
     typer.echo("file guard on (needs the Claude Code plugin's hooks; see `keepfold doctor`)")
+    if not shutil.which("bash"):  # the hook runs under bash; without it Claude Code skips the guard
+        typer.echo(
+            "warning: bash was not found on PATH (on Windows, install Git for Windows): "
+            "the plugin's guard hook cannot run without it",
+            err=True,
+        )
 
 
 @guard_app.command("off")
@@ -402,7 +412,10 @@ def guard_on() -> None:
 def guard_off() -> None:
     """Turn the file guard off."""
     taint.check_config("`keepfold guard off`")
+    from keepfold import file_guard
+
     taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": False}})
+    file_guard.set_marker(False)
     typer.echo("file guard off")
 
 

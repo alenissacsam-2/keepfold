@@ -81,10 +81,17 @@ def check_exclude() -> tuple[str, str, str, str]:
 def check_file_guard() -> tuple[str, str, str, str]:
     """Whether the opt-in guard that denies an agent's file tools on private vault files is on
     (`keepfold guard on`); a state, never a failure."""
-    from keepfold.file_guard import enabled
+    from keepfold.file_guard import enabled, marker
     from keepfold.taint import config
 
     on = enabled(config())
+    if on != marker().is_file():  # the hook's fast gate is the marker file
+        return (
+            "WARN",
+            "File guard",
+            f"settings say {'on' if on else 'off'}, the hook's marker file says the opposite",
+            "Run `keepfold guard on` or `keepfold guard off` again.",
+        )
     return (
         "PASS",
         "File guard",
