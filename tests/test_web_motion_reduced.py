@@ -42,7 +42,9 @@ PROBE = r"""
   const top = () => $('t-next').getBoundingClientRect().top - box.getBoundingClientRect().top;
   out.nextBefore = top();
   $('t-fold').setAttribute('data-closing', '');
-  await sleep(900);
+  // the fade ends the closing: wait for it (frames stall under load), then let the fold settle
+  for (let i = 0; i < 40 && cs('t-card').opacity !== '0'; i++) await sleep(100);
+  await sleep(700);
   out.nextAfter = top();
   out.cardOpacity = cs('t-card').opacity;
   // an opening panel: a grid row and a fade, or a fade

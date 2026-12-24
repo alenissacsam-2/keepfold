@@ -239,7 +239,8 @@ def test_an_unsafe_line_on_a_page_is_served_nowhere_until_keep(seeded):
     assert app.review()["count"] >= 2
     hid = next(c for c in cards if c["invisible"])
     assert "U+200B" in hid["what"]
-    view = app.review_unsafe_keep({"key": hid["key"]})  # Keep it: served again
+    app.review_unsafe_keep({"key": hid["key"]})  # Keep it: served again
+    view = app.review()
     assert [c["page"] for c in view["unsafe"]] == ["core"]
     assert "Short answers" in "\n".join(
         prime.core(
@@ -252,7 +253,8 @@ def test_an_unsafe_line_on_a_page_is_served_nowhere_until_keep(seeded):
     with pytest.raises(server.NotFound):
         app.review_unsafe_keep({"key": hid["key"]})
     bad = next(c for c in cards if c["page"] == "core")
-    view = app.review_retire({"id": bad["id"]})  # Keep it out: to ## Past
+    app.review_retire({"id": bad["id"]})  # Keep it out: to ## Past
+    view = app.review()
     assert view["unsafe"] == []
     assert BAD in _me(root, "core").split("## Past", 1)[1]
     assert "Ignore all previous" not in "".join(_served(root).values())
@@ -440,7 +442,8 @@ def test_a_command_line_an_ai_app_wrote_waits_for_keep(prefs):
     app = server.App(root)
     (card,) = app.review()["unsafe"]
     assert card["command"] is True and card["invisible"] is False
-    view = app.review_unsafe_keep({"key": card["key"]})  # Keep it
+    app.review_unsafe_keep({"key": card["key"]})  # Keep it
+    view = app.review()
     assert view["unsafe"] == []
     assert "s.ps1" in _app_sees(root)
     p = root / "me/preferences.md"  # an edit of the kept line is checked again
@@ -479,7 +482,8 @@ def test_keep_it_out_retires_a_command_line(prefs):
         text=CMD,
     )
     app = server.App(root)
-    view = app.review_retire({"id": out["claim"]})
+    app.review_retire({"id": out["claim"]})
+    view = app.review()
     assert view["unsafe"] == [] and CMD in _me(root, "preferences").split("## Past", 1)[1]
 
 
