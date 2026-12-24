@@ -21,6 +21,7 @@ __all__ = (
     "UNSWEPT",
     "_Targets",
     "_event_fix",
+    "_phrases_first",
     "_sweep",
     "_sweep_events",
     "_sweep_own_pages",
@@ -72,6 +73,15 @@ def _event_fix(pat, hashes):
     return event
 
 
+def _phrases_first(vault: Vault, texts, *, names=(), more=(), known=()) -> int:
+    """The ledger holds the swept phrases before the first page or line goes, so a forget that
+    stops anywhere after this is finished by the periodic pass (`resweep.reapply_due`): the
+    phrases come from the text about to be removed and could not be found again afterwards.
+    `_sweep` adds the same entries again (the ledger skips what it holds). How many."""
+    own, chat = matching._texts(texts, names, more, known)
+    return tombstone.add(vault, tombstone.phrases(own, chat), "phrases")
+
+
 def _sweep(
     vault: Vault, texts, hashes=frozenset(), *, refs=(), names=(), more=(), known=()
 ) -> dict:
@@ -116,7 +126,12 @@ def _sweep_own_pages(vault: Vault, targets: _Targets, ledger_pages: list[Path]) 
     pairs = [(p, targets.pat) for p in mine]
     pairs += [(p, targets.chat_pat) for p in dict.fromkeys(chat_pages)]
     return sum(
-        1 for p, use in pairs if use is not None and p.is_file() and _sweep_page(vault, p, use)
+        1
+        for p, use in pairs
+        if use is not None
+        and p.is_file()
+        and not p.is_symlink()  # what it points to is not Keepfold's page
+        and _sweep_page(vault, p, use)
     )
 
 

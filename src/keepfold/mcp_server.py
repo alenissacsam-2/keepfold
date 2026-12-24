@@ -30,6 +30,7 @@ from keepfold import (
     profiles,
     seams,
     taint,
+    tombstone,
     tools5,
     vault_format,
 )
@@ -251,7 +252,10 @@ def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
             return refused
         client = client_name(ctx)
         was = _study_open(core)
+        kwargs, left_out = _leave_out_forgotten(vault, name, kwargs)
         out = await _run_core_call(core, name, fn, kwargs, extra=extra, hooks=hooks)
+        if left_out and isinstance(out, dict) and isinstance(out.get("next"), str):
+            out = {**out, "next": f"{out['next']} {LEFT_OUT}"}
         study = _study_open(core)
         out = await _five_profile_result(core, vault, ctx, client, out, was=was, study=study)
         if not private and (hide := idmask.active()):  # --private: local models only
@@ -259,6 +263,27 @@ def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
         return out
 
     return tool
+
+
+AI_WRITES = (
+    "keepfold_add",
+    "keepfold_patch",
+    "keepfold_log",
+    "keepfold_end",
+    "keepfold_write",
+    "keepfold_grade",
+    "keepfold_ask",
+)
+STRUCTURE = ("id", "kind", "op", "key", "target", "mode", "chat", "ctx")  # never text to redact
+LEFT_OUT = "A forgotten phrase was left out."
+
+
+def _leave_out_forgotten(vault, name: str, kwargs: dict) -> tuple[dict, bool]:
+    """An AI app's write never brings a forgotten phrase back: its text is redacted by the
+    ledger as the importers do. The owner's own writes (CLI, the app, the hook) skip this server."""
+    if name not in AI_WRITES:
+        return kwargs, False
+    return tombstone.leave_out(vault, kwargs, STRUCTURE)
 
 
 async def _run_core_call(core, name, fn, kwargs, *, extra, hooks):
