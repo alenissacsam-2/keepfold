@@ -5,6 +5,8 @@ guards of a harvest. Mixin of `PatchTools`."""
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from datetime import date
 
 from keepfold import (
@@ -30,6 +32,32 @@ from keepfold.vault import ID_RE, VaultError, invalid, logical
 CLEANUP_SHARE = 0.5
 REWRITE_DROP = 0.5  # a model's revise may not drop this share of the old line's words
 NO_LOG_PAGES = ("portrait", "core", "setup")  # a relayed yes needs a chat log to count here
+# Hindi, Malayalam and romanised negators, added to review's English ones for the relay check
+_NO_INDIC = frozenset(
+    "नहीं नही मत न ഇല്ല അല്ല അരുത് വേണ്ട പാടില്ല nahi nahin mat illa alla venda aruthu".split()
+)
+_CLAUSE = re.compile(r"[.,;!?\n]+")
+
+
+def _says_no(text: str) -> bool:
+    return review.negated(text) or any(w in _NO_INDIC for w in review._words(text))
+
+
+def _numbers(text: str) -> set[str]:
+    """The digit runs of `text`, any script's digits read as 0-9."""
+    words = " ".join(review._words(text))  # claims.norm has dropped the (until ...) stamps
+    return {"".join(str(unicodedata.digit(c)) for c in run) for run in re.findall(r"\d+", words)}
+
+
+def _said_in(line: str, want: frozenset, window: str) -> bool:
+    """`window` (a user turn or one clause of it) says `line`: it holds SAID of the line's
+    content words, every number of the line, and the line's polarity (a changed number or a
+    flipped not/never is a different claim, however many words they share)."""
+    return (
+        len(want & review._bag(window)) >= SAID * len(want)
+        and _numbers(line) <= _numbers(window)
+        and _says_no(line) == _says_no(window)
+    )
 
 
 class PatchGates:
@@ -95,12 +123,17 @@ class PatchGates:
     def _unsaid(self, line: str) -> str | None:
         """Why a relayed yes on `line` is not the user's: this chat read outside text, or
         its live log (the prime prompt, chat_turn) holds user turns and none says the line (at
-        least SAID of its content words, review._bag). None: the yes stands (no log: as before)."""
+        least SAID of its content words, review._bag, and the same numbers and polarity). None: the
+        yes stands (no log: as before)."""
         if self.session.exposed:
             return "this chat read outside text"
-        turns = [review._bag(t) for t in self._user_turns()]
+        turns = self._user_turns()
         want = review._bag(line)
-        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
+        if (
+            not turns
+            or not want
+            or any(_said_in(line, want, w) for t in turns for w in (t, *_CLAUSE.split(t)))
+        ):
             return None
         return "the user's messages in this chat do not say it"
 
