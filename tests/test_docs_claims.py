@@ -48,7 +48,7 @@ def test_stability_names_only_real_surfaces(root):
     # commands: `keepfold <command>` is a visible command; `--option` belongs to some command
     cli = typer.main.get_command(app)
     main_src = inspect.getsource(entry.main)  # the hooks run before the CLI loads (entry.main)
-    hooks = {"prime-hook", "taint", "skill-hook"}
+    hooks = {"prime-hook", "taint", "skill-hook", "file-guard"}
     for name in re.findall(r"^keepfold ([a-z][a-z-]*)", "\n".join(CODE), re.MULTILINE):
         if name in hooks:
             assert f'["{name}"]' in main_src, f"entry.main does not run `keepfold {name}`"

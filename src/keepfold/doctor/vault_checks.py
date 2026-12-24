@@ -16,6 +16,7 @@ __all__ = (
     "check_kill",
     "check_key_store",
     "check_exclude",
+    "check_file_guard",
     "check_me_pages",
     "SYNC_COPY_FIX",
     "check_sync_copies",
@@ -75,6 +76,21 @@ def check_exclude() -> tuple[str, str, str, str]:
             "nothing), or delete the line.",
         )
     return "PASS", "Excluded folders", folders, ""
+
+
+def check_file_guard() -> tuple[str, str, str, str]:
+    """Whether the opt-in guard that denies an agent's file tools on private vault files is on
+    (`keepfold guard on`); a state, never a failure."""
+    from keepfold.file_guard import enabled
+    from keepfold.taint import config
+
+    on = enabled(config())
+    return (
+        "PASS",
+        "File guard",
+        "on (the plugin denies private paths to the agent)" if on else "off",
+        "" if on else "Turn it on with `keepfold guard on` if coding agents work near your vault.",
+    )
 
 
 def check_me_pages(root: Path) -> tuple[str, str, str, str]:

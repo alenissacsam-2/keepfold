@@ -1,0 +1,161 @@
+"""`keepfold file-guard`: the plugin's opt-in PreToolUse hook for Claude Code's file tools.
+
+The vault is plain files, so an agent with Read, Grep or Bash could open a private page, the
+private browsing pages or `.keepfold/` without asking the MCP gate. With `guard.file_reads: true`
+in ~/.keepfold/config.yaml this hook denies those paths; everything else passes silently. It runs
+only for the agent (Claude Code calls it), never for the user's own shell or editor.
+
+It reads no index and imports no vault code, so it stays fast. A page is private when its front
+matter says so, as `vault.is_private` does: `private` set to a truthy word, or a `people/` page
+that does not say `private: false`.
+
+shortcut: private subjects (`planner.hidden`) need the index and are not checked, a Grep on a vault
+folder is denied whole (it would read private pages below it), a Bash command is
+judged by its text (paths it builds at run time, a wildcard or a copy by another tool get through),
+and a Glob only lists names. Fails open: a config that cannot be read means no guard, with a line in
+the crash log (the privacy rules that fail closed are the MCP gate's, not this hook's).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+from keepfold import taint
+
+REASON = (
+    "Keepfold guard: this path is private (a private page, browse/private or .keepfold). "
+    "Use the keepfold_* tools, which apply the privacy rules."
+)
+_TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Grep", "Glob"}
+_SHELLS = {"Bash", "PowerShell"}
+_PATH_KEYS = ("file_path", "notebook_path", "path")
+_TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps them equal)
+_FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
+_MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
+
+
+def enabled(cfg: dict) -> bool:
+    g = cfg.get("guard")
+    return isinstance(g, dict) and g.get("file_reads") is True
+
+
+def _norm(p) -> str:
+    return os.path.normcase(str(Path(p).expanduser().resolve()))
+
+
+def _under(p: str, d: str) -> bool:
+    return p == d or p.startswith(d + os.sep)
+
+
+def _private_page(p: Path, root: str) -> bool:
+    """The page at `p` (inside the vault) says it is private in its front matter."""
+    if p.suffix.lower() != ".md" or not p.is_file():
+        return False
+    try:
+        with p.open("rb") as f:
+            head = f.read(8192).decode("utf-8", "replace")
+    except OSError:
+        return False
+    fields = {}
+    if m := _FRONT.match(head):
+        for line in m.group(1).splitlines():
+            k, _, v = line.partition(":")
+            fields.setdefault(k.strip(), v.split(" #")[0].strip().strip("'\""))
+    flag = fields.get("private", "").casefold()
+    person = "people" in Path(_norm(p)[len(root) :]).parts or fields.get("kind") == "person"
+    return flag in _TRUTHY or (person and flag != "false")
+
+
+def protected(path, root: str, cwd: str) -> bool:
+    """`path` (relative ones from `cwd`) is inside the vault `root` and is `.keepfold/`,
+    `browse/private/` or a private page."""
+    p = _norm(Path(cwd) / str(path))
+    if not _under(p, root):
+        return False
+    return (
+        _under(p, os.path.join(root, ".keepfold"))
+        or _under(p, os.path.join(root, "browse", "private"))
+        or _private_page(Path(p), root)
+    )
+
+
+def _search_covers(path, root: str, cwd: str) -> bool:
+    """A Grep rooted at a vault folder would read the protected files below it."""
+    p = _norm(Path(cwd) / str(path))
+    return _under(p, root) and Path(p).is_dir()
+
+
+def _shell_hits(command: str, root: str, cwd: str) -> bool:
+    flat = os.path.normcase(command.replace("\\", "/"))
+    base = root.replace("\\", "/")
+    for tail in ("/.keepfold", "/browse/private"):
+        if base + tail in flat:
+            return True
+    # relative names from inside the vault
+    if _under(_norm(cwd), root) and re.search(r"(?<![\w.-])(\.keepfold|browse/private)\b", flat):
+        return True
+    return any(protected(w, root, cwd) for w in _MD_WORD.findall(command.replace("\\", "/")))
+
+
+def _guarded_root() -> str | None:
+    """The vault root while the guard is on, else None (also when the settings cannot be read:
+    fails open, with a line in the crash log)."""
+    try:
+        if "file_reads" not in taint._read_text(taint._config_path()):
+            return None  # the common case (guard never set): no YAML parse
+    except OSError, ValueError:  # no settings file
+        return None
+    cfg, err = taint._read()
+    if err:
+        from keepfold import crashlog
+
+        crashlog.record("file_guard", ValueError(f"guard off, settings unreadable: {err}"))
+        return None
+    vault = taint._vault_root()
+    return _norm(vault) if enabled(cfg) and vault is not None else None
+
+
+def _hits(tool: str, args: dict, root: str, cwd: str) -> bool:
+    if tool in _SHELLS:
+        return _shell_hits(str(args.get("command", "")), root, cwd)
+    paths = [args[k] for k in _PATH_KEYS if isinstance(args.get(k), str)]
+    if tool == "Grep":
+        paths = paths or [cwd]
+        if any(_search_covers(p, root, cwd) for p in paths):
+            return True
+    return any(protected(p, root, cwd) for p in paths)
+
+
+def decide(raw: str) -> str | None:
+    """The deny reason for one hook payload, or None to allow. Never raises (fails open)."""
+    try:
+        hook = json.loads(raw)
+        tool, args = hook.get("tool_name"), hook.get("tool_input") or {}
+        if tool not in _TOOLS | _SHELLS or not isinstance(args, dict):
+            return None
+        if (root := _guarded_root()) is None:
+            return None
+        return REASON if _hits(tool, args, root, str(hook.get("cwd") or os.getcwd())) else None
+    except Exception as e:  # noqa: BLE001  (garbage stdin, a bad path)
+        from keepfold import crashlog
+
+        crashlog.record("file_guard", e)
+        return None
+
+
+def run(raw: str) -> str:
+    """The hook's stdout for `raw`: Claude Code's deny decision, or nothing."""
+    if (why := decide(raw)) is None:
+        return ""
+    return json.dumps(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": why,
+            }
+        }
+    )

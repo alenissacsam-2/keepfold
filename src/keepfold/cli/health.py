@@ -27,6 +27,7 @@ def _machine_checks() -> list[tuple]:
         doctor_mod.check_duplicate_servers(),
         doctor_mod.check_hidden_errors(),
         doctor_mod.check_exclude(),
+        doctor_mod.check_file_guard(),
         doctor_mod.check_home_acl(),
         doctor_mod.check_key_store(),
         doctor_mod.check_search_model(),

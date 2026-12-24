@@ -133,6 +133,7 @@ for _name, _sub in (
     ("backup", backups.backup_app),
     ("vault", privacy.vault_app),
     ("exclude", privacy.exclude_app),
+    ("guard", privacy.guard_app),
     ("chat", evaluate.chat_app),
     ("night", night.night_app),
     ("routines", routines.routines_app),

@@ -380,6 +380,45 @@ def exclude_list(json_out: JsonOpt = False) -> None:
         typer.echo(f)
 
 
+guard_app = typer.Typer(
+    no_args_is_help=True,
+    help="Keep a coding agent's file tools out of private vault files.\n\n"
+    "With the guard on, the Claude Code plugin denies Read, Grep and Bash on private pages, "
+    "browse/private and .keepfold. Your own shell and editor are not affected.",
+)
+
+
+@guard_app.command("on")
+@cli_command
+def guard_on() -> None:
+    """Turn the file guard on (restart Claude Code)."""
+    taint.check_config("`keepfold guard on`")
+    taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": True}})
+    typer.echo("file guard on (needs the Claude Code plugin's hooks; see `keepfold doctor`)")
+
+
+@guard_app.command("off")
+@cli_command
+def guard_off() -> None:
+    """Turn the file guard off."""
+    taint.check_config("`keepfold guard off`")
+    taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": False}})
+    typer.echo("file guard off")
+
+
+@guard_app.command("status")
+@cli_command
+def guard_status(json_out: JsonOpt = False) -> None:
+    """Say whether the file guard is on."""
+    from keepfold import file_guard
+
+    on = file_guard.enabled(taint.config())
+    if json_out:
+        echo_json({"file_reads": on})
+    else:
+        typer.echo("file guard " + ("on" if on else "off"))
+
+
 @app.command("access")
 @cli_command
 def access_cmd(

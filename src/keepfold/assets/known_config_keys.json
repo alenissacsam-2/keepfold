@@ -12,6 +12,7 @@
  "enabled",
  "exclude",
  "git",
+ "guard",
  "index",
  "lms",
  "localllm",

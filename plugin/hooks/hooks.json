@@ -1,5 +1,5 @@
 {
-  "description": "On the first prompt of each Claude Code chat, injects the Keepfold context that matches it (keepfold_prime), and serves it again after the chat is compacted, resumed or cleared; before a compaction, asks to record durable items first. When a Claude Code session ends, closes Keepfold sessions whose server has exited (or idle over 2 h). After a web, browser or other non-Keepfold MCP tool, marks the vault so the next Keepfold write counts as exposed. After a Skill or Agent call, logs its name (never its text) as skill_use.",
+  "description": "On the first prompt of each Claude Code chat, injects the Keepfold context that matches it (keepfold_prime), and serves it again after the chat is compacted, resumed or cleared; before a compaction, asks to record durable items first. When a Claude Code session ends, closes Keepfold sessions whose server has exited (or idle over 2 h). After a web, browser or other non-Keepfold MCP tool, marks the vault so the next Keepfold write counts as exposed. After a Skill or Agent call, logs its name (never its text) as skill_use. Before a file or shell tool, denies a private vault path when `keepfold guard on` is set (off by default).",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -42,6 +42,18 @@
             "type": "command",
             "command": "keepfold session sweep; exit 0",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "keepfold file-guard; exit 0",
+            "timeout": 5
           }
         ]
       }
