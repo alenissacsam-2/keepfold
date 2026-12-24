@@ -40,6 +40,8 @@ ALLOWED = {
     "migrate.py": "the one-time move from Cortex: os.replace of the ~/.cortex and vault "
     ".cortex/ folders, its own marker files and renamed backup zips; note "
     "pages go through Vault._mutate",
+    "layout.py": "the move to the rooms layout: os.replace renames whole kind folders under the "
+    "vault lock (the journal, bases, settings and links go through Vault)",
     "browse/sources.py": "temp copies of browser history databases, deleted after reading",
     "browse/store/page_move.py": "browse page zips: temp + os.replace under the browse job lock",
     "browse/store/erase.py": "browse page zips rewritten without a forgotten page: temp + "
