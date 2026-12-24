@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from operator import is_
 
 from keepfold import events as _events
-from keepfold.events import norm_answer
+from keepfold.answer_key import key_matches
 
 from .states import APP_CLIENT, EVIDENCE_LOG_KINDS, FOLD_KINDS
 
@@ -211,7 +211,7 @@ class _Items:
         key, answer = ev.get("answer_key"), ev.get("learner_answer")
         if not isinstance(key, str) or not isinstance(answer, str):
             return None
-        return norm_answer(answer) == norm_answer(key)
+        return key_matches(key, answer)
 
     def _verified(self, ev: dict, kind: str) -> bool:
         """Was this settled by something other than the model's own verdict: the owner's click in

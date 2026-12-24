@@ -8,7 +8,7 @@ import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import { kindWord } from '../search';
 import type { BrainData } from './data';
-import { stateOf, stateWord, fmtFull } from './model';
+import { aiOnlyOf, stateOf, stateWord, fmtFull } from './model';
 import { bk, openCluster, pick, unpick, type Sel } from './store';
 import { agoText, keptAgo, keptWords } from './words';
 
@@ -77,7 +77,7 @@ function PageCard({ D, i }: { D: BrainData; i: number }) {
       </div>
       <p className="bk-card-meta">
         {C && <button type="button" className="bk-link" onClick={() => pick({ kind: 'cluster', id: C.id })}><i className="bk-dot" aria-hidden="true" style={dot(C.slot)} /><span lang={langOf(C.title)}>{C.title}</span></button>}
-        <span>{kindWord(p.kind)}</span>{st && <span>{stateWord(st)}</span>}
+        <span>{kindWord(p.kind)}</span>{st && <span>{stateWord(st, aiOnlyOf(D.m, p.id))}</span>}
       </p>
       <dl className="bk-dl">
         <dt>{t('Kept')}</dt><dd>{keptWords(D, i, Date.now())}</dd>

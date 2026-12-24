@@ -194,7 +194,7 @@ Privacy: a note with `private: true`, and every catalog entry under a private do
 | concept | string | primary concept |
 | item_type | enum recall, application, transfer | cognitive depth; a grade of this item inherits it. Untyped problem-linked evidence reads as application, other untyped evidence as recall |
 | question | string ≤2000 | |
-| answer_key | string? | an option ID or a short exact answer (≤2000). A match after lowercasing, collapsing whitespace, dropping backticks and `$`, and normalising Big-O spacing counts as `correct`; a mismatch never overrides the model's verdict |
+| answer_key | string? | an option ID or a short exact answer (≤2000). A match counts as `correct`: after lowercasing, collapsing whitespace, dropping backticks, `$`, quotes and a trailing period, and normalising Big-O spacing; an option key (`B`, `(c)`, `option 3`) also matches an answer that starts with that option (`B) stack`); numbers match by value (`.5` = `0.50` = `1/2`, `1,000` = `1000`, a unit ignored when the key has none or the same); a short key matches as a whole word in an answer of up to 12 words that does not negate it. A long free-text answer is never matched. A mismatch never overrides the model's verdict (`keepfold.answer_key.key_matches`) |
 | problem | string? | problem id |
 | also | string[]? | other concepts exercised |
 | targets_mistakes | string[]? | mistake ids this item tests |

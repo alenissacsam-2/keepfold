@@ -27,6 +27,7 @@ from keepfold import (
     vault_format,
 )
 from keepfold import session as session_mod
+from keepfold.answer_key import key_matches
 from keepfold.catalog import Catalog, slugify
 from keepfold.events import appended as events_appended
 from keepfold.events import live, local_day, norm_answer
@@ -690,7 +691,7 @@ class Engine:
         """Server grading: a normalised answer_key match counts as correct
         (a differing model verdict is kept as model_verdict); a mismatch never overrides the
         model's verdict."""
-        if answer_key is not None and _norm_answer(answer) == _norm_answer(answer_key):
+        if answer_key is not None and key_matches(answer_key, answer):
             if verdict is not None and verdict != "correct":
                 fields["model_verdict"] = verdict
             verdict = "correct"

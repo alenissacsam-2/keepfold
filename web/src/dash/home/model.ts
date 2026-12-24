@@ -16,9 +16,12 @@ export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok',
 export const STATE_WORD: Record<string, string> = {
   solid: t('Solid'), learning: t('Learning'), needs_refresh: t('Needs refresh'), unverified: t('Unverified'), not_started: t('Not started'),
 };
-/** A concept's state in words, and how it was graded where that matters: Solid is either checked (an answer key, your own click or a kept spot-check) or AI-graded (an AI app's word alone). */
+/** A concept's state in words: Solid means checked (an answer key, your own click or a kept spot-check); Solid on an AI app's word alone reads Practiced. The gates still read both as solid. */
 export const stateWord = (c: { state?: string | null; ai_only?: boolean }): string =>
-  c.state === 'solid' ? (c.ai_only ? t('Solid (AI-graded)') : t('Solid (checked)')) : STATE_WORD[c.state ?? ''] ?? '';
+  c.state === 'solid' && c.ai_only ? t('Practiced') : STATE_WORD[c.state ?? ''] ?? '';
+/** The tooltip that says what Solid rests on, for a checked Solid concept only. */
+export const stateHint = (c: { state?: string | null; ai_only?: boolean }): string | undefined =>
+  c.state === 'solid' && !c.ai_only ? t('Checked by you or an answer key') : undefined;
 export const GROUPS: Record<string, string> = {
   unchecked: t('Taught, not yet checked'), asked: t('Asked, not graded'), confident_miss: t('Confident miss'), track: t('Plan steps'),
   warmup: t('Warm-up'), refresh: t('Refresh'), new: t('Ready to learn'),

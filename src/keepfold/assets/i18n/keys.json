@@ -2074,6 +2074,16 @@
     ],
     "plural": false
   },
+  "Checked by you or an answer key": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Checked {when}": {
     "where": [
       "app"
@@ -11163,6 +11173,17 @@
     ],
     "plural": false
   },
+  "Practiced": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts",
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Preferences": {
     "where": [
       "app"
@@ -13663,26 +13684,6 @@
     "plural": false
   },
   "Solid": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/model.ts"
-    ],
-    "plural": false
-  },
-  "Solid (AI-graded)": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/model.ts"
-    ],
-    "plural": false
-  },
-  "Solid (checked)": {
     "where": [
       "app",
       "dash"

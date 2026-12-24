@@ -67,7 +67,7 @@ function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
   const ev = (d.evidence ?? []) as any[], mistakes = (d.mistakes ?? []) as string[], problems = (d.problems ?? []) as any[];
   return (
     <div className="rd-concept" id="rd-concept">
-      <div className="rd-status"><State s={STATE_SHAPE[n.state] ?? 'off'} word={stateWord(n.state)} /><span className="muted">{nextText(n.next_due, m.day)}</span></div>
+      <div className="rd-status"><State s={STATE_SHAPE[n.state] ?? 'off'} word={stateWord(n.state, n.ai_only)} /><span className="muted">{nextText(n.next_due, m.day)}</span></div>
       {(dom || area) && <p className="muted">{[dom?.title, area?.title].filter(Boolean).join(' › ')}</p>}
       {d.leech && <p>{String(d.leech)}</p>}
       {d.answer_secs != null && <p className="muted">{t('Usually answers in about {n} s', { n: d.answer_secs })}</p>}
