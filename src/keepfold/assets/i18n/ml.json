@@ -2852,5 +2852,9 @@
   "A chat that saved a line that may steer an AI can have saved this too.": "AI-യെ നയിച്ചേക്കാവുന്ന വരി സേവ് ചെയ്ത ചാറ്റ് ഇതും സേവ് ചെയ്തിരിക്കാം.",
   "Retire moves the line to Past. Keep it leaves it as it is.": "“അവസാനിപ്പിക്കുക” അമർത്തിയാൽ വരി “Past”-ലേക്ക് പോകും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ അത് അതുപോലെ തുടരും.",
   "Open shows the page. Keep it stops this question.": "“തുറക്കുക” പേജ് കാണിക്കും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ ഈ ചോദ്യം വീണ്ടും വരില്ല.",
-  "Kept. This question will not come back.": "സൂക്ഷിച്ചു. ഈ ചോദ്യം വീണ്ടും വരില്ല."
+  "Kept. This question will not come back.": "സൂക്ഷിച്ചു. ഈ ചോദ്യം വീണ്ടും വരില്ല.",
+  "Saving the page…": "പേജ് സേവ് ചെയ്യുന്നു…",
+  "Copy prep prompt": "പ്രെപ് പ്രോംപ്റ്റ് കോപ്പി ചെയ്യുക",
+  "Copied your prep prompt. Paste it into Claude or another AI app.": "നിങ്ങളുടെ പ്രെപ് പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു. Claude-ലോ മറ്റൊരു AI ആപ്പിലോ പേസ്റ്റ് ചെയ്യൂ.",
+  "Could not copy. Try again.": "കോപ്പി ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ."
 }

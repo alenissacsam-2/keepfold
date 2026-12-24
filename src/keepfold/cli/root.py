@@ -56,7 +56,17 @@ PANELS = {
         "devices",
         "bot",
     ),
-    "Learning": ("log", "lessons", "concept", "catalog", "topics", "paths", "sheet", "session"),
+    "Learning": (
+        "log",
+        "lessons",
+        "concept",
+        "catalog",
+        "topics",
+        "paths",
+        "sheet",
+        "study",
+        "session",
+    ),
     "Search and models": (
         "model",
         "index",

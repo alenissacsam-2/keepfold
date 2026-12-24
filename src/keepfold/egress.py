@@ -113,8 +113,8 @@ REGISTRY: tuple[Egress, ...] = (
         "the site you ask for",
         "the address of a web page you ask Keepfold to save (public sites only, with a "
         "Keepfold user agent, and no cookies, sign in or notes)",
-        "when you run `keepfold clip`, and when an AI app asks for a page if you turned on "
-        "web.agent_fetch",
+        "when you run `keepfold clip` or keep a pasted web address in the Home box, and when an "
+        "AI app asks for a page if you turned on web.agent_fetch",
         switch="web.agent_fetch",
     ),
     Egress(

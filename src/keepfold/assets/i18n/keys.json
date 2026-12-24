@@ -2947,6 +2947,16 @@
     ],
     "plural": false
   },
+  "Copied your prep prompt. Paste it into Claude or another AI app.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Copied {n} playbook. | Copied {n} playbooks.": {
     "where": [
       "app"
@@ -3189,6 +3199,16 @@
     ],
     "plural": false
   },
+  "Copy prep prompt": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
+    ],
+    "plural": false
+  },
   "Copy prompt": {
     "where": [
       "app",
@@ -3272,6 +3292,16 @@
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Could not copy. Try again.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Due.tsx"
     ],
     "plural": false
   },
@@ -13460,6 +13490,16 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Saving the page…": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/HomeDock.tsx"
     ],
     "plural": false
   },

@@ -14,7 +14,12 @@ POST /api/study/path starts a learning path: a `track` page written by keepfold_
 path (`_ambient_call`), its `path` field set from the kind the learner picked.
 
 POST /api/study/mock logs a timed section paper (quant, logical, verbal, coding) as an
-assessment_result of kind `mock` through keepfold_log, the sections kept in the event."""
+assessment_result of kind `mock` through keepfold_log, the sections kept in the event.
+
+GET /api/study/prep answers the morning prep prompt `{"text"}` (prep_prompt.build) for the Home
+button to copy; nothing is written. POST /api/study/clip `{"url"}` saves one typed web address
+as a page through `keepfold clip`'s own code (webclip.clip, so webfetch's rules apply); a page
+that could not be saved is a ValueError with the clip report line."""
 
 from __future__ import annotations
 
@@ -28,15 +33,38 @@ from keepfold.vault import VaultError
 
 
 class StudyRoutes:
-    GET = {"/api/study/review": "study_review", "/api/study/spotcheck": "study_spotcheck"}
+    GET = {
+        "/api/study/review": "study_review",
+        "/api/study/spotcheck": "study_spotcheck",
+        "/api/study/prep": "study_prep",
+    }
     POST = {
         "/api/study/review": "study_review_grade",
         "/api/study/spotcheck": "study_spotcheck_click",
         "/api/study/path": "study_path_new",
         "/api/study/mock": "study_mock",
+        "/api/study/clip": "study_clip",
     }
     PATH_KINDS = ("placement", "coursework", "plan")
     TITLE_MAX = 120
+
+    def study_prep(self) -> dict:
+        from keepfold import prep_prompt
+
+        return {"text": prep_prompt.build(self._vault(), datetime.now(UTC))}
+
+    def study_clip(self, body: dict) -> dict:
+        from keepfold import webclip
+        from keepfold.app.routes._common import URL_ONLY
+
+        url = body.get("url")
+        if set(body) != {"url"} or not isinstance(url, str) or not URL_ONLY.fullmatch(url.strip()):
+            raise ValueError('send {"url": one http or https address}')
+        r = webclip.clip(self._vault(), [url.strip()])
+        said = webclip.report_line(r)
+        if not (r["imported"] or r.get("updated") or r["duplicate"]):
+            raise ValueError(said)
+        return {"said": said}
 
     def study_review(self) -> dict:
         return study_review.queue(self._vault(), datetime.now(UTC))
