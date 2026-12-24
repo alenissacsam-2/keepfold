@@ -21,11 +21,14 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = Path(os.environ.get("KEEPFOLD_SHOTS_TMP", "D:/tmp/pt/readme-shots-run"))
+WORK = Path(
+    os.environ.get("KEEPFOLD_SHOTS_TMP") or Path(tempfile.gettempdir()) / "keepfold-readme-shots"
+)
 RUN = (
     WORK / f"run-{os.getpid()}"
 )  # a new folder each run: a browser profile left by an older run would carry its saved panel states
