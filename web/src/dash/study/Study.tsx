@@ -13,7 +13,7 @@ import { LIVE } from '../mode';
 import { PrivateToggle } from '../Notices';
 import { route } from '../route';
 import { dash, type Home, type PathRow } from '../store';
-import { explainItems, openMistakes } from './model';
+import { explainItems, honestyOf, openMistakes } from './model';
 import PathCard from './PathCard';
 import PathDetail from './PathDetail';
 import { pathsOf } from './paths';
@@ -21,7 +21,7 @@ import { detailLead, isEnded, overviewLead, pathTitle } from './pathwords';
 import { NewPathDialog, startPath } from './NewPath';
 import SpotCheck from './SpotCheck';
 import StartReview from './StartReview';
-import { ExplainTile, MistakesTile, WeekTile } from './Tiles';
+import { ExplainTile, HonestyTile, MistakesTile, WeekTile } from './Tiles';
 import './study.css';
 
 // The Study page (students only), organised by learning path. The overview lists the paths as cards (each a link to #study/<id>)
@@ -70,7 +70,7 @@ function Fold({ label, n, children }: { label: string; n?: number; children: Rea
 }
 
 function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
-  const explain = explainItems(h).length, today = todayOf(h);
+  const explain = explainItems(h).length, today = todayOf(h), honest = honestyOf(h);
   return (
     <>
       <section className="st4-paths" aria-labelledby="st4-paths-h">
@@ -90,6 +90,7 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
         {explain > 0 && <Fold label={t('To explain back')} n={explain}><ExplainTile h={h} /></Fold>}
         <Fold label={t('Mistakes to retry')} n={openMistakes(h).length}><MistakesTile h={h} /></Fold>
         <Fold label={t('This week')}><WeekTile days={h.history?.days} today={today} title={t('This week')} /></Fold>
+        {(honest.forecast || honest.offload) && <Fold label={t('Reality check')}><HonestyTile h={h} /></Fold>}
       </div>
     </>
   );

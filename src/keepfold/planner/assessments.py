@@ -10,10 +10,13 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time
 
 from keepfold import levels
+from keepfold.events import live
 from keepfold.planner.visibility import hidden
 from keepfold.vault import VaultError, is_private
 
 WINDOW = 14  # days: the exam clock and the fail / felt-weak boost
+FORECAST = "forecast"  # the payload kind of the server-written exam forecast
+RESULTS = ("pass", "fail")  # the outcomes a forecast is checked against
 
 
 def _day(value) -> date | None:
@@ -107,6 +110,75 @@ def readiness_parts(vault, catalog, states, assessment) -> dict:
         "total": len(weights),
         "weighted": sum(weights[c] for c in checked) / total if total else None,
     }
+
+
+def _payloads(events, kind: str):
+    """The payloads of the live `log` events of one payload kind, oldest first."""
+    for e in live(events):
+        p = e.get("payload")
+        if e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == kind:
+            yield p
+
+
+def forecast_payload(vault, catalog, states, assessment) -> dict | None:
+    """The `forecast` log payload of an assessment: its checked-Solid tested concepts and the
+    weighted share they make of what it tests (the predicted pass; Practiced counts for nothing).
+    None when it tests nothing known."""
+    a, weights, total = _tested(vault, catalog, assessment)
+    if not total:
+        return None
+    checked = sorted(
+        c
+        for c in weights
+        if getattr(states.get(c), "state", None) == "solid" and not states[c].ai_only
+    )
+    return {
+        "kind": FORECAST,
+        "assessment": a["id"],
+        "predicted": round(sum(weights[c] for c in checked) / total, 4),
+        "concepts": checked,
+        "tested": len(weights),
+    }
+
+
+def has_forecast(events, assessment_id: str) -> bool:
+    """Whether a live `forecast` event of this assessment exists (one is stored per test)."""
+    return any(p.get("assessment") == assessment_id for p in _payloads(events, FORECAST))
+
+
+def forecast_check(events) -> dict | None:
+    """Stored forecasts against the pass or fail logged after them: {n, passed, mean} (mean of
+    the predicted passes, 0..1), or None when no forecast has a result yet. The first forecast
+    of a test and the latest result after it count; a read-only fold, never fed to levels."""
+    made: dict[str, float] = {}
+    outcome: dict[str, str] = {}
+    for e in live(events):
+        p = e.get("payload")
+        if e.get("kind") != "log" or not isinstance(p, dict):
+            continue
+        a = p.get("assessment")
+        if p.get("kind") == FORECAST and isinstance(p.get("predicted"), (int, float)):
+            made.setdefault(a, float(p["predicted"]))
+        elif p.get("kind") == "assessment_result" and a in made and p.get("outcome") in RESULTS:
+            outcome[a] = p["outcome"]
+    if not outcome:
+        return None
+    return {
+        "n": len(outcome),
+        "passed": sum(o == "pass" for o in outcome.values()),
+        "mean": round(sum(made[a] for a in outcome) / len(outcome), 4),
+    }
+
+
+def forecast_line(check: dict | None) -> str | None:
+    """`forecast_check` in words ("Test forecasts said 60% on average; you passed 1 of 2."),
+    or None before any result."""
+    if not check:
+        return None
+    return (
+        f"Test forecasts said {round(100 * check['mean'])}% on average; "
+        f"you passed {check['passed']} of {check['n']}."
+    )
 
 
 def recall_on_day(vault, catalog, states, assessment, now: datetime) -> float | None:

@@ -19,7 +19,7 @@ from keepfold.events import STUDY_MODES
 BINS = 5
 MIN_PAIRS = 30  # fewer pairs than this in a row: noise
 EPS = 1e-6
-SPLITS = ("mode", "grader", "source", "item_type", "confidence", "first", "prior")
+SPLITS = ("mode", "grader", "grader_model", "source", "item_type", "confidence", "first", "prior")
 SPOT_SHOWN = 3  # model-graded answers a reflect pack offers to keep or flip
 SPOT_DAILY = 3  # spot-check cards the app offers in a day (answered ones count)
 # confidence mirror: 10 answers per band (each of the 4 bands is asked)
@@ -140,6 +140,7 @@ def _headline(pairs: list[tuple[float, int, float]]) -> dict:
     return {
         "n": n,
         "base_rate": round(base, 4),
+        "mean_p": round(sum(p for p, _, _ in pairs) / n, 4),
         "brier": round(brier, 4),
         "brier_base": round(ref, 4),
         "skill": round(1 - brier / ref, 4) if ref else None,
@@ -237,6 +238,8 @@ def report(
         for split, value in (
             ("mode", _mode(ev.get("mode"))),
             ("grader", _grader(it, keys)),
+            # self-reported by the client: a lenient model shows as a pass rate above its forecasts
+            ("grader_model", (ev.get("grader") or {}).get("model") or "none"),
             ("source", ev.get("source") or "none"),
             ("item_type", it.item_type or "recall"),
             ("confidence", "given" if it.confidence is not None else "none"),
@@ -300,12 +303,42 @@ def mirror_lines(rows: list[dict]) -> list[str]:
     ]
 
 
+SOLUTION_HINTS = 3  # `hints` 3 is the worked solution; 0 is an answer with no help at all
+
+
+def offload_mirror(
+    events: Iterable[dict], problem_concepts: dict | None = None, hide: set[str] = frozenset()
+) -> dict:
+    """Display-only (never scheduling): of the graded primary answers on non-hidden concepts,
+    {total, given (the solution was given), own (no hint at all), own_right (of those, correct)}."""
+    out = {"total": 0, "given": 0, "own": 0, "own_right": 0}
+    for it in levels._items(events, problem_concepts):
+        if it.verdict is None or it.ev.get("kind") == "ask" or it.concept in hide:
+            continue
+        out["total"] += 1
+        out["given"] += it.hints >= SOLUTION_HINTS
+        out["own"] += it.hints == 0
+        out["own_right"] += it.hints == 0 and it.verdict == "correct"
+    return out
+
+
+def offload_line(m: dict) -> str | None:
+    """The offloading mirror as a line ("Solution given in 4 of 20; 70 percent right on your
+    own"); None until a solution was given and an answer was made without a hint."""
+    if not m["given"] or not m["own"]:
+        return None
+    return (
+        f"Solution given in {m['given']} of {m['total']}; "
+        f"{round(100 * m['own_right'] / m['own'])} percent right on your own"
+    )
+
+
 def _row(name: str, h: dict) -> str:
     if not h.get("n"):
         return f"{name:<14} {0:>5}"
     skill = "-" if h["skill"] is None else f"{h['skill']:+.3f}"
     return (
-        f"{name:<14} {h['n']:>5} {h['base_rate']:>6.3f} {h['brier']:>6.3f} "
+        f"{name:<14} {h['n']:>5} {h['base_rate']:>6.3f} {h['mean_p']:>6.3f} {h['brier']:>6.3f} "
         f"{h['brier_base']:>6.3f} {skill:>7} {h['log_loss']:>7.3f} {h['gap']:>6.3f} "
         f"{h['brier_partial']:>7.3f}" + ("  (too few)" if h["few"] else "")
     )
@@ -317,9 +350,10 @@ def text(r: dict) -> str:
         f"learning calibration{' since ' + r['since'] if r['since'] else ''}: "
         f"{r['n']} graded item(s) paired with predicted_p, "
         f"{r['skipped_no_p']} skipped (no predicted_p)",
-        "pass = correct at hints <= 1; skill = 1 - Brier/base Brier; gap = binned |forecast"
+        "pass = correct at hints <= 1; fcst = mean predicted_p; skill = 1 - Brier/base Brier;"
+        " gap = binned |forecast"
         " - pass|; Bpart = Brier with partial = 0.5",
-        f"{'':<14} {'n':>5} {'pass':>6} {'Brier':>6} {'base':>6} {'skill':>7} "
+        f"{'':<14} {'n':>5} {'pass':>6} {'fcst':>6} {'Brier':>6} {'base':>6} {'skill':>7} "
         f"{'logloss':>7} {'gap':>6} {'Bpart':>7}",
         _row("all", r),
     ]
