@@ -27,4 +27,5 @@ def test_solar_altitude_and_sky_phases_match_the_published_sun_times():
         text=True,
         timeout=120,
     )
-    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-1500:]
+    failed = [b for b in run.stdout.split("# Subtest:") if "not ok" in b]  # the failing ones, whole
+    assert run.returncode == 0, "".join(failed)[-4000:] or run.stdout[-3000:] + run.stderr[-1500:]

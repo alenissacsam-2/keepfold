@@ -134,7 +134,7 @@ def test_keepfold_mcp_over_stdio_starts_and_lists_tools(vault, tmp_path):
                 return {t.name for t in (await client.list_tools()).tools}
 
     names = anyio.run(main)
-    assert {"keepfold_prime", "keepfold_find"} <= names, names
+    assert {"keepfold_prime", "keepfold_recall"} <= names, names  # in every tool set
     assert not log.exists(), f"the MCP server tried to reach: {log.read_text()}"
 
 
