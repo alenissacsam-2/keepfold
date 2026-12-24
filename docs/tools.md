@@ -215,7 +215,7 @@ A grade on a held problem (unlock by attempt, `keepfold_read` above) returns `re
 | item_id | string? | from `ask`. If absent, `concept` and `question` are required. An item with a live grade is `invalid_argument` ("already graded; void it first to regrade") |
 | concept, question, item_type, problem, also | ? | as in `ask`, when there is no `item_id` |
 | learner_answer | string ≤2000 | required unless `items` is given |
-| verdict | enum correct, partial, wrong? | required unless the item has an `answer_key` that matches; on a match the verdict is `correct` and a differing model verdict is stored as `model_verdict`; on a mismatch the model's verdict stands |
+| verdict | enum correct, partial, wrong? | required unless the item has an `answer_key` that matches; on a match the verdict is `correct` and a differing model verdict is stored as `model_verdict`; on a mismatch a model `correct` is stored as `partial` (no full credit, so it cannot lift the concept to Solid until the owner keeps it with a click in the app) and a model `wrong` or `partial` stands |
 | confidence | int 1–4? | |
 | hints | int 0–3 | default 0 |
 | mistakes | string[]? | existing mistake ids |
