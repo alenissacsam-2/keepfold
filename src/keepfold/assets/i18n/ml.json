@@ -358,7 +358,6 @@
   "Create": "സൃഷ്ടിക്കുക",
   "Create the topic: {text}": "വിഷയം സൃഷ്ടിക്കുക: {text}",
   "Create: {text}": "സൃഷ്ടിക്കുക: {text}",
-  "Created and filed.": "സൃഷ്ടിച്ച് ഫയൽ ചെയ്തു.",
   "Created.": "സൃഷ്ടിച്ചു.",
   "Creativity": "ക്രിയേറ്റിവിറ്റി",
   "Ctrl K": "Ctrl+K",
@@ -2665,5 +2664,10 @@
   "Found {n} page that needs you | Found {n} pages that need you": {
     "one": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജ് കണ്ടെത്തി",
     "other": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജുകൾ കണ്ടെത്തി"
-  }
+  },
+  "Created {n} pages.": "{n} പേജുകൾ സൃഷ്ടിച്ചു.",
+  "Created {n} topics.": "{n} വിഷയങ്ങൾ സൃഷ്ടിച്ചു.",
+  "Created: {name}": "സൃഷ്ടിച്ചു: {name}",
+  "Kept both for {n} pairs.": "{n} ജോഡികളിൽ രണ്ടും സൂക്ഷിച്ചു.",
+  "{n} answers saved.": "{n} ഉത്തരങ്ങൾ സൂക്ഷിച്ചു."
 }

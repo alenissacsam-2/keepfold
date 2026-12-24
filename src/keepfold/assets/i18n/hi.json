@@ -359,7 +359,6 @@
   "Create": "बनाएँ",
   "Create the topic: {text}": "विषय बनाएँ: {text}",
   "Create: {text}": "बनाएँ: {text}",
-  "Created and filed.": "बन गया और फ़ाइल हो गया।",
   "Created.": "बन गया।",
   "Creativity": "क्रिएटिविटी",
   "Ctrl K": "Ctrl+K",
@@ -2666,5 +2665,10 @@
   "Found {n} page that needs you | Found {n} pages that need you": {
     "one": "{n} ऐसा पेज मिला जिसे आपके ध्यान की ज़रूरत है",
     "other": "{n} ऐसे पेज मिले जिन्हें आपके ध्यान की ज़रूरत है"
-  }
+  },
+  "Created {n} pages.": "{n} पेज बन गए।",
+  "Created {n} topics.": "{n} विषय बन गए।",
+  "Created: {name}": "बन गया: {name}",
+  "Kept both for {n} pairs.": "{n} जोड़ियों में दोनों रखे गए।",
+  "{n} answers saved.": "{n} जवाब सहेजे गए।"
 }

@@ -51,16 +51,21 @@ def test_todays_five_order_sightings_and_the_daily_cap(root, app):  # noqa: F811
         ("pending", by["Likes short answers"]["key"]),
     ]  # never the single inference
     assert view["today_left"] == 5 and view["count"] == 4  # The badge is Today's 5
-    view = app.review_approve({"key": by["Quiz me before you explain"]["key"]})
+    app.review_approve({"key": by["Quiz me before you explain"]["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["today_left"] == 4 and len(view["today"]) == 3
-    view = app.review_conflict({"key": view["conflicts"][0]["key"], "keep": "both"})
-    view = app.review_rule_dismiss({"key": view["rules"][0]["key"]})
-    view = app.review_dismiss({"key": view["today"][0]["key"]})
+    app.review_conflict({"key": view["conflicts"][0]["key"], "keep": "both"})
+    view = app.review()  # the click answers only that it is written
+    app.review_rule_dismiss({"key": view["rules"][0]["key"]})
+    view = app.review()  # the click answers only that it is written
+    app.review_dismiss({"key": view["today"][0]["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["today_left"] == 1 and view["today"] == []
     propose(root, "Codes at night", times=2)
     propose(root, "Uses a standing desk", times=2)
     (t,) = app.review()["today"]  # two would be offered: one is left for today
-    view = app.review_dismiss({"key": t["key"]})
+    app.review_dismiss({"key": t["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["today_left"] == 0 and view["today"] == []  # done for today
     assert [p["text"] for p in view["pending"] if not p["single"]] != []  # still on the board
 
@@ -94,7 +99,8 @@ def test_approve_all_only_on_repeated_corrections(root, app):  # noqa: F811
     assert not (root / "me" / "core.md").exists()
     with pytest.raises(ValueError):
         app.review_rule_approve_all({"keys": "all"})
-    view = app.review_rule_approve_all({"keys": [x["key"] for x in rules]})
+    app.review_rule_approve_all({"keys": [x["key"] for x in rules]})
+    view = app.review()  # the click answers only that it is written
     assert view["rules"] == []
     # RR-25: a standing rule goes to me/core, any other correction to me/preferences
     assert all(x["text"] in (root / "me" / f"{x['page']}.md").read_text("utf-8") for x in rules)

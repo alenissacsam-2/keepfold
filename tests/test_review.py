@@ -82,7 +82,8 @@ def test_approve_writes_the_line_stamped_clicked(root, app, monkeypatch):
     assert f"- Coding: Tabs over spaces (proposed {today()}, me/preferences)" in inbox
     p = waiting(app, "preferences")
     assert (p["section"], p["text"], p["since"]) == ("Coding", "Tabs over spaces", today())
-    view = app.review_approve({"key": p["key"]})
+    app.review_approve({"key": p["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["pending"] == [] and view["count"] == 0
     assert f"- Tabs over spaces (confirmed {today()}) ^c-" in (
         root / "me" / "preferences.md"
@@ -210,11 +211,13 @@ def test_expired_and_stale_lines_three_a_month(root, app):
     stale = view["stale"]  # oldest first, three of the five old habits and the old profile fact
     assert [x["text"] for x in stale] == ["Studies CS", "Old habit 4", "Old habit 3"]
     assert stale[0]["since"] == ago(400) and (view["count"], view["more"]) == (0, 2 + 3)
-    view = app.review_still({"id": stale[1]["id"]})  # a click: reconfirmed and counted
+    app.review_still({"id": stale[1]["id"]})  # a click: reconfirmed and counted
+    view = app.review()  # the click answers only that it is written
     assert [x["text"] for x in view["stale"]] == ["Studies CS", "Old habit 3"]
     (row,) = [r for r in live(root, "preferences") if r["id"] == stale[1]["id"]]
     assert (row["tier"], row["confirm"]) == ("confirmed", "clicked")  # legacy -> clicked
-    view = app.review_retire({"id": stale[0]["id"]})
+    app.review_retire({"id": stale[0]["id"]})
+    view = app.review()  # the click answers only that it is written
     assert [x["text"] for x in view["stale"]] == ["Old habit 3"]  # 3 a month: two answered
     assert "Studies CS" in (root / "me" / "profile.md").read_text("utf-8").split("## Past")[1]
     *_, c = changes(root, "profile")
@@ -270,11 +273,13 @@ def test_old_now_line_gets_one_card(root, app):
         ("c-aaaaa", review.GOAL_ASK, ago(days + 10))
     ]  # one card; ## Later never asks
     assert review.GOAL_ASK == "Still your goal?"
-    view = app.review_retire({"id": "c-aaaaa"})  # No: the line moves to ## Past
+    app.review_retire({"id": "c-aaaaa"})  # No: the line moves to ## Past
+    view = app.review()  # the click answers only that it is written
     past = goals.read_text("utf-8").split("## Past")[1]
     assert "- Land a backend internship (until " in past
     assert [x["id"] for x in view["stale"] if x["page"] == "goals"] == ["c-bbbbb"]
-    view = app.review_still({"id": "c-bbbbb"})  # yes: fresh again, no goal card left
+    app.review_still({"id": "c-bbbbb"})  # yes: fresh again, no goal card left
+    view = app.review()  # the click answers only that it is written
     assert [x for x in view["stale"] if x["page"] == "goals"] == []
 
 
@@ -313,9 +318,11 @@ def test_goal_card_is_in_todays_5_and_counts_once(root, app):
     view = app.review()
     left = view["today_left"]
     assert goal_cards(view) == ["c-aaaaa"] and left == review.TODAY_MAX
-    view = app.review_still({"id": "c-aaaaa"})  # yes: cleared, one answer spent
+    app.review_still({"id": "c-aaaaa"})  # yes: cleared, one answer spent
+    view = app.review()  # the click answers only that it is written
     assert goal_cards(view) == ["c-bbbbb"] and view["today_left"] == left - 1
-    view = app.review_retire({"id": "c-bbbbb"})  # no: to ## Past, one more answer spent
+    app.review_retire({"id": "c-bbbbb"})  # no: to ## Past, one more answer spent
+    view = app.review()  # the click answers only that it is written
     assert goal_cards(view) == [] and view["today_left"] == left - 2
     *_, c = changes(root, "goals")
     assert (c["op"], c["card"], c["confirm"]) == ("retire", review.GOAL, "clicked")
@@ -341,7 +348,8 @@ def test_api_counts_and_escapes_note_text(root, app):
         wait_line(root, "<script>alert(1)</script>Vim")
         key = call(a, "GET", "/api/review")[1]["pending"][0]["key"]
         code, js, _, _ = call(a, "POST", "/api/review/approve", {"key": key})
-        assert code == 200 and js["more"] == 0
+        assert code == 200 and js == {"ok": True}
+        assert call(a, "GET", "/api/review")[1]["more"] == 0
         assert "<script>" in (root / "me" / "preferences.md").read_text("utf-8")  # as proposed
     finally:
         srv.shutdown()
@@ -379,7 +387,8 @@ def test_a_guess_is_never_pinned_without_a_click(root, app):
     # the owner's clicks: Pin goes through the app only, and Still true confirms the line
     app.xray_pin({"id": xray.claim(cid)})
     assert xray.settings(Vault(root))["pin"] == {xray.claim(cid)}
-    view = app.review_still({"id": cid})
+    app.review_still({"id": cid})
+    view = app.review()  # the click answers only that it is written
     (row,) = live(root, "preferences")
     assert (row["tier"], row["confirm"]) == ("confirmed", "clicked")
     assert view["unsafe"] == [] and view["guesses"] == 0  # the owner's yes ends the guess

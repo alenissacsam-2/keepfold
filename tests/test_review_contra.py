@@ -69,7 +69,8 @@ def test_each_click_writes_exactly_the_change_and_the_flag_leaves(
 ):
     flag_world(root)
     pid = app.review()["contra"][0]["key"]
-    view = app.review_contra({"key": pid, "answer": answer})
+    app.review_contra({"key": pid, "answer": answer})
+    view = app.review()  # the click answers only that it is written
     assert view["contra"] == [] and view["today"] == []
     (c,) = clicks(root)
     want = {
@@ -115,7 +116,8 @@ def test_the_post_route_is_the_apps_and_escapes(root):
         code, js, raw2, _ = call(
             a, "POST", "/api/review/contra", {"key": js["contra"][0]["key"], "answer": "dismiss"}
         )
-        assert code == 200 and js["contra"] == [], raw2
+        assert code == 200 and js == {"ok": True}, raw2
+        assert call(a, "GET", "/api/review")[1]["contra"] == []
     finally:
         srv.shutdown()
         srv.server_close()

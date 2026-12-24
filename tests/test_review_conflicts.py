@@ -436,12 +436,15 @@ def test_conflict_pairs_and_the_three_buttons(root, app):  # noqa: F811
         app.review_conflict({"key": pairs[0]["key"], "keep": "neither"})
     with pytest.raises(server.NotFound):
         app.review_conflict({"key": "nope", "keep": "both"})
-    view = app.review_conflict({"key": pairs[0]["key"], "keep": "both"})
+    app.review_conflict({"key": pairs[0]["key"], "keep": "both"})
+    view = app.review()  # the click answers only that it is written
     assert len(view["conflicts"]) == 2
     *_, c = changes(root, "preferences")
     assert (c["tool"], c["pair"], c["confirm"]) == ("keep_both", pairs[0]["key"], "clicked")
-    view = app.review_conflict({"key": pairs[1]["key"], "keep": "left"})
-    view = app.review_conflict({"key": pairs[2]["key"], "keep": "right"})
+    app.review_conflict({"key": pairs[1]["key"], "keep": "left"})
+    view = app.review()  # the click answers only that it is written
+    app.review_conflict({"key": pairs[2]["key"], "keep": "right"})
+    view = app.review()  # the click answers only that it is written
     assert view["conflicts"] == []
     past = (root / "me" / "preferences.md").read_text("utf-8").split("## Past")[1]
     assert "Prefer long meetings" in past and "Don't send me summaries" in past
@@ -499,7 +502,8 @@ def test_a_correction_seen_in_two_chats_is_offered(root, app):  # noqa: F811
     )
     cache = json.loads((root / corrections.CACHE).read_text("utf-8"))["chats"]
     assert cache["c-four"]["lines"] == [] and "French" not in json.dumps(cache["c-four"])
-    view = app.review_rule_approve({"key": rule["key"]})
+    app.review_rule_approve({"key": rule["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["rules"] == []  # now a live line about the user
     page = (root / "me" / "preferences.md").read_text("utf-8")
     assert f"- don't use bullet points (confirmed {today()}) ^c-" in page.split("## Personal")[1]
@@ -530,7 +534,8 @@ def test_a_core_rule_or_a_soft_wording_needs_three_chats(root, app):  # noqa: F8
 def test_dismiss_is_remembered_by_hash(root, app):  # noqa: F811
     corrections_vault(root)
     (rule,) = app.review()["rules"]
-    assert app.review_rule_dismiss({"key": rule["key"]})["rules"] == []
+    app.review_rule_dismiss({"key": rule["key"]})
+    assert app.review()["rules"] == []
     *_, c = changes(root, "corrections")
     assert (c["tool"], c["hash"], c["confirm"]) == (
         "dismiss",
@@ -616,7 +621,8 @@ def test_the_api_escapes_conflicts_and_rules(root, app):  # noqa: F811
         assert js["conflicts"][0]["left"]["text"] == "Never write bold docs"
         assert call(a, "POST", "/api/review/conflict", {"key": "x", "keep": "both"})[0] == 404
         code, js, _, _ = call(a, "POST", "/api/review/rule/dismiss", {"key": js["rules"][0]["key"]})
-        assert code == 200 and js["rules"] == []
+        assert code == 200 and js == {"ok": True}
+        assert call(a, "GET", "/api/review")[1]["rules"] == []
     finally:
         srv.shutdown()
         srv.server_close()
