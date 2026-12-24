@@ -15,3 +15,10 @@ export function inOrder(needs: Need[], later: string[]): Need[] {
 
 /** Later on `id`: it goes to the back (and, put off again, behind the ones put off after it). */
 export const snooze = (later: string[], id: string): string[] => [...later.filter((x) => x !== id), id];
+
+/** How many lines wait in Needs you: the view's count, less the questions answered since the view was drawn. */
+export function waitingCount(view: { count?: number; today?: { type: string; key: string }[] } | null, queued: number, answered: ReadonlySet<string>): number {
+  const today = new Set((view?.today || []).map((c) => `${c.type}:${c.key}`));
+  const gone = [...answered].filter((id) => today.has(id)).length;
+  return Math.max(0, Number(view?.count ?? queued + gone) - gone);
+}

@@ -8,8 +8,8 @@ import { SHOWN, inOrder, type Need } from './needsQueue';
 export const plainLine = (s: unknown) => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
 
 /** The questions of "Today's 5" that a yes or no answers; any other kind of card (two lines that conflict, a line that steers an AI)
- *  is answered in Needs you. At most SHOWN, the ones in `later` last. */
-export function needsQueue(view: any, later: string[] = []): Need[] {
+ *  is answered in Needs you. At most SHOWN, the ones in `later` last. `answered` ones are gone at once, before the list is asked again. */
+export function needsQueue(view: any, later: string[] = [], answered: ReadonlySet<string> = new Set()): Need[] {
   const find = (rows: any[] | undefined, key: string) => (rows || []).find((r) => r.key === key);
   const make: Record<string, (x: any, id: string) => Need> = {
     pending: (x, id) => ({ id, kind: t('Waiting for your approval'), text: plainLine(x.text),
@@ -27,7 +27,7 @@ export function needsQueue(view: any, later: string[] = []): Need[] {
   };
   const rows: Record<string, any[] | undefined> = { pending: view?.pending, rule: view?.rules, goal: view?.stale, outside: view?.outside };
   const all = ((view?.today as any[]) || []).flatMap((c) => {
-    const x = make[c.type] && find(rows[c.type], c.key);
+    const x = make[c.type] && !answered.has(`${c.type}:${c.key}`) && find(rows[c.type], c.key);
     return x ? [make[c.type](x, `${c.type}:${c.key}`)] : [];
   });
   return inOrder(all.slice(0, SHOWN), later);

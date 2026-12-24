@@ -10,6 +10,7 @@ from pathlib import Path
 
 from keepfold import prefetch, rooms, vault_format
 
+from . import paths
 from .errors import VaultError, invalid
 from .lockfile import LockMixin
 from .note import Note
@@ -170,9 +171,15 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
                 return self._contained(p)
         return self._contained(self.root / home / f"{id}.md")  # not there yet: where it goes
 
-    def _contained(self, path: Path) -> Path:
+    def _contained(self, path: Path, *, listed: bool = False) -> Path:
+        """`path` resolved, refused when it leaves the vault. `listed`: the path came from
+        this vault's own listing (an index build asks it for every page), so one with no
+        link on its way is returned as it is, without the resolve."""
         p = Path(path)
-        p = (p if p.is_absolute() else self.root / p).resolve()
+        p = p if p.is_absolute() else self.root / p
+        if listed and paths.plainly_inside(self.root, p):
+            return p
+        p = p.resolve()
         if not p.is_relative_to(self.root):
             raise VaultError("invalid_id", "The path must stay inside the vault.")
         return p

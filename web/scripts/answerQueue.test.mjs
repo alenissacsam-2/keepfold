@@ -1,0 +1,53 @@
+// The answer queue (answerQueue.ts) that Needs you and Home share: the question goes at once, the POSTs run one after another in the
+// order of the clicks, the list is asked once after the last, and a failed answer brings its question back.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { answerQueue } from '../src/answerQueue.ts';
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+function rig({ fail = [], delay = 50 } = {}) {
+  const log = { started: [], ended: [], views: 0, drawn: 0, shown: [], restored: [], said: [] };
+  const q = answerQueue({
+    post: async (path) => {
+      log.started.push(path);
+      await tick(delay);
+      if (fail.includes(path)) return null;
+      log.ended.push(path);
+      return { ok: true };
+    },
+    view: async () => { log.views += 1; return { today: [] }; },
+    saved: '{n} answers saved.',
+    ok: (text) => log.said.push(text),
+    show: (cx, view, release) => { log.shown.push(view); release(); },
+    restored: (ids) => log.restored.push(ids),
+    drawn: () => { log.drawn += 1; },
+  });
+  return { q, log };
+}
+
+test('two quick answers leave at once, their POSTs run in order, the list is asked once', async () => {
+  const { q, log } = rig();
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, said: 'A done.' }, true);
+  q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {}, said: 'B done.' }, true);
+  assert.deepEqual([...q.answered], ['a', 'b']); // both gone before any POST ended
+  assert.deepEqual(q.open([{ id: 'a' }, { id: 'b' }, { id: 'c' }]), [{ id: 'c' }]);
+  assert.equal(log.ended.length, 0);
+  assert.deepEqual(log.started, ['/a']); // the second waits for the first
+  await tick(300);
+  assert.deepEqual(log.started, ['/a', '/b']);
+  assert.deepEqual(log.ended, ['/a', '/b']);
+  assert.equal(log.views, 1);
+  assert.equal(q.answered.size, 0); // let go once the list is drawn
+  assert.deepEqual(log.said, ['2 answers saved.']); // answers that finish together share one toast
+});
+
+test('a failed answer brings its question back and the others still go', async () => {
+  const { q, log } = rig({ fail: ['/a'] });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {} , said: 'A done.' }, true);
+  q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {}, said: 'B done.' }, true);
+  await tick(300);
+  assert.deepEqual(log.restored, [['a']]);
+  assert.deepEqual(log.ended, ['/b']);
+  assert.equal(q.answered.has('a'), false);
+});

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { answerQueue } from '../../answerQueue';
 import { Btn, Tile } from '../../kit';
 import { toast } from '../../feedback';
 import { t } from '../../i18n';
 import { canMove } from '../../motion';
+import { createStore, useStore } from '../../store';
 import { dapi } from '../api';
 import { needs, needsAnswered } from '../needs';
-import { snooze, type Answer, type Need } from './needsQueue';
+import { snooze, waitingCount, type Answer, type Need } from './needsQueue';
 import { needsQueue } from './needsView';
 
 // Needs you, one question at a time, from the same view the Needs you page reads (GET /api/review), answered through the same calls.
@@ -16,16 +18,31 @@ const errText = (e: unknown) => (e as Error).message || t('The app is not answer
 const FADE_MS = 120, FOLD_MS = 220;
 const closeMs = () => FADE_MS + (canMove() ? FOLD_MS : 0);
 
+// An answer never makes the next question wait: the question goes at once and its POST joins the serial queue Needs you uses (answerQueue.ts).
+// The list is asked again after the last one; a failed answer brings its question back, with the app's words in a toast.
+const drawn = createStore({ v: 0 }); // Home draws again when the answered questions change
+const redraw = () => drawn.set({ v: drawn.get().v + 1 });
+type Cx = { commit: (view: unknown) => void };
+const answers = answerQueue<Cx>({
+  post: (path, body) => dapi(path, body).catch((e) => { toast.error(errText(e)); return null; }),
+  view: () => dapi('/api/review'),
+  saved: t('{n} answers saved.'),
+  ok: toast.ok,
+  show(cx, view, release) { cx.commit(view); release(); redraw(); },
+  restored: redraw,
+  drawn: redraw,
+});
+
 export default function Needs() {
   const [view, setView] = useState<unknown>(null);
   const [later, setLater] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
   const [slid, setSlid] = useState(false); // after the first answer, a new question slides in (on first load it is simply there)
   const question = useRef<HTMLDivElement>(null);
   const acted = useRef(false); // a button was pressed: focus follows the question, and the next one slides in
   const last = useRef<Need | null>(null);
 
+  useStore(drawn);
   const load = useCallback(() => dapi('/api/review').then(setView, () => {}).finally(() => needsAnswered.set({ done: true })), []);
   useEffect(() => {
     void load();
@@ -34,9 +51,9 @@ export default function Needs() {
     return () => document.removeEventListener('visibilitychange', show);
   }, [load]);
 
-  const queue = needsQueue(view, later), now = queue[0];
+  const queue = needsQueue(view, later, answers.answered), now = queue[0];
   if (now) last.current = now;
-  const waiting = Number((view as { count?: number } | null)?.count ?? queue.length);
+  const waiting = waitingCount(view as Parameters<typeof waitingCount>[0], queue.length, answers.answered);
   useEffect(() => { needs.set({ n: waiting }); }, [waiting]); // the sidebar's badge and the page's lead
 
   // the pressed button is gone: focus goes to the next question, or to the page title when none is left
@@ -52,31 +69,22 @@ export default function Needs() {
     return () => window.clearTimeout(id);
   }, [now, view]);
 
-  async function answer(a: Answer) {
-    if (busy) return;
-    setBusy(true);
+  function answer(id: string, a: Answer) {
+    if (answers.answered.has(id)) return; // a second press before the page drew again
     acted.current = true;
     setSlid(true);
-    try {
-      const r = await dapi(a.path, a.body);
-      toast.ok(a.said);
-      if (r && Array.isArray(r.today)) setView(r); else await load();
-    } catch (e) {
-      acted.current = false;
-      toast.error(errText(e));
-    }
-    setBusy(false);
+    answers.enqueue({ cx: { commit: setView }, ids: [id], path: a.path, body: a.body, said: a.said }, true);
   }
 
   const shown = now ?? (closing ? last.current : null);
   const snoozeNow = () => { if (!shown) return; acted.current = true; setSlid(true); setLater((l) => snooze(l, shown.id)); };
   // Y, N and S answer the question on show, but only while focus is inside this card (WCAG 2.1.4: a single-letter key must not act page-wide), and not when
-  // the key is typed into a field or goes with a modifier. The handler is rebuilt every render, so it sees the question and `busy` of this render.
+  // the key is typed into a field or goes with a modifier. The handler is rebuilt every render, so it sees the question of this render.
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!now || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
     const k = e.key.toLowerCase();
-    if (k === 'y') void answer(now.yes);
-    else if (k === 'n') void answer(now.no);
+    if (k === 'y') answer(now.id, now.yes);
+    else if (k === 'n') answer(now.id, now.no);
     else if (k === 's' && queue.length > 1) snoozeNow();
     else return;
     e.preventDefault();
@@ -95,8 +103,8 @@ export default function Needs() {
             </div>
             <div className="hm-acts">
               {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" aria-keyshortcuts="S" onClick={snoozeNow}>{t('Later')} <kbd className="hm-kbd" aria-hidden="true">S</kbd></Btn>}
-              <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-keyshortcuts="N" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
-              <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-keyshortcuts="Y" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
+              <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-keyshortcuts="N" onClick={() => answer(shown.id, shown.no)}>{t('Not right')} <kbd className="hm-kbd" aria-hidden="true">N</kbd></Btn>
+              <Btn variant="secondary" sm className="hm-yes" data-sound="keep" aria-keyshortcuts="Y" onClick={() => answer(shown.id, shown.yes)}>{t('Yes, right')} <kbd className="hm-kbd" aria-hidden="true">Y</kbd></Btn>
             </div>
           </div>
         </Tile>

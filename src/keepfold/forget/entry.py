@@ -24,6 +24,7 @@ __all__ = (
     "claim",
     "due",
     "waiting",
+    "retire_of",
     "run_due",
     "browse",
 )
@@ -238,6 +239,30 @@ def waiting(events, now: datetime | None = None) -> list[dict]:
         for e in _open_due(events)
         if _hours_old(e, now) < GRACE_H
     ]
+
+
+def retire_of(events, key: str) -> dict | None:
+    """The `change` event that retired the line of the open //forget sweep `key` (a
+    `forget_due` event's id): the same session, a retire of that page's line. Undo in Needs you
+    restores the line through it (`undo.undo_event`). None when the sweep is not open or no
+    such event is in the log (a line retired by hand earlier, or already restored)."""
+    events = list(events)
+    due = next((e for e in _open_due(events) if e["id"] == key), None)
+    if due is None:
+        return None
+    p, voided = due["payload"], {e.get("ref") for e in events if e.get("kind") == "void"}
+    for e in reversed(events):
+        c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
+        if (
+            isinstance(c, dict)
+            and e.get("session") == due.get("session")
+            and e["id"] not in voided
+            and (c.get("kind"), c.get("op"), c.get("id")) == ("me", "retire", p.get("page"))
+            and p.get("claim")
+            in (c["claim"] if isinstance(c.get("claim"), list) else [c.get("claim")])
+        ):
+            return e
+    return None
 
 
 def run_due(vault: Vault) -> list[dict]:

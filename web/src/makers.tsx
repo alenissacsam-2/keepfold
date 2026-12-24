@@ -151,14 +151,16 @@ export function makers(cx: Cx) {
   // a //forget's retire is at once; its sweep from every store waits a day, and Undo cancels it
   const forgetting = (x: X): CardSpec => ({
     id: `forgetting:${x.key}`, title: x.text, where: t('Forgetting in {n} h', { n: String(x.hours) }),
-    why: t('Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.'), change: t('Undo cancels the removal. The line stays in your past lines.'),
-    acts: [a(t('Undo'), t('Undo forgetting: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/forget/undo', { key: x.key }, t('Undone. Nothing will be removed.')))],
+    why: t('Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.'), change: t('Undo brings the line back and cancels the removal.'),
+    acts: [a(t('Undo'), t('Undo forgetting: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/forget/undo', { key: x.key }, t('Undone. The line is back and nothing will be removed.')))],
   });
   // an AI app asked to retire a line you wrote or confirmed; only your click retires it
   const retireAsk = (x: X): CardSpec => ({
-    id: `retirea:${x.key}`, where: where(x), title: x.text, guess: !!x.guess,
-    why: t('An AI app asked to retire a line you wrote or confirmed.'), change: t('Retire moves it to your past lines. Dismiss keeps it.'),
-    acts: [retire(x), dismiss(x.text, '/api/review/retire/dismiss', { key: x.key }, t('Kept. The line stays.'))],
+    id: `retirea:${x.key}`, kind: t('An AI app asked to retire this line'), where: where(x), title: x.text, guess: !!x.guess,
+    why: t('You wrote or confirmed this line, so an AI app cannot retire it without you. It is still on your page.'),
+    change: t('Retire it moves the line to Past, and AI apps stop getting it. Keep it leaves the line as it is.'),
+    acts: [a(t('Retire it'), t('Retire it: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Retired.'))),
+      a(t('Keep it'), t('Keep it: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/retire/dismiss', { key: x.key }, t('Kept. The line stays.')))],
   });
   const imported = (x: X): CardSpec => ({
     id: `import:${x.key}`, where: t('Your edited page {page} is kept; the changed file came in as {new}', { page: x.page, new: x.new }), title: x.title, sub: x.private ? t('private') : null, related: rel(x),
