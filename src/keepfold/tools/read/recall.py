@@ -303,17 +303,14 @@ class RecallTools:
 
         for h, row in zip(call.hits[:EVIDENCE], out["hits"], strict=False):
             n = self.index._notes[h["id"]]
-            if drop := self._unheld(h["id"]):  # no held line in a me/ page's passage
-                n = {**n, "body": drop(n["body"])}
+            if (body := self._passage_body(h["id"])) != n["body"]:
+                n = {**n, "body": body}
             row["at"], text = semantic.passage(n, h.get("at", 0), call.query)
             row["passage"] = _wrap(h["id"], text)
             self._expose_on(h["id"], n["kind"], n["fields"])
         words = semantic._words(call.query)
         for h, row in zip(call.hits, out["hits"], strict=False):  # a chat's relative days, resolved
-            body = self.index._notes[h["id"]]["body"]
-            if drop := self._unheld(h["id"]):
-                body = drop(body)
-            if got := reldates.lines(body, words):
+            if got := reldates.lines(self._passage_body(h["id"]), words):
                 row["dates"] = _wrap(h["id"], "\n".join(got))
 
     def _weak_verdict(self, call: _Recall) -> tuple[str, bool]:
@@ -572,14 +569,18 @@ class RecallTools:
                 row["graded"] = "AI only"
         return row
 
+    def _passage_body(self, id: str) -> str:
+        """A page's text as a passage or an excerpt may quote it: a me/ page without the lines
+        every serving path holds back and without its `## Past` and `## Not me` sections."""
+        body = self.index._notes[id]["body"]
+        if drop := self._unheld(id):
+            body = drop(body)
+        return claims.live_text(body) if self.index._notes[id]["kind"] == "me" else body
+
     def _excerpt(self, h: dict, og) -> str:
         """` · "<one verbatim sentence>" [origin]` when the hit's line carries a number, date
         or quote that its page holds in another sentence; else "". Inside the recall frame."""
-        n = self.index._notes[h["id"]]
-        drop = self._unheld(h["id"])
-        got = excerpt.of(
-            drop(n["body"]) if drop else n["body"], f"{h['title']} {h['summary'] or ''}"
-        )
+        got = excerpt.of(self._passage_body(h["id"]), f"{h['title']} {h['summary'] or ''}")
         return f' · "{got[0]}" {origin.tag(origin.AI if got[1] else og(h["id"]))}' if got else ""
 
     def _note_recall(self, tool: str, query: str, ids: list[str]) -> None:

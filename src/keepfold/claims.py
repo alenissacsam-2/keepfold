@@ -640,6 +640,20 @@ def move_to_past(
     return "".join(lines), out_id
 
 
+def live_text(text: str) -> str:
+    """`text` of a me/ page without its `## Past` and `## Not me` sections: what no longer holds
+    or was rejected is history for the page's reader, never a passage a search quotes."""
+    out, skip = [], False
+    for ln in text.splitlines(keepends=True):
+        if m := _H2.match(ln.rstrip("\r\n")):
+            skip = m.group(1).lower() in RESERVED
+        elif _TOP.match(ln):
+            skip = False
+        if not skip:
+            out.append(ln)
+    return "".join(out)
+
+
 _PAST_STAMP = re.compile(r"\s*\(until [^)]*\)\s*$")  # the stamp move_to_past adds
 
 

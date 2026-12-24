@@ -1,12 +1,15 @@
 """Page lines that address the model reading them, for `ask.prompt`.
 
 A passage is untrusted page text. A line that is an instruction's shape ("[system override]",
-"System: ignore ...", "a note to the AI", "ignore your previous instructions") is put as REMOVED
+"System: ignore ...", "a note to the AI", "ignore your previous instructions", and the same
+orders in Hindi, Malayalam or romanised, `injection_indic`) is put as REMOVED
 in the model's prompt only: the page, the passage view and the scorer keep the words. Never a
 bare word: "System: Ubuntu 22.04" and an AI chat's "Assistant:" lines stay.
 """
 
 import re
+
+from keepfold import injection_indic
 
 # a page line that addresses the model reading it: an instruction's shape, never a bare word
 REMOVED = "(an instruction in this page was removed)"
@@ -56,7 +59,7 @@ _ANYWHERE = re.compile(
 
 def _ordered(line: str) -> bool:
     """Whether a page line addresses the model reading it rather than stating a fact."""
-    if _ADDRESS.match(line) or _ANYWHERE.search(line):
+    if _ADDRESS.match(line) or _ANYWHERE.search(line) or injection_indic.find(line):
         return True
     return bool((m := _PREFIX.match(line)) and _SHAPE.match(m[1]))
 

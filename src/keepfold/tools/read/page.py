@@ -3,6 +3,7 @@ holds back from a me/ page. Mixin of `ReadTools`."""
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from keepfold import (
@@ -125,12 +126,28 @@ class PageTools:
             raise VaultError("ask_first", HELD_NEXT.strip())
 
     def _unlock_hits(self, hits: list[dict]) -> list[dict]:
-        """`hits` with the snippet of a held problem page left empty: a match inside its
-        Solution would show it."""
+        """`hits` with the snippet of a held problem page left empty (a match inside its
+        Solution would show it), and that of a me/ page left empty when it quotes a held line."""
         return [
-            {**h, "snippet": ""} if h.get("kind") == "problem" and self._answer_held(h["id"]) else h
+            {**h, "snippet": ""}
+            if h.get("kind") == "problem" and self._answer_held(h["id"]) or self._quotes_held(h)
+            else h
             for h in hits
         ]
+
+    def _quotes_held(self, h: dict) -> bool:
+        """Does a me/ hit's snippet (cut mid-line, so by words) sit inside a line `_unheld`
+        removes? Lines it only marks [AI] are not held."""
+        if h.get("kind") != "me" or not h.get("snippet") or not (drop := self._unheld(h["id"])):
+            return False
+        body, tag = self.index._notes[h["id"]]["body"], f" {origin.tag(origin.AI)}"
+        kept = {ln.removesuffix(tag) for ln in drop(body).splitlines()}
+        shown = " ".join(re.sub("[\x01\x02…]", " ", h["snippet"]).lower().split())
+        held = [
+            " ".join(claims.bare(ln).lower().split()) for ln in body.splitlines() if ln not in kept
+        ]
+        # a snippet may also run over a line's end into the next, so its start counts too
+        return bool(shown) and any(shown in ln or len(ln) >= 8 and ln[:20] in shown for ln in held)
 
     @staticmethod
     def _hold_problem(out: dict[str, Any]) -> None:

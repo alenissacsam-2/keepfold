@@ -6,15 +6,19 @@ in ~/.keepfold/config.yaml (and the marker file `marker()`, which the plugin's s
 this hook denies those paths; everything else passes silently. It runs
 only for the agent (Claude Code calls it), never for the user's own shell or editor.
 
-It reads no index and imports no vault code, so it stays fast. A page is private when its front
-matter says so, as `vault.is_private` does: `private` set to a truthy word, or a `people/` page
-that does not say `private: false`.
+Its first checks read no index and import no vault code, so they stay fast. A page is private
+when its front matter says so, as `vault.is_private` does: `private` set to a truthy word, or a
+`people/` page that does not say `private: false`.
 
-shortcut: private subjects (`planner.hidden`) need the index and are not checked, a Grep on a vault
-folder is denied whole (it would read private pages below it), a Bash command is
-judged by its text (paths it builds at run time, a wildcard or a copy by another tool get through),
-and a Glob only lists names. Fails open: a config that cannot be read means no guard, with a line in
-the crash log (the privacy rules that fail closed are the MCP gate's, not this hook's).
+A page under a private subject (`planner.hidden`: a concept in a private area, a mistake about
+one) is denied too. That is the one check that loads the catalog, and only for a vault page the
+cheap checks let through.
+
+shortcut: a Grep on a vault folder is denied whole (it would read private pages below it), a Bash
+command is judged by its text (paths it builds at run time, a wildcard or a copy by another tool
+get through), and a Glob only lists names. Fails open: a config that cannot be read means no
+guard, with a line in the crash log (the privacy rules that fail closed are the MCP gate's, not
+this hook's).
 """
 
 from __future__ import annotations
@@ -27,8 +31,8 @@ from pathlib import Path
 from keepfold import taint
 
 REASON = (
-    "Keepfold guard: this path is private (a private page, browse/private, .keepfold or a "
-    "secret in ~/.keepfold). "
+    "Keepfold guard: this path is private (a private page or subject, browse/private, .keepfold, "
+    "a secret in ~/.keepfold or the app's token). "
     "Use the keepfold_* tools, which apply the privacy rules."
 )
 _TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Grep", "Glob"}
@@ -41,6 +45,10 @@ _SECRET_HOME = re.compile(  # the same files named through a home shorthand
     re.IGNORECASE,
 )
 _MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
+_TOKEN_HEADER = (
+    "x-keepfold-token"  # the local app's API key: a command that sends it acts as the app
+)
+_HIDDEN: dict[str, set[str]] = {}  # vault root -> planner.hidden ids, for the one decision running
 
 
 def marker() -> Path:
@@ -71,20 +79,42 @@ def _under(p: str, d: str) -> bool:
     return p == d or p.startswith(d + os.sep)
 
 
-def _private_page(p: Path, root: str) -> bool:
-    """The page at `p` (inside the vault) says it is private in its front matter."""
+def _fields(p: Path) -> dict[str, str] | None:
+    """The front matter of the page at `p` as plain strings; None when `p` is no readable page."""
     if p.suffix.lower() != ".md" or not p.is_file():
-        return False
+        return None
     try:
         with p.open("rb") as f:
             head = f.read(8192).decode("utf-8", "replace")
     except OSError:
-        return False
+        return None
     fields = {}
     if m := _FRONT.match(head):
         for line in m.group(1).splitlines():
             k, _, v = line.partition(":")
             fields.setdefault(k.strip(), v.split(" #")[0].strip().strip("'\""))
+    return fields
+
+
+def _hidden_subject(p: Path, root: str) -> bool:
+    """The page at `p` is under a private subject: its id (front matter, else its file name) is
+    one of `planner.hidden`'s, which is worked out once per decision."""
+    if (fields := _fields(p)) is None:
+        return False
+    if root not in _HIDDEN:
+        from keepfold import planner
+        from keepfold.catalog import Catalog
+        from keepfold.vault import Vault
+
+        vault = Vault(Path(root))
+        _HIDDEN[root] = planner.hidden(vault, Catalog.load(vault))
+    return (fields.get("id") or p.stem).strip() in _HIDDEN[root]
+
+
+def _private_page(p: Path, root: str) -> bool:
+    """The page at `p` (inside the vault) says it is private in its front matter."""
+    if (fields := _fields(p)) is None:
+        return False
     flag = fields.get("private", "").casefold()
     person = "people" in Path(_norm(p)[len(root) :]).parts or fields.get("kind") == "person"
     return flag in _TRUTHY or (person and flag != "false")
@@ -117,6 +147,7 @@ def protected(path, root: str, cwd: str) -> bool:
         _under(p, os.path.join(root, ".keepfold"))
         or _under(p, os.path.join(root, "browse", "private"))
         or _private_page(Path(p), root)
+        or _hidden_subject(Path(p), root)
     )
 
 
@@ -128,7 +159,11 @@ def _search_covers(path, root: str, cwd: str) -> bool:
 
 def _shell_hits(command: str, root: str, cwd: str) -> bool:
     flat = os.path.normcase(command.replace("\\", "/"))
-    if any(s.replace("\\", "/") in flat for s in _secret_paths()) or _SECRET_HOME.search(flat):
+    if (
+        _TOKEN_HEADER in flat
+        or any(s.replace("\\", "/") in flat for s in _secret_paths())
+        or _SECRET_HOME.search(flat)
+    ):
         return True
     base = root.replace("\\", "/")
     for tail in ("/.keepfold", "/browse/private"):
@@ -180,6 +215,7 @@ def decide(raw: str) -> str | None:
             return None
         if (root := _guarded_root()) is None:
             return None
+        _HIDDEN.clear()
         return REASON if _hits(tool, args, root, str(hook.get("cwd") or os.getcwd())) else None
     except Exception as e:  # noqa: BLE001  (garbage stdin, a bad path)
         from keepfold import crashlog
