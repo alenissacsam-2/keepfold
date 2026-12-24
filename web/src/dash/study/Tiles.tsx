@@ -5,7 +5,7 @@ import { fmt, lang, t, tn } from '../../i18n';
 import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import type { Home } from '../store';
-import { explainItems, openMistakes, weekBars } from './model';
+import { explainItems, honestyOf, openMistakes, weekBars } from './model';
 import { hasMinutes } from './paths';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -58,6 +58,22 @@ export function MistakesTile({ h }: { h: Home }) {
             <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}<ChevronRight size={16} aria-hidden="true" /></Btn>
           </li>
         ))}
+      </ul>
+    </Tile>
+  );
+}
+
+/** The learner model against reality: what the test forecasts said and how the tests went, and how much help was given against how
+ *  right the learner is alone. Nothing here changes a level; it only shows. Null when there is nothing to compare yet. */
+export function HonestyTile({ h }: { h: Home }) {
+  const { forecast: f, offload: o } = honestyOf(h);
+  if (!f && !o) return null;
+  return (
+    <Tile as="section" className="st4-tile st4-honest" data-k="honesty">
+      <Label>{t('Reality check')}</Label>
+      <ul className="st4-mlist">
+        {f && <li><span className="st4-mname">{t('Test forecasts said {pct}% on average; you passed {passed} of {n}.', f)}</span></li>}
+        {o && <li><span className="st4-mname">{t('Solution given in {given} of {total}; {pct} percent right on your own', o)}</span></li>}
       </ul>
     </Tile>
   );

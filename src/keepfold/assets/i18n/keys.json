@@ -11970,6 +11970,17 @@
     ],
     "plural": false
   },
+  "Reality check": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Study.tsx",
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
   "Recalled": {
     "where": [
       "app"
@@ -14160,6 +14171,16 @@
     ],
     "plural": false
   },
+  "Solution given in {given} of {total}; {pct} percent right on your own": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
   "Some AI apps could not be changed; check their settings.": {
     "where": [
       "app"
@@ -15024,6 +15045,16 @@
       "src/screens/llm.tsx",
       "src/screens/routines.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Test forecasts said {pct}% on average; you passed {passed} of {n}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
     ],
     "plural": false
   },

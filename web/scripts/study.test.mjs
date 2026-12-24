@@ -151,3 +151,11 @@ test('the counts line keeps Practiced apart: the ring share counts checked Solid
   assert.equal(c.solidPct, 10);
   assert.deepEqual(c.parts.map((x) => [x.state, x.n]), [['solid', 1], ['practiced', 3], ['learning', 6]]);
 });
+
+test('the reality check: forecast and offloading numbers, and nothing when there is nothing to compare', async () => {
+  const { honestyOf } = await import('../src/dash/study/model.ts');
+  const honesty = { forecast: { n: 2, passed: 1, mean: 0.6 }, offload: { total: 20, given: 4, own: 10, own_right: 7 } };
+  assert.deepEqual(honestyOf({ pages: [], history: { honesty } }), { forecast: { pct: 60, passed: 1, n: 2 }, offload: { given: 4, total: 20, pct: 70 } });
+  assert.deepEqual(honestyOf({ pages: [], history: { honesty: { forecast: null, offload: { total: 5, given: 0, own: 5, own_right: 5 } } } }), {});
+  assert.deepEqual(honestyOf({ pages: [] }), {});
+});

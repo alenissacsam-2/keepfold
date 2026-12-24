@@ -271,7 +271,8 @@ class StudyTools:
         )
 
     def _week_block(self, extra: dict, s, events: list[dict], hide: set) -> str:
-        """The week's card text; `extra["week"]` gets the week and its confidence mirror."""
+        """The week's card text; `extra["week"]` gets the week, its confidence and offloading
+        mirrors and the forecast check."""
         w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)
         text = (
             f"\n**This week:** {w['sessions']} sessions · {w['grades']} answers, "
@@ -283,6 +284,13 @@ class StudyTools:
             text += "\n**How sure vs how often right** (all answers so far):\n" + "\n".join(
                 f"- {line}" for line in lines
             )
+        w["offload"] = learning_eval.offload_mirror(events, self._pc, hide)
+        w["forecast_check"] = planner.forecast_check(events)
+        for line in (
+            learning_eval.offload_line(w["offload"]),
+            planner.forecast_line(w["forecast_check"]),
+        ):
+            text += f"\n{line}" if line else ""
         return text
 
     def _paper_block(self, extra: dict, s, states: dict, minutes: int) -> tuple[str, str]:
@@ -399,6 +407,7 @@ class StudyTools:
         if not up:
             return None
         tested = [c for c in planner._weights(self.catalog, up[0]["tests"]) if c not in hide]
+        self._store_forecast(up[0], states, events)
         # the recall forecast joins the Solid count only once MIN_PAIRS cold forecasts with
         # history show it beats the base rate
         pairs, ok = learning_eval.calibrated(events, self._pc)
@@ -413,6 +422,14 @@ class StudyTools:
             else None,
             "calibrating": None if ok else {"n": pairs, "need": learning_eval.MIN_PAIRS},
         }
+
+    def _store_forecast(self, assessment: dict, states: dict, events: list[dict]) -> None:
+        """Log the test's forecast (checked Solid only) the first time its day is within the
+        window, once per test; the result logged later is checked against it."""
+        if planner.has_forecast(events, assessment["id"]):
+            return
+        if payload := planner.forecast_payload(self.vault, self.catalog, states, assessment):
+            self._append("log", {"object": f"assessment:{assessment['id']}", "payload": payload})
 
     def _applications(self, today_s: str) -> list[dict]:
         """The placement pipeline (planner.applications) this client may see: none without the

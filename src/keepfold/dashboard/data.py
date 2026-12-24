@@ -713,6 +713,11 @@ def _history(b: _Build, answers: Counter, rows: list[dict]) -> dict:
         "weeks": _weeks(b.today, answers),
         "days": _days(b.today, answers),
         "assessments": rows,
+        # the learner model checked against what happened; display-only, no private subject
+        "honesty": {
+            "forecast": planner.forecast_check(b.events),
+            "offload": learning_eval.offload_mirror(b.events, b.pc, b.hidden),
+        },
         "mistakes": {
             "opened": _moved_mistakes(b, before, "open"),
             "resolved": _moved_mistakes(b, before, "resolved"),
