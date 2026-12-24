@@ -186,7 +186,7 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
     )
     core.sessions.close(summary="test")
     p = next(x for x in a.review()["pending"] if x["page"] == "core")
-    assert a.review_approve({"key": p["key"]}) == {"ok": True}  # the click does not rebuild the view
+    assert a.review_approve({"key": p["key"]}) == {"ok": True}
     assert a.review()["count"] == 0
 
 
@@ -664,7 +664,7 @@ def test_changed_since_your_last_copy(vroot, monkeypatch):
     from keepfold import home
     from keepfold.events import EventLog
 
-    monkeypatch.setattr(home, "DEEP_S", 0)  # a page rewritten in place shows at once, not after the poll window
+    monkeypatch.setattr(home, "DEEP_S", 0)  # a page rewritten in place shows at once
 
     def coding(js, size=1500):
         return next(
