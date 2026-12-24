@@ -7,7 +7,7 @@ import os
 import re
 from datetime import date
 
-from keepfold import anchor, cascade, chats, claims, origin, poison, render
+from keepfold import anchor, cascade, chats, claims, origin, poison, render, secret_rules
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.tools.limits import SOURCE_LINE
@@ -75,12 +75,13 @@ def served_title(id: str, text, limit: int = 120, shown: str | None = None) -> s
     or `shown` (the caller's own rendering, e.g. `render.esc`) when given. When what `plain`
     would serve reads as an instruction (`claims.unsafe`, `poison.instruction_like`) it is
     framed as `<untrusted_note id="id">`, as every other note text is, so the model reads it as
-    data. The check runs on the plain text, so a tag or a link cannot hide a phrase."""
-    text = "" if text is None else str(text)
+    data. The check runs on the plain text, so a tag or a link cannot hide a phrase. A secret in a
+    hand-edited title is `[redacted]` on every path (the page on disk is never touched)."""
+    text = secret_rules.mask("" if text is None else str(text))  # before the cut: no half a key
     probe = render.plain(text, limit if shown is None else max(limit, 400))
     if probe and (claims.unsafe(probe) or poison.instruction_like(probe)):
         return _wrap(id, probe)
-    return render.plain(text, limit) if shown is None else shown
+    return render.plain(text, limit) if shown is None else secret_rules.mask(shown)
 
 
 def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
