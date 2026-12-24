@@ -8,6 +8,7 @@ drops the memory copy so the mapped files close."""
 from __future__ import annotations
 
 import gc
+import importlib.metadata
 import json
 import logging
 import os
@@ -84,8 +85,49 @@ def _pages(index: Index) -> dict[str, tuple]:
 # (`vecstore.stack`) when there is none; on disk, the rows of CACHE.
 
 
-def _want(dim: int, model: str = presets.MODEL) -> dict:
+def _runtime() -> str:
+    """onnxruntime's major.minor: another one may round a vector differently."""
+    try:
+        return ".".join(importlib.metadata.version("onnxruntime").split(".")[:2])
+    except importlib.metadata.PackageNotFoundError:
+        return ""
+
+
+def _legacy(dim: int, model: str) -> dict:
+    """The stamp before it held the prefixes, the pooling and the runtime."""
     return {"model": model, "text": chunking.TEXT_VERSION, "chunk": chunking.CHUNKING, "dim": dim}
+
+
+def _want(dim: int, model: str = presets.MODEL) -> dict:
+    """What a store's vectors were made with: other values empty it, so two devices that chose
+    different models, prefixes or runtimes never mix vectors in one store."""
+    s = next((s for s in presets.PRESETS.values() if s["model"] == model), {})
+    return {
+        **_legacy(dim, model),
+        "query": s.get("query", ""),
+        "passage": s.get("passage", ""),
+        "pool": s.get("pool", ""),
+        "runtime": _runtime(),
+    }
+
+
+def _stamp_ok(conn, dim: int, model: str, adopt: bool) -> bool:
+    """The store's stamp matches `_want` in everything but the runtime (kept for diagnostics: an
+    onnxruntime minor gives practically the same vectors, and a re-embed of a big vault takes
+    hours). A legacy stamp (the four old values) counts too: those vectors were made with the
+    same prefixes. With `adopt`, a stamp that differs only so is rewritten in place."""
+    got, want = vecstore.get_meta(conn, "settings"), _want(dim, model)
+    if got == want:
+        return True
+    same = isinstance(got, dict) and (
+        {k: v for k, v in got.items() if k != "runtime"}
+        == {k: v for k, v in want.items() if k != "runtime"}
+        or got == _legacy(dim, model)
+    )
+    if same and adopt:
+        with vecstore.tx(conn):
+            vecstore.set_meta(conn, "settings", want)
+    return same
 
 
 def _mem_key(root: Path, model: str):
@@ -132,13 +174,14 @@ def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = 
         if not p.is_file():
             return None
         conn = vecstore.connect(p, create=False)
-        if vecstore.get_meta(conn, "settings") != _want(dim, model):
+        if not _stamp_ok(conn, dim, model, adopt=False):
             conn.close()
             return None
         return conn
     conn = vecstore.connect(p, vault=vault)
     try:
-        vecstore.prepare(conn, _want(dim, model))
+        if not _stamp_ok(conn, dim, model, adopt=True):
+            vecstore.prepare(conn, _want(dim, model))
         # idempotent: a rerun upserts the same rows; the .npz was made by the fast model
         if model == presets.MODEL and not vecstore.get_meta(conn, "migrated"):
             vecstore.put(

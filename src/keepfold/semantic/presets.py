@@ -52,6 +52,12 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bg
 # load an export fastembed does not list (as scripts/bench_search.py). Sizes and RAM: the
 # model catalogue's bench; licences: the Hugging Face cards, 29 Nov 2026.
 DEFAULT = "fast"
+# The Indian languages the language picker offers besides English, Hindi and Malayalam: the
+# language packs (assets/lang) of the subcontinent. `covers` lists the languages a preset reads.
+INDIC = (
+    "bn", "ta", "te", "mr", "gu", "kn", "pa", "or", "as", "ur", "ne", "sd", "ks", "sa",
+    "bho", "mai", "kok", "doi", "brx", "mni", "sat",
+)  # fmt: skip
 # Model files are pinned by hash: `revision` and `sha256` pin what `keepfold model download`
 # fetches, taken 11 Dec 2026 from
 # https://huggingface.co/api/models/<repo>/revision/main?blobs=true (the commit sha, the LFS
@@ -81,6 +87,9 @@ PRESETS = {
         "size": "about 65 MB",
         "ram": "about 0.5 GB",
         "languages": "English",
+        "covers": ("en",),
+        "pool": "cls",
+        "mb": 65,
         "licence": "MIT",
         "licence_url": "https://huggingface.co/BAAI/bge-small-en-v1.5",
     },
@@ -104,6 +113,10 @@ PRESETS = {
         "size": "about 200 MB",
         "ram": "about 2 GB",
         "languages": "many languages, Hindi and Malayalam among them",
+        "covers": ("en", "hi", "ml", *INDIC),
+        "pool": "export",  # the ONNX export pools itself (output sentence_embedding)
+        "mb": 200,
+        "min_ram_gb": 8,  # the Setup card's warning below this
         "licence": "Apache 2.0",
         "licence_url": "https://ai.google.dev/gemma/docs/gemma_4_license",
         # its base model's card (google/embeddinggemma-2): "Deployments must adhere to

@@ -187,3 +187,7 @@ html[data-input="key"] .wg-more-p { transition: none; }
 .wg-sec .help { margin-top: 4px; }
 .wg-sec { margin-bottom: 8px; }
 .wg-keep .kr-row { padding-inline: 0; }
+
+/* the language picker (setup/languages.tsx) */
+.lang-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+.lang-pick .status { display: grid; gap: 8px; justify-items: start; }

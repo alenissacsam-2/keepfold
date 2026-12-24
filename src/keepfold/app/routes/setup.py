@@ -71,6 +71,25 @@ def _preset_text(presets: list[dict]) -> list[dict]:
     ]
 
 
+def _language_card() -> dict:
+    """The language picker: what it offers, the ticked ones (config `languages`) and the model
+    that rule picks for them on this computer."""
+    from keepfold import taint
+    from keepfold.app import hardware_probe
+    from keepfold.semantic import languages
+
+    chosen = taint.config().get("languages")
+    try:
+        chosen = languages.valid(chosen)
+    except ValueError:  # unset or edited by hand
+        chosen = []
+    return {
+        "offered": languages.offered(),
+        "chosen": chosen,
+        "pick": languages.pick(chosen, hardware_probe._ram_gb()),
+    }
+
+
 _MODEL_CHARS = "._:@/-"  # besides letters and digits, what a model name may hold
 
 
@@ -349,6 +368,7 @@ class SetupRoutes:
         job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
         st["embed"]["presets"] = _preset_text(st["embed"]["presets"])
+        st["embed"]["languages"] = _language_card()
         from keepfold import flags, intent, packs, taint
         from keepfold.vault import Vault
 
@@ -894,6 +914,17 @@ class SetupRoutes:
             return {**idx, "lines": [*out["lines"][-5:], *idx["lines"]]}
 
         return self.jobs.start("Downloading the search model", "setup", run, cancellable=True)
+
+    def setup_languages(self, body: dict) -> dict:
+        """Save the languages the person writes in (config `languages`) and answer with the
+        model that picks. It downloads nothing: Setup's Use this model does, on a click."""
+        from keepfold import cli
+        from keepfold.semantic import languages
+
+        if not isinstance(body, dict) or set(body) != {"languages"}:
+            raise ValueError("send languages only.")
+        cli._write_config(languages=languages.valid(body["languages"]))
+        return _language_card()
 
     def setup_voice(self, body: dict) -> dict:
         """Start a cancellable job that installs the speech model."""

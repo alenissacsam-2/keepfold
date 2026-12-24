@@ -1518,6 +1518,15 @@
     ],
     "plural": false
   },
+  "Best for meaning reads your languages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
+    ],
+    "plural": false
+  },
   "Better at meaning, and at Hindi, Malayalam and many other languages.": {
     "where": [
       "app"
@@ -3938,6 +3947,15 @@
     ],
     "plural": false
   },
+  "Download {name} ({size})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
+    ],
+    "plural": false
+  },
   "Download {name}?": {
     "where": [
       "app"
@@ -4703,6 +4721,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Fast reads English.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },
@@ -6239,7 +6266,8 @@
     ],
     "files": [
       "src/screens/llm.tsx",
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },
@@ -9787,6 +9815,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Not measured yet: {names}. Search may find less there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },
@@ -15572,6 +15609,15 @@
     ],
     "plural": false
   },
+  "This computer has {gb} GB of memory, too little for Best for meaning. Fast reads these notes by their words only.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
+    ],
+    "plural": false
+  },
   "This computer has {gb} GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.": {
     "where": [
       "app"
@@ -15605,6 +15651,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "This is a large download. Use home Wi-Fi, not a hostel network or a phone hotspot.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },
@@ -15754,6 +15809,15 @@
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Tick every one you use. Keepfold picks the search model that fits, and downloads nothing until you press the button.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },
@@ -17465,6 +17529,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Which languages do you write in?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/languages.tsx"
     ],
     "plural": false
   },

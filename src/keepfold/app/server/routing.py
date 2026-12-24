@@ -93,6 +93,7 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/open": "open",
     "/api/setup/vault": "setup_vault",
     "/api/setup/embed": "setup_embed",
+    "/api/setup/languages": "setup_languages",
     "/api/setup/intent": "setup_intent",
     "/api/setup/voice": "setup_voice",
     "/api/setup/index": "setup_index",

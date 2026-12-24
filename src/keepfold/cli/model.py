@@ -39,6 +39,10 @@ def _dir_mb(d: Path) -> float:
 _AGAIN = " Then try again: the download starts over."
 
 
+_TLS_SENTENCE = (
+    "Your network blocked huggingface.co (common on campus Wi-Fi). Try a phone hotspot or "
+    "another network." + _AGAIN
+)
 _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence), first match wins
     (
         ("no space left", "errno 28", "os error 112", "winerror 112", "not enough space"),
@@ -49,11 +53,7 @@ _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence),
         "Your network's proxy refused the download from huggingface.co (it may need you to sign "
         "in first). Try a phone hotspot or another network." + _AGAIN,
     ),
-    (
-        ("certificate", "ssl"),
-        "Your network blocked huggingface.co (common on campus Wi-Fi). Try a phone hotspot or "
-        "another network." + _AGAIN,
-    ),
+    (("certificate", "ssl"), _TLS_SENTENCE),
     (
         ("timed out", "timeout"),
         "The download from huggingface.co took too long and stopped. Try a faster or steadier "
@@ -100,6 +100,23 @@ def _download_sentence(e: BaseException, seen: list[str]) -> str:
         if any(w in text for w in words):
             return sentence
     return "The {model} download stopped. Try again later or on another network." + _AGAIN
+
+
+def _tls_failure(e: BaseException, seen: list[str]) -> bool:
+    """Did the download fail on TLS (a network that inspects it)? That is the one failure the
+    other transfer path (HF_HUB_DISABLE_XET) can get past."""
+    return _download_sentence(e, seen) == _TLS_SENTENCE
+
+
+def _disable_xet() -> None:
+    """Fetch through plain HTTPS from here on: hf_xet's own transfer fails behind some proxies.
+    huggingface_hub read the variable at import, so its constant is set too."""
+    import sys
+
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
+    consts = sys.modules.get("huggingface_hub.constants")
+    if consts is not None:
+        consts.HF_HUB_DISABLE_XET = True
 
 
 def _log_download_error(e: BaseException, seen: list[str]) -> Path:
@@ -303,7 +320,14 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
         logger = sink = None
     try:
         _download_setup()
-        embed = _fetch_search_model(p, semantic.models_dir())
+        try:
+            embed = _fetch_search_model(p, semantic.models_dir())
+        except Exception as first:  # noqa: BLE001
+            if not _tls_failure(first, seen) or os.environ.get("HF_HUB_DISABLE_XET") == "1":
+                raise
+            typer.echo("The secure transfer failed; trying once more by the plain route ...")
+            _disable_xet()
+            embed = _fetch_search_model(p, semantic.models_dir())
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
         _stop_download(e, seen, p)
     finally:

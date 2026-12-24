@@ -14,6 +14,7 @@
  "git",
  "guard",
  "index",
+ "languages",
  "lms",
  "localllm",
  "mcp",
