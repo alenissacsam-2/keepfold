@@ -1,7 +1,7 @@
 // Needs you on Home (needsQueue.ts): which question is asked first, what Later does, and what an empty queue is.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SHOWN, inOrder, snooze } from '../src/dash/home/needsQueue.ts';
+import { SHOWN, inOrder, snooze, waitingCount } from '../src/dash/home/needsQueue.ts';
 
 const need = (id) => ({ id, kind: 'k', text: id, yes: { path: '/y', body: {}, said: 'y' }, no: { path: '/n', body: {}, said: 'n' } });
 const ids = (list) => list.map((n) => n.id);
@@ -35,4 +35,12 @@ test('an empty queue stays empty, and a stale Later changes nothing', () => {
 
 test('Home asks at most three', () => {
   assert.equal(SHOWN, 3);
+});
+
+test('the count drops with each answered question before the list is asked again', () => {
+  const view = { count: 5, today: [{ type: 'pending', key: 'p1' }, { type: 'pending', key: 'p2' }] };
+  const done = new Set(['pending:p1']);
+  assert.equal(waitingCount(view, 1, done), 4);
+  assert.equal(waitingCount(view, 2, new Set()), 5);
+  assert.equal(waitingCount({ today: [] }, 0, new Set()), 0);
 });
