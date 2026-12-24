@@ -230,7 +230,9 @@ def state_reason(st) -> str:
     if st is None:
         return "no events"
     if st.state == "solid":
-        return "meets solid criteria" + (" (AI-graded only)" if st.ai_only else "")
+        return "meets solid criteria" + (
+            " (practiced: no checked answer yet)" if st.ai_only else ""
+        )
     why = []
     if not st.depth_pass:
         why.append("no application/transfer pass")

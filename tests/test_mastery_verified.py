@@ -151,7 +151,7 @@ def test_the_models_word_alone_is_solid_but_ai_graded(log):
     st = state(log)
     assert st.stability >= 10 and st.pass_days == 2 and st.gap_pass and st.depth_pass
     assert (st.state, st.ai_only) == ("solid", True)  # nothing waits for a check
-    assert levels.label(st) == "Solid (AI-graded)"
+    assert levels.label(st) == "Practiced"
     assert levels.gap_note(st) == levels.AI_NOTE
 
 
@@ -389,10 +389,10 @@ def test_readiness_counts_solid_and_how_many_are_checked(log):
     assert (parts["solid"], parts["checked"]) == (2, 1)
 
 
-def test_the_coming_up_line_names_the_checked_count_only_when_it_is_short():
+def test_the_coming_up_line_names_the_practiced_count_only_when_it_is_short():
     from keepfold.render import _coming_up_line
 
     base = {"label": "OA", "days": 3, "total": 6, "solid": 4, "more": 0, "forecast": None}
-    assert "4 of 6 tested topics solid (1 checked)" in _coming_up_line({**base, "checked": 1})
+    assert "1 of 6 tested topics solid · 3 practiced" in _coming_up_line({**base, "checked": 1})
     line = _coming_up_line({**base, "checked": 4})
-    assert "4 of 6 tested topics solid" in line and "checked" not in line
+    assert "4 of 6 tested topics solid" in line and "practiced" not in line

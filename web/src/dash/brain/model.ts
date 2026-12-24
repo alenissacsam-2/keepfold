@@ -9,7 +9,7 @@ import type { Home, Page } from '../store';
 
 export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
 export const STATE_GLYPH: Record<string, string> = { solid: 'solid', learning: 'half', needs_refresh: 'refresh', unverified: 'ring', not_started: 'empty' };
-export const stateWord = (s: string | null | undefined) => (s ? STATE_WORD[s] ?? s : '');
+export const stateWord = (s: string | null | undefined, aiOnly?: boolean) => (s ? (s === 'solid' && aiOnly ? t('Practiced') : STATE_WORD[s] ?? s) : '');
 export const KGROUPS: [string, string][] = [['concept', t('Concepts')], ['note', t('Notes')], ['project', t('Projects')], ['decision', t('Decisions')],
   ['chat', t('Chats')], ['youtube', t('YouTube')], ['person', t('People')], ['other', t('Other')]];
 
@@ -72,6 +72,7 @@ export function modelOf(h: Home): Model {
 }
 
 export const stateOf = (m: Model, id: string): string | null => m.gn.get(id)?.state ?? null;
+export const aiOnlyOf = (m: Model, id: string): boolean => !!m.gn.get(id)?.ai_only;
 export const topPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
   m.home.pages.filter((p) => p.cluster === lobeId).sort((a, b) => (m.deg.get(b.id) || 0) - (m.deg.get(a.id) || 0) || String(a.title).localeCompare(String(b.title))).slice(0, n);
 

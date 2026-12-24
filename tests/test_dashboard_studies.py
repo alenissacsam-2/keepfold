@@ -805,7 +805,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Hindi 1,712,456 measured at merge, caps +2 KB.
 # hfix3: code 1,152,905, snapshot 1,329,441,
 # Hindi 1,720,892 measured at merge, caps +2 KB.
-# mastery (24 Dec, the spot-check card, Solid (checked)): code 1,155,093, Hindi 1,723,680 measured,
+# mastery (24 Dec, the spot-check card, Practiced label): code 1,155,093, Hindi 1,723,680 measured,
 # caps +2 KB.
 CODE_CAP = 1_157_100
 SNAPSHOT_CAP = 1_333_500

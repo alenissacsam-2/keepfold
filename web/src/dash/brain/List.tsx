@@ -6,7 +6,7 @@ import { useStore } from '../../store';
 import Notices from '../Notices';
 import { kindWord } from '../search';
 import { rowsOf, type BrainData } from './data';
-import { fmtFull, stateOf, stateWord } from './model';
+import { aiOnlyOf, fmtFull, stateOf, stateWord } from './model';
 import { agoOf, filterMask, fold, inPreset, PRESETS, sortRows, type Preset, type Sort } from './rules';
 import { bk, clearFilters, pick } from './store';
 import { agoText, keptWords } from './words';
@@ -82,7 +82,7 @@ export default function List({ D }: { D: BrainData }) {
                 <tr key={`${r.kind}:${r.id}`} data-cluster={isC || undefined} data-picked={s.sel?.id === r.id ? '' : undefined}>
                   {name}
                   <td>{C && !isC ? <span className="bk-in"><i className="bk-dot" aria-hidden="true" style={{ ['--dot' as string]: `var(--bk-c${C.slot})` }} />{C.title}</span> : '—'}</td>
-                  <td>{isC ? tn(r.n, 'Cluster, {n} memory', 'Cluster, {n} memories') : kindWord(D.pages[i]?.kind ?? r.kind)}{!isC && r.kind === 'concept' && stateOf(D.m, r.id) ? ` · ${stateWord(stateOf(D.m, r.id))}` : ''}</td>
+                  <td>{isC ? tn(r.n, 'Cluster, {n} memory', 'Cluster, {n} memories') : kindWord(D.pages[i]?.kind ?? r.kind)}{!isC && r.kind === 'concept' && stateOf(D.m, r.id) ? ` · ${stateWord(stateOf(D.m, r.id), aiOnlyOf(D.m, r.id))}` : ''}</td>
                   <td className="t-data">{isC ? (r.kept ? agoText(agoOf(Date.parse(r.kept), r.kept.slice(0, 10), now, D.m.day)) : '—') : i >= 0 ? keptWords(D, i, now) : ''}</td>
                   <td className="t-data">{r.due ? fmtFull(r.due) : '—'}</td>
                 </tr>

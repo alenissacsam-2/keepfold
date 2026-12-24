@@ -3,7 +3,7 @@ import { Btn, Ring, Seg, State, Tile } from '../../kit';
 import { useMedia } from '../../hooks';
 import { t, tn } from '../../i18n';
 import { copyText } from '../copy';
-import { STATE_SHAPE, STATE_WORD, stateWord, todayOf } from '../home/model';
+import { STATE_SHAPE, STATE_WORD, stateHint, stateWord, todayOf } from '../home/model';
 import { readerBus } from '../reader/bus';
 import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
@@ -242,7 +242,7 @@ function ConceptRow({ c, today, known }: { c: any; today: string; known: boolean
   const inner = (
     <>
       <span className="st4-ctitle" data-user-content>{c.title}</span>
-      <State s={STATE_SHAPE[c.state] ?? 'off'} word={stateWord(c)} />
+      <State s={STATE_SHAPE[c.state] ?? 'off'} word={stateWord(c)} hint={stateHint(c)} />
       <span className="st4-cdue t-data t-soft">{due}</span>
     </>
   );

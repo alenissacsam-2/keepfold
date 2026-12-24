@@ -13,7 +13,8 @@ from collections.abc import Iterable
 
 from keepfold import events as _events
 from keepfold import levels
-from keepfold.events import STUDY_MODES, norm_answer
+from keepfold.answer_key import key_matches
+from keepfold.events import STUDY_MODES
 
 BINS = 5
 MIN_PAIRS = 30  # fewer pairs than this in a row: noise
@@ -42,7 +43,7 @@ def _grader(it: levels._Item, keys: dict[str, str]) -> str:
     key, answer = keys.get(ev.get("ref")), ev.get("learner_answer")
     if not isinstance(key, str):
         return "model"
-    match = isinstance(answer, str) and norm_answer(answer) == norm_answer(key)
+    match = isinstance(answer, str) and key_matches(key, answer)
     return "key-agrees" if match or it.verdict == "wrong" else "key-disagrees"
 
 
@@ -83,11 +84,7 @@ def spot_checks(
             continue
         ask = asks.get(e.get("ref"), {})
         key, answer = ask.get("answer_key"), e.get("learner_answer")
-        if (
-            isinstance(key, str)
-            and isinstance(answer, str)
-            and norm_answer(answer) == norm_answer(key)
-        ):
+        if isinstance(key, str) and isinstance(answer, str) and key_matches(key, answer):
             continue  # the server's key match decided it, not the model
         rows.append(
             {

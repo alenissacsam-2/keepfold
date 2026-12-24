@@ -109,14 +109,14 @@ def is_leech(st) -> bool:
     return getattr(st, "lapses", 0) >= LEECH_LAPSES
 
 
-AI_NOTE = "AI-graded only: one checked answer proves it"
+AI_NOTE = "Practiced, not yet checked: one checked answer makes it Solid"
 
 
 def label(st) -> str:
-    """The state's name (Not started for no state), with " (AI-graded)" on a Solid or Needs
-    refresh concept no checked answer backs."""
-    name = LABEL[getattr(st, "state", "not_started")]
-    return name + (" (AI-graded)" if getattr(st, "ai_only", False) else "")
+    """The state's name (Not started for no state); "Practiced" for a Solid concept no checked
+    answer backs (the gates still read it as solid), so "Solid" alone means checked."""
+    state = getattr(st, "state", "not_started")
+    return "Practiced" if state == "solid" and getattr(st, "ai_only", False) else LABEL[state]
 
 
 def gap_note(st) -> str:

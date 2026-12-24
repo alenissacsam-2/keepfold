@@ -3,9 +3,9 @@ import { t } from '../i18n';
 const WORDS = { ok: t('Ready'), warn: t('Check'), off: t('Off'), bad: t('Failed') } as const;
 
 /** A state as a shape and a word, in ink: filled (ok), half (check), empty (off), crossed (failed). Never colour alone. */
-export default function State({ s, word }: { s: keyof typeof WORDS; word?: string }) {
+export default function State({ s, word, hint }: { s: keyof typeof WORDS; word?: string; hint?: string }) {
   return (
-    <span className="k-state" data-s={s}>
+    <span className="k-state" data-s={s} title={hint}>
       <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
         <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         {s === 'ok' && <circle cx="6" cy="6" r="2.8" fill="currentColor" />}

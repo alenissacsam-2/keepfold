@@ -888,3 +888,23 @@ def test_unknown_kinds_and_fields(root):
     # the writer stays strict
     with pytest.raises(Exception, match="kind must be one of"):
         log.append(session="cli", kind="future_kind", source="tutor", fields={})
+
+
+def test_a_grade_the_day_it_was_taught_is_never_easy(log):
+    """Taught then graded the same day at confidence 4 rates Good, not Easy; graded on a day
+    with no teaching still rates Easy."""
+    from fsrs import Rating
+
+    from keepfold.levels import _Item, _rating
+
+    assert _rating(_Item({}, "c", "correct", 0, 4)) == Rating.Easy
+    assert _rating(_Item({}, "c", "correct", 0, 4, primed=True)) == Rating.Good
+    assert (
+        _rating(_Item({}, "c", "correct", 0, 3, item_type="transfer", primed=True)) == Rating.Good
+    )
+
+    taught(log, "warm", 1, minute=0)  # day 1: taught, then a sure correct
+    add(log, 1, minute=1, object="concept:warm", verdict="correct", confidence=4)
+    add(log, 1, object="concept:cold", verdict="correct", confidence=4)  # day 1: no teaching
+    warm, cold = (states(log, "2026-11-01")[0][c] for c in ("warm", "cold"))
+    assert warm.interval_days < cold.interval_days

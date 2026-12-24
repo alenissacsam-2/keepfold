@@ -56,9 +56,15 @@ def _rating(it: _Item) -> Rating:
         return Rating.Again
     if it.verdict == "partial" or it.hints >= 2:
         return Rating.Hard
-    if it.hints == 0 and (
-        it.confidence == 4
-        or (it.item_type == "transfer" and isinstance(it.confidence, int) and it.confidence >= 3)
+    if (
+        it.hints == 0
+        and not it.primed
+        and (  # taught earlier that day: warm, never Easy
+            it.confidence == 4
+            or (
+                it.item_type == "transfer" and isinstance(it.confidence, int) and it.confidence >= 3
+            )
+        )
     ):
         return Rating.Easy
     return Rating.Good
