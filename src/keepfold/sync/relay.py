@@ -19,7 +19,10 @@ PENDING_DIR = "pending"
 SNAPSHOT = "snapshot.age"
 SNAPSHOT_SIG = "snapshot.sig"
 LIST_MAX = 1 << 20  # a device list of thousands of records
-SMALL_MAX = 1 << 14  # a pending entry or a signature file
+SMALL_MAX = 1 << 14  # a pending entry, a signature file or an ack file
+BUNDLE_MAX = 16 << 20  # one sealed bundle: a bigger file is not read
+ACKS = "acks.json"
+BUNDLE_NAME = re.compile(r"([1-9][0-9]{0,9})\.bundle")
 KID = re.compile(r"[0-9a-f]{16}")  # devicekeys.kid_of; a kid names a folder, so it is checked
 
 
@@ -130,6 +133,41 @@ def device_dir(relay: Path, kid: str) -> Path:
     folder = relay / kid
     folder.mkdir(exist_ok=True)
     return folder
+
+
+def write_bytes(path: Path, data: bytes) -> None:
+    """One temp file and `os.replace`: a bundle is whole or not there."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic.replace(path, data)
+
+
+def read_head(path: Path, size: int) -> bytes | None:
+    """The first `size` bytes of `path`, None when it is missing (a big file is never loaded)."""
+    try:
+        with open(path, "rb") as f:
+            return f.read(size)
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        raise VaultError(
+            "relay_unreadable", f"Cannot read {path.name} in the sync folder: {e}."
+        ) from None
+
+
+def bundle_seqs(relay: Path, kid: str) -> list[int]:
+    """The numbers of device `kid`'s bundles in the relay, lowest first (no folder made)."""
+    if not KID.fullmatch(kid):
+        raise invalid("That is not a device id.")
+    folder = relay / kid
+    if not folder.is_dir():
+        return []
+    return sorted(int(m[1]) for p in folder.iterdir() if (m := BUNDLE_NAME.fullmatch(p.name)))
+
+
+def bundle_path(relay: Path, kid: str, seq: int) -> Path:
+    if not KID.fullmatch(kid):
+        raise invalid("That is not a device id.")
+    return relay / kid / f"{seq}.bundle"
 
 
 def pending_path(relay: Path, kid: str) -> Path:

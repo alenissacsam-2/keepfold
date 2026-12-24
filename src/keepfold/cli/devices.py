@@ -50,13 +50,63 @@ def sync_setup_cmd(
     The folder holds public keys and encrypted files only. Then run `keepfold devices pair` on
     your other computer."""
     from keepfold import taint
-    from keepfold.sync import pairing, relay
+    from keepfold.sync import engine, pairing, relay
 
     v = open_vault(vault)
     where = relay.check_folder(folder, v.root)
     pairing.setup(v, where, _name(name))
     taint.write_config(lambda cfg: {"sync": {**(cfg.get("sync") or {}), "folder": str(where)}})
-    typer.echo(f"sync folder: {where}\nNext: run `keepfold devices pair` on the new computer.")
+    engine.schedule(v)
+    typer.echo(
+        f"sync folder: {where}\n"
+        "The app syncs every 10 minutes; `keepfold sync now` runs it at once.\n"
+        "Next: run `keepfold devices pair` on the new computer."
+    )
+
+
+@sync_app.command("now")
+@cli_command
+def sync_now_cmd(folder: FolderOpt = None, vault: VaultOpt = None) -> None:
+    """Sync with your other devices now: apply what they wrote, send what changed here."""
+    from keepfold.sync import engine
+
+    v = open_vault(vault)
+    r = engine.sync_now(v, folder)
+    typer.echo(
+        f"sent {r.sent} bundle(s); applied {r.applied} ({r.events} events, {r.pages} pages, "
+        f"{r.conflicts} conflict copies, {r.refused} refused); pruned {r.pruned}"
+    )
+    if r.waiting:
+        typer.echo(f"{r.waiting} bundle(s) wait for an earlier one to reach the folder")
+    for problem in r.problems:
+        typer.echo(f"problem: {problem}", err=True)
+    if r.problems:
+        raise typer.Exit(1)
+
+
+@sync_app.command("status")
+@cli_command
+def sync_status_cmd(
+    as_json: JsonOpt = False, folder: FolderOpt = None, vault: VaultOpt = None
+) -> None:
+    """Show the sync folder, the devices, and how many bundles wait to be applied here."""
+    from datetime import datetime
+
+    from keepfold.sync import engine
+
+    s = engine.status(open_vault(vault), folder)
+    if as_json:
+        return echo_json(s)
+    when = (
+        datetime.fromtimestamp(s["last_ok"]).isoformat(" ", "seconds") if s["last_ok"] else "never"
+    )
+    typer.echo(f"folder: {s['folder']}{'' if s['folder_exists'] else '  (missing)'}")
+    typer.echo(f"last finished sync: {when}; bundles waiting here: {s['waiting']}")
+    for d in s["devices"]:
+        mark = "  (this computer)" if d["kid"] == s["this_device"] else ""
+        state = f"revoked {d['revoked']}" if d["revoked"] else f"{d['waiting']} waiting"
+        typer.echo(f"{d['kid']}  {d['name']}  {state}{mark}")
+    return None
 
 
 @devices_app.command("pair")
