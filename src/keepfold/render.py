@@ -314,17 +314,21 @@ def _waiting(
     return wait
 
 
-def _study_lines(domains: list[tuple], due: list[str], open_mistakes: int) -> list[str]:
-    """The concept map and the Due line, which only people who study see."""
+def _study_lines(
+    domains: list[tuple], due: list[str], open_mistakes: int, taught_unchecked: int = 0
+) -> list[str]:
+    """The concept map and the Due line, which only people who study see, with how many taught
+    concepts no grade has followed on the Due line (left out at 0)."""
     parts = [
         f"{title} {GLYPH['learning']} {learning} {GLYPH['solid']} {solid} "
         f"{GLYPH['not_started']} {not_started}" + (f" ({practiced} practiced)" if practiced else "")
         for title, learning, solid, not_started, *rest in domains
         for practiced in (rest[0] if rest else 0,)
     ]
+    unchecked = f" · **Taught, not checked yet:** {taught_unchecked}" if taught_unchecked else ""
     return [
         "**Your map:** " + (_few(parts) or "no concepts yet"),
-        f"**Due:** {_due_text(due)} · **Open mistakes:** {open_mistakes}",
+        f"**Due:** {_due_text(due)} · **Open mistakes:** {open_mistakes}{unchecked}",
     ]
 
 
@@ -359,6 +363,7 @@ def home_card(
     overdue: list[str] = (),
     late_loops: int = 0,
     next_stage: list[str] = (),
+    taught_unchecked: int = 0,
 ) -> str:
     """The lean /keepfold card, at most 10 lines. `domains` are (title, in_progress, solid,
     not_started); `due` the due concept titles, most urgent first; `coming_up` an assessment
@@ -368,7 +373,8 @@ def home_card(
     contract/profile edits {session, day, pages}, latest first; `undated` ids of tests that
     need a date or a result (planner.unsettled); `overdue` ids of plans past their deadline;
     `late_loops` open loops long past due; `next_stage` ids of applications missing their next
-    stage (planner.applications' `why`); without `studies` (dashboard.studies) no concept map,
+    stage (planner.applications' `why`); `taught_unchecked` how many concepts were taught with no
+    grade after (Due line, above 0 only); without `studies` (dashboard.studies) no concept map,
     Due line or study menu. Optional lines show only when non-empty; every item is raw text,
     escaped here."""
     lines = ["### Keepfold"]
@@ -376,7 +382,7 @@ def home_card(
         lines.append(_coming_up_line(coming_up))
     lines += _life_lines(projects, loops, ideas)
     if studies:
-        lines += _study_lines(domains, due, open_mistakes)
+        lines += _study_lines(domains, due, open_mistakes, taught_unchecked)
     if lately := _lately(solid, back, resolved, practiced):
         lines.append("**Lately:** " + " · ".join(lately))
     waiting = _waiting(

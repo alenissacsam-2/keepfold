@@ -7,11 +7,20 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from keepfold import poison
 from keepfold.prime import PLAYBOOK_TAG
 from keepfold.prime.playbook_block import withheld_playbooks
 from keepfold.vault import Vault, VaultError, is_private
 
 NAME_MAX, DESC_MAX = 64, 1024  # agentskills.io limits
+
+
+def warning(skill_md: Path) -> str | None:
+    """A warning line when the body of the SKILL.md at `skill_md` reads like an instruction to
+    the AI (poison.instruction_like), else None. Warn only: a skill may quote such a phrase."""
+    if hit := poison.instruction_like(skill_md.read_text(encoding="utf-8")):
+        return f"Warning: this skill reads like an instruction to the AI ({hit}); read it first."
+    return None
 
 
 def export(vault: Vault, playbook: str, dest: Path) -> Path:
