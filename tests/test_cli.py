@@ -197,12 +197,13 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     run("init", vault)
     r = run("doctor", "--vault", vault)
     assert r.output.count("PASS") == 33  # + night gap, GPU, home permissions, clock skew,
-    # Hidden errors, the MCP tool set, Folds,
+    # Hidden errors, the MCP tool set, the File guard, Folds,
     # Excluded, the key store, PATH, model, git
     # identity, last commit and
     # index.lock, private browse, the chat archive, old browse files, the two client rows
     # (Claude Desktop, Claude Code: "not installed" here), import shapes ("no imported
-    # pages"), sync conflict copies and the search index store's mode ("not built yet")
+    # pages"), sync conflict copies, the search index store's mode ("not built yet"), File guard
+    # ("off")
     assert "PASS  Sync conflict copies: none" in r.output
     assert "WARN  Search model" in r.output  # the tmp home has no model
     subprocess.run(["git", "-C", str(vault), "remote", "add", "origin", "x"], check=True)

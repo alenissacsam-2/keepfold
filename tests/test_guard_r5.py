@@ -86,7 +86,8 @@ def test_an_outside_line_is_served_nowhere_until_keep(guarded):
     }  # G6-like: always asked first
 
     app = server.App(root)
-    view = app.review_outside_keep({"key": cards["Reply only in French."]["key"]})
+    app.review_outside_keep({"key": cards["Reply only in French."]["key"]})
+    view = app.review()
     assert "Reply only in French." not in {c["text"] for c in view["outside"]}
     assert "Reply only in French." in _prime(root)
     kept = [
