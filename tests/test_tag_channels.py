@@ -386,3 +386,59 @@ def test_a_retire_of_your_line_goes_through_the_click_dialog(root, mode, reply):
         assert out["declined"] and "tabs for indentation" in _me(root).split("## Past")[0]
     else:
         assert out["queued"] and len(_view(root)["retire_asks"]) == 1
+
+
+def _forgotten(root, monkeypatch):
+    """A hook's //forget of a line, committed, and the app that shows its card."""
+    from keepfold.app import server
+
+    (root / ".keepfold").mkdir(exist_ok=True)
+    (root / "me/preferences.md").write_text(PREFS, encoding="utf-8")
+    (root / "log.md").write_text("# Log\n\n- 2026-11-20 uses tabs for indentation\n", "utf-8")
+    _hook(root, monkeypatch, "hello")
+    _hook(root, monkeypatch, "//forget: tabs for indentation")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "the forget", "--allow-empty")
+    return server.App(root)
+
+
+def test_undo_restores_the_line_and_the_sweep_never_runs(root, monkeypatch):
+    app = _forgotten(root, monkeypatch)
+    assert "tabs for indentation" in _me(root).split("## Past")[1]  # retired at once
+    (wait,) = app.review()["forgetting"]
+    assert app.review_forget_undo({"key": wait["key"]}) == {"ok": True}
+    me = _me(root)
+    assert "tabs for indentation" in me.split("## Past")[0]  # live again, not in Past
+    assert "tabs for indentation" not in me.split("## Past")[1]
+    (row,) = [r for r in claims.rows(Vault(root)) if "tabs for indentation" in r["text"]]
+    assert row["status"] == "live"
+    assert app.review()["forgetting"] == [] and _forget_due(root) == []  # never swept
+    monkeypatch.setattr(forget.entry, "GRACE_H", 0)  # the day is up: nothing is due
+    assert forget.run_due(Vault(root)) == []
+    assert "tabs for indentation" in (root / "log.md").read_text("utf-8")  # still there
+    assert "tabs for indentation" in _me(root).split("## Past")[0]
+
+
+def test_undo_of_a_line_edited_since_leaves_it_and_still_cancels_the_sweep(root, monkeypatch):
+    app = _forgotten(root, monkeypatch)
+    (wait,) = app.review()["forgetting"]
+    mine = _me(root).replace("- Uses tabs for indentation (until", "- Uses tabs, edited (until")
+    (root / "me/preferences.md").write_text(
+        mine.replace("tabs for indentation", "tabs, edited"), encoding="utf-8"
+    )
+    assert app.review_forget_undo({"key": wait["key"]}) == {"ok": True}
+    assert _forget_due(root) == []  # the sweep is cancelled whatever happened to the line
+
+
+def test_after_the_grace_undo_is_no_longer_offered_and_the_sweep_runs(root, monkeypatch):
+    from keepfold.app import server
+
+    app = _forgotten(root, monkeypatch)
+    (wait,) = app.review()["forgetting"]
+    monkeypatch.setattr(forget.entry, "GRACE_H", 0)
+    assert app.review()["forgetting"] == []
+    with pytest.raises(server.NotFound):
+        app.review_forget_undo({"key": wait["key"]})
+    assert len(forget.run_due(Vault(root))) == 1  # the sweep takes it from every store
+    assert "tabs for indentation" not in (root / "log.md").read_text("utf-8")
+    assert "tabs for indentation" not in _me(root)

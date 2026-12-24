@@ -15693,7 +15693,7 @@
     ],
     "plural": false
   },
-  "Undo cancels the removal. The line stays in your past lines.": {
+  "Undo brings the line back and cancels the removal.": {
     "where": [
       "app"
     ],
@@ -15825,7 +15825,7 @@
     ],
     "plural": false
   },
-  "Undone. Nothing will be removed.": {
+  "Undone. The line is back and nothing will be removed.": {
     "where": [
       "app"
     ],

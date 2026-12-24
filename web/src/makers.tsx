@@ -151,8 +151,8 @@ export function makers(cx: Cx) {
   // a //forget's retire is at once; its sweep from every store waits a day, and Undo cancels it
   const forgetting = (x: X): CardSpec => ({
     id: `forgetting:${x.key}`, title: x.text, where: t('Forgetting in {n} h', { n: String(x.hours) }),
-    why: t('Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.'), change: t('Undo cancels the removal. The line stays in your past lines.'),
-    acts: [a(t('Undo'), t('Undo forgetting: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/forget/undo', { key: x.key }, t('Undone. Nothing will be removed.')))],
+    why: t('Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.'), change: t('Undo brings the line back and cancels the removal.'),
+    acts: [a(t('Undo'), t('Undo forgetting: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/forget/undo', { key: x.key }, t('Undone. The line is back and nothing will be removed.')))],
   });
   // an AI app asked to retire a line you wrote or confirmed; only your click retires it
   const retireAsk = (x: X): CardSpec => ({

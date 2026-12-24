@@ -979,26 +979,33 @@ class ReviewRoutes:
         )
 
     def review_forget_undo(self, body: dict) -> dict:
-        """Undo on a "Forgetting in N h" card: a `void` of the queued sweep (`forget_due`), so
-        `forget.due` never runs it. The line stays retired in `## Past` (`keepfold undo` of its
-        session brings it back)."""
-        from keepfold import forget
+        """Undo on a "Forgetting in N h" card, a full restore: the line the //forget retired
+        comes back from `## Past` (`undo.undo_event` of that retire, which voids it, so the
+        line is live again and the claims fold sees no retire), then a `void` of the queued
+        sweep (`forget_due`), so `forget.due` never runs it. One session, so `keepfold undo`
+        takes the whole Undo back. A line changed or restored by hand since is left as it is."""
+        from keepfold import forget, undo
         from keepfold.events import EventLog
 
-        key = body.get("key")
-        if not any(x["key"] == key for x in forget.waiting(EventLog(self._vault()).iter_events())):
+        key, v = body.get("key"), self._vault()
+        evs = list(EventLog(v).iter_events())
+        if not any(x["key"] == key for x in forget.waiting(evs)):
             raise NotFound
-        return self._clicks(
-            [
-                (
-                    "keepfold_log",
-                    "_void",
-                    {"payload": {"event_id": key, "reason": "Undo in Needs you"}},
-                    None,
-                    None,
-                )
-            ]
-        )
+        retire = forget.retire_of(evs, key)
+
+        def run(core) -> dict:
+            if retire is not None:
+                undo.undo_event(core.vault, retire["id"])
+            return core._call(
+                "keepfold_log",
+                core._void,
+                {"payload": {"event_id": key, "reason": "Undo in Needs you"}},
+            )
+
+        out = self._with_core(run, "Needs you in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return self._answered()
 
     def review_retire_dismiss(self, body: dict) -> dict:
         """A retire card (a model asked to retire a line you wrote) dismissed: a `dismiss` change
