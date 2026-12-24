@@ -2,7 +2,8 @@
 
 Each chart is a static SVG in a light and a dark version (docs/images/charts/<name>-light.svg
 and -dark.svg): no script, no external font or URL, a system font stack. The colours are the
-dataviz reference palette's first three categorical slots, validated for GitHub's surfaces
+app's data colours (web/src/shell/tokens.css --color-data-1 to 3, the night set for dark) and its
+ember for "Fail", validated with the dataviz skill's validate_palette.js for GitHub's surfaces
 (#ffffff light, #0d1117 dark); the background is left transparent so the page shows through.
 Then README.md's measured blocks (between `<!-- numbers:NAME -->` and `<!-- /numbers:NAME -->`)
 are rewritten from the same results: each chart's <picture> and its table, so a new run of
@@ -26,25 +27,27 @@ OUT = REPO / "docs" / "images" / "charts"
 FONT = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
 THEMES = {
     "light": {
-        "series": ("#2a78d6", "#eb6834", "#1baf7a"),
+        "series": ("#3d73b6", "#48823b", "#945798"),  # blue, green, plum
+        "fail": "#ba4e36",  # --em, ember you read
         "other": "#c3c2b7",
         "ink": "#0b0b0b",
         "ink2": "#52514e",
         "muted": "#898781",
         "grid": "#e1e0d9",
         "axis": "#c3c2b7",
-        "on": ("#ffffff", "#ffffff", "#0b0b0b"),
+        "on": ("#ffffff", "#ffffff", "#0b0b0b"),  # label on the pass, fail and other fills
         "surface": "#ffffff",
     },
     "dark": {
-        "series": ("#3987e5", "#d95926", "#199e70"),
+        "series": ("#6295d4", "#6da361", "#b47ab7"),
+        "fail": "#ff5b36",  # --ember (the night --em is outside the validator's lightness band)
         "other": "#52514e",
         "ink": "#f0efec",
         "ink2": "#c3c2b7",
         "muted": "#898781",
         "grid": "#2c2c2a",
         "axis": "#383835",
-        "on": ("#ffffff", "#ffffff", "#f0efec"),
+        "on": ("#0b0b0b", "#0b0b0b", "#f0efec"),
         "surface": "#0d1117",
     },
 }
@@ -279,13 +282,13 @@ def _stacked_row(
 
 
 def stacked(t, title, sub, rows, names, *, desc, label_w=170) -> str:
-    """rows: [(label, [count per part])], parts coloured slot 1, slot 2, then gray."""
+    """rows: [(label, [count per part])], parts: slot 1, the ember fail colour, then gray."""
     left, top, row = label_w, 92, 32
     h = top + row * len(rows) + 30
     pw = W - left - 150
     ticks = nice_ticks(max(sum(c) for _, c in rows))
     xmax = ticks[-1]
-    fills = (t["series"][0], t["series"][1], t["other"])
+    fills = (t["series"][0], t["fail"], t["other"])
     body = header(t, title, sub)
     lx = 0  # legend: a swatch and a name per part, in bar order
     for name, f in zip(names, fills, strict=True):

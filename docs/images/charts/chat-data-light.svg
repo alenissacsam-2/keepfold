@@ -16,33 +16,33 @@
 <line x1="630.0" x2="630.0" y1="58" y2="368" stroke="#e1e0d9" stroke-width="1"/>
 <text x="630.0" y="384.0" font-size="11" fill="#898781" text-anchor="middle" font-weight="400">1,000 ms</text>
 <text x="240.0" y="80.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Every site I visited</text>
-<path d="M250.0,68.0h220.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-220.2z" fill="#2a78d6"><title>Every site I visited: 590 ms</title></path>
+<path d="M250.0,68.0h220.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-220.2z" fill="#3d73b6"><title>Every site I visited: 590 ms</title></path>
 <text x="480.2" y="80.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">590 ms</text>
 <text x="240.0" y="110.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Sites on one day</text>
-<path d="M250.0,98.0h15.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-15.0z" fill="#2a78d6"><title>Sites on one day: 50 ms</title></path>
+<path d="M250.0,98.0h15.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-15.0z" fill="#3d73b6"><title>Sites on one day: 50 ms</title></path>
 <text x="275.0" y="110.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">50 ms</text>
 <text x="240.0" y="140.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Sites in one browser</text>
-<path d="M250.0,128.0h349.4a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-349.4z" fill="#2a78d6"><title>Sites in one browser: 930 ms</title></path>
+<path d="M250.0,128.0h349.4a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-349.4z" fill="#3d73b6"><title>Sites in one browser: 930 ms</title></path>
 <text x="609.4" y="140.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">930 ms</text>
 <text x="240.0" y="170.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Summarize my day</text>
-<path d="M250.0,158.0h220.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-220.2z" fill="#2a78d6"><title>Summarize my day: 590 ms</title></path>
+<path d="M250.0,158.0h220.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-220.2z" fill="#3d73b6"><title>Summarize my day: 590 ms</title></path>
 <text x="480.2" y="170.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">590 ms</text>
 <text x="240.0" y="200.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Summarize my week</text>
-<path d="M250.0,188.0h262.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-262.0z" fill="#2a78d6"><title>Summarize my week: 700 ms</title></path>
+<path d="M250.0,188.0h262.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-262.0z" fill="#3d73b6"><title>Summarize my week: 700 ms</title></path>
 <text x="522.0" y="200.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">700 ms</text>
 <text x="240.0" y="230.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">What should I study today?</text>
-<path d="M250.0,218.0h281.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-281.0z" fill="#2a78d6"><title>What should I study today?: 750 ms</title></path>
+<path d="M250.0,218.0h281.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-281.0z" fill="#3d73b6"><title>What should I study today?: 750 ms</title></path>
 <text x="541.0" y="230.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">750 ms</text>
 <text x="240.0" y="260.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">What's due?</text>
-<path d="M250.0,248.0h49.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-49.2z" fill="#2a78d6"><title>What's due?: 140 ms</title></path>
+<path d="M250.0,248.0h49.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-49.2z" fill="#3d73b6"><title>What's due?: 140 ms</title></path>
 <text x="309.2" y="260.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">140 ms</text>
 <text x="240.0" y="290.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">Where am I weak?</text>
-<path d="M250.0,278.0h53.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-53.0z" fill="#2a78d6"><title>Where am I weak?: 150 ms</title></path>
+<path d="M250.0,278.0h53.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-53.0z" fill="#3d73b6"><title>Where am I weak?: 150 ms</title></path>
 <text x="313.0" y="290.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">150 ms</text>
 <text x="240.0" y="320.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">How am I doing?</text>
-<path d="M250.0,308.0h53.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-53.0z" fill="#2a78d6"><title>How am I doing?: 150 ms</title></path>
+<path d="M250.0,308.0h53.0a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-53.0z" fill="#3d73b6"><title>How am I doing?: 150 ms</title></path>
 <text x="313.0" y="320.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">150 ms</text>
 <text x="240.0" y="350.0" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="400">A whole Chat reply (site question)</text>
-<path d="M250.0,338.0h49.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-49.2z" fill="#2a78d6"><title>A whole Chat reply (site question): 140 ms</title></path>
+<path d="M250.0,338.0h49.2a4,4 0 0 1 4,4v8.0a4,4 0 0 1 -4,4h-49.2z" fill="#3d73b6"><title>A whole Chat reply (site question): 140 ms</title></path>
 <text x="309.2" y="350.0" font-size="12" fill="#52514e" text-anchor="start" font-weight="400">140 ms</text>
 </svg>
