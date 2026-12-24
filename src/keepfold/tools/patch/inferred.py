@@ -8,6 +8,7 @@ import re
 from datetime import date
 
 from keepfold import claims
+from keepfold.review import facts
 
 # a credential word, then its value (4 or more characters with a digit): "pin is 4821",
 # "password: hunter2x"; "the password lives in Bitwarden" has no value, so it passes
@@ -54,6 +55,10 @@ def rejection(text: str, today: date, *, said: bool = False) -> str | None:
 
 
 def dropped_share(old: str, new: str) -> float:
-    """The share of `old`'s words that `new` no longer holds (0 = all kept, 1 = none)."""
+    """The share of `old`'s words that `new` no longer holds (0 = all kept, 1 = none). A revise
+    that flips the line's polarity (drops or adds a negation) is a full rewrite: 1.0. English
+    negation words only (`review.facts`); Hindi and Malayalam ones are a native-review item."""
+    if facts.negated(old) != facts.negated(new):
+        return 1.0
     before, after = (set(re.findall(r"\w+", claims.norm(x))) for x in (old, new))
     return len(before - after) / len(before) if before else 0.0
