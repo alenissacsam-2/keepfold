@@ -22,7 +22,7 @@ This page lists, for each feature, what can reach Keepfold from the network (inb
 | Search model | None | huggingface.co | Nothing about you. Hugging Face's telemetry is off. | Only from `keepfold model download` or Setup. |
 | Voice memo model | None | pypi.org, huggingface.co | Nothing about you. | Only from `keepfold model download --voice` or its button. |
 | Cloud model for browsing titles | None | The one address you set in `cloudllm` | Titles of browsed pages and their sites, for categories you set to cloud, with your API key. | Only when you turn on cloud processing. |
-| A web page you ask for (`keepfold clip`, and an AI app's page request when `web.agent_fetch` is on) | None | The site in the address you give, on port 80 or 443, public addresses only | The page address, with a Keepfold user agent. No cookies, no sign in, no notes. | When you run `keepfold clip`. An AI app may ask for a page only when `web.agent_fetch` is `true` (default `false`). |
+| A web page you ask for (`keepfold clip`, a web address you paste and keep in the app's Home box, and an AI app's page request when `web.agent_fetch` is on) | None | The site in the address you give, on port 80 or 443, public addresses only | The page address, with a Keepfold user agent. No cookies, no sign in, no notes. | When you run `keepfold clip`, or keep a pasted web address in the Home box. An AI app may ask for a page only when `web.agent_fetch` is `true` (default `false`). |
 | Claude Code plugin | None | github.com, through Claude Code | Nothing about you. Claude Code downloads the plugin. | Only when you connect Claude Code or say yes in setup. |
 | Installing and upgrading | None | pypi.org, files.pythonhosted.org, github.com, through uv | Nothing about you. | When you install or apply an update. |
 
@@ -54,7 +54,7 @@ These apply to every call that uses `keepfold.egress.opener`: the cloud model, t
 
 ## Web pages (`webfetch`)
 
-`src/keepfold/webfetch.py` is the only code that fetches a web page. Only `keepfold clip`, and `keepfold_clip` when `web.agent_fetch` is on, call it. It uses the opener above with public addresses only, and adds these rules.
+`src/keepfold/webfetch.py` is the only code that fetches a web page. Only `keepfold clip`, the Home box when you keep a pasted web address in it, and `keepfold_clip` when `web.agent_fetch` is on, call it. It uses the opener above with public addresses only, and adds these rules.
 
 - **Each hop is a new request.** Redirects are followed by Keepfold, at most 5. Every hop is checked again: http or https only, no user name or password in the address, port 80 or 443 only, then the name is looked up once, every address is checked and the connection is pinned to one that passed. A redirect from https to plain http is refused. A redirect loop is refused.
 - **Plain http is allowed, and said.** An http page is pinned the same way, and its result says it came without encryption.
