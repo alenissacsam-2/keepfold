@@ -43,6 +43,7 @@ from keepfold.planner.states import (
     is_due,
     is_ready,
     leech_why,
+    unchecked_prerequisites,
 )
 from keepfold.planner.visibility import hidden, hidden_mistakes
 from keepfold.vault import is_private, read_notes
@@ -189,7 +190,9 @@ def today(
         plan, ranked, ready, new_slots, _RefreshCtx(due, taken, exam_clock, pcs, room - new_slots)
     )
     by_subject = _by_subject(catalog, refresh + steps, active, topic_ids)
-    left = max(cap - len(warm) - len(first) - len(refresh) - len(new), 0)
+    listed = {i["id"] for i in out + warm + first + refresh + steps + new}
+    check = _lead_check(plan, new, listed)
+    left = max(cap - len(warm) - len(first) - len(refresh) - len(new) - len(check), 0)
     resolves = (
         []
         if review
@@ -202,7 +205,7 @@ def today(
             slots=min(RESOLVE_MAX, left),
         )
     )
-    out += warm + first + by_subject + resolves + new
+    out += warm + first + by_subject + resolves + check + new
     _mark_leeches(out, states)
     return _tired_evening(out, upcoming, catalog) if mode == "short" else out
 
@@ -409,6 +412,17 @@ def _refresh_lanes(
             f"{first[0]['title']} first: {plan.catalog.entries[lead[1]].title} builds on it"
         )
     return first, refresh, new
+
+
+def _lead_check(plan: _Plan, new: list[dict], listed: set[str]) -> list[dict]:
+    """The soft gate: a new concept unlocked off a prerequisite that is Solid on the model's
+    word alone is led by one checked answer on that prerequisite (at most one per plan, never
+    a block: the new concept stays offered). Gone once a checked pass exists."""
+    for item in new:
+        for r in unchecked_prerequisites(plan.catalog.entries[item["id"]], plan.states):
+            if r not in listed and r not in plan.private:
+                return [plan.item("refresh", r, "Needs one checked answer")]
+    return []
 
 
 def _refresh_why(plan: _Plan, exam_clock: dict, concept: str) -> str:
