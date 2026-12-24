@@ -130,9 +130,9 @@ def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
 TAKEOUT_DAYS = 365  # a Takeout's rows older than this are left out unless --all
 
 
-def _read_takeout(takeout: Path, everything: bool = False):
+def _read_takeout(takeout: Path, everything: bool = True):
     """The activity rows of a Google Takeout export, and how many it read and skipped. Rows
-    older than TAKEOUT_DAYS are left out (counted in the line) unless `everything`."""
+    older than TAKEOUT_DAYS are left out (counted in the line) when not `everything`."""
     from datetime import UTC, datetime, timedelta
 
     from keepfold.browse import takeout as takeout_mod

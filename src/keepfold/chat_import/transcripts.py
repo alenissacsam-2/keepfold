@@ -27,8 +27,9 @@ from keepfold.vault import (
 
 STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
 SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
-# an imported export is a bulk load: by default its chats older than CAP_DAYS and its one-turn
-# chats are left out, so a few years of history do not flood the brain (`everything` keeps them)
+# an import someone starts from the CLI (everything=False) is a bulk load: its chats older than
+# CAP_DAYS and its one-turn chats are left out, so years of history do not flood the brain;
+# library callers (the app, benchmarks, tests) keep everything
 CAP_DAYS = 365
 EXPORTED = frozenset(label for _, label in chats.EXPORT_DIRS.values())
 
@@ -136,11 +137,11 @@ def _too_old(source: str, age_s: float, everything: bool) -> bool:
 
 
 def pending(
-    vault: Vault, now: float | None = None, sigs: dict | None = None, everything: bool = False
+    vault: Vault, now: float | None = None, sigs: dict | None = None, everything: bool = True
 ) -> list:
     """(source, path, (mtime_ns, size)) of each transcript to look at, newest first: not
     handled at this (mtime, size) and not touched in the last chats.LIVE_SECONDS. An exported
-    chat not updated for CAP_DAYS is left out unless `everything`. A directory listing and
+    chat not updated for CAP_DAYS is left out when not `everything`. A directory listing and
     stats only."""
     if sigs is None:
         with closing(State(vault)) as st:
@@ -167,5 +168,5 @@ def estimate(vault: Vault, now: float | None = None) -> dict:
     leaves out of them}. Stats only, so it is cheap to show first."""
     with closing(State(vault)) as st:
         sigs = st.sigs()
-    every, capped = pending(vault, now, sigs, True), pending(vault, now, sigs)
+    every, capped = pending(vault, now, sigs), pending(vault, now, sigs, False)
     return {"waiting": len(capped), "older": len(every) - len(capped)}

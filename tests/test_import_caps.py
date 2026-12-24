@@ -30,7 +30,13 @@ def test_the_age_and_one_turn_caps_leave_exported_chats_out(root_committed, dirs
     _exports(exp)
     v = Vault(root_committed)
     assert chat_import.estimate(v) == {"waiting": 2, "older": 1}
-    assert chat_import.run(v) == {"saved": 1, "one_turn": 1}
+    assert chat_import.run(v, everything=False) == {"saved": 1, "one_turn": 1}
+
+
+def test_library_callers_keep_everything_by_default(root_committed, dirs):  # noqa: F811
+    _, exp = dirs
+    _exports(exp)
+    assert chat_import.run(Vault(root_committed)) == {"saved": 3}
 
 
 def test_everything_keeps_them(root_committed, dirs):  # noqa: F811
@@ -42,7 +48,7 @@ def test_everything_keeps_them(root_committed, dirs):  # noqa: F811
 def test_a_code_session_with_one_request_is_not_capped(root_committed, dirs):  # noqa: F811
     code, _ = dirs
     write(code / "D--Dev-proj" / "s.jsonl", [u("Fix the login bug")], age=YEAR)
-    assert chat_import.run(Vault(root_committed)) == {"saved": 1}
+    assert chat_import.run(Vault(root_committed), everything=False) == {"saved": 1}
 
 
 def test_import_chats_says_what_the_caps_leave_out_first(root_committed, dirs):  # noqa: F811
@@ -73,5 +79,5 @@ def test_a_takeout_keeps_its_last_12_months_unless_all(tmp_path):
     from keepfold.cli import browse
 
     f = _takeout(tmp_path / "MyActivity.json", [3, 30, 400, 900])
-    assert len(browse._read_takeout(f)) == 2
+    assert len(browse._read_takeout(f, everything=False)) == 2
     assert len(browse._read_takeout(f, everything=True)) == 4

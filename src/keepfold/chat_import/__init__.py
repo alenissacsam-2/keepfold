@@ -345,13 +345,13 @@ def run(
     cancelled: Callable[[], bool] | None = None,
     settings: privacy.Settings | None = None,
     now: float | None = None,
-    everything: bool = False,
+    everything: bool = True,
 ) -> dict:
     """One pass over pending() under LOCK (VaultError("busy") while another runs), newest
     first, STATE saved after each transcript. Returns counts: saved, updated, unchanged, failed
     and each kind of skip (`one_turn`: an exported chat with one question); `stopped` when
     cancelled. `progress(done, total, seconds)` follows each chat. Exported chats older than
-    CAP_DAYS and one-turn ones are left out unless `everything`."""
+    CAP_DAYS and one-turn ones are left out when not `everything` (the CLI passes that)."""
     taint.check_config("the chat import")
     with vault.job_lock(LOCK, 0, BUSY), closing(State(vault)) as state:
         todo = pending(vault, now, state.sigs(), everything)
