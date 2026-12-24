@@ -89,3 +89,13 @@ def test_core_wheel_and_sdist_hold_nothing_from_ee():
     assert not [p for p in targets["sdist"]["only-include"] if p.startswith("ee")]
     assert "ee" in targets["sdist"]["exclude"] and "ee" in targets["wheel"]["exclude"]
     assert pyproject["tool"]["uv"]["workspace"]["members"] == ["ee/keepfold_business"]
+
+
+def test_numpy_is_declared_because_the_core_imports_it():
+    """Audit board-1 A4: six modules import numpy at top level, so pyproject must list it."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    imports = any(
+        re.search(r"^\s*(import|from) numpy\b", p.read_text(encoding="utf-8"), re.MULTILINE)
+        for p in (ROOT / "src" / "keepfold").rglob("*.py")
+    )
+    assert imports and any(re.match(r"numpy\b", d) for d in pyproject["project"]["dependencies"])

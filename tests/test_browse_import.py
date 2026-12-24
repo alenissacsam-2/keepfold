@@ -242,6 +242,14 @@ def test_switching_visibility_off_removes_the_public_pages(vault, browsers):
     assert (vault / "browse" / "private" / "browse-private-2026-11-09.md").is_file()
 
 
+def test_the_dead_new_interests_helper_stays_deleted():
+    """Audit board-1 A3: it raised KeyError on c["near"] and would put private titles into
+    inbox.md if anything called it."""
+    from keepfold.browse import build
+
+    assert not hasattr(build, "new_interests")
+
+
 def test_a_far_cluster_goes_private_and_writes_no_inbox_line(vault, browsers):
     """Pages under no topic hub are private, so no "New interest?" label carries them."""
     rep = run_import(vault, browsers)
