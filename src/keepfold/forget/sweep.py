@@ -33,7 +33,9 @@ __all__ = (
 )
 
 
-OWN_DIRS = ("sessions", "rollups")  # pages Keepfold writes itself (chat pages: from the ledger)
+CHAT_DIRS = (CHAT_ARCHIVE, Vault.ROOM_CHATS)  # the saved chats' folder in either layout
+# pages Keepfold writes itself, in either layout (chat pages: from the ledger)
+OWN_DIRS = tuple(d for kind in ("session", "rollup") for d in Vault.dirs(kind))
 OWN_FILES = ("log.md", "Today.md", "Pocket review.md", "index.md", "inbox.md")
 SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are named in `left`)
 # watch-files.json keys each watched file by its path, and a dropped key would read the file as
@@ -110,7 +112,7 @@ def _sweep_own_pages(vault: Vault, targets: _Targets, ledger_pages: list[Path]) 
         *(root / f for f in OWN_FILES),
         *(p for d in OWN_DIRS for p in (root / d).rglob("*.md")),
     ]
-    chat_pages = [*(root / CHAT_ARCHIVE).glob("*.md"), *ledger_pages]
+    chat_pages = [*(p for d in CHAT_DIRS for p in (root / d).glob("*.md")), *ledger_pages]
     pairs = [(p, targets.pat) for p in mine]
     pairs += [(p, targets.chat_pat) for p in dict.fromkeys(chat_pages)]
     return sum(

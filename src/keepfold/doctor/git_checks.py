@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from keepfold import vault_format
 from keepfold.session import _git, git_choice, git_exe
 from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault
 
@@ -151,21 +152,24 @@ def check_chat_archive_git(root: Path) -> tuple[str, str, str, str]:
     root = Path(root)
     if not (root / ".git").exists():
         return "PASS", name, "no repo (see Vault git)", ""
-    if _git(root, "check-ignore", "-q", CHAT_ARCHIVE + "/x.md").returncode:
+    rooms = vault_format.layout(root) == vault_format.ROOMS_LAYOUT
+    chats = Vault.ROOM_CHATS if rooms else CHAT_ARCHIVE  # this layout's; the other is ignored too
+    if _git(root, "check-ignore", "-q", chats + "/x.md").returncode:
         return (
             "WARN",
             name,
-            f"{CHAT_ARCHIVE}/ is not in the vault's .gitignore",
+            f"{chats}/ is not in the vault's .gitignore",
             f"Run `keepfold init {root}` or `keepfold chats archive`; either adds the line.",
         )
-    if _git(root, "ls-files", "--", CHAT_ARCHIVE).stdout.strip():
+    if tracked := _git(root, "ls-files", "--", CHAT_ARCHIVE, Vault.ROOM_CHATS).stdout.strip():
+        where = Vault.ROOM_CHATS if Vault.ROOM_CHATS in tracked else CHAT_ARCHIVE
         return (
             "WARN",
             name,
-            f"{CHAT_ARCHIVE}/ is still tracked by git",
-            f"Run `git rm -r --cached {CHAT_ARCHIVE}` in the vault and commit.",
+            f"{where}/ is still tracked by git",
+            f"Run `git rm -r --cached {where}` in the vault and commit.",
         )
-    return "PASS", name, f"{CHAT_ARCHIVE}/ is ignored", ""
+    return "PASS", name, f"{chats}/ is ignored", ""
 
 
 def check_browse_legacy(root: Path) -> tuple[str, str, str, str]:

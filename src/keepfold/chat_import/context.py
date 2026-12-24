@@ -76,7 +76,7 @@ class Ctx:
         self.vault = vault
         # an imported AI chat is global unless its category says otherwise
         self.settings = replace(settings or privacy.load_settings(), visible_to_claude=True)
-        self.folder = chat_archive.folder()  # where a new page goes (the git-ignored archive)
+        self.folder = chat_archive.folder(vault)  # where a new page goes (the git-ignored archive)
         self._projects: dict[str, str] | None = None
         self._pages: dict | None = None
         self._excluded: dict[str, bool] = {}

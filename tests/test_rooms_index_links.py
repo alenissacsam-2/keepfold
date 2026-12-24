@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from rooms_util import move_to_rooms
 
 from keepfold import export_notes, lint, relink, tombstone, vault_format
 from keepfold.catalog import Catalog
@@ -43,21 +44,6 @@ def build(root: Path) -> Vault:
         "resource", "chat-1", {"title": "Chat one"}, "Talked about pointers.\n", folder=CHAT_ARCHIVE
     )
     return v
-
-
-def move_to_rooms(v: Vault) -> None:
-    """By hand, as the move command will: every kind's folder renamed to its room folder."""
-    for kind, room in Vault.ROOM_DIRS.items():
-        old = v.root / Vault.KIND_DIRS[kind]
-        if old.is_dir():
-            (v.root / room).parent.mkdir(parents=True, exist_ok=True)
-            old.rename(v.root / room)
-    chats = v.root / CHAT_ARCHIVE
-    if chats.is_dir():
-        (v.root / Vault.ROOM_CHATS).parent.mkdir(parents=True, exist_ok=True)
-        chats.rename(v.root / Vault.ROOM_CHATS)
-    with v.lock():
-        vault_format.save(v, vault_format.with_layout(vault_format.state(v.root).stamp, "rooms-1"))
 
 
 @pytest.fixture(params=["legacy", "rooms"])

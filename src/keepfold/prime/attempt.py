@@ -52,9 +52,8 @@ def _best_problem(vault: Vault, low: str) -> str | None:
     front matter and parses only the match: YAML-parsing ~300 problems takes seconds, past the
     prime hook's budget."""
     ids, slugs = set(_LC_ID.findall(low)), set(_LC_URL.findall(low))
-    folder = vault.root / Vault.KIND_DIRS["problem"]
     best, rank = None, 0
-    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+    for path in sorted(p for d in vault.dirs("problem") for p in (vault.root / d).glob("*.md")):
         try:
             front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
         except OSError, UnicodeDecodeError:

@@ -79,10 +79,10 @@ def chats_archive_cmd(
     keep working, and they leave the vault's git (old commits keep them). New chat pages go there
     too. --undo moves them back."""
     from keepfold import chat_archive
-    from keepfold.vault import CHAT_ARCHIVE
 
     v = open_vault(vault)
-    where, to = (CHAT_ARCHIVE, "resources") if undo else ("resources", CHAT_ARCHIVE)
+    main = v.home("resource")
+    where, to = (v.chat_home(), main) if undo else (main, v.chat_home())
     r = chat_archive.move(v, undo=undo, dry_run=dry_run)
     n = len(r["ids"])
     for i in r["ids"] if dry_run else ():

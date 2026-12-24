@@ -114,6 +114,12 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
             return self.ROOM_DIRS[kind]
         return self.KIND_DIRS[kind]
 
+    def chat_home(self) -> str:
+        """The folder a new chat page goes in: the rooms layout's chat folder, else the legacy
+        archive (a vault with no stamp is legacy). Both stay in `dirs("resource")`."""
+        rooms_layout = vault_format.layout(self.root) == vault_format.ROOMS_LAYOUT
+        return self.ROOM_CHATS if rooms_layout else CHAT_ARCHIVE
+
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         # the move from Cortex (keepfold.migrate), before anything reads or writes .keepfold/:

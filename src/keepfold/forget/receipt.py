@@ -10,7 +10,7 @@ import re
 import time
 from pathlib import Path
 
-from keepfold.vault import CHAT_ARCHIVE, Vault, VaultError
+from keepfold.vault import Vault, VaultError
 
 from . import matching, scope, sweep
 
@@ -357,7 +357,7 @@ def _mentions(vault: Vault, pat, store, texts, refs) -> list[str]:
     test, whitespace folded; a non-ASCII one is always kept)."""
     if pat is None or store is None:
         return []
-    skip = tuple(f"{d}/" for d in (*sweep.OWN_DIRS, CHAT_ARCHIVE, "browse"))
+    skip = tuple(f"{d}/" for d in (*sweep.OWN_DIRS, *sweep.CHAT_DIRS, "browse"))
     refs = dict(refs or {})
     ids = [r.rpartition("/")[2] for r in refs]
     plain = [" ".join(t.split()).casefold() for t in texts]

@@ -649,7 +649,7 @@ def _signature(vault: Vault) -> str:
     # shortcut: misses an edit that keeps the size and backdates the mtime; keep a per-file
     # stat map if that ever matters.
     paths = [vault.root / CATALOG]
-    paths += [p for k in KINDS for p in (vault.root / vault.KIND_DIRS[k]).glob("*.md")]
+    paths += [p for k in KINDS for d in vault.dirs(k) for p in (vault.root / d).glob("*.md")]
     n = top = size = 0
     for p in paths:
         try:

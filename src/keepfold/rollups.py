@@ -514,7 +514,7 @@ def _listing(vault: Vault, inputs: bool) -> list:
 
     r = str(vault.root)
     if not inputs:
-        return sorted(home._md(os.path.join(r, Vault.KIND_DIRS[KIND])))
+        return sorted(x for d in vault.dirs(KIND) for x in home._md(os.path.join(r, d)))
     db = os.path.join(r, *store.PATH.split("/"))
     return [
         FORMAT,
@@ -605,7 +605,7 @@ def run(vault: Vault, since: str | None = None) -> dict | None:
     lo = (jan - timedelta(days=jan.weekday())).isoformat() if since else first
     pages = build(_items(vault, lo, "9999-12-31"))
 
-    folder = vault.root / Vault.KIND_DIRS[KIND]
+    folder = vault.root / vault.home(KIND)
     done = _write_pages(vault, folder, pages, first)
     removed = _remove_stale(vault, folder, pages, first)
     stamp = _stamp(inputs, _listing(vault, False))
