@@ -196,7 +196,8 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
     run("init", vault)
     r = run("doctor", "--vault", vault)
-    # 36 = ... + room folders, skill-use recording, leftover temp files, night gap, GPU, home permissions, clock skew,
+    # 36 = ... + room folders, skill-use recording, leftover temp files, night gap, GPU, home
+    # permissions, clock skew,
     # Hidden errors, the MCP tool set, the File guard, Folds,
     # Excluded, the key store, PATH, model, git
     # identity, last commit and
