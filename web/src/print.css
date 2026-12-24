@@ -1,0 +1,12 @@
+/* Printing a note or the dashboard (the Print button, Ctrl+P): the page, not the chrome. Black on white, no glass, no sky, the rail, the
+   tab bar, the job line, toasts and every button gone; links keep their address, and a page breaks between cards, not through one. */
+@media print {
+  :root, html[data-theme] { color-scheme: light; --tx: #000; --tx-soft: #333; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .skip, .jobline, .toasts, .gone-bar, .sky, .sky *, nav, aside, [role="navigation"], [role="toolbar"], [data-print="hide"], button, .k-btn, .dbtn, dialog, canvas { display: none !important; }
+  * { box-shadow: none !important; text-shadow: none !important; backdrop-filter: none !important; animation: none !important; transition: none !important; }
+  main, [role="main"] { position: static !important; inset: auto !important; overflow: visible !important; inline-size: auto !important; max-inline-size: none !important; margin: 0 !important; padding: 0 !important; }
+  :is(.k-tile, article, section, li, pre, blockquote) { break-inside: avoid; }
+  :is(h1, h2, h3) { break-after: avoid; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; }
+}

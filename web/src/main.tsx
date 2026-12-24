@@ -6,6 +6,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import ErrorBoundary from './ErrorBoundary';
 import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
 import { loadFirst } from './dash/store';
@@ -20,6 +21,7 @@ import { paintStaticShell } from './shell/fold';
 import { groupOf } from './shell/nav';
 import { applyTheme } from './theme';
 import './base.css';
+import './print.css';
 import './dash/dash.css';
 import './dash/brain.css';
 import './dash/reader.css';
@@ -52,7 +54,9 @@ await drawWhenReady(
   <CSPProvider disableStyleElements>
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
-        {location.hash.startsWith('#mascot') ? <MascotStory /> : location.hash === '#md' ? <MdStory /> : <App />}
+        <ErrorBoundary>
+          {location.hash.startsWith('#mascot') ? <MascotStory /> : location.hash === '#md' ? <MdStory /> : <App />}
+        </ErrorBoundary>
       </LazyMotion>
     </MotionConfig>
   </CSPProvider>,

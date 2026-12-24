@@ -1,0 +1,4 @@
+/* the error fallback (ErrorBoundary.tsx): plain elements, so it still draws when the kit is what broke */
+.k-crash { display: grid; place-content: center; justify-items: center; gap: 12px; min-block-size: 100dvh; padding: 24px; text-align: center; color: var(--tx); }
+.k-crash-h { margin: 0; font-size: var(--text-title); text-wrap: balance; }
+.k-crash-p { margin: 0 0 8px; color: var(--tx-soft); }

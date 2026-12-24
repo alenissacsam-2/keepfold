@@ -7,6 +7,7 @@ note). `doctor` reads it back (`recent`). Imports nothing heavy: the prime hook 
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
 
@@ -39,6 +40,28 @@ def record(where: str, e: BaseException) -> None:
             f.write(line.replace("\r", " ").replace("\n", " ") + "\n")
     except Exception:  # noqa: BLE001  (the recorder must never be the crash)
         pass
+
+
+PAGE_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
+PAGE_WHERE = re.compile(r"[\w./:@-]{1,120}")  # a file name and line: no spaces, so no sentence fits
+
+
+def record_page(kind: object, where: object) -> bool:
+    """The window's error boundary: one line, the error type and file:line the page names. Only a
+    type and a place of that shape are written (the page could send anything, and an error
+    message can quote a note), so a line that does not look like one is refused."""
+    if not (isinstance(kind, str) and isinstance(where, str)):
+        return False
+    if not (PAGE_TYPE.fullmatch(kind) and PAGE_WHERE.fullmatch(where)):
+        return False
+    try:
+        p = path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} window {kind} ({where})\n")
+    except OSError:
+        return False
+    return True
 
 
 def recent(days: float = 7) -> list[tuple[str, str]]:
