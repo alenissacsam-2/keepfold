@@ -64,6 +64,7 @@ REMOVED = (
     ("compacted", "databases compacted"),
     ("damaged", "files of damaged database copies deleted"),
     ("rules", "AI apps' rules files rewritten (the Keepfold block)"),
+    ("flagged", "derived items that rested on it flagged for your review"),
 )
 
 
@@ -258,6 +259,11 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     own, chat = matching._texts(target.texts, target.names, target.more, target.known)
     pat = matching._pattern(own, target.refs)
     notes = _redaction_notes(target, held)
+    if target.flagged:
+        notes.append(
+            f"Flagged for your review, because they rested on it: {_quoted_list(target.flagged)}. "
+            "Their words may still repeat it; Keepfold does not rewrite them."
+        )
     left = [*target.extra, *_git_left(root, target.paths), *_backup_left(root)]
     left += [f"{r}: the raw file this page was made from; delete it yourself." for r in target.raws]
     left.append(RAW_EXPORTS)

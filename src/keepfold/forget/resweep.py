@@ -13,7 +13,7 @@ from pathlib import Path
 from keepfold import seams, tombstone
 from keepfold.vault import Vault, VaultError
 
-from . import applied, scope, scrub, stores, sweep
+from . import applied, chat_stores, scope, scrub, stores, sweep
 
 log = logging.getLogger(__package__)  # keepfold.forget, whichever submodule logs
 
@@ -23,6 +23,7 @@ __all__ = (
     "_forgotten_pages",
     "_drop_pages",
     "_drop_lines",
+    "_drop_chats_left",
     "reapply",
     "reapply_due",
     "_reapply_due",
@@ -85,9 +86,22 @@ def _drop_lines(vault: Vault, tomb: tombstone.Tombstone, out: Counter) -> None:
             out["lines"] += 1
 
 
+def _drop_chats_left(vault: Vault, tomb: tombstone.Tombstone, out: Counter) -> None:
+    """Delete each transcript Keepfold keeps of a chat the ledger says was forgotten: a forget
+    that stopped before it got to them leaves them (their text is swept in any case)."""
+    gone = []
+    for key, _ in chat_stores._transcripts():
+        source, _, cid = key.partition(":")
+        if tomb.chat(source, cid):
+            gone.append({"source": source, "chat_id": cid})
+    if gone:
+        out["chats"] += chat_stores._drop_chats(vault, gone)
+
+
 def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     """The ledger applied again to a vault that may still hold what it took (a restored backup,
-    another device's files): pages a forget took and claim lines it dropped go again, each
+    another device's files): pages a forget took, the chat transcripts it deleted and claim lines
+    it dropped go again, each
     forgotten phrase is swept from the stores a forget sweeps (`_walk`), and the index
     store and vectors are scrubbed again. Counts; nothing to do with an empty ledger. A forget
     under a key this device lacks cannot be applied (its fingerprints cannot be told); the rest
@@ -100,6 +114,7 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     out = Counter()
     _drop_pages(vault, tomb, out)
     _drop_lines(vault, tomb, out)
+    _drop_chats_left(vault, tomb, out)
     gone = sweep._Targets(_Gone(tomb, False), _Gone(tomb, True), frozenset(), None, None)
     out.update(
         sweep._walk(

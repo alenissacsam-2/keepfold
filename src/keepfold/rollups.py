@@ -31,7 +31,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from keepfold import chat, chat_facts, chat_study, planner, render
+from keepfold import chat, chat_facts, chat_study, derived, planner, render
 from keepfold.catalog import CATALOG, Catalog
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError
@@ -572,11 +572,16 @@ def _write_page(vault: Vault, path, text: str) -> str:
 
 
 def _write_pages(vault: Vault, folder, pages: dict[str, str], first: str) -> Counter:
-    """Write every page of `pages` whose period ends on or after `first`; counts by outcome."""
+    """Write every page of `pages` whose period ends on or after `first`; counts by outcome. A
+    page a forget flagged (`derived`) and that is written again rests on its pages anew: a link
+    event clears the flag."""
     done: Counter = Counter()
+    flagged = set(derived.flagged(EventLog(vault).iter_events()))
     for name, text in sorted(pages.items()):
         if _end(text) >= first:
-            done[_write_page(vault, folder / f"{name}.md", text)] += 1
+            done[out := _write_page(vault, folder / f"{name}.md", text)] += 1
+            if out == "written" and f"{folder.name}/{name}" in flagged:
+                derived.link(vault, f"{folder.name}/{name}", derived.listed(text), "rollup")
     return done
 
 

@@ -31,7 +31,7 @@ class Forgotten:
     `paths` it forgot, the `texts` to sweep, the page's `raws` (raw files it was made from) and
     `chats`, the `refs` ({`<folder>/<id>`: kind}) never swept as substrings, the `names` of people,
     the `more` text whose name phrases are swept, the `known` names, the `hashes` the ledger
-    keeps and the `extra` lines for the receipt's `left`."""
+    keeps, the `extra` lines for the receipt's `left` and the `flagged` derived items (ids)."""
 
     what: str = ""
     paths: list[str] = field(default_factory=list)
@@ -44,6 +44,7 @@ class Forgotten:
     known: set[str] = field(default_factory=set)
     hashes: set = field(default_factory=set)
     extra: list[str] = field(default_factory=list)
+    flagged: list[str] = field(default_factory=list)
 
 
 NOT_PAGES = {
@@ -57,13 +58,22 @@ CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$
 
 
 def check(vault: Vault, id: str) -> str:
-    """What `forget(vault, id)` would forget, in words; VaultError when it cannot."""
+    """What `forget(vault, id)` would forget, in words, and the derived items it would flag (the
+    dry run: `keepfold.derived.orphans`); VaultError when it cannot."""
+    from keepfold import derived
+
     seams.check(vault.root, "read")
     if m := CLAIM_RE.match(id.strip()):
         rows = _claim_rows(vault, m["page"], m["id"])
-        return f'the line "{rows[0]["text"]}" on me/{rows[0]["page"]}'
-    kind, path = _page(vault, id)
-    return f"{kind} page {path.relative_to(vault.root).as_posix()}"
+        what = f'the line "{rows[0]["text"]}" on me/{rows[0]["page"]}'
+        gone = {f"me/{rows[0]['page']}^{rows[0]['id']}"}
+    else:
+        kind, path = _page(vault, id)
+        what = f"{kind} page {path.relative_to(vault.root).as_posix()}"
+        gone = {vault.read_path(path).id}
+    if flagged := derived.orphans(vault, gone):
+        what += f" ({len(flagged)} derived items rest on it and will be flagged)"
+    return what
 
 
 def _pages_named(vault: Vault, folder: str, stem: str) -> Iterator[tuple[str, Path]]:

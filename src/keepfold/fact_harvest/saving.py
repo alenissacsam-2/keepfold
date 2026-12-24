@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from keepfold import review, tombstone
+from keepfold import derived, review, tombstone
 from keepfold.events import local_day
 from keepfold.vault import Vault, VaultError
 
@@ -55,6 +55,10 @@ def _save_one(core, chat: str, page: str, fact: str, *, held: bool, since: dict 
             _propose_for_review(core, page, fact, section)
             return "review"
         out = _append_line(core, page, fact, section, (since or {}).get(chat))
+        if out.get("changed") and isinstance(
+            out.get("claim"), str
+        ):  # a forget of the chat flags it
+            derived.link(core.vault, f"me/{page}^{out['claim']}", [chat], "claim")
     except VaultError:
         out = {}
     return "saved" if out.get("changed") else "not_saved"

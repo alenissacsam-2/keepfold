@@ -320,7 +320,9 @@ class WriteMixin:
 
     def _remove(self, path: Path) -> bool:
         """`remove` without the business gate: for seams.release alone."""
-        p = self._contained(path)
+        raw = Path(path) if Path(path).is_absolute() else self.root / path
+        # a link is removed itself, never the file it points to (which may be outside the vault)
+        p = self._contained(raw.parent) / raw.name if raw.is_symlink() else self._contained(path)
         with self.lock():
             reading._PARSED.pop(p, None)
             for attempt in range(REPLACE_TRIES):

@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import index_store, prefetch, seams, tombstone
+from keepfold import derived, index_store, prefetch, seams, tombstone
 from keepfold.vault import Vault, VaultError, invalid
 
 from . import chat_stores, matching, receipt, resweep, scope, stores, sweep
@@ -112,6 +112,28 @@ def _gather(
     return target
 
 
+def _read(vault: Vault, path: Path, kind: str):
+    """The page at `path`; a symlinked page is read through its link, wherever it points."""
+    return vault._parse(path, kind) if path.is_symlink() else vault.read_path(path)
+
+
+def _link_notes(vault: Vault, found: dict[Path, str]) -> list[str]:
+    """For the receipt's `left`: each symlinked page's link is gone, the file it pointed to is
+    not touched and may still hold the text."""
+    return [
+        f"{p.relative_to(vault.root).as_posix()} was a link to {p.resolve()}: the link is gone, "
+        "the file it pointed to is yours and was left as it was; it may still hold the text."
+        for p in found
+        if p.is_symlink()
+    ]
+
+
+def _flag_derived(vault: Vault, gone: set[str]) -> list[str]:
+    """The derived items (about-me lines from a chat, rollups) that rest on a source in `gone`,
+    flagged for the owner's review (`keepfold.derived`); their ids."""
+    return derived.flag(vault, derived.orphans(vault, gone))
+
+
 def _remove_pages(vault: Vault, found: dict[Path, str], notes: dict) -> dict:
     """The pages deleted, a person's voice samples and drafts with them, and a person's links
     dropped from the hub. Counts."""
@@ -135,10 +157,17 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
     for id in ids:
         kind, path = scope._page(vault, id)
         found[path] = kind
-    notes = {p: vault.read_path(p) for p in found}
+    notes = {p: _read(vault, p, kind) for p, kind in found.items()}
     known = matching._known(vault)  # before the pages go: their own aliases count
     target = _gather(vault, found, notes, known, also)
-    held = tombstone.add(vault, target.hashes, "page")  # before the pages go
+    target.extra += _link_notes(vault, found)
+    # write-ahead, before anything is removed. The flags come first: the ledger redacts the
+    # forgotten ids in the links on read. Then the phrases, then the pages' entries (what lets
+    # the periodic pass delete them): a forget that stops after the entries is finished by
+    # `resweep.reapply_due`; one that stops before them has removed nothing
+    target.flagged = _flag_derived(vault, {n.id for n in notes.values()})
+    sweep._phrases_first(vault, target.texts, names=target.names, more=target.more, known=known)
+    held = tombstone.add(vault, target.hashes, "page")
     removed = _remove_pages(vault, found, notes)
     if target.chats:
         removed["chats"] = chat_stores._drop_chats(vault, list(target.chats.values()))
@@ -155,6 +184,7 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         )
     )
     removed["tombstone"] = removed.get("tombstone", 0) + held
+    removed["flagged"] = len(target.flagged)
     removed.update(stores._finish(vault))
     n = len(target.paths)
     target.what = f"{next(iter(found.values()))} page {target.paths[0]}" if n == 1 else f"{n} pages"
@@ -171,7 +201,16 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     pg = rows[0]["page"]
     path = vault.root / "me" / f"{pg}.md"
     gone: list[dict] = []
-    tombstone.add(vault, [tombstone.claim_entry(pg, cid)], "line")  # a restore drops it again
+    texts = {
+        claims._MARK.sub("", r["text"]).strip()
+        for r in claims.drop(path.read_text(encoding="utf-8"), pg, cid)[1]
+    } | set(also)
+    known = matching._known(vault)
+    # write-ahead, as `_pages`: the flags, the words of the line and its `## Past` lines, then
+    # the entry that lets a restore or the periodic pass drop the line
+    flagged = _flag_derived(vault, {f"me/{pg}^{cid}"})
+    sweep._phrases_first(vault, texts, known=known)
+    tombstone.add(vault, [tombstone.claim_entry(pg, cid)], "line")
 
     def change(text: str) -> str:
         new, got = claims.drop(text, pg, cid)
@@ -179,15 +218,21 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
         return new
 
     vault.update_text(path, change)
-    texts = {claims._MARK.sub("", r["text"]).strip() for r in gone} | set(also)
     hashes = {review.text_hash(r["text"]) for r in gone} | {
         review.line_hash(r["line"]) for r in gone
     }
-    known = matching._known(vault)
-    removed = {"lines": len(gone), **sweep._sweep(vault, texts, hashes, known=known)}
+    removed = {
+        "lines": len(gone),
+        "flagged": len(flagged),
+        **sweep._sweep(vault, texts, hashes, known=known),
+    }
     removed.update(stores._finish(vault))
     target = scope.Forgotten(
-        what=f"a line on me/{pg}", paths=[f"me/{pg}.md"], texts=texts, known=known
+        what=f"a line on me/{pg}",
+        paths=[f"me/{pg}.md"],
+        texts=texts,
+        known=known,
+        flagged=flagged,
     )
     return receipt._receipt(removed, vault, target, rules=receipt._refresh_rules(vault))
 
