@@ -872,3 +872,14 @@ def test_a_burst_of_connections_waits_in_the_listen_backlog(home):
             x.close()
         s.server_close()
     assert len(socks) == 40
+
+
+def test_open_logs_opens_the_logs_folder_or_says_there_are_none(app, fakes, monkeypatch):
+    """P1-09: Status's Open logs folder needs no vault, only ~/.keepfold/logs."""
+    code, js, _, _ = call(app, "POST", "/api/open", {"what": "logs"})
+    assert code != 200 and "no logs" in str(js)
+    logs = Path.home() / ".keepfold" / "logs"
+    logs.mkdir(parents=True)
+    code, js, _, _ = call(app, "POST", "/api/open", {"what": "logs"})
+    assert code == 200 and js == {"ok": True}
+    assert fakes[-1] == ["open", logs.as_uri()]

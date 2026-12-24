@@ -202,7 +202,7 @@ function Report({ url }: { url: string }) {
   return (
     <Panel title={t('Something not working?')} id="report">
       <SettingsRow label={t('Report a problem')} detail={t('Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub.')}
-        actions={<><span className="st-warm" onPointerEnter={warm} onFocus={warm}><CopyButton label={t('Copy details')} text={() => text.current ?? asking.current ?? got()} fail={fail} /></span><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
+        actions={<><span className="st-warm" onPointerEnter={warm} onFocus={warm}><CopyButton label={t('Copy details')} text={() => text.current ?? asking.current ?? got()} fail={fail} /></span><Button onClick={() => post('/api/open', { what: 'logs' })}>{t('Open logs folder')}</Button><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
       {shown != null && (
         <div className="pad">
           <p className="soft">{t('Select the text and press {keys}.', { keys: COPY_KEY })}</p>
