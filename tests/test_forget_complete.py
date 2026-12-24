@@ -4,6 +4,7 @@ page is forgotten without touching its target, and the forget eval's checks are 
 Synthetic vaults only."""
 
 import os
+import time
 
 import pytest
 from test_redaction_ledger import PHRASE, _holding, _seed
@@ -351,3 +352,47 @@ def test_every_named_forget_check_has_its_test():
         if not hasattr(importlib.import_module(mod), name)
     ]
     assert not missing, missing
+
+
+# ---- (4) orphan temp files (R4 package C) --------------------------------------------------
+
+
+def _orphan(path, text, age_s):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.encode())
+    t = time.time() - age_s
+    os.utime(path, (t, t))
+    return path
+
+
+def _forget_canary_page(root):
+    v = Vault(root)
+    v.create_note("note", "tmp-victim", {"title": f"Victim {CANARY}"}, f"About {CANARY}.")
+    return forget.forget(v, "tmp-victim")
+
+
+def test_an_old_orphan_temp_file_holding_the_text_is_deleted_and_counted(root):
+    hit = _orphan(root / ".keepfold" / ".tmp-victim.md.ab12cd34.tmp", f"half Victim {CANARY}", 3600)
+    cache = _orphan(root / ".keepfold" / "tmp" / ".x.json.q1w2e3r4.tmp", f"Victim {CANARY}", 3600)
+    deep = _orphan(
+        root / "notes" / ".y.md.q1w2e3r4.tmp", f"Victim {CANARY}", 3600
+    )  # not a scanned folder
+    out = _forget_canary_page(root)
+    assert not cache.exists() and not hit.exists() and deep.exists()
+    assert out["removed"]["orphans"] == 2
+    assert "interrupted-write temp files deleted" in "\n".join(forget.lines(out))
+
+
+def test_an_old_temp_file_without_the_text_is_kept(root):
+    keep = _orphan(root / ".keepfold" / ".config.yaml.zz99yy88.tmp", "unrelated", 3600)
+    out = _forget_canary_page(root)
+    assert keep.exists()
+    assert "orphans" not in out["removed"]
+
+
+def test_a_fresh_temp_file_holding_the_text_stays_and_the_receipt_says_so(root):
+    live = _orphan(root / ".Today.md.q1w2e3r4.tmp", f"writing Victim {CANARY}", 5)
+    out = _forget_canary_page(root)
+    assert live.exists()
+    assert "orphans" not in out["removed"]
+    assert any("temp file of a write still running" in x for x in out["left"]), out["left"]

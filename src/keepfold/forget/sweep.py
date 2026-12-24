@@ -5,12 +5,15 @@ Returns counts per store, nothing for a store that held nothing."""
 from __future__ import annotations
 
 import json
+import math
 import re
+import time
 from pathlib import Path
 from typing import NamedTuple
 
 from keepfold import logwriter, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
+from keepfold.vault.writing import _stale_tmp
 
 from . import chat_stores, matching, scrub
 
@@ -27,6 +30,7 @@ __all__ = (
     "_sweep_own_pages",
     "_sweep_queued_rows",
     "_sweep_caches",
+    "_sweep_orphans",
     "_sweep_chats",
     "_walk",
     "_sweep_page",
@@ -43,6 +47,7 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # new and bring a forgotten page back (`left` says so). The old index-snapshot.json is swept like
 # any cache now (no core code reads it; ee's team spaces still write one until brief H)
 UNSWEPT = ("watch-files.json",)
+ORPHAN_AGE_S = 600  # a temp file younger than this may be a writer running now
 
 
 class _Targets(NamedTuple):
@@ -159,6 +164,47 @@ def _sweep_caches(vault: Vault, targets: _Targets) -> int:
     return swept
 
 
+def _tmp_files(root: Path):
+    """(path, is old) of each temp file (`vault.writing._stale_tmp`'s names) in the vault
+    folder, `.keepfold/` and `.keepfold/tmp`; old is over ORPHAN_AGE_S."""
+    old_cut = time.time() - ORPHAN_AGE_S
+    for folder in (root, root / ".keepfold", root / ".keepfold" / "tmp"):
+        old = set(_stale_tmp(folder, old_cut))
+        for path in _stale_tmp(folder, math.inf):
+            yield path, path in old
+
+
+def _holds(path: str, pats: list[re.Pattern]) -> bool:
+    try:
+        text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    except OSError:  # removed meanwhile
+        return False
+    return any(p.search(text) for p in pats)
+
+
+def _unlink(path: str) -> bool:
+    try:
+        Path(path).unlink()
+    except OSError:  # taken meanwhile
+        return False
+    return True
+
+
+def _sweep_orphans(vault: Vault, targets: _Targets) -> dict:
+    """The temp files a crashed write left, under the lock: those holding a match that are old
+    are deleted (the page was never replaced by them) and counted as `orphans`; one that is
+    young is a writer's own and stays, counted as `orphans_left`."""
+    pats = [p for p in (targets.pat, targets.chat_pat) if p is not None]
+    out = {"orphans": 0, "orphans_left": 0}
+    if not pats:
+        return out
+    with vault.lock():
+        for path, old in _tmp_files(vault.root):
+            if _holds(path, pats):
+                out["orphans" if old and _unlink(path) else "orphans_left"] += 1
+    return out
+
+
 def _sweep_chats(vault: Vault, chat_pat, chat_needles) -> dict:
     """The transcripts Keepfold keeps and chat_import's records."""
     out = {}
@@ -179,6 +225,7 @@ def _walk(vault: Vault, event, targets: _Targets) -> dict:
     out["pages"] = _sweep_own_pages(vault, targets, ledger)
     _sweep_queued_rows(vault, targets.pat, targets.hashes)
     out["caches"] = _sweep_caches(vault, targets)
+    out |= _sweep_orphans(vault, targets)
     if targets.chat_pat is not None:
         out.update(_sweep_chats(vault, targets.chat_pat, targets.chat_needles))
     return {k: n for k, n in out.items() if n}
