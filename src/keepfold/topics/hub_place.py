@@ -18,7 +18,7 @@ from keepfold.vault import (
     is_private,
 )
 
-from .consts import CONV, MAX_HUBS, PAGE_KINDS, WATCHED
+from .consts import CONV, MAX_HUBS, TOPIC_KINDS, WATCHED
 from .page_facts import _links, conv_line, page_date, page_source
 from .page_text import _find, _parts, _set_section, _topics_line
 
@@ -43,11 +43,11 @@ def _hub_page(vault: Vault, id: str):
 
 
 def page_kind(vault: Vault, id: str) -> str:
-    """Whether the id is a resource or a note."""
-    for k in PAGE_KINDS:
+    """Which kind of page the id is (resource, note, track or concept)."""
+    for k in TOPIC_KINDS:
         if vault.path_for(k, id).is_file():
             return k
-    raise VaultError("unknown_id", f"No resource or note '{id}'; check the id with find.")
+    raise VaultError("unknown_id", f"No page '{id}'; check the id with find.")
 
 
 def _page_change(old: list[str], hubs: list[str]):
@@ -121,8 +121,10 @@ def place(vault: Vault, page_id: str, hubs: list[str], kind: str | None = None) 
         raise VaultError("invalid_argument", f"A page takes at most {MAX_HUBS} topics.")
     with vault.lock():
         kind = kind or page_kind(vault, page_id)
-        if kind not in PAGE_KINDS:
-            raise VaultError("invalid_argument", "Only resources and notes take topics.")
+        if kind not in TOPIC_KINDS:
+            raise VaultError(
+                "invalid_argument", "Only resources, notes, tracks and concepts take topics."
+            )
         note = vault.read(kind, page_id)
         if is_private(note):
             raise VaultError(

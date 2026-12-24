@@ -3362,6 +3362,24 @@
     ],
     "plural": true
   },
+  "Create adds one new note with these lines. The originals stay.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Create files them under these topics. Nothing is deleted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Create makes a Projects topic and files them under it.": {
     "where": [
       "app"
@@ -4826,6 +4844,15 @@
     "plural": false
   },
   "File puts them under {hub}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "File these pages under their topics?": {
     "where": [
       "app"
     ],
@@ -8569,6 +8596,15 @@
     ],
     "files": [
       "src/dash/brain/Stage3D.tsx"
+    ],
+    "plural": false
+  },
+  "Merge these notes into one?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -19371,6 +19407,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "from your notes and courses": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },

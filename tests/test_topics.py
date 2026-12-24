@@ -355,7 +355,7 @@ def test_set_topics(vault):
     async def go(call):
         for bad in ("nope", "p-ax1-0", "a-x-1,a-x-2,a-y-1,b-z-1,b-z-2"):
             assert (await call("keepfold_patch", patch(bad)))["error"] == "invalid_argument", bad
-        assert (await call("keepfold_patch", patch("a-x-1", "two-pointers")))[
+        assert (await call("keepfold_patch", patch("a-x-1", "lc-1")))[  # a problem: no topics
             "error"
         ] == "invalid_argument"
         ok = await call("keepfold_patch", patch("a-x-1, b-z-2"))

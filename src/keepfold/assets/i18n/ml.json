@@ -2852,5 +2852,10 @@
   "A chat that saved a line that may steer an AI can have saved this too.": "AI-യെ നയിച്ചേക്കാവുന്ന വരി സേവ് ചെയ്ത ചാറ്റ് ഇതും സേവ് ചെയ്തിരിക്കാം.",
   "Retire moves the line to Past. Keep it leaves it as it is.": "“അവസാനിപ്പിക്കുക” അമർത്തിയാൽ വരി “Past”-ലേക്ക് പോകും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ അത് അതുപോലെ തുടരും.",
   "Open shows the page. Keep it stops this question.": "“തുറക്കുക” പേജ് കാണിക്കും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ ഈ ചോദ്യം വീണ്ടും വരില്ല.",
-  "Kept. This question will not come back.": "സൂക്ഷിച്ചു. ഈ ചോദ്യം വീണ്ടും വരില്ല."
+  "Kept. This question will not come back.": "സൂക്ഷിച്ചു. ഈ ചോദ്യം വീണ്ടും വരില്ല.",
+  "Merge these notes into one?": "ഈ നോട്ടുകൾ ഒന്നാക്കി ചേർക്കട്ടേ?",
+  "File these pages under their topics?": "ഈ പേജുകൾ അവയുടെ വിഷയങ്ങളിൽ ചേർക്കട്ടേ?",
+  "Create adds one new note with these lines. The originals stay.": "സൃഷ്ടിക്കുക ഈ വരികളുള്ള ഒരു പുതിയ നോട്ട് ചേർക്കും. യഥാർത്ഥ നോട്ടുകൾ അതുപോലെ തുടരും.",
+  "Create files them under these topics. Nothing is deleted.": "സൃഷ്ടിക്കുക ഈ പേജുകളെ ഈ വിഷയങ്ങളിൽ ചേർക്കും. ഒന്നും ഇല്ലാതാക്കില്ല.",
+  "from your notes and courses": "നിങ്ങളുടെ നോട്ടുകളിൽ നിന്നും കോഴ്സുകളിൽ നിന്നും"
 }

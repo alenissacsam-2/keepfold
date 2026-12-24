@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 
 from keepfold import claims
+from keepfold.night import age
 
 from . import changes, claim_rows, limits, near_copies, repeats
 
@@ -79,6 +80,7 @@ class _Cards:
             return self._quoted_guess(r)
         if r["tier"] not in ("confirmed", "legacy", "typed"):
             return None
+        gone = self._lapsed(r)
         last = max(
             [
                 *_CONFIRMED.findall(r["text"]),
@@ -87,14 +89,22 @@ class _Cards:
                 self.back.get(r["id"], {}).get("last", ""),
             ]
         )
-        if last and last < changes.days_before(self.today, days):
-            return {
-                "page": r["page"],
-                "id": r["id"],
-                "text": claim_rows._shown(r["text"]),
-                "since": last,
-            }
+        if gone or (last and last < changes.days_before(self.today, days)):
+            return self._card(r, gone or last, bool(gone))
         return None
+
+    def _lapsed(self, r: dict) -> str | None:
+        """The day a future-tense line's own date passed (night.age), unless a yes reconfirm
+        came after it."""
+        gone = age.lapsed(r["text"], r["day"], self.today)
+        return gone if gone and self.said.get(r["id"], "") <= gone else None
+
+    def _card(self, r: dict, since: str, dated: bool = False) -> dict:
+        """The Still true card of row `r`, `since` the day it went stale; a `dated` line (one
+        that names its own day) shows that year when it is over a year ago."""
+        text = claim_rows._shown(r["text"])
+        text = age.shown(text, since, self.today) if dated else text
+        return {"page": r["page"], "id": r["id"], "text": text, "since": since}
 
     def _quoted_guess(self, r: dict) -> dict | None:
         if r["id"] not in self.asked or str(r["day"] or "~") >= self.guess_cut:

@@ -30,7 +30,7 @@ from keepfold.events import EventLog, local_day
 from keepfold.index import Index
 from keepfold.night import cards, record
 from keepfold.night.ledger import Ledger
-from keepfold.vault import Vault
+from keepfold.vault import Vault, VaultError
 
 PASS = "file"
 LABEL = "File into topics"  # the Status row
@@ -46,6 +46,7 @@ RETRY_S = 24 * 3600
 WAIT_IDLE = "wait_idle"  # a waiting tick's reason: no model in memory, the PC busy or on battery
 WAIT_MODEL = "wait_model"  # the search model is not downloaded
 PROJECTS = "projects"  # the Projects topic: a hub with this title, any case
+MIN_WORDS = 3  # words the owner said in a chat for it to be filed (a one-word chat stays unsure)
 
 
 def band(a: topics.Attach) -> tuple[str, str | None]:
@@ -54,6 +55,24 @@ def band(a: topics.Attach) -> tuple[str, str | None]:
     if a.hub is not None:
         return "sure", a.hub
     return ("unsure" if a.score >= UNSURE else "below"), None
+
+
+def thin(vault: Vault, page: str, kind: str) -> bool:
+    """Did the owner say fewer than MIN_WORDS words in this chat page? A page that is no chat
+    (a synthetic or imported note with no turns to split) is never thin."""
+    from keepfold import safety_net as sn
+    from keepfold.night import proposals
+    from keepfold.textnorm import WORD_RE
+
+    try:
+        note = vault.read(kind, page)
+    except VaultError:
+        return False
+    chat = sn.chat_of(note)
+    if chat is None:
+        return False
+    turns = proposals.user_turns(note, chat)
+    return bool(turns) and sum(len(WORD_RE.findall(t)) for t in turns) < MIN_WORDS
 
 
 def left_alone(events, ledger: Ledger, hubs, now: float | None = None) -> set[str]:
@@ -152,6 +171,7 @@ def file_chats(
                 continue
             a = topics.attach(hv[p], t, cents, margin=margin, floor=floor)
             what, hub = band(a)
+            what, hub = ("unsure", None) if hub and thin(vault, p, n["kind"]) else (what, hub)
             if hub is None:
                 out[what] += 1
                 rest.append((p, a))

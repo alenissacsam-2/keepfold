@@ -2853,5 +2853,10 @@
   "A chat that saved a line that may steer an AI can have saved this too.": "जिस चैट ने AI को भटका सकने वाली पंक्ति सहेजी, उसने यह भी सहेजा हो सकता है।",
   "Retire moves the line to Past. Keep it leaves it as it is.": "“रिटायर करें” दबाने पर पंक्ति “Past” में चली जाती है। “इसे रखें” दबाने पर वह जैसी है वैसी रहती है।",
   "Open shows the page. Keep it stops this question.": "“खोलें” पेज दिखाता है। “इसे रखें” दबाने पर यह सवाल दोबारा नहीं आएगा।",
-  "Kept. This question will not come back.": "रख लिया गया। यह सवाल दोबारा नहीं आएगा।"
+  "Kept. This question will not come back.": "रख लिया गया। यह सवाल दोबारा नहीं आएगा।",
+  "Merge these notes into one?": "इन नोट्स को एक में मिलाएँ?",
+  "File these pages under their topics?": "इन पेजों को उनके विषयों में रखें?",
+  "Create adds one new note with these lines. The originals stay.": "बनाएँ से इन पंक्तियों वाला एक नया नोट जुड़ता है। मूल नोट वैसे ही रहते हैं।",
+  "Create files them under these topics. Nothing is deleted.": "बनाएँ से ये पेज इन विषयों में रखे जाते हैं। कुछ भी हटाया नहीं जाता।",
+  "from your notes and courses": "आपके नोट्स और कोर्स से"
 }

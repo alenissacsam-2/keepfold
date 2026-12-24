@@ -25,6 +25,15 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 
+@pytest.fixture(autouse=True)
+def calm(monkeypatch):
+    """The tick waits for an idle PC on mains (night.tick.queue); these tests run on one."""
+    from keepfold.browse import titles
+
+    monkeypatch.setattr(titles, "idle", lambda *a: True)
+    monkeypatch.setattr(titles, "plugged_in", lambda: True)
+
+
 def _ticks() -> list[threading.Thread]:
     return [t for t in threading.enumerate() if t.name == tick.THREAD and t.is_alive()]
 

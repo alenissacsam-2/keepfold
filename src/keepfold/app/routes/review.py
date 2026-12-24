@@ -5,12 +5,26 @@ mixin and its get/post tables still bind `self.<name>`."""
 
 from __future__ import annotations
 
+import functools
 import sys
 
 from keepfold import ai_apps
 from keepfold.app import actions
 from keepfold.app.routes._common import NotFound
 from keepfold.secret_rules import log_where
+
+
+def _page_title(vault, page: str) -> str:
+    """A night card's source as its plain title: a chat, or a tidy-up's note, track or concept."""
+    from keepfold import render
+    from keepfold.vault import VaultError
+
+    for kind in ("resource", "note", "track", "concept"):
+        try:
+            return render.plain(str(vault.read(kind, page).fields.get("title") or page), 80)
+        except VaultError:
+            continue
+    return page
 
 
 class ReviewRoutes:
@@ -56,28 +70,27 @@ class ReviewRoutes:
         source as its chat's plain title."""
         from keepfold import render
         from keepfold.night import proposals
-        from keepfold.vault import VaultError
 
         off = {p["producer"] for p in view["paused"]}
         hide = (
             *(proposals.TYPES if proposals.PRODUCER in off else ()),
             *(proposals.SYLLABUS if proposals.SYLLABUS_PRODUCER in off else ()),
             *(proposals.COMMITMENT if proposals.COMMITMENT_PRODUCER in off else ()),
+            *(proposals.TIDY if proposals.TIDY_PRODUCER in off else ()),
         )
 
-        def title(s: str) -> str:
-            try:
-                return render.plain(str(v.read("resource", s).fields.get("title") or s), 80)
-            except VaultError:
-                return s
+        title = functools.partial(_page_title, v)
+
+        def shown(p: dict) -> int:  # a tidy-up's diff is longer than a line
+            return 600 if p["type"] in proposals.TIDY else 120
 
         return [
             {
                 "pid": p["pid"],
                 "type": p["type"],
                 "day": p.get("day"),
-                "before": render.plain(p["before"]) if p.get("before") else None,
-                "after": render.plain(str(p.get("after") or p.get("title") or "")),
+                "before": render.plain(p["before"], shown(p)) if p.get("before") else None,
+                "after": render.plain(str(p.get("after") or p.get("title") or ""), shown(p)),
                 "why": render.plain(str(p.get("why") or ""), 80),
                 "sources": [title(s) for s in p.get("sources") or ()],
             }

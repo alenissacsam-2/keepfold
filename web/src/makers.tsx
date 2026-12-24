@@ -179,17 +179,20 @@ export function makers(cx: Cx) {
   });
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
   const NIGHT_ASK: Record<string, string> = { decision: t('Save this decision from your chats?'), project: t('Start this project from your chats?'),
-    syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?') };
+    syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?'),
+    merge_notes: t('Merge these notes into one?'), hub_pages: t('File these pages under their topics?') };
+  // a tidy-up (night.consolidate, night.hubs) is about pages, not chats: what Create does differs
+  const TIDY_CHANGE: Record<string, string> = { merge_notes: t('Create adds one new note with these lines. The originals stay.'), hub_pages: t('Create files them under these topics. Nothing is deleted.') };
   // a commitment's card names what it is: a deadline, a promise or a reminder (night.commitments' `why`)
   const COMMIT_ASK: Record<string, string> = { promised: t('Add this promise from your chat?'), 'remind me': t('Add this reminder from your chat?') };
   const night = (p: X): CardSpec => {
     const ask = (p.type === 'commitment' ? COMMIT_ASK[p.why] || t('Add this deadline from your chat?') : NIGHT_ASK[p.type]) || t('Add this from your chats?');
-    const syl = String(p.type).startsWith('syllabus_');
+    const syl = String(p.type).startsWith('syllabus_'), tidy = !!TIDY_CHANGE[p.type];
     const say = (answer: string) => ({ pid: p.pid, answer });
     return {
-      id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: syl ? t('from your syllabus') : t('from {chats}', { chats: chats(p.sources.length) }),
-      diff: { before: p.before, after: p.after }, change: t('Create writes the page. Dismiss drops the suggestion.'),
-      lines: [...(p.why ? [syl ? t('Why: {why}.', { why: p.why }) : t('Why: you wrote “{why}” in a chat.', { why: p.why })] : []), t('Sources: {text}', { text: p.sources.join(', ') })],
+      id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: syl ? t('from your syllabus') : tidy ? t('from your notes and courses') : t('from {chats}', { chats: chats(p.sources.length) }),
+      diff: { before: p.before, after: p.after }, change: TIDY_CHANGE[p.type] || t('Create writes the page. Dismiss drops the suggestion.'),
+      lines: [...(p.why ? [syl || tidy ? t('Why: {why}.', { why: p.why }) : t('Why: you wrote “{why}” in a chat.', { why: p.why })] : []), t('Sources: {text}', { text: p.sources.join(', ') })],
       acts: [a(t('Create'), t('Create: {text}', { text: p.after }), 'y', go('keep', '/api/review/night', say('create'), t('Created.'), t('Created {n} pages.'))),
         a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
