@@ -210,7 +210,7 @@ def _shell_hits(command: str, root: str, cwd: str) -> bool:
     if _GIT_HISTORY.search(flat) and (root.replace("\\", "/") in flat or _under(_norm(cwd), root)):
         return True
     if (
-        _TOKEN_HEADER in flat
+        _TOKEN_HEADER in flat.lower()  # header names are case-blind; normcase lowers on Windows
         or any(s.replace("\\", "/") in flat for s in _secret_paths())
         or _SECRET_HOME.search(flat)
     ):
