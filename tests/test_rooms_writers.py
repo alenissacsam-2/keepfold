@@ -34,17 +34,17 @@ def legacy_folders(root) -> list[str]:
     return [d for d in (*LEGACY, "archive") if (root / d).exists()]
 
 
-def test_init_defaults_to_the_old_layout(tmp_path):
-    _init(tmp_path / "v")
+def test_init_can_still_make_the_old_layout(tmp_path):
     root = tmp_path / "v"
+    _init(root, layout="legacy")
     assert (root / "me" / "profile.md").is_file() and (root / "views" / "Due.base").is_file()
     assert vault_format.layout(root) is None
     assert vault_format.state(root).vault_format == 1
 
 
-def test_init_rooms_makes_a_rooms_vault(tmp_path):
+def test_init_makes_a_rooms_vault_by_default(tmp_path):
     root = tmp_path / "v"
-    _init(root, layout="rooms")
+    _init(root)
     stamp = json.loads((root / ".keepfold" / "format.json").read_text("utf-8"))
     assert stamp["layout"] == "rooms-1" and stamp["format"] == 2
     assert (root / "1-me" / "profile.md").is_file() and (
@@ -76,7 +76,7 @@ def test_init_rooms_rerun_changes_nothing(tmp_path):
 
 def test_init_never_puts_me_back_in_a_moved_vault_and_doctor_passes(tmp_path):
     root = tmp_path / "v"
-    _init(root)
+    _init(root, layout="legacy")
     move_to_rooms(Vault(root))
     _init(root)  # the rerun every upgrade does
     assert not (root / "me").exists() and (root / "1-me" / "profile.md").is_file()
@@ -91,9 +91,9 @@ def test_init_rooms_on_a_vault_with_notes_keeps_its_layout_and_says_how_to_move(
     from keepfold.cli.scaffold import init_vault
 
     root = tmp_path / "v"
-    init_vault(root)
+    init_vault(root, layout="legacy")
     _, _, warned = init_vault(root, layout="rooms")
-    assert vault_format.layout(root) is None and any("layout rooms" in w for w in warned)
+    assert vault_format.layout(root) is None and any("move-to-rooms" in w for w in warned)
 
 
 def test_the_tools_write_room_folders_in_a_rooms_vault(tmp_path, monkeypatch):

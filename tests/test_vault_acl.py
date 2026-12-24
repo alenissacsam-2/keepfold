@@ -45,7 +45,7 @@ def test_vault_acl_new_vault_is_owner_only(tmp_path):
     _, _, warned = cli._init(root)
     assert not any("permissions" in w for w in warned), warned
     assert owner_only(root)
-    note = root / "me" / "x.md"
+    note = root / "1-me" / "x.md"
     note.write_text("still mine")  # the owner is never locked out
     assert note.read_text() == "still mine"
     if WIN:

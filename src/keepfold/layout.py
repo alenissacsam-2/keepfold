@@ -389,6 +389,12 @@ def _check(vault: Vault, journal: _Journal, undo: bool) -> None:
         raise VaultError("invalid_argument", "This vault is already in the rooms layout.")
 
 
+def leftover(vault: Vault) -> int:
+    """Pages still in an old kind folder (a synced device or an older Keepfold wrote them there
+    after a move); a move run again takes them into the room folders."""
+    return sum(_count(vault.root / old) for old, _ in PAIRS)
+
+
 def run(vault: Vault, *, apply: bool = False, undo: bool = False) -> dict:
     """Plan (and with `apply`, do) the move to rooms, or (`undo`) back. A dry run when not
     `apply`. Returns the plan, plus on apply {"backup", "kept", "links", "undo"}. VaultError:
@@ -397,6 +403,8 @@ def run(vault: Vault, *, apply: bool = False, undo: bool = False) -> dict:
     from keepfold import chat_import
 
     journal = _Journal(vault)
+    if not undo and journal.data["state"] == "done" and leftover(vault):
+        journal.data.update(state="moving", done=[], backup=None)  # a tidy-up run: same steps again
     _check(vault, journal, undo)
     if not apply:
         return {**plan(vault), "dry_run": True}

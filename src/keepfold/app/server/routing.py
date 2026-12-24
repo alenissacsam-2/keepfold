@@ -89,6 +89,8 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/home/fact": "home_fact",
     "/api/vault/doctor": "doctor",
     "/api/vault/git": "git_settings",
+    "/api/vault/rooms/plan": "rooms_plan",
+    "/api/vault/rooms/move": "rooms_move",
     "/api/config/restore": "config_restore",
     "/api/open": "open",
     "/api/setup/vault": "setup_vault",

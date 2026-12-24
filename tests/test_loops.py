@@ -325,11 +325,11 @@ def test_init_adds_portrait_template_once(tmp_path):
     from keepfold.cli import app
 
     r = tmp_path / "v"
-    CliRunner().invoke(app, ["init", str(r)])
+    CliRunner().invoke(app, ["init", str(r), "--layout", "legacy"])
     p = r / "me" / "portrait.md"
     assert "monthly portrait" in p.read_text("utf-8")
     p.write_text("mine\n", encoding="utf-8")
-    CliRunner().invoke(app, ["init", str(r)])
+    CliRunner().invoke(app, ["init", str(r), "--layout", "legacy"])
     assert p.read_text("utf-8") == "mine\n"
 
 

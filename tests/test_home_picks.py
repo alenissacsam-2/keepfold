@@ -22,7 +22,7 @@ HOSTILE = '<img src=x onerror=alert(1)> "quoted" [x](http://evil.test)'
 @pytest.fixture
 def fresh(tmp_path):
     root = tmp_path / "Keepfold"
-    cli._init(root, default=True)
+    cli._init(root, default=True, layout="legacy")
     return root
 
 

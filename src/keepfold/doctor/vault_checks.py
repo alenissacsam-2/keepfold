@@ -18,6 +18,7 @@ __all__ = (
     "check_exclude",
     "check_file_guard",
     "check_me_pages",
+    "check_layout",
     "SYNC_COPY_FIX",
     "check_sync_copies",
     "check_sync",
@@ -115,6 +116,32 @@ def check_me_pages(root: Path) -> tuple[str, str, str, str]:
             f"Run `keepfold init {root}`; it adds missing pages and changes nothing else.",
         )
     return "PASS", "me/ pages", f"{len(ME_PAGES)} present", ""
+
+
+def check_layout(root: Path) -> tuple[str, str, str, str]:
+    """Where the pages live: a rooms vault with pages left in old kind folders gets a WARN (a
+    synced device wrote them); a vault never moved gets a hint to move it."""
+    from keepfold import layout, vault_format
+
+    name, v = "Room folders", Vault(root)
+    if vault_format.layout(root) != vault_format.ROOMS_LAYOUT:
+        if not layout.leftover(v):
+            return "PASS", name, "no notes yet", ""
+        return (
+            "PASS",
+            name,
+            "your notes are in the old kind folders; "
+            "`keepfold vault move-to-rooms` moves them into room folders",
+            "",
+        )
+    if left := layout.leftover(v):
+        return (
+            "WARN",
+            name,
+            f"{left} pages still in old folders",
+            "Run `keepfold vault move-to-rooms --apply`; it moves them into their room folders.",
+        )
+    return "PASS", name, "all pages are in room folders", ""
 
 
 SYNC_COPY_FIX = "Open both, keep what you want in the original, delete the copy."

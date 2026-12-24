@@ -303,7 +303,7 @@ function PackRow({ p }: { p: Pack }) {
     const f = requestAnimationFrame(() => { area.current?.focus(); area.current?.select(); });
     return () => cancelAnimationFrame(f);
   }, [pick]);
-  if (!p.sizes.some((s) => s.text)) return <SettingsRow label={name} detail={t('Nothing to pack yet: add lines to me/core.md or me/preferences.md.')} />;
+  if (!p.sizes.some((s) => s.text)) return <SettingsRow label={name} detail={t('Nothing to pack yet: add lines to your core or preferences page.')} />;
   const cur = p.sizes.find((s) => s.chars === chars) ?? p.sizes[0];
   const changed = cur.changed && copied !== cur.hash;
   const sizeLabel = (s: Size) => <>{n0(s.chars)}<span className="visually-hidden"> {t('characters')}</span></>;

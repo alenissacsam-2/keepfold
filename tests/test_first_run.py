@@ -24,7 +24,7 @@ GOAL, STUDY = "Clear the GATE exam by Feb 2027", "B.Tech biotech, 3rd year"
 def fresh(tmp_path):
     """A vault as the first run's notes folder makes it (`keepfold init`)."""
     root = tmp_path / "Keepfold"
-    cli._init(root, default=True)
+    cli._init(root, default=True, layout="legacy")
     return root
 
 

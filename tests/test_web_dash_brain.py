@@ -65,7 +65,7 @@ def demo(tmp_path_factory) -> dict:
         # ~/.keepfold at the vault it makes: never the real one
         mp.setattr(Path, "home", classmethod(lambda cls: fake_home))
         mp.setattr(taint, "config", lambda: {"git": {"enabled": False}})
-        _init(root)
+        _init(root, layout="legacy")
         mp.setattr(taint, "config", dict)
         mod.main([str(root), "--force"])
         data = dashboard.build(Vault(root), now=datetime.now(UTC))

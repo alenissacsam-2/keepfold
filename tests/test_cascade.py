@@ -85,7 +85,7 @@ class World:
     """A fresh vault and its server core on a clock, driven through the tools as a chat does."""
 
     def __init__(self, root):
-        cli._init(root)
+        cli._init(root, layout="legacy")
         self.root, self.now = root, [datetime(2026, 6, 1, 6, tzinfo=UTC)]
         self.k = Keepfold(Vault(root))
         self.k.sessions.clock = lambda: self.now[0]

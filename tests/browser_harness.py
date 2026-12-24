@@ -132,7 +132,7 @@ def demo_vault(tmp_path, monkeypatch) -> Path:
     # no git: nothing here reads the history, and a `git init` per test timed out (60 s, a hung
     # git on a loaded Windows runner) in CI
     monkeypatch.setattr(taint, "config", lambda: {"git": {"enabled": False}})
-    _init(root)
+    _init(root, layout="legacy")
     monkeypatch.setattr(taint, "config", dict)
     demo.main([str(root)])
     return root

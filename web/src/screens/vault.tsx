@@ -18,7 +18,10 @@ type V = {
   path?: string | null; ok?: boolean; temp?: boolean; notes?: number; last_index?: string | null; backups?: number;
   exists?: boolean; last_backup?: string | null; backup_folder?: string | null; restore_test?: [string, string] | null;
   git?: { enabled: boolean; private_browsing: boolean };
+  rooms?: { on: boolean; left?: number; undo?: boolean } | null;
 };
+// the dry run of the move into room folders (counts only): shown to confirm before anything moves
+type Plan = { folders: number; pages: number; links: number; clashes: number; mb: number; free_mb: number };
 
 const RECONNECT = t('Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.');
 const VAULT_HELP = t('Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.');
@@ -26,6 +29,7 @@ const TEST = 'Testing the newest backup'; // the server's job name, compared, ne
 
 // the change-folder field's state lives above the screen (app.js vaultChange): it survives a redraw
 const vc = createStore({ open: false, text: '', reconnect: false });
+const rooms = createStore<{ plan: Plan | null }>({ plan: null });
 const jobFailed = (j: { error?: string | null; result?: { ok?: boolean; cancelled?: boolean; need?: string } | null }) => {
   const r = j.result || {};
   return !!j.error || (r.ok === false && !r.cancelled && !r.need);
@@ -38,7 +42,10 @@ onJobEnd.push((j) => {
     vc.set({ open: false, text: '', reconnect: !!r.reconnect }); // AI apps still name the old folder: Connect's Apply moves them
     if (r.reconnect) toast(`${t('Keepfold now uses {path}.', { path: r.vault })} ${RECONNECT}`, { long: true, action: [t('Open Connect AI apps'), () => show('connect', true)] });
     else toast.ok(t('Keepfold now uses {path}.', { path: r.vault }));
-  } else if (j.section === 'connect') vc.set({ reconnect: false });
+  } else if (j.name === 'Checking the room folders') rooms.set({ plan: j.result as unknown as Plan }); // server.rooms_plan's job
+  else if (j.name === 'Moving to room folders') toast.ok(t('Your notes are in room folders. Undo is under Room folders.'));
+  else if (j.name === 'Moving back to kind folders') toast.ok(t('Your notes are back in one folder for each kind.'));
+  else if (j.section === 'connect') vc.set({ reconnect: false });
   // a backup kept, or one that restores, is memory kept: the save pulse plays once
   if (route.get().current === 'vault' && (j.name === 'Backing up your notes folder' || j.name === TEST)) {
     setTimeout(() => savePulse(document.getElementById('backups-row')), 0);
@@ -102,6 +109,46 @@ function backupsLine(d: V) {
 
 const noteCount = (n: number) => tn(Number(n), '{n} note', '{n} notes');
 
+// Room folders row: asks first (the dry run), moves only on "Move now", offers Undo after
+function Rooms({ r }: { r: NonNullable<V['rooms']> }) {
+  const { plan } = useStore(rooms);
+  const left = r.left ?? 0;
+  const ask = () => job('/api/vault/rooms/plan', {});
+  const cancel = () => { rooms.set({ plan: null }); setTimeout(() => document.getElementById('rooms-ask')?.focus(), 0); };
+  return (
+    <>
+      {!r.on && (
+        <SettingsRow id="row-rooms" label={t('Room folders')}
+          detail={t('Your notes sit in one folder for each kind. Room folders gather them by purpose: you, goals, projects, knowledge, people and episodes. Note names and links stay the same, and you can undo it.')}
+          actions={<Button id="rooms-ask" onClick={ask}>{t('Move to room folders')}</Button>} />
+      )}
+      {r.on && left > 0 && (
+        <SettingsRow id="row-rooms" state={<State s="warn" />} label={t('Room folders')}
+          detail={tn(left, '{n} note is still in an old folder, probably from another device. Moving again puts it in its room.', '{n} notes are still in old folders, probably from another device. Moving again puts them in their rooms.')}
+          actions={<Button id="rooms-ask" variant="primary" onClick={ask}>{t('Move to room folders')}</Button>} />
+      )}
+      {r.on && left === 0 && (
+        <SettingsRow id="row-rooms" label={t('Room folders')} detail={t('Your notes are in room folders.')}
+          actions={r.undo ? <Button variant="quiet" onClick={() => job('/api/vault/rooms/move', { undo: true })}>{t('Undo the move')}</Button> : undefined} />
+      )}
+      {plan && (
+        <Unfold>
+          <div className="st-change" id="rooms-confirm" role="group" aria-label={t('Move your notes into room folders?')}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
+            <p>{t('Move your notes into room folders?')}</p>
+            <p className="help">{tn(plan.pages, '{n} note in {folders} folders will move.', '{n} notes in {folders} folders will move.', { folders: plan.folders })} {t('Keepfold backs up your notes first ({mb} MB used, {free} MB free). Close Obsidian before you start.', { mb: plan.mb, free: plan.free_mb })}</p>
+            {plan.clashes > 0 && <p className="help">{tn(plan.clashes, '{n} file is in both an old and a new folder. Keepfold leaves it where it is if the two differ.', '{n} files are in both an old and a new folder. Keepfold leaves them where they are if the two differ.')}</p>}
+            <div className="inline">
+              <Button variant="primary" onClick={() => { rooms.set({ plan: null }); void job('/api/vault/rooms/move', { undo: false }); }}>{t('Move now')}</Button>
+              <Button variant="quiet" onClick={cancel}>{t('Cancel')}</Button>
+            </div>
+          </div>
+        </Unfold>
+      )}
+    </>
+  );
+}
+
 function Folder({ d }: { d: V }) {
   const { open, reconnect } = useStore(vc);
   // at most one primary on the board: the first warning's fix
@@ -145,6 +192,7 @@ function Folder({ d }: { d: V }) {
           <Button onClick={() => job('/api/vault/backup', {})}>{t('Back up notes folder')}</Button>
           <Button onClick={() => job('/api/backup/verify', {})}>{t('Test the newest backup')}</Button>
         </>} />
+      {d.rooms && <Rooms r={d.rooms} />}
       <SettingsRow id="row-health" label={t('Health')} detail={t('Checks that Keepfold and your notes folder are working, and finds common problems.')}
         actions={<Button onClick={() => job('/api/vault/doctor', {})}>{t('Check for problems')}</Button>} />
     </Panel>
