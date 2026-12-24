@@ -13,6 +13,12 @@ the incoming text becomes a copy beside the page that `sync_copies` and `sync_re
 neither side's text is lost and no note ever holds conflict markers. Text that was forgotten
 (`sync_resolve.forgotten`) is refused. Every write goes through `keepfold.vault`.
 
+A page deleted here travels as `{kind, id, rel, deleted: True, base}` (`base`: the text's hash the
+relay last agreed). The receiver deletes its copy only when it still has that hash, so an edit
+made there is kept (and goes back as the page), and what it deletes is in its git history (the
+round commits it). A forgotten page is never sent as a deletion: the forget has its own, stronger
+path (`forget.sweep_synced`).
+
 Shortcut: a page rewritten with the same size inside one mtime tick is not seen until it changes
 again (the vault's own parse cache has the same limit).
 """
@@ -64,7 +70,8 @@ def _record(entry: os.DirEntry, was: dict | None) -> dict | None:
 
 def scan(vault: Vault, state: dict) -> None:
     """Bring the state's record of the vault's pages up to date: pages that changed are read and
-    hashed, pages that went are dropped. A page's agreed hash (`k`) is kept."""
+    hashed, pages that went are dropped (one that had an agreed hash is a deletion to send,
+    `state["deleted"]`, until it is sent or the page is back). Each page keeps its agreed hash."""
     old, seen = state["pages"], {}
     for kind in (k for k in Vault.KIND_DIRS if k not in SKIP_KINDS):
         for entry in vault.note_entries(kind):
@@ -74,6 +81,12 @@ def scan(vault: Vault, state: dict) -> None:
             key = page_key(kind, page_id)
             if record := _record(entry, old.get(key)):
                 seen[key] = record
+    deleted = state["deleted"]
+    for key in seen:
+        deleted.pop(key, None)  # the page is back
+    for key, entry in old.items():
+        if key not in seen and entry["k"]:
+            deleted[key] = entry["k"]
     state["pages"] = seen
 
 
@@ -81,14 +94,19 @@ def settle_all(state: dict) -> None:
     """Take every page as agreed (a device with nobody to send to: what it has now is the start)."""
     for entry in state["pages"].values():
         entry["k"] = entry["h"]
+    state["deleted"].clear()
 
 
-def pending(vault: Vault, state: dict, tomb: tombstone.Tombstone) -> list[dict]:
-    """Each page that changed since it was last agreed, as it goes in a
-    bundle: `{kind, id, rel, text, base}`. A page holding forgotten text is left out."""
+def pending(
+    vault: Vault, state: dict, tomb: tombstone.Tombstone, *, everything: bool = False
+) -> list[dict]:
+    """Each page that changed since it was last agreed, as it goes in a bundle: `{kind, id, rel,
+    text, base}`, then each deletion `{kind, id, rel, deleted, base}`. A page holding forgotten text
+    is left out, and a forgotten page's deletion. `everything`: every page, no deletions (a
+    catch-up for a device that has none of the earlier bundles)."""
     out = []
     for key, entry in sorted(state["pages"].items()):
-        if entry["h"] == entry["k"]:
+        if entry["h"] == entry["k"] and not everything:
             continue
         kind, page_id = key.split(":", 1)
         path = vault.path_for(kind, page_id)
@@ -98,14 +116,24 @@ def pending(vault: Vault, state: dict, tomb: tombstone.Tombstone) -> list[dict]:
             continue
         page = {"kind": kind, "id": page_id, "rel": rel, "text": text, "base": entry["k"]}
         out.append(page)
+    for key, base in sorted({} if everything else state["deleted"].items()):
+        kind, page_id = key.split(":", 1)
+        rel = vault.path_for(kind, page_id).relative_to(vault.root).as_posix()
+        if tomb.page(rel):
+            state["deleted"].pop(key)  # a forget's own path deletes it on the others
+        else:
+            out.append({"kind": kind, "id": page_id, "rel": rel, "deleted": True, "base": base})
     return out
 
 
 def mark_sent(state: dict, sent: list[dict]) -> None:
     """The pages in a written bundle are agreed at the hash of the text they were sent with; one
-    edited since still differs and goes again."""
+    edited since still differs and goes again. A deletion in it is sent."""
     for page in sent:
-        if entry := state["pages"].get(page_key(page["kind"], page["id"])):
+        key = page_key(page["kind"], page["id"])
+        if page.get("deleted"):
+            state["deleted"].pop(key, None)
+        elif entry := state["pages"].get(key):
             entry["k"] = digest(page["text"])
 
 
@@ -121,7 +149,7 @@ def _valid(page: object) -> bool:
         and page["kind"] not in SKIP_KINDS
         and isinstance(page.get("id"), str)
         and bool(ID_RE.fullmatch(page["id"]))
-        and isinstance(page.get("text"), str)
+        and (isinstance(page.get("text"), str) or page.get("deleted") is True)
         and (page.get("base") is None or bool(_HASH.fullmatch(str(page.get("base")))))
     )
 
@@ -153,8 +181,11 @@ def apply(
     "bad" (not a page)."""
     if not _valid(page):
         return "bad"
-    kind, page_id, text = page["kind"], page["id"], page["text"]
+    kind, page_id = page["kind"], page["id"]
     path = vault.path_for(kind, page_id)
+    if page.get("deleted"):
+        return _apply_deleted(vault, state, path, page_key(kind, page_id), page.get("base"))
+    text = page["text"]
     if sync_resolve.forgotten(tomb, path.relative_to(vault.root).as_posix(), text):
         return "refused"
     exists, outcome = path.is_file(), []
@@ -175,6 +206,27 @@ def apply(
     if outcome[-1] != "conflict":
         _settle(state, page_key(kind, page_id), path, digest(text))
     return outcome[-1]
+
+
+def _apply_deleted(vault: Vault, state: dict, path: Path, key: str, base: str | None) -> str:
+    """A deletion that arrived: "deleted" (the page had the sender's `base` text and is gone, in
+    the next commit), "same" (it was not here), or "kept" (it was changed here: it stays and goes
+    back to the sender as a page, since its hash is no longer the agreed one)."""
+    local = _read(path) if path.is_file() else None
+    if local is not None and digest(local) != base:
+        if key in state["pages"]:
+            state["pages"][key]["k"] = None  # not agreed: it goes back to the sender as a page
+        return "kept"
+    try:
+        if local is not None:
+            vault.remove(path)
+    except VaultError as e:
+        if e.code == "invalid_argument":
+            return "refused"
+        raise
+    state["pages"].pop(key, None)
+    state["deleted"].pop(key, None)
+    return "same" if local is None else "deleted"
 
 
 def _write_copy(vault: Vault, path: Path, text: str, signer: str, when: datetime) -> Path:
