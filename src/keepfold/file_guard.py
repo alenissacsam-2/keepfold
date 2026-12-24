@@ -1,7 +1,8 @@
 """`keepfold file-guard`: the plugin's opt-in PreToolUse hook for Claude Code's file tools.
 
 The vault is plain files, so an agent with Read, Grep or Bash could open a private page, the
-private browsing pages or `.keepfold/` without asking the MCP gate. With `guard.file_reads: true`
+private browsing pages, `.keepfold/`, the vault's git history, the raw source of a private
+resource or the saved chats without asking the MCP gate. With `guard.file_reads: true`
 in ~/.keepfold/config.yaml (and the marker file `marker()`, which the plugin's shell tests first)
 this hook denies those paths; everything else passes silently. It runs
 only for the agent (Claude Code calls it), never for the user's own shell or editor.
@@ -14,11 +15,17 @@ A page under a private subject (`planner.hidden`: a concept in a private area, a
 one) is denied too. That is the one check that loads the catalog, and only for a vault page the
 cheap checks let through.
 
+While the guard is on, Write, Edit and MultiEdit of `file-guard.on` and `config.yaml`, and a
+command naming either with a write word (`rm`, `del`, `>`, `sed -i`, `Set-Content`,
+`Remove-Item`), are denied, so an agent cannot switch the guard off; reading `config.yaml` stays
+allowed. A command naming the vault (or run from inside it) with a git history reader (`git log`,
+`show`, `diff`, `blame`, `grep`, ...) is denied: the history holds old versions of private pages.
+
 shortcut: a Grep on a vault folder is denied whole (it would read private pages below it), a Bash
 command is judged by its text (paths it builds at run time, a wildcard or a copy by another tool
-get through), and a Glob only lists names. Fails open: a config that cannot be read means no
-guard, with a line in the crash log (the privacy rules that fail closed are the MCP gate's, not
-this hook's).
+get through), and a Glob only lists names. The guard is a speed bump, not a sandbox. Fails open:
+a config that cannot be read means no guard, with a line in the crash log (the privacy rules
+that fail closed are the MCP gate's, not this hook's).
 """
 
 from __future__ import annotations
@@ -37,12 +44,23 @@ REASON = (
 )
 _TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Grep", "Glob"}
 _SHELLS = {"Bash", "PowerShell"}
+_WRITERS = {"Write", "Edit", "MultiEdit"}
 _PATH_KEYS = ("file_path", "notebook_path", "path")
 _TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps them equal)
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
 _SECRET_HOME = re.compile(  # the same files named through a home shorthand
     r"(?<![\w.-])(~|\$home|\$env:userprofile|%userprofile%)/\.keepfold/(app\.json|keys|sync|team\.json)\b",
     re.IGNORECASE,
+)
+# `git` then its options (an option's value may be quoted) then a subcommand that prints history
+_GIT_HISTORY = re.compile(
+    r"""\bgit(?:\s+-[-\w]+(?:=\S+)?(?:\s+(?!-)(?:"[^"]*"|'[^']*'|\S+))?)*\s+"""
+    r"(?:log|show|cat-file|diff|archive|blame|grep|reflog|stash|bundle)\b",
+    re.IGNORECASE,
+)
+# a command that changes a file: a write word, or a redirect (`2>&1` is not one)
+_WRITE_WORD = re.compile(
+    r"(?<![\w.-])(?:rm|del|sed\s+-i|set-content|remove-item)(?![\w-])|(?<![\d&])>", re.IGNORECASE
 )
 _MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
 _TOKEN_HEADER = (
@@ -124,9 +142,16 @@ def _secret_paths() -> tuple[str, ...]:
     """Files and folders of ~/.keepfold that hold a secret, so an agent must not read them: the
     app's per-launch token (app.json: whoever has it can call the local app's API), the OS-store
     fallback and recovery keys (keys/), the sync device state (sync/) and the team credentials
-    (team.json). config.yaml holds settings only, so it stays readable."""
+    (team.json), and the folder of the saved chats. config.yaml holds settings only, so it stays
+    readable (but not writable: `_guard_files`)."""
     home = Path.home() / ".keepfold"
-    return tuple(_norm(home / n) for n in ("app.json", "keys", "sync", "team.json"))
+    # `chats.export_root()`'s rule, kept here so the hook imports no vault code (a test keeps
+    # them equal)
+    chat_export = os.environ.get("KEEPFOLD_CHAT_EXPORT_DIR") or home / "claude-chat"
+    return (
+        *(_norm(home / n) for n in ("app.json", "keys", "sync", "team.json")),
+        _norm(chat_export),
+    )
 
 
 def _secret(path, cwd: str, search: bool = False) -> bool:
@@ -138,16 +163,32 @@ def _secret(path, cwd: str, search: bool = False) -> bool:
 
 
 def protected(path, root: str, cwd: str) -> bool:
-    """`path` (relative ones from `cwd`) is inside the vault `root` and is `.keepfold/`,
-    `browse/private/` or a private page."""
+    """`path` (relative ones from `cwd`) is inside the vault `root` and is `.keepfold/`, `.git/`,
+    `browse/private/`, a private page or the raw source of a private resource."""
     p = _norm(Path(cwd) / str(path))
     if not _under(p, root):
         return False
     return (
-        _under(p, os.path.join(root, ".keepfold"))
+        any(_under(p, os.path.join(root, d)) for d in (".keepfold", ".git"))
         or _under(p, os.path.join(root, "browse", "private"))
         or _private_page(Path(p), root)
+        or _private_raw(Path(p), root)
         or _hidden_subject(Path(p), root)
+    )
+
+
+def _private_raw(p: Path, root: str) -> bool:
+    """`p` is a file under `raw/` that a private resource page names as its `source` (the raw
+    file's name is the page's id). A raw file no page names stays readable."""
+    if not _under(str(p), os.path.join(root, "raw")):
+        return False
+    from keepfold.vault import Vault
+
+    return any(
+        (page := Path(root, d, p.stem + ".md")).is_file()
+        and (_fields(page) or {}).get("source") == f"raw/{p.name}"
+        and _private_page(page, root)
+        for d in Vault.dirs("resource")
     )
 
 
@@ -157,8 +198,17 @@ def _search_covers(path, root: str, cwd: str) -> bool:
     return _under(p, root) and Path(p).is_dir()
 
 
+def _guard_files() -> tuple[str, ...]:
+    """The files that switch the guard on (`marker()`) and hold its setting (config.yaml)."""
+    return tuple(_norm(f) for f in (marker(), taint._config_path()))
+
+
 def _shell_hits(command: str, root: str, cwd: str) -> bool:
-    flat = os.path.normcase(command.replace("\\", "/"))
+    flat = os.path.normcase(command).replace("\\", "/")  # normcase turns / into \ on Windows
+    if any(n in flat for n in ("file-guard.on", "config.yaml")) and _WRITE_WORD.search(flat):
+        return True
+    if _GIT_HISTORY.search(flat) and (root.replace("\\", "/") in flat or _under(_norm(cwd), root)):
+        return True
     if (
         _TOKEN_HEADER in flat
         or any(s.replace("\\", "/") in flat for s in _secret_paths())
@@ -166,11 +216,11 @@ def _shell_hits(command: str, root: str, cwd: str) -> bool:
     ):
         return True
     base = root.replace("\\", "/")
-    for tail in ("/.keepfold", "/browse/private"):
-        if base + tail in flat:
-            return True
+    if re.search(re.escape(base) + r"/(\.keepfold|browse/private|\.git(?![\w.-]))", flat):
+        return True
     # relative names from inside the vault
-    if _under(_norm(cwd), root) and re.search(r"(?<![\w.-])(\.keepfold|browse/private)\b", flat):
+    inside = r"(?<![\w.-])(\.keepfold\b|browse/private\b|\.git(?![\w.-]))"
+    if _under(_norm(cwd), root) and re.search(inside, flat):
         return True
     return any(protected(w, root, cwd) for w in _MD_WORD.findall(command.replace("\\", "/")))
 
@@ -198,6 +248,8 @@ def _hits(tool: str, args: dict, root: str, cwd: str) -> bool:
         return _shell_hits(str(args.get("command", "")), root, cwd)
     paths = [args[k] for k in _PATH_KEYS if isinstance(args.get(k), str)]
     if any(_secret(p, cwd, tool == "Grep") for p in paths):
+        return True
+    if tool in _WRITERS and any(_norm(Path(cwd) / p) in _guard_files() for p in paths):
         return True
     if tool == "Grep":
         paths = paths or [cwd]
