@@ -125,6 +125,8 @@ def recall_cmd(
         typer.echo(notice, err=True)
     if explain:
         _trace_head(q, ex, keep is not None)
+        for word in semantic.unmatched(idx, q.topic):
+            typer.echo(f'  no match: "{word}" is in no page (a typo?)')
     parts, misses = (
         semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None else ([], [])
     )

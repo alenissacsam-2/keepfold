@@ -4,13 +4,17 @@ Read only: shows why each hit scored what it did and why the best near misses mi
 
 from __future__ import annotations
 
+import re
+
 from keepfold import seams
 from keepfold.index import Index, _one_line
+from keepfold.textnorm import normalize_for_search
 
 from . import chunking, fusion_table, page_weights
 
 __all__ = [
     "explained",
+    "unmatched",
 ]
 
 
@@ -121,3 +125,19 @@ def _best_misses(index: Index, explain: dict, shown: set[str], misses: int) -> l
         (i for i in set(raw_cos) | set(kw) | set(ph) if i in index._notes and i not in shown),
         key=lambda i: (-would(i), i),
     )[:misses]
+
+
+_DOTTED = re.compile(r"\w+\.[a-z]{2,5}")
+
+
+def unmatched(index: Index, query: str) -> list[str]:
+    """The identifiers of `query` (snake_case, a code or roll number with a digit, a file name)
+    that no page holds exactly, so a mistyped one reads as "no match" and not as a weak hit.
+    Read-only; the ranking never looks at it."""
+    if not seams.allowed(index.vault.root, "read"):
+        return []
+    words = (w.strip(".") for w in re.findall(r"[\w.]+", normalize_for_search(query or "")))
+    ids = (
+        w for w in words if "_" in w or any(c.isdigit() for c in w) or _DOTTED.fullmatch(w.lower())
+    )
+    return [w for w in dict.fromkeys(ids) if not index.fts_any(f'"{w.lower()}"')]
