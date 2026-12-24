@@ -340,7 +340,11 @@ class ReviewRoutes:
         v = self._vault()
         events = list(EventLog(v).iter_events())
         for x in review.stale(
-            review.live_rows(v, events, self._today()), events, self._today(), review.known_texts(v)
+            review.live_rows(v, events, self._today()),
+            events,
+            self._today(),
+            review.known_texts(v),
+            review.served_first(v),
         ):
             if cid in x["ids"]:
                 return [cid, *(i for i in x["ids"] if i != cid)]
@@ -400,6 +404,7 @@ class ReviewRoutes:
                 events,
                 self._today(),
                 review.known_texts(v),
+                review.served_first(v),
             )
         )
         live = {x["id"]: x for x in claims.rows(v) if x["status"] == "live"}

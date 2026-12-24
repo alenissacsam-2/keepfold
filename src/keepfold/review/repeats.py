@@ -19,6 +19,7 @@ from . import changes, claim_rows, facts, limits
 __all__ = (
     "reinforce",
     "reinforced",
+    "served_first",
     "use",
     "_same_facts_in",
     "_merge",
@@ -78,20 +79,26 @@ class _Sightings:
     """The fold of `reinforced`: each claim's sightings, the AI app each session opened with and
     the (session, day) that wrote each line."""
 
-    def __init__(self) -> None:
+    def __init__(self, served: dict | None = None) -> None:
         self.out: dict[str, dict] = {}
         self.apps: dict = {}
         self.wrote: dict = {}
+        self.served = served or {}  # served_first: (app, claim id) -> when it was first served
 
     def saw(self, cid, by) -> dict | None:
-        """Record that session `by[0]` said line `cid` again on day `by[1]`, via app `by[2]`."""
+        """Record that session `by[0]` said line `cid` again on day `by[1]` at `by[3]`, via app
+        `by[2]`. Not an independent sighting (None) when that app was served the line first: it
+        is Keepfold's own voice coming back."""
         if not isinstance(cid, str) or by is None or not by[1]:
             return None
+        sid, day, app, ts = by
+        app = app or self.apps.get(sid)
+        if ts and (first := self.served.get((app, cid))) and first <= ts:
+            return None
         x = self.out.setdefault(cid, {"sessions": set(), "apps": set(), "last": "", "days": {}})
-        sid, day, app = by
         x["sessions"].add(sid)
         x["days"][sid] = min(day, x["days"].get(sid, day))
-        if app := app or self.apps.get(sid):
+        if app:
             x["apps"].add(app)
         x["last"] = max(x["last"], day)
         return x
@@ -104,14 +111,14 @@ class _Sightings:
         if e.get("kind") != "change":
             return
         if pl.get("note") == limits.REINFORCE:
-            self.saw(pl.get("claim"), (sid, day, pl.get("client")))
+            self.saw(pl.get("claim"), (sid, day, pl.get("client"), e.get("ts")))
         if isinstance(c := pl.get("change"), dict):
-            self._change(c, sid, day, known)
+            self._change(c, (sid, day, None, e.get("ts")), known)
 
-    def _change(self, c: dict, sid, day: str, known: dict | None) -> None:
+    def _change(self, c: dict, by: tuple, known: dict | None) -> None:
         if c.get("tier") and c.get("claim"):
             for cid in changes.claim_ids(c):
-                self.wrote[cid] = (sid, day, None)
+                self.wrote[cid] = by
         if _retires_a_copy(c, known):
             self._hand_over(c)
 
@@ -131,7 +138,24 @@ class _Sightings:
         return self.out
 
 
-def reinforced(events, known: dict | None = None) -> dict[str, dict]:
+def served_first(vault) -> dict[tuple[str, str], str]:
+    """{(AI app, claim id): stamp of the first X-ray call that served it to that app}: what
+    `reinforced` takes as `served`, so a line an app repeats after Keepfold showed it is no
+    sighting. shortcut: the ring keeps xray.CAP calls and names an app, not a chat, so one app's
+    other chat counts as served too; stamp rows with a chat id if that over-drops."""
+    from keepfold import xray
+
+    out: dict[tuple[str, str], str] = {}
+    for c in xray.calls(vault):
+        if c.stamp and c.claims:
+            app = str(c.row.get("client") or "unknown")
+            for i in c.claims:
+                if out.get((app, i), "~") > c.stamp:
+                    out[app, i] = c.stamp
+    return out
+
+
+def reinforced(events, known: dict | None = None, served: dict | None = None) -> dict[str, dict]:
     """{claim id: {sessions, apps, last}} for each line that came back: a `reinforce` change
     names it, or Keepfold retired a near-copy of it (an `auto` retire whose `kept` it is: why
     `duplicate`, or why `update` when `known` (`known_texts`) shows the two lines say the same
@@ -140,9 +164,11 @@ def reinforced(events, known: dict | None = None) -> dict[str, dict]:
     no change wrote is not counted), its AI app (the event's `client`, else its session's `open`
     one) and its day. A kept line takes over its retired copy's sightings, so a line said again
     and again keeps adding up; once a line has one, its own write counts too. `len(sessions)` is
-    its proofs, `len(apps)` its apps, `days` {session: its first day} (for `use`)."""
+    its proofs, `len(apps)` its apps, `days` {session: its first day} (for `use`). `served`
+    (`served_first`): a sighting by an app after Keepfold served it the line is an echo, not
+    counted (echo cancellation)."""
     events = list(events)
-    voided, sightings = changes._voided(events), _Sightings()
+    voided, sightings = changes._voided(events), _Sightings(served)
     take = sightings.take
     for e in events:  # most events are neither: skipped before any call
         if e.get("kind") in _FOLDED_KINDS and e.get("id") not in voided:
@@ -213,7 +239,9 @@ def use(
     (prime.use_order); snapshot the fold per day if caches miss."""
     events = list(events)
     if back is None:
-        back = reinforced(events, claim_rows.known_texts(vault) if known is None else known)
+        back = reinforced(
+            events, claim_rows.known_texts(vault) if known is None else known, served_first(vault)
+        )
     out: dict[str, dict] = {}
 
     def add(cid, day: str) -> None:

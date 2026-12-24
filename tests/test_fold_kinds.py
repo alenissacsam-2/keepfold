@@ -219,7 +219,9 @@ FOLDS = [
         "reinforced",
         review.REINFORCED_SPEC,
         lambda v, c: review.cached_reinforced(v, c),
-        lambda e, c: review.reinforced(e, review.known_texts(c.vault)),
+        lambda e, c: review.reinforced(
+            e, review.known_texts(c.vault), review.served_first(c.vault)
+        ),
     ),
     Fold(
         "outside_lines",

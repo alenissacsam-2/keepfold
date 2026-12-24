@@ -77,7 +77,8 @@ class _Context:
         self.rows = [r for r in claims.tiers(vault, events) if r["page"] not in self.hidden]
         self.inferred = {r["id"] for r in self.rows if r["tier"] in limits.INFERRED}
         self.known = claim_rows.known_texts(vault)
-        self.back = repeats.reinforced(events, self.known)
+        self.served = repeats.served_first(vault)
+        self.back = repeats.reinforced(events, self.known, self.served)
         self.current = [r for r in self.rows if not claims.expired(r["text"], today)]
 
     def guess(self, cid) -> dict:
@@ -144,7 +145,7 @@ def _waiting(ctx: _Context) -> list[dict]:
 
 
 def _stale_cards(ctx: _Context) -> list[dict]:
-    old = aging.stale(ctx.rows, ctx.events, ctx.today, ctx.known)
+    old = aging.stale(ctx.rows, ctx.events, ctx.today, ctx.known, ctx.served)
     return [{**x, **ctx.said(x["id"])} for x in old]
 
 
