@@ -596,7 +596,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
             stub("/api/receipts", {"receipts": _w4_receipts(), "undo_for": 3600}),
             {"op": "reload"},
-            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .rc-fold-t')", 8000),
+            until("!!document.querySelector('#saves .wu-row') && !!document.querySelector('#night .rc-fold-t') && !document.querySelector('.k-roll-out')", 8000),
             wait(300),
             N("figs", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
             N("saves", "[...document.querySelectorAll('#saves .wu-row')].map((r) => [r.querySelector('.wu-t').textContent, [...r.querySelectorAll('.wu-line')].map((l) => l.textContent), r.querySelectorAll('.wu-line b').length])"),

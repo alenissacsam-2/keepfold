@@ -24,7 +24,8 @@ PROBE = r"""
   const hub = o.pages.filter((p) => b.shows(p.id)).sort((x, y) => (y.links || []).length - (x.links || []).length)[0].id;
   // the hovered page's partners lean, then come back
   b.hoverId(hub);
-  await sleep(700);
+  await until(() => ph().far > 0.01);  // software WebGL draws a frame in ~200 ms: wait for the lean, not a fixed time
+  await sleep(300);
   out.hover = ph();
   b.hoverId(null);
   await until(atRest);

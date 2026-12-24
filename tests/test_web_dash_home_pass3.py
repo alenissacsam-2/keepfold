@@ -62,7 +62,7 @@ def test_a_due_tile_with_nothing_after_today_says_so_once_and_one_with_a_next_re
         [until(HOME), wait(400), E("b", BOXES)],
         init=app(student(**quiet, reviewed_today=0), NEEDS),
     )["by"]["b"]
-    assert said["text"] == "Due today Nothing due."
+    assert said["text"] == "Due today Nothing due. Copy prep prompt"  # the prep button trails
     next_ = run(
         tmp_path,
         url,

@@ -52,6 +52,8 @@ class ReceiptsRoutes:
         from keepfold import receipts, xray
 
         raw = ((query or {}).get("since") or [None])[0]
+        if raw is None:  # no window named: nothing came since
+            return {"asks": []}
         if not isinstance(raw, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", raw):
             raise ValueError("since looks like 2026-12-03T10:00:00Z")
         v = self._vault()

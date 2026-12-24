@@ -639,6 +639,7 @@ def test_the_home_sources_have_no_html_sink_no_fetch_and_one_markdown_path():
     # every call to the app goes through the dashboard's one api file
     assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == [
         "Asked.tsx",
+        "Due.tsx",  # the Copy prep prompt button
         "HomeDock.tsx",
         "Needs.tsx",
     ]

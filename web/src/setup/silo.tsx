@@ -71,7 +71,7 @@ export default function Silo() {
           </Field>
         ))}
       </div>
-      <div className="inline"><Button variant="primary" onClick={compare}>{t('Compare')}</Button></div>
+      <div className="inline"><Button onClick={compare}>{t('Compare')}</Button></div>
       {out && <Result d={out} send={send} />}
     </section>
   );
