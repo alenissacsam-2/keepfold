@@ -526,7 +526,6 @@
   "Forgotten.": "മറന്നു.",
   "Forming": "രൂപപ്പെടുന്നു",
   "Found": "കണ്ടെത്തി",
-  "Found a page that needs you": "നിങ്ങളെ ആവശ്യമുള്ള ഒരു പേജ് കണ്ടെത്തി",
   "Found on this computer; not connected.": "ഈ കമ്പ്യൂട്ടറിൽ കണ്ടെത്തി; ബന്ധിപ്പിച്ചിട്ടില്ല.",
   "Found on this computer": "ഈ കംപ്യൂട്ടറിൽ കണ്ടെത്തി",
   "Found: {names}": "കണ്ടെത്തിയത്: {names}",
@@ -2662,5 +2661,9 @@
   "{n} thing is due. Open Keepfold to see it. | {n} things are due. Open Keepfold to see them.": {
     "one": "{n} കാര്യം ബാക്കിയുണ്ട്. കാണാൻ Keepfold തുറക്കുക.",
     "other": "{n} കാര്യങ്ങൾ ബാക്കിയുണ്ട്. കാണാൻ Keepfold തുറക്കുക."
+  },
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "one": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജ് കണ്ടെത്തി",
+    "other": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജുകൾ കണ്ടെത്തി"
   }
 }

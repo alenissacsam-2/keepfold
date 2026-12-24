@@ -249,6 +249,42 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
     clean(out)
 
 
+def test_tonight_night_shift_groups_a_run_of_the_same_kind_into_one_row(tmp_path, url):
+    """30 'found a page' events in a row are one row with the count, the time span (oldest to newest)
+    and a link to Needs you; the other kinds keep their own rows, and one filed event stays as it was."""
+    found = [
+        {"id": f"p{i}", "kind": "proposed", "time": f"02:{39 - i}", "n": 1, "in_effect": 1}
+        for i in range(30)
+    ]  # newest first, like the server's list
+    events = [*found, {"id": "f1", "kind": "filed", "time": "01:05", "n": 2, "in_effect": 2}]
+    night = {"title": "Night shift", "undo": "Undo last night", "day": "2026-12-05"}
+    out = play(
+        tmp_path,
+        url + "#tonight",
+        [
+            stub("/api/tonight", tonight(night={**night, "events": events})),
+            stub("/api/night", {"passes": night_passes()}),
+            stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
+            {"op": "reload"},
+            until("!!document.querySelector('#night .wu-row')", 8000),
+            N("rows", NIGHT_READ),
+            N(
+                "link",
+                "[...document.querySelectorAll('#night .wu-row button')].map((b) => b.textContent)",
+            ),
+            click("#night .wu-row button"),
+            until("location.hash === '#review'", 4000),
+        ],
+    )
+    n = out["n"]
+    assert [r[:2] + r[3:] for r in n["rows"]["rows"][:2]] == [
+        ["Found 30 pages that need you", "02:10–02:39", None],
+        ["Filed 2 chats", "01:05", None],
+    ]
+    assert n["link"] == ["Open Needs you"]
+    clean(out)
+
+
 def test_tonight_night_shift_empty_says_what_shows_and_when(tmp_path, url):
     """NUI part 2: no night events, no Sunday line: the tile says what will show and when, offers no Undo,
     and no This week tile is drawn; steps that cannot be read say so."""
