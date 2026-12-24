@@ -590,6 +590,6 @@ def test_home_card_counts_concepts_taught_but_never_checked(root):
 
     async def body(call):
         d = (await call("keepfold_start"))["display"]
-        assert "Taught but not checked yet: 2 concepts" in d
+        assert "**Taught, not checked yet:** 2" in d
 
     run(root, body)

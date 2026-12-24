@@ -6,7 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- The /keepfold home card says "Taught but not checked yet: N concepts" when N concepts were taught and no grade came after (nothing shown at 0).
+- The /keepfold home card adds "Taught, not checked yet: N" to its Due line when N concepts were taught and no grade came after (nothing shown at 0).
 - A skill whose body reads like an instruction to the AI (`ignore previous instructions` and similar) gets a warning on `keepfold export skill` and on `keepfold import hermes`; it is still exported or imported.
 
 ## [0.19.0] - 2026-12-25
