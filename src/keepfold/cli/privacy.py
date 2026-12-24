@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -378,6 +379,57 @@ def exclude_list(json_out: JsonOpt = False) -> None:
         return
     for f in folders:
         typer.echo(f)
+
+
+guard_app = typer.Typer(
+    no_args_is_help=True,
+    help="Keep a coding agent's file tools out of private vault files.\n\n"
+    "With the guard on, the Claude Code plugin denies Read, Grep and Bash on private pages, "
+    "browse/private and .keepfold. Your own shell and editor are not affected.",
+)
+
+
+@guard_app.command("on")
+@cli_command
+def guard_on() -> None:
+    """Turn the file guard on (restart Claude Code)."""
+    taint.check_config("`keepfold guard on`")
+    from keepfold import file_guard
+
+    taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": True}})
+    file_guard.set_marker(True)
+    typer.echo("file guard on (needs the Claude Code plugin's hooks; see `keepfold doctor`)")
+    if not shutil.which("bash"):  # the hook runs under bash; without it Claude Code skips the guard
+        typer.echo(
+            "warning: bash was not found on PATH (on Windows, install Git for Windows): "
+            "the plugin's guard hook cannot run without it",
+            err=True,
+        )
+
+
+@guard_app.command("off")
+@cli_command
+def guard_off() -> None:
+    """Turn the file guard off."""
+    taint.check_config("`keepfold guard off`")
+    from keepfold import file_guard
+
+    taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": False}})
+    file_guard.set_marker(False)
+    typer.echo("file guard off")
+
+
+@guard_app.command("status")
+@cli_command
+def guard_status(json_out: JsonOpt = False) -> None:
+    """Say whether the file guard is on."""
+    from keepfold import file_guard
+
+    on = file_guard.enabled(taint.config())
+    if json_out:
+        echo_json({"file_reads": on})
+    else:
+        typer.echo("file guard " + ("on" if on else "off"))
 
 
 @app.command("access")

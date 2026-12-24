@@ -42,6 +42,7 @@ PANELS = {
         "access",
         "kill",
         "exclude",
+        "guard",
         "export",
     ),
     "History and backups": (
