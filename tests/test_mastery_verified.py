@@ -143,19 +143,20 @@ def test_a_spot_check_of_a_key_dispute_gives_it_full_credit(log):
     assert (it.verified, it.verdict) == (True, "correct")
 
 
-# ---- Solid needs one checked pass -------------------------------------------------------------
+# ---- Solid is checked or AI-graded -----------------------------------------------------------
 
 
-def test_the_models_word_alone_does_not_make_a_concept_solid(log):
+def test_the_models_word_alone_is_solid_but_ai_graded(log):
     spaced(log, "c")
     st = state(log)
     assert st.stability >= 10 and st.pass_days == 2 and st.gap_pass and st.depth_pass
-    assert (st.state, st.ai_only) == ("learning", True)
-    assert levels.label(st) == "Learning (AI-graded)"
+    assert (st.state, st.ai_only) == ("solid", True)  # nothing waits for a check
+    assert levels.label(st) == "Solid (AI-graded)"
+    assert levels.gap_note(st) == levels.AI_NOTE
 
 
 @pytest.mark.parametrize("how", ["key", "app", "external", "spot"])
-def test_each_checked_source_gives_solid(log, how):
+def test_each_checked_source_gives_solid_checked(log, how):
     if how == "key":
         for d in (1, 8):
             ask = put(log, d, kind="ask", object="concept:c", question="q", answer_key=KEY)
@@ -170,6 +171,20 @@ def test_each_checked_source_gives_solid(log, how):
     assert levels.label(st) == "Solid"
 
 
+def test_a_spot_check_turns_ai_graded_solid_into_checked_without_moving_the_state(log):
+    first, _ = spaced(log, "c")
+    assert (state(log).state, state(log).ai_only) == ("solid", True)
+    spot(log, 9, first)
+    st = state(log, today="2026-11-09")
+    assert (st.state, st.ai_only) == ("solid", False)
+
+
+def test_needs_refresh_keeps_the_ai_graded_flag(log):
+    spaced(log, "c")
+    st = state(log, today="2030-01-01")
+    assert (st.state, st.ai_only) == ("needs_refresh", True)
+
+
 def test_one_checked_pass_is_enough_beside_ai_graded_ones(log):
     grade(log, "c", 1, source="external")
     grade(log, "c", 8)
@@ -181,7 +196,7 @@ def test_a_key_dispute_does_not_lift_a_concept_to_solid(log):
     ask = put(log, 8, kind="ask", object="concept:c", question="q", answer_key=KEY)
     grade(log, "c", 8, ref=ask["id"], learner_answer="something else")  # the model passed it
     st = state(log)
-    assert st.pass_days == 1 and st.state == "learning" and not st.ai_only
+    assert st.pass_days == 1 and st.state == "learning" and not st.ai_only  # not lifted
     spot(log, 9, [e for e in log.iter_events() if e["kind"] == "grade"][-1])  # the owner says yes
     assert state(log, today="2026-11-09").state == "solid"
 
@@ -198,7 +213,7 @@ def test_replay_over_a_vault_equals_fold_with_a_spot_check(log):
     spot(log, 9, first)
     today = "2026-11-09"
     got = replay(log.vault, today)[0]["c"]
-    assert (got.state, got.ai_only) == ("solid", False)
+    assert (got.state, got.ai_only) == ("solid", False)  # checked by the click
     assert got == fold(log.iter_events(), today)[0]["c"]
 
 
@@ -355,3 +370,29 @@ def test_no_more_than_a_few_cards_a_day(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---- outward claims -------------------------------------------------------------------------
+
+
+def test_readiness_counts_solid_and_how_many_are_checked(log):
+    from keepfold import planner
+    from keepfold.catalog import Catalog
+
+    spaced(log, "two-pointers")  # AI-graded Solid
+    spaced(log, "arrays-basics", source="external")  # checked Solid
+    states = fold(log.iter_events(), "2026-11-09")[0]
+    cat = Catalog.load(log.vault)
+    parts = planner.readiness_parts(
+        log.vault, cat, states, {"tests": {"two-pointers": 1, "arrays-basics": 1}}
+    )
+    assert (parts["solid"], parts["checked"]) == (2, 1)
+
+
+def test_the_coming_up_line_names_the_checked_count_only_when_it_is_short():
+    from keepfold.render import _coming_up_line
+
+    base = {"label": "OA", "days": 3, "total": 6, "solid": 4, "more": 0, "forecast": None}
+    assert "4 of 6 tested topics solid (1 checked)" in _coming_up_line({**base, "checked": 1})
+    line = _coming_up_line({**base, "checked": 4})
+    assert "4 of 6 tested topics solid" in line and "checked" not in line

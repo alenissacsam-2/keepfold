@@ -548,6 +548,7 @@ def test_readiness(v):
     assert readiness(v, catalog, states, "acme-oa-2026") == pytest.approx(1.0 / 1.6)
     assert planner.readiness_parts(v, catalog, states, "acme-oa-2026") == {
         "solid": 1,
+        "checked": 1,  # a bare ConceptState is not ai_only
         "total": 2,
         "weighted": pytest.approx(1.0 / 1.6),
     }

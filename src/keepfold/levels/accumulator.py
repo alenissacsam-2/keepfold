@@ -89,8 +89,9 @@ def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: boo
         st.state = "unverified"
     elif _could_be_solid(st, last_graded=rec["loop"][5]):
         _solid_state(st, rec, asof)
-        if st.state in ("solid", "needs_refresh") and not rec["loop"][7]:  # no checked pass
-            st.state, st.ai_only = "learning", True  # not Solid on the model's word alone
+        # Solid on the model's word alone still counts as Solid (nothing waits for a check),
+        # but it is not proven: no pass day holds a verified correct
+        st.ai_only = st.state in ("solid", "needs_refresh") and not rec["loop"][7]
     else:
         st.state = "learning"
 

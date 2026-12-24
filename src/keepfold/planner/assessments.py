@@ -94,13 +94,14 @@ def readiness(vault, catalog, states, assessment) -> float | None:
 
 
 def readiness_parts(vault, catalog, states, assessment) -> dict:
-    """{solid, total, weighted}: the plain count of tested concepts that are Solid, of how
-    many, and readiness's weighted share (None when it tests nothing known), so a view can
-    label each honestly. Hidden concepts count in none of them."""
+    """{solid, checked, total, weighted}: the plain count of tested concepts that are Solid, how
+    many of those a checked answer backs, of how many, and readiness's weighted share (None when
+    it tests nothing known), so a view can label each honestly. Hidden concepts count in none."""
     _, weights, total = _tested(vault, catalog, assessment)
     solid = [c for c in weights if getattr(states.get(c), "state", None) == "solid"]
     return {
         "solid": len(solid),
+        "checked": sum(not getattr(states[c], "ai_only", False) for c in solid),
         "total": len(weights),
         "weighted": sum(weights[c] for c in solid) / total if total else None,
     }

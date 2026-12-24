@@ -574,7 +574,7 @@ def test_exam_retention_agrees_across_start_close_and_replay(mgr, root, monkeypa
         mgr.log.append(
             session="cli",
             kind="grade",
-            source="external",  # a checked pass: Solid needs one
+            source="tutor",
             now=datetime(2026, 10, day, 10, tzinfo=UTC),
             fields={
                 "object": "concept:two-pointers",

@@ -129,3 +129,32 @@ def test_check_limits(root):
         assert kw["hits"] and kw["checks"] == []
 
     run(root, body)
+
+
+@pytest.mark.parametrize(("source", "verdict"), [("tutor", "hedge"), ("external", "ok")])
+def test_a_solid_concept_only_an_ai_graded_is_hedged(root, source, verdict):
+    """Solid on the model's verdicts alone proves nothing to a CV; a checked pass does."""
+    from datetime import UTC, datetime, timedelta
+
+    log = EventLog(Vault(root))
+    for ago in (12, 4):
+        log.append(
+            session="cli",
+            kind="grade",
+            source=source,
+            now=datetime.now(UTC) - timedelta(days=ago),
+            fields={
+                "object": "concept:two-pointers",
+                "verdict": "correct",
+                "item_type": "application",
+                "confidence": 4,
+            },
+        )
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        row = out["checks"][0]
+        assert row["state"] == "solid" and row["verdict"] == verdict
+        assert row.get("graded") == ("AI only" if source == "tutor" else None)
+
+    run(root, body)

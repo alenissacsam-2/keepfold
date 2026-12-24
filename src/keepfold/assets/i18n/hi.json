@@ -2671,7 +2671,7 @@
   "Created: {name}": "बन गया: {name}",
   "Kept both for {n} pairs.": "{n} जोड़ियों में दोनों रखे गए।",
   "{n} answers saved.": "{n} जवाब सहेजे गए।",
-  "Learning (AI-graded)": "सीखना (AI ने जाँचा)",
+  "Solid (AI-graded)": "पक्का (AI ने जाँचा)",
   "Solid (checked)": "पक्का (जाँचा हुआ)",
   "Needs one checked answer": "एक जाँचा हुआ जवाब चाहिए",
   "Check an answer": "एक जवाब जाँचें",

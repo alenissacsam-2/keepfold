@@ -56,9 +56,9 @@ RESOLVE_EXPOSURES, RESOLVE_DAYS = 3, 2
 SOLID_STABILITY, SOLID_PASS_DAYS = 10.0, 2  # Solid needs FSRS stability ≥ 10 d and 2 pass days
 SOLID_GAP_DAYS = 7  # (default) Solid also needs a pass day ≥ 7 days after the first pass day
 SOLID_REST_DAYS = 3  # (default) ... and ≥ 3 days after the previous graded day
-# ... and at least one pass day holds a verified correct (`_Item.verified`): a key match, the
-# owner's own click, an external score or a kept spot_check; the model's verdict alone never
-# makes a concept Solid.
+# A Solid concept is "checked" when a pass day holds a verified correct (`_Item.verified`): a key
+# match, the owner's own click, an external score or a kept spot_check; else `ai_only`. Both
+# are Solid for every gate (unlocks, plan, syllabus); only outward claims tell them apart.
 REMEDIATION_MAX_STABILITY = 10.0  # wrong-then-fixed is Hard only below this stability
 JITTER = 0.05  # deterministic ± spread of due dates for intervals ≥ 3 d
 # The fold rules in force. 2 (22 Dec 2026): a concept graded only by imports is first due
@@ -100,7 +100,7 @@ class ConceptState:
     confident_miss: str | None = None  # day of a recent confidence-4 wrong not yet passed
     gap_pass: bool = False  # a pass day ≥ SOLID_GAP_DAYS after the first, ≥ SOLID_REST_DAYS rest
     solid_after: str | None = None  # only the gap blocks Solid: a pass from this day would do
-    ai_only: bool = False  # Solid but for a checked pass: only the model's verdicts so far
+    ai_only: bool = False  # Solid (or Needs refresh) on the model's verdicts alone: no checked pass
     lapses: int = 0  # days rated Again after the card was learned (`_schedule`); never cleared
 
 
@@ -109,19 +109,19 @@ def is_leech(st) -> bool:
     return getattr(st, "lapses", 0) >= LEECH_LAPSES
 
 
-AI_NOTE = "AI-graded only: one checked answer makes it Solid"
+AI_NOTE = "AI-graded only: one checked answer proves it"
 
 
 def label(st) -> str:
-    """The state's name (Not started for no state), with " (AI-graded)" on a concept that only
-    lacks a checked answer."""
+    """The state's name (Not started for no state), with " (AI-graded)" on a Solid or Needs
+    refresh concept no checked answer backs."""
     name = LABEL[getattr(st, "state", "not_started")]
     return name + (" (AI-graded)" if getattr(st, "ai_only", False) else "")
 
 
 def gap_note(st) -> str:
-    """The learner-facing reason when only the gap rule (or a checked answer) keeps a concept
-    from Solid."""
+    """The learner-facing reason when only the gap rule keeps a concept from Solid, or no
+    checked answer backs the Solid one."""
     if getattr(st, "ai_only", False):
         return AI_NOTE
     when = getattr(st, "solid_after", None)

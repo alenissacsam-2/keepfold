@@ -7301,15 +7301,6 @@
     ],
     "plural": false
   },
-  "Learning (AI-graded)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/model.ts"
-    ],
-    "plural": false
-  },
   "Learning something new": {
     "where": [
       "app"
@@ -13315,6 +13306,15 @@
     "plural": false
   },
   "Solid": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Solid (AI-graded)": {
     "where": [
       "dash"
     ],
