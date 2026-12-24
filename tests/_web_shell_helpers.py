@@ -126,7 +126,7 @@ def url(live):
 
 # ---- accessibility: the P2-2 harness on every section route and on the snapshot ----
 
-# the thirteen sections, in the rail's and the boot's order
+# the fifteen sections, in the rail's and the boot's order
 SECTION_IDS = [
     "tonight",
     "setup",
@@ -141,6 +141,8 @@ SECTION_IDS = [
     "about",
     "business",
     "appearance",
+    "routines",
+    "devices",
 ]
 
 

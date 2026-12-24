@@ -298,6 +298,8 @@ SECTION_IDS = [
     "about",
     "business",
     "appearance",
+    "routines",
+    "devices",
 ]
 
 # Walks the sections by their hash. Each one's text is its sheet's lines and its attributes (aria-label, title, placeholder, alt) and the

@@ -108,6 +108,17 @@
     "b",
     "quiet"
   ],
+  "src/screens/devices.tsx": [
+    "{}-e",
+    "dv-{}",
+    "off",
+    "ok",
+    "keepfold devices join --folder \"{}\" --into <an empty folder>",
+    "keepfold sync setup --folder <a folder outside your notes folder>"
+  ],
+  "src/screens/routines.tsx": [
+    "rt-{}"
+  ],
   "src/screens/about.tsx": [
     "cleared",
     "first",

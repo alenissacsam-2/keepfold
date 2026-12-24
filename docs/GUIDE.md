@@ -10,6 +10,8 @@ Keepfold acts only when a chat (or you, in the app or a terminal) asks it to. Th
 
 **Welcome guide.** The first time you open the Keepfold app, a small dialog walks you through it in four steps: what you use Keepfold for (with a few questions about you, the folder for your notes and an optional search model download), connecting your AI apps (you see the exact files first), bringing in what you already have (your past chats, with links to get the exports), and three prompts to try. Every step can be skipped, and a step you already did elsewhere shows Done. Once you finish or skip it, it does not open by itself again; reopen it any time with **Show the welcome guide** on the Setup page or in the Help panel of Vault & Settings.
 
+**Routines and Devices in the app.** Vault & Settings has a Routines page and a Devices page. Routines lists the app's timed rules (the same ones `keepfold routines` sets): each has a switch, when it runs, its last run and its next run, and **Test** runs it once now without changing its schedule. Devices lists the computers that share your vault through a sync folder, with the time each last wrote to it. On the first computer it shows each new computer that is waiting and takes the 6-digit code that computer shows; on a new computer it asks for the sync folder and shows its code, and then `keepfold devices join` brings the notes over. **Revoke** asks first: that computer gets no new data and what it sends is ignored, and what it already has stays on it. The screens never show a key.
+
 ---
 
 ## 1. What happens without you doing anything

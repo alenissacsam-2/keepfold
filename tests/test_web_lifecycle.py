@@ -162,8 +162,8 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_k
 
 def test_every_section_has_its_own_screen():
     """SCREENS is a full record over the section ids (a section without a screen is a type error); the
-    keys here are the rail's thirteen sections."""
-    assert _sections_with_a_screen() == set(_web_sections()) and len(_web_sections()) == 13
+    keys here are the rail's fifteen sections."""
+    assert _sections_with_a_screen() == set(_web_sections()) and len(_web_sections()) == 15
 
 
 @pytest.mark.slow

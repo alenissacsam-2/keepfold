@@ -62,7 +62,7 @@ const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capt
 export const headText = (h: string) => HEADS[h] ?? h;
 
 // Every place is one row, under the one verb "Go to"; the words the old verb rows used (review, wrap up, test recall, export, connect) are keywords of that row.
-const WORDS: Partial<Record<string, string>> = { review: 'start review cards approve', tonight: 'wrap up close the day', xray: 'test recall ask told apps', vault: 'export back up notes folder dashboard', connect: 'connect claude chatgpt cursor', appearance: 'theme dark light language hindi malayalam sound mascot fidget capture key' };
+const WORDS: Partial<Record<string, string>> = { review: 'start review cards approve', tonight: 'wrap up close the day', xray: 'test recall ask told apps', vault: 'export back up notes folder dashboard', connect: 'connect claude chatgpt cursor', appearance: 'theme dark light language hindi malayalam sound mascot fidget capture key', routines: 'schedule timed jobs backup night weekly test run', devices: 'pair sync computers laptop phone code revoke' };
 registerAction({ id: 'add-note', verb: 'Capture', title: t('Add a note'), keywords: 'quick capture write save', run: () => void capture() });
 // "Go to" a place: Home, Brain and Study are the dashboard's (the address changes, its router follows), the rest are this app's pages
 registerAction({ id: 'go-home', verb: 'Go to', title: t('Home'), keywords: 'home today', run: go('home') });
