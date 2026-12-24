@@ -69,7 +69,8 @@ async def result(c, name, args) -> dict:
     return r.structured_content
 
 
-def test_all_is_the_default_and_hides_write(root):
+def test_all_is_the_default_and_hides_write(root, home):
+    set_tools(home, "all")  # the student default is five (test_five_default)
     names, instr = session(root, lambda c: _both(c))
     assert set(names) == set(DESCRIPTIONS) and "keepfold_write" not in names
     assert instr == INSTRUCTIONS
@@ -100,6 +101,7 @@ async def _with_instr(c):
 
 
 def test_a_profile_overrides_the_config(root, home):
+    set_tools(home, "all")
     set_profile(root, "cursor", "five")
     assert set(session(root, listed, client="cursor-vscode")) == set(FIVE) | {tools5.START}
     assert set(session(root, listed, client="claude-code")) == set(DESCRIPTIONS)
@@ -232,7 +234,9 @@ def test_recall_and_read_take_over_chats(root, home):
     assert rec == rec5 and "error" not in rec
 
 
-def test_all_keeps_recall_and_read_as_they_were(root):
+def test_all_keeps_recall_and_read_as_they_were(root, home):
+    set_tools(home, "all")
+
     async def calls(c):
         return [
             await result(c, "keepfold_recall", {"query": "x", "action": "chats"}),
@@ -321,6 +325,7 @@ def test_five_text_rewrites_old_calls():
 
 
 def test_next_names_the_five_call_under_five_only(root, home):
+    set_tools(home, "all")
     before = session(root, lambda c: result(c, "keepfold_context", {}))
     set_tools(home, "five")
     after = session(root, lambda c: result(c, "keepfold_context", {}))
@@ -338,6 +343,7 @@ def test_hook_lines_follow_the_profile(root, home, monkeypatch):
         return prime_hook.run(json.dumps({"session_id": sid, "hook_event_name": event, **kw}))
 
     prompt = {"prompt": "How does a two pointers search work?"}
+    set_tools(home, "all")
     assert hook("PreCompact", "a") == prime_hook.PRECOMPACT
     first = json.loads(hook("UserPromptSubmit", "a", **prompt))["hookSpecificOutput"]
     assert first["additionalContext"].endswith(prime_hook.NEXT)
@@ -349,6 +355,7 @@ def test_hook_lines_follow_the_profile(root, home, monkeypatch):
 
 
 def test_use_text_follows_the_config(home):
+    set_tools(home, "all")
     assert packs.use_text() == packs.USE_TEXT
     set_tools(home, "five")
     assert packs.use_text() == packs.USE_TEXT_FIVE != packs.USE_TEXT
@@ -379,6 +386,7 @@ def test_build_skills_five(tmp_path):
 
 
 def test_paste_text_follows_the_config(home, capsys):
+    set_tools(home, "all")
     cli._paste_text("Paste it.")
     assert packs.USE_TEXT in capsys.readouterr().out
     set_tools(home, "five")
@@ -444,6 +452,7 @@ def test_hook_context_names_the_five_calls(root, home, monkeypatch):
         return [f"## Preferences\n{prime.more(4, 'preference')}"], [2000]
 
     monkeypatch.setattr(prime, "core", core)
+    set_tools(home, "all")
     out, _ = prime_hook._light(root, "anything")
     assert "keepfold_context(scope='all')" in out
     set_tools(home, "five")
@@ -498,6 +507,7 @@ def test_five_lists_the_study_tools_while_a_session_is_open(root, home):
 
 
 def test_all_lists_and_announces_nothing_new(root, home):
+    set_tools(home, "all")
     changed, (before, _, during, _, _, after), notes = _legacy(root, _study)
     assert changed is False and notes == []
     assert before == during == after == set(DESCRIPTIONS)

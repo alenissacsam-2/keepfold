@@ -40,9 +40,10 @@ def prime_rank() -> str:
 
 
 def mcp_tools() -> str:
-    """`mcp.tools`: which MCP tools are offered ("all" by default)."""
+    """`mcp.tools`: which MCP tools are offered. Unset: "five" for the student edition (a short
+    list leaves less room for misuse), "all" for the others; a set value always wins."""
     v = _get(taint.config().get("mcp"), "tools")
-    return v if isinstance(v, str) and v else "all"
+    return v if isinstance(v, str) and v else "five" if edition() == "student" else "all"
 
 
 EDITIONS = ("student", "personal", "business")

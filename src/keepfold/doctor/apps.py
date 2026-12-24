@@ -16,6 +16,7 @@ from .system import app_place
 __all__ = (
     "check_ai_apps",
     "check_old_connections",
+    "check_mcp_tools",
     "_base",
     "_is_keepfold_server",
     "_read_json",
@@ -218,6 +219,21 @@ def check_clients(
         _desktop_row(paths, have, _latest_call(seen, chat=True)),
         _code_row(settings, bool(have), _latest_call(seen, chat=False)),
     ]
+
+
+def check_mcp_tools(root: Path) -> tuple[str, str, str, str]:
+    """Which MCP tool set AI apps get: the default (`mcp.tools`, else by edition) and each
+    profile that sets its own."""
+    from keepfold import flags, profiles
+    from keepfold.vault import Vault
+
+    own = [
+        f"{p['match']}={p['tools']}"
+        for p in profiles.load(Vault(root))["profiles"]
+        if p.get("tools")
+    ]
+    detail = f"{'five' if flags.mcp_tools() == 'five' else 'all'} by default"
+    return "PASS", "MCP tool set", detail + (f"; {', '.join(own)}" if own else ""), ""
 
 
 def check_hidden_errors() -> tuple[str, str, str, str]:
