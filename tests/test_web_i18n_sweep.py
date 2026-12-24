@@ -165,10 +165,9 @@ def test_every_app_section_dialog_palette_is_bracketed_and_fits(tmp_path, url, p
         SNAP("palette-ask"),
         key("Escape", "Escape", 27),
         until("!document.querySelector('.apal')", 4000),
-        # Copy details sits before its GitHub link; a blocked clipboard shows the text in a box, which is also swept
-        ev(
-            "(document.querySelector('a[href*=\"/issues\"]') || {}).previousElementSibling.click(); 0"
-        ),
+        # Copy details (its warm-up span, ahead of Open logs folder and the GitHub link); a blocked
+        # clipboard shows the text in a box, which is also swept
+        ev("(document.querySelector('.st-warm button') || { click() {} }).click(); 0"),
         wait(600),
         SNAP("report-a-problem"),
         # the welcome guide: four screens
