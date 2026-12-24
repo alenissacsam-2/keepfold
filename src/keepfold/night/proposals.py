@@ -50,6 +50,8 @@ SYLLABUS = ("syllabus_topic", "syllabus_assessment")
 SYLLABUS_PRODUCER = "syllabus"  # review.PRODUCERS
 COMMITMENT = ("commitment",)
 COMMITMENT_PRODUCER = "commitments"  # review.PRODUCERS
+TIDY = ("merge_notes", "hub_pages")  # night.consolidate, night.hubs
+TIDY_PRODUCER = "night_tidy"  # review.PRODUCERS
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
@@ -270,6 +272,78 @@ def make_commitment(
     )
 
 
+def cited(vault: Vault, quote: str, sources) -> bool:
+    """Is `quote` in the title or text of one of the pages `sources` (a note, a track or a
+    concept, not private)? A tidy-up cites the pages it names, never a chat."""
+    q = _norm(quote)
+    if len(q) < 3 or not sources:
+        return False
+    for s in sources:
+        for kind in ("note", "track", "concept"):
+            try:
+                note = vault.read(kind, s)
+            except VaultError:
+                continue
+            if not is_private(note) and q in _norm(f"{note.fields.get('title') or ''} {note.body}"):
+                return True
+    return False
+
+
+def make_tidy(
+    vault: Vault,
+    type_: str,
+    key: list[str],
+    *,
+    sources: list[str],
+    quotes: list[str],
+    before: str,
+    after: str,
+    why: str,
+    extra: dict,
+    now: datetime | None = None,
+) -> dict | None:
+    """Log one tidy-up card (night.consolidate, night.hubs): `quotes` each occur in a page of
+    `sources` (`cited`), `before` and `after` are what the card shows as a diff, `extra` what
+    Create needs. The new `proposed` event, or None when a check fails or its pid (type and
+    `key`) was logged before; a dismissed one never returns."""
+    if (
+        type_ not in TIDY
+        or not quotes
+        or not all(cited(vault, q, sources) for q in quotes)
+        or any(claims.unsafe(t) or claims.command(t) or secret_pattern(t) for t in (before, after))
+    ):
+        return None
+    p = pid(type_, key, "")
+    if EventLog(vault).has_key(record.event_key(PASS, [p])):
+        return None
+    return record.propose(
+        vault,
+        PASS,
+        {
+            "pid": p,
+            "type": type_,
+            "title": type_,
+            "before": before,
+            "after": after,
+            "sources": sources,
+            "why": why,
+            "quotes": [q[:QUOTE_CHARS] for q in quotes],
+            "ext": EXT,
+            "producer": TIDY_PRODUCER,
+            **extra,
+        },
+        now,
+    )
+
+
+def _quote_holds(vault: Vault, p: dict, quote: str, cache: dict) -> bool:
+    """`quote` of proposal `p` is still in its sources (a tidy-up's pages, else a chat or a
+    syllabus)."""
+    if p["type"] in TIDY:
+        return cited(vault, quote, p.get("sources") or ())
+    return verbatim(vault, quote, p.get("sources") or (), p["type"] in SYLLABUS, cache)
+
+
 def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
     """The proposals that wait (the module docstring), newest first: their payload with `id`
     (the event's) and `day`."""
@@ -296,12 +370,9 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
             and e.get("id") not in voided
             and p.get("pid") not in answered
             and (e.get("day") or "") > fresh
-            and p.get("type") in (*TYPES, *SYLLABUS, *COMMITMENT)
+            and p.get("type") in (*TYPES, *SYLLABUS, *COMMITMENT, *TIDY)
             and not _not_a_project(p["type"], p.get("title"))
-            and all(
-                verbatim(vault, q, p.get("sources") or (), p["type"] in SYLLABUS, cache)
-                for q in p.get("quotes") or ()
-            )
+            and all(_quote_holds(vault, p, q, cache) for q in p.get("quotes") or ())
         ):
             out.append({**p, "id": e["id"], "day": e.get("day")})
     return out
@@ -313,8 +384,8 @@ def answer(core, item: dict, create: bool) -> dict:
     core.sessions.stamp = {"producer": item["producer"], "pid": item["pid"]}
     try:
         out: dict = {}
-        if create and item["type"] in SYLLABUS:
-            out = _create_syllabus(core, item)
+        if create and item["type"] in (*SYLLABUS, *TIDY):
+            out = _create_card(core, item)
             if "error" in out:
                 return out
         elif create and item["type"] in COMMITMENT:
@@ -342,6 +413,8 @@ def answer(core, item: dict, create: bool) -> dict:
                     "syllabus_topic": "concept",
                     "syllabus_assessment": "assessment",
                     "commitment": "loop",
+                    "merge_notes": "note",
+                    "hub_pages": "note",
                 }.get(item["type"], item["type"]),
                 "target": out.get("id"),
                 "hash": item["pid"],
@@ -351,6 +424,13 @@ def answer(core, item: dict, create: bool) -> dict:
     finally:
         core.sessions.stamp = {}
     return out
+
+
+def _create_card(core, item: dict) -> dict:
+    """Create's page for a syllabus or tidy-up proposal (keepfold_add's result, or its error)."""
+    from keepfold.night import tidy
+
+    return tidy.create(core, item) if item["type"] in TIDY else _create_syllabus(core, item)
 
 
 def _create_syllabus(core, item: dict) -> dict:

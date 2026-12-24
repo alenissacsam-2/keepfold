@@ -30,6 +30,7 @@ __all__ = (
     "ITERS",
     "LABEL_STOP",
     "PAGE_KINDS",
+    "TOPIC_KINDS",
     "CONV",
     "WATCHED",
     "TOP_RE",
@@ -67,6 +68,11 @@ MAX_DEPTH = 4  # no proposals for hubs this deep
 RESTARTS, ITERS = 10, 30
 LABEL_STOP = STOPWORDS | frozenset("about into using vs via not new".split())
 PAGE_KINDS = ("resource", "note")
+TOPIC_KINDS = (
+    *PAGE_KINDS,
+    "track",
+    "concept",
+)  # pages set_topics files (a course track, a concept)
 CONV = ("Conversations", "Other conversations")
 WATCHED = "Watched & searched"
 TOP_RE = re.compile(r"^Topics: [^\r\n]*", re.MULTILINE)

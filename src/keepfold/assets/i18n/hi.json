@@ -2869,5 +2869,10 @@
   "I couldn't find that in Keepfold{why}.": "मुझे यह Keepfold में नहीं मिला{why}।",
   "No local model is running, so here are the passages that match.": "कोई लोकल मॉडल नहीं चल रहा, इसलिए मेल खाते अंश यहाँ हैं।",
   "Files are answered on this computer only.": "फ़ाइलों के जवाब सिर्फ़ इसी कंप्यूटर पर बनते हैं।",
-  "No passage in the file matches these words.": "फ़ाइल का कोई अंश इन शब्दों से मेल नहीं खाता।"
+  "No passage in the file matches these words.": "फ़ाइल का कोई अंश इन शब्दों से मेल नहीं खाता।",
+  "Merge these notes into one?": "इन नोट्स को एक में मिलाएँ?",
+  "File these pages under their topics?": "इन पेजों को उनके विषयों में रखें?",
+  "Create adds one new note with these lines. The originals stay.": "बनाएँ से इन पंक्तियों वाला एक नया नोट जुड़ता है। मूल नोट वैसे ही रहते हैं।",
+  "Create files them under these topics. Nothing is deleted.": "बनाएँ से ये पेज इन विषयों में रखे जाते हैं। कुछ भी हटाया नहीं जाता।",
+  "from your notes and courses": "आपके नोट्स और कोर्स से"
 }

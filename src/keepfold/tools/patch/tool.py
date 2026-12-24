@@ -691,11 +691,11 @@ class PatchTool:
             self._unpropose(call.text)  # Approve: the line no longer waits in the Review
 
     def _write_topics(self, call: _Patch) -> None:
-        """Place a resource or note page under the topic hubs `text` lists."""
+        """Place a page under the topic hubs `text` lists."""
         from keepfold import topics
 
-        if call.kind not in topics.PAGE_KINDS:
-            raise invalid("set_topics works only on resource and note pages.")
+        if call.kind not in topics.TOPIC_KINDS:
+            raise invalid("set_topics works only on resource, note, track and concept pages.")
         hubs = [s.strip() for s in call.text.split(",") if s.strip()]
         call.changed = topics.place(self.vault, call.nid, hubs, call.kind)
         call.target = ", ".join(hubs) or "none"

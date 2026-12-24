@@ -26,7 +26,7 @@ from keepfold import (
 )
 from keepfold.app import server, status
 from keepfold.dashboard import files as dash_files
-from keepfold.night import commitments, extract, health, ledger, passes
+from keepfold.night import commitments, extract, health, hubs, ledger, passes
 from keepfold.night import file as night_file
 from keepfold.night import lint as night_lint
 from keepfold.night import nli as night_nli
@@ -59,6 +59,7 @@ CALLEES = {
     "index": (dash_files, "write_index"),
     "toolkit": (toolkit_store, "maintain"),
     "commitments": (commitments, "tick"),
+    "tidyups": (hubs, "run"),
 }
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
