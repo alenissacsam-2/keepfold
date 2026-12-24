@@ -224,9 +224,8 @@ def _coming_up_line(coming: Mapping) -> str:
     """The home card's Coming up line for the nearest test (see home_card's `coming_up`)."""
     bits = [esc(_label(coming)), _when(coming["days"])]
     if coming.get("total"):
-        checked = coming.get("checked", coming["solid"])  # Solid shows the checked ones only
-        practiced = f" · {coming['solid'] - checked} practiced" if checked < coming["solid"] else ""
-        bits.append(f"{checked} of {coming['total']} tested topics solid{practiced}")
+        practiced = f" · {coming['practiced']} practiced" if coming.get("practiced") else ""
+        bits.append(f"{coming['solid']} of {coming['total']} tested topics solid{practiced}")
     forecast = _forecast_text(coming)
     if forecast is not None:
         bits.append(forecast)
@@ -250,13 +249,18 @@ def _life_lines(projects: list[str], loops: list[str], ideas: list[str]) -> list
     return [f"**{head}:** " + _few(items) for head, items in groups if items]
 
 
-def _lately(solid: list[str], back: list[str], resolved: int) -> list[str]:
-    """What changed this week: concepts now Solid, back to Solid, and mistakes resolved."""
+def _lately(
+    solid: list[str], back: list[str], resolved: int, practiced: list[str] = ()
+) -> list[str]:
+    """What changed this week: concepts now Solid (checked), back to Solid, now Practiced (AI
+    grades alone, not Solid) and mistakes resolved."""
     lately = []
     if solid:
         lately.append(f"now solid: {_few(solid, ', ')}")
     if back:
         lately.append(f"back to solid: {_few(back, ', ')}")
+    if practiced:
+        lately.append(f"now practiced: {_few(practiced, ', ')}")
     if resolved:
         lately.append(f"{_count(resolved, 'mistake')} resolved")
     return lately
@@ -314,8 +318,9 @@ def _study_lines(domains: list[tuple], due: list[str], open_mistakes: int) -> li
     """The concept map and the Due line, which only people who study see."""
     parts = [
         f"{title} {GLYPH['learning']} {learning} {GLYPH['solid']} {solid} "
-        f"{GLYPH['not_started']} {not_started}"
-        for title, learning, solid, not_started in domains
+        f"{GLYPH['not_started']} {not_started}" + (f" ({practiced} practiced)" if practiced else "")
+        for title, learning, solid, not_started, *rest in domains
+        for practiced in (rest[0] if rest else 0,)
     ]
     return [
         "**Your map:** " + (_few(parts) or "no concepts yet"),
@@ -343,6 +348,7 @@ def home_card(
     coming_up: Mapping | None = None,
     solid: list[str] = (),
     back: list[str] = (),
+    practiced: list[str] = (),
     resolved: int = 0,
     unconfirmed: int = 0,
     revisit: list[str] = (),
@@ -371,7 +377,7 @@ def home_card(
     lines += _life_lines(projects, loops, ideas)
     if studies:
         lines += _study_lines(domains, due, open_mistakes)
-    if lately := _lately(solid, back, resolved):
+    if lately := _lately(solid, back, resolved, practiced):
         lines.append("**Lately:** " + " · ".join(lately))
     waiting = _waiting(
         unconfirmed=unconfirmed,

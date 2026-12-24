@@ -413,8 +413,20 @@ def _due_answer(d: _Day) -> str:
     return "\n".join(_more(lines, len(due)))
 
 
+# Practiced (Solid on AI grades alone) is counted apart from Solid, which means checked
+_STATE_ORDER = ("solid", "practiced", "learning", "needs_refresh", "unverified", "not_started")
+
+
+def _glyph(state: str) -> str:
+    return levels.GLYPH.get(state, levels.GLYPH["solid"])
+
+
+def _label(state: str) -> str:
+    return levels.LABEL.get(state, state.capitalize())
+
+
 def _concept_state(d: _Day, concept_id: str) -> str:
-    return d.states[concept_id].state if concept_id in d.states else "not_started"
+    return levels.state_name(d.states.get(concept_id))
 
 
 def _shown_concept_ids(d: _Day) -> list[str]:
@@ -543,11 +555,7 @@ def _progress_answer(d: _Day) -> str:
     if not tally:
         return "No concepts yet: add a subject or import your notes to start."
     lines = [f"**{_plural(sum(tally.values()), 'concept')}** in Keepfold:", ""]
-    lines += [
-        f"- {levels.GLYPH[s]} {levels.LABEL[s]}: {tally[s]}"
-        for s in ("solid", "learning", "needs_refresh", "unverified", "not_started")
-        if tally[s]
-    ]
+    lines += [f"- {_glyph(s)} {_label(s)}: {tally[s]}" for s in _STATE_ORDER if tally[s]]
     day = d.today.isoformat()
     due = sum(1 for c, st in d.states.items() if c not in d.hide and planner.is_due(st, day))
     open_m = _open_mistakes(d, _hushed_mistakes(d))
@@ -626,11 +634,7 @@ def _state_counts(d: _Day, concepts: list[str]) -> str:
     """ "◐ Learning 2, ◌ Unverified 1" for the concepts of a path, the states words not numbers of
     their own: a count of concepts in each."""
     tally = Counter(_concept_state(d, c) for c in concepts)
-    return ", ".join(
-        f"{levels.GLYPH[s]} {levels.LABEL[s]} {tally[s]}"
-        for s in ("solid", "learning", "needs_refresh", "unverified", "not_started")
-        if tally[s]
-    )
+    return ", ".join(f"{_glyph(s)} {_label(s)} {tally[s]}" for s in _STATE_ORDER if tally[s])
 
 
 def _path_line(d: _Day, path) -> str:

@@ -104,7 +104,14 @@ def test_graph_nodes_carry_retrievability_only_for_concepts_with_a_stability(roo
 def test_blob_schema_and_counts(root):
     d = dashboard.build_data(Vault(root), now=NOW)
     assert set(d) == KEYS
-    assert set(d["counts"]) == {"solid", "learning", "needs_refresh", "unverified", "not_started"}
+    assert set(d["counts"]) == {
+        "solid",
+        "practiced",
+        "learning",
+        "needs_refresh",
+        "unverified",
+        "not_started",
+    }
     assert sum(d["counts"].values()) == 2  # the private concept is not counted
     kinds = [n["kind"] for n in d["graph"]["nodes"]]
     assert kinds.count("you") == 1 and kinds.count("domain") == 1 and kinds.count("area") == 1

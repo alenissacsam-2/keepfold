@@ -34,6 +34,7 @@ __all__ = (
     "ConceptState",
     "is_leech",
     "label",
+    "state_name",
     "AI_NOTE",
     "gap_note",
     "MistakeState",
@@ -112,11 +113,18 @@ def is_leech(st) -> bool:
 AI_NOTE = "Practiced, not yet checked: one checked answer makes it Solid"
 
 
+def state_name(st) -> str:
+    """The state's key (not_started for no state); "practiced" for a Solid concept no checked
+    answer backs, so counts and wins keep Solid for checked work only."""
+    state = getattr(st, "state", "not_started")
+    return "practiced" if state == "solid" and getattr(st, "ai_only", False) else state
+
+
 def label(st) -> str:
     """The state's name (Not started for no state); "Practiced" for a Solid concept no checked
     answer backs (the gates still read it as solid), so "Solid" alone means checked."""
-    state = getattr(st, "state", "not_started")
-    return "Practiced" if state == "solid" and getattr(st, "ai_only", False) else LABEL[state]
+    name = state_name(st)
+    return "Practiced" if name == "practiced" else LABEL[name]
 
 
 def gap_note(st) -> str:

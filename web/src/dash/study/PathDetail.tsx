@@ -23,13 +23,13 @@ type Test = NonNullable<PathRow['tests']>[number];
 const pctOf = (x?: Test['readiness']) => (!x?.total ? null : x.share != null ? Math.round(100 * x.share) : Math.round((100 * x.solid) / x.total));
 
 function GaugeTile({ p }: { p: PathRow }) {
-  const c = countsLine(p), solid = c.parts.find((x) => x.state === 'solid')?.n ?? 0;
+  const c = countsLine(p), solid = c.parts.find((x) => x.state === 'solid')?.n ?? 0, practiced = c.parts.find((x) => x.state === 'practiced')?.n ?? 0;
   if (!c.total) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Concepts')}</Label><p className="t-soft st4-none">{t('No concepts yet. They show up here as you learn them.')}</p></Tile>;
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-labelledby="st4-g-h">
       <Gauge big={c.solidPct} unit="%" lit={Math.round((SEGMENTS * c.solidPct) / 100)} label={t('{pct}% solid', { pct: c.solidPct })} word={t('solid')} />
       <div className="st4-trend">
-        <h2 id="st4-g-h" className="t-title st4-head">{t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
+        <h2 id="st4-g-h" className="t-title st4-head">{practiced ? t('{solid} of {total} concepts solid, {practiced} practiced', { solid, total: c.total, practiced }) : t('{solid} of {total} concepts solid', { solid, total: c.total })}</h2>
         <div className="st4-start"><StartReview size="lg" className="st4-go" /></div>
       </div>
     </Tile>
@@ -225,7 +225,9 @@ function Courses({ p }: { p: PathRow }) {
 
 type View = 'topic' | 'left' | 'due';
 const SHOWN = 12; // rows a list shows before its "Show all"
-const stateCounts = (nodes: any[]) => STATES.map((state) => ({ state, n: nodes.filter((c) => c.state === state).length })).filter((x) => x.n > 0);
+// Solid on AI grades alone is its own state here: Solid counts checked concepts only.
+const stateOfNode = (c: any): string => (c.state === 'solid' && c.ai_only ? 'practiced' : c.state);
+const stateCounts = (nodes: any[]) => STATES.map((state) => ({ state, n: nodes.filter((c) => stateOfNode(c) === state).length })).filter((x) => x.n > 0);
 
 /** The path's concepts stacked by state in one bar; the words under it are its text equivalent. */
 function Stack({ nodes }: { nodes: any[] }) {
@@ -265,13 +267,13 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
     const legend = stateCounts(nodes);
     const more = groups.some(([, list]) => list.length > SHOWN);
     body = <>{groups.map(([id, list], i) => {
-      const solid = list.filter((c) => c.state === 'solid').length;
+      const solid = list.filter((c) => stateOfNode(c) === 'solid').length, practiced = list.filter((c) => stateOfNode(c) === 'practiced').length;
       return (
         <details key={id} className="st4-group" open={i === 0 || undefined}>
           <summary>
             <span className="st4-gtitle" data-user-content>{names.get(id) ?? t('Other')}</span>
             <Stack nodes={list} />
-            <span className="t-data t-soft st4-gsolid">{t('{solid} of {total} solid', { solid, total: list.length })}</span>
+            <span className="t-data t-soft st4-gsolid">{practiced ? t('{solid} of {total} solid, {practiced} practiced', { solid, total: list.length, practiced }) : t('{solid} of {total} solid', { solid, total: list.length })}</span>
           </summary>
           <ul>{[...list].sort(weak).slice(0, all ? undefined : SHOWN).map(row)}</ul>
         </details>

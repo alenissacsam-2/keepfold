@@ -124,8 +124,8 @@ def _current(phase: Phase | None) -> dict | None:
 
 
 def _counts(concepts: list[str], states: dict) -> dict[str, int]:
-    tally = Counter(states[c].state if c in states else "not_started" for c in concepts)
-    return {state: tally[state] for state in levels.STATES}
+    tally = Counter(levels.state_name(states.get(c)) for c in concepts)
+    return {state: tally[state] for state in (*levels.STATES, "practiced")}
 
 
 def _week(concepts: list[str], activity: Activity, today: date) -> list[dict]:

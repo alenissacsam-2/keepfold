@@ -375,24 +375,48 @@ def test_no_more_than_a_few_cards_a_day(tmp_path):
 # ---- outward claims -------------------------------------------------------------------------
 
 
-def test_readiness_counts_solid_and_how_many_are_checked(log):
+def test_readiness_counts_checked_solid_and_practiced_apart(log):
     from keepfold import planner
     from keepfold.catalog import Catalog
 
-    spaced(log, "two-pointers")  # AI-graded Solid
+    spaced(log, "two-pointers")  # AI-graded Solid: Practiced
     spaced(log, "arrays-basics", source="external")  # checked Solid
     states = fold(log.iter_events(), "2026-11-09")[0]
     cat = Catalog.load(log.vault)
     parts = planner.readiness_parts(
         log.vault, cat, states, {"tests": {"two-pointers": 1, "arrays-basics": 1}}
     )
-    assert (parts["solid"], parts["checked"]) == (2, 1)
+    assert (parts["solid"], parts["practiced"], parts["total"]) == (1, 1, 2)
+    assert parts["weighted"] == 0.5  # only the checked concept is ready
 
 
-def test_the_coming_up_line_names_the_practiced_count_only_when_it_is_short():
+def test_state_counts_and_the_weeks_wins_keep_practiced_out_of_solid(log):
+    from keepfold.dashboard import paths as dash_paths
+    from keepfold.planner.daily import _changed_states
+
+    spaced(log, "two-pointers")
+    spaced(log, "arrays-basics", source="external")
+    states = fold(log.iter_events(), "2026-11-09")[0]
+    counts = dash_paths._counts(["two-pointers", "arrays-basics", "ghost"], states)
+    assert (counts["solid"], counts["practiced"], counts["not_started"]) == (1, 1, 1)
+    won = {c["id"]: c["after"] for c in _changed_states(_Titles(), {}, states, set())}
+    assert won == {"two-pointers": "practiced", "arrays-basics": "solid"}
+
+
+class _Titles:
+    entries: dict = {}
+
+
+def test_lately_and_the_path_line_name_practiced_apart():
+    from keepfold.render import _lately
+
+    assert _lately(["A"], [], 0, ["B"]) == ["now solid: A", "now practiced: B"]
+
+
+def test_the_coming_up_line_names_the_practiced_count_only_when_there_is_one():
     from keepfold.render import _coming_up_line
 
-    base = {"label": "OA", "days": 3, "total": 6, "solid": 4, "more": 0, "forecast": None}
-    assert "1 of 6 tested topics solid · 3 practiced" in _coming_up_line({**base, "checked": 1})
-    line = _coming_up_line({**base, "checked": 4})
-    assert "4 of 6 tested topics solid" in line and "practiced" not in line
+    base = {"label": "OA", "days": 3, "total": 6, "solid": 1, "more": 0, "forecast": None}
+    assert "1 of 6 tested topics solid · 3 practiced" in _coming_up_line({**base, "practiced": 3})
+    line = _coming_up_line({**base, "practiced": 0})
+    assert "1 of 6 tested topics solid" in line and "practiced" not in line

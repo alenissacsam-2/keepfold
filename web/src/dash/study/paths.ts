@@ -4,7 +4,7 @@ import type { Home, PathRow } from '../store';
 import { topicsOf, type Topic } from './model.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
+export const STATES = ['solid', 'practiced', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
 const ENDED = new Set(['done', 'dropped']);
 
 /** The paths, active first, then the latest study day, then title; done and dropped last. Rows without an id are dropped. */
@@ -23,7 +23,7 @@ export function pathConcepts(h: Home, p: PathRow): any[] {
 }
 
 export type CountsLine = { parts: { state: (typeof STATES)[number]; n: number }[]; total: number; solidPct: number };
-/** The path's concepts by state: the non-empty states in the fixed order, the total and the Solid share (0 to 100). */
+/** The path's concepts by state: the non-empty states in the fixed order, the total and the Solid share (0 to 100). Solid means checked; Practiced (Solid on AI grades alone) is its own part and never in the share. */
 export function countsLine(p: PathRow): CountsLine {
   const parts = STATES.map((state) => ({ state, n: +(p.counts?.[state] ?? 0) || 0 })).filter((x) => x.n > 0);
   const total = parts.reduce((n, x) => n + x.n, 0);

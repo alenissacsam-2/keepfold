@@ -653,7 +653,7 @@ def _week_verdicts(events: list[dict], start: date, to: date) -> list:
 
 
 def _state_of(states: dict, concept: str) -> str:
-    return states[concept].state if concept in states else "not_started"
+    return levels.state_name(states.get(concept))
 
 
 def _changed_states(catalog, before: dict, after: dict, hide: set[str]) -> list[dict]:

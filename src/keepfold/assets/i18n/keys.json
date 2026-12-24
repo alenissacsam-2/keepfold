@@ -20751,7 +20751,27 @@
     ],
     "plural": false
   },
+  "{solid} of {total} concepts solid, {practiced} practiced": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "{solid} of {total} solid": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "{solid} of {total} solid, {practiced} practiced": {
     "where": [
       "app",
       "dash"

@@ -93,8 +93,11 @@ const lobeOf = (b: NonNullable<Model['blob']>, i: number) => {
 
 /** Counts of concepts by state under one domain or area (the old dashboard script's groupCounts). */
 export function groupCounts(home: Home, n: { id: string; kind: string }): Record<string, number> {
-  const key = n.kind === 'domain' ? 'domain' : 'area', c: Record<string, number> = Object.fromEntries(STATES.map((s) => [s, 0]));
-  for (const x of (home.graph?.nodes ?? []) as any[]) if (x.kind === 'concept' && x[key] === n.id && x.state in c) c[x.state]++;
+  const key = n.kind === 'domain' ? 'domain' : 'area', c: Record<string, number> = Object.fromEntries([...STATES, 'practiced'].map((s) => [s, 0]));
+  for (const x of (home.graph?.nodes ?? []) as any[]) {
+    const s = x.state === 'solid' && x.ai_only ? 'practiced' : x.state; // Solid counts checked concepts only
+    if (x.kind === 'concept' && x[key] === n.id && s in c) c[s]++;
+  }
   return c;
 }
 

@@ -307,6 +307,9 @@ class StudyTools:
         open_loops = sorted(loops.loops(self.vault), key=lambda r: r["loop_type"] == "idea")
         week = planner.week_summary(self.vault, self.catalog, now=s.started)
         moved = [c for c in week["changed"] if c["after"] == "solid" and c["id"] not in hide]
+        practiced = [
+            c for c in week["changed"] if c["after"] == "practiced" and c["id"] not in hide
+        ]
         # past chats to learn from; none on a team server (they are this computer's)
         unlearned = chats.unlearned_count(self._learned()) if self.home_reads else 0
         display = render.home_card(
@@ -324,6 +327,7 @@ class StudyTools:
             coming_up=self._coming_up(states, hide, today_s, events, s.started),
             solid=[c["title"] for c in moved if c["before"] != "needs_refresh"],
             back=[c["title"] for c in moved if c["before"] == "needs_refresh"],
+            practiced=[c["title"] for c in practiced],
             resolved=len(week["mistakes_resolved"]),
             unconfirmed=(waiting := len(unconfirmed(self.vault, today_s)[0])),
             revisit=[r["id"] for r in loops.follow_ups(self.vault, today_s)],
@@ -346,17 +350,17 @@ class StudyTools:
         }
 
     def _ranked_domains(self, states: dict, hide: set) -> list[tuple[str, list[int]]]:
-        """(domain, [in progress, solid, not started]) for each domain with a visible concept,
-        the busiest first."""
+        """(domain, [in progress, solid, not started, practiced]) for each domain with a visible
+        concept, the busiest first; Solid counts checked work only."""
         by_domain: dict[str, list[int]] = {}
         for cid, e in self.catalog.entries.items():
             if e.kind != "concept" or cid in hide:
                 continue
-            st = self._state(states, cid)
-            by_domain.setdefault(e.domain, [0, 0, 0])[
-                1 if st == "solid" else 2 if st == "not_started" else 0
+            st = levels.state_name(states.get(cid))
+            by_domain.setdefault(e.domain, [0, 0, 0, 0])[
+                {"solid": 1, "not_started": 2, "practiced": 3}.get(st, 0)
             ] += 1
-        return sorted(by_domain.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))
+        return sorted(by_domain.items(), key=lambda kv: (-(kv[1][0] + kv[1][1] + kv[1][3]), kv[0]))
 
     def _due_concepts(self, states: dict, hide: set, today_s: str) -> list:
         """(concept id, state) for every visible concept due today, those needing a refresh
@@ -402,11 +406,8 @@ class StudyTools:
             **up[0],
             "total": len(tested),
             "more": len(up) - 1,
-            "solid": sum(self._state(states, c) == "solid" for c in tested),
-            "checked": sum(
-                self._state(states, c) == "solid" and not getattr(states[c], "ai_only", False)
-                for c in tested
-            ),
+            "solid": sum(levels.state_name(states.get(c)) == "solid" for c in tested),
+            "practiced": sum(levels.state_name(states.get(c)) == "practiced" for c in tested),
             "forecast": planner.recall_on_day(self.vault, self.catalog, states, up[0], now)
             if ok
             else None,

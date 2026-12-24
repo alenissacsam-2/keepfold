@@ -212,10 +212,11 @@ def _open_build(
 
 
 def _state_counts(b: _Build) -> dict[str, int]:
-    """How many shown concepts are in each state."""
+    """How many shown concepts are in each state; Practiced (Solid on AI grades alone) apart from
+    Solid."""
     lazy = pending.pending_ids(b.notes["concept"], b.events)  # bare and unlearned: not counted
-    tally = Counter(b.state(e.id) for e in b.concepts if e.id not in lazy)
-    return {s: tally[s] for s in STATE_ORDER}
+    tally = Counter(levels.state_name(b.states.get(e.id)) for e in b.concepts if e.id not in lazy)
+    return {s: tally[s] for s in (*STATE_ORDER, "practiced")}
 
 
 def _today_items(b: _Build) -> list[dict]:
@@ -348,6 +349,7 @@ def _empty_readiness() -> dict:
     """The readiness of a plan deadline, which has no concepts to be ready in."""
     return {
         "solid": 0,
+        "practiced": 0,
         "total": 0,
         "share": None,
         "weighted": None,
@@ -368,14 +370,15 @@ def _readiness_before(b: _Build, a: dict) -> float | None:
 
 
 def _readiness(b: _Build, a: dict, tested: list, d: date | None, calibration: tuple) -> dict:
-    """How ready the person is for an assessment: the Solid count, the weighted share, the share
-    BEFORE_DAYS ago, and a forecast for the day (once calibrated; until then, how many answers
-    it still needs)."""
+    """How ready the person is for an assessment: the checked-Solid and Practiced counts, the
+    weighted share of the checked ones, the share BEFORE_DAYS ago, and a forecast for the day (once
+    calibrated; until then, how many answers it still needs)."""
     pairs, calibrated = calibration
     share = planner.readiness(b.vault, b.catalog, b.states, a)
     ahead = d is not None and d >= b.today  # a forecast only for a day still ahead
     return {
-        "solid": sum(b.state(c) == "solid" for c in tested),
+        "solid": sum(levels.state_name(b.states.get(c)) == "solid" for c in tested),
+        "practiced": sum(levels.state_name(b.states.get(c)) == "practiced" for c in tested),
         "total": len(tested),
         # `weighted` names the weighted share; `share` stays for old readers
         "share": share,

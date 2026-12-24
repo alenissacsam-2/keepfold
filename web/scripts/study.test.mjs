@@ -144,3 +144,10 @@ test('courses: a mark with no score and a course with no attendance are skipped 
   assert.deepEqual(courses[3].marks, []);
   for (const p of [byId('placement'), { ...byId('coursework'), courses: null, sgpa: null }, { ...byId('coursework'), courses: [null, {}], sgpa: 'x' }]) assert.deepEqual(coursesOf(p), { sgpa: null, courses: [] });
 });
+
+test('the counts line keeps Practiced apart: the ring share counts checked Solid only, the total holds both', () => {
+  const c = countsLine({ counts: { solid: 1, practiced: 3, learning: 6 } });
+  assert.equal(c.total, 10);
+  assert.equal(c.solidPct, 10);
+  assert.deepEqual(c.parts.map((x) => [x.state, x.n]), [['solid', 1], ['practiced', 3], ['learning', 6]]);
+});

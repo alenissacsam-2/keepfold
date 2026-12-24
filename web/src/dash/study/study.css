@@ -125,6 +125,7 @@
 .st4-stack { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--bar); }
 .st4-stack i { display: block; flex-basis: 0; min-width: 4px; }
 :is(.st4-stack, .st4-legend) i[data-s="solid"] { background: var(--color-data-2); }
+:is(.st4-stack, .st4-legend) i[data-s="practiced"] { background: color-mix(in srgb, var(--color-data-2) 50%, var(--bar)); }
 :is(.st4-stack, .st4-legend) i[data-s="learning"] { background: var(--color-data-6); }
 :is(.st4-stack, .st4-legend) i[data-s="needs_refresh"] { background: var(--ember-bar); }
 :is(.st4-stack, .st4-legend) i[data-s="unverified"] { background: var(--color-data-8); }

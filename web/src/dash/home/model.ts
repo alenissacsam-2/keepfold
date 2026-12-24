@@ -12,9 +12,9 @@ export const fmtMonth = (s: string) => `${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 
 export const loopPrompt = (id: string) => `Let's work on the open loop [[${id}]] from Keepfold.`;
 
 // the kit's State shape for each study state (ink only): filled, half, empty
-export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok', learning: 'warn', needs_refresh: 'warn', unverified: 'off', not_started: 'off' };
+export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok', practiced: 'ok', learning: 'warn', needs_refresh: 'warn', unverified: 'off', not_started: 'off' };
 export const STATE_WORD: Record<string, string> = {
-  solid: t('Solid'), learning: t('Learning'), needs_refresh: t('Needs refresh'), unverified: t('Unverified'), not_started: t('Not started'),
+  solid: t('Solid'), practiced: t('Practiced'), learning: t('Learning'), needs_refresh: t('Needs refresh'), unverified: t('Unverified'), not_started: t('Not started'),
 };
 /** A concept's state in words: Solid means checked (an answer key, your own click or a kept spot-check); Solid on an AI app's word alone reads Practiced. The gates still read both as solid. */
 export const stateWord = (c: { state?: string | null; ai_only?: boolean }): string =>

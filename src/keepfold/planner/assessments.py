@@ -86,7 +86,7 @@ def exam_concepts(vault, catalog, today: str) -> set[str]:
 
 
 def readiness(vault, catalog, states, assessment) -> float | None:
-    """Weighted share of the assessment's tested concepts that are Solid.
+    """Weighted share of the assessment's tested concepts that are Solid on a checked answer.
 
     `assessment` is an id or a dict from assessments(); None when it tests nothing known.
     """
@@ -94,16 +94,18 @@ def readiness(vault, catalog, states, assessment) -> float | None:
 
 
 def readiness_parts(vault, catalog, states, assessment) -> dict:
-    """{solid, checked, total, weighted}: the plain count of tested concepts that are Solid, how
-    many of those a checked answer backs, of how many, and readiness's weighted share (None when
-    it tests nothing known), so a view can label each honestly. Hidden concepts count in none."""
+    """{solid, practiced, total, weighted}: the tested concepts that are Solid on a checked answer,
+    the ones Solid on AI grades alone (Practiced, never counted as Solid), of how many, and the
+    weighted share of the checked ones (None when it tests nothing known). Hidden concepts count
+    in none."""
     _, weights, total = _tested(vault, catalog, assessment)
     solid = [c for c in weights if getattr(states.get(c), "state", None) == "solid"]
+    checked = [c for c in solid if not getattr(states[c], "ai_only", False)]
     return {
-        "solid": len(solid),
-        "checked": sum(not getattr(states[c], "ai_only", False) for c in solid),
+        "solid": len(checked),
+        "practiced": len(solid) - len(checked),
         "total": len(weights),
-        "weighted": sum(weights[c] for c in solid) / total if total else None,
+        "weighted": sum(weights[c] for c in checked) / total if total else None,
     }
 
 

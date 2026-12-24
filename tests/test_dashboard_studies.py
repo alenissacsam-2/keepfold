@@ -845,7 +845,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # pframe (22 Dec): 1,648,784 measured, cap +2 KB.
 # pread (23 Dec): 1,669,986 measured, cap +2 KB.
 # mastery (24 Dec): 1,723,680 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_725_700
+HI_SNAPSHOT_CAP = 1_726_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

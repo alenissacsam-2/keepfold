@@ -45,7 +45,21 @@ def plain(text: str, limit: int = 120) -> str:
 
 
 def _solid(path: LearningPath, states: dict) -> int:
-    return sum(c in states and states[c].state == "solid" for c in path.concepts)
+    """Concepts Solid on a checked answer; Practiced ones count apart (_practiced)."""
+    from keepfold import levels  # on use: the CLI's start-up must not load it
+
+    return sum(levels.state_name(states.get(c)) == "solid" for c in path.concepts)
+
+
+def _practiced(path: LearningPath, states: dict) -> int:
+    from keepfold import levels
+
+    return sum(levels.state_name(states.get(c)) == "practiced" for c in path.concepts)
+
+
+def _solid_text(path: LearningPath, states: dict) -> str:
+    n = _practiced(path, states)
+    return f"{_solid(path, states)} Solid" + (f", {n} practiced" if n else "")
 
 
 def _steps(path: LearningPath) -> tuple[int, int]:
@@ -78,7 +92,7 @@ def _line(path: LearningPath, states: dict, tests: dict, today: date) -> str:
     nxt = _next_test(path, tests, today)
     return (
         f"{path.id}: {plain(path.title, 60)} | {where} | steps {done} done, {left} left | "
-        f"concepts {_solid(path, states)} Solid of {len(path.concepts)}"
+        f"concepts {_solid_text(path, states)} of {len(path.concepts)}"
         + (f" | next test: {nxt}" if nxt else "")
     )
 
@@ -90,7 +104,7 @@ def _detail(path: LearningPath, states: dict, tests: dict, today: date) -> list[
         out.append(plain(path.summary, 160))
     out.append(
         f"Steps: {done} done, {left} left. "
-        f"Concepts: {_solid(path, states)} Solid of {len(path.concepts)}."
+        f"Concepts: {_solid_text(path, states)} of {len(path.concepts)}."
     )
     if path.deadline:
         out.append(f"Deadline: {path.deadline}")
@@ -132,7 +146,11 @@ def paths_cmd(
                     "title": plain(p.title),
                     "status": p.status,
                     "steps": dict(zip(("done", "left"), _steps(p), strict=True)),
-                    "concepts": {"solid": _solid(p, states), "total": len(p.concepts)},
+                    "concepts": {
+                        "solid": _solid(p, states),
+                        "practiced": _practiced(p, states),
+                        "total": len(p.concepts),
+                    },
                     "next_test": _next_test(p, tests, today),
                 }
                 for p in found
