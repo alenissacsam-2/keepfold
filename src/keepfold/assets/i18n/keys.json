@@ -12691,6 +12691,15 @@
     ],
     "plural": false
   },
+  "Reload": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ErrorBoundary.tsx"
+    ],
+    "plural": false
+  },
   "Remember that I like code reviews short and direct.": {
     "where": [
       "app"
@@ -14915,6 +14924,15 @@
     ],
     "files": [
       "src/dash/study/NewPath.tsx"
+    ],
+    "plural": false
+  },
+  "Something went wrong.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ErrorBoundary.tsx"
     ],
     "plural": false
   },
@@ -19189,6 +19207,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes are safe.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ErrorBoundary.tsx"
     ],
     "plural": false
   },

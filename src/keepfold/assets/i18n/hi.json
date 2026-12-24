@@ -2967,5 +2967,8 @@
   "A transcript of each recording, made on this computer.": "हर रिकॉर्डिंग का ट्रांसक्रिप्ट, इसी कंप्यूटर पर बनाया गया।",
   "The audio itself: it never leaves this computer.": "ऑडियो खुद: वह इस कंप्यूटर से बाहर कभी नहीं जाता।",
   "Per deck: card and review counts, recall, and up to 10 leech cards.": "हर डेक से: कार्ड और रिव्यू की गिनती, याद रखना, और ज़्यादा से ज़्यादा 10 लीच कार्ड।",
-  "Your other cards, your review history line by line, media and sync data.": "आपके बाकी कार्ड, आपका रिव्यू इतिहास पंक्ति दर पंक्ति, मीडिया और सिंक डेटा।"
+  "Your other cards, your review history line by line, media and sync data.": "आपके बाकी कार्ड, आपका रिव्यू इतिहास पंक्ति दर पंक्ति, मीडिया और सिंक डेटा।",
+  "Something went wrong.": "कुछ गड़बड़ हो गई।",
+  "Your notes are safe.": "आपके नोट सुरक्षित हैं।",
+  "Reload": "फिर से लोड करें"
 }

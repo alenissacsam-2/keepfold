@@ -211,3 +211,14 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 }
+
+/* ---- text that holds its shape: headings balance, a learner's own words break instead of widening the page, figures keep their width ---- */
+:is(h1, h2, h3) { text-wrap: balance; }
+[data-user-content] { overflow-wrap: anywhere; }
+:is(time, [data-num]) { font-variant-numeric: tabular-nums; }
+
+/* ---- a finger needs room: controls are at least 40 px tall on a touch screen (WCAG 2.5.8 asks 24; 40 is the comfortable one) ---- */
+@media (pointer: coarse) {
+  :is(.k-btn, .dbtn, .k-seg button, [role="tab"]) { min-block-size: 40px; }
+  .dbtn { min-inline-size: 40px; }
+}

@@ -2966,5 +2966,8 @@
   "A transcript of each recording, made on this computer.": "ഓരോ റെക്കോർഡിങ്ങിന്റെയും ട്രാൻസ്ക്രിപ്റ്റ്, ഈ കമ്പ്യൂട്ടറിൽ തന്നെ ഉണ്ടാക്കിയത്.",
   "The audio itself: it never leaves this computer.": "ഓഡിയോ തന്നെ: അത് ഒരിക്കലും ഈ കമ്പ്യൂട്ടർ വിട്ടുപോകില്ല.",
   "Per deck: card and review counts, recall, and up to 10 leech cards.": "ഓരോ ഡെക്കിൽ നിന്നും: കാർഡ്, റിവ്യൂ എണ്ണം, ഓർമ്മ, പരമാവധി 10 ലീച്ച് കാർഡുകൾ.",
-  "Your other cards, your review history line by line, media and sync data.": "നിങ്ങളുടെ മറ്റ് കാർഡുകൾ, വരി വരിയായുള്ള റിവ്യൂ ചരിത്രം, മീഡിയ, സിങ്ക് ഡാറ്റ."
+  "Your other cards, your review history line by line, media and sync data.": "നിങ്ങളുടെ മറ്റ് കാർഡുകൾ, വരി വരിയായുള്ള റിവ്യൂ ചരിത്രം, മീഡിയ, സിങ്ക് ഡാറ്റ.",
+  "Something went wrong.": "എന്തോ പിശക് സംഭവിച്ചു.",
+  "Your notes are safe.": "നിങ്ങളുടെ കുറിപ്പുകൾ സുരക്ഷിതമാണ്.",
+  "Reload": "വീണ്ടും ലോഡ് ചെയ്യുക"
 }

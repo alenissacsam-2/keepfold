@@ -12,6 +12,7 @@ import './input'; // html[data-input]: a key or a pointer (the input module, bas
 import { paintStaticShell } from './shell/fold';
 import { applyTheme } from './theme';
 import './base.css';
+import './print.css';
 import './dash/dash.css';
 import './dash/brain.css';
 import './dash/reader.css';

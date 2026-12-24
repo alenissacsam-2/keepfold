@@ -19,6 +19,14 @@ from keepfold.app.routes._common import Busy, _bool, _connect_skipped
 
 
 class SystemRoutes:
+    POST = {"/api/crashlog": "crashlog_page"}
+
+    def crashlog_page(self, body: dict) -> dict:
+        """The window's error boundary reports the error type and file:line (never its message)."""
+        from keepfold import crashlog
+
+        return {"ok": crashlog.record_page(body.get("type"), body.get("where"))}
+
     def status(self, q: dict | None = None) -> dict:
         """The Status board; its slow probes are `status.kept` (`?fresh=1`: asked again). While
         the start-up warm-up still runs, the first read does not wait for it: the probes with no
