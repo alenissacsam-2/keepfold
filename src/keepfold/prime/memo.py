@@ -151,7 +151,7 @@ def _folds(vault: Vault, events, view: View | None, day: str, client: str | None
     events = list(events)
     rows = claims.tiers(vault, events)
     known = review.known_texts(vault)
-    again = review.reinforced(events, known)
+    again = review.reinforced(events, known, review.served_first(vault))
     return {
         "rows": rows,
         "served": claimlines.served_claims(vault, events, rows, day),

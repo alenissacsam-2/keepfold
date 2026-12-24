@@ -57,7 +57,7 @@ def promote(vault, rows: list[dict], events, today: str) -> list[dict]:
     put_off = changes.dismissed_hashes(events, limits.PROMOTE, quiet_since)
     core = {claims.norm(r["text"]) for r in rows if r["page"] == "core"}
     top = _served_near_top(xray.rows(vault))
-    back = repeats.reinforced(events, claim_rows.known_texts(vault))
+    back = repeats.reinforced(events, claim_rows.known_texts(vault), repeats.served_first(vault))
     mute = xray.settings(vault)["mute"]
     out = []
     for r in rows:
