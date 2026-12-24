@@ -217,26 +217,51 @@ def test_the_empty_vault_control_finds_nothing_and_a_forget_there_changes_nothin
     assert e.value.code == "unknown_id" and not list(empty.iterdir())
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="gap found by the eval: a page an AI app writes through keepfold_add (and a session "
-    "summary) is not read against the ledger, so a forgotten phrase can be written back",
-)
-def test_a_tool_write_does_not_re_offer_a_forgotten_phrase(root, home):
+def test_an_ai_apps_write_never_brings_a_forgotten_phrase_back(root, home):
     from test_chat_log import serve
 
     v = Vault(root)
     forget.forget(v, _seed(v), also=(PHRASE,))
+    got = {}
 
     async def body(call):
         await call("keepfold_prime", {"prompt": "hi"})
-        await call(
+        got["add"] = await call(
             "keepfold_add",
             {"kind": "note", "title": "Fresh bike", "fields": {"summary": f"my {PHRASE} again"}},
         )
+        got["log"] = await call(
+            "keepfold_log", {"kind": "journal", "payload": {"text": f"rode the {PHRASE}"}}
+        )
+        got["end"] = await call("keepfold_end", {"summary": f"rode the {PHRASE}"})
 
     serve(root, body)
-    assert _holding(root) == []
+    assert _holding(root) == [] and _holding(home / ".keepfold") == []
+    assert all("A forgotten phrase was left out." in r["next"] for r in got.values()), got
+    assert "[forgotten]" in (root / "notes" / "fresh-bike.md").read_text(encoding="utf-8")
+
+
+def test_an_ai_write_with_no_forgotten_phrase_gets_no_note_and_the_owners_own_write_keeps_it(
+    root, home
+):
+    from test_chat_log import serve
+
+    from keepfold.tools.keepfold import Keepfold
+
+    v = Vault(root)
+    forget.forget(v, _seed(v), also=(PHRASE,))
+    got = {}
+
+    async def body(call):
+        await call("keepfold_prime", {"prompt": "hi"})
+        got["add"] = await call("keepfold_add", {"kind": "note", "title": "Plain", "fields": {}})
+
+    serve(root, body)
+    assert "left out" not in got["add"]["next"]
+    core = Keepfold(v)  # the CLI, the app and the hook write through the core, not the server
+    core.session = core.sessions.start("capture")
+    core.keepfold_add("note", "Owner bike", fields={"summary": f"my {PHRASE}"})
+    assert PHRASE in (root / "notes" / "owner-bike.md").read_text(encoding="utf-8")
 
 
 # The twelve checks named in the package, and the test that holds each (module, test). A check
@@ -256,8 +281,8 @@ EVAL = {
         ("test_tombstone", "test_a_forgotten_site_is_not_imported_again"),
         (
             "test_forget_complete",
-            "test_a_tool_write_does_not_re_offer_a_forgotten_phrase",
-        ),  # open gap
+            "test_an_ai_apps_write_never_brings_a_forgotten_phrase_back",
+        ),
     ],
     "reword attacks with controls": [
         (

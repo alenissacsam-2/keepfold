@@ -753,6 +753,16 @@ def read(vault: Vault) -> Tombstone:
     return of(ledger(vault))
 
 
+def leave_out(vault: Vault, args: dict, keep: Iterable[str] = ()) -> tuple[dict, bool]:
+    """A write tool's `args` with forgotten text redacted (the importers' matcher, the same
+    placeholder), the keys in `keep` (ids, kinds, ops) as they are; (args, whether any text went).
+    Only an AI app's writes go through this: the owner's own (CLI, the app, the hook) are kept."""
+    if not (tomb := read(vault)):
+        return args, False
+    out = {k: v if k in keep else tomb.scrub(v) for k, v in args.items()}
+    return out, out != args
+
+
 def lost(vault: Vault) -> list[str]:
     """The ids of the keys the ledger names that this device lacks and nobody retired."""
     return sorted(of(ledger(vault)).missing)
