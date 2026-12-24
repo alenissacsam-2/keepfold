@@ -46,6 +46,7 @@ ALLOWED = {
     "migrate.py": "asks 127.0.0.1 only whether an old Cortex app still runs, and names this "
     "PC in the old lock (socket.gethostname()); nothing leaves the PC",
     "migrations.py": "socket.gethostname() names this PC in the upgrade's marker; no connection",
+    "layout.py": "socket.gethostname() names this PC in the folder move's marker; no connection",
     "vault_format.py": "socket.gethostname() checks an upgrade marker was left on this PC; "
     "no connection",
     "brain_client.py": "the warm prime hook (D12 B2): connects to the app's brain port on "

@@ -93,7 +93,7 @@ def test_init_rooms_on_a_vault_with_notes_keeps_its_layout_and_says_how_to_move(
     root = tmp_path / "v"
     init_vault(root)
     _, _, warned = init_vault(root, layout="rooms")
-    assert vault_format.layout(root) is None and any("layout rooms" in w for w in warned)
+    assert vault_format.layout(root) is None and any("move-to-rooms" in w for w in warned)
 
 
 def test_the_tools_write_room_folders_in_a_rooms_vault(tmp_path, monkeypatch):

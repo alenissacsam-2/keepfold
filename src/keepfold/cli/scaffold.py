@@ -245,7 +245,8 @@ def init_vault(
     """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
     only when it names no vault yet or `default` is set (every chat's hook and server read it).
     `layout`: `rooms` makes a NEW vault in the room folders (format 2: an older Keepfold opens it
-    read-only); a vault that has notes already keeps its layout (`keepfold layout rooms` moves)."""
+    read-only); a vault that has notes already keeps its layout (`keepfold vault move-to-rooms`
+    moves)."""
     from keepfold import doctor as doctor_mod
     from keepfold import session as session_mod
     from keepfold import vault_format

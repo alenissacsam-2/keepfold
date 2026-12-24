@@ -1,4 +1,4 @@
-"""The move to the rooms layout: `keepfold layout rooms` renames the kind folders into the
+"""The move to the rooms layout: `keepfold vault move-to-rooms` renames the kind folders into the
 numbered room folders (`concepts/` to `4-knowledge/concepts/`) and stamps the vault `rooms-1`.
 Page ids, links and events do not change; the index is rebuilt after. Opt-in, and a dry run
 unless `apply`.

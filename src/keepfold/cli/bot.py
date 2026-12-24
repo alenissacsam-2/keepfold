@@ -39,8 +39,10 @@ def bot_setup(
 @bot_app.command("pair")
 @cli_command
 def bot_pair() -> None:
-    """Show a 6-digit code. Send `/pair <code>` to your bot from your phone within 10 minutes;
-    that chat becomes the only one the bot answers."""
+    """Show a 6-digit code to pair your phone.
+
+    Send `/pair <code>` to your bot from your phone within 10 minutes; that chat becomes the
+    only one the bot answers."""
     from keepfold.bot import state
     from keepfold.vault import VaultError
 
