@@ -70,7 +70,7 @@ from keepfold.vault import Vault, VaultError, invalid
 
 SIGN_NAME = "device-sign"
 SEAL_NAME = "device-seal"
-KINDS = ("events", "pages", "keys", "snapshot")
+KINDS = ("events", "pages", "keys", "snapshot", "bundle")
 ENTRY_LABEL = b"keepfold device-list v1\0"
 BUNDLE_LABEL = b"keepfold device-bundle v1\0"
 CODE_LABEL = b"keepfold pairing code v1\0"

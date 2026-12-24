@@ -16,7 +16,7 @@ from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_
 routines_app = typer.Typer(
     no_args_is_help=True,
     help="Timed rules the Keepfold app runs: a weekly review, the night passes, a backup.\n\n"
-    "Triggers: daily HH:MM, weekly <mon..sun> HH:MM, every <N>h, quiet <N>m, "
+    "Triggers: daily HH:MM, weekly <mon..sun> HH:MM, every <N>h or <N>m, quiet <N>m, "
     "before <assessment> <N>d.",
 )
 

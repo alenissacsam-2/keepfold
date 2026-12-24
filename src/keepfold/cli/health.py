@@ -55,6 +55,7 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
         *doctor_mod.check_git_state(root),
         doctor_mod.check_id_clashes(root),
         doctor_mod.check_sync_copies(root),
+        *doctor_mod.check_sync(root),
         *doctor_mod.check_damaged_stores(root),
         *doctor_mod.check_index_store(root, deep),
         doctor_mod.check_folds(root),

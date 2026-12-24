@@ -198,6 +198,10 @@ def _forgotten(tomb: tombstone.Tombstone, rel: str, text: str) -> bool:
     return False
 
 
+# the page rules `keepfold.sync.pages` shares: which lines are derived, and what was forgotten
+strip_props, props_of, with_props, forgotten = _strip, _props, _with_props, _forgotten
+
+
 def _folders() -> tuple[str, ...]:
     """Where pages live, as prefixes: the kind folders (me/ among them) and the chat archive;
     browse pages are Keepfold's day pages, left out."""

@@ -59,7 +59,12 @@ def setup(vault: Vault, folder: Path, name: str) -> list[dict]:
     relay.check_folder(folder, vault.root)  # before anything is written
     dk.enrol(vault, name)
     dk.enrolled_kid(vault)
-    return sync_list(vault, folder)
+    devs = sync_list(vault, folder)
+    if sum(d["revoked_at"] is None for d in devs) == 1:  # alone: what is here is the start
+        from . import engine
+
+        engine.baseline(vault)
+    return devs
 
 
 # ---- the new device asks ----------------------------------------------------------------------
@@ -195,9 +200,23 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
         raise
     _save_tries({k: v for k, v in _tries().items() if k != kid})
     relay.publish_list(folder, dk.list_records(vault))
+    _flush(vault, folder)
     _send_snapshot(vault, folder, pending["entry"], me)
     relay.pending_path(folder, kid).unlink(missing_ok=True)
     return record
+
+
+def _flush(vault: Vault, folder: Path) -> None:
+    """Send what changed here to the devices now on the list before the copy is taken, so the
+    new device's copy and this device's record of what the others have agree. A round that is
+    running already does it."""
+    from . import engine
+
+    try:
+        engine.sync_now(vault, folder)
+    except VaultError as e:
+        if e.code != "busy":
+            raise
 
 
 def _send_snapshot(vault: Vault, folder: Path, entry: dict, me: str) -> None:
@@ -245,7 +264,11 @@ def join(folder: Path, dest: Path) -> Path:
         ) from None
     dk.verify_file(devs, mine / relay.SNAPSHOT, sig, signer, "snapshot")
     backup.restore(mine / relay.SNAPSHOT, dest, identities=[dk.my_identity()])
-    dk.adopt_list(Vault(dest), records)  # a device added after the snapshot was made
+    new = Vault(dest)
+    dk.adopt_list(new, records)  # a device added after the snapshot was made
+    from . import engine
+
+    engine.baseline(new)  # the copy is the start: none of it is a change to send back
     return dest
 
 

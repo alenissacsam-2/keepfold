@@ -631,6 +631,13 @@ def ledger(vault: Vault) -> list[dict]:
     return evs
 
 
+def refresh(vault: Vault) -> None:
+    """After ledger events another device wrote were added to the log (sync): drop the cached
+    ledger so the next read sees them, and add them to this device's record of it (`mirror`)."""
+    _LEDGER.pop(vault.root, None)
+    mirror(vault)
+
+
 def names(payloads: Iterable[dict]) -> tuple[set[str], set[str]]:
     """(the key ids the ledger `payloads` name, those they retire): only strings shaped like a
     key id count, so an event with no key, or a made-up one, locks nothing."""
