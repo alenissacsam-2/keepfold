@@ -41,8 +41,7 @@ KEEP = {
     "manual": 10,
     "update": 3,
     "migrate": 3,  # migrate: keepfold.migrations, before a run
-    "auto": 4,
-}  # auto: the app's weekly backup, only once backups are encrypted
+}  # auto (the app's backups, only once encrypted) keeps by `paths.auto_keep`, not a count
 
 
 def _add(z: zipfile.ZipFile, p: Path, root: Path) -> bool:
@@ -133,7 +132,6 @@ def backup(
         raise paths._refuse(
             "--with-chats cannot go with --no-private: chat history is private data."
         )
-    keep = KEEP[reason]
     v = Vault(root)
     if not (root / vault_format.STAMP).exists() and vault_format.writable(root):  # not in safe mode
         vault_format.write_stamp(v)
@@ -159,7 +157,7 @@ def backup(
             sealed_files._write_sealed(v, root, dest, dest_dir, sealing, fill=fill, keys=keys)
     finally:
         tmp.unlink(missing_ok=True)
-    _prune(v, root, dest_dir, reason, keep=keep, sealing=sealing)
+    _prune(v, root, dest_dir, reason, sealing=sealing)
     return dest
 
 
@@ -194,11 +192,14 @@ def backup_for_device(root: Path, dest: Path, recipient: X25519Recipient) -> Pat
     return dest
 
 
-def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, *, keep: int, sealing) -> None:
-    """Delete all but the newest `keep` backups of `reason`; the key of a deleted shreddable one
+def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, *, sealing) -> None:
+    """Delete all but the newest KEEP[reason] backups of `reason` (`auto`: all but what
+    `paths.auto_keep` keeps; other reasons are never touched); the key of a deleted shreddable one
     is shredded too (only a key that opens the file under the keyring: `_authentic`), so a copy of
     it that left the folder dies with it. A failed shred is logged, never fails the backup."""
-    old = paths.zips(dest_dir, reason)[:-keep]
+    same = paths.zips(dest_dir, reason)
+    keep = paths.auto_keep(same) if reason == "auto" else set(same[-KEEP[reason] :])
+    old = [p for p in same if p not in keep]
     if sealing is not None and any(p.name.endswith(".age") and sealed_files._kid(p) for p in old):
         try:
             with sealed_files._lock(v, root):

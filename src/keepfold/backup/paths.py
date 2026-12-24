@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 from keepfold import taint, vault_format
@@ -31,6 +32,8 @@ __all__ = (
     "base",
     "folder",
     "zips",
+    "auto_keep",
+    "folder_size",
     "last",
     "encrypted",
     "age_days",
@@ -112,6 +115,31 @@ def zips(d: Path, reason: str | None = None) -> list[Path]:
         if (m := ZIP_RE.fullmatch(p.name)) and reason in (None, m[2] or "manual")
     ]
     return [p for _, p in sorted(out)]
+
+
+def auto_keep(files: list[Path], daily: int = 7, weekly: int = 4) -> set[Path]:
+    """Which automatic backups to keep (grandfather-father-son): the newest zip of each of the
+    `daily` most recent days that have one, plus the newest zip of each of the `weekly` most
+    recent ISO weeks that no kept daily zip falls in. Pure: it reads names, never files."""
+    by_day: dict[str, Path] = {}  # sorted by time, so the last zip of a day wins
+    for p in sorted(files, key=lambda p: p.name):
+        if m := ZIP_RE.fullmatch(p.name):
+            by_day[m[1][:8]] = p
+    days = sorted(by_day, reverse=True)
+    keep = {by_day[d] for d in days[:daily]}
+    covered = {datetime.strptime(d, "%Y%m%d").isocalendar()[:2] for d in days[:daily]}
+    seen: set[tuple[int, int]] = set()
+    for d in days[daily:]:
+        week = datetime.strptime(d, "%Y%m%d").isocalendar()[:2]
+        if week not in covered and week not in seen and len(seen) < weekly:
+            seen.add(week)
+            keep.add(by_day[d])  # days run newest first: the first of a week is its newest
+    return keep
+
+
+def folder_size(d: Path) -> int:
+    """Total bytes of the backup files in `d` (doctor's size row)."""
+    return sum(p.stat().st_size for p in zips(d))
 
 
 def last(root: Path) -> Path | None:

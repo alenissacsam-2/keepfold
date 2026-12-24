@@ -3,6 +3,7 @@ and the rotation of `auto` zips. Zips are empty stand-ins aged by mtime; nothing
 
 import os
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -122,17 +123,56 @@ def test_status_nudge_after_14_days(root):
     assert row["action"] == {"go": "vault", "label": "Open Backups", "at": "backups-row"}
 
 
-def test_auto_rotation_keeps_newest_four(root):
-    assert backup.KEEP["auto"] == 4
+def test_auto_rotation_keeps_seven_daily(root):
     from keepfold import vault_format
     from keepfold.vault import Vault
 
     vault_format.write_stamp(Vault(root))  # the zips' folder is named by the vault id
-    for i in range(5):
+    for i in range(
+        9
+    ):  # 1-9 Jan 2026: the 7 newest days are kept with the new one; 1-3 Jan share a week
         _zip(root, f"keepfold-2026010{i + 1}-000000-auto.zip", days=20 - i)
+    manual = _zip(root, "keepfold-20250101-000000-manual.zip", days=400)
     new = backup.backup(root, reason="auto")
     kept = backup.zips(backup.folder(root), "auto")
-    assert len(kept) == 4 and kept[-1] == new and kept[0].name.startswith("keepfold-20260103")
+    assert len(kept) == 7 and kept[-1] == new and kept[0].name.startswith("keepfold-20260104")
+    assert manual.exists()  # another reason is never pruned by the auto rule
+
+
+def _names(*stamps):
+    return [Path(f"keepfold-{s}-auto.zip") for s in stamps]
+
+
+def test_auto_keep_daily_weekly_and_gaps():
+    # 10 days in a row, then one zip a week for 5 weeks (Mondays), then one a year old
+    days = [f"202612{d:02d}-210000" for d in range(15, 25)]  # 15-24 Dec
+    old = [
+        "20261109-210000",
+        "20261102-210000",
+        "20261026-210000",
+        "20261019-210000",
+        "20261012-210000",
+        "20251201-210000",
+    ]
+    files = _names(*days, *old)
+    keep = backup.paths.auto_keep(files)
+    names = {p.name for p in keep}
+    assert {f"keepfold-{s}-auto.zip" for s in days[-7:]} <= names  # the 7 newest days
+    # 15-17 Dec: week 51 (14-20 Dec) is covered by the 18-20 Dec dailies; 21-24 are week 52
+    assert not names & {f"keepfold-{s}-auto.zip" for s in days[:3]}
+    assert {f"keepfold-{s}-auto.zip" for s in old[:4]} <= names  # 4 more weeks
+    assert not names & {f"keepfold-{s}-auto.zip" for s in old[4:]}  # older: gone
+    assert len(keep) == 11
+
+
+def test_auto_keep_two_per_day_keeps_the_newest_and_gaps_count_days_with_zips():
+    files = _names("20261201-090000", "20261201-210000", "20261120-210000")
+    keep = backup.paths.auto_keep(files)
+    assert {p.name for p in keep} == {
+        "keepfold-20261201-210000-auto.zip",
+        "keepfold-20261120-210000-auto.zip",
+    }
+    assert backup.paths.auto_keep([]) == set()
 
 
 def test_unsaved_only_when_old_and_no_zip(root):

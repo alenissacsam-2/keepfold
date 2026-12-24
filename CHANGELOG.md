@@ -4,6 +4,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic backups keep the newest 7 daily ones plus 4 weekly ones (was the newest 4, about 4 days with the daily backup routine). Manual, update and migrate backups keep their own counts. `keepfold doctor` shows a "Backup size" row.
+
 ### Added
 
 - `keepfold import` reads PowerPoint (.pptx) files: one page per deck with each slide's title, text and speaker notes in order. Images (.png, .jpg, .jpeg, .webp) are read by this computer's own text recognition, from one image path or from a watched folder with `keepfold watch add --images`; the page keeps the text, the capture date and a place rounded to about 11 km, and says it was read by OCR. With no text recognition installed, the image is skipped and the report says so.
