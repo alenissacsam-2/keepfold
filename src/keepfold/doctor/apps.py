@@ -299,7 +299,9 @@ def _hook_keys(hooks_json: Path) -> set[tuple[str, str, str]]:
 
 def _hook_label(key: tuple[str, str, str]) -> str:
     event, matcher, command = key
-    return "skill_use hook" if "skill-hook" in command else f"{event} {matcher}".strip()
+    if "skill-hook" in command:
+        return "skill_use hook"
+    return "file guard hook" if "file-guard" in command else f"{event} {matcher}".strip()
 
 
 def check_plugin_hooks() -> list[tuple[str, str, str, str]]:

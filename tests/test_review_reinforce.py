@@ -234,7 +234,8 @@ def test_pin_to_core_then_none_this_month(root, app):  # noqa: F811
     back(root, k["Writes tests first"], 4)
     back(root, k["Uses tabs"], 4)
     (x,) = app.review()["promote"]
-    view = app.review_promote_pin({"id": x["id"]})
+    app.review_promote_pin({"id": x["id"]})
+    view = app.review()  # the click answers only that it is written
     assert view["promote"] == []  # one a month: the other line waits for next month
     core = (root / "me" / "core.md").read_text("utf-8")
     assert f"- {x['text']}" in core.split("## Core")[1]
@@ -253,7 +254,8 @@ def test_not_now_keeps_a_line_off_for_six_months(root, app):  # noqa: F811
     k = prefs(root, ["Writes tests first"])
     back(root, k["Writes tests first"], 4)
     (x,) = app.review()["promote"]
-    assert app.review_promote_later({"id": x["id"]})["promote"] == []
+    app.review_promote_later({"id": x["id"]})
+    assert app.review()["promote"] == []
     (c,) = changes(root, "promote_core")
     assert (c["tool"], c["card"], c["hash"]) == (
         "dismiss",

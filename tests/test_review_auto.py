@@ -475,7 +475,8 @@ def test_five_copies_and_five_opposites_ask_once(root, app):  # noqa: F811
     view = cards(root)
     assert every_card(view) == len(view["conflicts"]) == 1
     (c,) = view["conflicts"]
-    view = app.review_conflict({"key": c["key"], "keep": "left"})
+    app.review_conflict({"key": c["key"], "keep": "left"})
+    view = app.review()  # the click answers only that it is written
     assert every_card(view) == 0 and view["count"] == 0
     assert every_card(cards(root)) == 0
 
@@ -510,7 +511,8 @@ def test_five_copies_and_five_opposites_after_the_sweep(root, app):  # noqa: F81
     assert tidy(root)["retired"] == 8  # each side's 5 near-copies are one line
     view = cards(root)
     assert every_card(view) == 1
-    view = app.review_conflict({"key": view["conflicts"][0]["key"], "keep": "both"})
+    app.review_conflict({"key": view["conflicts"][0]["key"], "keep": "both"})
+    view = app.review()  # the click answers only that it is written
     assert every_card(view) == 0
     # Keep both also covers the same pair said in other words later
     with (root / "me" / "preferences.md").open("a", encoding="utf-8") as f:
@@ -527,7 +529,8 @@ def test_near_identical_unsafe_and_forget_cards_are_one(root, app):  # noqa: F81
     )
     view = cards(root)
     assert len(view["unsafe"]) == 1 and len(view["unsafe"][0]["keys"]) == 2
-    view = app.review_unsafe_keep({"key": view["unsafe"][0]["key"]})
+    app.review_unsafe_keep({"key": view["unsafe"][0]["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["unsafe"] == []
     log = EventLog(Vault(root))
     for text in ("my old phone number", "my old phone numbers"):
@@ -539,7 +542,8 @@ def test_near_identical_unsafe_and_forget_cards_are_one(root, app):  # noqa: F81
         )
     view = cards(root)
     assert len(view["forget"]) == 1 and len(view["forget"][0]["keys"]) == 2
-    view = app.review_forget_dismiss({"key": view["forget"][0]["key"]})
+    app.review_forget_dismiss({"key": view["forget"][0]["key"]})
+    view = app.review()  # the click answers only that it is written
     assert view["forget"] == []
     assert json.dumps(view)  # still a plain view
 

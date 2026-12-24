@@ -53,6 +53,8 @@ ALLOWED = {
     "mcp_proxy.py": "`keepfold mcp` through the vault's brain (R71 G): the socket module only for "
     "TCP_NODELAY and SHUT_WR on the connection brain_client opened to "
     "127.0.0.1; nothing leaves the PC",
+    "toolkit/clean.py": "the words curl and wget as regexes over a third-party skill's text, to "
+    "flag a hostile description; it runs no command and opens no connection",
     "brain_mcp.py": "the brain's `mcp` op (R71 G): TCP_NODELAY on a connection the brain "
     "accepted on 127.0.0.1; it opens no connection",
 }

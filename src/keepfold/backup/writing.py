@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 
 from keepfold import seams, taint, vault_format
+from keepfold.seal import SealedWriter, X25519Recipient
 from keepfold.vault import Vault, VaultError, sqlite_ro_uri
 
 from . import ledger, paths, planning, sealed_files, settings_carry
@@ -27,6 +28,7 @@ __all__ = (
     "_fill",
     "_write_plain",
     "backup",
+    "backup_for_device",
     "_prune",
     "sqlite_ro_uri",
 )
@@ -158,6 +160,37 @@ def backup(
     finally:
         tmp.unlink(missing_ok=True)
     _prune(v, root, dest_dir, reason, keep=keep, sealing=sealing)
+    return dest
+
+
+def backup_for_device(root: Path, dest: Path, recipient: X25519Recipient) -> Path:
+    """The whole vault `root` as one sealed zip at `dest`, readable only by `recipient` (a
+    device's seal key): a new device's first copy. Everything a full backup takes, private pages
+    and this device's redaction keys included, and the zip streams into the encrypted file, so no
+    plain zip touches the disk (`dest` may be a sync folder). `dest` outside the vault only."""
+    from keepfold import tombstone
+
+    root, dest = Path(root).resolve(), Path(dest).resolve()
+    seams.check(root, "read")
+    if dest.is_relative_to(root):
+        raise paths._refuse(f"{dest} is inside the vault; write the copy to a folder outside it.")
+    v = Vault(root)
+    ledger._mirror(v)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")  # the sealed writer's own temp has this name
+    plan = planning._plan(root, True, False, dest, tmp)
+    planning._check_space(dest.parent, plan)
+    fill = partial(_fill, plan=plan, lock=sealed_files._lock(v, root))
+    try:
+        with (
+            SealedWriter(dest, [recipient]) as w,
+            zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z,
+        ):
+            fill(z)
+            if keys := tombstone.export_keys():
+                z.writestr(paths.KEYS_MEMBER, keys)
+    finally:
+        tmp.unlink(missing_ok=True)
     return dest
 
 

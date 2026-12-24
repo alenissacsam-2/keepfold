@@ -344,6 +344,8 @@ def test_file_all_files_the_topic_cards_like_single_clicks_and_one_undo_takes_th
         "more"
     ] - len(js["chats"])
     status, js, _, _ = call(app, "POST", "/api/review/chats/file-all", {})
+    assert js == {"ok": True}
+    _, js, _, _ = call(app, "GET", "/api/review")
     assert status == 200, js
     # area and batch (a topic that exists) are filed; the cards that need a name, a choice or a
     # set-aside stay for their own click

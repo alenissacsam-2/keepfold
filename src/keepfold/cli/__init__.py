@@ -20,6 +20,7 @@ from keepfold.cli import (
     chats,
     common,
     connect,
+    devices,
     evaluate,
     exchange,
     health,  # noqa: F401
@@ -35,6 +36,7 @@ from keepfold.cli import (
     pocket,
     privacy,
     recovery,  # noqa: F401
+    routines,
     scaffold,
     search,  # noqa: F401
     serve,  # noqa: F401
@@ -131,10 +133,13 @@ for _name, _sub in (
     ("backup", backups.backup_app),
     ("vault", privacy.vault_app),
     ("exclude", privacy.exclude_app),
+    ("guard", privacy.guard_app),
     ("chat", evaluate.chat_app),
     ("night", night.night_app),
+    ("routines", routines.routines_app),
     ("harvest", chats.harvest_app),
     ("sync", exchange.sync_app),
+    ("devices", devices.devices_app),
     ("export", exchange.export_app),
     ("browse", browse.browse_app),
     ("llm", llm.llm_app),

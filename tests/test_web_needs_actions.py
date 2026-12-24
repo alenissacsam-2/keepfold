@@ -502,12 +502,12 @@ def test_keys_move_between_cards_act_on_the_focused_one_send_it_later_and_focus_
     clean(out)
 
 
-def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_blocks_the_next_key(
+def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_the_next_key_answers_the_next_card_at_once(
     tmp_path, url
 ):
     cards = [pending(n) for n in (1, 2)]
     v = view(pending=cards, today=today("p1", "p2"), count=2, more=2)
-    slow = f"() => new Promise((r) => setTimeout(() => r({json.dumps(view(pending=[cards[1]], today=today('p2'), count=1, more=1))}), 1500))"
+    slow = "() => new Promise((r) => setTimeout(() => r({ok: true}), 1200))"
     out = play(
         tmp_path,
         url + "#review",
@@ -517,7 +517,7 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
             READY_CARDS,
             wait(200),
             rec("/api/review/approve", slow),
-            rec("/api/review/dismiss", view()),
+            rec("/api/review/dismiss", slow),
             key("j", "KeyJ", 74),
             {"op": "keydown", "key": "y", "code": "KeyY", "vk": 89, "mod": 2},
             {"op": "keyup", "key": "y", "code": "KeyY", "vk": 89, "mod": 2},
@@ -525,26 +525,22 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
             N("ctrl", POSTS),
             key("y", "KeyY", 89),
             until(
-                "document.querySelector('.rcard [aria-keyshortcuts=Y]').getAttribute('aria-busy') === 'true'"
-            ),
-            key("n", "KeyN", 78),
-            key("j", "KeyJ", 74),
-            wait(200),
-            N("blocked", POSTS),
-            N(
-                "busy",
-                "document.querySelector('.rcard [aria-keyshortcuts=Y]').getAttribute('aria-busy')",
-            ),
-            until("document.querySelector('.rcard').dataset.key === 'pending:p2'", 8000),
+                "document.querySelector('.rcard').dataset.key === 'pending:p2'", 1000
+            ),  # the next card is on show long before the POST ends
+            key("n", "KeyN", 78),  # N answers it at once
+            until("!document.querySelector('.rcard')", 1000),
+            N("early", POSTS),  # the dismiss waits its turn: the POSTS run in order
+            until("window.__posts.length === 2", 8000),
             N("done", POSTS),
         ],
     )
     n = out["n"]
     assert n["ctrl"] == []  # Ctrl+Y is the browser's
-    assert (
-        n["blocked"] == [["/api/review/approve", {"key": "p1"}]] and n["busy"] == "true"
-    )  # N while Y runs does nothing
-    assert n["done"] == [["/api/review/approve", {"key": "p1"}]]
+    assert n["early"] == [["/api/review/approve", {"key": "p1"}]]
+    assert n["done"] == [
+        ["/api/review/approve", {"key": "p1"}],
+        ["/api/review/dismiss", {"key": "p2"}],
+    ]
     clean(out)
 
 
@@ -583,7 +579,9 @@ def test_no_key_acts_while_a_dialog_is_open_or_when_focus_is_outside_the_card(tm
     clean(out)
 
 
-def test_a_failed_action_toasts_the_error_keeps_the_card_and_leaves_the_keys_free(tmp_path, url):
+def test_a_failed_action_toasts_the_error_brings_the_card_back_and_leaves_the_keys_free(
+    tmp_path, url
+):
     v = view(pending=[pending(1)], today=today("p1"), count=1, more=1)
     out = play(
         tmp_path,
@@ -615,7 +613,7 @@ def test_a_failed_action_toasts_the_error_keeps_the_card_and_leaves_the_keys_fre
         and n["cards"] == 1
         and n["busy"] is None
     )
-    assert n["focus"] == "Yes, right: Line 1"  # focus stays on the button that was pressed
+    assert n["focus"] == "Line 1"  # the card is back and has focus
     clean(out)
 
 

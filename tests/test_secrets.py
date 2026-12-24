@@ -19,6 +19,10 @@ SECRET_FIXTURES = {
     "exports/chatgpt_conversations.json",
     "exports/gemini_MyActivity.json",
     "exports/perplexity_conversations.json",
+    # the toolkit scan's redaction fixtures: fake keys on purpose, to prove they are never kept
+    "toolkit_home/dot-claude.json",
+    "toolkit_home/dot-codex/config.toml",
+    "toolkit_home/dot-cursor/mcp.json",
     "exports/takeout_html/Takeout/My Activity/Gemini Apps/MyActivity.html",
 }
 

@@ -125,7 +125,9 @@ def test_no_snapshot_readers():
         or "SNAPSHOT" in t
         or "save_snapshot" in t
     }
-    assert named <= allowed, named - allowed
+    # sync/ names SNAPSHOT for the sealed vault copy a new device gets, not the index snapshot
+    named_core = {n for n in named if not n.startswith("sync/")}
+    assert named_core <= allowed, named - allowed
     # and no hook or reader goes through the Index's snapshot calls
     for name in (
         "prime_hook.py",

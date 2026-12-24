@@ -74,7 +74,10 @@ def warm_key() -> bool:
 
 foldcache.memo(KNOWN_SPEC, lambda evs, ctx: claim_rows.known_texts(ctx.vault))
 foldcache.memo(
-    REINFORCED_SPEC, lambda evs, ctx: repeats.reinforced(evs, claim_rows.known_texts(ctx.vault))
+    REINFORCED_SPEC,
+    lambda evs, ctx: repeats.reinforced(
+        evs, claim_rows.known_texts(ctx.vault), repeats.served_first(ctx.vault)
+    ),
 )
 foldcache.memo(OUTSIDE_SPEC, lambda evs, ctx: guarded.outside_lines(ctx.vault, evs))
 foldcache.memo(UNSAFE_SPEC, lambda evs, ctx: guarded.unsafe_lines(ctx.vault, evs))

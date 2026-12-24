@@ -48,7 +48,7 @@ def test_stability_names_only_real_surfaces(root):
     # commands: `keepfold <command>` is a visible command; `--option` belongs to some command
     cli = typer.main.get_command(app)
     main_src = inspect.getsource(entry.main)  # the hooks run before the CLI loads (entry.main)
-    hooks = {"prime-hook", "taint", "skill-hook"}
+    hooks = {"prime-hook", "taint", "skill-hook", "file-guard"}
     for name in re.findall(r"^keepfold ([a-z][a-z-]*)", "\n".join(CODE), re.MULTILINE):
         if name in hooks:
             assert f'["{name}"]' in main_src, f"entry.main does not run `keepfold {name}`"
@@ -64,7 +64,7 @@ def test_stability_names_only_real_surfaces(root):
     for groups in hooks_json["hooks"].values():
         for g in groups:
             for h in g["hooks"]:
-                cmd = h["command"].split(";")[0]
+                cmd = next(c for c in h["command"].split(";") if "keepfold " in c).strip()
                 assert f"`{cmd}`" in TEXT, f"the plugin runs `{cmd}`; the page does not name it"
     assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(ai_apps)
     # backups: where, how many, and what the app's Update does first
@@ -91,7 +91,7 @@ def test_stability_names_only_real_surfaces(root):
     # rules-file markers, byte for byte
     assert ai_apps.START in TEXT and ai_apps.END in TEXT
     # the stamp, the config file and its last good copy
-    assert f"`{vault_format.STAMP}`" in TEXT and f"`format: {vault_format.CODE_FORMAT}`" in TEXT
+    assert f"`{vault_format.STAMP}`" in TEXT and f"`format: {vault_format.LEGACY_FORMAT}`" in TEXT
     assert "~/.keepfold/config.yaml" in TEXT
     assert taint._config_path().parts[-2:] == (".keepfold", "config.yaml")
     assert f"`{taint._backup_path().name}`" in TEXT

@@ -400,6 +400,10 @@ THREADS = {
     ("app/server/lifecycle.py", "watch"): "the idle stop and the dry index's drop",
     ("app/server/lifecycle.py", "auto"): "the live import loop; each step through night.health",
     ("app/server/lifecycle.py", "chats"): "the chat import loop; each step through night.health",
+    (
+        "app/server/lifecycle.py",
+        "routines",
+    ): "the owner's timed rules; each action through night.health",
     ("app/server/lifecycle.py", "updates"): "the quiet update check; its step through night.health",
     (
         "app/server/lifecycle.py",

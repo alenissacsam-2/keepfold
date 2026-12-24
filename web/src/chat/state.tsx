@@ -9,6 +9,7 @@ import { t, tn } from '../i18n';
 import { loadSection } from '../lifecycle';
 import { show } from '../route';
 import { createStore } from '../store';
+import { canMove } from '../motion';
 
 /* Chat's state and logic (INVENTORY R3), ported from app.js's chatS, send(), openChat() and the "#"
    picker. It lives above the screen, as app.js's chatS did: an answer keeps streaming while the
@@ -83,23 +84,49 @@ onJobEnd.push((j) => {
   if (j.section === 'chat') cs.set({ test: j });
 });
 
-/* ---- scrolling: the page follows a streaming answer only while the reader is at the bottom ---- */
-let follow = true;
+/* ---- scrolling: a sent message goes to the top of the view and the page stays there; it never chases the answer ----
+   The reader came to read, so the page does not follow the streaming text past where the answer starts. While the answer is short it
+   fits under the message; once its end is below the view, "Jump to latest" offers the way down. Room under the thread (its bottom padding)
+   lets a short thread scroll far enough to put the message at the top, and shrinks as the answer fills it. */
+const TOP = 16; // px between the view's top and the sent message
+let anchorY: number | null = null, pad = 0;
 const toEnd = () => window.scrollTo(0, document.documentElement.scrollHeight);
 const atEnd = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
-export function onScroll() {
-  const end = atEnd();
-  if (st().busy) follow = end;
-  if (end && st().pill) cs.set({ pill: false });
+const log = () => document.getElementById('chat-log');
+function room() {
+  const el = log();
+  if (!el || anchorY == null) return;
+  // the page is never shorter than the window, so its scrollHeight cannot say how much is missing: measure the thread itself
+  const end = el.getBoundingClientRect().bottom + window.scrollY - pad;
+  pad = Math.max(0, anchorY + window.innerHeight - end);
+  el.style.paddingBottom = pad ? `${pad + 4}px` : '';
 }
-/** After a draw that added text: follow it, or offer the jump. */
+export function clearRoom() {
+  anchorY = null;
+  pad = 0;
+  log()?.style.removeProperty('padding-bottom');
+}
+export function onScroll() {
+  if (atEnd() && st().pill) cs.set({ pill: false });
+}
+/** Right after a message is sent: scroll it to the top of the view (instant under reduced motion). */
+export function anchorSent() {
+  const me = log()?.querySelectorAll('.msg.you');
+  if (!me?.length) return;
+  anchorY = Math.max(0, me[me.length - 1].getBoundingClientRect().top + window.scrollY - TOP);
+  room();
+  window.scrollTo({ top: anchorY, behavior: canMove() ? 'smooth' : 'instant' });
+}
+/** After a draw that added text: keep the room right, and offer the jump once the answer runs below the view. */
 export function followEnd() {
-  if (!document.getElementById('chat-log')) return; // Chat is not on screen
-  if (follow) toEnd();
-  else if (!st().pill) cs.set({ pill: true });
+  const el = log();
+  if (!el) return; // Chat is not on screen
+  room();
+  if (!st().busy) anchorY = null;
+  const below = el.getBoundingClientRect().bottom - pad > window.innerHeight; // the answer itself, not the room under it
+  if (below !== st().pill) cs.set({ pill: below });
 }
 export function jumpToEnd() {
-  follow = true;
   cs.set({ pill: false });
   toEnd();
 }
@@ -114,6 +141,7 @@ export function dropFiles() { // the chat is cleared: its files leave the app's 
 }
 export async function openChat(id: string | null) {
   if (st().busy) return;
+  clearRoom();
   if (!id) {
     dropFiles();
     cs.set({ id: null, msgs: [], remembers: 0, pages: [], tail: null, focus: true });
@@ -139,6 +167,7 @@ export async function removeChat(c: ChatItem) {
   if (!(await post('/api/chat/delete', { id: c.id }))) return;
   if (st().id === c.id) {
     dropFiles();
+    clearRoom();
     cs.set({ id: null, msgs: [], remembers: 0, tail: null });
   }
   void loadSection('chat');
@@ -146,6 +175,7 @@ export async function removeChat(c: ChatItem) {
 export async function removeAll() {
   const r = await post<{ deleted: number }>('/api/chat/delete', { all: true });
   if (!r) return;
+  clearRoom();
   toast.ok(tn(r.deleted, 'Deleted {n} chat.', 'Deleted {n} chats.', { n: String(r.deleted) }));
   cs.set({ id: null, msgs: [], remembers: 0, tail: null });
   void loadSection('chat');
@@ -308,10 +338,8 @@ async function sendNow(choice?: 'unlock' | 'skip') {
     m = { ...m, ...p };
     cs.set({ tail: { m } });
   };
-  follow = true;
   cs.set({ busy: { ctrl, t0 }, msgs: [...prior, { role: 'user', text }], tail: { m }, draft: '', pages: [], pill: false, fileErr: null });
   setRecall(true); // the rail eyes scan until the first text arrives
-  window.scrollTo(0, document.documentElement.scrollHeight);
   input()?.focus();
   pkClose();
   pk.set({ shut: -1 });

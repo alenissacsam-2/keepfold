@@ -1,8 +1,8 @@
 """The process entry: `keepfold` takes the cheapest path for what it was asked to do.
 
-The hooks (`taint`, `prime-hook`, `skill-hook`), `keepfold mcp` and `keepfold --version` run
-without importing the CLI (typer and each command's modules cost about half a second every
-time), so a prompt or a connect stays fast.
+The hooks (`taint`, `prime-hook`, `skill-hook`, `file-guard`), `keepfold mcp` and
+`keepfold --version` run without importing the CLI (typer and each command's modules cost about
+half a second every time), so a prompt or a connect stays fast.
 The helpers they use live in `keepfold.taint` and are called as `taint.X`, so a test can patch
 them there.
 """
@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from keepfold import taint
+from keepfold import file_guard, taint
 
 
 def stopped() -> None:
@@ -71,6 +71,9 @@ def stop_on_ctrl_c(run):
 def main() -> None:
     """The `keepfold` console script."""
     raw = None
+    if sys.argv[1:2] == ["file-guard"]:  # before every file tool call: no CLI import, no migrate
+        sys.stdout.write(file_guard.run(taint.read_stdin()))
+        return
     if sys.argv[1:2] == ["taint"]:  # after every Read and Bash, so the no is decided first
         raw = taint.read_stdin()
         if _taint_is_quiet(raw):  # it reads no home and writes nothing, so the ~/.cortex move

@@ -336,7 +336,8 @@ def test_review_keep_resets_the_outcomes_and_is_stamped(root, app):  # noqa: F81
     lesson(root, "sick")
     hurt(root, "sick", 2)
     assert [x["id"] for x in app.review()["unhealthy"]] == ["sick"]
-    view = app.review_lesson_keep({"id": "sick"})
+    app.review_lesson_keep({"id": "sick"})
+    view = app.review()  # the click answers only that it is written
     assert view["unhealthy"] == []
     (c,) = changes(root, lesson_health.KEEP)
     assert (c["card"], c["hash"], c["tool"]) == ("unhealthy", review.text_hash("sick"), "dismiss")
@@ -363,7 +364,8 @@ def test_review_retire_swaps_the_tag_stamps_the_card_and_undo_restores(root, app
     p = committed(root, lesson(root, "sick"))
     before = p.read_bytes()
     hurt(root, "sick", 2)
-    view = app.review_lesson_retire({"id": "sick"})
+    app.review_lesson_retire({"id": "sick"})
+    view = app.review()  # the click answers only that it is written
     assert view["unhealthy"] == []
     text = p.read_text("utf-8")
     assert "playbook-past" in text and f"Retired {today()}: hurt 2, helped 0" in text
@@ -409,7 +411,8 @@ def test_the_api_serves_unhealthy_and_guards_its_routes(root, app):  # noqa: F81
         assert api(a, "POST", "/api/review/lesson/retire", {"id": "nope"})[0] == 404
         assert api(a, "POST", "/api/review/lesson/keep", {"id": "nope"})[0] == 404
         code, js, _, _ = api(a, "POST", "/api/review/lesson/retire", {"id": "sick"})
-        assert code == 200 and js["unhealthy"] == []
+        assert code == 200 and js == {"ok": True}
+        assert api(a, "GET", "/api/review")[1]["unhealthy"] == []
     finally:
         srv.shutdown()
         srv.server_close()

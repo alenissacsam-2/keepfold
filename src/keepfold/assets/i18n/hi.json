@@ -359,7 +359,6 @@
   "Create": "बनाएँ",
   "Create the topic: {text}": "विषय बनाएँ: {text}",
   "Create: {text}": "बनाएँ: {text}",
-  "Created and filed.": "बन गया और फ़ाइल हो गया।",
   "Created.": "बन गया।",
   "Creativity": "क्रिएटिविटी",
   "Ctrl K": "Ctrl+K",
@@ -527,7 +526,6 @@
   "Forgotten.": "भुला दिया गया।",
   "Forming": "बन रहा है",
   "Found": "मिला",
-  "Found a page that needs you": "एक ऐसा पेज मिला जिसे आपके ध्यान की ज़रूरत है",
   "Found on this computer; not connected.": "इस कंप्यूटर पर मिला; कनेक्ट नहीं है।",
   "Found on this computer": "इस कंप्यूटर पर मिला",
   "Found: {names}": "मिला: {names}",
@@ -2656,5 +2654,21 @@
   "Not checked yet.": "अभी जाँचा नहीं।",
   "Taught today.": "आज पढ़ाया।",
   "Taught yesterday.": "कल पढ़ाया।",
-  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।"
+  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।",
+  "Time for your review.": "आपके रिवीज़न का समय हो गया है।",
+  "A deadline is near. Open Keepfold to see it.": "डेडलाइन पास है। देखने के लिए Keepfold खोलें।",
+  "This week: {sessions} sessions, {correct} of {grades} answers right.": "इस हफ़्ते: {sessions} सेशन, {grades} में से {correct} जवाब सही।",
+  "{n} thing is due. Open Keepfold to see it. | {n} things are due. Open Keepfold to see them.": {
+    "one": "{n} चीज़ बाकी है। देखने के लिए Keepfold खोलें।",
+    "other": "{n} चीज़ें बाकी हैं। देखने के लिए Keepfold खोलें।"
+  },
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "one": "{n} ऐसा पेज मिला जिसे आपके ध्यान की ज़रूरत है",
+    "other": "{n} ऐसे पेज मिले जिन्हें आपके ध्यान की ज़रूरत है"
+  },
+  "Created {n} pages.": "{n} पेज बन गए।",
+  "Created {n} topics.": "{n} विषय बन गए।",
+  "Created: {name}": "बन गया: {name}",
+  "Kept both for {n} pairs.": "{n} जोड़ियों में दोनों रखे गए।",
+  "{n} answers saved.": "{n} जवाब सहेजे गए।"
 }

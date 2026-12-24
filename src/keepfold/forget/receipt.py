@@ -30,6 +30,7 @@ __all__ = (
     "_claude_code_left",
     "_rules_files_left",
     "_sync_left",
+    "_relay_left",
     "_short_left",
     "_mentions_left",
     "_receipt",
@@ -204,6 +205,19 @@ def _sync_left(root: Path) -> list[str]:
     ]
 
 
+def _relay_left() -> list[str]:
+    """Device sync: a bundle in the sync folder that another device has not applied yet is
+    encrypted, but it still holds the text until that device applies it and it is deleted."""
+    from keepfold.sync import relay
+
+    if relay.configured() is None:
+        return []
+    return [
+        "Your sync folder may hold encrypted bundles with this text until your other devices have "
+        "applied them (each is deleted once they all have). Those devices get the forget with them."
+    ]
+
+
 def _short_left(texts, own: set[str], chat: set[str]) -> list[str]:
     """The free texts too short or common to sweep safely, and the ones too short for chats."""
 
@@ -252,6 +266,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     left.append(APPS_KEEP)
     left += _rules_files_left(pat)
     left += _sync_left(root)
+    left += _relay_left()
     left += _short_left(target.texts, own, chat)
     left += _mentions_left(vault, pat, idx, own, target.refs)
     if stuck:

@@ -16,9 +16,11 @@ __all__ = (
     "check_kill",
     "check_key_store",
     "check_exclude",
+    "check_file_guard",
     "check_me_pages",
     "SYNC_COPY_FIX",
     "check_sync_copies",
+    "check_sync",
     "check_damaged_stores",
     "check_id_clashes",
     "_IMPORT_HEAD",
@@ -77,6 +79,28 @@ def check_exclude() -> tuple[str, str, str, str]:
     return "PASS", "Excluded folders", folders, ""
 
 
+def check_file_guard() -> tuple[str, str, str, str]:
+    """Whether the opt-in guard that denies an agent's file tools on private vault files is on
+    (`keepfold guard on`); a state, never a failure."""
+    from keepfold.file_guard import enabled, marker
+    from keepfold.taint import config
+
+    on = enabled(config())
+    if on != marker().is_file():  # the hook's fast gate is the marker file
+        return (
+            "WARN",
+            "File guard",
+            f"settings say {'on' if on else 'off'}, the hook's marker file says the opposite",
+            "Run `keepfold guard on` or `keepfold guard off` again.",
+        )
+    return (
+        "PASS",
+        "File guard",
+        "on (the plugin denies private paths to the agent)" if on else "off",
+        "" if on else "Turn it on with `keepfold guard on` if coding agents work near your vault.",
+    )
+
+
 def check_me_pages(root: Path) -> tuple[str, str, str, str]:
     """Pages added by later versions (e.g. me/voice.md) on an older vault."""
     from keepfold.cli import ME_PAGES  # cli imports doctor at module level
@@ -129,6 +153,35 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
         f"{SYNC_COPY_FIX} Keepfold does not read a copied page, so an edit made on the "
         f"other device is only in the copy.{hint}",
     )
+
+
+def check_sync(root: Path) -> list[tuple[str, str, str, str]]:
+    """One row about sync between devices when `keepfold sync setup` ran: the sync folder is
+    there, the last finished round and the bundles waiting to be applied here. None otherwise."""
+    from datetime import datetime
+
+    from keepfold.sync import engine, relay
+    from keepfold.vault import VaultError
+
+    name = "Device sync"
+    if relay.configured() is None:
+        return []
+    try:
+        s = engine.status(Vault(root))
+    except VaultError as e:
+        return [("WARN", name, f"sync cannot start ({e.code})", "Run `keepfold sync status`.")]
+    if not s["folder_exists"]:
+        fix = "Reconnect the drive or sync tool that holds it, or run `keepfold sync setup`."
+        return [("WARN", name, f"the sync folder {s['folder']} is missing", fix)]
+    last = (
+        f"last sync {datetime.fromtimestamp(s['last_ok']).isoformat(' ', 'minutes')}"
+        if s["last_ok"]
+        else "no sync has finished yet"
+    )
+    detail = f"{last}; {s['waiting']} bundle(s) waiting to be applied here"
+    if s["waiting"] or not s["last_ok"]:
+        return [("WARN", name, detail, "Run `keepfold sync now`.")]
+    return [("PASS", name, detail, "")]
 
 
 def check_damaged_stores(root: Path) -> list[tuple[str, str, str, str]]:

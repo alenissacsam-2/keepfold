@@ -81,6 +81,7 @@ JOB_FREE = (
     "keepfold-app-watch",
     "keepfold-app-auto-import",
     "keepfold-app-chat-import",
+    "keepfold-app-routines",
     "keepfold-app-updates",
     "keepfold-app-warm-home",
     "keepfold-app-warm-status",

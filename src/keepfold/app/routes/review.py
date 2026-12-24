@@ -204,7 +204,14 @@ class ReviewRoutes:
                 ai_apps.refresh_rules(self.entry())
             except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
                 print(f"keepfold app: rules block refresh failed: {log_where(e)}", file=sys.stderr)
-        return self.review()
+        return self._answered()
+
+    @staticmethod
+    def _answered() -> dict:
+        """What a Review click answers: that it is written. It does not rebuild the view (seconds
+        on a big vault, and the owner's next click waits behind it); the page asks GET /api/review
+        when its queue is empty."""
+        return {"ok": True}
 
     def _waiting(self, body: dict) -> dict:
         from keepfold import review
@@ -333,7 +340,11 @@ class ReviewRoutes:
         v = self._vault()
         events = list(EventLog(v).iter_events())
         for x in review.stale(
-            review.live_rows(v, events, self._today()), events, self._today(), review.known_texts(v)
+            review.live_rows(v, events, self._today()),
+            events,
+            self._today(),
+            review.known_texts(v),
+            review.served_first(v),
         ):
             if cid in x["ids"]:
                 return [cid, *(i for i in x["ids"] if i != cid)]
@@ -393,6 +404,7 @@ class ReviewRoutes:
                 events,
                 self._today(),
                 review.known_texts(v),
+                review.served_first(v),
             )
         )
         live = {x["id"]: x for x in claims.rows(v) if x["status"] == "live"}
@@ -520,7 +532,7 @@ class ReviewRoutes:
                 core.sessions.stamp = {}
 
         self._with_core(run, "Retired a playbook")  # a VaultError is a refusal, as elsewhere
-        return self.review()
+        return self._answered()
 
     def _promoted(self, body: dict) -> dict:
         """The offered "Pin it to Core?" line (review.promote) whose id `body` names."""
@@ -693,7 +705,7 @@ class ReviewRoutes:
         out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
-        return self.review()
+        return self._answered()
 
     def _rule(self, body: dict) -> dict:
         from keepfold import corrections, review
@@ -735,7 +747,7 @@ class ReviewRoutes:
         items = [
             x for k in dict.fromkeys(keys) if isinstance(k, str) for x in [self._rule({"key": k})]
         ]  # an unknown key is 404 before any write
-        out = self.review()
+        out = self._answered()
         for x in items:
             out = self._click(
                 "keepfold_patch",
@@ -866,18 +878,22 @@ class ReviewRoutes:
         )
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
-        return self.review()
+        return self._answered()
 
     def _chat_cards(self) -> list[dict]:
         """The unsorted-chat cards the Review shows now (night.cards.pending): none while the
         filing producer is paused."""
         from keepfold.events import EventLog
         from keepfold.night import cards
+        from keepfold.night.ledger import legacy
+        from keepfold.review import producers
 
-        shown = {c["pid"] for c in self.review().get("chats") or ()}
-        return [
-            c for c in cards.pending(EventLog(self._vault()).iter_events()) if c["pid"] in shown
-        ]
+        v = self._vault()
+        evs = list(EventLog(v).iter_events())
+        if producers.ledger(evs, legacy(v)).get(cards.PRODUCER, {}).get("paused"):
+            return []  # as the view: a paused producer's cards are not offered
+        shown = {c["pid"] for c in cards.view(v, evs)}  # a choose card shows one at a time
+        return [c for c in cards.pending(evs) if c["pid"] in shown]
 
     def review_chats_file_all(self, body: dict) -> dict:
         """{} files every suggested chat card that goes under a topic that already exists
@@ -902,7 +918,7 @@ class ReviewRoutes:
         out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
-        return self.review()
+        return self._answered()
 
     def review_night(self, body: dict) -> dict:
         """{"pid", "answer": "create" | "dismiss"} on a waiting night proposal
@@ -932,7 +948,7 @@ class ReviewRoutes:
         )
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
-        return self.review()
+        return self._answered()
 
     def review_forget_dismiss(self, body: dict) -> dict:
         """A //forget card (keepfold.tags) dismissed: a `dismiss` change on page `forget` holds

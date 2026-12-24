@@ -336,7 +336,7 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
             fields={
                 "payload": {
                     "note": "format",
-                    "format": vault_format.CODE_FORMAT,
+                    "format": stamp.get("format"),
                     "vault_id": stamp.get("vault_id"),
                     "applied": stamp["applied"],
                     "by": by,
@@ -346,7 +346,7 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
     stamp.pop("migrating", None)
     stamp["last_migrated_by"], stamp["last_migrated_at"] = by, _now()
     vault_format.save(vault, stamp)  # last: the vault is `current` from here
-    session._commit(vault, f"keepfold: format {vault_format.CODE_FORMAT}", vault.wrote_since(mark))
+    session._commit(vault, f"keepfold: format {stamp.get('format')}", vault.wrote_since(mark))
     say("The upgrade is done.")
     return None
 
@@ -361,7 +361,8 @@ def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_for
     ):
         return st
     say(
-        f"Upgrading the notes in {vault.root} to vault format {vault_format.CODE_FORMAT}, once "
+        f"Upgrading the notes in {vault.root} to vault format "
+        f"{st.vault_format or vault_format.LEGACY_FORMAT}, once "
         "after an update; a backup comes first."
     )
     zip_name, failed = None, None

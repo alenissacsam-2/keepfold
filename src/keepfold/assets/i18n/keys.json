@@ -3224,7 +3224,16 @@
     ],
     "plural": false
   },
-  "Created and filed.": {
+  "Created {n} pages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Created {n} topics.": {
     "where": [
       "app"
     ],
@@ -3234,6 +3243,15 @@
     "plural": false
   },
   "Created.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Created: {name}": {
     "where": [
       "app"
     ],
@@ -4980,15 +4998,6 @@
     ],
     "plural": false
   },
-  "Found a page that needs you": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
   "Found on this computer": {
     "where": [
       "app"
@@ -5007,6 +5016,15 @@
       "src/setup/welcome.tsx"
     ],
     "plural": false
+  },
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "Found: {names}": {
     "where": [
@@ -7025,6 +7043,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Kept both for {n} pairs.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -19792,6 +19819,15 @@
       "src/dash/study/Tiles.tsx"
     ],
     "plural": true
+  },
+  "{n} answers saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
   },
   "{n} app | {n} apps": {
     "where": [

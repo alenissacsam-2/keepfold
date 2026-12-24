@@ -17,13 +17,15 @@ const PAGE: Record<string, string> = {
   voice: t('Voice'), portrait: t('Portrait'), core: t('Core'), setup: t('Setup'),
 };
 export const where = (x: X) => (PAGE[x.page] || x.page) + (x.section ? `, ${x.section}` : '');
+const BOTH_MANY = t('Kept both for {n} pairs.');
 export const chats = (n: number) => tn(n, '{n} chat', '{n} chats');
 const openPage = (path: string) => post('/api/open', { what: 'page', path });
 
 /** The makers for one screen: `cx.commit(view)` draws the answer of a POST. */
 export function makers(cx: Cx) {
   // Y approves / keeps (the slip flies), N dismisses (drops), R retires (folds): see cards.act
-  const go = (kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string) => (el: HTMLElement | null) => act(cx, el, kind, path, body, said);
+  // many: the words when two or more such answers finish together ({n})
+  const go = (kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string) => (el: HTMLElement | null) => act(cx, el, kind, path, body, said, many);
   const a = (text: string, aria: string, key: Act['key'], run: Act['run']): Act => ({ text, aria, key, run });
   const open = (title: string, path: string): Act => ({ text: t('Open'), aria: t('Open in Obsidian: {text}', { text: title }), run: () => openPage(path) });
   const retire = (x: X): Act => a(t('Retire'), t('Retire: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Retired.')));
@@ -43,7 +45,7 @@ export function makers(cx: Cx) {
     acts: [approve(p.text, '/api/review/approve', { key: p.key }, t('Approved.'), true), dismiss(p.text, '/api/review/dismiss', { key: p.key }, undefined, true)],
   });
   const conflict = (c: X, skip?: string): CardSpec => {
-    const both = a(t('Keep both'), t('Keep both: {a} and {b}', { a: c.left.text, b: c.right.text }), undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'both' }, t('Kept both.')));
+    const both = a(t('Keep both'), t('Keep both: {a} and {b}', { a: c.left.text, b: c.right.text }), undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'both' }, t('Kept both.'), BOTH_MANY));
     const left = a(t('Keep first'), t('Keep first: only {text}', { text: c.left.text }), undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'left' }, t('Kept one; the other is retired.')));
     const right = a(t('Keep second'), t('Keep second: only {text}', { text: c.right.text }), undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'right' }, t('Kept one; the other is retired.')));
     // a recorded pair's right line is the newer one: Y takes it; N keeps both (G7's near-duplicates too)
@@ -63,7 +65,7 @@ export function makers(cx: Cx) {
       why: t('Two lines may disagree. Keepfold cannot tell which one is right.'), change: t('Nothing is rewritten. Not a clash stops the flag; Both hold records that both are true.'),
       acts: [
         a(t('Not a clash'), t('Not a clash: {a} and {b}', { a: c.a.text, b: c.b.text }), 'n', go('dismiss', '/api/review/contra', { key: c.key, answer: 'dismiss' }, t('Dismissed. It will not be flagged again.'))),
-        a(t('Both hold'), t('Both hold: {a} and {b}', { a: c.a.text, b: c.b.text }), undefined, go('keep', '/api/review/contra', { key: c.key, answer: 'both' }, t('Kept both.'))),
+        a(t('Both hold'), t('Both hold: {a} and {b}', { a: c.a.text, b: c.b.text }), undefined, go('keep', '/api/review/contra', { key: c.key, answer: 'both' }, t('Kept both.'), BOTH_MANY)),
         { text: t('Open page'), aria: t('Open page: {text}', { text: c.b.title }), run: () => openPage(c.b.path) },
       ],
     };
@@ -162,7 +164,7 @@ export function makers(cx: Cx) {
       id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: syl ? t('from your syllabus') : t('from {chats}', { chats: chats(p.sources.length) }),
       diff: { before: p.before, after: p.after }, change: t('Create writes the page. Dismiss drops the suggestion.'),
       lines: [...(p.why ? [syl ? t('Why: {why}.', { why: p.why }) : t('Why: you wrote “{why}” in a chat.', { why: p.why })] : []), t('Sources: {text}', { text: p.sources.join(', ') })],
-      acts: [a(t('Create'), t('Create: {text}', { text: p.after }), 'y', go('keep', '/api/review/night', say('create'), t('Created.'))),
+      acts: [a(t('Create'), t('Create: {text}', { text: p.after }), 'y', go('keep', '/api/review/night', say('create'), t('Created.'), t('Created {n} pages.'))),
         a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
   };
@@ -181,7 +183,8 @@ export function todayCards(d: X, m: Makers): CardSpec[] {
 }
 
 /* ---- Unsorted chats (CHAT-SORTING-3DEC 7): the types choose, projects, aside, area, batch, new_topic ---- */
-const MADE = t('Created and filed.');
+const MADE_MANY = t('Created {n} topics.');
+const made = (name: string) => t('Created: {name}', { name });
 /** The question an Unsorted-chats card asks: the card's title and the queue list's line. */
 export function chatTitle(c: X): string {
   const n = chats(c.n), area = c.area ? c.area.title : '';
@@ -210,7 +213,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   useEffect(() => {
     if (naming) field.current?.focus();
   }, [naming]);
-  const say = (kind: 'keep' | 'dismiss', body: object, said: string) => (el: HTMLElement | null) => act(cx, el, kind, '/api/review/chats', { pid: c.pid, ...body }, said);
+  const say = (kind: 'keep' | 'dismiss', body: object, said: string, many?: string) => (el: HTMLElement | null) => act(cx, el, kind, '/api/review/chats', { pid: c.pid, ...body }, said, many);
   const skip = `chats:${c.pid}`;
   const id = skip;
   const no: Act = { text: t('Dismiss'), aria: t('Dismiss: {text}', { text: n }), key: 'n', run: say('dismiss', { answer: 'no' }, t('Left as they are. Keepfold will not suggest these again.')) };
@@ -244,7 +247,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   const label = ({ projects: t('Create'), aside: t('Set aside'), area: t('File'), batch: t('File'), new_topic: t('Approve') } as Record<string, string>)[c.type];
   const yes: Act = {
     text: label, aria: t('{label}: {title}', { label, title }), key: 'y', variant: 'primary',
-    run: say(c.type === 'aside' ? 'dismiss' : 'keep', { answer: 'yes' }, c.type === 'aside' ? t('Set aside. Nothing was deleted.') : c.type === 'projects' || c.type === 'new_topic' ? MADE : t('Filed.')),
+    run: say(c.type === 'aside' ? 'dismiss' : 'keep', { answer: 'yes' }, c.type === 'aside' ? t('Set aside. Nothing was deleted.') : c.type === 'projects' ? made(t('Projects')) : c.type === 'new_topic' ? made(c.name) : t('Filed.'), c.type === 'projects' || c.type === 'new_topic' ? MADE_MANY : undefined),
   };
   const rename = c.type === 'projects' || c.type === 'new_topic';
   return (
@@ -257,7 +260,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
               <div className="rc-name rc-unfold">
                 <div>
                   <input ref={field} className="rc-input" type="text" aria-label={t('Topic name')} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-                  <Btn variant="primary" sm aria-label={t('Create the topic: {text}', { text: title })} data-sound="keep" onClick={(e) => say('keep', { answer: 'yes', name }, MADE)(e.currentTarget.closest<HTMLElement>('.rcard'))}>{t('Create')}</Btn>
+                  <Btn variant="primary" sm aria-label={t('Create the topic: {text}', { text: title })} data-sound="keep" onClick={(e) => say('keep', { answer: 'yes', name }, made(name), MADE_MANY)(e.currentTarget.closest<HTMLElement>('.rcard'))}>{t('Create')}</Btn>
                 </div>
               </div>
             )}
