@@ -110,26 +110,8 @@ def _gitignore(v: Vault, say: Say) -> None:
 
 
 def _no_stale_tmp(v: Vault) -> bool:
-    """No `.<name>.*.tmp` older than an hour where Vault.sweep_tmp looks."""
-    cut = time.time() - STALE_TMP_S
-    for folder in [
-        v.root,
-        v.root / ".keepfold",
-        *(v.root / d for k in v.KIND_DIRS for d in v.dirs(k)),
-    ]:
-        try:
-            with os.scandir(folder) as it:
-                if any(
-                    e.name.startswith(".")
-                    and e.name.endswith(".tmp")
-                    and e.is_file(follow_symlinks=False)
-                    and e.stat().st_mtime < cut
-                    for e in it
-                ):
-                    return False
-        except OSError:  # no such folder
-            continue
-    return True
+    """No temp file older than an hour where Vault.sweep_tmp looks."""
+    return v.tmp_left(STALE_TMP_S) == 0
 
 
 # ---- 0003, 0005: the one-offs the app ran at start ------------------------------------------

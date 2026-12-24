@@ -87,6 +87,16 @@ export function makers(cx: Cx) {
     acts: [{ ...a(t('Keep it out'), t('Keep it out: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Kept out: the line moved to Past.'))), variant: 'primary' },
       { ...a(t('Keep it'), t('Keep it: {text}', { text: x.text }), 'y', go('keep', '/api/review/unsafe/keep', { key: x.key }, t('Kept. AI apps get the line again.'))), variant: 'secondary' }],
   });
+  // X4.2: what else the chat that wrote a flagged line saved (its other lines, its pages, pages linked to them): look, then keep or retire
+  const sibling = (x: X, s: X): CardSpec => ({
+    id: `sibling:${s.key}`, skip: `sibling:${s.key}`, kind: t('Saved in the same chat as a flagged line'), where: s.kind === 'line' ? where(s) : t('Page'),
+    title: s.kind === 'line' ? s.text : s.title,
+    sub: s.session ? t('The same chat also saved this line: {text}', { text: x.text }) : t('This page links to a page from that chat. The flagged line is: {text}', { text: x.text }),
+    why: t('A chat that saved a line that may steer an AI can have saved this too.'),
+    change: s.kind === 'line' ? t('Retire moves the line to Past. Keep it leaves it as it is.') : t('Open shows the page. Keep it stops this question.'),
+    acts: [s.kind === 'line' ? retire(s) : open(s.title, s.path),
+      { ...a(t('Keep it'), t('Keep it: {text}', { text: s.text || s.title }), 'y', go('keep', '/api/review/unsafe/keep', { key: s.key }, t('Kept. This question will not come back.'))), variant: 'secondary' }],
+  });
   // R5a: a line on me/core, me/setup or the teaching contract Keepfold did not write
   const outside = (x: X, skip?: string): CardSpec => ({
     id: `outside:${x.key}`, skip, where: t('Changed outside Keepfold: keep? me/{page}', { page: x.page }) + (x.section ? `, ${x.section}` : ''), title: x.text, guess: !!x.guess, related: rel(x),
@@ -184,7 +194,7 @@ export function makers(cx: Cx) {
         a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, cx };
+  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, cx };
 }
 export type Makers = ReturnType<typeof makers>;
 

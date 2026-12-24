@@ -19,6 +19,7 @@ __all__ = (
     "check_file_guard",
     "check_me_pages",
     "check_layout",
+    "check_leftover_tmp",
     "SYNC_COPY_FIX",
     "check_sync_copies",
     "check_sync",
@@ -350,6 +351,20 @@ def check_contract_size(root: Path) -> tuple[str, str, str, str]:
             "Trim the core rules or move domain-specific ones under `## Domain overrides`.",
         )
     return "PASS", name, f"{n} characters", ""
+
+
+def check_leftover_tmp(root: Path) -> tuple[str, str, str, str]:
+    """A killed writer leaves its temp file (`.<page>.<random>.tmp`) beside the page; the
+    start of the app or the MCP server deletes those older than an hour."""
+    name, n = "Leftover temp files", Vault(root).tmp_left()
+    if not n:
+        return "PASS", name, "none", ""
+    return (
+        "WARN",
+        name,
+        f"{n} temp file{'s' if n != 1 else ''} from an interrupted write, over an hour old",
+        "They are deleted at the next start of Keepfold; no note is in them.",
+    )
 
 
 def check_night_gap(root: Path) -> tuple[str, str, str, str]:

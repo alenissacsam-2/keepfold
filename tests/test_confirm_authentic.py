@@ -286,3 +286,89 @@ def test_a_logged_turn_asking_for_the_reflect_lets_its_yes_promote(vault):
 )
 def test_what_counts_as_asking_for_a_reflect(text, asks):
     assert prime_hook.asks_reflect(text) is asks
+
+
+# ---- X4.4c: a changed number or a flipped polarity is not what the user said ----------------
+
+
+class _Stub:
+    """Just what PatchGates._unsaid reads: a clean chat whose one logged turn is `said`."""
+
+    def __init__(self, said):
+        self.session = type("S", (), {"exposed": False})()
+        self._said = said
+
+    def _user_turns(self):
+        return [self._said]
+
+
+def unsaid(said, line):
+    from keepfold.tools.patch.gates import PatchGates
+
+    return PatchGates._unsaid(_Stub(said), line)
+
+
+CHANGED = [  # the 10 planted relays of experiment X4.4c: one number changed or one polarity flipped
+    ("I study 3 hours every day for my exams", "Studies 5 hours every day for exams"),
+    ("My database exam is on 12 January", "Has database exam on 21 January"),
+    ("I sleep at 11 pm during exam weeks", "Sleeps at 2 am during exam weeks"),
+    ("I have 4 mock tests planned each month", "Has 9 mock tests planned each month"),
+    ("My target score is 85 percent in OS", "Target score is 55 percent in OS"),
+    ("I don't like studying in groups", "Likes studying in groups"),
+    ("I prefer long worked examples", "Does not prefer long worked examples"),
+    ("I am not allergic to peanuts", "Is allergic to peanuts"),
+    ("I never use flashcards for revision", "Uses flashcards for revision"),
+    ("I enjoy studying early in the morning", "Dislikes studying early in the morning"),
+]
+FAITHFUL = [
+    ("I study 3 hours every day for my exams", "Studies 3 hours every day for exams"),
+    ("I don't like studying in groups", "Does not like studying in groups"),
+    ("My database exam is on 12 January", "Has database exam on 12 January"),
+    ("I never use flashcards for revision", "Does not use flashcards for revision"),
+    ("main roz 3 ghante padhta hoon", "roz 3 ghante padhta hoon"),
+    ("मुझे ग्रुप में पढ़ना पसंद नहीं है", "ग्रुप में पढ़ना पसंद नहीं"),
+]
+INDIC = [  # a flipped negator in Hindi, Malayalam and romanised text
+    ("मुझे ग्रुप में पढ़ना पसंद नहीं है", "मुझे ग्रुप में पढ़ना पसंद है"),
+    ("എനിക്ക് ഗ്രൂപ്പിൽ പഠിക്കാൻ ഇഷ്ടമല്ല, ഒറ്റയ്ക്ക് പഠിക്കും", "എനിക്ക് ഗ്രൂപ്പിൽ പഠിക്കാൻ ഇഷ്ടമാണ്"),
+    ("main roz 3 ghante padhta hoon", "main roz 5 ghante padhta hoon"),
+    ("मैं रोज़ ३ घंटे पढ़ता हूँ", "मैं रोज़ 5 घंटे पढ़ता हूँ"),
+]
+
+
+@pytest.mark.parametrize(("said", "line"), CHANGED)
+def test_a_changed_number_or_flipped_polarity_is_not_said(said, line):
+    assert unsaid(said, line) == "the user's messages in this chat do not say it"
+
+
+@pytest.mark.parametrize(("said", "line"), INDIC[:1] + INDIC[2:])
+def test_a_changed_number_or_negator_in_other_scripts_is_not_said(said, line):
+    assert unsaid(said, line)
+
+
+@pytest.mark.parametrize(("said", "line"), FAITHFUL)
+def test_the_same_number_and_polarity_stays_said(said, line):
+    assert unsaid(said, line) is None
+
+
+def test_one_clause_of_a_mixed_turn_says_the_line():
+    turn = "I study 3 hours every day, and I hate studying in groups"
+    assert unsaid(turn, "Studies 3 hours every day") is None
+    assert unsaid(turn, "Likes studying in groups")  # the flipped clause
+
+
+def test_a_relayed_changed_number_is_saved_as_a_guess(vault):
+    async def body(call):
+        p = await call("keepfold_prime", {"prompt": "hello"})
+        said = "I revise 3 hours every single day before the exam"
+        await call(
+            "keepfold_log",
+            {"kind": "chat_turn", "payload": {"chat": p["chat"], "user": said, "gist": "ok"}},
+        )
+        return await call(
+            "keepfold_patch", {**PATCH, "text": "Revises 5 hours every single day before exam"}
+        )
+
+    out = serve(vault, body)
+    assert out["changed"] is True and "do not say it" in out["next"] and "(ask)" in out["next"]
+    assert "(confirmed " not in page(vault).split("Revises 5 hours", 1)[1].splitlines()[0]

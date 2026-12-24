@@ -19,6 +19,7 @@ from . import (
     pin_core,
     producers,
     repeats,
+    siblings,
 )
 
 __all__ = (
@@ -240,12 +241,14 @@ def _unsafe_cards(ctx: _Context) -> list[dict]:
     flagged = [
         x for x in guarded.unsafe_lines(ctx.vault, ctx.events) if x["page"] not in ctx.hidden
     ]
+    sibs = siblings.of_flagged(ctx.vault, ctx.events, flagged)
     return [
         {
             "key": g["key"],
             "page": g["page"],
             "id": g["id"],
             "what": g["what"],
+            "siblings": [s for m in g["members"] for s in sibs.get(m["key"], [])],
             "keys": [m["key"] for m in g["members"]],
             "ids": [m["id"] for m in g["members"]],
             "invisible": claims.invisible(g["what"]),

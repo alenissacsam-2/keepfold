@@ -2845,5 +2845,12 @@
   "{n} note is still in an old folder, probably from another device. Moving again puts it in its room. | {n} notes are still in old folders, probably from another device. Moving again puts them in their rooms.": {
     "one": "{n} കുറിപ്പ് ഇപ്പോഴും പഴയ ഫോൾഡറിലാണ്, ഒരുപക്ഷേ മറ്റൊരു ഉപകരണത്തിൽ നിന്ന്. വീണ്ടും മാറ്റിയാൽ അത് അതിന്റെ റൂമിലേക്ക് പോകും.",
     "other": "{n} കുറിപ്പുകൾ ഇപ്പോഴും പഴയ ഫോൾഡറുകളിലാണ്, ഒരുപക്ഷേ മറ്റൊരു ഉപകരണത്തിൽ നിന്ന്. വീണ്ടും മാറ്റിയാൽ അവ അവയുടെ റൂമിലേക്ക് പോകും."
-  }
+  },
+  "Saved in the same chat as a flagged line": "ഫ്ലാഗ് ചെയ്ത വരിയുള്ള അതേ ചാറ്റിൽ സേവ് ചെയ്തത്",
+  "The same chat also saved this line: {text}": "അതേ ചാറ്റ് ഈ വരിയും സേവ് ചെയ്തു: {text}",
+  "This page links to a page from that chat. The flagged line is: {text}": "ഈ പേജ് ആ ചാറ്റിലെ ഒരു പേജുമായി ലിങ്ക് ചെയ്തിരിക്കുന്നു. ഫ്ലാഗ് ചെയ്ത വരി: {text}",
+  "A chat that saved a line that may steer an AI can have saved this too.": "AI-യെ നയിച്ചേക്കാവുന്ന വരി സേവ് ചെയ്ത ചാറ്റ് ഇതും സേവ് ചെയ്തിരിക്കാം.",
+  "Retire moves the line to Past. Keep it leaves it as it is.": "“അവസാനിപ്പിക്കുക” അമർത്തിയാൽ വരി “Past”-ലേക്ക് പോകും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ അത് അതുപോലെ തുടരും.",
+  "Open shows the page. Keep it stops this question.": "“തുറക്കുക” പേജ് കാണിക്കും. “സൂക്ഷിക്കൂ” അമർത്തിയാൽ ഈ ചോദ്യം വീണ്ടും വരില്ല.",
+  "Kept. This question will not come back.": "സൂക്ഷിച്ചു. ഈ ചോദ്യം വീണ്ടും വരില്ല."
 }

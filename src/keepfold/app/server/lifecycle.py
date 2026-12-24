@@ -251,6 +251,11 @@ def _quietly(step, *args) -> None:
         _log_exc()
 
 
+def _sweep_tmp(app: App) -> None:
+    """Temp files a killed writer left in the vault's folders (older than an hour)."""
+    app._vault().sweep_tmp()
+
+
 def _start_brain(app: App, safe: bool) -> None:
     """The brain port, up while the app runs: with a vault it is that vault's brain (a running
     `keepfold brain` is asked to yield first, up to 10 s); without one the window-level
@@ -305,6 +310,7 @@ def _start_steps(app: App, safe: bool) -> None:
         # only when the vault needs them; a source checkout only stamps, so a dev run never
         # upgrades a real vault. A too-new or busy vault is tried again at the next start.
         _quietly(start_migrations, app)
+        _quietly(_sweep_tmp, app)
         threading.Thread(
             target=_warm, args=(app.root,), daemon=True, name="keepfold-app-embedder"
         ).start()

@@ -153,6 +153,15 @@
     ],
     "plural": false
   },
+  "A chat that saved a line that may steer an AI can have saved this too.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": {
     "where": [
       "app",
@@ -7529,6 +7538,15 @@
     ],
     "plural": false
   },
+  "Kept. This question will not come back.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Key": {
     "where": [
       "app",
@@ -11050,6 +11068,15 @@
     ],
     "plural": false
   },
+  "Open shows the page. Keep it stops this question.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Open source {n}: {title}": {
     "where": [
       "app",
@@ -11226,6 +11253,7 @@
       "app"
     ],
     "files": [
+      "src/makers.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -12761,6 +12789,15 @@
     ],
     "plural": false
   },
+  "Retire moves the line to Past. Keep it leaves it as it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Retire the line you meant": {
     "where": [
       "app"
@@ -13342,6 +13379,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Saved in the same chat as a flagged line": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -15750,6 +15796,15 @@
     ],
     "plural": false
   },
+  "The same chat also saved this line: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "The sites you visited, in the brain stem. Under Spectrum each takes its category colour; under White they are white.": {
     "where": [
       "app"
@@ -16096,6 +16151,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "This page links to a page from that chat. The flagged line is: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },

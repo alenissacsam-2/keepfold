@@ -96,7 +96,7 @@ def test_gitignore_step(old):
 
 def test_sweep_tmp_step(old):
     v = Vault(old)
-    stale, fresh = old / "notes" / ".x.md.abc.tmp", old / ".keepfold" / ".y.json.def.tmp"
+    stale, fresh = old / "notes" / ".x.md.abc12345.tmp", old / ".keepfold" / ".y.json.def67890.tmp"
     for p in (stale, fresh):
         p.write_text("torn", encoding="utf-8")
     os.utime(stale, (time.time() - 7200, time.time() - 7200))

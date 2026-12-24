@@ -47,8 +47,9 @@ so `review.X` keeps working for callers and for tests that patch it (see `keepfo
 Layout: `limits` (numbers and tables), `facts` and `similarity` (what two lines say, how close
 they are), `changes` and `claim_rows` (reading the log and the rows), `near_copies` (what is
 retired or asked about), `repeats`, `aging` and `pin_core` (lines that came back or went stale),
-`monthly_cap` (crowded, unused and unhealthy), `guarded` (unsafe and outside lines), `inbox` and
-`producers` (waiting lines and the accept/reject ledger), `contra_flags` and `board` (the view),
+`monthly_cap` (crowded, unused and unhealthy), `guarded` (unsafe and outside lines), `siblings`
+(what else a flagged line's chat wrote), `inbox` and `producers` (waiting lines and the
+accept/reject ledger), `contra_flags` and `board` (the view),
 `cached` (the fold memos).
 """
 
@@ -70,6 +71,7 @@ from . import (
     pin_core,
     producers,
     repeats,
+    siblings,
     similarity,
 )
 
@@ -86,6 +88,7 @@ _SUBMODULES = (
     pin_core,
     monthly_cap,
     guarded,
+    siblings,
     inbox,
     producers,
     contra_flags,

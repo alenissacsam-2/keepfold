@@ -1048,7 +1048,14 @@ class ReviewRoutes:
         from keepfold.events import EventLog
 
         v, key = self._vault(), body.get("key")
-        lines = review.unsafe_lines(v, EventLog(v).iter_events())
+        events = list(EventLog(v).iter_events())
+        lines = review.unsafe_lines(v, events)
+        if key in review.siblings.kept_keys(v, events, lines):  # a sibling of a flagged line
+            return self._click(
+                "keepfold_patch",
+                "_dismiss",
+                {"page": "unsafe", "section": "Unsafe", "text": key, "waiting": False},
+            )
         if not any(x["key"] == key for x in lines):
             raise NotFound
         hidden = review._private(v)

@@ -67,6 +67,7 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
         doctor_mod.check_kill(root),
         doctor_mod.check_me_pages(root),
         doctor_mod.check_layout(root),
+        doctor_mod.check_leftover_tmp(root),
         doctor_mod.check_private_browse_git(root),
         doctor_mod.check_chat_archive_git(root),
         doctor_mod.check_browse_legacy(root),
