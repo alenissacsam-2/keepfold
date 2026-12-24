@@ -348,8 +348,10 @@ def test_a_close_starts_a_tick_only_on_an_idle_pc_on_mains(root, monkeypatch, id
     ran = threading.Event()
     monkeypatch.setattr(passes, "run_new", lambda app: ran.set())
     monkeypatch.setattr(flags, "night", lambda: True)
+    monkeypatch.setattr(titles, "idle_seconds", lambda: 0.0)
     monkeypatch.setattr(titles, "idle", lambda *a: idle)
     monkeypatch.setattr(titles, "plugged_in", lambda: mains)
+    monkeypatch.setattr(tick, "POWER_KNOWN", True)
     assert tick.queue(root) is starts
     for t in threading.enumerate():
         if t.name == tick.THREAD:
@@ -362,3 +364,16 @@ def test_only_a_dated_card_shows_its_year():
     row = {"page": "goals", "id": "c-bbbbb", "text": "Studies CS", "tier": "typed"}
     assert cards._card(row, "2025-01-01")["text"] == "Studies CS"
     assert cards._card(row, "2025-11-05", True)["text"] == "Studies CS (2025)"
+
+
+def test_a_pc_that_cannot_report_idle_or_mains_still_ticks(root, monkeypatch):
+    """Mac and Linux read no mains state, and a PC with no idle source reads no idle: neither
+    holds the tier-0 tick back there (night.tick._calm)."""
+    ran = threading.Event()
+    monkeypatch.setattr(passes, "run_new", lambda app: ran.set())
+    monkeypatch.setattr(flags, "night", lambda: True)
+    monkeypatch.setattr(titles, "idle_seconds", lambda: None)
+    monkeypatch.setattr(titles, "plugged_in", lambda: False)
+    monkeypatch.setattr(tick, "POWER_KNOWN", False)
+    assert tick.queue(root) is True
+    assert ran.wait(10)
