@@ -12,7 +12,7 @@ from prime_golden import GOLDEN, NAMES, run
 
 from keepfold import foldcache, semantic
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 
 @pytest.mark.parametrize("cache", ["on", "off"])

@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from test_fact_dates import NEW, OLD, World
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 
 @pytest.fixture

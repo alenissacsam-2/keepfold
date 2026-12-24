@@ -15,6 +15,8 @@ from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
+pytestmark = pytest.mark.usefixtures("relayed_yes_counts")
+
 
 def test_names_take_capitalised_runs_not_first_words_months_or_lone_numbers():
     got = cascade.names("Clear GATE 2027 with a rank under 1000")
