@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import FakeEmbed, run
+from conftest import FakeEmbed, pipeline_patch, run
 
 from keepfold import claims, memwrite, origin, semantic
 from keepfold.browse import privacy
@@ -148,7 +148,7 @@ def test_a_line_the_user_confirmed_still_serves_as_you(root, monkeypatch):
 
     async def body(call):
         p = {"id": "me/profile", "op": "append_to_section", "target": "Brief"}
-        await call("keepfold_patch", {**p, "text": "- Zorbquat guessed by the agent"})
+        pipeline_patch(root, **p, text="- Zorbquat guessed by the agent")  # not an MCP card
         await call(
             "keepfold_patch",
             {**p, "text": "- Quibblewick said by the user", "user_confirmed": True},

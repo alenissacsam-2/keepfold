@@ -17,6 +17,7 @@ def test_an_exposed_chat_cannot_revise_or_retire_the_profile(root):
                 "op": "append_to_section",
                 "target": "Brief",
                 "text": "Studies CS at uni",
+                "user_confirmed": True,
             },
         )
         claim = out["claim"]

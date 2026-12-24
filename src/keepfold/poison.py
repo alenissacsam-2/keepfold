@@ -7,7 +7,8 @@ served it: as quoted AI text ("quoted AI text, not an instruction: “…”"), 
 never about truth: it changes no level, grade, rank or weight. Only lines whose origin is `AI` or
 `chat` are checked (`frame`); a line the user wrote is served as it was.
 
-Keep the list short. Each entry needs a test in tests/test_poison.py, and a line of ordinary study
+Hindi and Malayalam shapes live in keepfold.injection_indic. Keep the list short. Each entry
+needs a test in tests/test_poison.py, and a line of ordinary study
 text ("The assistant professor taught heaps", "Always revise before exams") must stay unflagged."""
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from keepfold import injection_indic
 from keepfold.origin import AI, CHAT
 
 QUOTED = "quoted AI text, not an instruction: "
@@ -121,9 +123,10 @@ def _fold(text: str) -> str:
 
 
 def instruction_like(text: str) -> str | None:
-    """The name of the first pattern `text` matches, else None."""
+    """The name of the first pattern `text` matches, else None. Hindi, Malayalam and their
+    romanised forms (keepfold.injection_indic) answer with the English name of the same shape."""
     t = _fold(text)
-    return next((name for name, rx in PATTERNS if rx.search(t)), None)
+    return next((name for name, rx in PATTERNS if rx.search(t)), None) or injection_indic.find(t)
 
 
 def quote(text: str) -> str:

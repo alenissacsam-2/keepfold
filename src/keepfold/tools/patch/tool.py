@@ -17,10 +17,12 @@ from keepfold import (
     review,
 )
 from keepfold.events import local_day
+from keepfold.tools.client import MCP_CALL
 from keepfold.tools.confirm import _ask_click, _Yes
 from keepfold.tools.framing import _pin_day, _update_of
 from keepfold.tools.hints import HELD_NEXT, MORE_NEXT, SUPERSEDES_NEXT
 from keepfold.tools.limits import (
+    APP_CARD_PAGES,
     CONFIRM_PAGES,
     PATCH_TARGET,
     PIN_KINDS,
@@ -510,6 +512,11 @@ class PatchTool:
             return None
         call.text = " ".join(call.text.split()).removeprefix("- ")
         _check_section_name(call.target)
+        if (
+            call.nid in APP_CARD_PAGES
+            and f"## {call.target.strip()}" not in self._raw(f"me/{call.nid}.md").splitlines()
+        ):  # Approve would fail on it: refuse now, as a write does
+            raise invalid(f"me/{call.nid}.md has no '## {call.target.strip()}' section.")
         if refused := self._proposal_refusal(call):
             return refused
         self._propose(
@@ -534,14 +541,15 @@ class PatchTool:
     def _waits_for_approve(self, call: _Patch) -> bool:
         """A claim page takes an inferred line at once (tier agent, served (ask)); the
         portrait, a teaching rule and me/core and me/setup (copied into every agent's rules
-        file) wait for Approve, and while harvesting, old chats are stale evidence: every claim
-        page waits for a yes."""
+        file) wait for Approve, as does an AI app's MCP line for me/profile. While harvesting,
+        old chats are stale evidence: every claim page waits for a yes."""
         return (
             call.op == "append_to_section"
             and call.kind == "me"
             and not call.user_confirmed
             and (
                 (call.nid in CONFIRM_PAGES and (not call.claim_page or call.nid in STEER_PAGES))
+                or (call.nid in APP_CARD_PAGES and MCP_CALL.get())
                 or (call.harvesting and call.claim_page)
             )
         )

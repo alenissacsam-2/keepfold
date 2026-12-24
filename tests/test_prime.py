@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from conftest import FakeEmbed, events, git, note, run
+from conftest import FakeEmbed, events, git, note, pipeline_patch, run
 
 from keepfold import entry, logwriter, prime, prime_hook, semantic, taint, topics
 from keepfold.mcp_server import Keepfold
@@ -188,17 +188,12 @@ def test_a_profile_line_the_model_wrote_is_served_ask(vault):
     page = ME_PAGES["me/profile.md"].replace("## Background\n", "## Background\n- CS student.\n")
     (vault / "me/profile.md").write_text(page, encoding="utf-8")
 
+    out = pipeline_patch(  # as the fact harvest writes a guess; an MCP call would be a card
+        vault, id="me/profile", op="append_to_section", target="Background", text="Studies at X"
+    )
+    assert out["changed"] is True
+
     async def body(call):
-        out = await call(
-            "keepfold_patch",
-            {
-                "id": "me/profile",
-                "op": "append_to_section",
-                "target": "Background",
-                "text": "Studies at X",
-            },
-        )
-        assert out["changed"] is True
         for ctx in (
             (await call("keepfold_prime", {"prompt": "hello there"}))["context"],
             (await call("keepfold_context", {}))["context"],

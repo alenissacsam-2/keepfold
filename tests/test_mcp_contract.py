@@ -285,6 +285,7 @@ CALLS = [
             "op": "append_to_section",
             "target": "Brief",
             "text": "- Likes Python.",
+            "user_confirmed": True,
         },
     ),
     ("keepfold_add", {"kind": "problem", "title": "Container With Most Water"}),

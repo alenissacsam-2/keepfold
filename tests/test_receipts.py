@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import anyio
 import pytest
-from conftest import FIXTURES
+from conftest import FIXTURES, pipeline_patch
 from mcp import Client
 from test_night_file import chats as chats
 from test_night_file import run as file_run
@@ -198,6 +198,7 @@ MCP = {  # tool -> (its calls, prerequisites first; does it write?)
                     "op": "append_to_section",
                     "target": "Brief",
                     "text": "- Likes Python.",
+                    "user_confirmed": True,
                 },
             )
         ],
@@ -244,7 +245,8 @@ def test_g20_mcp_write_tool(root, tool, monkeypatch):
 
 
 def test_a_guess_reads_ask_and_its_undo_sends_it_to_not_me(root):
-    call_all(root, MCP["keepfold_patch"][0])
+    ((_, args),) = MCP["keepfold_patch"][0]
+    pipeline_patch(root, **{k: v for k, v in args.items() if k != "user_confirmed"})  # a guess
     (r,) = receipts.fold(Vault(root), datetime.now(UTC) - timedelta(minutes=5))
     assert r["text"] == f"{r['client']} saved 1 line to your profile."
     assert r["lines"] == ["Likes Python. (ask)"] and r["pages"] == ["me/profile.md"]

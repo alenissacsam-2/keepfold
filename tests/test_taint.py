@@ -93,6 +93,11 @@ def test_run_writes_marker(tmp_path, monkeypatch, capsys):
     assert abs(got["ts"] - time.time()) < 60
 
 
+def chat_marker(root, sid="abc"):
+    """Where a payload from `call` (a session id and a folder) is marked."""
+    return root / taint.MARKER_DIR / sid
+
+
 def call(tool, cwd, **tool_input):
     return json.dumps({**HOOK, "tool_name": tool, "cwd": str(cwd), "tool_input": tool_input})
 
@@ -145,7 +150,7 @@ def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
     (proj / "src").mkdir(parents=True), vault.mkdir()
     monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
-    marker = vault / taint.MARKER
+    marker = chat_marker(vault)
 
     def marks(raw):
         marker.unlink(missing_ok=True)
@@ -181,7 +186,7 @@ def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
 def test_powershell_is_judged_like_bash(tmp_path, monkeypatch):
     """SEC8 round 2: Claude Code's PowerShell tool goes through the same NETWORK check."""
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
-    marker = tmp_path / taint.MARKER
+    marker = chat_marker(tmp_path)
     for cmd, want in [
         ("Get-ChildItem src", False),
         ("uv run pytest -q", False),
@@ -204,8 +209,9 @@ def test_a_repeat_exposure_touches_no_vault_file(root, monkeypatch):
     for text in ("browse:\n  vault: D:/X\nvault: D:/V\n", "{exclude: [],\n  vault: 'D:/V'}\n"):
         assert taint.VAULT_LINE.search(text)[2] == "D:/V"  # top level only, block or flow
     taint.write_config({"vault": str(root)})  # dumped in flow style: {vault: ...}
+    monkeypatch.chdir(root)  # the server runs in the chat's folder
     _vault_pages(root)
-    marker = root / taint.MARKER
+    marker = chat_marker(root)
     outside = call("Read", root / "me", file_path=str(root.parent / "elsewhere.md"))
 
     async def body(call_tool):
@@ -223,8 +229,9 @@ def test_a_repeat_exposure_touches_no_vault_file(root, monkeypatch):
     assert (tiers(root)["First"], tiers(root)["Second"]) == ("exposed", "exposed")
     other = json.dumps({**json.loads(outside), "session_id": "other"})
     assert taint.run(other) is True  # another chat writes its own
-    assert json.loads(marker.read_text(encoding="utf-8"))["session_id"] == "other"
-    assert taint.run(outside) is True and taint.run(outside) is False
+    assert json.loads(chat_marker(root, "other").read_text(encoding="utf-8"))["cwd"]
+    assert marker.exists()  # and leaves this chat's alone
+    assert taint.run(outside) is False  # its own marker is still fresh: no other chat evicts it
     old = time.time() - taint.REFRESH_S - 1
     os.utime(marker, (old, old))
     assert taint.run(outside) is True  # refreshed, so the 2 h window never lapses mid-chat
@@ -262,7 +269,7 @@ def test_a_quiet_payload_returns_before_the_home_is_read(tmp_path, monkeypatch):
         monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw.encode())))
         entry.main()
         assert seen == want, raw
-    assert (tmp_path / taint.MARKER).exists()
+    assert chat_marker(tmp_path).exists()
 
 
 def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkeypatch):
@@ -742,3 +749,103 @@ def test_the_guard_recognises_more_command_forms(tmp_path, monkeypatch):
         assert taint._exposes("Bash", {"tool_input": {"command": cmd}}), cmd
     for cmd in LOCAL_BASH + ["git -C ../other status", "npm run build", "uv run pytest -n 2"]:
         assert not taint._exposes("Bash", {"tool_input": {"command": cmd}}), cmd
+
+
+# ---- one marker per chat, matched by folder (X-SEC 1) ---------------------------------------
+
+
+@pytest.fixture
+def two_projects(root, monkeypatch, tmp_path):
+    from keepfold.session import SessionManager
+    from keepfold.vault import Vault
+
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
+    a, b = tmp_path / "proj-a", tmp_path / "proj-b"
+    a.mkdir(), b.mkdir()
+    return a, b, lambda cwd: SessionManager(Vault(root), cwd=str(cwd))
+
+
+def test_a_web_read_in_one_chat_leaves_a_chat_in_another_folder_clean(two_projects):
+    a, b, server = two_projects
+    in_a, in_b = server(a), server(b)
+    assert taint.run(call("WebFetch", a, url="https://example.test"))
+    assert in_a.require("patch").exposed
+    assert not in_b.require("patch").exposed
+
+
+def test_a_chat_that_moved_into_a_subfolder_still_exposes_its_project(two_projects):
+    a, _b, server = two_projects
+    (a / "sub").mkdir()
+    mgr = server(a)
+    assert taint.run(call("WebFetch", a / "sub", url="https://example.test"))
+    assert mgr.require("patch").exposed
+
+
+def test_a_payload_with_no_folder_marks_every_server(two_projects, root):
+    a, b, server = two_projects
+    in_a, in_b = server(a), server(b)
+    payload = json.dumps({**HOOK, "tool_name": "WebFetch"})  # a session id, no folder
+    assert taint.run(payload)
+    assert (root / taint.MARKER).is_file() and not (root / taint.MARKER_DIR).exists()
+    assert in_a.require("patch").exposed and in_b.require("patch").exposed
+
+
+def test_a_chat_marker_expires_after_two_hours_and_before_the_server_started_is_ignored(
+    two_projects, root
+):
+    a, _b, server = two_projects
+    old = server(a)
+    assert taint.run(call("WebFetch", a, url="https://example.test"))
+    assert server(a).require("patch").exposed is False  # a server started after the read
+    marker = chat_marker(root)
+    soon = time.time() + 60
+    os.utime(marker, (soon, soon))
+    assert old.require("patch").exposed
+    old.close()
+    past = time.time() - 3 * 3600
+    os.utime(marker, (past, past))
+    assert not server(a).require("patch").exposed
+
+
+def test_each_chat_in_a_folder_keeps_its_own_marker_and_old_ones_are_pruned(two_projects, root):
+    a, _b, _server = two_projects
+    for sid in ("one", "two"):
+        raw = json.dumps({**json.loads(call("WebFetch", a)), "session_id": sid})
+        assert taint.run(raw)
+    assert {p.name for p in (root / taint.MARKER_DIR).iterdir()} == {"one", "two"}
+    gone = time.time() - taint.PRUNE_S - 60
+    os.utime(chat_marker(root, "one"), (gone, gone))
+    assert taint.run(json.dumps({**json.loads(call("WebFetch", a)), "session_id": "three"}))
+    assert {p.name for p in (root / taint.MARKER_DIR).iterdir()} == {"two", "three"}
+
+
+def test_an_unsafe_session_id_falls_back_to_the_vault_wide_marker(two_projects, root):
+    a, _b, _server = two_projects
+    raw = json.dumps({**json.loads(call("WebFetch", a)), "session_id": "../evil"})
+    assert taint.run(raw)
+    assert (root / taint.MARKER).is_file() and not (root / taint.MARKER_DIR).exists()
+
+
+def test_the_restrictions_follow_the_folder_marker(root, monkeypatch):
+    """A tainted chat's server refuses a profile or contract write; a server in another folder
+    does not."""
+    monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
+    _vault_pages(root)
+
+    async def body(call_tool):
+        assert taint.run(call("WebFetch", os.getcwd(), url="https://example.test"))
+        out = await call_tool("keepfold_patch", RULE)
+        assert out["error"] == "refused_exposed"
+
+    run(root, body)
+    elsewhere = root.parent / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    monkeypatch.chdir(elsewhere)  # a server started in another folder than the web read's
+
+    async def clean(call_tool):
+        raw = json.loads(call("WebFetch", root.parent / "proj", url="https://example.test"))
+        assert taint.run(json.dumps({**raw, "session_id": "other-chat"}))
+        out = await call_tool("keepfold_patch", RULE)
+        assert out.get("error") != "refused_exposed"
+
+    run(root, clean)

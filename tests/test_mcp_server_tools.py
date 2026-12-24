@@ -124,6 +124,7 @@ def test_first_write_opens_ambient_session(root):
                 "op": "append_to_section",
                 "target": "Brief",
                 "text": "- Likes Python.",
+                "user_confirmed": True,
             },
         )
         out = await call("keepfold_end", {"summary": "Ambient."})
@@ -794,6 +795,7 @@ def test_patch_me_profile_and_missing_heading(root):
                 "op": "append_to_section",
                 "target": "Brief",
                 "text": "- Prefers short drills.",
+                "user_confirmed": True,
             },
         )
         assert out["changed"] is True

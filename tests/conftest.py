@@ -682,6 +682,16 @@ def events(root):
     return out
 
 
+def pipeline_patch(root, **args):
+    """A keepfold_patch the way Keepfold's own passes (fact harvest, night, imports) make it: in
+    process, with no MCP client, so an about-me guess on me/profile is written, not a card."""
+    from keepfold.tools.keepfold import Keepfold
+    from keepfold.vault import Vault
+
+    k = Keepfold(Vault(root))
+    return k._call("keepfold_patch", k.keepfold_patch, args)
+
+
 def tiers(root):
     """{claim text: tier} over the vault's me/* claims."""
     from keepfold import claims

@@ -22,7 +22,7 @@ from collections import Counter
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from keepfold import foldcache
+from keepfold import foldcache, injection_indic
 from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import VaultError, invalid
 
@@ -332,6 +332,8 @@ def unsafe(text: str, page: str | None = None) -> str | None:
     when it is fine. `page` None (not known) lets links pass."""
     if what := _hidden_char(text):
         return what
+    if what := injection_indic.find(text):  # before `_fold`: its key folding strips Indic signs
+        return f'the phrase "{what}"'
     folded = _fold(text, page)
     return next((what for find in _FINDERS if (what := find(folded))), None)
 

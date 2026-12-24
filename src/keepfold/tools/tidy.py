@@ -15,7 +15,13 @@ from keepfold.index import _wrap
 from keepfold.reflect import reflect
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import REFLECT_HARVEST_NEXT, REFLECT_NEXT
-from keepfold.tools.limits import GUESS_DAYS, SPLITS_MAX, STEER_PAGES, TIDY_FILE
+from keepfold.tools.limits import (
+    APP_CARD_PAGES,
+    GUESS_DAYS,
+    SPLITS_MAX,
+    STEER_PAGES,
+    TIDY_FILE,
+)
 from keepfold.vault import VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -461,7 +467,7 @@ class TidyTools:
             waiting = [
                 p
                 for p in review.pending(self.vault, day)
-                if p["page"] in claims.PAGES and p["page"] not in STEER_PAGES
+                if p["page"] in claims.PAGES and p["page"] not in (*STEER_PAGES, *APP_CARD_PAGES)
             ]
             events = list(self.log.iter_events())
             plan = review.settle(
