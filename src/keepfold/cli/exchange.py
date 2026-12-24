@@ -333,4 +333,7 @@ def export_skill_cmd(
     you have not confirmed, are refused."""
     from keepfold import skillfile
 
-    typer.echo(f"wrote {skillfile.export(open_vault(vault), playbook, dest)}")
+    out = skillfile.export(open_vault(vault), playbook, dest)
+    typer.echo(f"wrote {out}")
+    if warn := skillfile.warning(out):
+        typer.echo(warn, err=True)

@@ -41,7 +41,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import chat_import, importers, memrec, memwrite, sources
+from keepfold import chat_import, importers, memrec, memwrite, poison, sources
 from keepfold.ai_apps import hermes_home
 from keepfold.catalog import page_slug
 from keepfold.prime import PLAYBOOK_TAG
@@ -274,6 +274,7 @@ def _records(home: Path, found: list) -> Iterator[memrec.Record]:
 
 class _Writer(memwrite.Writer):
     playbooks = 0
+    warned: tuple = ()  # (title, pattern) of landed skills whose body reads like an instruction
 
     def page(self, rec, pos, sid, sha, text, changed) -> None:
         if rec.kind != "playbook":
@@ -308,6 +309,8 @@ class _Writer(memwrite.Writer):
             self.ledger.flush()
         self.res.landed += 1
         self.playbooks += 1
+        if hit := poison.instruction_like(rec.text):
+            self.warned = (*self.warned, (rec.title, hit))
         return None
 
     def chat(self, rec, pos, sid, sha, changed) -> None:
@@ -365,15 +368,15 @@ def run(
     found, skipped = sessions(d) if (d / DB).is_file() else ([], Counter())
     now, rep = now or datetime.now(UTC), memrec.Report()
 
-    def go() -> tuple[memwrite.Result, int]:
+    def go() -> tuple[memwrite.Result, int, tuple]:
         w = _Writer(vault, "hermes", memwrite.mint_batch(now), dry_run, settings, now)
-        return memwrite._go(w, _records(d, found), rep), w.playbooks
+        return memwrite._go(w, _records(d, found), rep), w.playbooks, w.warned
 
     if dry_run:
-        res, playbooks = go()
+        res, playbooks, warned = go()
     else:
         with vault.job_lock(memwrite.LOCK, 0, memwrite.BUSY):
-            res, playbooks = go()
+            res, playbooks, warned = go()
     reasons = Counter(skipped)
     reasons.update(res.skipped)
     reasons.update(why for _, why in res.failed)
@@ -389,6 +392,8 @@ def run(
     }
     if playbooks:
         r["playbooks"] = playbooks
+    if warned:
+        r["skill_warnings"] = [{"skill": t, "reads_like": hit} for t, hit in warned]
     return r
 
 
@@ -400,6 +405,11 @@ def report(r: dict, dry_run: bool = False) -> list[str]:
             f"{n} playbook{'s' * (n != 1)} from Hermes {'would wait' if dry_run else 'wait'}"
             " in Review until you confirm them."
         )
+    out += [  # a warning, never a refusal: a legit skill may quote such a phrase
+        f"Warning: skill {w['skill']!r} reads like an instruction to the AI ({w['reads_like']}); "
+        "read it before you confirm it."
+        for w in r.get("skill_warnings", ())
+    ]
     if not dry_run and r["imported"] + r["updated"]:
         out.append(f"Batch {r['batch']}: undo it with `keepfold import undo {r['batch']}`.")
     return out

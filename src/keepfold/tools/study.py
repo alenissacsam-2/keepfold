@@ -346,6 +346,9 @@ class StudyTools:
             overdue=[p["id"] for p in planner.overdue_plans(self.vault, today_s)],
             late_loops=_late_loops(open_loops, today_s),
             next_stage=[r["id"] for r in self._applications(today_s) if r["why"]],
+            taught_unchecked=sum(
+                getattr(st, "unchecked", False) for c, st in states.items() if c not in hide
+            ),
         )
         return {
             "session": s.id,

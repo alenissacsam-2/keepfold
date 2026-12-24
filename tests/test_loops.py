@@ -566,3 +566,30 @@ def test_home_card_shows_ambient_contract_edits_once(root):
         assert "edited in another chat" not in d
 
     run(root, body)
+
+
+def test_home_card_counts_concepts_taught_but_never_checked(root):
+    """3 taught, 1 graded after -> 2; a grade before the teaching does not count."""
+    page(root, "concepts", "stack-basics", 'title: "Stack basics"\ndomain: "dsa"\n')
+    log = EventLog(Vault(root))
+
+    def add(kind, concept, hour, **fields):
+        now = datetime.now(UTC).replace(hour=hour, minute=0)
+        log.append(
+            session="cli",
+            kind=kind,
+            source="tutor",
+            now=now,
+            fields={"object": f"concept:{concept}", **fields},
+        )
+
+    add("grade", "stack-basics", 1, verdict="correct")  # graded BEFORE it was taught
+    for i, c in enumerate(("two-pointers", "arrays-basics", "stack-basics")):
+        add("taught", c, 2 + i)
+    add("grade", "arrays-basics", 9, verdict="correct")  # checked after
+
+    async def body(call):
+        d = (await call("keepfold_start"))["display"]
+        assert "Taught but not checked yet: 2 concepts" in d
+
+    run(root, body)
