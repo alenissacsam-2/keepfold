@@ -541,3 +541,10 @@ def test_served_versus_used_names_skills_with_the_same_kinds(tk):
     rows = report.served_vs_used(tk, procedures.runs(EventLog(tk).iter_events()), TODAY)
     assert all(isinstance(r["overlap"], list) for r in rows)
     assert any(r["overlap"] for r in rows)
+
+
+def test_claude_desktop_is_served_no_folder_skill(tk):
+    from keepfold.toolkit.serve import held_by
+
+    snap = {"skills": [{"name": "a", "clients": ["claude"]}, {"name": "b", "clients": ["agents"]}]}
+    assert held_by(snap, "claude-ai")["skills"] == []

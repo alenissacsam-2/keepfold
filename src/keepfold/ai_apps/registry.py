@@ -152,6 +152,7 @@ SKILL_HOLDERS = (
     ("claude-code", {"claude"}),
     ("codex", {"codex", "agents"}),
     ("gemini", {"agents"}),
+    ("claude-ai", set()),  # Claude Desktop runs none of the skill folders
 )
 
 
