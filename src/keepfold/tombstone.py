@@ -124,14 +124,16 @@ _SIZED = re.compile(r"([ao])(\d{1,4}):")
 # a page named by id: `[[id]]`, `[[id|label]]`, `[[folder/id#part]]`, `<folder>/<id>(.md)` and
 # `<kind> <id>` (as session notes name it); the id is the one group that matched
 _PID = r"([a-z0-9][a-z0-9.-]{0,80})"
+_ROOM_FOLDERS = (*Vault.ROOM_DIRS.values(), Vault.ROOM_CHATS)  # the rooms layout's folders
 LINK = re.compile(
-    rf"\[\[(?:[\w-]+/)?{_PID}(?:[#|][^\]\n]*)?\]\]"
-    rf"|(?<![\w.-])(?:{'|'.join(Vault.KIND_DIRS.values())}|archive/chats)/{_PID}(?:\.md)?(?![\w-])"
+    rf"\[\[(?:[\w-]+/){{0,2}}{_PID}(?:[#|][^\]\n]*)?\]\]"
+    rf"|(?<![\w.-])(?:{'|'.join(Vault.KIND_DIRS.values())}|archive/chats|{'|'.join(_ROOM_FOLDERS)})"
+    rf"/{_PID}(?:\.md)?(?![\w-])"
     rf"|(?<![\w-])(?:{'|'.join(Vault.KIND_DIRS)}) {_PID}(?![\w-])"
 )
 # bump when matching changes (the tokenizer, `_norm`, what an entry covers): the files recorded
 # clean (`clean`) are then looked at again
-REDACT_LOGIC = 3
+REDACT_LOGIC = 4  # 4: a page named by its room folder (4-knowledge/concepts/x)
 RESTAT_S = 2.0  # a vault's ledger is trusted this long in a process (events.RESTAT_S)
 _LEDGER: dict[Path, tuple[float, list[dict]]] = {}
 # ~/.keepfold: {vault folder: [ledger digest, {event file: stat key}]}, the event files this

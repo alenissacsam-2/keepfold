@@ -20,7 +20,7 @@ from collections import namedtuple
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from itertools import chain
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 
@@ -32,7 +32,7 @@ from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.index import STOPWORDS, Index, _wrap
 from keepfold.topics import page_date
-from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError
+from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, logical
 
 BUDGET = 6000  # passage characters, so a 2B model's context is not overrun
 PASSAGE = 700  # 4 to 6 short passages; Chat reads 5 by default
@@ -85,8 +85,11 @@ def _note_day(vault: Vault, id: str, n: dict, path: str) -> str:
         return d
     if n["fields"].get("kind") not in ("note", "resource"):
         return ""
+    file = vault.root / path  # the index's `<folder>/<file>` key: a real path in a legacy vault
+    if not file.is_file() and (room := Vault.ROOM_DIRS.get(n["fields"]["kind"])):
+        file = vault.root / room / Path(path).name
     try:
-        return local_day(datetime.fromtimestamp((vault.root / path).stat().st_mtime, UTC))
+        return local_day(datetime.fromtimestamp(file.stat().st_mtime, UTC))
     except OSError:
         return ""
 
@@ -271,7 +274,9 @@ def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]
     for p, (_, starts, v, _) in _private_vectors(vault, idx, embed, len(q)).items():
         sims = v @ q
         if sims[b := int(np.argmax(sims))] >= semantic.min_cos(embed):
-            scored.append((-float(sims[b]), p.relative_to(vault.root).as_posix(), p, starts[b]))
+            scored.append(
+                (-float(sims[b]), logical(p.relative_to(vault.root).as_posix()), p, starts[b])
+            )
     out = []
     for _, rel, p, at in sorted(scored)[:k]:
         if (n := _page(vault, p, i := idx._ids[p])) is not None:

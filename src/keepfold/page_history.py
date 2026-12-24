@@ -30,7 +30,13 @@ class HistoryOff(VaultError):
 
 
 def _dirs() -> list[str]:
-    return [*Vault.KIND_DIRS.values(), CHAT_ARCHIVE, PRIVATE_BROWSE_DIR]
+    return [
+        *Vault.KIND_DIRS.values(),
+        *Vault.ROOM_DIRS.values(),
+        CHAT_ARCHIVE,
+        Vault.ROOM_CHATS,
+        PRIVATE_BROWSE_DIR,
+    ]
 
 
 def _off(v: Vault) -> str | None:

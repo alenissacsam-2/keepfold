@@ -69,6 +69,7 @@ from keepfold.vault import (
     Vault,
     VaultError,
     is_private,
+    logical,
     read_notes,
 )
 
@@ -76,9 +77,9 @@ FORMATS = ("folder", "okf", "mem", "memrec")
 OKF_VERSION = "0.1"
 MEM_VERSION = "1.2.0"
 MEM_SPEC_URL = "https://github.com/MacPaw/portable-memory/blob/main/Spec/portable-memory-spec.md"
-FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
+FOLDERS = tuple(dict.fromkeys(d for k in Vault.KIND_DIRS for d in Vault.dirs(k)))  # both layouts
 ASK = " (ask)"
-PEOPLE = Vault.KIND_DIRS["person"]  # its files are private as its pages are
+PEOPLE = Vault.dirs("person")  # its files are private as its pages are
 # raw files copied as text, so a forgotten phrase is redacted in them too (a PDF or an image is
 # copied as it is)
 TEXTY = frozenset(
@@ -281,7 +282,7 @@ class _FolderExport:
 
     def run(self) -> dict:
         self._scan()
-        out = {rel for _, rel, _ in self.plan}
+        out = {logical(rel) for _, rel, _ in self.plan}  # a room folder as its legacy name
         rows = [
             r
             for r in claims.tiers(self.vault, self.events)
@@ -346,7 +347,7 @@ class _FolderExport:
         return not self.include_private and (
             os.path.normcase(str(p.relative_to(self.root))) in self.hide_rels
             or (md and p.stem in self.ids)
-            or (not md and folder == PEOPLE)
+            or (not md and folder in PEOPLE)
         )
 
     def _admit_page(self, p: Path, rel: str) -> bool:
@@ -380,11 +381,11 @@ class _FolderExport:
         """The bytes of one planned file as they leave: guessed me/ lines marked, links made
         plain, forgotten text redacted. None when a raw text file cannot be redacted safely."""
         data, tomb = p.read_bytes(), self.tomb
-        if md and (rel in asks or self.plain_links or tomb):
+        if md and (logical(rel) in asks or self.plain_links or tomb):
             text = data.decode("utf-8")
-            if rel in asks:
-                text = _mark(text, asks[rel])
-                self.counts["asks"] += len(asks[rel])
+            if (ask := asks.get(logical(rel))) is not None:
+                text = _mark(text, ask)
+                self.counts["asks"] += len(ask)
             if self.plain_links:
                 text = _plain(text, rel, self.pages)
             return tomb.redact(text, lines=True).encode("utf-8")
@@ -589,6 +590,7 @@ def _readme(now: datetime, n: Counter, include_private: bool) -> str:
 def _kind(rel: str) -> str:
     """The Keepfold kind of the page at vault-relative `rel` (its folder's kind; a saved chat is
     a resource)."""
+    rel = logical(rel)
     if rel.startswith(CHAT_ARCHIVE + "/"):
         return "resource"
     top = rel.split("/", 1)[0]
@@ -910,6 +912,7 @@ def _page_record(
     from keepfold.prime import PLAYBOOK_TAG
     from keepfold.vault import _split
 
+    rel = logical(rel)
     chat = rel.startswith(CHAT_ARCHIVE + "/")
     if kind not in MEMREC_KINDS or not (chat or rel.startswith(Vault.KIND_DIRS[kind] + "/")):
         return None

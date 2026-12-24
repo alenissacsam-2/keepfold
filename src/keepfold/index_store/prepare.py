@@ -13,7 +13,7 @@ from ruamel.yaml.comments import CommentedMap
 from keepfold import index_cols
 from keepfold import vault as vault_mod
 from keepfold.index_cols import Derived
-from keepfold.vault import Note, is_private
+from keepfold.vault import Note, is_private, page_key
 
 from . import consts
 from .consts import HIDDEN, OPEN, PRIVATE
@@ -78,7 +78,7 @@ class _PrepareMixin:
             if snap is not None and not racy and not force:
                 from keepfold.index import _snap_note
 
-                note = _snap_note(snap.get(f"{path.parent.name}/{path.name}"), path, kind, (mt, sz))
+                note = _snap_note(snap.get(page_key(path)), path, kind, (mt, sz))
             if note is None:
                 data = path.read_bytes() if racy or force else None
                 note = self._read(path, kind, data)

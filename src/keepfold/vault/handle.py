@@ -25,6 +25,7 @@ __all__ = [
     "read_notes",
     "on_track",
     "logical",
+    "page_key",
     "Vault",
 ]
 
@@ -194,3 +195,11 @@ def logical(rel: str) -> str:
         if rel == room or rel.startswith(room + "/"):
             return legacy + rel[len(room) :]
     return rel
+
+
+def page_key(path) -> str:
+    """`<folder>/<file>` of a page file (the folder is the last one only), with a flat room's
+    folder named as its legacy one: `concepts/x.md`, `me/core.md` in either layout. The index's
+    snapshot and `Index._rel` are keyed by it, so a move into rooms keeps every key."""
+    p = Path(path)
+    return logical(f"{p.parent.name}/{p.name}")

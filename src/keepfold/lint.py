@@ -22,7 +22,7 @@ from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
 from keepfold.render import plain
 from keepfold.textnorm import WORD_RE
-from keepfold.vault import Vault, VaultError, _section, is_private, read_notes
+from keepfold.vault import Vault, VaultError, _section, is_private, logical, read_notes
 
 MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
@@ -152,7 +152,7 @@ def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
     raw = (
         _tgt(m["t"]) for m in TOKEN_RE.finditer(body if "[[" in body else "") if m["t"] is not None
     )  # no `[[`: no link token to scan for
-    return fm, {t.removeprefix(PREFIX) for t in raw if t}
+    return fm, {logical(t).removeprefix(PREFIX) for t in raw if t}
 
 
 def lint_report(

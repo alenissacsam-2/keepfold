@@ -21,7 +21,7 @@ from keepfold.tools.limits import (
     SAID,
     SUPERSEDES_MAX,
 )
-from keepfold.vault import ID_RE, VaultError, invalid
+from keepfold.vault import ID_RE, VaultError, invalid, logical
 
 
 class PatchGates:
@@ -65,7 +65,7 @@ class PatchGates:
     def _note_ref(self, ref: str) -> tuple[str, str]:
         """'me/profile', 'concepts/x' or a bare id or concept name -> (kind, id)."""
         if "/" in ref:
-            folder, _, id = ref.removesuffix(".md").partition("/")
+            folder, _, id = logical(ref.removesuffix(".md")).partition("/")
             kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}
             if folder not in kinds:
                 raise invalid(f"Unknown folder '{folder}'.")

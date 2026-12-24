@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from keepfold import seams
-from keepfold.vault import VaultError
+from keepfold.vault import VaultError, logical, page_key
 
 from . import consts
 
@@ -203,7 +203,7 @@ class _ViewMixin:
     @staticmethod
     def _rel(path) -> str:
         # page paths are always <root>/<kind folder>/<id>.md; pathlib.relative_to cost ~1 s
-        return f"{path.parent.name}/{path.name}"
+        return page_key(path)
 
     def _snapshot_data(self) -> dict:
         """The legacy snapshot (schema 1) of this view's pages: what the hooks and the dashboard
@@ -215,7 +215,7 @@ class _ViewMixin:
             "SELECT rel, mtime_ns, size, kind, id, state, fields, body, flags FROM pages "
             "WHERE state <> 2"
         ):
-            key = f"{rel.rpartition('/')[0].rpartition('/')[2]}/{rel.rpartition('/')[2]}"
+            key = logical(f"{rel.rpartition('/')[0].rpartition('/')[2]}/{rel.rpartition('/')[2]}")
             if state == 0 and id not in self._withheld:
                 files[key] = [mt, sz, kind, id, json.loads(fields), body]
             elif state == 1 and kind != "mistake" and (id not in self._withheld or flags & 1):
