@@ -9,6 +9,11 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The /keepfold home card adds "Taught, not checked yet: N" to its Due line when N concepts were taught and no grade came after (nothing shown at 0).
 - A skill whose body reads like an instruction to the AI (`ignore previous instructions` and similar) gets a warning on `keepfold export skill` and on `keepfold import hermes`; it is still exported or imported.
 
+### Security
+
+- A secret-shaped value typed into a page's title is `[redacted]` in every tool that serves a title (`keepfold_context`, `keepfold_read`, `keepfold_recall`, `keepfold_find`, `keepfold_prime`, `keepfold_chats`); the page on disk is not changed.
+- A `//forget:` acts at once only when the whole prompt is tag lines. Any other line in the prompt (a question, a quote, a signature, a closing code fence) makes it a Needs you card, as a pasted one already was.
+
 ## [0.19.0] - 2026-12-25
 
 ### Added
