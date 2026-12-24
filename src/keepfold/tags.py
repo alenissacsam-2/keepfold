@@ -39,7 +39,8 @@ PAGES = {"pref": ("preferences", "Personal"), "fact": ("profile", "Background")}
 STRONG = 0.6  # of a claim line's content words the forget text must hold
 SHOWN = 5  # candidates on a forget card
 # a //forget in a prompt that reads as pasted (long, in code, in a quote, not at the start of a
-# line) is a Review card even from the hook: a web page or an email the person pasted can hold one
+# line, or in a prompt with any line that is not a tag) is a Review card even from the hook: a
+# web page or an email the person pasted can hold one
 LONG_LINES, LONG_CHARS = 20, 1500
 # whose //tags are the owner's own typing. The prime hook's stdin (the host
 # app's real prompt) and the Keepfold app save at once. Text a model passes over MCP
@@ -82,9 +83,18 @@ def pasted_forgets(prompt: str) -> frozenset[str]:
     """The //forget texts of `prompt` (as `find` reads them) that the person plausibly did not
     type: any of them in a prompt over LONG_LINES lines or LONG_CHARS characters (a paste), one
     inside a code span or fence, one not at the start of its line (a quote, a list, running
-    text) and one that reads like a promotion (`promo`). `apply` makes each a Review card."""
+    text), one that reads like a promotion (`promo`), and any when the prompt holds a line that
+    is not itself a tag (a question, a quote or a signature before it: a paste cannot be told
+    from typing, so only a prompt of tag lines alone acts). `apply` makes each a Review card."""
     prompt = drop_private(prompt or "")
-    long = prompt.count("\n") >= LONG_LINES or len(prompt) > LONG_CHARS
+    pasted = (
+        prompt.count("\n") >= LONG_LINES
+        or len(prompt) > LONG_CHARS
+        or any(
+            ln.strip() and not (TAG.match(ln.strip()) or OFF.match(ln))
+            for ln in prompt.splitlines()
+        )
+    )
     code = [m.span() for m in _CODE.finditer(prompt)]
     held = set()
     for m in TAG.finditer(prompt):
@@ -92,7 +102,7 @@ def pasted_forgets(prompt: str) -> frozenset[str]:
             continue
         text = " ".join(m.group(2).split())[:MAX_CHARS]
         typed = not prompt[prompt.rfind("\n", 0, m.start()) + 1 : m.start()].strip()
-        if long or not typed or promo(text) or any(a <= m.start() < b for a, b in code):
+        if pasted or not typed or promo(text) or any(a <= m.start() < b for a, b in code):
             held.add(text)
     return frozenset(held)
 
