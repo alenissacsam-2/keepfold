@@ -67,7 +67,7 @@ class ImportsRoutes:
         if not chat_import.enabled() or not self.entry() or self.jobs.running():
             return None
         root = self.root
-        if not chat_import.pending(Vault(root), everything=True):
+        if not chat_import.pending(Vault(root)):
             return None
         try:
             return self.jobs.start(

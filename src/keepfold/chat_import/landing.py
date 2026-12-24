@@ -41,7 +41,7 @@ class Writer:
     ctx: Ctx
     ledger: dict
     dry_run: bool = False
-    everything: bool = False  # keep the exported one-turn chats too (transcripts.CAP_DAYS)
+    everything: bool = True  # False: the exported one-turn chats are left out (a CLI import)
 
 
 @dataclass
