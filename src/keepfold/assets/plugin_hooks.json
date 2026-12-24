@@ -48,7 +48,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Read|Edit|MultiEdit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell)$",
+        "matcher": "^(Read|Grep|Glob|Bash|PowerShell)$",
         "hooks": [
           {
             "type": "command",
