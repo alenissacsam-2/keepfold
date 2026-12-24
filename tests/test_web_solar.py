@@ -1,5 +1,6 @@
 """web/src/solar.ts against published sun times (web/scripts/solar.test.mjs, run by node's own test
-runner, the same command as `npm test` in web/). Skips without node 22+."""
+runner, the same command as `npm test` in web/). Skips without node 22+ or without web/node_modules
+(some scripts import react; CI runs `npm test` in its web job, which installs them)."""
 
 import shutil
 import subprocess
@@ -19,6 +20,7 @@ def _node_ok() -> bool:
 
 
 @pytest.mark.skipif(not _node_ok(), reason="needs node 22+")
+@pytest.mark.skipif(not (WEB / "node_modules").is_dir(), reason="needs npm ci in web/")
 def test_solar_altitude_and_sky_phases_match_the_published_sun_times():
     run = subprocess.run(
         [NODE, "--experimental-strip-types", "--test", "scripts/*.test.mjs"],

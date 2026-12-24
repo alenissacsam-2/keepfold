@@ -63,6 +63,8 @@ jobs:
         working-directory: web
       - run: npm run check
         working-directory: web
+      - run: npm test
+        working-directory: web
       - name: The committed build is the fresh build
         run: |
           git diff --exit-code -- src/keepfold/assets/web
