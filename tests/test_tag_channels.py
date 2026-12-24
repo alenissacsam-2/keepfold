@@ -213,7 +213,9 @@ def test_undo_voids_the_waiting_sweep(root, monkeypatch):
     git(root, "commit", "-qm", "the forget", "--allow-empty")
     app = server.App(root)
     (wait,) = app.review()["forgetting"]
-    app.review_forget_undo({"key": wait["key"]})  # a click answers {"ok": true}; the view is read after
+    app.review_forget_undo(
+        {"key": wait["key"]}
+    )  # a click answers {"ok": true}; the view is read after
     assert app.review()["forgetting"] == [] and _forget_due(root) == []  # never swept
     with pytest.raises(server.NotFound):
         app.review_forget_undo({"key": wait["key"]})
