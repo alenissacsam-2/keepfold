@@ -80,14 +80,14 @@ def call_clip(root, args, role="owner"):
 
 def test_switch_off_lists_exactly_the_default_tools(root, net, home):
     names = listed(mcp_server.build_server(Vault(root)))
-    assert "keepfold_clip" not in names and len(names) == 15
+    assert "keepfold_clip" not in names and len(names) == 10  # the student set, the default
     config(home, on=False)
     assert "keepfold_clip" not in listed(mcp_server.build_server(Vault(root)))
 
 
 def test_switch_on_adds_the_tool_for_the_owner_only(root, on):
     tools = listed(mcp_server.build_server(Vault(root)))
-    assert len(tools) == 16
+    assert len(tools) == 11  # the student set and the clip
     a = tools["keepfold_clip"].annotations
     assert a.open_world_hint is True and not a.read_only_hint
     assert "keepfold_clip" not in listed(mcp_server.build_server(Vault(root), "reader"))

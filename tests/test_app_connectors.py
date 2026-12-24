@@ -254,7 +254,8 @@ def test_connect_over_the_api(app, home, vault):
     assert len(rows) == 16 and rows["cursor"]["detected"] and not rows["windsurf"]["detected"]
     from keepfold import packs  # CN: Copy instructions copies this, on rows saying where
 
-    assert js["instructions"] == packs.USE_TEXT and rows["cursor"]["paste"] == ai_apps.PASTE_CURSOR
+    assert js["instructions"] == packs.use_text()
+    assert rows["cursor"]["paste"] == ai_apps.PASTE_CURSOR
     assert (
         str(vault.resolve())
         in json.loads(rows["cursor"]["snippet"])["mcpServers"]["keepfold"]["args"]

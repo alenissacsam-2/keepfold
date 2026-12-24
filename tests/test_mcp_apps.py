@@ -38,7 +38,7 @@ def test_only_recall_is_bound_and_the_extension_is_advertised(root):
         async with Client(build_server(Vault(root))) as client:
             assert "io.modelcontextprotocol/ui" in (client.server_capabilities.extensions or {})
             tools = (await client.list_tools()).tools
-            assert len(tools) == 15
+            assert len(tools) == 10  # the student set, the default
             bound = {t.name: t.meta for t in tools if (t.meta or {}).get("ui")}
             assert bound == {"keepfold_recall": {"ui": {"resourceUri": CARD_URI}}}
 

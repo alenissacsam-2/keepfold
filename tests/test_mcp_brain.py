@@ -23,7 +23,7 @@ from conftest import FIXTURES, _vault, events
 from mcp import Client
 from mcp.types import ElicitResult, Implementation
 
-from keepfold import brain_client, brain_mcp, chats, mcp_proxy, mcp_server, pids, tools5
+from keepfold import brain_client, brain_mcp, chats, mcp_proxy, mcp_server, pids, taint, tools5
 from keepfold import brain_proto as proto
 from keepfold._proc import NO_WINDOW
 from keepfold.tools.write import FIVE
@@ -65,6 +65,8 @@ def test_mcp_suite(transport, tmp_path, monkeypatch):
     monkeypatch.setattr(conftest, "TRANSPORT", [transport])
     tests = suite_tests()
     assert len(tests) > 40, "the suite lost its tests"
+    # the full tool set these tests are about (test_mcp_server_tools pins it per test)
+    taint.write_config({"mcp": {"tools": "all"}})
     failed = []
     for i, (name, fn) in enumerate(tests):
         (tmp_path / f"t{i}").mkdir()

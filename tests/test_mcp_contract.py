@@ -2,7 +2,8 @@
 
 `mcp-1.json` holds each tool's inputSchema and annotations as tools/list serves them to an
 owner, a reader and a `--private` server, and to an owner's client under the "five" profile
-(TOOLS5, `mcp.tools: five`), also with a study session open (`five_study`), the resource
+(TOOLS5, `mcp.tools: five`), also with a study session open (`five_study`), and under the
+student set (`student`, the Student edition's default), the resource
 URIs, the prompt's arguments and the error codes docs/tools.md lists; `results-1.json` holds
 each tool's top-level result keys on canonical calls. Both are rewritten only under
 KEEPFOLD_WRITE_CONTRACT=1, and docs/tools.md's `contract-sha:` line must name mcp-1.json's
@@ -55,10 +56,10 @@ def snapshot(root) -> dict:
     """The contract as the servers serve it now, over the SDK's in-memory client (tools/list
     passes the profile middleware)."""
 
-    async def tools(server, five=False, study=False):
-        cfg = Path.home() / ".keepfold" / "config.yaml"
-        cfg.parent.mkdir(exist_ok=True)  # the student default is five: pin "all" for the others
-        cfg.write_text(f"mcp: {{tools: {'five' if five else 'all'}}}\n", encoding="utf-8")
+    async def tools(server, cfg="all", study=False):
+        path = Path.home() / ".keepfold" / "config.yaml"
+        path.parent.mkdir(exist_ok=True)  # the student default is "student": pin every set
+        path.write_text(f"mcp: {{tools: {cfg}}}\n", encoding="utf-8")
         try:
             async with Client(server) as c:
                 if study:  # TOOLS5 option A: a study session lists the study tools too
@@ -67,7 +68,7 @@ def snapshot(root) -> dict:
                 if study:
                     await c.call_tool("keepfold_end", {})
         finally:
-            cfg.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
         out = {}
         for t in listed:
             wire = t.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -91,8 +92,9 @@ def snapshot(root) -> dict:
                 "owner": await tools(owner),
                 "reader": await tools(build_server(Vault(root), "reader")),
                 "private": await tools(build_server(Vault(root), private=True)),
-                "five": await tools(build_server(Vault(root)), five=True),
-                "five_study": await tools(build_server(Vault(root)), five=True, study=True),
+                "five": await tools(build_server(Vault(root)), "five"),
+                "student": await tools(build_server(Vault(root)), "student"),
+                "five_study": await tools(build_server(Vault(root)), "five", study=True),
             },
             "resources": sorted(str(r.uri) for r in await owner.list_resources()),
             "prompts": prompts,
@@ -249,6 +251,7 @@ def test_snapshot_covers_the_servers():
     assert set(snap["servers"]["owner"]) == set(DESCRIPTIONS)
     assert set(snap["servers"]["private"]) == {*DESCRIPTIONS, "keepfold_browse_search"}
     assert set(snap["servers"]["five"]) == set(FIVE) | {tools5.START}
+    assert set(snap["servers"]["student"]) == set(FIVE) | set(tools5.STUDY)  # always listed
     log = snap["servers"]["owner"]["keepfold_log"]["inputSchema"]["properties"]["kind"]["enum"]
     assert {"need", "need_skip"} <= set(log)  # refused at run time, kept in the schema (A7)
 

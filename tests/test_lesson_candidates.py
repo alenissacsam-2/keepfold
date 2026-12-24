@@ -366,7 +366,8 @@ def test_tool_fix_candidate_is_framed_and_the_call_writes_nothing(root_plain):
     }
     ids = {e["id"] for e in events(root_plain) if e["kind"] == "grade"}
     assert set(c["evidence"]) == ids
-    assert "keepfold_add" in out["res"]["next"] and "Review" in out["res"]["next"]
+    # the student set (the default) names keepfold_write for the page it proposes
+    assert "keepfold_write" in out["res"]["next"] and "Review" in out["res"]["next"]
     assert out["before"] == out["after"]  # no event, no session note
 
 

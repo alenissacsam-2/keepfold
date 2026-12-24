@@ -591,7 +591,7 @@ def test_prime_hook_carries_attempt_first(vault, monkeypatch):
     ctx = json.loads(prime_hook.run(payload("solve lc-167 please")))["hookSpecificOutput"][
         "additionalContext"
     ]
-    assert "## Attempt first\n[[lc-167]] is todo" in ctx and ctx.endswith(prime_hook.NEXT)
+    assert "## Attempt first\n[[lc-167]] is todo" in ctx and ctx.endswith(prime_hook.NEXT_FIVE)
 
 
 def payload(prompt="How does a car motor work?", sid="chat-1"):
@@ -603,7 +603,7 @@ def test_prime_hook_injects_once_per_chat(vault, monkeypatch):
     out = json.loads(prime_hook.run(payload()))["hookSpecificOutput"]
     assert out["hookEventName"] == "UserPromptSubmit"
     ctx = out["additionalContext"]
-    assert ctx.startswith(prime_hook.HEAD) and ctx.endswith(prime_hook.NEXT)
+    assert ctx.startswith(prime_hook.HEAD) and ctx.endswith(prime_hook.NEXT_FIVE)
     assert "motor racing" in ctx and "## Teaching contract (core)" in ctx
     assert "## Related" not in ctx and "related_only=true" in ctx
     assert len(ctx) < 10_000  # Claude Code's cap
@@ -839,7 +839,7 @@ def test_hook_serves_the_light_prime_again_after_compaction(vault, monkeypatch):
         assert ctx.endswith(prime_hook.AGAIN_NEXT) and "motor racing" in ctx
         assert "## Teaching contract (core)" in ctx and len(ctx) < 10_000
     assert hook("SessionStart", source="startup") == ""
-    assert hook("PreCompact", trigger="auto") == prime_hook.PRECOMPACT
+    assert hook("PreCompact", trigger="auto") == prime_hook.PRECOMPACT_FIVE
     assert hook("PreCompact", sid="../bad") == hook("SessionStart", sid="x y") == ""
     assert prime_hook.run(payload("next message")) == ""  # still primed once per chat
     monkeypatch.setattr(prime, "core", lambda *a: 1 / 0)

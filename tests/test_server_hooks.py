@@ -12,11 +12,18 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import chats, seams
+from keepfold import chats, seams, taint
 from keepfold.mcp_server import Keepfold, build_server
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
+
+
+@pytest.fixture(autouse=True)
+def _all_tools(home):
+    """A team server's hooks add parameters to keepfold_find: the full set, not the student one."""
+    taint.write_config({"mcp": {"tools": "all"}})
+
 
 REFUSED = {"error": "role_refused", "message": "Not on the team server.", "next": "Do not retry."}
 

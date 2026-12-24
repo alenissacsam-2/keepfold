@@ -298,6 +298,15 @@ async def _mcp(root, out: dict[str, str]) -> set[str]:
             {"id": "kfcanary-plan", "op": "set_field", "field": "summary", "value": "new"},
         )
         await call("keepfold_add", {"kind": "note", "title": "Pasta plan"})
+        # the student set lists these; they route to the tools above (write.route)
+        await call("keepfold_write", {"op": "create", "kind": "note", "title": "Pasta plan"})
+        await call(
+            "keepfold_write",
+            {"op": "set_field", "id": "kfcanary-plan", "field": "summary", "value": "new"},
+        )
+        await call("keepfold_recall", {"action": "chats"})
+        for i in chats_saved(root):
+            await call("keepfold_read", {"id": f"chat:{i}"})
         await call("keepfold_end", {"summary": "Pointers."})
         return {t.name for t in listed} - called
 

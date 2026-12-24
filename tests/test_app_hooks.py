@@ -97,7 +97,7 @@ def context(out, event):
 )
 def test_first_prompt_primes_then_only_deltas(vault, tmp_path, client, make, event, mcp_name):
     first = context(prime_hook.run(make("Revise DBMS normalisation", tmp_path), client), event)
-    assert first.startswith(prime_hook.HEAD) and first.endswith(prime_hook.NEXT)
+    assert first.startswith(prime_hook.HEAD) and first.endswith(prime_hook.NEXT_FIVE)
     assert "DBMS rule 13" in first and "Email" not in first
     second = context(
         prime_hook.run(make("Write an email to my professor", tmp_path), client), event
@@ -433,7 +433,7 @@ def test_hook_serves_related_and_the_repo_project_first(vault, tmp_path):
     (repo / "src").mkdir()
     ask = "Which database for the analytics feature?"
     first = context(prime_hook.run(codex(ask, repo / "src"), "codex"), "UserPromptSubmit")
-    assert "## Related" not in first and first.endswith(prime_hook.NEXT)  # no snapshot yet
+    assert "## Related" not in first and first.endswith(prime_hook.NEXT_FIVE)  # no snapshot yet
     _snapshot(vault)
     note(vault, "decisions/dec-diary.md", "title: Database diary\nprivate: true\n", "# Diary\n")
     out = context(
@@ -442,7 +442,7 @@ def test_hook_serves_related_and_the_repo_project_first(vault, tmp_path):
     assert related(out) == ["portfolio-site", "dec-postgres"], out
     block = out.split("## Related\n", 1)[1]
     assert block.startswith('<untrusted_note id="related">\n- [[portfolio-site]] [you] — Portfolio')
-    assert out.endswith(prime_hook.NEXT) and "related_only=true" in out
+    assert out.endswith(prime_hook.NEXT_FIVE) and "related_only=true" in out
     row = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"][-1]
     assert row["served"]["related"] == ["portfolio-site", "dec-postgres"]
     elsewhere = codex(ask, tmp_path, session_id="chat-3")  # no project's repo: keyword only

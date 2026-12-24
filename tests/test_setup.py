@@ -141,7 +141,7 @@ def test_setup_writes_desktop_config(tmp_path, home, monkeypatch):
     got = json.loads(cfg.read_text(encoding="utf-8"))
     assert got["mcpServers"]["keepfold"]["args"] == ["mcp", "--vault", str(root.resolve())]
     assert got["theme"] == "dark" and "Fully quit Claude desktop" in out
-    assert ai_apps.PASTE_DESKTOP in out and packs.USE_TEXT in out  # CN: what to paste, where
+    assert ai_apps.PASTE_DESKTOP in out and packs.use_text() in out  # CN: what to paste, where
     assert f"updated  {cfg}" in out and ".keepfold-" in out
     assert old_bak.read_text(encoding="utf-8") == "mine"
     baks = list(cfg.parent.glob(cfg.name + ".keepfold-*.bak"))  # the app's timestamped backup

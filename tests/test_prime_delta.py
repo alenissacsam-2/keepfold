@@ -11,7 +11,7 @@ from conftest import note
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import delta, prime, prime_hook, xray
+from keepfold import delta, prime, prime_hook, tools5, xray
 from keepfold.index import _wrap
 from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
@@ -200,7 +200,8 @@ def test_a_later_prompt_on_a_new_topic_brings_its_playbook_once(vault):
     snapshot(vault)
     assert "[[cv-" not in hook("Revise DBMS normalisation")  # the first prime: light only
     got = hook("Help me with my CV bullets for the internship")
-    assert got.startswith(delta.BOOK_HEAD) and got.endswith(prime.PLAYBOOK_SAYS)
+    book = tools5.prose(prime.PLAYBOOK_SAYS, study=True)  # the student set names keepfold_write
+    assert got.startswith(delta.BOOK_HEAD) and got.endswith(book)
     assert "- [[cv-bullets]] [you] Writing CV bullets: verb, number, result" in got
     assert "cv-secret" not in got and "cv-muted" not in got and len(got) < 2 * delta.MAX
     assert hook("More CV bullets for my internship") == ""  # served once per chat

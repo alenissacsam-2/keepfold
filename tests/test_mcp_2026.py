@@ -20,6 +20,7 @@ pytestmark = pytest.mark.usefixtures("home")
 
 MODERN = "2026-07-28"
 CORE = f"{mcp_text.CORE_RULES_HEAD}\n- Call me Sam."
+STUDENT_INSTRUCTIONS = mcp_text.instructions_for("student", True)  # the default edition and set
 
 
 @pytest.fixture
@@ -73,9 +74,9 @@ def test_discover_not_initialize_carries_the_core(vroot):
     result's instructions hold the client's core below the unchanged INSTRUCTIONS."""
     got, seen, version = session(vroot, "claude-ai", _instructions, mode="auto")
     assert version == MODERN and "initialize" not in seen and "server/discover" in seen
-    assert got == f"{mcp_text.INSTRUCTIONS}\n\n{CORE}"
+    assert got == f"{STUDENT_INSTRUCTIONS}\n\n{CORE}"
     got, seen, _ = session(vroot, "claude-code", _instructions, mode="auto")
-    assert got == mcp_text.INSTRUCTIONS  # its prime hook gives Claude Code the core
+    assert got == STUDENT_INSTRUCTIONS  # its prime hook gives Claude Code the core
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@ This file is the contract between the MCP server, the CLI and the skill. Change 
 
 **Guarded MCP contract (D7 §4.1).** `tests/test_mcp_contract.py` checks the served tools against `tests/fixtures/contract/mcp-1.json` (each tool's `inputSchema` and annotations as tools/list serves them to an owner, a reader, a `--private` server and an owner's client under the "five" profile (`mcp.tools: five`), also with a study session open; the resource URIs; the `keepfold` prompt; the error codes below) and each tool's top-level result keys against `results-1.json`. The contract may only grow: a new tool, a new optional argument, a new enum value, a relaxed `required` or a new result key. A removed or renamed tool or argument, a type change, an optional argument made required, a dropped enum value or a changed default fails the test. Descriptions and `display` text are not frozen. The snapshots are rewritten only with `KEEPFOLD_WRITE_CONTRACT=1`, and this line must then name the new `mcp-1.json`'s sha256. The `mcp` SDK is pinned exactly, and every use of its internals lives in `keepfold/mcp_adapter.py`.
 
-contract-sha: cc102912fbc32982cd4cbc7fae66a18bf42578c3645f79975ada41dacd86b8a4
+contract-sha: 37539273bbc763b772b932f79abbf21f9abae70b07f55bec4884118922d5fbb6
 
 ## The tool sets (TOOLS5)
 `mcp.tools` in `~/.keepfold/config.yaml` picks the tools an AI app lists: `all` (every tool below), `student` or `five`. Left unset, the student edition (also what an unset `edition` reads as) gets `student` and the personal and business editions get `all`; a set `mcp.tools` wins over the edition, and a profile's `tools` wins over both. `keepfold doctor` names the default and each profile's own setting under "MCP tool set".

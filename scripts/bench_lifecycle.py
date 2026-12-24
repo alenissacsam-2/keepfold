@@ -187,6 +187,9 @@ class Live:
 
     def call(self, name: str, **kw) -> dict:
         """A tool through the server's own wrapper (session, catalog, errors as results)."""
+        # a revise or retire the world's user confirms is their own click: a model's relayed
+        # one waits for Approve (tools.patch._relay_unsaid)
+        self.k.app_clicks = kw.get("op") in ("revise", "retire") and bool(kw.get("user_confirmed"))
         return self.k._call(name, getattr(self.k, name), kw)
 
     def ref(self, v):

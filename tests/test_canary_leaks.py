@@ -368,6 +368,9 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
     called: set[str] = set()
     async with Client(srv) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
+        # the default (student) set lists ten tools; the others stay callable, and this sweep
+        # calls them all, with their enums from the registered schemas
+        schemas = {t.name: t for t in await srv.list_tools()}
 
         async def call(name, args=None, probe=False):
             args = args or {}
@@ -384,7 +387,7 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
             return r.structured_content or {}
 
         def enum(tool, field):
-            p = tools[tool].input_schema["properties"][field]
+            p = schemas[tool].input_schema["properties"][field]
             for alt in [p, *p.get("anyOf", [])]:
                 if "enum" in alt:
                     return alt["enum"]
@@ -507,6 +510,11 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
                 "fields": {"summary": "pasta recipe cooking shapes"},
             },
         )
+        await call(  # the student set's write and recall(action=chats) route to add and chats
+            "keepfold_write",
+            {"op": "create", "kind": "note", "title": "Pasta mugs", "fields": {"summary": "pasta"}},
+        )
+        await call("keepfold_recall", {"action": "chats"})
         await call("keepfold_end", {"summary": "Pointers and pasta."})
         for mode in enum("keepfold_start", "mode"):
             await call("keepfold_start", {"mode": mode})
