@@ -1,6 +1,15 @@
-# Keepfold
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/keepfold-lockup-dark.svg">
+    <img src="docs/images/brand/keepfold-lockup-light.svg" height="72" alt="Keepfold">
+  </picture>
+</h1>
 
 <!-- mcp-name: io.github.alenissacsam-2/keepfold -->
+
+<p align="center"><b>One memory for every AI app, kept as plain files on your computer.</b></p>
+
+<div align="center">
 
 [![Latest release](https://img.shields.io/github/v/release/alenissacsam-2/keepfold?label=release)](https://github.com/alenissacsam-2/keepfold/releases/latest)
 [![CI](https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml/badge.svg)](https://github.com/alenissacsam-2/keepfold/actions/workflows/ci.yml)
@@ -12,16 +21,23 @@
 [![alenissacsam-2/keepfold MCP server](https://glama.ai/mcp/servers/alenissacsam-2/keepfold/badges/score.svg)](https://glama.ai/mcp/servers/alenissacsam-2/keepfold)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-alenissacsam-2-keepfold-5ccffc21/badge.svg)](https://www.tensorblock.co/mcp/servers/github-alenissacsam-2-keepfold-5ccffc21)
 
+</div>
+
+<p align="center">
+  <a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.20.0/keepfold-film.mp4">
+    <img src="docs/images/hero.png" width="1000" alt="The Keepfold paper-box mascot on three legs beside a card titled Kept once that lists 2nd-year CS, prefers Python and exam 12 Jan, saved as me/profile.md.">
+  </a>
+</p>
+
+<p align="center"><sub><a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.20.0/keepfold-film.mp4">Watch the 48-second film</a></sub></p>
 
 **Keepfold is a memory for your AI apps that lives on your own computer: the AI apps you connect, such as Claude, Cursor and Codex, read from it and add to it, so a new chat can start from what you already told them.**
 
-![A 15-second demo. You have told several AI apps the same things 37 times. You tell one app once, Keepfold keeps it as one memory in plain files on your PC, and the other apps already know it.](docs/images/keepfold-demo.gif)
-
-### [Download Keepfold for Windows](https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe)
-
-Free. One file. No account. Windows 10 and 11.
-
-From Keepfold 0.7.0 there is also an app for Macs with Apple silicon and for Ubuntu: see [Install](#install).
+<p align="center">
+  <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download Keepfold for Windows</a></b><br>
+  Free. One file. No account. Windows 10 and 11.<br>
+  From Keepfold 0.7.0 there is also an app for Macs with Apple silicon and for Ubuntu: see <a href="#install">Install</a>.
+</p>
 
 Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edges, and please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome).
 
@@ -56,7 +72,6 @@ Windows may say it "protected your PC", because the installer is not code-signed
 > - *(0.11.0)* Thai, Lao, Khmer and Burmese text is matched by letter pairs, not real word breaks, so a word inside a longer run is found, but a short word can also match inside a longer one. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
 > - Search by meaning skips pages that score under its floor, so a question whose answer scores low and that matches nothing else comes back empty. *(0.9.0)* A search over chats that finds at least one page fills the rest of its list with the closest pages ([Long chat histories](#long-chat-histories)).
 > - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is the MCP library's own import ([Start-up and indexing](#start-up-and-indexing)).
-> - The brain on the Home screen can still draw pages over each other on a large vault. The Brain screen does not.
 > - Keepfold's developer wrote the search benchmark's questions, so your own data will score differently.
 
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
@@ -172,49 +187,59 @@ Anyone who works with AI apps every day.
 
 ## A tour
 
-![The Keepfold home on a sample vault: Next up, the live 3D brain with its stem of websites, the live feed, exams and deadlines, and quick chat](docs/images/dashboard-home.png)
+![The Keepfold Home on a sample vault in the light theme: a morning greeting with the mascot, a Needs you card holding one teaching rule to approve, 9 reviews due today with a Start review button and a week chart, and a Just kept list of concepts.](docs/images/dashboard-home.png)
 
-**Home:** what to do next, a live 3D brain of your notes, today's feed and a quick chat box.
+**Home:** your reviews due today, a Needs you card, and what Keepfold just kept.
 
-![Setup as six numbered steps with a progress bar, beside the grouped sidebar: Vault and history done, Connect AI apps next, then search model, local model and Try it](docs/images/app-setup.png)
+![The Needs you page with one card, a teaching rule "Quiz me once before you explain a new idea", saying why it is here and what approving changes, with Yes right, Not right and Later buttons and the next card waiting beside it.](docs/images/app-review.png)
 
-**Setup:** six steps, one at a time. Every step can be skipped and done later.
+**Needs you:** lines about you that wait for your click. Each card says why it is here and what a yes changes.
 
-![Status: vault, Git, search model, AI apps, local model and browsing history, each Ready or Off, then the saved-chats switch](docs/images/app-status.png)
+![The Study page: one study path, Placement prep, at 33 percent, then three cards for concepts to explain back, mistakes to retry and this week's answers.](docs/images/dashboard-study.png)
 
-**Status:** each part of Keepfold on this computer, and what to do when one needs you.
+**Study:** your paths, concepts to explain back, mistakes to retry and this week's answers. It shows only if you study.
 
-![Add your history with the ChatGPT guide open](docs/images/app-import.png)
+![The Brain page at night with both side panels folded away, showing the 3D brain of 38 memories in 6 clusters with its cluster labels and the view switch for Brain, Galaxy and List.](docs/images/dashboard-brain.png)
 
-**Add your history:** a three-step guide for each source, such as your old ChatGPT chats.
+**Brain:** your notes drawn as a brain, one cluster per topic. Drag to turn it, click a page to see its links.
 
-![Browsing privacy: the cloud switch is off and each sensitive category has its own three-way choice](docs/images/app-privacy.png)
+![The Brain page with its side panels open: a What to look at panel with the This week, Orphans, Gaps, Due and Wanted lenses and the clusters that changed, and a key with the top clusters, beside the 3D brain.](docs/images/dashboard-rails.png)
 
-**Browsing:** you choose who may read each kind of site you visit.
+Open the side panels to see what changed this week, which notes have no links, and what is due.
 
-![Chat: a question about a binary search that never stops and a follow-up, each answer citing the notes it used as numbered source chips, with an evidence line under it saying how sure Keepfold is](docs/images/app-chat.png)
+![Chat answering "What should I study today?" from Keepfold's own data with no model, a list of today's plan with each concept's state, Copy and Keep as a note buttons and an Exact line under the answer.](docs/images/app-chat.png)
 
-**Chat:** ask about your own notes and chats; each answer lists the pages it used.
+**Chat:** ask about your own notes and chats. With a local model it cites the pages it used; without one, as here, it answers from Keepfold's own records and says it counted them.
 
 **Three honest answers:** [a 60-second demo](docs/demo-three-answers.md) of your rent now, your rent in March, and a blood group you never told it.
 
 *A real run on the demo vault with Qwen 3.5 2B and the search model. A model this small can still get a detail wrong, so check the cited pages; a bigger model (4B, 9B) does better if your computer can run it.*
 
-![Local model: Ollama and LM Studio not found, no model chosen yet, the on switch, the background-work model and the Download board](docs/images/app-local-model.png)
+![Setup as six steps with a progress bar, Notes folder done and Connect AI apps next with a found app and its Connect button, then Search model and Add your history.](docs/images/app-setup.png)
+
+**Setup:** six steps, one at a time. Every step can be skipped and done later.
+
+![The Status page: a This computer check card, Imports clips and chats, the Studying edition, the switch that saves new AI chats, and Updates.](docs/images/app-status.png)
+
+**Status:** how each part of Keepfold is doing, and what to do when one needs you.
+
+![Setup's Add your history step with the ChatGPT guide open, showing the three numbered steps to get the export file and an I have the file button, above the other import sources.](docs/images/app-import.png)
+
+**Add your history:** a guide for each source, such as your old ChatGPT chats, that checks the file before anything is imported.
+
+![The Browsing page: import status, the switch that lets cloud AI apps read browsing (off), and a three-way choice for each sensitive category such as Adult, Health and Money and banking.](docs/images/app-privacy.png)
+
+**Browsing:** you choose who may read each kind of site you visit. The cloud switch starts off.
+
+![The Local model page on a 16 GB laptop with no model chosen yet, the use-local-model switch off, a background-work model picker and a Download an Ollama model card.](docs/images/app-local-model.png)
 
 **Local model:** find, download and test an AI model that runs on your computer. Optional.
 
-![Study tab: the plan grouped by reason, two coming tests with readiness bars, and open mistakes](docs/images/dashboard-study.png)
+<p align="center">
+  <img src="docs/images/app-phone.png" width="320" alt="The Home page at phone width: greeting, a Needs you card with Not right, Yes right and Later, the Due today count with a Start review button, and a bottom bar with Home, Brain, Chat and More.">
+</p>
 
-**Study:** today's revision plan, your coming tests and your open mistakes. It shows only if you study.
-
-![Confidence mirror: right 4 of 14 times at 1, 6 of 14 at 2, 8 of 14 at 3, 12 of 15 at 4](docs/images/dashboard-mirror.png)
-
-**Confidence mirror:** how often you were right, by how sure you said you were.
-
-![The 3D brain: lobes labelled Programming, Unfiled, About you and others, and filters with an outline on the left](docs/images/dashboard-brain.png)
-
-**Brain:** your vault drawn as a brain, one lobe per topic. Drag to turn it, click a page to see its links.
+<p align="center"><b>On a phone:</b> the same Home, with a bottom bar for Home, Brain, Chat and More.</p>
 
 ## Install
 
