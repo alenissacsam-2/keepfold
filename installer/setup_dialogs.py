@@ -70,7 +70,9 @@ def ask_app_data(root, title: str, opts: argparse.Namespace) -> None:
         ttk.Checkbutton(
             f,
             variable=b,
-            text="Also remove my backups: " + appdata.human(bak) + " (they cannot be recovered)",
+            text="Also remove my backups: "
+            + appdata.human(bak)
+            + " (they hold your private pages too, and cannot be recovered)",
         ).pack(anchor="w", pady=(6, 0))
     ttk.Label(f, text="Your vault is never removed.").pack(anchor="w", pady=(6, 0))
 

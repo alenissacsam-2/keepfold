@@ -20,6 +20,7 @@ __all__ = (
     "check_me_pages",
     "check_layout",
     "check_leftover_tmp",
+    "check_page_files",
     "SYNC_COPY_FIX",
     "check_sync_copies",
     "check_sync",
@@ -380,4 +381,50 @@ def check_night_gap(root: Path) -> tuple[str, str, str, str]:
         "Night passes",
         health.gap_text(found),
         "Open the Keepfold app (it runs them while it is open), or run `keepfold night run --all`.",
+    )
+
+
+_GENERATED_KINDS = ("browse", "rollup")  # written by Keepfold under its own names
+
+
+def _md_files(root: Path, kinds) -> list[tuple[str, Path]]:
+    """(kind, path) of every `.md` file in the folders of `kinds`."""
+    return [
+        (kind, p)
+        for kind in kinds
+        for d in Vault.dirs(kind)
+        for p in sorted((Path(root) / d).glob("*.md"))
+    ]
+
+
+def _unreadable(p: Path) -> bool:
+    try:
+        p.read_text(encoding="utf-8")
+    except OSError, UnicodeError:
+        return True
+    return False
+
+
+def check_page_files(root: Path) -> tuple[str, str, str, str]:
+    """WARN on a page file Keepfold cannot use: a me/ page that does not read as UTF-8 text, or
+    a hand-made `.md` whose name is not an id (the index skips it). Names, never contents."""
+    from keepfold.vault.schema import ID_RE
+
+    name, files = "Page files", _md_files(root, Vault.KIND_DIRS)
+    unreadable = [p.name for k, p in files if k == "me" and _unreadable(p)]
+    badly_named = [
+        p.name for k, p in files if k not in _GENERATED_KINDS and not ID_RE.fullmatch(p.stem)
+    ]
+    if not (badly_named or unreadable):
+        return "PASS", name, "every page file is readable and named like an id", ""
+    found = [f"unreadable me/ page {n!r}" for n in unreadable[:3]]
+    if badly_named:
+        shown = ", ".join(repr(n[:40]) for n in badly_named[:3])
+        found.append(f"{len(badly_named)} file(s) not named like an id (a-z, 0-9, . or -): {shown}")
+    return (
+        "WARN",
+        name,
+        "; ".join(found),
+        "Rename each file to a lowercase id (keepfold skips it until then); re-save an "
+        "unreadable me/ page as UTF-8.",
     )

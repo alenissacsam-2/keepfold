@@ -105,6 +105,12 @@ NUDGE = (
     "Keepfold (the user's second brain) could not prime this chat: call "
     "keepfold_prime(prompt=<the user's message>) before you answer."
 )
+# a later prompt whose prime ran past the budget: silence would read as "nothing matched"
+LATE_LINE = (
+    "Keepfold (the user's second brain) did not finish looking up this message in time, so "
+    "'nothing found' is not true: call keepfold_prime(prompt=<the user's message>, "
+    "related_only=true) if it needs their notes."
+)
 # SessionStart sources that lose the first prime from the context, and their past tense
 AGAIN_SOURCES = {"compact": "compacted", "resume": "resumed", "clear": "cleared"}
 AGAIN = (
@@ -559,6 +565,8 @@ def _later(
             else _light(root, prompt, set(mine["ids"]), client, budget=budget, late=late, rank=rank)
         )
         text, ids = got or ("", [])
+        if got is None and not delta.trivial(prompt):
+            text = LATE_LINE
         vault = Vault(root)
         with vault.lock(LOCK_WAIT):  # read again: another chat may have written meanwhile
             sessions = _sessions(root)

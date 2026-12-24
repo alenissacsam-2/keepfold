@@ -66,6 +66,8 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
         doctor_mod.check_night_gap(root),
         doctor_mod.check_kill(root),
         doctor_mod.check_me_pages(root),
+        doctor_mod.check_page_files(root),
+        doctor_mod.check_disk_space(root),
         doctor_mod.check_layout(root),
         doctor_mod.check_leftover_tmp(root),
         doctor_mod.check_private_browse_git(root),
@@ -126,6 +128,20 @@ def _print_report(vault: Path | None, no_logs: bool) -> None:
     typer.echo(diagnostics.bundle(root, logs=not no_logs))
 
 
+def _export_report(vault: Path | None, to: Path) -> None:
+    """`doctor --export FILE`: the redacted bundle (no vault path, URL, proxy host or token) as
+    a file to attach to a bug report; the logs are in it, masked."""
+    from keepfold.app import diagnostics
+    from keepfold.vault import VaultError
+
+    try:
+        root = open_vault(vault, upgrade=False).root
+    except VaultError:
+        root = None
+    to.write_bytes(diagnostics.bundle(root).encode("utf-8"))
+    typer.echo(f"Wrote {to}")
+
+
 def _run_red_team() -> None:
     """`doctor --security`: the offline red team; exit 1 when an attack got through."""
     from keepfold import redteam
@@ -179,6 +195,15 @@ DoctorReport = Annotated[
     ),
 ]
 
+DoctorExport = Annotated[
+    Path | None,
+    typer.Option(
+        "--export",
+        help="Write the --report text, redacted (no vault path, URL, proxy host or token), to "
+        "this file.",
+    ),
+]
+
 DoctorNoLogs = Annotated[
     bool, typer.Option("--no-logs", help="With --report, leave out the log tails.")
 ]
@@ -211,6 +236,7 @@ def doctor(
     security: DoctorSecurity = False,
     report: DoctorReport = False,
     no_logs: DoctorNoLogs = False,
+    export: DoctorExport = None,
     fix_permissions: DoctorFixPermissions = False,
     deep: DoctorDeep = False,
 ) -> None:
@@ -225,6 +251,8 @@ def doctor(
 
     if fix_permissions:
         _fix_permissions(vault)
+    elif export:
+        _export_report(vault, export)
     elif report:
         _print_report(vault, no_logs)
     elif privacy:

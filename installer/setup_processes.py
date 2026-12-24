@@ -5,6 +5,7 @@ ones the setup starts (uv, keepfold.exe, the app) with their output said to the 
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import subprocess
@@ -13,6 +14,7 @@ from contextlib import suppress
 from pathlib import Path
 
 import app_exe
+import setup_errors
 from setup_locations import old_install
 from setup_names import DETACHED, NO_WINDOW, SetupError
 
@@ -203,14 +205,17 @@ def run(args: list, env: dict, say, cwd: Path | None = None) -> None:
         errors="replace",
     )
     error = ""  # the tool's own reason, shown before any advice
+    tail: collections.deque = collections.deque(maxlen=40)  # what the plain cause is read from
     for line in p.stdout:
         say(line.rstrip())
+        tail.append(line)
         if line.lower().startswith("error:"):
             error = line.strip()
     if p.wait():
+        why = setup_errors.cause("".join(tail))
         raise SetupError(
             f"{error + ' ' if error else ''}{Path(str(args[0])).name} stopped "
-            f"with exit code {p.returncode}."
+            f"with exit code {p.returncode}." + (f" {why}" if why else "")
         )
 
 

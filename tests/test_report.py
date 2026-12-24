@@ -112,8 +112,8 @@ def test_redact_removes_paths_user_name_tokens_and_keys(fake_home):
         "abcdefghijkl",
     ):
         assert gone not in out, (gone, out)
-    assert out.count("<path>") >= 6 and "<user>" in out and "token=<redacted>" in out
-    assert "b=2" in out and "<key>" in out
+    assert out.count("<path>") >= 6 and "<user>" in out and "<url>" in out
+    assert "<key>" in out
 
 
 def test_report_holds_no_path_user_name_or_notes(fake_home):

@@ -11150,6 +11150,15 @@
     ],
     "plural": false
   },
+  "Open logs folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Open mistakes": {
     "where": [
       "app",

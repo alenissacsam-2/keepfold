@@ -19,6 +19,8 @@ __all__ = [
 # ---- "Something not working?": the text a user pastes into a bug report ---------------------
 
 _REDACT = (
+    (re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://[^\s'\"<>|)]+"), "<url>"),  # also a proxy URL
+    (re.compile(r"(?i)\bhost=['\"]?[^\s,'\")]+"), "host=<host>"),  # an HTTPSConnectionPool error
     (re.compile(r"(?i)\b[a-z]:[\\/][^\s'\"<>|]*"), "<path>"),  # a drive path
     (re.compile(r"(?<![\w.])/(?:Users|home|root|var|tmp|opt|etc)/[^\s'\"<>|]*"), "<path>"),
     (

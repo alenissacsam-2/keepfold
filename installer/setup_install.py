@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 
 import app_exe
+import setup_errors
 from setup_acl import lock_down
 from setup_cortex import migrate, retire_old
 from setup_delete import force_writable
@@ -121,6 +122,8 @@ def _uv_tool_install(d: Path, wheel: Path, pins: list[str], say) -> None:
             cwd=d,
         )
     except SetupError as e:
+        if setup_errors.has_cause(str(e)):  # the plain cause is already in it
+            raise
         raise SetupError(
             f"{e} Check your internet connection; a school or work network may "
             "block the download, so another Wi-Fi can help. If Keepfold is open, "

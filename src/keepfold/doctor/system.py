@@ -31,6 +31,8 @@ __all__ = (
     "check_on_path",
     "check_local_model",
     "check_gpu",
+    "LOW_DISK",
+    "check_disk_space",
 )
 
 
@@ -370,3 +372,19 @@ def check_gpu() -> tuple[str, str, str, str]:
             "Run `keepfold doctor --report` to share it.",
         )
     return "PASS", name, text + "; GPU pack installed", ""
+
+
+LOW_DISK = 1_000_000_000  # bytes: under this a write may fail half-way
+
+
+def check_disk_space(root: Path) -> tuple[str, str, str, str]:
+    """WARN when the drive holding the vault has under 1 GB free."""
+    name = "Free disk space"
+    try:
+        free = shutil.disk_usage(root).free
+    except OSError:
+        return "WARN", name, "could not read the free space of the notes drive", ""
+    text = f"{free / 1e9:.1f} GB free on the notes drive"
+    if free < LOW_DISK:
+        return "WARN", name, text, "Free up space: a full disk stops Keepfold saving notes."
+    return "PASS", name, text, ""

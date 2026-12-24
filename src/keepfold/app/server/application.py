@@ -369,6 +369,12 @@ class App(
                 raise ValueError(f"{p} is not there; build it first.")
             _open_path(p)
             return {"ok": True}
+        if what == "logs":  # ~/.keepfold/logs: where app.log and crash.log are (no vault needed)
+            p = Path.home() / ".keepfold" / "logs"
+            if not p.is_dir():
+                raise ValueError("There are no logs yet.")
+            _open_path(p)
+            return {"ok": True}
         root = self.need_root()
         if what in ("vault", "private"):
             return _open_note(self._vault_target(root, what))
