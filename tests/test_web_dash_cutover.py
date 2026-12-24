@@ -688,17 +688,22 @@ def test_no_dead_control_in_the_study_reader_or_palette(tmp_path, url, scope, le
 # ---- Tab reaches every control, each with a visible focus ring ----
 
 FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]"
-# the elements of `scope` that Tab stops on (visible, tabIndex >= 0), as their position in the document; `after`: how many Tab stops the
-# document has from `start` on, which is the most presses a walk can need
-TABSTOPS = """((scope, start) => {
-  const all = [...document.querySelectorAll('*')], vis = (e) => e.getClientRects().length > 0 && !e.disabled && e.tabIndex >= 0 && !e.closest('[hidden], [inert]')
+# every Tab stop of the document (visible, tabIndex >= 0), in document order. A stop is named by its place in THIS list, not in the whole DOM: the
+# hidden Home's rolling numbers add or drop a span from one page load to the next, which shifts every DOM position after them
+STOPS = """(() => {
+  const vis = (e) => e.getClientRects().length > 0 && !e.disabled && e.tabIndex >= 0 && !e.closest('[hidden], [inert]')
     && !(e.type === 'radio' && !e.checked && document.querySelector(`input[type=radio][name="${e.name}"]:checked`));  // a radio group is one Tab stop: the chosen one
-  const stops = [...document.querySelectorAll(FOCUSABLE)].filter(vis);
-  const from = stops.indexOf(document.querySelector(start));
-  return { in: stops.filter((e) => e.closest(scope)).map((e) => all.indexOf(e)), after: from < 0 ? stops.length : stops.length - from, names: stops.filter((e) => e.closest(scope)).map((e) => (e.getAttribute('aria-label') || e.textContent.trim() || e.className || e.outerHTML).slice(0, 60)) };
-})""".replace("FOCUSABLE", json.dumps(FOCUSABLE))
+  return [...document.querySelectorAll(FOCUSABLE)].filter(vis);
+})()""".replace("FOCUSABLE", json.dumps(FOCUSABLE))
+# the stops inside `scope`, as their place in STOPS; `after`: how many Tab stops the document has from `start` on, which is the most presses a walk can need
+TABSTOPS = """((scope, start) => {
+  const stops = STOPS, from = stops.indexOf(document.querySelector(start)), inside = stops.filter((e) => e.closest(scope));
+  return { in: inside.map((e) => stops.indexOf(e)), after: from < 0 ? stops.length : stops.length - from, names: inside.map((e) => (e.getAttribute('aria-label') || e.textContent.trim() || e.className || e.outerHTML).slice(0, 60)) };
+})""".replace("STOPS", STOPS)
 RINGED = """(() => { const a = document.activeElement; if (!a || a === document.body) return null; const cs = getComputedStyle(a);
-  return { at: [...document.querySelectorAll('*')].indexOf(a), fv: a.matches(':focus-visible'), ring: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none' }; })()"""
+  return { at: STOPS.indexOf(a), fv: a.matches(':focus-visible'), ring: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none' }; })()""".replace(
+    "STOPS", STOPS
+)
 TAB_KEY = {"op": "key", "key": "Tab", "code": "Tab", "vk": 9}
 SCOPES = {
     "home": ([click(NAV % "home")], "#view-home", NAV % "home"),

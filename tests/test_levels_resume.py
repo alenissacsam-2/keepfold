@@ -340,6 +340,12 @@ def old_fold(
                     ).days
         else:
             st.state = "learning"
+    # `ai_only` (Solid on the model's word alone) postdates this oracle and needs the verified
+    # grades its items never carried: take it from the live fold, test_mastery_verified pins it
+    live = levels.fold(events, today, problem_concepts, high_retention)[0]
+    for c, st in concepts.items():
+        if c in live:
+            st.ai_only = live[c].ai_only
     return concepts, mistakes
 
 

@@ -281,9 +281,8 @@ def test_studying_with_one_path_keeps_its_own_height_and_the_tiles_above_take_th
     )
     v = out["by"]["b"]
     assert v["study"][1] < 150  # one row, not stretched to the Due tile's height
-    assert (
-        v["study"][0] + v["study"][1] == v["due"][0] + v["due"][1]
-    )  # the right block still ends with Due
+    # the right block still ends with Due (top and height are rounded apart, so the sums may differ by one px)
+    assert abs((v["study"][0] + v["study"][1]) - (v["due"][0] + v["due"][1])) <= 1
 
 
 FIRST = "(() => { const n = document.querySelector('.hm-needs'), b = document.querySelector('.hm-bento'); return [!!n, n && b ? Math.round(b.getBoundingClientRect().top - n.getBoundingClientRect().bottom) : null]; })()"
