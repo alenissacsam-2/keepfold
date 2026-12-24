@@ -170,8 +170,10 @@ export function makers(cx: Cx) {
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
   const NIGHT_ASK: Record<string, string> = { decision: t('Save this decision from your chats?'), project: t('Start this project from your chats?'),
     syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?') };
+  // a commitment's card names what it is: a deadline, a promise or a reminder (night.commitments' `why`)
+  const COMMIT_ASK: Record<string, string> = { promised: t('Add this promise from your chat?'), 'remind me': t('Add this reminder from your chat?') };
   const night = (p: X): CardSpec => {
-    const ask = NIGHT_ASK[p.type] || t('Add this from your chats?');
+    const ask = (p.type === 'commitment' ? COMMIT_ASK[p.why] || t('Add this deadline from your chat?') : NIGHT_ASK[p.type]) || t('Add this from your chats?');
     const syl = String(p.type).startsWith('syllabus_');
     const say = (answer: string) => ({ pid: p.pid, answer });
     return {

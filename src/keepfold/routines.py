@@ -37,13 +37,18 @@ PATH, STATE = ".keepfold/routines.json", ".keepfold/routines-state.json"
 POLL_S = 30  # the app loop's wait between ticks
 BACKOFF_S, BACKOFF_MAX_S = 300, 6 * 3600
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-ACTIONS = ("notify", "week", "night", "import", "backup", "check")
+ACTIONS = ("notify", "week", "night", "import", "backup", "check", "remind")
 TEMPLATES = ("review", "deadline")  # `notify`'s fixed texts: no note text ever reaches one
+# delivers the reminders a chat set on loops (`remind_at`); `load` adds it to a file saved before
+# it existed (not for business), once: SEEDED in the file's `seeded` list says it was offered
+SEEDED = "reminders"
+REMINDERS = {"id": "reminders", "trigger": "every 1m", "action": "remind"}
 DEFAULTS = (
     {"id": "weekly-review", "trigger": "weekly sun 18:00", "action": "week"},
     {"id": "night", "trigger": "daily 02:00", "action": "night", "quiet": 30},
     {"id": "backup", "trigger": "daily 21:00", "action": "backup"},
     {"id": "heartbeat", "trigger": "daily 18:00", "action": "check"},
+    REMINDERS,
 )
 _HM = r"([01]\d|2[0-3]):([0-5]\d)"
 _TRIGGERS = {
@@ -64,6 +69,7 @@ LABELS = {
     "import": "Routine: watched folders",
     "backup": "Routine: backup",
     "check": "Routine: heartbeat",
+    "remind": "Routine: reminders",
 }
 _tick_lock = threading.Lock()  # two ticks never overlap
 
@@ -148,13 +154,22 @@ def _read(vault: Vault, rel: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def load(vault: Vault) -> list[dict]:
-    """The rules, each checked (a bad one carries `error` and never fires; a repeated id too)."""
-    items = _read(vault, PATH).get("rules")
-    if not isinstance(items, list):  # no file (or no list): the edition's defaults
-        from keepfold import flags
+def load(vault: Vault, persist: bool = False) -> list[dict]:
+    """The rules, each checked (a bad one carries `error` and never fires; a repeated id too).
+    A file saved before `reminders` existed gets that rule added, once: `save` records it in
+    the file's `seeded` list, so a rule the owner removes never comes back. `persist` writes
+    the migrated file at once (the app's tick); a read for `routines test` writes nothing."""
+    from keepfold import flags
 
-        items = [] if flags.edition() == "business" else DEFAULTS
+    data = _read(vault, PATH)
+    items, business = data.get("rules"), flags.edition() == "business"
+    migrate = False
+    if not isinstance(items, list):  # no file (or no list): the edition's defaults
+        items = [] if business else DEFAULTS
+    elif not business and SEEDED not in (data.get("seeded") or ()):
+        migrate = True
+        if not any(isinstance(i, dict) and i.get("action") == "remind" for i in items):
+            items = [*items, REMINDERS]
     seen, out = set(), []
     for item in items:
         r = _norm(item)
@@ -162,13 +177,19 @@ def load(vault: Vault) -> list[dict]:
             r["error"] = "this id is used twice"
         seen.add(r["id"])
         out.append(r)
+    if migrate and persist:
+        save(vault, out)
     return out
 
 
 def save(vault: Vault, rules: list[dict]) -> None:
-    """Write the rules (`error` dropped) through the vault."""
+    """Write the rules (`error` dropped) through the vault. Every caller loaded first, so a
+    list with no `reminders` rule is the owner's removal: `seeded` records that it was offered."""
     clean = [{k: v for k, v in r.items() if k != "error"} for r in rules]
-    vault.write_text(vault.root / PATH, json.dumps({"rules": clean}, indent=1) + "\n")
+    seeded = sorted({*(_read(vault, PATH).get("seeded") or ()), SEEDED})
+    vault.write_text(
+        vault.root / PATH, json.dumps({"rules": clean, "seeded": seeded}, indent=1) + "\n"
+    )
 
 
 def state(vault: Vault) -> dict[str, dict]:
@@ -294,13 +315,15 @@ def headless_app(root):
     return types.SimpleNamespace(**vars(tick._app(root)), desktop=None)
 
 
-def run_action(app, rule: dict):
-    """One rule's action through night.health (so Status shows it); raises when it failed."""
+def run_action(app, rule: dict, now: datetime | None = None):
+    """One rule's action through night.health (so Status shows it); raises when it failed. `now`
+    (local, naive) reaches the action as `rule["now"]`, for the ones that read the clock."""
     from keepfold.night import health
 
     name, fn = rule["action"], _hooks.get(rule["action"]) or _BUILTIN[rule["action"]]
     health.PASSES.setdefault(f"routine_{name}", LABELS.get(name, name))
-    return health.step(f"routine_{name}", lambda: fn(app, rule), app)
+    given = {**rule, "now": now} if now else rule
+    return health.step(f"routine_{name}", lambda: fn(app, given), app)
 
 
 def tick(app, now: datetime | None = None) -> list[str]:
@@ -315,7 +338,7 @@ def tick(app, now: datetime | None = None) -> list[str]:
     fired = []
     try:
         vault = Vault(app.root)
-        rules, st = load(vault), state(vault)
+        rules, st = load(vault, persist=True), state(vault)
         ids = {r["id"] for r in rules}
         st = {k: v for k, v in st.items() if k in ids}  # a removed rule's memory goes
         stamped = [i for i in ids if i not in st]
@@ -328,7 +351,7 @@ def tick(app, now: datetime | None = None) -> list[str]:
             s["fid"] = fid  # claimed first: a crash or a retry never fires the slot twice
             _save_state(vault, st)
             try:
-                run_action(app, r)
+                run_action(app, r, now)
             except Exception as e:  # noqa: BLE001  (backoff, then the next tick tries again)
                 s["fails"] = s.get("fails", 0) + 1
                 s.update(ok=False, fid=None)
@@ -434,6 +457,23 @@ def _check(app, rule: dict) -> dict:
     return {"due": n}
 
 
+def _remind(app, rule: dict) -> dict:
+    """The reminders a chat set on loops (`remind_at`) that are due now. Its text is the loop's
+    own title, cut and cleaned of links; a title that fails `claims.unsafe` gives a plain line."""
+    from keepfold import claims, loops
+
+    def send(row: dict) -> None:
+        title = " ".join(re.sub(r"\[\[|\]\]|https?://\S+", "", row["title"]).split())[:80]
+        _send(
+            app,
+            t("A reminder is due. Open Keepfold to see it.")
+            if claims.unsafe(title) or not title
+            else t("Reminder: {title}", title=title),
+        )
+
+    return {"sent": loops.send_reminders(Vault(app.root), rule.get("now") or datetime.now(), send)}
+
+
 _BUILTIN = {
     "notify": _notify,
     "week": _week,
@@ -441,6 +481,7 @@ _BUILTIN = {
     "import": _import,
     "backup": _backup,
     "check": _check,
+    "remind": _remind,
 }
 
 

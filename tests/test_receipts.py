@@ -455,6 +455,14 @@ def _night_toolkit(request, monkeypatch):
     )
 
 
+def _night_commitments(request, monkeypatch):
+    r = request.getfixturevalue("root")  # Logs `proposed` events, which no receipt covers
+    chat(r, "c1", "I promised Riya the notes.")
+    from keepfold.night import commitments
+
+    return check(r, lambda: commitments.run(Vault(r)), monkeypatch, write=False)
+
+
 NIGHT = {
     "file": _night_file,
     "extract": _night_extract,
@@ -465,6 +473,7 @@ NIGHT = {
     "nli": _night_nli,
     "index": _night_index,
     "toolkit": _night_toolkit,
+    "commitments": _night_commitments,
 }
 
 
@@ -472,7 +481,7 @@ NIGHT = {
 @pytest.mark.parametrize("name", sorted(passes._passes))
 def test_g20_night_pass(name, request, monkeypatch):
     r = NIGHT[name](request, monkeypatch)
-    if name in ("lint", "edges", "brain", "ann", "nli", "index", "toolkit"):
+    if name in ("lint", "edges", "brain", "ann", "nli", "index", "toolkit", "commitments"):
         assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
         # events of edges and nli are bookkeeping (receipts.writes skips them); brain, ann and
         # toolkit keep caches under .keepfold only; index rewrites index.md (house, like Today.md)

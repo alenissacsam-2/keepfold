@@ -23,6 +23,7 @@ from .schema import (
     TOOL_PROPS,
     UNCHECKED_RE,
     check_day,
+    check_minute,
 )
 from .secret_scan import scan_secrets
 
@@ -139,6 +140,8 @@ class WriteMixin:
             raise invalid(f"{field} must be one of {', '.join(sorted(allowed_values))}.")
         if (kind, field) in (("assessment", "date"), ("track", "deadline")):
             check_day(field, value)
+        if (kind, field) == ("loop", "remind_at"):
+            check_minute(field, value)
         scan_secrets(str(value))
         self._edit_fields(kind, id, {field: value})
 

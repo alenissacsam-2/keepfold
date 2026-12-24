@@ -193,7 +193,7 @@ def test_the_dry_run_writes_nothing(vault, app, sent):
 
 def test_the_defaults_apply_with_no_file_and_not_for_business(vault, monkeypatch):
     ids = [r["id"] for r in routines.load(vault)]
-    assert ids == ["weekly-review", "night", "backup", "heartbeat"]
+    assert ids == ["weekly-review", "night", "backup", "heartbeat", "reminders"]
     assert not any("error" in r for r in routines.load(vault))
     monkeypatch.setattr(flags, "edition", lambda: "business")
     assert routines.load(vault) == []

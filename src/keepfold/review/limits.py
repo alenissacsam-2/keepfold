@@ -88,6 +88,7 @@ PRODUCERS = {
     "night_pages": "Decisions and projects from your chats",  # The night's
     "night_filing": "Topics for your unsorted chats",  # night.cards
     "syllabus": "Topics and dates from your syllabus",  # night.proposals
+    "commitments": "Deadlines and promises from your chats",  # night.commitments
     "night_contra": "Lines that may disagree",
 }  # night.nli
 # The Keepfold words of a flag's `by` tag, and of a side's origin (night.nli.pending)

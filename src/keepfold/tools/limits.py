@@ -92,7 +92,8 @@ ADD_FIELDS = {
         "expires",
         "evidence",
         "cues",
-    },  # a pending intention's cues
+        "remind_at",
+    },  # cues: a pending intention's; remind_at: a local time the app reminds
     # a study plan or sprint: steps are `- [ ] ` lines under ## Steps (planner.plans)
     "track": {
         "subject",

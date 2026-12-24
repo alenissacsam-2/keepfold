@@ -62,6 +62,7 @@ class ReviewRoutes:
         hide = (
             *(proposals.TYPES if proposals.PRODUCER in off else ()),
             *(proposals.SYLLABUS if proposals.SYLLABUS_PRODUCER in off else ()),
+            *(proposals.COMMITMENT if proposals.COMMITMENT_PRODUCER in off else ()),
         )
 
         def title(s: str) -> str:
