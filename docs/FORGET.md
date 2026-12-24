@@ -114,7 +114,7 @@ Keepfold names these in the receipt. Where something can be done, it is listed h
 
 - **Command line.** `keepfold forget <id>`, as above. This works for a page and for a line.
 - **A `//forget:` line in a chat.** Type `//forget: <words from the line>` at the start of a line in Claude Code, Codex or Gemini CLI.
-  - If the words match one line about you strongly (at least 60% of its content words), Keepfold retires that line at once, so AI apps stop getting it. The Keepfold app then sweeps it from everywhere else within 10 minutes, or when it next runs. The app must be running for the sweep.
+  - If the words match one line about you strongly (at least 60% of its content words), Keepfold retires that line at once, so AI apps stop getting it. The Keepfold app then sweeps it from everywhere else one day later (Needs you shows "Forgetting in 23 h" with Undo, which cancels the sweep and leaves the line in `## Past`). The app must be running for the sweep. A `//forget` in text that may be pasted (a prompt over 20 lines or 1,500 characters, one in a quote or code, one not at the start of a line, or one that reads like a promotion) retires nothing and becomes a card.
   - If the words match none or several, nothing changes. A card in the app's Review lists up to five candidates for you to pick from. Retiring from that card forgets the line and shows its receipt.
   - A `//forget:` forgets a line about you, not a page. For a page, use the command.
   - The hook that reads your prompt treats the line as your own words. A `//forget:` that a model sends over MCP, or that comes from an imported chat, only proposes: it becomes a Review card and retires nothing.

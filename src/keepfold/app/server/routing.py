@@ -141,6 +141,8 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/review/decision/approve": "review_decision_approve",
     "/api/review/decision/dismiss": "review_decision_dismiss",
     "/api/review/forget/dismiss": "review_forget_dismiss",
+    "/api/review/forget/undo": "review_forget_undo",
+    "/api/review/retire/dismiss": "review_retire_dismiss",
     "/api/review/import/dismiss": "review_import_dismiss",
     "/api/review/unsafe/keep": "review_unsafe_keep",
     "/api/review/outside/keep": "review_outside_keep",

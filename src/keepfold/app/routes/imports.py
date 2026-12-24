@@ -234,7 +234,7 @@ class ImportsRoutes:
             actions._commit(v, "watched folders")
 
     def forget_due(self) -> list | None:
-        """The //forget lines a prompt hook or keepfold_prime retired and queued, swept from
+        """The //forget lines a prompt hook or the app retired and queued, swept from
         every store (keepfold.forget.run_due), in the periodic pass's thread when a vault is set
         up and no job runs; committed. The receipts, or None when it did not run."""
         from keepfold import forget, session

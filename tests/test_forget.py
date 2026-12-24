@@ -32,6 +32,15 @@ from keepfold.index import Index
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
+
+
+@pytest.fixture(autouse=True)
+def _no_grace(monkeypatch):
+    """These tests sweep a queued //forget at once; the grace window has its own tests
+    (test_tag_channels.py)."""
+    monkeypatch.setattr("keepfold.forget.entry.GRACE_H", 0)
+
+
 CANARY = "zqcanary9x"
 
 

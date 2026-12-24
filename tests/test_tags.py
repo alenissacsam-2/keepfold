@@ -15,6 +15,14 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
+
+@pytest.fixture(autouse=True)
+def _no_grace(monkeypatch):
+    """These tests sweep a queued //forget at once; the grace window has its own tests
+    (test_tag_channels.py)."""
+    monkeypatch.setattr("keepfold.forget.entry.GRACE_H", 0)
+
+
 PREFS = (
     "---\nsummary: My preferences\n---\n\n# My preferences\n\n## Coding\n\n"
     "- Uses tabs for indentation\n- Writes Python with type hints\n"
@@ -336,7 +344,9 @@ def test_import_reads_user_turns_only_and_once(root, tmp_path, monkeypatch):
     chat_import.run(Vault(root))
     assert inbox().count("I play the violin") == 1
     day = local_day(chat_import._when(ts))
-    assert EventLog(Vault(root)).has_key(tags.key("fact", "I play the violin", day))
+    assert EventLog(Vault(root)).has_key(
+        tags.key("fact", "I play the violin", day) + ":p"
+    )  # a proposal's key
 
 
 def _import_one(root, tmp_path, monkeypatch, text):

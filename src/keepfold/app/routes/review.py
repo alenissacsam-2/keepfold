@@ -978,6 +978,45 @@ class ReviewRoutes:
             ]
         )
 
+    def review_forget_undo(self, body: dict) -> dict:
+        """Undo on a "Forgetting in N h" card: a `void` of the queued sweep (`forget_due`), so
+        `forget.due` never runs it. The line stays retired in `## Past` (`keepfold undo` of its
+        session brings it back)."""
+        from keepfold import forget
+        from keepfold.events import EventLog
+
+        key = body.get("key")
+        if not any(x["key"] == key for x in forget.waiting(EventLog(self._vault()).iter_events())):
+            raise NotFound
+        return self._clicks(
+            [
+                (
+                    "keepfold_log",
+                    "_void",
+                    {"payload": {"event_id": key, "reason": "Undo in Needs you"}},
+                    None,
+                    None,
+                )
+            ]
+        )
+
+    def review_retire_dismiss(self, body: dict) -> dict:
+        """A retire card (a model asked to retire a line you wrote) dismissed: a `dismiss` change
+        on page `retire` holds the hash of its event id; the line stays."""
+        from keepfold import tags
+        from keepfold.events import EventLog
+
+        v, key = self._vault(), body.get("key")
+        if not any(
+            x["key"] == key for x in tags.retire_asks(v, EventLog(v).iter_events(), self._today())
+        ):
+            raise NotFound
+        return self._click(
+            "keepfold_patch",
+            "_dismiss",
+            {"page": "retire", "section": "Retire", "text": key, "waiting": False},
+        )
+
     def review_import_dismiss(self, body: dict) -> dict:
         """A card for a hand-edited imported page dismissed: a `dismiss` change on id
         `imports` holding its key; both pages stay as they are."""

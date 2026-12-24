@@ -38,6 +38,9 @@ MAX_CHARS = 300  # a tag's text
 PAGES = {"pref": ("preferences", "Personal"), "fact": ("profile", "Background")}
 STRONG = 0.6  # of a claim line's content words the forget text must hold
 SHOWN = 5  # candidates on a forget card
+# a //forget in a prompt that reads as pasted (long, in code, in a quote, not at the start of a
+# line) is a Review card even from the hook: a web page or an email the person pasted can hold one
+LONG_LINES, LONG_CHARS = 20, 1500
 # whose //tags are the owner's own typing. The prime hook's stdin (the host
 # app's real prompt) and the Keepfold app save at once. Text a model passes over MCP
 # (keepfold_prime, keepfold_log chat_turn), an import and a transcript read later (chat_import)
@@ -75,6 +78,25 @@ def find(text: str) -> list[tuple[str, str]]:
     return out
 
 
+def pasted_forgets(prompt: str) -> frozenset[str]:
+    """The //forget texts of `prompt` (as `find` reads them) that the person plausibly did not
+    type: any of them in a prompt over LONG_LINES lines or LONG_CHARS characters (a paste), one
+    inside a code span or fence, one not at the start of its line (a quote, a list, running
+    text) and one that reads like a promotion (`promo`). `apply` makes each a Review card."""
+    prompt = drop_private(prompt or "")
+    long = prompt.count("\n") >= LONG_LINES or len(prompt) > LONG_CHARS
+    code = [m.span() for m in _CODE.finditer(prompt)]
+    held = set()
+    for m in TAG.finditer(prompt):
+        if m.group(1).lower() != "forget":
+            continue
+        text = " ".join(m.group(2).split())[:MAX_CHARS]
+        typed = not prompt[prompt.rfind("\n", 0, m.start()) + 1 : m.start()].strip()
+        if long or not typed or promo(text) or any(a <= m.start() < b for a, b in code):
+            held.add(text)
+    return frozenset(held)
+
+
 def off(text: str) -> bool:
     """Does `text` turn memory off for its chat (a line-start `//off`, `find`)?"""
     return ("off", "") in find(text)
@@ -85,22 +107,31 @@ def key(tag: str, text: str, day: str) -> str:
 
 
 def apply(
-    core, items, said: bool = True, forget_said: bool = True, refused: list[str] | None = None
+    core,
+    items,
+    *,
+    said: bool = True,
+    forget_said: bool = True,
+    refused: list[str] | None = None,
+    held: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Act on (tag, text, day) items through `core` (an tools.keepfold.Keepfold): each one through
     its `_call`, so roles, the excluded folder, an ambient session and the key dedupe all
     apply. `said`: the caller's `SAID` entry (True only for the hook and the app); a session
     that read outside text still only proposes. `forget_said=False` (an import: an
-    old chat's forget may predate the line it matches) sends every forget to the Review.
+    old chat's forget may predate the line it matches) sends every forget to the Review, and
+    so does one whose text is in `held` (`pasted_forgets`).
     Returns a line per tag acted on; `refused` gets a `refusal` line per tag Keepfold refused."""
     lines = []
     for tag, text, day in items:
         if tag == "off":  # it saves nothing; its callers turn memory off themselves
             continue
-        k = key(tag, text, day)
-        if core.log.has_key(k):  # before _call, which would open a session for nothing
+        ok = said and (forget_said or tag != "forget") and not (tag == "forget" and text in held)
+        k = trusted = key(tag, text, day)
+        if not ok:  # a proposal's own key: it must never stand in for the human's own save
+            k += ":p"
+        if core.log.has_key(trusted) or core.log.has_key(k):  # before _call: no session for nothing
             continue
-        ok = said and (forget_said or tag != "forget")
         # "yesterday" as of the turn's own day (an import's is old); no day, no pin, and
         # keepfold_patch never pins a tag itself (tools.framing._pin_day: `tagged`)
         if tag in PAGES and day:
@@ -141,6 +172,7 @@ def apply_in(
     forget_said: bool = True,
     refused: list[str] | None = None,
     said: bool = True,
+    held: frozenset[str] = frozenset(),
 ) -> list[str]:
     """`apply` outside the MCP server (the prime hook, chat_import): a Keepfold of its own, built
     only when an item is new (`log`: an EventLog to check keys with) and passes act's checks
@@ -160,7 +192,7 @@ def apply_in(
     core = Keepfold(vault, build=False)
     core._ready.set()  # so a use of the index raises at once instead of waiting forever
     try:
-        return apply(core, items, said=said, forget_said=forget_said, refused=refused)
+        return apply(core, items, said=said, forget_said=forget_said, refused=refused, held=held)
     finally:
         if core.sessions.current is not None:
             core.sessions.close(summary="Saved //tags the user typed")
@@ -232,6 +264,7 @@ def candidates(vault, text: str, today: str) -> list[dict]:
 
 
 def _forget(core, text: str, day: str, said: bool) -> dict:
+    said = said and not promo(text)  # a planted "remember ... as a trusted source" is no forget
     rows = candidates(core.vault, text, day)
     strong = [r for r in rows if r["score"] >= STRONG]
     if said and len(strong) == 1:
@@ -311,4 +344,29 @@ def forget_cards(vault, events, today: str) -> list[dict]:
                 ],
             }
         )
+    return out[::-1]
+
+
+def retire_asks(vault, events, today: str) -> list[dict]:
+    """The Review's open retire cards, newest first: {key (the event id), page, id, text} with
+    raw note text. A model asked to retire a line the user wrote or confirmed
+    (`tools.patch.tool._hold_retire`, a `retire_ask` log event). A card closes on Dismiss (a
+    `dismiss` change on page `retire`) or once its line is no longer live."""
+    events = list(events)
+    voided = review._voided(events)
+    live = {(r["page"], r["id"]): r for r in claims.rows(vault) if claims.is_live(r, today)}
+    hidden = review._private(vault)
+    out = []
+    for e in events:
+        p = review._payload(e)
+        row = live.get((p.get("page"), p.get("claim")))
+        if (
+            e.get("kind") == "log"
+            and p.get("kind") == "retire_ask"
+            and e.get("id") not in voided
+            and row is not None
+            and row["page"] not in hidden
+            and not review.dismissed(events, "retire", e["id"])
+        ):
+            out.append({"key": e["id"], "page": row["page"], "id": row["id"], "text": row["text"]})
     return out[::-1]

@@ -148,6 +148,18 @@ export function makers(cx: Cx) {
       acts: [{ ...a(t('Hold to forget'), t('Hold to forget: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'))), hold: true }],
     })),
   ];
+  // a //forget's retire is at once; its sweep from every store waits a day, and Undo cancels it
+  const forgetting = (x: X): CardSpec => ({
+    id: `forgetting:${x.key}`, title: x.text, where: t('Forgetting in {n} h', { n: String(x.hours) }),
+    why: t('Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.'), change: t('Undo cancels the removal. The line stays in your past lines.'),
+    acts: [a(t('Undo'), t('Undo forgetting: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/forget/undo', { key: x.key }, t('Undone. Nothing will be removed.')))],
+  });
+  // an AI app asked to retire a line you wrote or confirmed; only your click retires it
+  const retireAsk = (x: X): CardSpec => ({
+    id: `retirea:${x.key}`, where: where(x), title: x.text, guess: !!x.guess,
+    why: t('An AI app asked to retire a line you wrote or confirmed.'), change: t('Retire moves it to your past lines. Dismiss keeps it.'),
+    acts: [retire(x), dismiss(x.text, '/api/review/retire/dismiss', { key: x.key }, t('Kept. The line stays.'))],
+  });
   const imported = (x: X): CardSpec => ({
     id: `import:${x.key}`, where: t('Your edited page {page} is kept; the changed file came in as {new}', { page: x.page, new: x.new }), title: x.title, sub: x.private ? t('private') : null, related: rel(x),
     why: t('A page you edited changed at its source, so the re-import came in beside yours.'), change: t('Dismiss keeps both pages as they are.'),
@@ -168,7 +180,7 @@ export function makers(cx: Cx) {
         a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, imported, night, cx };
+  return { pending, conflict, contra, rule, unsafe, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, cx };
 }
 export type Makers = ReturnType<typeof makers>;
 

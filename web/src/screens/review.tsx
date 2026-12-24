@@ -91,6 +91,8 @@ function Needs({ d }: { d: any }) {
     ...rules.map((x) => ({ ...m.rule(x), body: allRules })),
     ...(d.decisions || []).map(m.decision),
     ...(d.forget || []).flatMap(m.forget),
+    ...(d.forgetting || []).map(m.forgetting),
+    ...(d.retire_asks || []).map(m.retireAsk),
     ...(d.imports || []).map(m.imported),
     ...rest('unsafe', d.unsafe).map((x) => m.unsafe(x)),
     ...rest('outside', d.outside).map((x) => m.outside(x)),

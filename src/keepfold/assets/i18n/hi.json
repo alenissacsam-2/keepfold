@@ -2670,5 +2670,13 @@
   "Created {n} topics.": "{n} विषय बन गए।",
   "Created: {name}": "बन गया: {name}",
   "Kept both for {n} pairs.": "{n} जोड़ियों में दोनों रखे गए।",
-  "{n} answers saved.": "{n} जवाब सहेजे गए।"
+  "{n} answers saved.": "{n} जवाब सहेजे गए।",
+  "An AI app asked to retire a line you wrote or confirmed.": "किसी AI ऐप ने आपकी लिखी या पक्की की हुई एक पंक्ति को रिटायर करने को कहा।",
+  "Forgetting in {n} h": "{n} घंटे में भूल जाएगा",
+  "Kept. The line stays.": "रखी गई। पंक्ति वैसी ही रहेगी।",
+  "Retire moves it to your past lines. Dismiss keeps it.": "रिटायर करने पर यह आपकी पिछली पंक्तियों में चली जाती है। खारिज करने पर यह रहती है।",
+  "Undo cancels the removal. The line stays in your past lines.": "अनडू हटाना रद्द करता है। पंक्ति आपकी पिछली पंक्तियों में रहती है।",
+  "Undo forgetting: {text}": "भूलना अनडू करें: {text}",
+  "Undone. Nothing will be removed.": "अनडू हो गया। कुछ नहीं हटाया जाएगा।",
+  "Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.": "आपकी //forget पंक्ति ने इस पंक्ति को रिटायर कर दिया। इस इंतज़ार के बाद Keepfold इसे अपनी हर जगह से हटा देगा।"
 }

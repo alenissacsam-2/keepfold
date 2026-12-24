@@ -38,6 +38,7 @@ ASK_TICK_NEXT = (
     "done with append_to_section. "
 )
 
+USER_TIERS = (*claims.ACT_TIERS, "legacy")  # whose lines a model may not retire
 CORE_LINE = 300  # the longest me/core line, so a click dialog can show it whole
 
 
@@ -212,6 +213,7 @@ class PatchTool:
             self._guard_contract,
             self._guard_harvest,
             self._reconsolidate,
+            self._hold_retire,
             self._claim_operation,
             self._gate_lesson,
             self._find_collision,
@@ -292,7 +294,9 @@ class PatchTool:
     def _relay_unsaid(self, call: _Patch) -> dict[str, Any] | None:
         """A relayed yes counts only from a clean chat whose logged user turns say the
         line; the owner's clicks (the app, Keepfold's own dialog) are never downgraded. A yes
-        that does not count runs the patch again unconfirmed, and its result says so."""
+        that does not count runs the patch again unconfirmed, and its result says so. The logged
+        turns are the model's own words, so they can only downgrade a yes, never rescue one: a
+        relayed revise of a line on a confirmed page always waits for Approve."""
         from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
 
         if not (
@@ -302,12 +306,16 @@ class PatchTool:
             and call.kind == "me"
             and call.nid in claims.PAGES
             and call.op in ("append_to_section", "revise")
-            and (why := self._unsaid(dates.unpin(call.text)))
-        ):  # a pinned day was not typed
+        ):
             return None
+        why = self._unsaid(dates.unpin(call.text))  # a pinned day was not typed
         if (
             call.op == "revise" and call.nid in CONFIRM_PAGES
         ):  # its unconfirmed path: a new line waits
+            why = why or "only the user's own click replaces a line they wrote"
+        if not why:
+            return None
+        if call.op == "revise" and call.nid in CONFIRM_PAGES:
             self._revise_as_proposal(call)
         out = self.keepfold_patch(
             call.id,
@@ -379,6 +387,49 @@ class PatchTool:
             )
         if call.until is not None and call.op not in ("revise", "retire"):
             raise invalid("until works only with revise and retire.")
+
+    def _user_line(self, nid: str, target: str) -> dict | None:
+        """The live claim `target` of me/<nid> when the user wrote or confirmed it (tier typed,
+        legacy or confirmed); None for a guess, a line not there or a bad ref."""
+        day = local_day(self._now())
+        try:
+            cid = claims.resolve(self.vault, target, day)
+        except VaultError:
+            return None
+        return next(
+            (
+                r
+                for r in claims.tiers(self.vault, self.log.iter_events(), today=day)
+                if r["id"] == cid and r["page"] == nid and r["tier"] in USER_TIERS
+            ),
+            None,
+        )
+
+    def _hold_retire(self, call: _Patch) -> dict[str, Any] | None:
+        """A model's retire of a line the user wrote or confirmed (tier typed, legacy or
+        confirmed) waits for the user: their click in Keepfold's dialog (`call.clicked`) or the
+        Retire on a Review card (`retire_ask`). A guess (agent, exposed) the model may retire.
+        The app's clicks and the //forget tag are the user's own and pass."""
+        if not (
+            call.op == "retire"
+            and call.claim_page
+            and not (call.clicked or self.app_clicks or self.tagged)
+        ):
+            return None
+        if (row := self._user_line(call.nid, call.target)) is None:
+            return None
+        self._append(
+            "log",
+            {"payload": {"kind": "retire_ask", "page": call.nid, "claim": row["id"]}},
+            key=f"retire_ask:{call.nid}:{row['id']}",
+        )
+        return {
+            "changed": False,
+            "queued": True,
+            "summary": f"retire of {row['id']} on me/{call.nid} waits for the user's Retire click",
+            "next": "Nothing was retired: the user wrote or confirmed this line, so it waits "
+            "in the Keepfold app (Needs you) for their Retire. Say so in one line and go on.",
+        }
 
     def _claim_operation(self, call: _Patch) -> dict[str, Any] | None:
         """Revise, retire and reject work on a live claim of a claim page, and finish here."""

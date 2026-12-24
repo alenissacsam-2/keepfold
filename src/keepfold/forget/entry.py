@@ -5,7 +5,9 @@ store). Each runs under `_flow`, which marks the ledger events pending until the
 from __future__ import annotations
 
 import functools
+import math
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import index_store, prefetch, seams, tombstone
@@ -21,6 +23,7 @@ __all__ = (
     "_pages",
     "claim",
     "due",
+    "waiting",
     "run_due",
     "browse",
 )
@@ -188,7 +191,19 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     return receipt._receipt(removed, vault, target, rules=receipt._refresh_rules(vault))
 
 
-def due(events) -> list[dict]:
+GRACE_H = 24  # a //forget's sweep waits this long (Undo in Needs you); its retire is at once
+
+
+def _hours_old(e: dict, now: datetime) -> float:
+    """Hours since event `e` was stamped (a stamp that does not parse counts as old)."""
+    try:
+        then = datetime.strptime(str(e.get("ts")), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return float("inf")
+    return (now - then).total_seconds() / 3600
+
+
+def _open_due(events) -> list[dict]:
     """The //forget lines tags retired and queued (`forget_due` log events), oldest first, but
     those a `forget_done` names (its `ref`) or a void voided."""
     events = list(events)
@@ -202,11 +217,35 @@ def due(events) -> list[dict]:
     return [e for e in events if kind(e) == "forget_due" and e["id"] not in closed]
 
 
+def due(events, now: datetime | None = None) -> list[dict]:
+    """The open //forget sweeps whose GRACE_H hours have passed by `now` (UTC; now: this moment)."""
+    now = now or datetime.now(UTC)
+    return [e for e in _open_due(events) if _hours_old(e, now) >= GRACE_H]
+
+
+def waiting(events, now: datetime | None = None) -> list[dict]:
+    """The open //forget sweeps still inside their grace: {key (the event's id), page, claim,
+    text, hours (whole hours left, at least 1)}. A void of the event (Undo) cancels the sweep."""
+    now = now or datetime.now(UTC)
+    return [
+        {
+            "key": e["id"],
+            "page": e["payload"].get("page"),
+            "claim": e["payload"].get("claim"),
+            "text": str(e["payload"].get("text") or ""),
+            "hours": max(1, math.ceil(GRACE_H - _hours_old(e, now))),
+        }
+        for e in _open_due(events)
+        if _hours_old(e, now) < GRACE_H
+    ]
+
+
 def run_due(vault: Vault) -> list[dict]:
     """Each `due` //forget swept from every store (`claim`; the line is in `## Past` by now),
     then a `forget_done` log event with the receipt's counts only (its `left` quotes the
     text). A line gone meanwhile (a CLI forget) has only the //forget's words swept. Only the
-    Keepfold app's periodic pass runs this. The receipts."""
+    Keepfold app's periodic pass runs this, GRACE_H hours after the //forget (`due`). The
+    receipts."""
     from keepfold.events import EventLog
 
     resweep.reapply_due(vault)  # another device's forgets, synced in, first
