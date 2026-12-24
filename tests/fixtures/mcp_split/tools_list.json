@@ -18,7 +18,7 @@
     "readOnlyHint": false,
     "title": null
    },
-   "description": "Only when the user invoked /keepfold or asked for a mock interview (mode='mock'). Show `display` verbatim; follow `contract`.",
+   "description": "Only when the user invoked /keepfold or asked for a mock interview (mode='mock'); never on your own. Show `display` verbatim; follow `contract`.",
    "execution": null,
    "icons": null,
    "inputSchema": {

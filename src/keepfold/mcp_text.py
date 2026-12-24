@@ -88,7 +88,7 @@ def instructions_for(five: bool, student: bool) -> str:
 EXCLUDED_INSTRUCTIONS = "Keepfold is turned off in this folder; do not call its tools."
 DESCRIPTIONS = {
     "keepfold_start": "Only when the user invoked /keepfold or asked for a mock interview "
-    "(mode='mock'). Show `display` verbatim; follow "
+    "(mode='mock'); never on your own. Show `display` verbatim; follow "
     "`contract`.",
     "keepfold_context": "Profile, preferences, active projects and, for a topic, its concepts' "
     "state, due dates and open mistakes. Call once per new topic.",
