@@ -27,6 +27,7 @@ MIXINS = (
     "study",
     "routines",
     "devices",
+    "phone",
 )
 # `dir(App)` before the split (non-dunder names): every one must still be there
 OLD_NAMES = {

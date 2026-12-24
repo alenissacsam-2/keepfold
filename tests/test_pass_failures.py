@@ -408,6 +408,10 @@ THREADS = {
     ("app/server/lifecycle.py", "updates"): "the quiet update check; its step through night.health",
     (
         "app/server/lifecycle.py",
+        "bot",
+    ): "the phone bot's long poll; idle, with no request, until bot.enabled is true",
+    (
+        "app/server/lifecycle.py",
         "app.warm_home",
     ): "builds the first Home page before the window asks",
     ("app/status/cache.py", "_refresh"): "refreshes a stale kept Status probe in the background",

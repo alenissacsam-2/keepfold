@@ -461,15 +461,17 @@ def _remind(app, rule: dict) -> dict:
     """The reminders a chat set on loops (`remind_at`) that are due now. Its text is the loop's
     own title, cut and cleaned of links; a title that fails `claims.unsafe` gives a plain line."""
     from keepfold import claims, loops
+    from keepfold.bot import poll
 
     def send(row: dict) -> None:
         title = " ".join(re.sub(r"\[\[|\]\]|https?://\S+", "", row["title"]).split())[:80]
-        _send(
-            app,
+        text = (
             t("A reminder is due. Open Keepfold to see it.")
             if claims.unsafe(title) or not title
-            else t("Reminder: {title}", title=title),
+            else t("Reminder: {title}", title=title)
         )
+        _send(app, text)
+        poll.forward(text)  # the paired phone too, when the bot is on
 
     return {"sent": loops.send_reminders(Vault(app.root), rule.get("now") or datetime.now(), send)}
 

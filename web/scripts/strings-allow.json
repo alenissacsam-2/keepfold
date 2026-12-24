@@ -116,6 +116,10 @@
     "keepfold devices join --folder \"{}\" --into <an empty folder>",
     "keepfold sync setup --folder <a folder outside your notes folder>"
   ],
+  "src/screens/phone.tsx": [
+    "off",
+    "ok"
+  ],
   "src/screens/routines.tsx": [
     "rt-{}"
   ],

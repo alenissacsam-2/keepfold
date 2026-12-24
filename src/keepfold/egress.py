@@ -118,6 +118,17 @@ REGISTRY: tuple[Egress, ...] = (
         switch="web.agent_fetch",
     ),
     Egress(
+        "bot/client.py",
+        "api.telegram.org",
+        "a request for new messages to your Telegram bot and its replies: the notes titles and "
+        "lines you ask for with /ask, the due list, the questions and answers of a review, the "
+        "title of a due reminder; the bot's token is in every address, as Telegram requires",
+        "only while the phone bot is on (Settings → Phone, or `keepfold bot on`), which it is "
+        "not until you set it up; it asks again about every 25 seconds, and when it is off "
+        "nothing is sent",
+        switch="bot.enabled",
+    ),
+    Egress(
         "localllm.py",
         "localhost (Ollama or LM Studio)",
         "your question and the notes it needs, to the local model on this PC",

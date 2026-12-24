@@ -1,0 +1,6 @@
+/* Settings > Phone: the numbered steps, the pairing code and the list of what leaves. Tokens only (shell/tokens.css). */
+.ph-steps, .ph-list { margin: 0; padding-block: 8px 4px; padding-inline-start: 44px; display: grid; gap: 8px; }
+.ph-list { list-style: disc; padding-block: 12px; }
+.ph-pair { display: grid; gap: 10px; }
+.ph-pair p { margin: 0; }
+@media (max-width: 639.98px) { .ph-steps, .ph-list { padding-inline-start: 36px; } }

@@ -45,6 +45,7 @@ const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
   { id: 'setup', title: t('Setup'), words: 'install first run' },
   { id: 'routines', title: t('Routines'), words: 'schedule timed jobs backup night weekly test' },
   { id: 'devices', title: t('Devices'), words: 'pair sync computers laptop phone code revoke' },
+  { id: 'phone', title: t('Phone'), words: 'telegram bot capture due review remind reminders pair' },
 ];
 const KEY = (n: number) => <Kbd>{n}</Kbd>;
 

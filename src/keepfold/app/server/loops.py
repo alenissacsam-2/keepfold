@@ -26,6 +26,7 @@ __all__ = (
     "tidy",
     "chats",
     "routines",
+    "bot",
     "updates",
 )
 
@@ -207,6 +208,13 @@ def routines(app, echo) -> None:
         if app.root is None or not (app.root / ".keepfold").is_dir() or app.read_only():
             continue
         _attempt(echo, "keepfold app: routines failed: {why}", lambda: rt.tick(app))
+
+
+def bot(app, echo) -> None:
+    """The phone bot (keepfold.bot): polls Telegram outward only while `bot.enabled` is true."""
+    from keepfold.bot import poll
+
+    poll.run(app, echo)
 
 
 def updates(app, echo) -> None:

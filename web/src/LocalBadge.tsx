@@ -7,7 +7,7 @@ import { useStore } from './store';
 // what the badge names for each automatic call that is on (egress.REGISTRY's module)
 // 'A and B and C' as one key per shape, so a translation can reorder it (English is unchanged)
 const andList = (xs: (string | undefined)[]): string => xs.length <= 1 ? (xs[0] ?? '') : t('{a} and {b}', { a: xs[0] ?? '', b: andList(xs.slice(1)) });
-const EGRESS_ON: Record<string, string> = { 'update.py': t('update check'), 'cloudllm.py': t('cloud model') };
+const EGRESS_ON: Record<string, string> = { 'update.py': t('update check'), 'cloudllm.py': t('cloud model'), 'bot/client.py': t('phone bot') };
 
 /** The privacy pill at the top of every `/manage` page: the shared PrivacyPill ("Kept on this computer", neutral, a lock), here a button
  *  that opens "What can leave this computer" (EgressDialog). The words never change: what is on is said in the dialog, to a screen reader and in
