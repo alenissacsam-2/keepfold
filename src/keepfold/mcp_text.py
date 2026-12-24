@@ -17,6 +17,7 @@ _HEAD = (
     "- Every chat is logged in Keepfold; say so if asked. If prime returned `chat`, start each "
     "later turn with keepfold_log(kind='chat_turn', payload={chat, user, gist}), unasked.\n"
 )
+_REMIND = "- To remind the user, add a loop with remind_at (local YYYY-MM-DDTHH:MM).\n"
 # the end of the record bullet
 _TAIL = (
     ", after a task keepfold_log kind=skill_use {task, used}. Say in a line what you saved; "
@@ -52,6 +53,7 @@ INSTRUCTIONS = (
     "gave), a closing journal line"
     + _TAIL
     + STUDENT_LINE
+    + _REMIND
     + "- As the user (CV, email): vet with keepfold_recall(query=text, check=true); a "
     "message they send: keepfold_as_me first.\n"
     "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"
@@ -71,6 +73,7 @@ INSTRUCTIONS_FIVE = (
     "line they gave), a closing journal line"
     + _TAIL
     + STUDENT_LINE_FIVE
+    + _REMIND
     + "- As the user (CV, email, a message they send): vet with "
     "keepfold_recall(query=text, check=true).\n"
     "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"

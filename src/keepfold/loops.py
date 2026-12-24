@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import json
 import re
 from types import SimpleNamespace
 
 from keepfold.events import EventLog, live
-from keepfold.vault import HEADING_RE, Vault, is_private, read_notes
+from keepfold.vault import HEADING_RE, Vault, VaultError, is_private, parse_minute, read_notes
 
 REVIEW_DAYS = 21
 INTERVALS = (3, 7, 21, 60, 180)  # days after creation or the last time shown
@@ -672,3 +673,55 @@ def active_intentions(
             other.append((r["id"], r))
     first = [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])]
     return (first + fired_by_cues(cued, prompt))[:limit]
+
+
+# ---- reminders: a loop's `remind_at`, delivered once by the app's `remind` routine ----
+
+REMINDED = ".keepfold/reminded.json"  # loop id -> the `remind_at` already delivered (never pruned)
+
+
+def _reminded(vault: Vault) -> dict:
+    try:
+        d = json.loads((vault.root / REMINDED).read_text("utf-8"))
+    except OSError, ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _reminder(n, now: dt.datetime, sent: dict) -> dict | None:
+    """`{id, title, remind_at}` when the loop note `n` is open, not private, has a `remind_at` at
+    or before `now` (local, naive) and that time was not delivered yet; else None."""
+    at = str(n.fields.get("remind_at") or "")
+    when = parse_minute(at)
+    gone = str(n.fields.get("status") or "open") != "open" or is_private(n)
+    if when is None or when > now or gone or sent.get(n.id) == at:
+        return None
+    return {"id": n.id, "title": str(n.fields.get("title") or n.id), "remind_at": at}
+
+
+def due_reminders(vault: Vault, now: dt.datetime) -> list[dict]:
+    """The reminders due at `now`, earliest first: a pure fold over the loop pages and
+    REMINDED."""
+    sent = _reminded(vault)
+    rows = (_reminder(n, now, sent) for n in read_notes(vault, "loop"))
+    return sorted((r for r in rows if r), key=lambda r: (r["remind_at"], r["id"]))
+
+
+def send_reminders(vault: Vault, now: dt.datetime, send) -> int:
+    """Deliver each due reminder once with `send(row)`; the number delivered. Each loop is read
+    again just before it goes: one done, dropped, made private, re-timed, forgotten or already
+    reminded since the fold is skipped. The reminder is marked first, so a crash between the mark
+    and `send` loses it rather than repeating it."""
+    count = 0
+    for due in due_reminders(vault, now):
+        try:
+            fresh = vault.read("loop", due["id"])
+        except VaultError:  # the page is gone: forgotten or deleted
+            continue
+        sent = _reminded(vault)
+        if row := _reminder(fresh, now, sent):
+            sent[row["id"]] = row["remind_at"]
+            vault.write_text(vault.root / REMINDED, json.dumps(sent, indent=1) + "\n")
+            send(row)
+            count += 1
+    return count

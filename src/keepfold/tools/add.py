@@ -29,7 +29,15 @@ from keepfold.tools.limits import (
     WIKI_DEFAULTS,
 )
 from keepfold.tools.track_syllabus import SyllabusTools
-from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_private, scan_secrets
+from keepfold.vault import (
+    ENUMS,
+    VaultError,
+    check_minute,
+    check_page_size,
+    invalid,
+    is_private,
+    scan_secrets,
+)
 from keepfold.vault.schema import CUED_KINDS
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -794,6 +802,7 @@ class AddTools(SyllabusTools):
                 raise invalid(f"{name} must be a date like 2026-11-30.")
         if kind == "loop":
             fields = self._cue_fields(fields)
+            check_minute("remind_at", fields.get("remind_at", ""))  # "" (none) passes
         fields = _checked_cues(fields)  # only a loop or decision may hold `cues` (ADD_FIELDS)
         if kind == "decision":  # follow up REVIEW_DAYS after the decision
             _check_options(fields)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 from keepfold.rooms import ROOM_DIR
 
@@ -22,6 +22,8 @@ __all__ = [
     "UNCHECKED_RE",
     "CHECKED_RE",
     "check_day",
+    "parse_minute",
+    "check_minute",
 ]
 
 
@@ -54,7 +56,8 @@ SET_FIELD_WHITELIST = {
     "note": {"summary"},
     "project": {"status", "summary"},
     "decision": {"status", "summary", "review_on"},
-    "loop": {"status", "due", "summary", "blocker"},  # blocker: "" clears an intention's
+    # "" clears a blocker (an intention's) or a remind_at
+    "loop": {"status", "due", "summary", "blocker", "remind_at"},
 }
 TOOL_PROPS = {"keepfold_status", "keepfold_next"}
 # kinds whose page may hold `cues`: a frontmatter list of words that bring it up in a chat
@@ -104,3 +107,22 @@ def check_day(name: str, value) -> None:
         ok = False
     if not ok:
         raise invalid(f"{name} must be a date like 2026-11-30.")
+
+
+def parse_minute(value) -> datetime | None:
+    """A local `YYYY-MM-DDTHH:MM` (24 hours, no zone) as a naive datetime, or None."""
+    try:
+        ok = isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value)
+        return datetime.fromisoformat(value) if ok else None
+    except ValueError:
+        return None
+
+
+def check_minute(name: str, value) -> None:
+    """A reminder time must read as `parse_minute`; the refusal states the form and who works out
+    a relative time ("" is no time: the caller clears the field)."""
+    if value != "" and parse_minute(value) is None:
+        raise invalid(
+            f"{name} must be a local time like 2026-11-30T09:00 (YYYY-MM-DDTHH:MM, 24 hours, no "
+            "zone); work a relative time out from today's date first."
+        )

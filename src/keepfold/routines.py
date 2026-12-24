@@ -37,13 +37,17 @@ PATH, STATE = ".keepfold/routines.json", ".keepfold/routines-state.json"
 POLL_S = 30  # the app loop's wait between ticks
 BACKOFF_S, BACKOFF_MAX_S = 300, 6 * 3600
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-ACTIONS = ("notify", "week", "night", "import", "backup", "check")
+ACTIONS = ("notify", "week", "night", "import", "backup", "check", "remind")
 TEMPLATES = ("review", "deadline")  # `notify`'s fixed texts: no note text ever reaches one
+# delivers the reminders a chat set on loops (`remind_at`); a routines file saved before it
+# existed needs `keepfold routines set reminders --trigger "every 1m" --action remind`
+REMINDERS = {"id": "reminders", "trigger": "every 1m", "action": "remind"}
 DEFAULTS = (
     {"id": "weekly-review", "trigger": "weekly sun 18:00", "action": "week"},
     {"id": "night", "trigger": "daily 02:00", "action": "night", "quiet": 30},
     {"id": "backup", "trigger": "daily 21:00", "action": "backup"},
     {"id": "heartbeat", "trigger": "daily 18:00", "action": "check"},
+    REMINDERS,
 )
 _HM = r"([01]\d|2[0-3]):([0-5]\d)"
 _TRIGGERS = {
@@ -64,6 +68,7 @@ LABELS = {
     "import": "Routine: watched folders",
     "backup": "Routine: backup",
     "check": "Routine: heartbeat",
+    "remind": "Routine: reminders",
 }
 _tick_lock = threading.Lock()  # two ticks never overlap
 
@@ -294,13 +299,15 @@ def headless_app(root):
     return types.SimpleNamespace(**vars(tick._app(root)), desktop=None)
 
 
-def run_action(app, rule: dict):
-    """One rule's action through night.health (so Status shows it); raises when it failed."""
+def run_action(app, rule: dict, now: datetime | None = None):
+    """One rule's action through night.health (so Status shows it); raises when it failed. `now`
+    (local, naive) reaches the action as `rule["now"]`, for the ones that read the clock."""
     from keepfold.night import health
 
     name, fn = rule["action"], _hooks.get(rule["action"]) or _BUILTIN[rule["action"]]
     health.PASSES.setdefault(f"routine_{name}", LABELS.get(name, name))
-    return health.step(f"routine_{name}", lambda: fn(app, rule), app)
+    given = {**rule, "now": now} if now else rule
+    return health.step(f"routine_{name}", lambda: fn(app, given), app)
 
 
 def tick(app, now: datetime | None = None) -> list[str]:
@@ -328,7 +335,7 @@ def tick(app, now: datetime | None = None) -> list[str]:
             s["fid"] = fid  # claimed first: a crash or a retry never fires the slot twice
             _save_state(vault, st)
             try:
-                run_action(app, r)
+                run_action(app, r, now)
             except Exception as e:  # noqa: BLE001  (backoff, then the next tick tries again)
                 s["fails"] = s.get("fails", 0) + 1
                 s.update(ok=False, fid=None)
@@ -434,6 +441,23 @@ def _check(app, rule: dict) -> dict:
     return {"due": n}
 
 
+def _remind(app, rule: dict) -> dict:
+    """The reminders a chat set on loops (`remind_at`) that are due now. Its text is the loop's
+    own title, cut and cleaned of links; a title that fails `claims.unsafe` gives a plain line."""
+    from keepfold import claims, loops
+
+    def send(row: dict) -> None:
+        title = " ".join(re.sub(r"\[\[|\]\]|https?://\S+", "", row["title"]).split())[:80]
+        _send(
+            app,
+            t("A reminder is due. Open Keepfold to see it.")
+            if claims.unsafe(title) or not title
+            else t("Reminder: {title}", title=title),
+        )
+
+    return {"sent": loops.send_reminders(Vault(app.root), rule.get("now") or datetime.now(), send)}
+
+
 _BUILTIN = {
     "notify": _notify,
     "week": _week,
@@ -441,6 +465,7 @@ _BUILTIN = {
     "import": _import,
     "backup": _backup,
     "check": _check,
+    "remind": _remind,
 }
 
 
