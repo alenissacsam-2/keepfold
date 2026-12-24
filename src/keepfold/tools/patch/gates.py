@@ -5,6 +5,7 @@ guards of a harvest. Mixin of `PatchTools`."""
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from keepfold import (
     chats,
@@ -17,15 +18,79 @@ from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import link_targets
 from keepfold.tools.limits import (
+    CONFIRM_PAGES,
     HUB_GENERATED,
     SAID,
     SUPERSEDES_MAX,
 )
+from keepfold.tools.patch import inferred
 from keepfold.vault import ID_RE, VaultError, invalid
+
+# a model's retires on one page in one session stay under this share of the page's lines
+CLEANUP_SHARE = 0.5
+REWRITE_DROP = 0.5  # a model's revise may not drop this share of the old line's words
+NO_LOG_PAGES = ("portrait", "core", "setup")  # a relayed yes needs a chat log to count here
 
 
 class PatchGates:
     """The refusals of keepfold_patch."""
+
+    def _user_words(self, call) -> bool:
+        """The write is the user's own act: their click in Keepfold's dialog or the app, or a
+        //tag they typed."""
+        return call.clicked or self.app_clicks or self.tagged
+
+    def _check_inferred(self, call) -> None:
+        """A model's line for a me/ page is refused when it holds a credential's value, a
+        passing state with no day or an impossible fact (a line the user said: only the first)."""
+        if call.kind != "me" or call.op not in ("append_to_section", "revise"):
+            return
+        if self._user_words(call):
+            return
+        today = date.fromisoformat(local_day(self._now()))
+        if why := inferred.rejection(call.text, today, said=call.user_confirmed):
+            raise invalid(why)
+
+    def _guard_rewrite(self, call) -> None:
+        """A model may not wipe a line out through an unconfirmed revise (the new wording keeps
+        under half of the old words) or a retire spree (half of a page's lines in one session);
+        the user's click in the app can."""
+        if call.op not in ("revise", "retire") or not call.claim_page or self._user_words(call):
+            return
+        day = local_day(self._now())
+        cid = claims.resolve(self.vault, call.target, day)
+        live = [
+            r for r in claims.rows(self.vault) if r["page"] == call.nid and claims.is_live(r, day)
+        ]
+        old = next((r for r in live if r["id"] == cid), None)
+        if call.op == "revise":
+            if call.user_confirmed or call.nid in CONFIRM_PAGES:
+                return  # the user's yes stands (_relay_unsaid checked it); _revised_line asks
+            if old and inferred.dropped_share(old["text"], call.text) >= REWRITE_DROP:
+                raise invalid(
+                    "Nothing was written: the new wording drops half or more of the old line. "
+                    "Ask the user; their click in the Keepfold app can replace a line."
+                )
+            return
+        done = self._retired_here(call.nid)
+        if done + 1 > max(1, (len(live) + done) * CLEANUP_SHARE):
+            raise invalid(
+                f"Nothing was retired: this chat already retired {done} of the lines on "
+                f"me/{call.nid}.md and a model may clear at most half. The user can retire "
+                "the rest in the Keepfold app."
+            )
+
+    def _retired_here(self, page: str) -> int:
+        """How many lines of me/<page> this session's patches retired."""
+        sid = self.session.id
+        return sum(
+            1
+            for e in self.log.iter_events()
+            if e.get("session") == sid
+            and e.get("kind") == "change"
+            and isinstance(c := (e.get("payload") or {}).get("change"), dict)
+            and (c.get("tool"), c.get("op"), c.get("id")) == ("patch", "retire", page)
+        )
 
     def _unsaid(self, line: str) -> str | None:
         """Why a relayed yes on `line` is not the user's: this chat read outside text, or

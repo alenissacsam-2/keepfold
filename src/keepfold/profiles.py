@@ -135,13 +135,15 @@ def save(vault: Vault, data) -> dict:
 
 
 def match(data: dict, client: str) -> int | None:
-    """The index of the first profile matching `client`, else None (it gets `unknown`)."""
+    """The index of the profile whose match string is the longest one inside `client` (the
+    first of equals), else None (it gets `unknown`): "claude-code" beats "claude"."""
     name = norm(client)
-    return (
-        next((i for i, p in enumerate(data["profiles"]) if norm(p["match"]) in name), None)
-        if name
-        else None
-    )
+    hits = [
+        (len(m), -i)
+        for i, p in enumerate(data["profiles"])
+        if name and (m := norm(p["match"])) in name
+    ]
+    return -max(hits)[1] if hits else None
 
 
 def scopes_of(data: dict, client: str) -> list[str]:

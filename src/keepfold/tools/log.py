@@ -1103,6 +1103,16 @@ class LogTools:
         event_id, reason = payload.get("event_id"), payload.get("reason")
         if not isinstance(event_id, str) or not event_id:
             raise invalid("void needs payload {event_id, reason}: the id of the event to cancel.")
+        pending = next((e for e in self.log.iter_events() if e.get("id") == event_id), None)
+        if (
+            isinstance(pl := (pending or {}).get("payload"), dict)
+            and pl.get("kind") == "forget_due"
+            and not self.app_clicks
+        ):
+            raise invalid(
+                "A pending //forget is cancelled only by the user's Undo click in the Keepfold "
+                "app (Needs you); a void cannot cancel it."
+            )
         _, target = void_event(
             self.log,
             session=self.session.id,
