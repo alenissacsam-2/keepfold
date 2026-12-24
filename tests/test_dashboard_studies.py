@@ -810,8 +810,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # P1-04 (24 Dec, Study's Reality check tile): code 1,159,472 measured, cap +2 KB.
 # Wave Z (25 Dec: Home dock clip + prep button, Silo Diff, first-asks poll, tidy cards, Roll
 # stagger, their strings): code 1,162,420 measured, cap +2 KB.
-# P1-14 (25 Dec, Brain rails, the Slice and hide menu, AI-read rings; +8.3 KB code, +3.1 KB css, with
-# their strings): code 1,173,864 measured, cap +2 KB.
+# P1-14 (25 Dec, Brain rails, the Slice and hide menu, AI-read rings; +8.3 KB code, +3.1 KB css,
+# with their strings): code 1,173,864 measured, cap +2 KB.
 CODE_CAP = 1_175_900
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.

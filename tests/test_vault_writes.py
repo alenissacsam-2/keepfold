@@ -49,6 +49,7 @@ ALLOWED = {
     "chats.py": "imported chat logs in the chats export folder (~/.keepfold), not vault pages",
     "cli/evaluate.py": "--out: the chat eval report at a path the owner names",
     "cli/exchange.py": "--out: the context export file at a path the owner names",
+    "cli/health.py": "doctor --export: the redacted bug-report bundle at a path the owner names",
     "cli/study.py": "--out: the flashcard export file at a path the owner names (refused inside "
     "the vault by export_context.check_target)",
     "skillfile.py": "a playbook exported as SKILL.md under a folder the owner names (check_dest "
