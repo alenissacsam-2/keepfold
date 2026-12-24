@@ -12,6 +12,7 @@ from keepfold import (
     access,
     chats,
     claims,
+    notme,
     planner,
     render,
     review,
@@ -28,6 +29,7 @@ from keepfold.tools.limits import (
     PIN_KINDS,
     STEER_PAGES,
 )
+from keepfold.tools.patch.gates import NO_LOG_PAGES
 from keepfold.tools.patch.reconsolidation import HELD_BESIDE
 from keepfold.vault import VaultError, invalid
 
@@ -208,6 +210,7 @@ class PatchTool:
             self._declined,
             self._bullet_line,
             self._check_me_text,
+            self._check_inferred,
             self._resolve_supersedes,
             self._refuse_exposed,
             self._relay_unsaid,
@@ -216,6 +219,7 @@ class PatchTool:
             self._guard_harvest,
             self._reconsolidate,
             self._hold_retire,
+            self._guard_rewrite,
             self._claim_operation,
             self._gate_lesson,
             self._find_collision,
@@ -223,6 +227,7 @@ class PatchTool:
             self._guard_not_me,
             self._settle_line,
             self._mark_confirmed,
+            self._make_now_heading,
         )
 
     # -- the checks ---------------------------------------------------------------------------
@@ -306,11 +311,13 @@ class PatchTool:
             and not call.clicked
             and not self.app_clicks
             and call.kind == "me"
-            and call.nid in claims.PAGES
+            and (call.nid in claims.PAGES or call.nid in NO_LOG_PAGES)
             and call.op in ("append_to_section", "revise")
         ):
             return None
-        why = self._unsaid(dates.unpin(call.text))  # a pinned day was not typed
+        why = self._unsaid(dates.unpin(call.text)) if call.nid in claims.PAGES else None
+        if not why and call.nid in NO_LOG_PAGES and not self.tagged and not self._user_turns():
+            why = "no chat log shows the user said it"  # a portrait, core or setup line
         if (
             call.op == "revise" and call.nid in CONFIRM_PAGES
         ):  # its unconfirmed path: a new line waits
@@ -557,9 +564,7 @@ class PatchTool:
     def _proposal_refusal(self, call: _Patch) -> dict[str, Any] | None:
         """Why a line is not proposed: the user said it is not them, dismissed it, or the
         harvest has used its about-me budget."""
-        if call.claim_page and claims.is_not_me(
-            call.nid, self._raw(f"me/{call.nid}.md"), call.text
-        ):
+        if call.claim_page and notme.is_not_me(call.nid, self._raw(f"me/{call.nid}.md"), call.text):
             return {
                 "changed": False,
                 "queued": False,
@@ -589,7 +594,7 @@ class PatchTool:
         if not (call.op == "append_to_section" and call.claim_page and not call.user_confirmed):
             return None
         _check_section_name(call.target)
-        if claims.is_not_me(call.nid, self._raw(f"me/{call.nid}.md"), call.text):
+        if notme.is_not_me(call.nid, self._raw(f"me/{call.nid}.md"), call.text):
             return {
                 "changed": False,
                 "queued": False,
@@ -646,6 +651,16 @@ class PatchTool:
             self._voice_section(call.target)
         elif call.claim_page or call.contract:  # a proposal may have named a section the page lacks
             self._ensure_section(call.nid, call.target)
+
+    def _make_now_heading(self, call: _Patch) -> None:
+        """me/goals gets its `## Now` heading from a line the user confirmed (a model's guess
+        for a missing section is still refused: the write fails on the section)."""
+        if (
+            call.op == "append_to_section"
+            and (call.kind, call.nid, call.target.strip()) == ("me", "goals", "Now")
+            and call.user_confirmed
+        ):
+            self._ensure_section("goals", "Now")
 
     def _write(self, call: _Patch) -> None:
         """Make the change through keepfold.vault."""
