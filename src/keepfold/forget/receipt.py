@@ -57,6 +57,7 @@ REMOVED = (
     ("events", "events redacted (their ids, kinds, days and grades kept)"),
     ("pages", "of Keepfold's own pages swept (sessions, logs, chat pages)"),
     ("caches", "cache files swept"),
+    ("orphans", "interrupted-write temp files deleted"),
     ("chats", "chat transcripts swept or deleted"),
     ("chat_state", "chat import records"),
     ("vectors", "search vectors"),
@@ -255,6 +256,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     idx = removed.pop("index", None)  # the IndexStore `_finish` scrubbed
     stuck = removed.pop("index_left", 0)
     held = removed.pop("tombstone", 0)
+    fresh = removed.pop("orphans_left", 0)
     removed = {**removed, "rules": len(rules)}
     own, chat = matching._texts(target.texts, target.names, target.more, target.known)
     pat = matching._pattern(own, target.refs)
@@ -275,6 +277,11 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     left += _relay_left()
     left += _short_left(target.texts, own, chat)
     left += _mentions_left(vault, pat, idx, own, target.refs)
+    if fresh:
+        left.append(
+            f"{fresh} temp file{'s' * (fresh != 1)} of a write still running hold it; they are "
+            "deleted by the next forget once they are over 10 minutes old."
+        )
     if stuck:
         left.append(STUCK_INDEX)
     if idx is not None:  # its file closed (opened again on use): a restore moves this folder

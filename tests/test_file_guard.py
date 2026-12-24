@@ -85,6 +85,7 @@ def test_bash_naming_a_protected_path(vault):
     assert denied(call("Bash", vault, command=f"head -3 {root}/notes/secret.md"))
     assert denied(call("PowerShell", vault, command="ls .keepfold"))  # relative, cwd in vault
     assert call("Bash", vault, command=f"cat {root}/notes/open.md") == ""
+    assert call("Bash", None, command="git log -p") == ""  # cwd outside, no vault path
     assert call("Bash", vault, command="git status") == ""
     assert call("Bash", None, command="ls .keepfold") == ""  # cwd outside the vault
 
@@ -255,3 +256,118 @@ def test_a_command_with_the_app_token_header_is_denied(vault):
     assert denied(call("Bash", vault, command=curl))
     assert denied(call("PowerShell", vault, command=curl.replace("curl -s", "iwr").lower()))
     assert call("Bash", vault, command="curl -s http://127.0.0.1:8765/") == ""
+
+
+# ---- R4 package D: git history, raw sources, saved chats, the guard's own files -----------
+
+
+def test_the_git_folder_is_protected_like_keepfold(vault):
+    on(vault)
+    (vault / ".git").mkdir()
+    (vault / ".git" / "config").write_text("[core]", encoding="utf-8")
+    (vault / ".gitignore").write_text("x", encoding="utf-8")
+    assert denied(call("Read", vault, file_path=str(vault / ".git" / "config")))
+    assert denied(call("Bash", vault, command=f"cat {vault}/.git/config"))
+    assert call("Read", vault, file_path=str(vault / ".gitignore")) == ""  # not the folder
+    assert call("Bash", vault, command=f"cat {vault}/.gitignore") == ""
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "git log -p",
+        "git --no-pager show HEAD~1",
+        "git -C {root} diff",
+        "GIT Blame notes/x.md",
+        'git -c "core.pager=cat" grep -n x',
+        "git cat-file -p HEAD:a",
+        "git stash show -p",
+    ],
+)
+def test_a_git_history_reader_aimed_at_the_vault_is_denied(vault, cmd):
+    on(vault)
+    cmd = cmd.format(root=vault)
+    assert denied(call("Bash", vault, command=cmd))  # run from inside the vault
+    assert denied(call("PowerShell", None, command=f"git -C {vault} log"))  # a vault path named
+
+
+def test_git_commands_that_read_no_history_pass_in_the_vault(vault):
+    on(vault)
+    assert call("Bash", None, command="git log -p") == ""  # cwd outside, no vault path
+    assert call("Bash", vault, command="git status") == ""
+    assert call("Bash", vault, command='git commit -m "show the log"') == ""
+    assert call("Bash", vault, command="git add -A && git push") == ""
+
+
+def test_a_raw_file_of_a_private_resource_is_denied(vault):
+    on(vault)
+    (vault / "raw").mkdir()
+    (vault / "resources").mkdir()
+    pages = {"priv": "private: true", "pub": "private: false"}
+    for rid, flag in pages.items():
+        (vault / "resources" / f"{rid}.md").write_text(
+            f"---\nid: {rid}\nsource: raw/{rid}.md\n{flag}\n---\nx\n", encoding="utf-8"
+        )
+        (vault / "raw" / f"{rid}.md").write_text("original text", encoding="utf-8")
+    (vault / "raw" / "orphan.md").write_text("no page names it", encoding="utf-8")
+    assert denied(call("Read", vault, file_path=str(vault / "raw" / "priv.md")))
+    assert denied(call("Bash", vault, command=f"cat {vault}/raw/priv.md"))
+    assert call("Read", vault, file_path=str(vault / "raw" / "pub.md")) == ""
+    assert call("Read", vault, file_path=str(vault / "raw" / "orphan.md")) == ""
+
+
+def test_the_saved_chats_folder_is_denied(vault, home, monkeypatch):
+    on(vault)
+    monkeypatch.delenv("KEEPFOLD_CHAT_EXPORT_DIR")  # the suite pins it away from the home
+    chat = home / ".keepfold" / "claude-chat" / "c1.json"
+    assert denied(call("Read", vault, file_path=str(chat)))
+    assert denied(call("Grep", vault, path=str(chat.parent), pattern="x"))
+    assert call("Read", vault, file_path=str(home / ".keepfold" / "claude-chats-notes.txt")) == ""
+    other = home / "elsewhere"  # the env override moves the folder
+    monkeypatch.setenv("KEEPFOLD_CHAT_EXPORT_DIR", str(other))
+    assert denied(call("Read", vault, file_path=str(other / "c.json")))
+    assert call("Read", vault, file_path=str(chat)) == ""
+
+
+def test_the_guard_reads_the_chat_export_folder_as_chats_does(home, monkeypatch):
+    from keepfold import chats
+
+    assert file_guard._norm(chats.export_root()) in file_guard._secret_paths()
+    monkeypatch.setenv("KEEPFOLD_CHAT_EXPORT_DIR", str(home / "moved"))
+    assert file_guard._norm(chats.export_root()) in file_guard._secret_paths()
+
+
+@pytest.mark.parametrize("name", ["file-guard.on", "config.yaml"])
+@pytest.mark.parametrize("tool", ["Write", "Edit", "MultiEdit"])
+def test_writing_the_guards_own_files_is_denied_but_reading_config_is_not(vault, home, name, tool):
+    on(vault)
+    p = home / ".keepfold" / name
+    assert denied(call(tool, vault, file_path=str(p)))
+    assert call(tool, vault, file_path=str(home / ".keepfold" / f"{name}.txt")) == ""
+    if name == "config.yaml":
+        assert call("Read", vault, file_path=str(p)) == ""
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "rm ~/.keepfold/file-guard.on",
+        "del %USERPROFILE%\\.keepfold\\config.yaml",
+        "echo x > ~/.keepfold/config.yaml",
+        "sed -i s/true/false/ ~/.keepfold/config.yaml",
+        "Set-Content ~/.keepfold/config.yaml 'a: b'",
+        "Remove-Item ~/.keepfold/file-guard.on",
+    ],
+)
+def test_a_command_writing_the_guards_own_files_is_denied(vault, home, cmd):
+    on(vault)
+    assert denied(call("Bash", home, command=cmd))
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    ["cat ~/.keepfold/config.yaml", "grep guard ~/.keepfold/config.yaml 2>&1", "ls ~/.keepfold"],
+)
+def test_a_command_reading_the_guards_own_files_passes(vault, home, cmd):
+    on(vault)
+    assert call("Bash", home, command=cmd) == ""
