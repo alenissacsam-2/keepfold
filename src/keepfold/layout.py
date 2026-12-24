@@ -1,4 +1,4 @@
-"""The move to the rooms layout: `keepfold layout rooms` renames the kind folders into the
+"""The move to the rooms layout: `keepfold vault move-to-rooms` renames the kind folders into the
 numbered room folders (`concepts/` to `4-knowledge/concepts/`) and stamps the vault `rooms-1`.
 Page ids, links and events do not change; the index is rebuilt after. Opt-in, and a dry run
 unless `apply`.
@@ -66,7 +66,7 @@ def _count(folder: Path) -> int:
 
 
 def _base_pairs() -> list[tuple[str, str]]:
-    from keepfold.cli.vault_layout import BASES, bases
+    from keepfold.vault_scaffold import BASES, bases
 
     return list(zip(BASES, bases(True), strict=True))
 
@@ -246,7 +246,7 @@ def _ignore_chats(vault: Vault) -> None:
     """The chat folder's .gitignore line first, checked by git when there is a repo: a chat page
     must never reach a commit. Abort (VaultError) when git does not ignore it."""
     from keepfold import session
-    from keepfold.cli.vault_layout import ROOM_CHAT_IGNORE
+    from keepfold.vault_scaffold import ROOM_CHAT_IGNORE
 
     ignore = vault.root / ".gitignore"
     old = ignore.read_bytes().decode("utf-8") if ignore.is_file() else ""
@@ -312,7 +312,7 @@ def _move_bases(vault: Vault, journal: _Journal, to_rooms: bool = True) -> None:
 def _upgrade_colors(graph, to_rooms: bool) -> None:
     """The graph's colour groups in the other layout's queries, only when they are exactly the
     set Keepfold wrote for this one (the user's own groups are kept)."""
-    from keepfold.cli.vault_layout import color_groups
+    from keepfold.vault_scaffold import color_groups
 
     if not isinstance(graph, dict):
         return

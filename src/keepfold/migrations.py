@@ -63,8 +63,8 @@ def _ignore_lines(v: Vault) -> tuple[bool, list[str]]:
         TMP_IGNORE,
         WORKSPACE_IGNORE,
     )
-    from keepfold.cli.vault_layout import ROOM_CHAT_IGNORE
     from keepfold.session import git_choice
+    from keepfold.vault_scaffold import ROOM_CHAT_IGNORE
 
     kept = git_choice()[1]
     rooms = vault_format.layout(v.root) == vault_format.ROOMS_LAYOUT

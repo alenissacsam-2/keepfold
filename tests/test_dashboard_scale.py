@@ -22,7 +22,9 @@ HERE = Path(__file__).resolve().parent
 NOW = datetime(2026, 12, 11, 6, 0, tzinfo=UTC)
 NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local day in every zone
 # The learning paths added `paths` (empty for this vault); st5's `subjects` came and went (21 Dec).
-BLOB_SHA256 = "5cd16b2fdcb213cb913b4b8f6548036e7f3f09cb89d29847da441341ed30a097"
+# 24 Dec: `practiced` (kept apart from checked Solid) and `honesty` (forecast tile, offload mirror)
+# are new keys; a diff against fb283c1e shows only those two additions.
+BLOB_SHA256 = "78366b66b4e68a806ba076c59fde16dbce00184b6ee24e646b69004e0342e42c"
 
 
 def test_dashboard_blob_unchanged(tmp_path):

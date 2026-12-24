@@ -79,7 +79,13 @@ def test_routines_list_a_switch_that_persists_and_test_runs_one_once(tmp_path, u
     clean(out)
     _, _, h1, rows, before, _, after, _ = out["vals"]
     assert h1 == "Routines" and before == "true" and after == "Off"
-    assert [r[0] for r in rows] == ["Weekly review", "Night passes", "Backup", "Daily check"]
+    assert [r[0] for r in rows] == [
+        "Weekly review",
+        "Night passes",
+        "Backup",
+        "Daily check",
+        "Reminders",
+    ]
     assert (
         rows[1][1].startswith("Every day at 2:00")
         and rows[1][1].endswith("Not run yet.")
@@ -91,6 +97,7 @@ def test_routines_list_a_switch_that_persists_and_test_runs_one_once(tmp_path, u
         "night": False,
         "backup": True,
         "heartbeat": True,
+        "reminders": True,
     }
 
 
@@ -121,6 +128,9 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
 ):
     asked = ask(world)
     kid, field = asked["entry"]["kid"], f"#dv-code-{asked['entry']['kid']}"
+    shown = dk.label(
+        kid
+    )  # the list and relay carry device-<hash> labels; "Phone" stays on the phone
     wrong = "000000" if asked["code"] != "000000" else "111111"
     with world["a"].on():
         out = run_page(
@@ -144,7 +154,7 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
                 ev(f"document.querySelector({json.dumps(field)}).getAttribute('aria-invalid')"),
                 typ(field, asked["code"]),
                 press("#dv-add", "Add this computer"),
-                until(toast("Added Phone."), 15000),
+                until(toast(f"Added {shown}."), 15000),
                 until(
                     "document.querySelectorAll('#dv-list .kr-row:not(#dv-folder-row)').length === 2",
                     8000,
@@ -154,7 +164,7 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
                 until(DIALOG_OPEN),
                 ev("document.querySelector('.dialog-title').textContent"),
                 click("#confirm-ok"),
-                until(toast("Revoked Phone."), 15000),
+                until(toast(f"Revoked {shown}."), 15000),
                 until(
                     f"document.querySelector('#dv-{kid} .k-state').textContent === 'Revoked'", 8000
                 ),
@@ -169,11 +179,11 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
     h1, label, first, invalid, second, title, no_button = (
         out["vals"][i] for i in (2, 3, 4, 5, 8, 10, 13)
     )
-    assert h1 == "Devices" and label == "Code shown on Phone"
+    assert h1 == "Devices" and label == f"Code shown on {shown}"
     assert [r[:2] for r in first] == [["Laptop", "This computer"]]
     assert invalid == "true"
-    assert [r[:2] for r in second[:2]] == [["Laptop", "This computer"], ["Phone", "Paired"]]
-    assert title == "Revoke Phone?" and no_button is True
+    assert [r[:2] for r in second[:2]] == [["Laptop", "This computer"], [shown, "Paired"]]
+    assert title == f"Revoke {shown}?" and no_button is True
     assert [d["revoked_at"] is not None for d in listed] == [False, True]
 
 
@@ -186,6 +196,7 @@ def test_a_new_computer_shows_a_code_that_the_first_one_accepts(tmp_path, url, l
     first.mkdir()
     with a.on():
         pairing.setup(Vault(first), folder, "Laptop")
+        kid_a = dk.my_kid()
     with b.on():
         out = run_page(
             tmp_path,
@@ -209,7 +220,7 @@ def test_a_new_computer_shows_a_code_that_the_first_one_accepts(tmp_path, url, l
         kid = dk.my_kid()
     clean(out)
     code, text = out["vals"][-2:]
-    assert len(code) == 6 and "Laptop" in text and "keepfold devices join" in text
+    assert len(code) == 6 and dk.label(kid_a) in text and "keepfold devices join" in text
     with a.on():
         assert pairing.approve(Vault(first), folder, kid, code)["kid"] == kid
 

@@ -45,7 +45,7 @@ def rows(app):
 
 def test_the_list_shows_each_rule_with_its_next_run_and_a_switch_persists(app, vault):
     got = rows(app)
-    assert set(got) == {"weekly-review", "night", "backup", "heartbeat"}
+    assert set(got) == {"weekly-review", "night", "backup", "heartbeat", "reminders"}
     assert got["night"]["trigger"] == "daily 02:00" and got["night"]["on"] is True
     assert got["night"]["next"] and got["night"]["ran"] is None
     st, js, _, _ = call(app, "POST", "/api/routines/set", {"id": "night", "on": False})
@@ -114,9 +114,12 @@ def test_a_vault_with_no_devices_is_not_enrolled_and_a_get_makes_no_keys(app):
 
 def test_pair_approve_list_and_revoke(app, world):
     set_up(world)
+    with world["a"].on():
+        kid_a = dk.my_kid()
     with world["b"].on():
         st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
-        assert st == 200 and len(asked["code"]) == 6 and asked["approver"] == "Laptop"
+        # the new computer sees the approver by its list label: the name stays on that device
+        assert st == 200 and len(asked["code"]) == 6 and asked["approver"] == dk.label(kid_a)
         kid_b = dk.my_kid()
     with world["a"].on():
         js = call(app, "GET", "/api/devices")[1]
