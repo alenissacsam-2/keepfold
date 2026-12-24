@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from keepfold import claims
 from keepfold.unconfirmed import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
+from keepfold.vault import page_file
 
 from . import changes, claim_rows, limits
 
@@ -33,7 +34,7 @@ def _page_of(vault, section: str) -> str:
         return "portrait"
     want = f"## {section}".casefold()
     for page in limits.PAGES:
-        p = vault.root / "me" / f"{page}.md"
+        p = page_file(vault.root, "me", page)
         if p.is_file() and want in (
             ln.strip().casefold() for ln in p.read_bytes().decode("utf-8").splitlines()
         ):

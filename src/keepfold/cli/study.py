@@ -73,7 +73,7 @@ def brief(vault: VaultOpt = None) -> None:
     refuse_if_excluded("print the brief")
     v = open_vault(vault)
     for rel in ("BRIEF.md", "me/teaching-contract.md"):
-        p = v.root / rel
+        p = v.path_for("me", "teaching-contract") if rel.startswith("me/") else v.root / rel
         if rel == "BRIEF.md" and not p.is_file():  # optional: only a vault you wrote one in
             continue
         text = p.read_bytes().decode("utf-8") if p.is_file() else f"({rel} is missing)\n"

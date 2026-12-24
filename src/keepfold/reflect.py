@@ -13,7 +13,7 @@ from keepfold.loops import parse_day
 from keepfold.render import plain
 from keepfold.session import AUTO_JOURNAL
 from keepfold.unconfirmed import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
-from keepfold.vault import Vault, is_private, read_notes
+from keepfold.vault import Vault, is_private, page_file, read_notes
 
 EMERGING_KINDS = ("note", "resource", "decision", "project")
 EMERGING_DAYS = 14
@@ -38,11 +38,11 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
         d = value if isinstance(value, dt.date) else parse_day(value)
         return bool(d) and start < d <= today
 
-    p = vault.root / "me" / "portrait.md"
+    p = page_file(vault.root, "me", "portrait")
     text = p.read_bytes().decode("utf-8") if p.is_file() else ""
     months = re.findall(r"^## (\d{4}-\d{2})\s*$", text, re.MULTILINE)
     due = not any(m >= start.isoformat()[:7] for m in months)
-    pers = vault.root / "me" / "personality.md"
+    pers = page_file(vault.root, "me", "personality")
     lines = [
         plain(ln.removeprefix("- "), 200)
         for ln in (pers.read_bytes().decode("utf-8").splitlines() if pers.is_file() else [])

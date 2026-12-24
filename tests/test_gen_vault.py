@@ -148,6 +148,8 @@ def test_the_rooms_layout_holds_the_same_pages_in_room_folders(gen, built, tmp_p
     assert [p.name for p in (root / ".keepfold").iterdir()] == ["format.json"]
     v, was = Vault(root), Vault(legacy)
     for kind in Vault.ROOM_DIRS:
-        assert sorted(n.id for n in v.iter_notes(kind)) == sorted(n.id for n in was.iter_notes(kind))
+        assert sorted(n.id for n in v.iter_notes(kind)) == sorted(
+            n.id for n in was.iter_notes(kind)
+        )
     rel = lambda r: {p.name: p.read_bytes() for p in r.rglob("*.md")}  # noqa: E731
     assert rel(root) == rel(legacy)

@@ -35,26 +35,29 @@ def _obsidian(vault: Vault, did: list, skipped: list) -> None:
     """Graph colours and Bases views. colorGroups are set only when graph.json has none or only
     old Keepfold defaults (order matters, so merging into the user's own groups would scramble
     them); every other graph setting is kept."""
-    from keepfold.cli.vault_layout import BASES, COLOR_GROUPS, OLD_COLOR_GROUPS
+    from keepfold import vault_format
+    from keepfold.cli.vault_layout import COLOR_GROUPS, OLD_COLOR_GROUPS, bases, color_groups
 
+    rooms = vault_format.layout(vault.root) == vault_format.ROOMS_LAYOUT
     graph = vault.root / ".obsidian" / "graph.json"
     data = json.loads(graph.read_text(encoding="utf-8")) if graph.exists() else {}
     have = [g.get("query") for g in data.get("colorGroups") or []]
-    new = [{"query": q, "color": {"a": 1, "rgb": int(h, 16)}} for q, h in COLOR_GROUPS]
+    new = [{"query": q, "color": {"a": 1, "rgb": int(h, 16)}} for q, h in color_groups(rooms)]
+    ours = {q for q, _ in OLD_COLOR_GROUPS} | ({q for q, _ in COLOR_GROUPS} if rooms else set())
     if have == [g["query"] for g in new]:
         skipped.append(".obsidian/graph.json colorGroups")
-    elif set(have) <= {q for q, _ in OLD_COLOR_GROUPS}:
+    elif set(have) <= ours:  # none, or only Keepfold's own (the old layout's too, once in rooms)
         data["colorGroups"] = new
         graph.parent.mkdir(exist_ok=True)
         vault.write_text(graph, json.dumps(data, indent=2) + "\n")
         did.append(".obsidian/graph.json colorGroups")
     else:
         skipped.append(".obsidian/graph.json colorGroups (custom colour groups)")
-    for rel, text in BASES.items():
+    for rel, text in bases(rooms).items():
         if (vault.root / rel).exists():
             skipped.append(rel)
         else:
-            (vault.root / rel).parent.mkdir(exist_ok=True)
+            (vault.root / rel).parent.mkdir(parents=True, exist_ok=True)
             vault.write_text(vault.root / rel, text)
             did.append(rel)
 
@@ -67,13 +70,20 @@ def init(
         bool,
         typer.Option("--default", help="Make this the default vault even when one is already set."),
     ] = False,
+    layout: Annotated[
+        str,
+        typer.Option(
+            help="`rooms`: a new vault with numbered room folders (1-me, 4-knowledge, ...); "
+            "`legacy`: one folder per kind. An older Keepfold opens a rooms vault read-only."
+        ),
+    ] = "legacy",
 ) -> None:
     """Create or adopt a vault (idempotent; never touches notes).
 
     Points ~/.keepfold at it when no default vault is set yet, or with --default."""
     from keepfold.vault import Vault
 
-    print_init_report(*init_vault(path.resolve(), default=default))
+    print_init_report(*init_vault(path.resolve(), default=default, layout=layout))
     upgrade_vault_format(Vault(path.resolve()))  # a new vault takes every format step
     typer.echo("Next: run `keepfold app`")
 
@@ -105,11 +115,13 @@ class _InitLog:
     warned: list[str] = field(default_factory=list)
 
     def write_if_missing(self, vault: Vault, rel: str, text: str) -> None:
-        """Write `rel` into the vault unless it exists; either way say which."""
-        if (vault.root / rel).exists():
+        """Write `rel` into the vault unless it exists; either way say which. A `me/<page>.md`
+        is the page of the vault's layout (`1-me/` in the rooms one), named `rel` in the lists."""
+        path = vault.path_for("me", rel[3:-3]) if rel.startswith("me/") else vault.root / rel
+        if path.exists():
             self.skipped.append(rel)
         else:
-            vault.write_text(vault.root / rel, text)
+            vault.write_text(path, text)
             self.did.append(rel)
 
 
@@ -131,14 +143,17 @@ def _check_root(root: Path) -> None:
 def _add_ignore_lines(vault: Vault, private_kept: bool, log: _InitLog) -> None:
     """Older vaults: append the .gitignore lines that are missing; the private line only while
     private browsing stays out of git (the default)."""
+    from keepfold import vault_format
     from keepfold.cli.vault_layout import (
         CHAT_ARCHIVE_IGNORE,
         FORMAT_KEEP,
         PRIVATE_BROWSE_IGNORE,
+        ROOM_CHAT_IGNORE,
         TMP_IGNORE,
         WORKSPACE_IGNORE,
     )
 
+    rooms = vault_format.layout(vault.root) == vault_format.ROOMS_LAYOUT
     ignore = vault.root / ".gitignore"
     old = ignore.read_text(encoding="utf-8")
     for line in (
@@ -146,6 +161,7 @@ def _add_ignore_lines(vault: Vault, private_kept: bool, log: _InitLog) -> None:
         WORKSPACE_IGNORE,
         *(() if private_kept else (PRIVATE_BROWSE_IGNORE,)),
         CHAT_ARCHIVE_IGNORE,
+        *((ROOM_CHAT_IGNORE,) if rooms else ()),
         TMP_IGNORE,
     ):
         if line not in old.splitlines():
@@ -208,30 +224,59 @@ def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
         log.did.append("git commit keepfold: init")
 
 
-def init_vault(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
+def _start_layout(vault: Vault, layout: str, created: bool, log: _InitLog) -> bool:
+    """Stamp a new vault `rooms-1` when asked; True when the vault is in the rooms layout (it
+    was, or now is). An existing vault in the old layout keeps it, with a warning."""
+    from keepfold import vault_format
+
+    rooms = vault_format.layout(vault.root) == vault_format.ROOMS_LAYOUT
+    if layout == "rooms" and not rooms:
+        if created and not (vault.root / vault_format.STAMP).exists():
+            vault_format.write_stamp(vault, created=True, layout=vault_format.ROOMS_LAYOUT)
+            log.did.append(vault_format.STAMP)
+            return True
+        log.warned.append("this vault has notes in the old layout: `keepfold vault move-to-rooms`")
+    return rooms
+
+
+def init_vault(
+    root: Path, default: bool = False, *, layout: str = "legacy"
+) -> tuple[list[str], list[str], list[str]]:
     """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
-    only when it names no vault yet or `default` is set (every chat's hook and server read it)."""
+    only when it names no vault yet or `default` is set (every chat's hook and server read it).
+    `layout`: `rooms` makes a NEW vault in the room folders (format 2: an older Keepfold opens it
+    read-only); a vault that has notes already keeps its layout (`keepfold layout rooms` moves)."""
     from keepfold import doctor as doctor_mod
     from keepfold import session as session_mod
     from keepfold import vault_format
-    from keepfold.cli.vault_layout import GITIGNORE, ME_PAGES, SECTIONS
-    from keepfold.vault import Vault
+    from keepfold.cli.vault_layout import (
+        GITIGNORE,
+        ME_PAGES,
+        ROOM_SECTIONS,
+        ROOMS_GITIGNORE,
+        SECTIONS,
+    )
+    from keepfold.vault import Vault, VaultError
+
+    if layout not in ("legacy", "rooms"):
+        raise VaultError("invalid_argument", "The layout is `legacy` or `rooms`.")
 
     _check_root(root)
     created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
     root.mkdir(parents=True, exist_ok=True)
     vault = Vault(root)
     log = _InitLog()
+    rooms = _start_layout(vault, layout, created, log)
     # a new vault opens for its owner only; an existing one changes only through
     # `keepfold doctor --fix-permissions`
     if created and (why := doctor_mod.lock_down(root)):
         log.warned.append(why)
-    for name in SECTIONS:
+    for name in ROOM_SECTIONS if rooms else SECTIONS:
         (log.skipped if (root / name).is_dir() else log.did).append(f"{name}/")
         (root / name).mkdir(exist_ok=True)
     for rel, text in (
         (".keepfold/config.yaml", "schema: 1\n"),
-        (".gitignore", GITIGNORE),
+        (".gitignore", ROOMS_GITIGNORE if rooms else GITIGNORE),
         (".gitattributes", "* text=auto eol=lf\n"),  # keep LF despite core.autocrlf
     ):
         log.write_if_missing(vault, rel, text)
@@ -303,7 +348,7 @@ def sample_remove(vault: VaultOpt = None) -> None:
     for rel in removed:
         typer.echo(f"removed  {rel}")
     for rel, text in ME_PAGES.items():  # put back the empty templates Sam's pages replaced
-        if not (v.root / rel).exists():
-            v.write_text(v.root / rel, text)
+        if not (path := v.path_for("me", rel[3:-3])).exists():
+            v.write_text(path, text)
             typer.echo(f"created  {rel}")
     typer.echo(f"voided   {n} sample events")

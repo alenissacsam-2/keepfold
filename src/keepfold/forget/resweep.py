@@ -79,7 +79,7 @@ def _drop_lines(vault: Vault, tomb: tombstone.Tombstone, out: Counter) -> None:
     for r in claims.rows(vault):
         if tomb.claim(r["page"], r["id"]):
             vault.update_text(
-                vault.root / "me" / f"{r['page']}.md",
+                vault.path_for("me", r["page"]),
                 lambda t, r=r: claims.drop(t, r["page"], r["id"])[0],
             )
             out["lines"] += 1

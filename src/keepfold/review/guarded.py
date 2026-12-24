@@ -9,6 +9,7 @@ import hashlib
 import json
 
 from keepfold import claims, vault_format
+from keepfold.vault import page_file
 
 from . import changes, limits
 
@@ -114,7 +115,7 @@ def line_key(page: str, line: str) -> str:
 
 def _page_lines(vault, page: str) -> list[dict]:
     """The lines of one GUARDED page an AI app may be served, as `guarded_lines` describes."""
-    p = vault.root / "me" / f"{page}.md"
+    p = page_file(vault.root, "me", page)
     text = p.read_bytes().decode("utf-8") if p.is_file() else ""
     claim = page in claims.PAGES
     ids = {r["line_no"]: r["id"] for r in claims.parse(page, text)} if claim else {}

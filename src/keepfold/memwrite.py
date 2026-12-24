@@ -513,7 +513,7 @@ class Writer:
                 return text
             return claims.move_to_past(text, c.page, claim, self.today, until=until)[0]
 
-        self.vault.update_text(self.vault.root / "me" / f"{c.page}.md", move)
+        self.vault.update_text(self.vault.path_for("me", c.page), move)
         self.status[(c.page, claim)] = "past"
 
     # -- pages and playbooks --

@@ -266,11 +266,12 @@ def declared_dirs(root) -> list[str]:
     ]
 
 
-def write_stamp(vault, *, created: bool = False) -> bool:
+def write_stamp(vault, *, created: bool = False, layout: str | None = None) -> bool:
     """Stamp a vault that has no format.json: a `change` event with payload note "format" in the
     log first, then the file. When the file is gone but such an event exists, the file
     is rebuilt from the newest one (same vault_id, no new event). `created`: `keepfold init`
     made this vault, so it records this version; else "pre-1.0". False when a stamp exists.
+    `layout` (ROOMS_LAYOUT): the new stamp names it, with format 2 (a vault in the room folders).
     The vault lock runs check_writable, so a too_new or unreadable vault raises VaultError."""
     from ulid import ULID
 
@@ -304,6 +305,8 @@ def write_stamp(vault, *, created: bool = False) -> bool:
             "dirs": {"resource": ["archive/chats"]},
             "restored_from": None,
         }
+        if layout:
+            stamp = with_layout(stamp, layout)
         if old is None:
             log.append(
                 session="cli",
@@ -312,7 +315,7 @@ def write_stamp(vault, *, created: bool = False) -> bool:
                 fields={
                     "payload": {
                         "note": "format",
-                        "format": LEGACY_FORMAT,
+                        "format": stamp["format"],
                         "vault_id": stamp["vault_id"],
                         "applied": stamp["applied"],
                         "by": by,

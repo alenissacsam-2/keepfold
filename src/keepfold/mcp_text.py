@@ -347,7 +347,7 @@ def _core_rules(core: Keepfold, client: str, hide=(), cap: int = CORE_RULES_MAX)
 
     now = core._now()
     key = (
-        mtime(v.root / "me" / "core.md"),
+        mtime(v.path_for("me", "core")),
         mtime(v.root / profiles.PATH),
         client,
         taint.local_model_only(),

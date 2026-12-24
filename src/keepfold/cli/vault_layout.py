@@ -7,10 +7,12 @@ and bases, and the about-me page templates.
 
 from __future__ import annotations
 
-from keepfold.vault import (
-    CHAT_ARCHIVE,
-    PRIVATE_BROWSE_DIR,
-)
+import re
+
+from keepfold.vault import CHAT_ARCHIVE, PRIVATE_BROWSE_DIR, Vault
+
+# a new rooms vault starts with these folders; each room folder is made on its first page
+ROOM_SECTIONS = (Vault.ROOM_DIRS["me"], "events", ".keepfold", "raw")
 
 SECTIONS = (
     "me",
@@ -44,6 +46,7 @@ PRIVATE_BROWSE_IGNORE = PRIVATE_BROWSE_DIR + "/"  # private browsing never enter
 
 
 CHAT_ARCHIVE_IGNORE = CHAT_ARCHIVE + "/"  # imported AI chats never enter git
+ROOM_CHAT_IGNORE = Vault.ROOM_CHATS + "/"  # the same, in the rooms layout
 
 
 TMP_IGNORE = ".*.tmp"  # a crash's leftover vault._atomic_write temp file never enters git
@@ -55,6 +58,9 @@ FORMAT_KEEP = "!.keepfold/format.json"  # the format stamp is in the vault's his
 GITIGNORE = (
     f".keepfold/*\n!.keepfold/config.yaml\n{FORMAT_KEEP}\n{WORKSPACE_IGNORE}\n"
     f"{PRIVATE_BROWSE_IGNORE}\n{CHAT_ARCHIVE_IGNORE}\n{TMP_IGNORE}\n"
+)
+ROOMS_GITIGNORE = GITIGNORE.replace(
+    CHAT_ARCHIVE_IGNORE + "\n", f"{CHAT_ARCHIVE_IGNORE}\n{ROOM_CHAT_IGNORE}\n"
 )
 
 
@@ -170,6 +176,50 @@ views:
         direction: DESC
 """,
 }
+
+
+# legacy folder name -> its room folder (the kind folders of the old layout, as Obsidian shows them)
+_ROOM_OF_FOLDER = {Vault.KIND_DIRS[k]: room for k, room in Vault.ROOM_DIRS.items()}
+# a base file's room, by its name: the room of the pages it lists
+_BASE_ROOM = {
+    "Due": "4-knowledge",
+    "Weak": "4-knowledge",
+    "Mistakes": "4-knowledge",
+    "Projects": "3-projects",
+    "Resources": "8-episodes",
+}
+
+
+def color_groups(rooms: bool) -> list[tuple[str, str]]:
+    """The graph colour groups of the layout. In the rooms layout each `path:"folder/"` names its
+    full room path (`3-projects/decisions/`), because Obsidian's `path:` matches any part of a
+    path: a bare `projects/` would also paint `3-projects/decisions/`. `views/` has no folder
+    there (the bases sit in their rooms)."""
+    if not rooms:
+        return COLOR_GROUPS
+
+    def room(m: re.Match) -> str:
+        return f'path:"{_ROOM_OF_FOLDER.get(m[1], m[1])}/"'
+
+    return [
+        (re.sub(r' OR path:"views/"', "", re.sub(r'path:"([\w-]+)/"', room, q)), color)
+        for q, color in COLOR_GROUPS
+    ]
+
+
+def bases(rooms: bool) -> dict[str, str]:
+    """The Obsidian bases by vault-relative path: `views/<Name>.base` in the old layout, beside
+    their pages in the rooms layout (`4-knowledge/Due.base`), filtering the room folders."""
+    if not rooms:
+        return BASES
+    out = {}
+    for rel, text in BASES.items():
+        name = rel.removeprefix("views/").removesuffix(".base")
+        text = re.sub(
+            r'inFolder\("(\w+)"\)', lambda m: f'inFolder("{_ROOM_OF_FOLDER[m[1]]}")', text
+        )
+        out[f"{_BASE_ROOM[name]}/{name}.base"] = text
+    return out
 
 
 def _page(summary: str, *headings: str, intro: str = "") -> str:

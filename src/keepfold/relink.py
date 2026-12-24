@@ -241,7 +241,7 @@ def people_fixes(vault: Vault) -> Fixes:
     nothing until the first people page (a forgotten last page still empties the hub)."""
     pages = [
         p
-        for d in vault.dirs("person")
+        for d in Vault.dirs("person")
         for p in sorted((vault.root / d).glob("*.md"))
         if ID_RE.fullmatch(p.stem)
     ]

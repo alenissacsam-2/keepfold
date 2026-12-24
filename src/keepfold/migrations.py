@@ -54,8 +54,8 @@ class NotDone(Exception):
 # ---- 0001: the .gitignore lines `keepfold init` writes --------------------------------------
 
 
-def _ignore_lines() -> tuple[bool, list[str]]:
-    """(browse/private kept in git, the lines every vault's .gitignore needs)."""
+def _ignore_lines(v: Vault) -> tuple[bool, list[str]]:
+    """(browse/private kept in git, the lines this vault's .gitignore needs)."""
     from keepfold.cli import (
         CHAT_ARCHIVE_IGNORE,
         FORMAT_KEEP,
@@ -63,14 +63,17 @@ def _ignore_lines() -> tuple[bool, list[str]]:
         TMP_IGNORE,
         WORKSPACE_IGNORE,
     )
+    from keepfold.cli.vault_layout import ROOM_CHAT_IGNORE
     from keepfold.session import git_choice
 
     kept = git_choice()[1]
+    rooms = vault_format.layout(v.root) == vault_format.ROOMS_LAYOUT
     return kept, [
         FORMAT_KEEP,
         WORKSPACE_IGNORE,
         *(() if kept else (PRIVATE_BROWSE_IGNORE,)),
         CHAT_ARCHIVE_IGNORE,
+        *((ROOM_CHAT_IGNORE,) if rooms else ()),
         TMP_IGNORE,
     ]
 
@@ -78,13 +81,13 @@ def _ignore_lines() -> tuple[bool, list[str]]:
 def _gitignore_done(v: Vault) -> bool:
     p = v.root / ".gitignore"
     have = set(p.read_bytes().decode("utf-8").splitlines()) if p.is_file() else set()
-    return set(_ignore_lines()[1]) <= have
+    return set(_ignore_lines(v)[1]) <= have
 
 
 def _gitignore(v: Vault, say: Say) -> None:
     from keepfold.cli import GITIGNORE
 
-    kept, lines = _ignore_lines()
+    kept, lines = _ignore_lines(v)
 
     def add(text: str) -> str:
         for line in lines:  # appended, as init does: after `.keepfold/*`, so `!` lines win

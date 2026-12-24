@@ -26,6 +26,7 @@ __all__ = [
     "on_track",
     "logical",
     "page_key",
+    "page_file",
     "Vault",
 ]
 
@@ -113,6 +114,12 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         if vault_format.layout(self.root) == vault_format.ROOMS_LAYOUT and kind in self.ROOM_DIRS:
             return self.ROOM_DIRS[kind]
         return self.KIND_DIRS[kind]
+
+    @classmethod
+    def main_dirs(cls, kind: str) -> tuple[str, ...]:
+        """`dirs` without the extra folders (a resource's saved chats): where the kind's own
+        pages sit, in both layouts."""
+        return tuple(d for d in cls.dirs(kind) if d not in cls.EXTRA_DIRS.get(kind, ()))
 
     def chat_home(self) -> str:
         """The folder a new chat page goes in: the rooms layout's chat folder, else the legacy
@@ -209,3 +216,16 @@ def page_key(path) -> str:
     snapshot and `Index._rel` are keyed by it, so a move into rooms keeps every key."""
     p = Path(path)
     return logical(f"{p.parent.name}/{p.name}")
+
+
+def page_file(root, kind: str, id: str) -> Path:
+    """The file of page `id` of `kind` under vault folder `root`, as `Vault.path_for` finds it
+    (the kind's folder in the vault's layout, else the other layout's), for the readers that hold
+    a vault-like object with only a `root` (the dashboard's parsed view). Unchecked: pass a known
+    kind and a valid id."""
+    rooms = vault_format.layout(root) == vault_format.ROOMS_LAYOUT and kind in Vault.ROOM_DIRS
+    home = Vault.ROOM_DIRS[kind] if rooms else Vault.KIND_DIRS[kind]
+    for d in (home, *(d for d in Vault.dirs(kind) if d != home)):
+        if (p := Path(root) / d / f"{id}.md").is_file():
+            return p
+    return Path(root) / home / f"{id}.md"

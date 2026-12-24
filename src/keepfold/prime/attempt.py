@@ -53,7 +53,7 @@ def _best_problem(vault: Vault, low: str) -> str | None:
     prime hook's budget."""
     ids, slugs = set(_LC_ID.findall(low)), set(_LC_URL.findall(low))
     best, rank = None, 0
-    for path in sorted(p for d in vault.dirs("problem") for p in (vault.root / d).glob("*.md")):
+    for path in sorted(p for d in Vault.dirs("problem") for p in (vault.root / d).glob("*.md")):
         try:
             front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
         except OSError, UnicodeDecodeError:

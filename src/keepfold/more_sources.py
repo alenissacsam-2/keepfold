@@ -47,7 +47,7 @@ from xml.etree import ElementTree
 
 from keepfold import importers, life_sources, sources
 from keepfold._proc import NO_WINDOW
-from keepfold.vault import VaultError, is_private
+from keepfold.vault import Vault, VaultError, is_private
 
 DOC_SUFFIXES = (".pdf", ".docx", ".pptx")
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")  # read only when asked for (`docs_source`)
@@ -918,7 +918,9 @@ def decision_proposals(vault, events) -> list[dict]:
     decision private too."""
     done = _settled_decisions(list(events))
     out = []
-    for p in sorted((vault.root / "resources").glob("repo-*.md")):
+    for p in sorted(
+        p for d in Vault.main_dirs("resource") for p in (vault.root / d).glob("repo-*.md")
+    ):
         out += _repo_decisions(vault, p, done)
     out.sort(key=lambda x: (x["date"], x["project"], x["hash"]), reverse=True)
     return out[:SHOWN_DECISIONS]

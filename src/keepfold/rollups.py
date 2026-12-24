@@ -514,7 +514,7 @@ def _listing(vault: Vault, inputs: bool) -> list:
 
     r = str(vault.root)
     if not inputs:
-        return sorted(x for d in vault.dirs(KIND) for x in home._md(os.path.join(r, d)))
+        return sorted(x for d in Vault.dirs(KIND) for x in home._md(os.path.join(r, d)))
     db = os.path.join(r, *store.PATH.split("/"))
     return [
         FORMAT,
