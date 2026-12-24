@@ -36,6 +36,7 @@ from keepfold import (
 )
 from keepfold import vault as vault_mod
 from keepfold.catalog import Catalog
+from keepfold.dashboard import rails
 from keepfold.dashboard.boards import get_started, signals, studies
 from keepfold.dashboard.guide import _help
 from keepfold.dashboard.mirror import changes
@@ -876,6 +877,18 @@ def _brain(b: _Build, page_set: _PageSet) -> dict:
     )
 
 
+def _rails(b: _Build, p: _Parts) -> dict:
+    """The Brain's action rails (`rails.build`); with a memo, once per set of pages, topics, due
+    days and note ids."""
+    pages, known = p.page_set.pages, {n.id for ns in b.notes.values() for n in ns}
+    key = (id(pages), id(p.page_set.clusters), b.gen, b.day, frozenset(known))
+    return b.once(
+        "rails",
+        key,
+        lambda: rails.build(pages, p.page_set.clusters, p.graph["nodes"], known, b.day),
+    )
+
+
 def _assemble(b: _Build, p: _Parts) -> dict:
     """The blob, key by key (the order is part of the snapshot's bytes)."""
     pages = p.page_set.pages
@@ -932,6 +945,7 @@ def _assemble(b: _Build, p: _Parts) -> dict:
         "counts_by_kind": dict(Counter(page["kind"] for page in pages)),
         # pages the owner worked on today, for the brain's Today (the feed adds the events)
         "today_ids": _today_ids(pages, b.notes["note"], b.day),
+        "rails": _rails(b, p),
         **_loop_sections(b, p.parsed, p.known),
     }
 

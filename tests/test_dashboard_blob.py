@@ -55,6 +55,7 @@ KEYS = {
     "brain",
     "confidence",
     "today_ids",
+    "rails",
     "studies",
     "imported",
     "leeches",

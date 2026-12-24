@@ -24,7 +24,9 @@ NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local da
 # The learning paths added `paths` (empty for this vault); st5's `subjects` came and went (21 Dec).
 # 24 Dec: `practiced` (kept apart from checked Solid) and `honesty` (forecast tile, offload mirror)
 # are new keys; a diff against fb283c1e shows only those two additions.
-BLOB_SHA256 = "78366b66b4e68a806ba076c59fde16dbce00184b6ee24e646b69004e0342e42c"
+# 25 Dec: `rails` (the Brain's five action lists, empty here) is the one new key; without it
+# the hash is the old one.
+BLOB_SHA256 = "68abf486831674648a02cf2f714dd5d5ce64d47ee85ea45cd6e7e99229680197"
 
 
 def test_dashboard_blob_unchanged(tmp_path):

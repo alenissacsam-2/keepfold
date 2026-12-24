@@ -22,6 +22,8 @@ from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFo
 from keepfold.levels import APP_CLIENT
 from keepfold.secret_rules import log_where
 
+# the kinds "Link it" writes to
+LINKABLE = frozenset({"note", "concept", "project", "decision", "resource"})
 MESHES_KEPT = 4
 _meshes: dict[str, bytes] = {}  # ref -> the mesh's JSON, newest last
 _by_object: dict[int, tuple[list, str]] = {}  # id(mesh) -> (mesh, ref): one hash per layout
@@ -666,6 +668,35 @@ class HomeRoutes:
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return {"kind": "journal", "said": f"Added to today's journal {out['hhmm']}"}
+
+    def brain_link(self, body: dict) -> dict:
+        """The Brain's "Link it": one click appends `- [[to]]` under `## Links` of the page
+        `from`, through `vault.update_text` and `relink.with_row`. Both ids must be shown pages of
+        the owner's own kinds (never private, never a me/ page); a link the page already has is
+        refused. {ok, said}; nothing else is touched."""
+        from keepfold import relink
+        from keepfold.vault import ID_RE
+
+        src, dst = body.get("from"), body.get("to")
+        if not all(isinstance(x, str) and ID_RE.fullmatch(x) for x in (src, dst)) or src == dst:
+            raise ValueError("Pick two different pages.")
+
+        def link(core) -> dict:
+            core.index.refresh()
+            idx, kinds = core.index, {}
+            for pid in (src, dst):
+                n = idx._notes.get(pid)
+                if n is None or not idx.visible(pid) or n["fields"].get("private") is True:
+                    raise ValueError("That page is not in your notes.")
+                if n["kind"] not in LINKABLE:
+                    raise ValueError("Keepfold does not add links to that kind of page.")
+                kinds[pid] = n["kind"]
+            path = core.vault.path_for(kinds[src], src)
+            return core.vault.update_text(path, lambda text: relink.with_row(text, "Links", dst))
+
+        if not self._with_core(link, "Link it in the Keepfold app"):
+            raise ValueError("That link is already there.")
+        return {"ok": True, "said": "Linked"}
 
     def capture_recall(self, body: dict) -> dict:
         """The box's `?` line: up to RECALL_MAX pages in keepfold_find's own order (`_find` of
