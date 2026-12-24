@@ -27,7 +27,8 @@ from pathlib import Path
 from keepfold import taint
 
 REASON = (
-    "Keepfold guard: this path is private (a private page, browse/private or .keepfold). "
+    "Keepfold guard: this path is private (a private page, browse/private, .keepfold or a "
+    "secret in ~/.keepfold). "
     "Use the keepfold_* tools, which apply the privacy rules."
 )
 _TOOLS = {"Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "Grep", "Glob"}
@@ -35,6 +36,10 @@ _SHELLS = {"Bash", "PowerShell"}
 _PATH_KEYS = ("file_path", "notebook_path", "path")
 _TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps them equal)
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
+_SECRET_HOME = re.compile(  # the same files named through a home shorthand
+    r"(?<![\w.-])(~|\$home|\$env:userprofile|%userprofile%)/\.keepfold/(app\.json|keys|sync|team\.json)\b",
+    re.IGNORECASE,
+)
 _MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
 
 
@@ -85,6 +90,23 @@ def _private_page(p: Path, root: str) -> bool:
     return flag in _TRUTHY or (person and flag != "false")
 
 
+def _secret_paths() -> tuple[str, ...]:
+    """Files and folders of ~/.keepfold that hold a secret, so an agent must not read them: the
+    app's per-launch token (app.json: whoever has it can call the local app's API), the OS-store
+    fallback and recovery keys (keys/), the sync device state (sync/) and the team credentials
+    (team.json). config.yaml holds settings only, so it stays readable."""
+    home = Path.home() / ".keepfold"
+    return tuple(_norm(home / n) for n in ("app.json", "keys", "sync", "team.json"))
+
+
+def _secret(path, cwd: str, search: bool = False) -> bool:
+    """`path` is one of those; a Grep (`search`) rooted at ~/.keepfold would read them all."""
+    p = _norm(Path(cwd) / str(path))
+    return any(_under(p, s) for s in _secret_paths()) or (
+        search and p == _norm(Path.home() / ".keepfold")
+    )
+
+
 def protected(path, root: str, cwd: str) -> bool:
     """`path` (relative ones from `cwd`) is inside the vault `root` and is `.keepfold/`,
     `browse/private/` or a private page."""
@@ -106,6 +128,8 @@ def _search_covers(path, root: str, cwd: str) -> bool:
 
 def _shell_hits(command: str, root: str, cwd: str) -> bool:
     flat = os.path.normcase(command.replace("\\", "/"))
+    if any(s.replace("\\", "/") in flat for s in _secret_paths()) or _SECRET_HOME.search(flat):
+        return True
     base = root.replace("\\", "/")
     for tail in ("/.keepfold", "/browse/private"):
         if base + tail in flat:
@@ -138,6 +162,8 @@ def _hits(tool: str, args: dict, root: str, cwd: str) -> bool:
     if tool in _SHELLS:
         return _shell_hits(str(args.get("command", "")), root, cwd)
     paths = [args[k] for k in _PATH_KEYS if isinstance(args.get(k), str)]
+    if any(_secret(p, cwd, tool == "Grep") for p in paths):
+        return True
     if tool == "Grep":
         paths = paths or [cwd]
         if any(_search_covers(p, root, cwd) for p in paths):

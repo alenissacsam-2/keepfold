@@ -89,6 +89,33 @@ def test_bash_naming_a_protected_path(vault):
     assert call("Bash", None, command="ls .keepfold") == ""  # cwd outside the vault
 
 
+@pytest.mark.parametrize("rel", ["app.json", "keys/redaction-keys", "sync/abc.json", "team.json"])
+def test_secret_files_in_the_keepfold_home_are_denied(vault, home, rel):
+    on(vault)
+    p = home / ".keepfold" / rel
+    assert denied(call("Read", vault, file_path=str(p)))
+    assert denied(call("Bash", vault, command=f"cat {p}"))
+    assert denied(call("PowerShell", vault, command=f"Get-Content {str(p).replace('/', chr(92))}"))
+    assert denied(call("Bash", vault, command=f"cat ~/.keepfold/{rel}"))
+    assert denied(call("Bash", vault, command=f"type $HOME/.keepfold/{rel}"))
+
+
+def test_keepfold_home_search_and_allowed_files(vault, home):
+    on(vault)
+    kf = home / ".keepfold"
+    assert denied(call("Grep", vault, path=str(kf), pattern="x"))
+    assert denied(call("Grep", vault, path=str(kf / "keys"), pattern="x"))
+    assert call("Read", vault, file_path=str(kf / "config.yaml")) == ""
+    assert call("Bash", home, command=f"cat {kf}/config.yaml") == ""  # cwd outside the vault
+    assert call("Bash", home, command="cat ~/.keepfold/config.yaml") == ""
+    assert call("Read", vault, file_path=str(kf / "app.json.txt")) == ""
+
+
+def test_secret_files_pass_when_the_guard_is_off(vault, home):
+    taint.write_config({"vault": str(vault)})
+    assert call("Read", vault, file_path=str(home / ".keepfold" / "app.json")) == ""
+
+
 def test_off_by_default_and_when_off(vault):
     taint.write_config({"vault": str(vault)})
     assert call("Read", vault, file_path=str(vault / "notes/secret.md")) == ""
