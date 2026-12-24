@@ -189,3 +189,35 @@ def open_bundle(vault: Vault, folder: Path, kid: str, seq: int, me: str) -> Bund
         raise _damaged(path.name) from None
     plain = dk.open_from_device(vault, data[start:], sig, kid, "bundle")
     return _checked(_unzip(plain, path.name), kid, seq, head["to"], path.name)
+
+
+def _acks_body(acks: dict[str, int]) -> bytes:
+    return json.dumps({"v": 1, "acks": acks}, sort_keys=True, separators=(",", ":")).encode()
+
+
+def write_acks(vault: Vault, folder: Path, me: str, acks: dict[str, int]) -> None:
+    """Say how far this device applied each other device's bundles: `<relay>/<me>/acks.json`,
+    signed (`devicekeys.sign_file`, kind "ack") so only a device on the list can move a bundle
+    towards deletion."""
+    sig = dk.sign_file(vault, _acks_body(acks), "ack")
+    relay.write_json(
+        relay.device_dir(folder, me) / relay.ACKS, {"v": 1, "acks": acks, "sig": sig.hex()}
+    )
+
+
+def read_acks(folder: Path, kid: str, devs: list[dict]) -> dict[str, int]:
+    """{signer kid: the last of its bundles device `kid` applied}; {} when there is no file, it
+    is not signed by `kid` (a live device of `devs`) or it is damaged. A wrong-shaped entry is
+    left out."""
+    doc = (
+        relay.read_json(folder / kid / relay.ACKS, relay.SMALL_MAX) if _KID.fullmatch(kid) else None
+    )
+    acks = doc.get("acks") if doc else None
+    if not isinstance(acks, dict) or doc.get("v") != 1:
+        return {}
+    acks = {k: v for k, v in acks.items() if _KID.fullmatch(k) and type(v) is int and v >= 0}
+    try:
+        dk.verify_file(devs, _acks_body(acks), bytes.fromhex(doc["sig"]), kid, "ack")
+    except VaultError, KeyError, TypeError, ValueError:
+        return {}
+    return acks

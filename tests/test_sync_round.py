@@ -255,3 +255,16 @@ def test_sync_is_a_routine_every_ten_minutes_and_runs_a_round(w):
         rules = [r for r in routines.load(v) if r["id"] == "sync"]
         assert len(rules) == 1 and "error" not in rules[0] and "sync" in routines.actions()
         assert routines.parse_trigger(rules[0]["trigger"])[0] == "every"
+
+
+def test_an_ack_that_is_not_signed_by_the_device_prunes_nothing(w):
+    kid_a, kid_b = _kid(w, "a"), _kid(w, "b")
+    with w.on("a"):
+        edit(w.vault("a"), "note", "zebra", lambda t: t + "p\n")
+    w.sync("a")
+    acks = relay.bundle_path(w.relay, kid_b, 1).parent / relay.ACKS
+    for doc in ({"v": 1, "acks": {kid_a: 99}}, {"v": 1, "acks": {kid_a: 99}, "sig": "00" * 64}):
+        relay.write_json(acks, doc)
+        assert w.sync("a").pruned == 0 and relay.bundle_seqs(w.relay, kid_a) == [1]
+    w.sync("b")  # the real, signed ack
+    assert w.sync("a").pruned == 1

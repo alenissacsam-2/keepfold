@@ -70,7 +70,7 @@ from keepfold.vault import Vault, VaultError, invalid
 
 SIGN_NAME = "device-sign"
 SEAL_NAME = "device-seal"
-KINDS = ("events", "pages", "keys", "snapshot", "bundle")
+KINDS = ("events", "pages", "keys", "snapshot", "bundle", "ack")
 ENTRY_LABEL = b"keepfold device-list v1\0"
 BUNDLE_LABEL = b"keepfold device-bundle v1\0"
 CODE_LABEL = b"keepfold pairing code v1\0"
@@ -443,13 +443,13 @@ def _digest(kind: str, blob: bytes | Path) -> bytes:
     return h.digest()
 
 
-def sign_file(vault: Vault, path: Path, kind: str) -> bytes:
-    """This device's signature over the file `path` and `kind` (the envelope's signature, for a
-    file too big to hold as bytes). The device must be enrolled."""
+def sign_file(vault: Vault, path: Path | bytes, kind: str) -> bytes:
+    """This device's signature over the file `path` (or over `bytes`) and `kind` (the envelope's
+    signature, for a file too big to hold as bytes). The device must be enrolled."""
     return _me(vault)[0].sign(_digest(kind, path))
 
 
-def verify_file(devs: list[dict], path: Path, sig: bytes, kid: str, kind: str) -> None:
+def verify_file(devs: list[dict], path: Path | bytes, sig: bytes, kid: str, kind: str) -> None:
     """Check `sig` over the file `path` against device `kid` of `devs` (a verified list, see
     `verify_list`), before anything is decrypted. `bundle_signer` for an unknown or revoked
     signer, `bundle_signature` for a signature that does not match."""

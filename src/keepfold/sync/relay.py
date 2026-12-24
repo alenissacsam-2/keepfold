@@ -170,17 +170,6 @@ def bundle_path(relay: Path, kid: str, seq: int) -> Path:
     return relay / kid / f"{seq}.bundle"
 
 
-def read_acks(relay: Path, kid: str) -> dict[str, int]:
-    """{signer kid: the last of its bundles device `kid` applied}; {} when there is no file. A
-    wrong-shaped entry is left out. Unsigned: a writer of the folder can at worst make a bundle
-    be pruned early, which it could do by deleting it."""
-    doc = read_json(relay / kid / ACKS, SMALL_MAX) if KID.fullmatch(kid) else None
-    acks = doc.get("acks") if doc else None
-    if not isinstance(acks, dict):
-        return {}
-    return {k: v for k, v in acks.items() if KID.fullmatch(k) and type(v) is int and v >= 0}
-
-
 def pending_path(relay: Path, kid: str) -> Path:
     if not KID.fullmatch(kid):
         raise invalid("That is not a device id.")

@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from keepfold import session, sync_copies, tombstone
-from keepfold.vault import Vault, VaultError, _load_fm, _split
+from keepfold.vault import Vault, VaultError, _load_fm, _split, logical
 
 log = logging.getLogger(__name__)
 
@@ -188,6 +188,7 @@ def _keeps(merged: str, *sides: str) -> bool:
 def _forgotten(tomb: tombstone.Tombstone, rel: str, text: str) -> bool:
     """Does the copy `text` of page `rel` hold what was forgotten: the page itself (its path or
     id), a forgotten phrase, or a forgotten claim line of a me/ page?"""
+    rel = logical(rel)  # a page's `me/` folder is `1-me/` in the rooms layout
     stem = Path(rel).stem
     if tomb.page(rel) or tomb.redact(stem) != stem or tomb.redact(text, lines=True) != text:
         return True

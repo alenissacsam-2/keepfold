@@ -78,11 +78,11 @@ def _round(vault: Vault, folder: Path, send: bool) -> Report:
     live = [d["kid"] for d in devs if d["revoked_at"] is None]
     crashpoint.point()
     state, report, mark = st.load(vault), Report(), vault.writes
-    _adopt_own(vault, folder, state, me, live)
+    _adopt_own(vault, folder, state, me, devs)
     for kid in live:
         if kid != me:
             _receive(vault, folder, state, kid, me=me, report=report)
-    _write_acks(folder, me, state)
+    _write_acks(vault, folder, me, state, devs)
     _settle_vault(vault, state, mark, report)
     if send:
         _send(vault, folder, state, me=me, live=live, report=report)
@@ -140,12 +140,12 @@ def _count(report: Report, counts) -> None:
     report.refused += counts["big_events"]
 
 
-def _write_acks(folder: Path, me: str, state: dict) -> None:
+def _write_acks(vault: Vault, folder: Path, me: str, state: dict, devs: list[dict]) -> None:
     """Tell the others how far this device applied (step 4); written only when it changed."""
     acks = {k: v for k, v in state["peers"].items() if v}
-    if not acks or relay.read_acks(folder, me) == acks:
+    if not acks or bundle.read_acks(folder, me, devs) == acks:
         return
-    relay.write_json(relay.device_dir(folder, me) / relay.ACKS, {"v": 1, "acks": acks})
+    bundle.write_acks(vault, folder, me, acks)
     crashpoint.point()
 
 
@@ -237,17 +237,18 @@ def _settle_events(state: dict, events: list[dict]) -> None:
     state["ev_recent"] = {e["id"]: e["ts"] for e in events if e["ts"] >= cursor}
 
 
-def _adopt_own(vault: Vault, folder: Path, state: dict, me: str, live: list[str]) -> None:
+def _adopt_own(vault: Vault, folder: Path, state: dict, me: str, devs: list[dict]) -> None:
     """Record this device's own bundles the state does not know (step 2). With a lost state, the
     numbers already used (in the folder, or acked by the others) are not used again."""
+    live = [d["kid"] for d in devs if d["revoked_at"] is None]
     if not state["seq"]:
         seen = [
             *relay.bundle_seqs(folder, me),
-            *(relay.read_acks(folder, k).get(me, 0) for k in live),
+            *(bundle.read_acks(folder, k, devs).get(me, 0) for k in live),
         ]
         state["seq"] = max(seen, default=0)
         for kid in live:
-            state["last_to"][kid] = relay.read_acks(folder, kid).get(me, 0)
+            state["last_to"][kid] = bundle.read_acks(folder, kid, devs).get(me, 0)
     while (seq := state["seq"] + 1) in relay.bundle_seqs(folder, me):
         try:
             own = bundle.open_bundle(vault, folder, me, seq, me)
@@ -268,7 +269,7 @@ def _prune(vault: Vault, folder: Path, me: str, devs: list[dict], report: Report
     """Step 7: delete this device's bundles every other live device it was sealed to has applied,
     and the bundles of a revoked device (they are refused anyway)."""
     live = {d["kid"] for d in devs if d["revoked_at"] is None}
-    acks = {k: relay.read_acks(folder, k).get(me, 0) for k in live if k != me}
+    acks = {k: bundle.read_acks(folder, k, devs).get(me, 0) for k in live if k != me}
     for seq in relay.bundle_seqs(folder, me):
         try:
             to = bundle.addressed_to(folder, me, seq) or []

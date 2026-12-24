@@ -78,7 +78,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from keepfold import atomic, credstore
-from keepfold.vault import ID_RE, Vault, VaultError
+from keepfold.vault import ID_RE, Vault, VaultError, logical
 
 log = logging.getLogger(__name__)
 
@@ -608,8 +608,10 @@ class Tombstone:
         )
 
     def page(self, rel: str) -> bool:
-        """Is the page at this vault path forgotten whole?"""
-        return self.has("p", _d(rel))
+        """Is the page at this vault path forgotten whole? A page is named by its legacy path
+        (`logical`), so a forget made on a device with the other folder layout finds it; an entry
+        under the path as written (an older one) counts too."""
+        return self.has("p", _d(logical(rel))) or self.has("p", _d(rel))
 
     def claim(self, page: str, cid: str) -> bool:
         """Is this claim line (`<page>^<id>`) forgotten?"""
@@ -915,8 +917,9 @@ def sha_entry(sha: str) -> tuple[str, bytes]:
 
 
 def page_entry(rel: str) -> tuple[str, bytes]:
-    """The `p` entry for a page that went whole (its vault path)."""
-    return "p", _d(rel)
+    """The `p` entry for a page that went whole: its legacy-layout path (`logical`), the same on
+    every device whatever its folder layout."""
+    return "p", _d(logical(rel))
 
 
 def id_entry(pid: str) -> tuple[str, bytes]:
