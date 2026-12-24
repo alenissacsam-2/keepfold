@@ -471,7 +471,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             E("opener", "document.activeElement.getAttribute('href')"),
             {**MOD_K},
             U("open", OPEN),
-            E("focus", "document.activeElement.className"),
+            E("focus", "document.activeElement.classList.contains('pal-input')"),
             E(
                 "role",
                 "[document.querySelector('.palette').getAttribute('role'), document.querySelector('.palette').getAttribute('aria-modal')]",
@@ -488,9 +488,9 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
                 "document.getAnimations().filter((a) => !a.effect.target.closest('.ks-side, .ks-mascot') && (!a.timeline || a.timeline.constructor === DocumentTimeline) && a.effect.getKeyframes().some((k) => Object.keys(k).some((p) => /transform|translate|scale|clipPath/.test(p)))).length",
             ),
             key("Tab", "Tab", 9),
-            E("tab1", "document.activeElement.className"),
+            E("tab1", "document.activeElement.classList.contains('pal-input')"),
             {"op": "key", "key": "Tab", "code": "Tab", "vk": 9, "mod": 8},
-            E("tab2", "document.activeElement.className"),  # Shift+Tab
+            E("tab2", "document.activeElement.classList.contains('pal-input')"),  # Shift+Tab
             # arrows clamp: no wrap at either end
             E("sel0", PICKED),
             key("ArrowUp", "ArrowUp", 38),
@@ -516,7 +516,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             focus_new("input", id="x-in"),
             {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 4},
             U("open3", OPEN),
-            E("focus3", "document.activeElement.className"),
+            E("focus3", "document.activeElement.classList.contains('pal-input')"),
             key("Escape", "Escape", 27),
             U("closed3", "!document.querySelector('.palette')"),
             E("back3", FOCUS),
@@ -526,7 +526,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         init=page(),
     )
     v = out["by"]
-    assert v["opener"] == "#brain" and v["focus"] == "pal-input" and v["role"] == ["dialog", "true"]
+    assert v["opener"] == "#brain" and v["focus"] is True and v["role"] == ["dialog", "true"]
     assert v["input"] == ["combobox", True, "Search pages, sections and commands"]
     # an empty query: the newest notes (when there are any), two actions, then the three places the
     # dashboard owns, each with its digit as a keycap, then the app's four (plain links)
@@ -545,13 +545,13 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         ][-9:]
     )
     assert v["no_anim"] == 0  # opened by a key: a fade only, nothing moves
-    assert v["tab1"] == v["tab2"] == "pal-input"  # Tab stays on the search box
+    assert v["tab1"] is True and v["tab2"] is True  # Tab stays on the search box
     assert (
         v["sel0"] == 0 and v["up_at_top"] == 0 and v["down_at_end"] == v["n_items"] - 1
     )  # clamped, no wrap
     assert v["back"] == "#brain"  # focus returns to the opener
     assert v["btn_attrs"] == ["Control+K", "dialog"] and v["back2"] is True
-    assert v["focus3"] == "pal-input" and v["back3"] == "x-in"
+    assert v["focus3"] is True and v["back3"] == "x-in"
     clean(out)
 
 
