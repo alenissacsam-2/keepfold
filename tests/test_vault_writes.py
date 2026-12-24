@@ -52,6 +52,8 @@ ALLOWED = {
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",
     "gpu/pack.py": "the GPU pack's .complete mark in its own folder under ~/.keepfold, not the "
     "vault",
+    "file_guard.py": "the opt-in file guard's ~/.keepfold/file-guard.on marker, a one-word file "
+    "the plugin hook tests for; never a vault file",
     "nli_model.py": "the NLI model's .complete-nli mark in ~/.keepfold/models, not the vault",
     "semantic/model_load.py": "the meaning preset's tokenizer_config.json in "
     "~/.keepfold/models (adds the model_max_length fastembed needs), not the vault",

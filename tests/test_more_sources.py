@@ -816,7 +816,8 @@ def test_review_approves_and_dismisses_commit_decisions(root, tmp_path):
     view = app.review()
     first, second = view["decisions"]
     assert view["more"] >= 2 and first["subject"] == "Replace pickle with JSON in the cache"
-    view = app.review_decision_approve({"key": first["key"]})
+    app.review_decision_approve({"key": first["key"]})
+    view = app.review()
     assert [x["key"] for x in view["decisions"]] == [second["key"]]
     (c,) = changes(root, "decisions")
     assert (c["tool"], c["hash"], c["confirm"]) == ("decide", first["key"], "clicked")
@@ -826,7 +827,8 @@ def test_review_approves_and_dismisses_commit_decisions(root, tmp_path):
     due = date.fromisoformat(server.App._today()) + timedelta(days=21)  # from the approve day
     assert f'review_on: "{due.isoformat()}"' in page
     assert "[[repo-planner]]" in page and "planner" in page
-    assert app.review_decision_dismiss({"key": second["key"]})["decisions"] == []
+    app.review_decision_dismiss({"key": second["key"]})
+    assert app.review()["decisions"] == []
     with pytest.raises(server.NotFound):
         app.review_decision_approve({"key": second["key"]})
     sources.run(Vault(root), more_sources.repos_source(projects), sources.Audience.LOCAL)

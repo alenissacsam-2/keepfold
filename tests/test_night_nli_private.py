@@ -188,7 +188,8 @@ def test_the_app_answers_a_private_flag_like_any_other(root, app, answer, kind):
     put(root, "private_yes", "private_no")
     now_tick(root)
     pid = app.review()["contra"][0]["key"]
-    view = app.review_contra({"key": pid, "answer": answer})
+    app.review_contra({"key": pid, "answer": answer})
+    view = app.review()
     assert view["contra"] == [] and view["today"] == []
     assert nli.answered(events(root)) == {pid: kind}
     (c,) = [
