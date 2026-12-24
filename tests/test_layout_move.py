@@ -291,3 +291,26 @@ def test_a_killed_process_leaves_a_vault_a_second_run_finishes(vault, home):
     assert done.returncode == 0, done.stderr
     assert vault_format.layout(vault.root) == "rooms-1"
     assert not (vault.root / "concepts").exists() and (vault.root / "1-me/profile.md").is_file()
+
+
+def test_doctor_hints_at_the_move_then_flags_pages_left_in_old_folders(vault):
+    from keepfold import doctor
+
+    status, _, detail, _ = doctor.check_layout(vault.root)
+    assert status == "PASS" and "move-to-rooms" in detail  # never moved: a hint, not a warning
+    layout.run(vault, apply=True)
+    assert doctor.check_layout(vault.root)[0] == "PASS"
+    note(
+        vault.root, "concepts/late.md", 'title: "Late"\nkind: "concept"\n', "x\n"
+    )  # a synced device
+    status, _, detail, fix = doctor.check_layout(vault.root)
+    assert status == "WARN" and detail == "1 pages still in old folders" and "move-to-rooms" in fix
+
+
+def test_a_second_run_takes_in_pages_left_in_old_folders(vault):
+    layout.run(vault, apply=True)
+    note(vault.root, "concepts/late.md", 'title: "Late"\nkind: "concept"\n', "x\n")
+    out = layout.run(Vault(vault.root), apply=True)
+    assert out["kept"] == [] and layout.leftover(Vault(vault.root)) == 0
+    assert (vault.root / "4-knowledge" / "concepts" / "late.md").is_file()
+    assert not (vault.root / "concepts").exists()

@@ -73,10 +73,11 @@ def init(
     layout: Annotated[
         str,
         typer.Option(
-            help="`rooms`: a new vault with numbered room folders (1-me, 4-knowledge, ...); "
+            help="`rooms` (the default): a new vault with numbered room folders "
+            "(1-me, 4-knowledge, ...); "
             "`legacy`: one folder per kind. An older Keepfold opens a rooms vault read-only."
         ),
-    ] = "legacy",
+    ] = "rooms",
 ) -> None:
     """Create or adopt a vault (idempotent; never touches notes).
 
@@ -240,7 +241,7 @@ def _start_layout(vault: Vault, layout: str, created: bool, log: _InitLog) -> bo
 
 
 def init_vault(
-    root: Path, default: bool = False, *, layout: str = "legacy"
+    root: Path, default: bool = False, *, layout: str = "rooms"
 ) -> tuple[list[str], list[str], list[str]]:
     """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
     only when it names no vault yet or `default` is set (every chat's hook and server read it).

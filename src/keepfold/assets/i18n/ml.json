@@ -2822,5 +2822,32 @@
   "{n} message from another chat was ignored. | {n} messages from other chats were ignored.": {
     "one": "മറ്റൊരു ചാറ്റിൽ നിന്നുള്ള {n} സന്ദേശം അവഗണിച്ചു.",
     "other": "മറ്റ് ചാറ്റുകളിൽ നിന്നുള്ള {n} സന്ദേശങ്ങൾ അവഗണിച്ചു."
+  },
+  "Nothing to pack yet: add lines to your core or preferences page.": "പാക്ക് ചെയ്യാൻ ഇതുവരെ ഒന്നുമില്ല: നിങ്ങളുടെ core അല്ലെങ്കിൽ preferences പേജിൽ വരികൾ ചേർക്കൂ.",
+  "An AI app asked to retire a line you wrote or confirmed.": "ഒരു AI ആപ്പ്, നിങ്ങൾ എഴുതിയതോ സ്ഥിരീകരിച്ചതോ ആയ ഒരു വരി അവസാനിപ്പിക്കാൻ ആവശ്യപ്പെട്ടു.",
+  "Retire moves it to your past lines. Dismiss keeps it.": "അവസാനിപ്പിച്ചാൽ ഇത് നിങ്ങളുടെ മുൻ വരികളിലേക്ക് മാറും. ഒഴിവാക്കിയാൽ ഇത് നിലനിൽക്കും.",
+  "Undo cancels the removal. The line stays in your past lines.": "അൺഡൂ നീക്കം റദ്ദാക്കും. വരി നിങ്ങളുടെ മുൻ വരികളിൽ തുടരും.",
+  "Undone. Nothing will be removed.": "അൺഡൂ ചെയ്തു. ഒന്നും നീക്കം ചെയ്യില്ല.",
+  "Keepfold backs up your notes first ({mb} MB used, {free} MB free). Close Obsidian before you start.": "Keepfold ആദ്യം നിങ്ങളുടെ കുറിപ്പുകളുടെ ബാക്കപ്പ് എടുക്കും ({mb} MB ഉപയോഗത്തിൽ, {free} MB ബാക്കി). തുടങ്ങുംമുമ്പ് Obsidian അടയ്ക്കുക.",
+  "Move now": "ഇപ്പോൾ മാറ്റുക",
+  "Move to room folders": "റൂം ഫോൾഡറുകളിലേക്ക് മാറ്റുക",
+  "Move your notes into room folders?": "നിങ്ങളുടെ കുറിപ്പുകൾ റൂം ഫോൾഡറുകളിലേക്ക് മാറ്റണോ?",
+  "Room folders": "റൂം ഫോൾഡറുകൾ",
+  "Undo the move": "മാറ്റം തിരികെയാക്കുക",
+  "Your notes are back in one folder for each kind.": "നിങ്ങളുടെ കുറിപ്പുകൾ വീണ്ടും ഓരോ തരത്തിനും ഒരു ഫോൾഡറിലാണ്.",
+  "Your notes are in room folders.": "നിങ്ങളുടെ കുറിപ്പുകൾ റൂം ഫോൾഡറുകളിലാണ്.",
+  "Your notes are in room folders. Undo is under Room folders.": "നിങ്ങളുടെ കുറിപ്പുകൾ റൂം ഫോൾഡറുകളിലാണ്. തിരികെയാക്കാനുള്ള ബട്ടൺ \"റൂം ഫോൾഡറുകൾ\" എന്നതിലുണ്ട്.",
+  "Your notes sit in one folder for each kind. Room folders gather them by purpose: you, goals, projects, knowledge, people and episodes. Note names and links stay the same, and you can undo it.": "നിങ്ങളുടെ കുറിപ്പുകൾ ഓരോ തരത്തിനും ഒരു ഫോൾഡറിലാണ്. റൂം ഫോൾഡറുകൾ അവയെ ഉദ്ദേശ്യമനുസരിച്ച് കൂട്ടിച്ചേർക്കുന്നു: നിങ്ങൾ, ലക്ഷ്യങ്ങൾ, പ്രോജക്റ്റുകൾ, അറിവ്, ആളുകൾ, സംഭവങ്ങൾ. കുറിപ്പുകളുടെ പേരുകളും ലിങ്കുകളും മാറില്ല, ഇത് തിരികെയാക്കുകയും ചെയ്യാം.",
+  "{n} file is in both an old and a new folder. Keepfold leaves it where it is if the two differ. | {n} files are in both an old and a new folder. Keepfold leaves them where they are if the two differ.": {
+    "one": "{n} ഫയൽ പഴയതിലും പുതിയതിലും ഫോൾഡറിലുണ്ട്. രണ്ടും വ്യത്യസ്തമാണെങ്കിൽ Keepfold അത് അവിടെത്തന്നെ വിടും.",
+    "other": "{n} ഫയലുകൾ പഴയതിലും പുതിയതിലും ഫോൾഡറിലുണ്ട്. രണ്ടും വ്യത്യസ്തമാണെങ്കിൽ Keepfold അവ അവിടെത്തന്നെ വിടും."
+  },
+  "{n} note in {folders} folders will move. | {n} notes in {folders} folders will move.": {
+    "one": "{folders} ഫോൾഡറുകളിലെ {n} കുറിപ്പ് മാറ്റും.",
+    "other": "{folders} ഫോൾഡറുകളിലെ {n} കുറിപ്പുകൾ മാറ്റും."
+  },
+  "{n} note is still in an old folder, probably from another device. Moving again puts it in its room. | {n} notes are still in old folders, probably from another device. Moving again puts them in their rooms.": {
+    "one": "{n} കുറിപ്പ് ഇപ്പോഴും പഴയ ഫോൾഡറിലാണ്, ഒരുപക്ഷേ മറ്റൊരു ഉപകരണത്തിൽ നിന്ന്. വീണ്ടും മാറ്റിയാൽ അത് അതിന്റെ റൂമിലേക്ക് പോകും.",
+    "other": "{n} കുറിപ്പുകൾ ഇപ്പോഴും പഴയ ഫോൾഡറുകളിലാണ്, ഒരുപക്ഷേ മറ്റൊരു ഉപകരണത്തിൽ നിന്ന്. വീണ്ടും മാറ്റിയാൽ അവ അവയുടെ റൂമിലേക്ക് പോകും."
   }
 }

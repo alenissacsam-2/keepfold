@@ -312,6 +312,7 @@ def refusal(root: Path) -> str | None:
         1
         for e in EventLog(Vault(root)).iter_events()
         if not str(e.get("key") or "").startswith(("demo:", sample.KEY))
+        and (e.get("payload") or {}).get("note") != "format"  # the stamp `keepfold init` writes
     )
     return f"{root} already has {real} events of its own" if real else None
 

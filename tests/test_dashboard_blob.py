@@ -323,7 +323,7 @@ def test_init_writes_the_wiki_bases(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
     monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
     r = tmp_path / "v"
-    res = CliRunner().invoke(app, ["init", str(r)])
+    res = CliRunner().invoke(app, ["init", str(r), "--layout", "legacy"])
     assert res.exit_code == 0, res.output
     for name in ("Projects", "Resources", "Mistakes"):
         text = (r / "views" / f"{name}.base").read_text(encoding="utf-8")

@@ -184,7 +184,7 @@ FINDS = [{"kind": "track"}, {"query": "app database"}, {"query": "GATE maths", "
 def world(root: Path) -> list:
     """Claims, plans and decisions, then each kind of change in turn: a touch, a claim revised,
     a test result, a plan done, a claim by another AI app, a client switch."""
-    cli._init(root)
+    cli._init(root, layout="legacy")
     c = Core(Vault(root))
     ids = _plans(c)
     c.reads("base", PROMPTS, FINDS)

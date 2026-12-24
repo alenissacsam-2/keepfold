@@ -82,7 +82,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `verify-forgotten` | After a forget, check that no copy of the text is left in the notes folder or in ~/.keepfold (read-only; the report never shows the text) |
 | `retire-key` | Give up a forget key that is lost for good, so restores and imports are no longer refused for it; text forgotten under it can come back |
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
-| `vault release` | Turn a Keepfold Business team folder back into a plain notes folder |
+| `vault release` / `vault move-to-rooms` | Turn a Keepfold Business team folder back into a plain notes folder / move your notes into room folders (a dry run until `--apply`, `--undo` goes back) |
 | `migrate` | Move what Cortex (0.6.1 and older) left: settings, notes folder, AI-app connections |
 | `agent-text` | Every fixed text Keepfold shows an AI app, with its size per app |
 | `rollups` (`--since YYYY-MM`) | Write the week, month and year summary pages (code only, no model) |

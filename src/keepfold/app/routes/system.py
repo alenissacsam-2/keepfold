@@ -158,6 +158,56 @@ class SystemRoutes:
         self.warming = threading.Thread(target=warm, daemon=True, name="keepfold-app-warm-status")
         self.warming.start()
 
+    def _rooms(self) -> dict | None:
+        """The Notes folder board's room-folders row: whether the vault is in the room folders,
+        how many pages wait in old folders, and whether a move can be undone."""
+        from keepfold import layout, vault_format
+
+        if self.root is None or not (self.root / ".keepfold").is_dir():
+            return None
+        if vault_format.layout(self.root) != vault_format.ROOMS_LAYOUT:
+            return {"on": False}
+        return {
+            "on": True,
+            "left": layout.leftover(self._vault()),
+            "undo": (self.root / layout.JOURNAL).is_file(),
+        }
+
+    def rooms_plan(self, body: dict) -> dict:
+        """The dry run of the move into room folders, counts only, for the confirm."""
+        from keepfold import layout
+
+        v = self._vault()
+
+        def run(job):
+            p = layout.run(v)
+            return {
+                "ok": True,
+                "folders": len(p["renames"]),
+                "pages": p["pages"],
+                "links": p["pages_with_path_links"],
+                "clashes": len(p["in_both_folders"]),
+                "mb": p["vault_bytes"] // 2**20,
+                "free_mb": p["free_bytes"] // 2**20,
+            }
+
+        return self.jobs.start("Checking the room folders", "vault", run)
+
+    def rooms_move(self, body: dict) -> dict:
+        """Move the notes into room folders (a backup first), or with `undo` back."""
+        from keepfold import layout
+
+        v, undo = self._vault(), _bool(body, "undo")
+
+        def run(job):
+            job.say("moving your notes back" if undo else "backing up, then moving your notes")
+            out = layout.run(v, apply=True, undo=undo)
+            return {"ok": True, "undo": undo, "kept": len(out["kept"])}
+
+        return self.jobs.start(
+            "Moving back to kind folders" if undo else "Moving to room folders", "vault", run
+        )
+
     def vault(self) -> dict:
         from keepfold.session import git_choice
 
@@ -168,6 +218,7 @@ class SystemRoutes:
             **status.vault(self.root),
             "embed": status.embedding(),
             "git": {"enabled": git_choice()[0], "private_browsing": private},
+            "rooms": self._rooms(),
         }
 
     # ---- updates: checked and prepared quietly, applied only on a click ----

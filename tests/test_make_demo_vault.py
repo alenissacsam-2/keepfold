@@ -50,7 +50,9 @@ def test_demo_refuses_a_real_vault(tmp_path, monkeypatch):
     monkeypatch.setattr(taint, "config", lambda: {"vault": str(root)})
     with pytest.raises(SystemExit):
         demo.main([str(root)])
-    assert not list(EventLog(Vault(root)).iter_events())
+    assert not [
+        e for e in EventLog(Vault(root)).iter_events() if e["payload"].get("note") != "format"
+    ]
     monkeypatch.setattr(taint, "config", dict)
     EventLog(Vault(root)).append(
         session="cli",

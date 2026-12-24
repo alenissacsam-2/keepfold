@@ -7016,6 +7016,15 @@
     ],
     "plural": false
   },
+  "Keepfold backs up your notes first ({mb} MB used, {free} MB free). Close Obsidian before you start.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.": {
     "where": [
       "app"
@@ -8741,6 +8750,33 @@
     ],
     "plural": false
   },
+  "Move now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Move to room folders": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Move your notes into room folders?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Moved 3 notes.": {
     "where": [
       "app"
@@ -10391,7 +10427,7 @@
     ],
     "plural": false
   },
-  "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": {
+  "Nothing to pack yet: add lines to your core or preferences page.": {
     "where": [
       "app"
     ],
@@ -12909,6 +12945,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Room folders": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -16634,6 +16679,15 @@
     ],
     "plural": false
   },
+  "Undo the move": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Undo {client}’s session?": {
     "where": [
       "app"
@@ -18584,6 +18638,33 @@
     ],
     "plural": false
   },
+  "Your notes are back in one folder for each kind.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes are in room folders.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes are in room folders. Undo is under Room folders.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Your notes are in {path}": {
     "where": [
       "app"
@@ -18630,6 +18711,15 @@
     "plural": false
   },
   "Your notes live here as Markdown files.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes sit in one folder for each kind. Room folders gather them by purpose: you, goals, projects, knowledge, people and episodes. Note names and links stay the same, and you can undo it.": {
     "where": [
       "app"
     ],
@@ -21240,6 +21330,15 @@
     ],
     "plural": true
   },
+  "{n} file is in both an old and a new folder. Keepfold leaves it where it is if the two differ. | {n} files are in both an old and a new folder. Keepfold leaves them where they are if the two differ.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": true
+  },
   "{n} hour ago | {n} hours ago": {
     "where": [
       "app"
@@ -21422,6 +21521,24 @@
       "src/screens/review.tsx"
     ],
     "plural": false
+  },
+  "{n} note in {folders} folders will move. | {n} notes in {folders} folders will move.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": true
+  },
+  "{n} note is still in an old folder, probably from another device. Moving again puts it in its room. | {n} notes are still in old folders, probably from another device. Moving again puts them in their rooms.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": true
   },
   "{n} note | {n} notes": {
     "where": [
