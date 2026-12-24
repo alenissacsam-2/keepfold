@@ -76,6 +76,28 @@ def web_keys() -> dict:
     return d.get("keys", d)
 
 
+def _declared_keys(tree: ast.Module) -> set[str]:
+    """The string constants a module lists in `I18N_KEYS = (NAME, ...)`: texts it defines and
+    another module words with i18n.t(mod.NAME)."""
+    consts = {
+        n.targets[0].id: n.value.value
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        and isinstance(n.targets[0], ast.Name)
+        and isinstance(n.value, ast.Constant)
+        and isinstance(n.value.value, str)
+    }
+    return {
+        consts[e.id]
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "I18N_KEYS"
+        for e in n.value.elts
+        if isinstance(e, ast.Name) and e.id in consts
+    }
+
+
 def python_keys() -> set[str]:
     """Keys of t/tn/tc calls with literal arguments, in modules that import keepfold.i18n."""
     out: set[str] = set()
@@ -83,6 +105,7 @@ def python_keys() -> set[str]:
         if path == Path(i18n.__file__):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        out.update(_declared_keys(tree))
         if not any(
             (isinstance(n, ast.ImportFrom) and (n.module or "").endswith("i18n"))
             or (isinstance(n, ast.Import) and any(a.name.endswith("i18n") for a in n.names))

@@ -610,7 +610,7 @@ def _take(found, *, k: int, left: int, src: dict, sites: bool, reading, question
     already taken. (the passages, the keys seen)."""
     out, seen, taken = [], set(), []
     for p in found:
-        if _key(p) in seen or not src[_switch(p)]:
+        if _key(p) in seen or not src[_switch(p)] or p["path"].startswith(ROLLUPS):
             continue
         if sites and not reading.mentions(f"{p['title']}\n{p.get('_body') or p['text']}"):
             continue
@@ -1006,9 +1006,11 @@ def _attribute(sentence: str, nums: set[int], holds: list[set], asked: set) -> s
     return nums
 
 
+ROLLUPS = "rollups/"  # code-built period pages: they pad answers, so Chat never cites them
 SHOWN = "No local model answered, so these are the pages Keepfold's search found{why}:"
 FOUND = "These are the pages Keepfold's search found{why}:"  # Chat's own line says why
 SHOWN_NONE = "I couldn't find that in Keepfold{why}."
+I18N_KEYS = (NO_MODEL, SHOWN, FOUND, SHOWN_NONE)  # worded by Chat (the i18n check reads it)
 _KINDS = {"note": "note", "chat": "saved AI chat", "browse": "browsing", "file": "file"}
 _SEARCHED = (
     ("notes", "notes"),
@@ -1052,9 +1054,11 @@ def results(
     why: str = "",
     sources: dict | None = None,
     model_line: bool = True,
+    word=str,
 ) -> str:
     """The search results as the answer when no local model reads them: one plain line
-    (SHOWN; FOUND without `model_line`, when Chat says why itself), what the search understood
+    (SHOWN; FOUND without `model_line`, when Chat says why itself; `word` words each fixed
+    line: Chat passes i18n.t), what the search understood
     (`Query.explain`, when it understood a date, an order or a service), then a line per
     passage, its title, kind, day and first sentence (navigation lines skipped), cited [n];
     ordered by day when the question asks for the earliest or latest (outside its date
@@ -1073,8 +1077,8 @@ def results(
     said = [q.explain(any(p.get("outside") for p in found))] if q.explain() else []
     if not found:
         # `said`: the explain line every search path shares
-        return "\n".join([SHOWN_NONE.format(why=why), _searched_line(sources), *said])
-    out = [(SHOWN if model_line else FOUND).format(why=why), *said, ""]
+        return "\n".join([word(SHOWN_NONE).format(why=why), _searched_line(sources), *said])
+    out = [word(SHOWN if model_line else FOUND).format(why=why), *said, ""]
     out += [_result_line(n, p) for n, p in enumerate(found, 1)]
     return "\n".join(out)
 

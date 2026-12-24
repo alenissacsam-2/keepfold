@@ -457,8 +457,8 @@ def test_errors_are_events(vault, stream, monkeypatch):
     assert ev[-2]["no_model"] is True and ev[-2]["sources"]
     dead = localllm.Runner("ollama", "http://127.0.0.1:9", "m")  # nothing listens
     _, ev = _turn(vault, None, "car motor", dead)  # asked twice, then the pages searched
-    assert ev[-1]["t"] == "done" and ev[-2]["searched"] and not ev[-2]["sources"]
-    assert chat.SAID_NOTHING.format(model="m") in [e.get("s") for e in ev if e["t"] == "tok"]
+    assert ev[-1]["t"] == "done" and ev[-2]["sources"] and not ev[-2]["searched"]
+    assert any(e.get("s", "").startswith(chat.SAID_NOTHING.format(model="m")) for e in ev)
     monkeypatch.setattr(semantic, "_embedder", None)
     _, ev = _turn(vault, None, "car motor", dead)
     assert ev[0]["code"] == "not_set_up" and ev[0]["message"] == chat.NO_SEARCH_MODEL
@@ -537,9 +537,9 @@ def test_still_nothing_shows_the_pages_searched_and_stays_out_of_history(vault, 
     finally:
         s.close()
     assert len(s.bodies) == 2 and not [e for e in ev if e["t"] == "err"]
-    assert ev[-2]["sources"] == [] and 1 <= len(ev[-2]["searched"]) <= chat.SEARCHED
+    assert ev[-2]["sources"] and not ev[-2]["searched"]  # the passages are shown, cited
     saved = chat.load(vault, cid)
-    assert saved[-1]["text"] == chat.SAID_NOTHING.format(model="gemma3:2b")
+    assert saved[-1]["text"].startswith(chat.SAID_NOTHING.format(model="gemma3:2b"))
     assert saved[-1]["unanswered"] is True
     ok = stream("ollama", ["Engines [1]."])
     _turn(vault, cid, "car motor torque", ok.runner())
