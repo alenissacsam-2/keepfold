@@ -168,7 +168,7 @@ def _snapshot_changes(
         c
         for c in _status_paths(status.stdout)
         if (keep_private or not c.startswith(pre + PRIVATE_IGNORE))
-        and not c.startswith(pre + CHAT_ARCHIVE + "/")
+        and not c.startswith(tuple(f"{pre}{d}/" for d in (CHAT_ARCHIVE, Vault.ROOM_CHATS)))
     ]
     if status.returncode or not changed:
         return None

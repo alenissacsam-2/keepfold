@@ -13,7 +13,7 @@ from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import EventLog
 from keepfold.index import TRUNCATED
-from keepfold.vault import Vault
+from keepfold.vault import Vault, page_file
 
 __all__ = [
     "contract",
@@ -29,7 +29,7 @@ def contract(vault: Vault, domains: set, events=None, outside=None) -> str:
     the lines changed outside Keepfold (review.outside_lines over `events`, else the log)
     until the owner keeps them. `outside`: a function that gives that fold's result (core's K
     memo), used instead of the fold."""
-    p = vault.root / "me/teaching-contract.md"
+    p = page_file(vault.root, "me", "teaching-contract")
     raw = p.read_bytes().decode("utf-8") if p.is_file() else ""
     if raw:
         if outside is None:

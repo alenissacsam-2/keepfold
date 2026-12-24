@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from keepfold import callgate, seams
-from keepfold.vault import warm
+from keepfold.vault import page_key, warm
 
 from . import consts, dbutil
 from .consts import HIDING_KINDS
@@ -176,7 +176,7 @@ class _SyncMixin:
         antivirus scan). Kept for the parallel path too: 16 overlapping scans beat the 4
         workers' own, and their opens then hit scanned files. shortcut: one extra read per page;
         drop it if a quiet-box 50k run is faster without it."""
-        warm([t[2] for t in todo if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap])
+        warm([t[2] for t in todo if snap is None or page_key(t[2]) not in snap])
 
     def _drop_gone(self, drops: list[str], changed: set[str]) -> bool:
         """Drop the pages whose files are gone; True when one of them could hide other pages."""

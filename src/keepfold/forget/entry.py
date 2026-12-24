@@ -169,7 +169,7 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     seams.check(vault.root, "write")
     rows = scope._claim_rows(vault, page_, cid)
     pg = rows[0]["page"]
-    path = vault.root / "me" / f"{pg}.md"
+    path = vault.path_for("me", pg)
     gone: list[dict] = []
     tombstone.add(vault, [tombstone.claim_entry(pg, cid)], "line")  # a restore drops it again
 

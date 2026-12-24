@@ -24,7 +24,7 @@ from typing import NamedTuple
 
 from keepfold import foldcache, injection_indic
 from keepfold.unconfirmed import UNCONFIRMED
-from keepfold.vault import VaultError, invalid
+from keepfold.vault import VaultError, invalid, page_file
 
 # core: the pinned lines prime serves first (prime.core_lines); setup: the hardware and
 # software, served with the preferences
@@ -726,7 +726,7 @@ def rows(vault) -> list[dict]:
     """The claim rows (`parse`) of every claim page, any status."""
     out = []
     for page in PAGES:
-        p = vault.root / "me" / f"{page}.md"
+        p = page_file(vault.root, "me", page)
         try:
             text = p.read_bytes().decode("utf-8") if p.is_file() else ""
         except UnicodeDecodeError:  # saved as ANSI or UTF-16 by hand: skipped, as iter_notes does

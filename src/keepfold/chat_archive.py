@@ -1,7 +1,8 @@
-"""Imported AI chat pages live in archive/chats/ (vault.CHAT_ARCHIVE), a folder the vault's
-.gitignore keeps out of git, so they are in no new commit and no push. They stay `resource`
-pages (Vault.EXTRA_DIRS): iter_notes, the index, find, recall, Chat and the brain map read them
-as before, a private one stays private, and ids (so `[[id]]` links) never change.
+"""Imported AI chat pages live in archive/chats/ (vault.CHAT_ARCHIVE; 8-episodes/chats/ in the
+rooms layout, `Vault.chat_home`), a folder the vault's .gitignore keeps out of git, so they are in
+no new commit and no push. They stay `resource` pages (Vault.EXTRA_DIRS): iter_notes, the index,
+find, recall, Chat and the brain map read them as before, a private one stays private, and ids (so
+`[[id]]` links) never change.
 
 `move` takes the chat pages out of resources/ into the archive, through Vault.move (lock, temp
 file, os.replace). A chat page is what chat_import calls one: a resource whose Timeline line
@@ -18,13 +19,15 @@ resources/ until `keepfold chats archive` turns it back on.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 
 from keepfold import taint, topics
 from keepfold.vault import CHAT_ARCHIVE, ID_RE, Vault, VaultError
 
 MARKER = ".keepfold/chats-archived"
-IGNORE = CHAT_ARCHIVE + "/"
+IGNORE = CHAT_ARCHIVE + "/"  # the legacy layout's; `ignore_line` is the vault's own
 MAIN = Vault.KIND_DIRS["resource"]
+CHAT_DIRS = (CHAT_ARCHIVE, Vault.ROOM_CHATS)
 MESSAGE = "keepfold: chat pages leave git (moved to archive/chats/)"
 UNDO_MESSAGE = "keepfold: chat pages back in resources/"
 
@@ -35,9 +38,20 @@ def enabled() -> bool:
     return not (isinstance(a, dict) and a.get("chats_archive") is False)
 
 
-def folder() -> str | None:
-    """Where chat_import writes a new chat page: CHAT_ARCHIVE, or None (resources/)."""
-    return CHAT_ARCHIVE if enabled() else None
+def folder(vault: Vault | None = None) -> str | None:
+    """Where chat_import writes a new chat page: the vault's chat folder (`Vault.chat_home`;
+    CHAT_ARCHIVE without a vault), or None (resources/)."""
+    return (vault.chat_home() if vault else CHAT_ARCHIVE) if enabled() else None
+
+
+def ignore_line(vault: Vault) -> str:
+    """The .gitignore line that keeps this vault's chat folder out of git."""
+    return vault.chat_home() + "/"
+
+
+def _say(vault: Vault, text: str) -> str:
+    """A message that names the legacy chat folder, naming this vault's instead."""
+    return text.replace(CHAT_ARCHIVE, vault.chat_home())
 
 
 def _set(on: bool) -> None:
@@ -55,30 +69,43 @@ def ensure_ignored(vault: Vault) -> bool:
     if not ((vault.root / ".git").exists() or ignore.is_file()):
         return False
     old = ignore.read_bytes().decode("utf-8") if ignore.is_file() else ""
-    if IGNORE in old.splitlines():
+    if (line := ignore_line(vault)) in old.splitlines():
         return False
-    vault.write_text(ignore, old + ("" if old.endswith("\n") or not old else "\n") + IGNORE + "\n")
+    vault.write_text(ignore, old + ("" if old.endswith("\n") or not old else "\n") + line + "\n")
     return True
 
 
-def pages(vault: Vault, undo: bool = False) -> list[str]:
-    """Ids of the pages `move` moves: the chat pages in resources/, or (`undo`) every page in
-    the archive."""
+def _files(vault: Vault, undo: bool = False) -> list[Path]:
+    """The files `move` moves: the chat pages in resources/ (either layout's), or (`undo`) every
+    page in the chat folder (either layout's), by id."""
     if undo:
-        d = vault.root / CHAT_ARCHIVE
-        return (
-            sorted(p.stem for p in d.glob("*.md") if ID_RE.fullmatch(p.stem)) if d.is_dir() else []
+        return sorted(
+            (
+                p
+                for d in CHAT_DIRS
+                for p in (vault.root / d).glob("*.md")
+                if ID_RE.fullmatch(p.stem)
+            ),
+            key=lambda p: p.stem,
         )
     from keepfold.chat_import import _ledger, _pid  # lazy: chat_import imports this module
     from keepfold.events import EventLog
 
     auto = {_pid(e) for e in _ledger(EventLog(vault).iter_events()).values() if e.get("auto")}
-    main = vault.root / MAIN
+    main = {vault.root / d for d in vault.dirs("resource") if d not in CHAT_DIRS}
     return sorted(
-        n.id
-        for n in vault.iter_notes("resource")
-        if n.path.parent == main and (n.id in auto or topics.page_source(n.body))
+        (
+            n.path
+            for n in vault.iter_notes("resource")
+            if n.path.parent in main and (n.id in auto or topics.page_source(n.body))
+        ),
+        key=lambda p: p.stem,
     )
+
+
+def pages(vault: Vault, undo: bool = False) -> list[str]:
+    """Ids of the pages `move` moves (`_files`)."""
+    return [p.stem for p in _files(vault, undo)]
 
 
 def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
@@ -90,17 +117,18 @@ def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
 
     if dry_run:
         return {"ids": pages(vault, undo), "kept": [], "git": ""}
-    src, dst = (CHAT_ARCHIVE, MAIN) if undo else (MAIN, CHAT_ARCHIVE)
+    dst = vault.root / (vault.home("resource") if undo else vault.chat_home())
     with vault.job_lock(chat_import.LOCK, 5, chat_import.BUSY):  # no import writes meanwhile
         if not undo:
             ensure_ignored(vault)  # before the first page lands in the archive
-        moved, kept = [], []
-        for i in pages(vault, undo):
+        moved: list[tuple[Path, Path]] = []
+        kept = []
+        for src in _files(vault, undo):
             try:
-                vault.move(vault.root / src / f"{i}.md", vault.root / dst / f"{i}.md")
-                moved.append(i)
+                vault.move(src, dst / src.name)
+                moved.append((src, dst / src.name))
             except VaultError:
-                kept.append(i)
+                kept.append(src.stem)
         git = _git(vault, moved, undo)
         if undo:
             vault.remove(vault.root / MARKER)
@@ -110,7 +138,7 @@ def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
                 f"{datetime.now(UTC).isoformat(timespec='seconds')} {len(moved)}\n",
             )
     _set(not undo)
-    return {"ids": moved, "kept": kept, "git": git}
+    return {"ids": [s.stem for s, _ in moved], "kept": kept, "git": git}
 
 
 def auto(vault: Vault) -> dict | None:
@@ -136,34 +164,41 @@ def last_move(vault: Vault) -> dict | None:
     try:
         n = int(parts[1])
     except IndexError, ValueError:
-        d = vault.root / CHAT_ARCHIVE
-        n = sum(1 for _ in d.glob("*.md")) if d.is_dir() else 0
-    return {"day": parts[0][:10], "count": n, "folder": IGNORE, "undo": UNDO_HOW} if n else None
+        n = sum(1 for d in CHAT_DIRS for _ in (vault.root / d).glob("*.md"))
+    return (
+        {"day": parts[0][:10], "count": n, "folder": ignore_line(vault), "undo": UNDO_HOW}
+        if n
+        else None
+    )
 
 
-def _git(vault: Vault, ids: list[str], undo: bool) -> str:
+def _git(vault: Vault, moved: list[tuple[Path, Path]], undo: bool) -> str:
     """Archive: `git rm --cached` of the moved pages' tracked old paths, committed alone (what
     else is staged stays staged). Undo: the pages committed back. Only when the vault is a git
-    repo and git is on in settings."""
+    repo and git is on in settings. `moved`: (old path, new path) of each page."""
     from keepfold import session
 
     root = vault.root
-    if not ids or not (root / ".git").exists():
+    if not moved or not (root / ".git").exists():
         return ""
     if not session.git_choice()[0]:
         return "git is off in your settings: the vault's repo was left alone."
     if busy := session.git_busy(root):
         return f"git was left alone ({busy}); finish that in git, then commit the change."
     if undo:
-        sha = session._commit(vault, UNDO_MESSAGE, [root / MAIN / f"{i}.md" for i in ids])
+        sha = session._commit(vault, _say(vault, UNDO_MESSAGE), [new for _, new in moved])
         return f"git: committed them back into the vault's repo ({sha[:7]})." if sha else ""
     with vault.lock():
-        tracked = set(session._gitz(root, "ls-files", "-z", "--", MAIN).stdout.split("\0"))
-        rels = [r for i in ids if (r := f"{MAIN}/{i}.md") in tracked]
+        olds = [old.relative_to(root).as_posix() for old, _ in moved]
+        tracked = set(session._gitz(root, "ls-files", "-z", "--", *olds).stdout.split("\0"))
+        rels = [r for r in olds if r in tracked]
         if not rels:
             return "git: none of them was tracked in the vault's repo."
         spec = "\0".join(rels)
-        for args in (("rm", "--cached", "-q", "--ignore-unmatch"), ("commit", "-q", "-m", MESSAGE)):
+        for args in (
+            ("rm", "--cached", "-q", "--ignore-unmatch"),
+            ("commit", "-q", "-m", _say(vault, MESSAGE)),
+        ):
             r = session._gitz(
                 root, *args, "--pathspec-from-file=-", "--pathspec-file-nul", input=spec
             )

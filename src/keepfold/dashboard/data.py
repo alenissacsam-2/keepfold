@@ -43,7 +43,7 @@ from keepfold.dashboard.paths import PathInputs, path_rows
 from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _title, _today_ids
 from keepfold.events import EventLog, local_day
 from keepfold.render import plain
-from keepfold.vault import Vault, is_private, read_notes
+from keepfold.vault import Vault, is_private, page_file, read_notes
 
 YOU = "@you"  # not a valid note id, so it never collides with one
 EVIDENCE_SHOWN, WEEKS, MISTAKE_DAYS, BEFORE_DAYS = 10, 8, 30, 7
@@ -767,7 +767,7 @@ def _known(b: _Build, parsed: _Parsed) -> dict:
     # it reads only the events, the me notes and the claim pages' text (even one that won't parse)
     claimed = [
         p.read_bytes() if p.is_file() else None
-        for p in (b.vault.root / "me" / f"{c}.md" for c in claims.PAGES)
+        for p in (page_file(b.vault.root, "me", c) for c in claims.PAGES)
     ]
     return b.once(
         "know",

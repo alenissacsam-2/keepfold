@@ -213,11 +213,16 @@ def _labels(src: Source) -> set[str]:
     }
 
 
+def _resource_pages(vault: Vault):
+    """The *.md files of the resource folders (either layout's; the saved chats' folder aside)."""
+    return (p for d in Vault.main_dirs("resource") for p in (vault.root / d).glob("*.md"))
+
+
 def source_pages(vault: Vault, src: Source) -> list[Path]:
     """The pages earlier imports of `src`'s tier key wrote: resources/ pages whose header line
     (just under the title) is `Source: <one of its labels> · Date: …`."""
     labels, out = _labels(src), []
-    for p in sorted((vault.root / "resources").glob("*.md")):
+    for p in sorted(_resource_pages(vault)):
         try:  # an import page's frontmatter is short: its first 8 KB hold the header line
             with p.open("rb") as f:
                 head = f.read(8192).decode("utf-8", "replace").split("\n---\n", 1)[-1]
@@ -357,7 +362,7 @@ def _known_hashes(vault: Vault) -> dict[str, Path | None]:
     """sha -> the page that carries it."""
     return {
         h: p
-        for p in (vault.root / "resources").glob("*.md")
+        for p in _resource_pages(vault)
         for h in _HASH.findall(p.read_text("utf-8", errors="replace"))
     }
 
@@ -710,7 +715,7 @@ def edited_pages(vault: Vault, events) -> list[dict]:
     groups = defaultdict(list)
     # by_origin sources' labels (notes, voice memos): an `updates` page has no -2
     notes = {*importers.LABELS.values(), voice_memos.LABEL}
-    for p in sorted((vault.root / "resources").glob("*.md")):
+    for p in sorted(_resource_pages(vault)):
         text = p.read_text("utf-8", errors="replace")
         if (m := HEADER.search(text)) and m.group(3) and m.group(1) in notes:
             groups[m.group(1), m.group(3)].append(((m.group(2), len(p.stem), p.stem), p, text))

@@ -827,7 +827,9 @@ class AddTools(SyllabusTools):
             for k in self.vault.KIND_DIRS
         )
         root = self.vault.root
-        empty = not any((root / "notes").glob("*.md")) and not any((root / "concepts").glob("*.md"))
+        empty = not any(
+            any((root / d).glob("*.md")) for k in ("note", "concept") for d in self.vault.dirs(k)
+        )
         if not linked and not empty:
             raise invalid(
                 "A permanent note must link to at least one existing page: pass "

@@ -709,7 +709,8 @@ class Engine:
     # ---- helpers two or more tool groups share ----------------------------
 
     def _raw(self, rel: str) -> str:
-        p = self.vault.root / rel
+        # `me/<page>.md` is a page of the vault's layout (1-me/ in the rooms one)
+        p = self.vault.path_for("me", rel[3:-3]) if rel.startswith("me/") else self.vault.root / rel
         return p.read_bytes().decode("utf-8") if p.is_file() else ""
 
     def _rescan_mark(self) -> tuple:

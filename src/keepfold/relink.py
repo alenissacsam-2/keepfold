@@ -36,6 +36,7 @@ from keepfold.vault import (
     _split,
     _to_yaml,
     is_private,
+    logical,
     read_notes,
     truthy,
 )
@@ -113,9 +114,8 @@ def journal_up(vault: Vault, day: str) -> str | None:
 def hub_text(vault: Vault) -> str:
     """The people hub: a link per public people page; private pages are left out, as in
     index.md, so the hub never shows they exist."""
-    from keepfold.people import PREFIX  # lazy: people imports this module
-
-    rows = [f"- [[{PREFIX}{n.id}]]" for n in read_notes(vault, "person") if not is_private(n)]
+    folder = vault.home("person")  # people/, or 7-people/ in the rooms layout: Obsidian resolves it
+    rows = [f"- [[{folder}/{n.id}]]" for n in read_notes(vault, "person") if not is_private(n)]
     return (
         f'---\nid: "{HUB}"\ntitle: "People"\nkind: "note"\nnote_type: "structure"\n'
         "tags: []\nrelated: []\n---\n# People\n\n"
@@ -239,7 +239,12 @@ Fixes = dict[Path, list[tuple[str, Callable[[str], str]]]]
 def people_fixes(vault: Vault) -> Fixes:
     """Hub, `People: [[people]]` on me/profile and `Up: [[people]]` on each people page;
     nothing until the first people page (a forgotten last page still empties the hub)."""
-    pages = [p for p in sorted((vault.root / "people").glob("*.md")) if ID_RE.fullmatch(p.stem)]
+    pages = [
+        p
+        for d in Vault.dirs("person")
+        for p in sorted((vault.root / d).glob("*.md"))
+        if ID_RE.fullmatch(p.stem)
+    ]
     path = vault.path_for("note", HUB)
     if not pages and not path.is_file():
         return {}
@@ -282,7 +287,7 @@ def apply(vault: Vault, fixes: Fixes) -> Counter:
 
 # ---- the whole-vault pass (`keepfold relink`) -----------------------------------------------
 
-_KIND_OF = {d: k for k, d in Vault.KIND_DIRS.items()}
+_KIND_OF = {d: k for kinds in (Vault.KIND_DIRS, Vault.ROOM_DIRS) for k, d in kinds.items()}
 
 
 def _hidden(root: Path, path: Path, text: str) -> bool:
@@ -296,7 +301,7 @@ def _hidden(root: Path, path: Path, text: str) -> bool:
         fields = _load_fm(split[1]) if split else {}
     except Exception:  # YAML errors are not ValueErrors; broken frontmatter may say private
         return True
-    kind = _KIND_OF.get(parts[0]) if len(parts) == 2 else None
+    kind = _KIND_OF.get("/".join(parts[:-1]))
     return is_private(Note(path, kind, path.stem, fields, ""))
 
 
@@ -317,9 +322,9 @@ class _Names:
         self.by_name: dict[str, str] = {}
         for p in sorted(files, key=lambda p: (len(p.relative_to(root).parts), str(p))):
             rel = p.relative_to(root).as_posix()
-            keys = [rel.lower()]
+            keys = [rel.lower(), logical(rel).lower()]  # a link may name the legacy folder
             if p.suffix == ".md":
-                keys.append(rel[:-3].lower())
+                keys += [k[:-3] for k in keys]
             for k in keys:
                 self.by_path.setdefault(k, rel)
                 self.by_name.setdefault(k.rsplit("/", 1)[-1], rel)

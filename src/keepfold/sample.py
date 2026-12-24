@@ -35,6 +35,9 @@ SEED = [
 ]
 
 
+_KIND_OF = {d: k for k, d in Vault.KIND_DIRS.items()}
+
+
 def files() -> list[str]:
     """Vault-relative paths of the sample pages."""
     return sorted(p.relative_to(SAMPLE_DIR).as_posix() for p in SAMPLE_DIR.rglob("*.md"))
@@ -45,7 +48,8 @@ def seed(vault: Vault, now: datetime | None = None) -> tuple[list[str], list[str
     now = now or datetime.now(UTC)
     did, skipped = [], []
     for rel in files():
-        dest = vault.root / rel
+        folder, _, name = rel.partition("/")  # the sample's folders are the old layout's
+        dest = vault.path_for(_KIND_OF[folder], name.removesuffix(".md"))
         if dest.exists():
             skipped.append(rel)
         else:

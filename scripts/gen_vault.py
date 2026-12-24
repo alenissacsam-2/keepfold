@@ -1,7 +1,7 @@
 """A deterministic, rich synthetic vault for the scale bench.
 
     uv run python scripts/gen_vault.py --pages 50000 --seed 1 --out <dir>
-        [--plant tests/fixtures/bench]
+        [--plant tests/fixtures/bench] [--layout rooms]
 
 Per 50k pages: 30k notes, 8k resources, 6k chat pages, 3k concept pages in 40 domains (the
 domain pages count among them), 2k mistakes, 1k people and journal days; and about two events a
@@ -75,6 +75,7 @@ class Gen:
         from keepfold.vault import Vault
 
         self.atomic, self.v = atomic, Vault(root)
+        self.homes = {k: self.v.home(k) for k in Vault.KIND_DIRS}  # the stamp picks the layout
         self.rng = random.Random(seed)
         total, self.cum = 0.0, []
         for r in range(len(VOCAB)):
@@ -132,7 +133,7 @@ class Gen:
         writer (temp file, fsync, os.replace). write_text's path resolve and secret scan cost
         ~3 ms a page, and the words are 6-letter syllable strings that match no secret."""
         text = page_text(pid, fields, body)
-        d = self.v.root / (folder or self.v.KIND_DIRS[kind])
+        d = self.v.root / (folder or self.homes[kind])
         if d not in self.dirs:
             d.mkdir(parents=True, exist_ok=True)
             self.dirs.add(d)
@@ -393,15 +394,38 @@ class Gen:
         return len(ev)
 
 
+def _stamp(root: Path, rooms: bool) -> None:
+    """The `rooms-1` format stamp, so the vault reads and writes the room folders; a legacy vault
+    has none (the lock's run state is deleted below, and a missing stamp is legacy)."""
+    from keepfold import vault_format
+
+    stamp = root / vault_format.STAMP
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    if rooms:
+        stamp.write_text(
+            json.dumps(vault_format.with_layout({"format": 1}, vault_format.ROOMS_LAYOUT)),
+            encoding="utf-8",
+        )
+
+
 def generate(
-    root: Path, pages: int, seed: int = 1, plant: Path | None = None, events_per_page: float = 2.0
+    root: Path,
+    pages: int,
+    seed: int = 1,
+    plant: Path | None = None,
+    events_per_page: float = 2.0,
+    *,
+    layout: str = "legacy",
 ) -> dict:
-    """Write the vault under `root` (an existing or new folder; no page id may clash). Returns
-    {counts, planted, events, bytes, notes (note ids, for a bench to edit)}."""
+    """Write the vault under `root` (an existing or new folder; no page id may clash), in the
+    `legacy` kind folders or the `rooms` ones. Returns {counts, planted, events, bytes, notes
+    (note ids, for a bench to edit)}."""
     if (root / ".keepfold").exists():  # its state is deleted below: never run over a real vault
         raise ValueError(f"{root} holds a vault's .keepfold; generate only builds new bench vaults")
     n = counts(pages)
     root.mkdir(parents=True, exist_ok=True)
+    rooms = layout == "rooms"
+    _stamp(root, rooms)
     g = Gen(root, seed)
     with g.v.lock():  # one lock for the whole run: every write below re-enters it
         c = n["concept"]
@@ -410,11 +434,13 @@ def generate(
         g.people_and_journal(n["people_journal"])
         g.notes_and_resources("note", n["note"])
         g.notes_and_resources("resource", n["resource"])
-        g.notes_and_resources("resource", n["chat"], folder="archive/chats")
+        g.notes_and_resources("resource", n["chat"], folder=g.v.chat_home())
         planted = g.plant(plant) if plant else 0
         ev = g.events(round(pages * events_per_page))
     # the lock leaves its run's state behind (pid, host): not part of the vault's bytes
     shutil.rmtree(root / ".keepfold", ignore_errors=True)
+    if rooms:
+        _stamp(root, True)
     return {"counts": n, "planted": planted, "events": ev, "bytes": g.bytes, "notes": g.notes}
 
 
@@ -423,12 +449,13 @@ def main() -> None:
     ap.add_argument("--pages", type=int, default=10_000)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plant", type=Path, help="copy this bench corpus in (tests/fixtures/bench)")
+    ap.add_argument("--layout", choices=("legacy", "rooms"), default="legacy")
     ap.add_argument("--out", type=Path, required=True, help="an empty or new folder")
     a = ap.parse_args()
     if a.out.is_dir() and any(a.out.iterdir()):
         raise SystemExit(f"{a.out} is not empty")
     t = time.perf_counter()
-    r = generate(a.out, a.pages, a.seed, a.plant)
+    r = generate(a.out, a.pages, a.seed, a.plant, layout=a.layout)
     print(
         f"{a.pages} pages (+{r['planted']} planted), {r['events']} events, "
         f"{r['bytes'] / 2**20:.1f} MB in {time.perf_counter() - t:.1f} s: {a.out}",

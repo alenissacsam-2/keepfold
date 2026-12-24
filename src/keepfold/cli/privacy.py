@@ -454,3 +454,46 @@ def access_cmd(
         )
     if not rows:
         typer.echo(f"no access in the last {days} days")
+
+
+@vault_app.command("move-to-rooms")
+@cli_command
+def vault_move_to_rooms(
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Do the move; without it, only say what would change.")
+    ] = False,
+    undo: Annotated[
+        bool, typer.Option("--undo", help="Move a vault in the rooms layout back to kind folders.")
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Move the vault's folders into numbered rooms (1-me, 4-knowledge/concepts, ...).
+
+    A dry run unless --apply: it lists the folders, counts and settings and changes nothing. With
+    --apply it makes a backup first, renames the folders, then flips the layout last; page ids and
+    links stay the same and a stopped run resumes when you run it again. Close Obsidian first.
+    An older Keepfold opens a rooms vault read-only. --undo moves everything back."""
+    from keepfold import layout
+
+    v = open_vault(vault)
+    out = layout.run(v, apply=apply, undo=undo)
+    if out.get("dry_run"):
+        for r in out["renames"]:
+            typer.echo(f"  {r['from']}/ -> {r['to']}/  ({r['pages']} pages)")
+        for what in (*out["bases"], *out["settings"]):
+            typer.echo(f"  changes {what}")
+        typer.echo(
+            f"{out['pages']} pages in {len(out['renames'])} folders; "
+            f"{out['pages_with_path_links']} pages with a path link to rewrite; "
+            f"{len(out['in_both_folders'])} files in both an "
+            f"old and a new folder; {out['vault_bytes'] // 2**20} MB, "
+            f"{out['free_bytes'] // 2**20} MB free for the backup."
+        )
+        typer.echo("Dry run: nothing changed. Run it again with --apply to move.")
+        return
+    typer.echo(f"Backup first: {out['backup']}")
+    if out["kept"]:
+        typer.echo(f"Left in place ({len(out['kept'])}, another file of that name is there):")
+        for rel in out["kept"][:10]:
+            typer.echo(f"  {rel}")
+    typer.echo("Moved back to kind folders." if undo else f"Moved to rooms. Undo: {out['undo']}")

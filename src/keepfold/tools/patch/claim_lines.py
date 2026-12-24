@@ -228,7 +228,7 @@ class ClaimLines:
         def add(t: str) -> str:  # an owner's edit made meanwhile is reread, not lost
             return t if f"## {month}" in t.splitlines() else t.rstrip("\n") + f"\n\n## {month}\n"
 
-        self.vault.update_text(self.vault.root / "me" / "portrait.md", add, "# Portrait\n")
+        self.vault.update_text(self.vault.path_for("me", "portrait"), add, "# Portrait\n")
 
     def _voice_section(self, audience: str) -> None:
         """Me/voice.md gets its `## <audience>` heading on first use, before `## Past`."""

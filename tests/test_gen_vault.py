@@ -135,3 +135,21 @@ def test_a_planted_corpus_is_there_and_deterministic(gen, tmp_path):
     gen.generate(tmp_path / "b", 100, seed=1, plant=FIXTURE)
     assert a["planted"] == 1018 and hashes(tmp_path / "a") == hashes(tmp_path / "b")
     assert len(list(Vault(tmp_path / "a").iter_notes())) == 100 + 1018
+
+
+def test_the_rooms_layout_holds_the_same_pages_in_room_folders(gen, built, tmp_path):
+    """`--layout rooms`: the same ids and bytes per page, under the room folders (a rooms-1
+    stamp is the one file in `.keepfold/`), every page read back by the vault's own readers."""
+    legacy, _ = built
+    root = tmp_path / "rooms"
+    gen.generate(root, N, seed=1, layout="rooms")
+    assert not any((root / d).exists() for d in ("concepts", "notes", "people", "archive"))
+    assert (root / "4-knowledge" / "concepts").is_dir() and (root / "8-episodes" / "chats").is_dir()
+    assert [p.name for p in (root / ".keepfold").iterdir()] == ["format.json"]
+    v, was = Vault(root), Vault(legacy)
+    for kind in Vault.ROOM_DIRS:
+        assert sorted(n.id for n in v.iter_notes(kind)) == sorted(
+            n.id for n in was.iter_notes(kind)
+        )
+    rel = lambda r: {p.name: p.read_bytes() for p in r.rglob("*.md")}  # noqa: E731
+    assert rel(root) == rel(legacy)

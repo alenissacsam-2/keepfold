@@ -105,7 +105,8 @@ def check_me_pages(root: Path) -> tuple[str, str, str, str]:
     """Pages added by later versions (e.g. me/voice.md) on an older vault."""
     from keepfold.cli import ME_PAGES  # cli imports doctor at module level
 
-    missing = [rel for rel in ME_PAGES if not (Path(root) / rel).exists()]
+    v = Vault(root)  # a `me/<page>.md` is the page of the vault's layout (1-me/ in the rooms one)
+    missing = [rel for rel in ME_PAGES if not v.path_for("me", rel[3:-3]).exists()]
     if missing:
         return (
             "WARN",
@@ -310,7 +311,7 @@ def check_claims(root: Path) -> tuple[str, str, str, str]:
 def check_contract_size(root: Path) -> tuple[str, str, str, str]:
     """WARN when the teaching contract is longer than `keepfold_start` serves."""
     name = "Teaching contract size"
-    p = Path(root) / "me" / "teaching-contract.md"
+    p = Vault(root).path_for("me", "teaching-contract")
     n = len(p.read_bytes().decode("utf-8")) if p.is_file() else 0  # whole file, before scoping
     if n > CONTRACT_MAX_CHARS:
         return (

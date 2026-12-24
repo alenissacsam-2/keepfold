@@ -208,7 +208,7 @@ def capture(root: Path, corpus: dict) -> dict:
     from ulid import ULID
 
     from keepfold import chat_import, chats, claims, fact_harvest, safety_net
-    from keepfold.vault import Vault
+    from keepfold.vault import Vault, logical
 
     now = datetime.now(UTC).replace(microsecond=0)
     old = now.timestamp() - 3600
@@ -280,7 +280,7 @@ def capture(root: Path, corpus: dict) -> dict:
 
     rows = claims.rows(v)
     pages = {
-        p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+        logical(p.relative_to(root).as_posix()): p.read_text(encoding="utf-8")
         for p in root.rglob("*.md")
         if ".keepfold" not in p.parts
     }

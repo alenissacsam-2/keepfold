@@ -11,7 +11,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from keepfold.vault import in_temp_folder
+from keepfold.vault import CHAT_ARCHIVE, Vault, in_temp_folder
 
 __all__ = [
     "_DATE",
@@ -184,15 +184,18 @@ def imports(root: Path | None = None) -> dict:
     if root is not None:
         from keepfold import importers
 
-        res = root / "resources"
-        notes = [p for k in importers.LABELS for p in res.glob(f"{k}-*.md")]
-        cal = list(res.glob("calendar-*.md"))
+        # the resource folders of either layout, not the saved chats' (their own folder)
+        res = [
+            root / d for d in Vault.dirs("resource") if d not in (CHAT_ARCHIVE, Vault.ROOM_CHATS)
+        ]
+        notes = [p for k in importers.LABELS for d in res for p in d.glob(f"{k}-*.md")]
+        cal = [p for d in res for p in d.glob("calendar-*.md")]
         events = 0
         for p in cal:
             with contextlib.suppress(OSError):
                 events += sum(x.startswith("- ") for x in p.read_text("utf-8").splitlines())
         more = {
-            k: [p for g in globs for p in res.glob(g)]
+            k: [p for g in globs for d in res for p in d.glob(g)]
             for k, globs in (
                 ("docs", ("docs-*.md",)),
                 ("repos", ("repo-*.md",)),
