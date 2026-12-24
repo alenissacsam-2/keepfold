@@ -37,7 +37,7 @@ Keepfold finds its block by those lines when it updates or removes it. To remove
 - A tool or argument that is removed or renamed, a changed type, an optional argument made required, a dropped enum value or a changed default fails the tests.
 - Not frozen: tool descriptions, the server instructions and the `display` text.
 
-**The set of tools.** The set of tools is not final. The setting `mcp.tools` picks `all` (the default) or `five`, a short list that an AI app lists instead. Both lists are in the snapshot, and the contract rules above cover both. This page does not promise which tools `all` lists in a later 1.x, or that `five` stays the short option. It does not name individual tools. The snapshot is the list.
+**The set of tools.** The set of tools is not final. The setting `mcp.tools` picks `all`, `student` (ten tools, the student edition's default) or `five`, a shorter list that an AI app lists instead. The tools of each list are in the snapshot, and the contract rules above cover them. This page does not promise which tools `all` lists in a later 1.x, or that `student` and `five` stay the short options. It does not name individual tools. The snapshot is the list.
 
 ## What plugins can rely on: the seams
 

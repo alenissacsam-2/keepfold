@@ -182,5 +182,9 @@ def test_listing_alone_records_nothing_and_instructions_are_unchanged(vroot):
     assert xray.rows(Vault(vroot)) == []
     server = mcp_server.build_server(Vault(vroot))
     assert server.instructions == mcp_text.INSTRUCTIONS and len(server.instructions) <= 2000
-    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):  # 3 Dec: tests, plans
+    for text in (  # 3 Dec: tests, plans
+        mcp_text.INSTRUCTIONS,
+        mcp_text.INSTRUCTIONS_FIVE,
+        mcp_text.INSTRUCTIONS_STUDENT,
+    ):
         assert "assessment, track" in text

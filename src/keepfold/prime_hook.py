@@ -382,11 +382,12 @@ def _crash(e: BaseException) -> None:
 
 
 def _five(root, name: str) -> bool:
-    """Does the app that names itself `name` over MCP get the "five" tools?"""
+    """Does the app that names itself `name` over MCP get the "five" tools (or the student set,
+    which lists them too)?"""
     from keepfold import profiles
     from keepfold.vault import Vault
 
-    return profiles.tools(Vault(root), name) == "five"
+    return profiles.tools(Vault(root), name) in profiles.FIVE_LIKE
 
 
 def ring(root) -> list[dict]:
@@ -633,10 +634,11 @@ def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
         # before `out` is handed over: the process may exit as soon as it is
         if seen is None or ids:
             xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr.get("rank"))
-        if out and profiles.tools(vault, client) == "five":  # prime's own lines
-            from keepfold import tools5
+        if out and (tool_set := profiles.tools(vault, client)) in profiles.FIVE_LIKE:
+            from keepfold import tools5  # prime's own lines
 
-            out = tools5.prose(out)  # the hook sees no MCP study session
+            # the hook sees no MCP study session, but the student set always lists the study tools
+            out = tools5.prose(out, study=tool_set == "student")
         box["out"] = out, ids
     except Exception as e:  # noqa: BLE001  (no traceback on stderr; nudge instead)
         _crash(e)

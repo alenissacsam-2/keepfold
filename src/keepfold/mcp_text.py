@@ -77,11 +77,26 @@ INSTRUCTIONS_FIVE = (
     "- Only the user starts a study session or a mock interview: /keepfold."
 )
 
+# INSTRUCTIONS_FIVE for the "student" set, which also lists keepfold_ask and keepfold_grade: the
+# answers are graded, not logged as self_report
+STUDENT_LINE_STUDENT = STUDENT_LINE_FIVE.replace("log the answer at once", "grade answers at once")
+INSTRUCTIONS_STUDENT = INSTRUCTIONS_FIVE.replace(
+    "their answers (keepfold_log kind='self_report')",
+    "their answers (keepfold_ask, keepfold_grade)",
+).replace(STUDENT_LINE_FIVE, STUDENT_LINE_STUDENT)
+# (instructions, its student bullet) per tool set
+_TEXTS = {
+    "all": (INSTRUCTIONS, STUDENT_LINE),
+    "five": (INSTRUCTIONS_FIVE, STUDENT_LINE_FIVE),
+    "student": (INSTRUCTIONS_STUDENT, STUDENT_LINE_STUDENT),
+}
 
-def instructions_for(five: bool, student: bool) -> str:
-    """The server instructions for a client of the "five" profile or not, in the Student
-    edition or another (Personal, Business): only the Student edition gets STUDENT_LINE."""
-    text, line = (INSTRUCTIONS_FIVE, STUDENT_LINE_FIVE) if five else (INSTRUCTIONS, STUDENT_LINE)
+
+def instructions_for(profile: str, student: bool) -> str:
+    """The server instructions for a client of tool set `profile` (profiles.TOOLS), in the
+    Student edition or another (Personal, Business): only the Student edition gets the student
+    bullet."""
+    text, line = _TEXTS[profile]
     return text if student else text.replace(line, "")
 
 
@@ -259,21 +274,23 @@ def _study_open(core: Keepfold) -> bool:
 
 def _shape(profile: str, out: dict, study: bool = False, student: bool = True) -> None:
     """The wire `initialize` or `tools/list` result `out` for a client of `profile`, in place.
-    "all": as before the profiles (keepfold_write unlisted). "five": write.FIVE (and a --private
-    server's browse search), with FIVE_DESCRIPTIONS, recall and read taking keepfold_chats'
-    arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE;
-    `student` False (Personal, Business): the instructions without STUDENT_LINE;
-    always tools5.START; while a study session is open (`study`), also tools5.STUDY, which
-    tools/list_changed announces (the `tools.listChanged` capability, "five" only)."""
+    "all": as before the profiles (keepfold_write unlisted). "five" and "student": write.FIVE (and a
+    --private server's browse search), with FIVE_DESCRIPTIONS, recall and read taking
+    keepfold_chats' arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and
+    their own instructions; `student` False (Personal, Business): the instructions without the
+    student bullet; always tools5.START. "five": while a study session is open (`study`), also
+    tools5.STUDY, which tools/list_changed announces (the `tools.listChanged` capability, "five"
+    only; needs a host that honours it). "student": tools5.STUDY always, no list_changed."""
     if "tools" not in out:
         if out.get("instructions") == INSTRUCTIONS:
-            out["instructions"] = instructions_for(profile == "five", student)
+            out["instructions"] = instructions_for(profile, student)
         if profile == "five" and isinstance(
             tools := (out.get("capabilities") or {}).get("tools"), dict
         ):
             tools["listChanged"] = True
         return
-    if profile != "five":
+    study = study or profile == "student"
+    if profile not in profiles.FIVE_LIKE:
         out["tools"] = [t for t in out["tools"] if t.get("name") != "keepfold_write"]
         return
     chats_props = next(

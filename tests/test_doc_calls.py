@@ -206,6 +206,15 @@ def test_five_texts_name_only_the_five(five_tools):
     assert named <= set(FIVE), named - set(FIVE)  # prose mentions too, not only calls
 
 
+def test_student_instructions_name_only_the_student_set(tools, five_tools):
+    student = {k: v for k, v in {**tools, **five_tools}.items() if k in {*FIVE, *tools5.STUDY}}
+    assert len(student) == 10
+    bad, seen = lint(student, [("INSTRUCTIONS_STUDENT", mcp_text.INSTRUCTIONS_STUDENT)])
+    assert seen >= 5 and not bad, "\n".join(bad)
+    named = set(re.findall(r"\bkeepfold_[a-z_]+", mcp_text.INSTRUCTIONS_STUDENT))
+    assert named <= set(student), named - set(student)
+
+
 # the skill's tools "five" has no equivalent for (the study sessions, the reflect pack, find's
 # kinds, context's overview, as_me): an open owner question, so its five variant keeps them
 SKILL_ONLY = {
