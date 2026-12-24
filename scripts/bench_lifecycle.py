@@ -74,6 +74,7 @@ import bench_search as bs
 from keepfold import chat_import, claims, logwriter, mcp_server, semantic
 from keepfold import forget as forget_mod
 from keepfold.tools import engine
+from keepfold.tools.patch.gates import NO_LOG_PAGES
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -189,7 +190,12 @@ class Live:
         """A tool through the server's own wrapper (session, catalog, errors as results)."""
         # a revise or retire the world's user confirms is their own click: a model's relayed
         # one waits for Approve (tools.patch._relay_unsaid)
-        self.k.app_clicks = kw.get("op") in ("revise", "retire") and bool(kw.get("user_confirmed"))
+        # (so is a line on core, setup or portrait: a relayed yes there needs a chat log, which a
+        # bench world has no turns for)
+        guarded = str(kw.get("id", "")).removeprefix("me/") in NO_LOG_PAGES
+        self.k.app_clicks = bool(kw.get("user_confirmed")) and (
+            kw.get("op") in ("revise", "retire") or guarded
+        )
         return self.k._call(name, getattr(self.k, name), kw)
 
     def ref(self, v):
@@ -234,7 +240,15 @@ class Live:
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
-                env=os.environ,
+                # a relative PYTHONPATH (src) must still find this checkout from the other cwd
+                env={
+                    **os.environ,
+                    "PYTHONPATH": os.pathsep.join(
+                        os.path.abspath(x)
+                        for x in os.environ.get("PYTHONPATH", "").split(os.pathsep)
+                        if x
+                    ),
+                },
                 cwd=self.root.parent,
             )
             if p.returncode:

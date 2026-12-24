@@ -986,7 +986,6 @@
   "Nothing to change.": "മാറ്റാൻ ഒന്നുമില്ല.",
   "Nothing to check yet. Check again in a moment.": "പരിശോധിക്കാൻ ഇതുവരെ ഒന്നുമില്ല. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും പരിശോധിക്കൂ.",
   "Nothing to count.": "എണ്ണാൻ ഒന്നുമില്ല.",
-  "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": "പാക്ക് ചെയ്യാൻ ഇതുവരെ ഒന്നുമില്ല: me/core.md അല്ലെങ്കിൽ me/preferences.md-ൽ വരികൾ ചേർക്കൂ.",
   "Nothing was installed; update again any time.": "ഒന്നും ഇൻസ്റ്റാൾ ചെയ്തില്ല; എപ്പോൾ വേണമെങ്കിലും വീണ്ടും അപ്ഡേറ്റ് ചെയ്യാം.",
   "Nothing was served.": "ഒന്നും നൽകിയില്ല.",
   "Nothing would be served.": "ഒന്നും നൽകില്ല.",
@@ -2825,10 +2824,6 @@
     "other": "മറ്റ് ചാറ്റുകളിൽ നിന്നുള്ള {n} സന്ദേശങ്ങൾ അവഗണിച്ചു."
   },
   "Nothing to pack yet: add lines to your core or preferences page.": "പാക്ക് ചെയ്യാൻ ഇതുവരെ ഒന്നുമില്ല: നിങ്ങളുടെ core അല്ലെങ്കിൽ preferences പേജിൽ വരികൾ ചേർക്കൂ.",
-  "An AI app asked to retire a line you wrote or confirmed.": "ഒരു AI ആപ്പ്, നിങ്ങൾ എഴുതിയതോ സ്ഥിരീകരിച്ചതോ ആയ ഒരു വരി അവസാനിപ്പിക്കാൻ ആവശ്യപ്പെട്ടു.",
-  "Retire moves it to your past lines. Dismiss keeps it.": "അവസാനിപ്പിച്ചാൽ ഇത് നിങ്ങളുടെ മുൻ വരികളിലേക്ക് മാറും. ഒഴിവാക്കിയാൽ ഇത് നിലനിൽക്കും.",
-  "Undo cancels the removal. The line stays in your past lines.": "അൺഡൂ നീക്കം റദ്ദാക്കും. വരി നിങ്ങളുടെ മുൻ വരികളിൽ തുടരും.",
-  "Undone. Nothing will be removed.": "അൺഡൂ ചെയ്തു. ഒന്നും നീക്കം ചെയ്യില്ല.",
   "Keepfold backs up your notes first ({mb} MB used, {free} MB free). Close Obsidian before you start.": "Keepfold ആദ്യം നിങ്ങളുടെ കുറിപ്പുകളുടെ ബാക്കപ്പ് എടുക്കും ({mb} MB ഉപയോഗത്തിൽ, {free} MB ബാക്കി). തുടങ്ങുംമുമ്പ് Obsidian അടയ്ക്കുക.",
   "Move now": "ഇപ്പോൾ മാറ്റുക",
   "Move to room folders": "റൂം ഫോൾഡറുകളിലേക്ക് മാറ്റുക",

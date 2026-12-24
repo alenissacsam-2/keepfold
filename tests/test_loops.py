@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import run
+from test_chat_log import serve  # an MCP client that names itself a Claude app
 
 from keepfold import loops
 from keepfold.catalog import Catalog
@@ -54,7 +55,7 @@ def test_loop_add_find_order_and_status(root):
         bad = await call(
             "keepfold_add", {"kind": "loop", "title": "X", "fields": {"loop_type": "dream"}}
         )
-        assert bad["error"] == "invalid_argument"
+        assert bad.get("error") == "invalid_argument", bad
         await call(
             "keepfold_patch",
             {"id": "loops/try-bitmask-dp", "op": "set_field", "target": "status", "text": "done"},
@@ -212,7 +213,7 @@ def test_resurfaced_event_takes_effect(root):
         assert r["recorded"] == 1
         assert (await call("keepfold_find", {"kind": "resurface"}))["items"] == []
         bad = await call("keepfold_log", {"kind": "resurfaced", "payload": {"ids": []}})
-        assert bad["error"] == "invalid_argument"
+        assert bad.get("error") == "invalid_argument", bad
         out = await call("keepfold_reflect")
         assert out["resurface"] == []
 
@@ -279,6 +280,9 @@ def test_portrait_patch_needs_confirmation(root):
     month = day()[:7]
 
     async def body(call):
+        chat = (await call("keepfold_prime", {"prompt": "my portrait"}))["chat"]
+        turn = {"chat": chat, "user": "write A quieter month. in my portrait", "gist": "ok"}
+        await call("keepfold_log", {"kind": "chat_turn", "payload": turn})  # a yes needs the log
         q = await call(
             "keepfold_patch",
             {
@@ -300,7 +304,7 @@ def test_portrait_patch_needs_confirmation(root):
                 "user_confirmed": True,
             },
         )
-        assert bad["error"] == "invalid_argument"
+        assert bad.get("error") == "invalid_argument", bad
         ok = await call(
             "keepfold_patch",
             {
@@ -313,7 +317,7 @@ def test_portrait_patch_needs_confirmation(root):
         )
         assert ok["changed"]
 
-    run(root, body)
+    serve(root, body)
     text = (root / "me" / "portrait.md").read_text("utf-8")
     assert f"## {month}\nA quieter month. (confirmed {day()})" in text.replace("\r\n", "\n")
     assert "A quieter month." in (root / "inbox.md").read_text("utf-8")

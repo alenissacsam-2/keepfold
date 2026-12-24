@@ -64,6 +64,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `claims` (`--summary`, `--unasked`) | Lines about you: all, how well Keepfold knows you per page, or saved without asking |
 | `chats` / `import-chats` | Past chats / import a claude.ai export |
 | `clip <address>...` | Save web pages as vault pages (`--file`, `--dry-run`, `--tier`) |
+| `bot` (`setup`, `pair`, `on`, `off`) | A Telegram bot for your phone: capture, what is due, the daily review |
 | `import-clients <path> --source tally\|gst` | Tally exports or GST returns, one folder per client under clients/ in your notes folder (owner only by default) |
 | `digest` | Review chats imported since the last digest; each topic you confirm is a touch, never a grade |
 | `harvest status` | Progress of learning from your old chats, and undo commands |

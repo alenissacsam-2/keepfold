@@ -987,7 +987,6 @@
   "Nothing to change.": "बदलने को कुछ नहीं।",
   "Nothing to check yet. Check again in a moment.": "अभी जाँचने को कुछ नहीं। थोड़ी देर में फिर जाँचें।",
   "Nothing to count.": "गिनने को कुछ नहीं।",
-  "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": "अभी पैक करने को कुछ नहीं: me/core.md या me/preferences.md में लाइनें जोड़ें।",
   "Nothing was installed; update again any time.": "कुछ इंस्टॉल नहीं हुआ; जब चाहें फिर अपडेट करें।",
   "Nothing was served.": "कुछ नहीं दिया गया।",
   "Nothing would be served.": "कुछ नहीं दिया जाता।",
@@ -2826,10 +2825,6 @@
     "other": "दूसरी चैट के {n} संदेशों को अनदेखा किया गया।"
   },
   "Nothing to pack yet: add lines to your core or preferences page.": "अभी पैक करने को कुछ नहीं: अपने core या preferences पेज में लाइनें जोड़ें।",
-  "An AI app asked to retire a line you wrote or confirmed.": "किसी AI ऐप ने आपकी लिखी या पक्की की हुई एक पंक्ति को रिटायर करने को कहा।",
-  "Retire moves it to your past lines. Dismiss keeps it.": "रिटायर करने पर यह आपकी पिछली पंक्तियों में चली जाती है। खारिज करने पर यह रहती है।",
-  "Undo cancels the removal. The line stays in your past lines.": "अनडू हटाना रद्द करता है। पंक्ति आपकी पिछली पंक्तियों में रहती है।",
-  "Undone. Nothing will be removed.": "अनडू हो गया। कुछ नहीं हटाया जाएगा।",
   "Keepfold backs up your notes first ({mb} MB used, {free} MB free). Close Obsidian before you start.": "Keepfold पहले आपके नोट्स का बैकअप लेता है ({mb} MB इस्तेमाल में, {free} MB खाली)। शुरू करने से पहले Obsidian बंद कर दें।",
   "Move now": "अभी ले जाएँ",
   "Move to room folders": "रूम फ़ोल्डरों में ले जाएँ",

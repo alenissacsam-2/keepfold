@@ -90,7 +90,7 @@ def test_missing_git_warns(tmp_path, home, monkeypatch):
     root = tmp_path / "vault"
     out = run("setup", "--vault", root, "--no-sample", *FLAGS).output
     assert "git not found" in out and "created  git init" not in out
-    assert not (root / ".git").exists() and (root / "me" / "profile.md").is_file()
+    assert not (root / ".git").exists() and Vault(root).path_for("me", "profile").is_file()
 
 
 def test_dry_run_touches_nothing(tmp_path, home):

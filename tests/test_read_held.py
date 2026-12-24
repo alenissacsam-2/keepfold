@@ -48,8 +48,12 @@ def _read(root, id, client=APP, **kw) -> dict:
 
 
 def _patch(root, id, target, text, client=APP, **kw):
+    app = _app(root, client)
+    if kw.get("user_confirmed"):  # a relayed yes on a guarded page counts only with the chat log
+        turn = {"user": f"add this to my {id}: {text}", "gist": "ok"}
+        app._call("keepfold_log", app.keepfold_log, {"kind": "chat_turn", "payload": turn})
     out = _call(
-        _app(root, client),
+        app,
         "keepfold_patch",
         id=f"me/{id}",
         op="append_to_section",

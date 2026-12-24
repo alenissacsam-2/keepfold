@@ -690,7 +690,7 @@ def test_a_pack_row_shows_its_size_chips_one_pressed_at_a_time_the_changed_note_
         [],
         None,
     )
-    assert i["detail"] == "Nothing to pack yet: add lines to me/core.md or me/preferences.md."
+    assert i["detail"] == "Nothing to pack yet: add lines to your core or preferences page."
     assert none is None  # the text stays folded until asked for
     assert area[:3] == [True, 12, n[1500]] and area[5] == "General pack text" and area[7] is True
     assert focused == [0, n[1500]]  # focusing selects all of it
