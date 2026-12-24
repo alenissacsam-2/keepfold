@@ -3304,6 +3304,16 @@
     ],
     "plural": false
   },
+  "Could link to {title}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "Could not be read; close that browser and scan again.": {
     "where": [
       "app"
@@ -4224,6 +4234,7 @@
     "files": [
       "src/dash/brain/Legend.tsx",
       "src/dash/brain/List.tsx",
+      "src/dash/brain/Rails.tsx",
       "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
@@ -4559,6 +4570,16 @@
     ],
     "files": [
       "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Every note is linked to another.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -5423,6 +5444,16 @@
     ],
     "plural": false
   },
+  "Front": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
+    ],
+    "plural": false
+  },
   "Full": {
     "where": [
       "app"
@@ -5478,6 +5509,16 @@
     ],
     "files": [
       "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Gaps": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -5972,6 +6013,16 @@
     ],
     "files": [
       "src/shell/Privacy.tsx"
+    ],
+    "plural": false
+  },
+  "Hide topics": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
     ],
     "plural": false
   },
@@ -8202,6 +8253,26 @@
     ],
     "plural": false
   },
+  "Link it": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
+  "Linked": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "Linked from {n} note this week | Linked from {n} notes this week": {
     "where": [
       "app",
@@ -8229,6 +8300,16 @@
     ],
     "files": [
       "src/dash/brain/Drawer.tsx"
+    ],
+    "plural": false
+  },
+  "Linked to {title}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -8277,6 +8358,16 @@
     ],
     "files": [
       "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Lists": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -9637,6 +9728,16 @@
     ],
     "plural": false
   },
+  "No page is wanted by two notes.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "No playbook covers this yet. Copy a starter playbook below to give it a tools list.": {
     "where": [
       "app"
@@ -9796,6 +9897,16 @@
     ],
     "plural": false
   },
+  "No topic changed this week.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "No topics yet": {
     "where": [
       "app",
@@ -9803,6 +9914,16 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "No two topics are missing a link.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -10358,6 +10479,16 @@
     ],
     "plural": false
   },
+  "Nothing is due to review.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "Nothing is due today.": {
     "where": [
       "app",
@@ -10650,6 +10781,7 @@
     "files": [
       "src/EgressDialog.tsx",
       "src/SettingsIndex.tsx",
+      "src/dash/brain/ViewMenu.tsx",
       "src/kit/State.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
@@ -11360,6 +11492,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Orphans": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": false
   },
@@ -14565,6 +14707,16 @@
     ],
     "plural": false
   },
+  "Side": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
+    ],
+    "plural": false
+  },
   "Similar meaning": {
     "where": [
       "app",
@@ -14649,6 +14801,36 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Slice": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
+    ],
+    "plural": false
+  },
+  "Slice and hide topics": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
+    ],
+    "plural": false
+  },
+  "Slice position": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
     ],
     "plural": false
   },
@@ -16417,6 +16599,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Rails.tsx",
       "src/dash/home/Kept.tsx",
       "src/dash/study/Study.tsx",
       "src/screens/tonight.tsx"
@@ -16587,6 +16770,16 @@
     ],
     "files": [
       "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Top": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/ViewMenu.tsx"
     ],
     "plural": false
   },
@@ -17615,6 +17808,16 @@
     ],
     "plural": false
   },
+  "Wanted": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "Warm-up": {
     "where": [
       "app",
@@ -17861,6 +18064,26 @@
     ],
     "plural": false
   },
+  "What connects these?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
+  "What connects {a} and {b}?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": false
+  },
   "What did I decide about the exam date?": {
     "where": [
       "app"
@@ -18034,9 +18257,11 @@
   },
   "What to look at": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/Rails.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -19760,6 +19985,16 @@
       "src/ago.ts"
     ],
     "plural": false
+  },
+  "linked from {n} note | linked from {n} notes": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
+    ],
+    "plural": true
   },
   "local model not running": {
     "where": [
@@ -21917,6 +22152,16 @@
     ],
     "files": [
       "src/dash/home/Due.tsx"
+    ],
+    "plural": true
+  },
+  "{n} page changed | {n} pages changed": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Rails.tsx"
     ],
     "plural": true
   },

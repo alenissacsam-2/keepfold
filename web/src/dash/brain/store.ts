@@ -8,6 +8,7 @@ export type Sel = { kind: 'cluster' | 'page'; id: string } | { kind: 'site'; id:
 export type Layer = 'due' | 'recent' | 'sites' | null;
 export type View = 'brain' | 'galaxy' | 'map' | 'list';
 export type Look = 'low' | 'balanced' | 'high';
+export type Slab = { axis: 0 | 1 | 2; pos: number } | null; // axis: 0 side to side, 1 top to bottom, 2 front to back; pos 0 to 1
 export const LOOKS: Look[] = ['low', 'balanced', 'high'];
 // Look quality is kept in the old Look panel's key, which holds only the style keys that differ from the default (the default tier, balanced, is no entry).
 const LOOK_KEY = 'keepfold.brain.style';
@@ -28,6 +29,8 @@ export const bk = createStore({
   full: false, // the 3D stage fills the window (E; Esc leaves)
   lens: false, // the Memory lens (R): each concept glows by how well it is remembered today
   look: savedLook(), // the engine's render quality
+  hide: [] as string[], // topics kept off the 3D stages, the key's list and the rails (a shared screen); never kept past this page load
+  slab: null as Slab, // the 3D slicing slab: where along which axis the pages are bright
   q: '', // the filter field's text
   layer: null as Layer, // the key's chips: only what is due, only what was kept in the last hour, or only the websites (the rest dims)
   state: null as string | null, // only the concepts in this study state (the Study tiles open the page this way)
@@ -56,6 +59,8 @@ export const toggleFull = () => { const s = bk.get(); if (s.full || is3d(s)) bk.
 export const leaveFull = () => { if (bk.get().full) bk.set({ full: false }); };
 export const toggleLens = () => { const s = bk.get(); if (is3d(s)) bk.set({ lens: !s.lens }); };
 export const setLook = (look: Look) => { keepLook(look); bk.set({ look }); };
+export const toggleHidden = (cluster: string) => { const h = bk.get().hide; bk.set({ hide: h.includes(cluster) ? h.filter((c) => c !== cluster) : [...h, cluster] }); };
+export const setSlab = (slab: Slab) => bk.set({ slab });
 export const setFilter = (q: string) => bk.set({ q });
 export const clearFilters = () => bk.set({ q: '', layer: null, state: null, preset: 'all', tag: '', cluster: '' });
 export const pick = (sel: Sel) => bk.set({ sel });

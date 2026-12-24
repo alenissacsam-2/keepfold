@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fitBounds, labelBudget, safeArea, zoomAbout, zoomLevel } from '../src/dash/brain/camera.ts';
 import { clusterAt, layoutOf, nearest, SLOTS, BUCKETS } from '../src/dash/brain/layout.ts';
+import { countOf, firstRail, hasRails, slugWords, visibleRails } from '../src/dash/brain/railRows.ts';
 import { agoOf, filterMask, fold, HOUR, inPreset, isDue, keptAt, keptLastHour, sortRows, wordsOf } from '../src/dash/brain/rules.ts';
 
 test('the safe area: the bar and 16, the drawer and 16 only when open, the ask bar and 16, 16 on the left', () => {
@@ -141,4 +142,45 @@ test('an empty brain makes an empty layout, and 2,000 memories lay out and answe
   assert.equal(L.n, 2000);
   assert.equal(found, Math.ceil(2000 / 7));
   assert.ok(performance.now() - t0 < 500);
+});
+
+// ---- the rails (railRows.ts) ----
+const RAILS_FULL = {
+  week: [{ c: 'a', n: 3 }, { c: 'b', n: 1 }],
+  orphans: { n: 5, rows: [{ id: 'o1', to: 'hub' }, { id: 'o2', to: 'secret-hub' }, { id: 'o3' }] },
+  gaps: { n: 2, rows: [{ a: 'a', b: 'b', tag: 'x' }, { a: 'a', b: 'c', tag: 'y' }] },
+  due: { n: 4, rows: [{ id: 'd1' }, { id: 'd2' }] },
+  stubs: { n: 3, rows: [{ id: 'missing-one', n: 2, by: ['o1', 'p1'] }, { id: 'missing-two', n: 2, by: ['p1', 'h1'] }] },
+};
+const owner = { o1: 'a', o2: 'a', o3: 'b', hub: 'a', 'secret-hub': 'c', d1: 'a', d2: 'c', p1: 'b', h1: 'c' };
+const clusterOf = (id) => owner[id];
+
+test('rails: nothing hidden changes nothing but drops a page the dashboard does not show', () => {
+  const r = visibleRails(RAILS_FULL, (id) => (id === 'o3' ? undefined : owner[id]), []);
+  assert.deepEqual(r.orphans.rows.map((x) => x.id), ['o1', 'o2']);
+  assert.equal(r.orphans.n, 4);
+  assert.equal(visibleRails(RAILS_FULL, clusterOf, []).week.length, 2);
+});
+
+test('rails: a hidden topic is in no list, no suggestion points into it and no missing page cited by it is named', () => {
+  const r = visibleRails(RAILS_FULL, clusterOf, ['c']);
+  assert.deepEqual(r.orphans.rows, [{ id: 'o1', to: 'hub' }, { id: 'o2' }, { id: 'o3' }]); // o2's suggestion pointed into the hidden topic
+  assert.deepEqual(r.due.rows, [{ id: 'd1' }]);
+  assert.equal(r.due.n, 3);
+  assert.deepEqual(r.gaps.rows, [{ a: 'a', b: 'b', tag: 'x' }]);
+  assert.deepEqual(r.stubs.rows.map((x) => x.id), ['missing-one']); // missing-two is cited from a hidden topic's page
+  const hiddenA = visibleRails(RAILS_FULL, clusterOf, ['a']);
+  assert.deepEqual(hiddenA.week, [{ c: 'b', n: 1 }]);
+  assert.ok(!JSON.stringify(hiddenA).includes('"o1"') && !JSON.stringify(hiddenA).includes('"d1"'));
+});
+
+test('rails: the first rail with something in it opens, and a snapshot with no rails shows none', () => {
+  assert.equal(firstRail(RAILS_FULL), 'week');
+  assert.equal(firstRail({ ...RAILS_FULL, week: [] }), 'orphans');
+  assert.equal(firstRail({ week: [], orphans: { n: 0, rows: [] }, gaps: { n: 0, rows: [] }, due: { n: 0, rows: [] }, stubs: { n: 0, rows: [] } }), 'week');
+  assert.equal(hasRails(undefined), false);
+  assert.equal(hasRails({ week: [] }), false);
+  assert.equal(hasRails(RAILS_FULL), true);
+  assert.equal(countOf(RAILS_FULL, 'wanted'), 3);
+  assert.equal(slugWords('binary-search_tree'), 'binary search tree');
 });

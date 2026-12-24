@@ -164,4 +164,5 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/xray/ack": "xray_ack",
     "/api/tonight/undo": "tonight_undo",
     "/api/capture": "capture",
+    "/api/brain/link": "brain_link",
 }
