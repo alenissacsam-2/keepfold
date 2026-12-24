@@ -318,3 +318,19 @@ def export_open_cmd(
     pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
     out = export_notes.open_sealed(file, dest, pw)
     typer.echo(f"Unpacked to {out}")
+
+
+@export_app.command("skill")
+@cli_command
+def export_skill_cmd(
+    playbook: Annotated[str, typer.Argument(help="The id of one of your playbooks.")],
+    dest: ExportNotesDest,
+    vault: VaultOpt = None,
+) -> None:
+    """One playbook as a SKILL.md folder other AI apps can run.
+
+    Writes DEST/<name>/SKILL.md (agentskills.io). Private playbooks, and an AI app's playbooks
+    you have not confirmed, are refused."""
+    from keepfold import skillfile
+
+    typer.echo(f"wrote {skillfile.export(open_vault(vault), playbook, dest)}")
