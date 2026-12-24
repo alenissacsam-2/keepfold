@@ -24,3 +24,9 @@ export default function LocalBadge() {
     </PrivacyPill>
   );
 }
+
+/** The pill the dashboard's page heads draw in the live document (shell/search.ts PillContext): the same button, or the plain pill until the egress list is in, so Home never shows none. */
+export function LivePill() {
+  const e = useStore(app).egress;
+  return e && Array.isArray(e.rows) ? <LocalBadge /> : <PrivacyPill />;
+}

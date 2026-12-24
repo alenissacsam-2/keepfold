@@ -4,8 +4,7 @@ import { useMedia } from '../hooks';
 import { t } from '../i18n';
 import { dateLine, useNow } from './phase';
 import { PrivacyPill } from './Privacy';
-import { HeadExtraContext, SearchContext } from './search';
-import { LIVE } from '../dash/mode';
+import { HeadExtraContext, PillContext, SearchContext } from './search';
 
 type Props = {
   /** the h1: a greeting on Home (see `greeting`), the page's name elsewhere */
@@ -36,8 +35,9 @@ export default function PageHead({ title, lead, id, date = false, pill, lock, ma
   const phone = useMedia('(max-width: 767.98px)');
   const onSearch = useContext(SearchContext);
   const extra = useContext(HeadExtraContext);
-  // the dashboard's pill leads to the same dialog as the app's: a live page links to it, a snapshot (no app) just says it
-  const showPill = pill === undefined ? <PrivacyPill href={LIVE ? '/manage#egress' : undefined} /> : pill;
+  const livePill = useContext(PillContext);
+  // the dashboard's pill is the app's button in a live page (PillContext); a snapshot (no app) just says it
+  const showPill = pill === undefined ? livePill ?? <PrivacyPill /> : pill;
   const backInTop = !!back && !date; // no date line: the back link takes its place, so the top row is the same height with or without it
   return (
     <header className="ks-head">

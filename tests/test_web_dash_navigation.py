@@ -81,8 +81,8 @@ def test_the_root_serves_the_dashboard_under_the_app_csp_with_the_templating_fil
     )
     assert (
         b"{{" not in raw
-        and f'src="./dash.js?v={server.build_id()}"'.encode() in raw
-        and f'href="./dash.css?v={server.build_id()}"'.encode() in raw
+        and f'src="./next.js?v={server.build_id()}"'.encode() in raw
+        and f'href="./next.css?v={server.build_id()}"'.encode() in raw
     )
     assert server.reopen().encode() in raw
     for name, ctype in (("dash.js", server._JS), ("dash.css", server._CSS)):
@@ -94,7 +94,7 @@ def test_the_root_serves_the_dashboard_under_the_app_csp_with_the_templating_fil
     raw = call(live, "GET", "/", token=False)[2]
     assert (
         live.token.encode() not in raw
-        and f"dash.js?v={server.build_id()}".encode() in raw
+        and f"next.js?v={server.build_id()}".encode() in raw
         and b"{{" not in raw
     )
     assert call(live, "GET", "/api/home", token=False)[0] == 401  # the API still needs the key
@@ -240,27 +240,41 @@ def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land
         r"Good (morning|afternoon|evening), Asha", v[14][0]
     )  # Home's h1 is the greeting (by the clock)
     clean(out)
-    # You, Timeline and Help moved to the app: the live page follows them there
+    # You, Timeline and Help are pages of the app group: the live page follows them in place (the sections.ts aliases), with no document load
     route = (DASH_SRC / "route.ts").read_text(encoding="utf-8")
-    assert "you: '/manage#settings/about'" in route and "timeline: '/manage#tonight'" in route
-    assert "help: '/manage#settings'" in route
+    assert "location.replace" not in route and "OTHER" not in route
+    aliases = (DASH_SRC.parent / "sections.ts").read_text(encoding="utf-8")
+    assert (
+        "you: 'about'" in aliases
+        and "timeline: 'tonight'" in aliases
+        and "help: 'settings'" in aliases
+    )
     out = run_page(
         tmp_path,
         url,
         [
             READY,
-            {"op": "eval", "js": "location.hash = '#timeline'; 0", "skip": True},
-            until("location.pathname === '/manage' && !!document.querySelector('main h1')", 15000),
-            ev("[location.pathname, location.hash, document.querySelector('main h1').textContent]"),
+            {"op": "eval", "js": "window.__same = 1; location.hash = '#timeline'; 0", "skip": True},
+            until(
+                "location.hash === '#tonight' && !!document.querySelector('main h1:not([hidden] *)')",
+                15000,
+            ),
+            ev(
+                "[window.__same, location.hash, document.querySelector('main h1:not([hidden] *)').textContent]"
+            ),
         ],
         init=[STUB],
     )
-    assert out["vals"][-1] == ["/manage", "#tonight", "Today\u2019s wrap-up"]
+    assert out["vals"][-1] == [
+        1,
+        "#tonight",
+        "Today\u2019s wrap-up",
+    ]  # the same document: the sentinel survived
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_sidebar_is_the_apps_too_links_that_leave_the_page_are_plain_and_the_active_row_is_neutral(
+def test_the_sidebar_is_the_apps_too_every_row_is_a_hash_link_and_the_active_row_is_neutral(
     tmp_path, url
 ):
     out = run_page(
@@ -286,11 +300,11 @@ def test_the_sidebar_is_the_apps_too_links_that_leave_the_page_are_plain_and_the
     assert v[1] == [
         ["Home", "#home"],
         ["Brain", "#brain"],
-        ["Chat", "/manage#chat"],
+        ["Chat", "#chat"],
         ["Study", "#study"],
-        ["Needs you", "/manage#review"],
-        ["Wrap-up", "/manage#tonight"],
-        ["Vault & Settings", "/manage#settings"],
+        ["Needs you", "#review"],
+        ["Wrap-up", "#tonight"],
+        ["Vault & Settings", "#settings"],
     ]
     assert len(v[2]) == 1 and v[2][0][1] in (
         "none",

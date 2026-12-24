@@ -5,6 +5,7 @@ import { useStore } from '../../store';
 import { useLayer } from '../layers';
 import { LIVE } from '../mode';
 import { route } from '../route';
+import { where } from '../../shell/nav';
 import { dash } from '../store';
 import { stageCaption } from '../../solar';
 import HomeDock from '../home/HomeDock';
@@ -52,7 +53,7 @@ export default function Brain() {
   const { home } = useStore(dash);
   const s = useStore(bk);
   const { failed } = useStore(h3);
-  const onBrain = useStore(route).current === 'brain';
+  const here = useStore(where).g === 'dash', onBrain = useStore(route).current === 'brain' && here; // not while the app group is on screen
   const started = useRef(false); // the engine is made the first time the page is shown, never while Home is: it is the heavy part
   if (onBrain) started.current = true;
   useLayer(!!s.sel && onBrain, unpick);

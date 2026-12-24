@@ -280,8 +280,8 @@ def test_the_start_steps_are_rows_with_a_button_and_the_first_is_the_one_ember(
         assert [r[1] for r in v["rows"]] == ["Add history", "Connect", "Ask Chat"]
     assert [r[2] for r in v["rows"]] == ["primary", "secondary", "secondary"]
     assert [r[3] for r in v["rows"][1:]] == [
-        "/manage#connect",
-        "/manage#setup" if edition == "student" else "/manage#chat",
+        "#connect",
+        "#setup" if edition == "student" else "#chat",
     ]
     assert (
         v["ember"] == 1

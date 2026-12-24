@@ -43,7 +43,7 @@ export const placeOf = (id: PageId | null): 'chat' | 'review' | 'tonight' | 'set
 export const hashOf = (id: PageId): string => (isSub(id) ? `#settings/${id}` : '#' + id);
 
 // words an old link may carry (the app's own messages and the docs name them)
-const ALIAS: Record<string, PageId> = { updates: 'status', help: 'settings', 'import-claude': 'setup' };
+const ALIAS: Record<string, PageId> = { updates: 'status', help: 'settings', 'import-claude': 'setup', you: 'about', timeline: 'tonight' };
 /** A hash (without the #) to a page, or null when it names none. */
 export function parseHash(h: string): PageId | null {
   const id = h.startsWith('settings/') ? h.slice(9) : h;

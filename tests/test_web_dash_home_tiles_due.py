@@ -225,7 +225,7 @@ def test_ai_activity_names_apps_in_plain_words_with_two_letter_monograms_and_the
         init=app(student(), NEEDS + xray),
     )
     v = out["by"]
-    assert v["h"] == "AI activity" and v["link"] == "/manage#xray"
+    assert v["h"] == "AI activity" and v["link"] == "#xray"
     assert v["who"][0].startswith("Keepfold local agent asked") and v["who"][1].startswith(
         "Claude Code asked"
     )

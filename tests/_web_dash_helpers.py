@@ -145,8 +145,8 @@ def clean(out: dict) -> None:
     )
 
 
-# the dashboard's places are the sidebar links that stay on this page (the others point at /manage)
-PLACES = "[...document.querySelectorAll('.ks-side a.ks-item')].filter((a) => a.getAttribute('href').startsWith('#'))"
+# the dashboard group's places among the sidebar rows (every row is a hash link now: one document holds the app's pages too)
+PLACES = "[...document.querySelectorAll('.ks-side a.ks-item')].filter((a) => /^#(home|brain|study)$/.test(a.getAttribute('href')))"
 
 
 TABS = f"{PLACES}.map((a) => a.textContent.trim())"

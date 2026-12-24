@@ -64,24 +64,33 @@ def test_no_token_401_and_the_page_takes_it_from_the_url(app):
 
 
 def test_home_is_the_live_dashboard(app):
-    """`/` is the dashboard filled live from /api/home: no inline script or style and no data
-    in the page; its files load without the key; every API call still needs it."""
+    """`/` is the one document (the page /manage serves, which draws Home from the address),
+    filled live from /api/home: no inline script or style and no data in the page; its files
+    load without the key; every API call still needs it."""
     status_, _, raw, r = call(app, "GET", f"/?t={app.token}", token=False)
     assert status_ == 200 and b'id="data"' not in raw and b"{{" not in raw
     assert b"<script>" not in raw and b"<style>" not in raw and b"http-equiv" not in raw
-    for name in ("dash.css", "dash.js"):
+    for name in ("next.css", "next.js"):
         assert f"./{name}?v={server.build_id()}".encode() in raw
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
         assert st == 200 and body == (server.WEB / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
-    # the old page's files and the trial route are gone (the engine is inside dash.js)
+    assert (
+        b"dash.js" not in raw and raw == call(app, "GET", f"/manage?t={app.token}", token=False)[2]
+    )
+    # the snapshot's build is still served, though no live page loads it
+    for name in ("dash.css", "dash.js"):
+        st, _, body, rr = call(app, "GET", f"/{name}", token=False)
+        assert st == 200 and body == (server.WEB / name).read_bytes()
+        assert rr.getheader("Content-Security-Policy") == server.CSP
+    # the old page's files and the trial route are gone (the engine is inside next.js and dash.js)
     for gone in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js", "next-dash"):
         assert call(app, "GET", f"/{gone}")[0] == 404, gone
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
     raw = call(app, "GET", "/?t=wrong", token=False)[2]
-    assert app.token.encode() not in raw and f"./dash.js?v={server.build_id()}".encode() in raw
+    assert app.token.encode() not in raw and f"./next.js?v={server.build_id()}".encode() in raw
     assert call(app, "GET", "/api/home", token=False)[0] == 401
     assert call(app, "GET", "/api/home/version", token="wrong")[0] == 401
     assert call(app, "GET", "/api/home/version")[0] == 200

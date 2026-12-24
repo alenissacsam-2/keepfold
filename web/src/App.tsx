@@ -2,7 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect } from 'react';
 import JobLine from './JobLine';
 import AppPrivateLock from './AppPrivateLock';
-import LocalBadge from './LocalBadge';
+import LocalBadge, { LivePill } from './LocalBadge';
 import Section from './Section';
 import SettingsIndex from './SettingsIndex';
 import SpaceSlot from './SpaceSlot';
@@ -22,22 +22,33 @@ import { loadSection } from './lifecycle';
 import Reconnecting from './Reconnecting';
 import { openPalette } from './palette';
 import { boot, route, show } from './route';
+import { useDash } from './dash/App';
+import { openPalette as openDashPalette } from './dash/layers';
+import { show as showDash } from './dash/route';
 import { META, SETTINGS, isSub, placeOf } from './sections';
 import { useStore } from './store';
 import BackLink from './shell/BackLink';
 import { arrive } from './shell/scroll';
 import PageHead from './shell/PageHead';
+import { ITEMS, where, type NavId } from './shell/nav';
+import { PillContext } from './shell/search';
 import Shell from './shell/Shell';
 
 // Keeps a thought through the app's own capture route (the phone's + opens the sheet that calls this).
 const capture = (text: string) => api('/api/capture', { text }).then(() => undefined);
 
-// The shell: the glass sidebar (a tab bar under 768 px), the page head with the privacy pill, the page, the job line, the
-// toasts, the confirm dialog and the gone banner. A page with no screen yet is one sheet that links to the current app.
+// The one document: one Shell (the glass sidebar, a tab bar under 768 px, the page head with the privacy pill, the job line, the toasts, the confirm
+// dialog and the gone banner) hosting two groups of pages. Home, Brain and Study are the dashboard group (dash/App.tsx's useDash); Chat, Needs you,
+// Wrap-up and Vault & Settings are the app group. A click on the sidebar changes the group inside this document, so nothing reloads: both groups
+// stay mounted (the other one hidden), and a page already seen comes back as it was. `where` (shell/nav.ts) says which group is on screen.
+const nav = (id: NavId) => (ITEMS[id].entry === 'dash' ? showDash(id) : show(id, true));
 export default function App() {
   const { current, focusSeq } = useStore(route);
   const st = useStore(app);
-  const gone = st.gone;
+  const g = useStore(where).g, onApp = g === 'app';
+  const d = useDash(!onApp);
+  const gone = onApp ? st.gone : null; // the gone banner and the inert page belong to the app group; Home keeps its own read-only chip
+  const appEdition = st.edition === 'student' ? 'student' : 'memory';
 
   useEffect(() => {
     const wantEgress = location.hash === '#egress'; // read before boot, which rewrites an unknown hash
@@ -81,7 +92,7 @@ export default function App() {
 
   // a click on the sidebar moves focus to the page's h1 and the page to the top (INVENTORY 2.0)
   useEffect(() => {
-    if (!focusSeq) return;
+    if (!focusSeq || !onApp) return;
     document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
     arrive(current); // the top, or where this page was left on a way back (shell/scroll.ts)
   }, [focusSeq]);
@@ -96,36 +107,44 @@ export default function App() {
           href="#main"
           onClick={(e) => {
             e.preventDefault();
-            const h1 = document.querySelector<HTMLElement>('main h1');
+            const h1 = document.querySelector<HTMLElement>(onApp ? 'main h1' : `#view-${d.current} h1`);
             h1?.focus();
             h1?.scrollIntoView({ block: 'start' });
           }}
         >
           {t('Skip to the section')}
         </a>
-        <Shell
-          here="app"
-          edition={st.edition === 'student' ? 'student' : 'memory'}
-          current={placeOf(current)}
-          onNavigate={(id) => show(id, true)}
-          onSearch={openPalette}
-          live
-          review={st.review}
-          inert={!!gone}
-          capture={embedded() ? undefined : capture}
-          sideSlot={<SpaceSlot />}
-          sheetExtra={<AppPrivateLock />}
-          head={meta && <PageHead back={isSub(current) ? <BackLink href="#settings" onGo={() => show('settings', true)}>{SETTINGS.title}</BackLink> : undefined} title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
-          notice={gone && <GoneBanner text={gone} />}
-          after={<><Announcer /><JobLine /></>}
-        >
-          {current === 'settings' ? <SettingsIndex /> : current && <Section id={current} />}
-        </Shell>
+        <PillContext.Provider value={<><Reconnecting /><LivePill /></>}>
+          <Shell
+            here={g}
+            edition={d.edition ?? appEdition}
+            current={onApp ? placeOf(current) : d.current}
+            onNavigate={nav}
+            onSearch={onApp ? openPalette : openDashPalette}
+            live
+            review={onApp ? st.review : d.review}
+            inert={!!gone}
+            capture={embedded() ? undefined : capture}
+            sideSlot={<SpaceSlot />}
+            sheetExtra={onApp ? <AppPrivateLock /> : d.sheetExtra}
+            head={onApp && meta && <PageHead back={isSub(current) ? <BackLink href="#settings" onGo={() => show('settings', true)}>{SETTINGS.title}</BackLink> : undefined} title={meta.title} lead={meta.lede} date={false} lock={<AppPrivateLock />} pill={<><Reconnecting /><LocalBadge /></>} />}
+            notice={onApp ? gone && <GoneBanner text={gone} /> : d.notice}
+            headExtra={onApp ? undefined : d.headExtra}
+            dock={onApp ? undefined : d.dock}
+            busy={onApp ? undefined : d.busy}
+            after={<><Announcer />{onApp && <JobLine />}</>}
+          >
+            {/* both groups stay mounted, the other hidden: a page already seen is back as it was, with no skeleton and no new fetch */}
+            <div className="dgroup" hidden={onApp}>{d.body}</div>
+            <div hidden={!onApp}>{current === 'settings' ? <SettingsIndex /> : current && <Section id={current} />}</div>
+          </Shell>
+        </PillContext.Provider>
         <ToastHost />
         <ConfirmHost />
         <EgressDialog />
         <AppPalette />
         <WelcomeDialog />
+        {!onApp && d.overlays}
       </ToastProvider>
     </Tooltip.Provider>
   );

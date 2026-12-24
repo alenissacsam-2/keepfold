@@ -269,8 +269,9 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     # the app's own calls are api.ts (the key header, gone() on a refusal) and its /api/job probe
     # (is the app up when a request got no answer); Chat's two raw ones are
     # the NDJSON answer stream and the file upload (a body that is not JSON, a stream
-    # that is read), both to /api; capture.ts and dash/api.ts fetch from their own bundles
-    assert len(re.findall(r"\bfetch\(", js)) == 4
+    # that is read), both to /api; dash/api.ts (the dashboard group's calls) is the fifth;
+    # capture.ts has its own bundle
+    assert len(re.findall(r"\bfetch\(", js)) == 5
     src = ROOT / "web" / "src"
     named = [
         p.relative_to(src).as_posix()

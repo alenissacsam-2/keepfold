@@ -11,7 +11,7 @@ type Step = { title: string; sub: string; go: string; href?: string; onGo?: () =
 // "Add a test": the dock is where a test is told to Keepfold, so the button points the box at an example line and puts the cursor in it (HomeDock.tsx listens).
 // A phone has no dock: Chat takes the line there.
 function askDock() {
-  if (!document.querySelector('.ks-dock-input')) { location.assign('/manage#chat'); return; }
+  if (!document.querySelector('.ks-dock-input')) { location.hash = '#chat'; return; }
   document.dispatchEvent(new CustomEvent('kf:dock-hint', { detail: t('Tell Keepfold: DSA exam on 14 Dec') }));
 }
 
@@ -31,14 +31,14 @@ function CommandLine({ quiet }: { quiet?: boolean }) {
 export default function Start({ quiet }: { quiet?: boolean }) {
   const { studies, live } = useCtx();
   if (quiet) return <CommandLine quiet />;
-  const connect: Step = { title: t('Connect an AI app'), sub: t('Claude, ChatGPT, Codex and Cursor then know your preferences.'), go: t('Connect'), href: '/manage#connect' };
+  const connect: Step = { title: t('Connect an AI app'), sub: t('Claude, ChatGPT, Codex and Cursor then know your preferences.'), go: t('Connect'), href: '#connect' };
   const steps: Step[] = studies ? [
     { title: t('Add your next test'), sub: t('Tell Keepfold the subject and the date.'), go: t('Add a test'), onGo: askDock },
     connect,
-    { title: t('Add your history'), sub: t('Bring in the notes and chats you already have.'), go: t('Add history'), href: '/manage#setup' }] : [
-    { title: t('Add your history'), sub: t('Your AI chats, notes and calendar become pages you can ask about.'), go: t('Add history'), href: '/manage#setup' },
+    { title: t('Add your history'), sub: t('Bring in the notes and chats you already have.'), go: t('Add history'), href: '#setup' }] : [
+    { title: t('Add your history'), sub: t('Your AI chats, notes and calendar become pages you can ask about.'), go: t('Add history'), href: '#setup' },
     connect,
-    { title: t('Ask about what you have saved'), sub: t('Chat answers from your notes, chats and files.'), go: t('Ask Chat'), href: '/manage#chat' }];
+    { title: t('Ask about what you have saved'), sub: t('Chat answers from your notes, chats and files.'), go: t('Ask Chat'), href: '#chat' }];
   return (
     <Tile as="section" className="hm-start" aria-labelledby="start-h">
       <h2 id="start-h" className="t-title">{t('Start here')}</h2>

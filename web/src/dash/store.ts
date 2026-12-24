@@ -78,7 +78,16 @@ function titled(pages: Page[] | undefined): Page[] | undefined {
   drawn.add(out);
   return out;
 }
-const worded = (h: Home): Home => ({ ...h, ...(h.pages ? { pages: titled(h.pages)! } : {}), ...(h.clusters ? { clusters: h.clusters.map(word) } : {}), ...(h.brain?.lobes ? { brain: { ...h.brain, lobes: h.brain.lobes.map(word) } } : {}) });
+// The brain blob comes back as the same object while it is unchanged (and an already-worded one is left alone): the 3D stage is made for a blob, so a poll that
+// only touched pages must not hand it a new one (brain/Stage3D.tsx).
+const brains = new WeakMap<object, any>(), wordedBrains = new WeakSet<object>();
+function brainOf(b: any) {
+  if (wordedBrains.has(b)) return b;
+  let w = brains.get(b);
+  if (!w) { w = { ...b, lobes: b.lobes.map(word) }; wordedBrains.add(w); brains.set(b, w); }
+  return w;
+}
+const worded = (h: Home): Home => ({ ...h, ...(h.pages ? { pages: titled(h.pages)! } : {}), ...(h.clusters ? { clusters: h.clusters.map(word) } : {}), ...(h.brain?.lobes ? { brain: brainOf(h.brain) } : {}) });
 
 function merge(cur: Home, d: Delta): Home {
   if (d.full) {
@@ -164,7 +173,10 @@ export function loadFirst(): Promise<void> {
 }
 
 /** Live: the first home, then poll every 3 s. Snapshot: nothing but the blob, no fetch, no polling, no timer. */
+let booted = false;
 export async function boot() {
+  if (booted) return; // the live document asks when the dashboard group first shows
+  booted = true;
   await loadFirst();
   if (!LIVE) return;
   document.addEventListener('visibilitychange', () => !document.hidden && void poll());

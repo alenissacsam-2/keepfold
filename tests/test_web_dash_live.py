@@ -415,7 +415,11 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
     assert re.fullmatch(r"\w+, 11:21 AM", v["date"]), v[
         "date"
     ]  # the weekday and the clock, AM/PM, whatever the sky
-    assert v["pill"].endswith("Kept on this computer")  # the privacy pill sits beside the date
+    assert v[
+        "pill"
+    ].startswith(
+        "Kept on this computer"
+    )  # the privacy pill sits beside the date (the app's button: it adds what is on, to a screen reader)
     assert v["brand"] == ["Keepfold", True]
     assert v["eyes"][0] == "true" and 80 <= v["eyes"][1] <= 140 and v["eyes"][2] is True
     assert v["others"] == 1  # the mascot is Home's alone
@@ -466,7 +470,7 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_sits
         and v["tip_text"].startswith("Restart to update")
         and v["chip"][2] == "Restart to update"
         and v["chip"][3] is True
-        and v["settings"] == "/manage#settings"
+        and v["settings"] == "#settings"
     )
     assert "Keepfold is closing to install the update" in v["toast_text"] and v["calls"] == [
         "POST /api/update/apply"
@@ -486,7 +490,7 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_sits
         ],
         init=[STUB, serve(version=other)],
     )
-    assert out["by"]["a"] == ["A", "/manage#settings/status"]
+    assert out["by"]["a"] == ["A", "#settings/status"]
 
 
 @pytest.mark.slow

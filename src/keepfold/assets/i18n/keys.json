@@ -55,6 +55,7 @@
   },
   "+{n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -64,6 +65,7 @@
   },
   "+{n} more": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -115,6 +117,7 @@
   },
   "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -124,6 +127,7 @@
   },
   "1 to {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -151,6 +155,7 @@
   },
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -169,6 +174,7 @@
   },
   "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -214,6 +220,7 @@
   },
   "A halo marks a page saved or changed in the last 7 days.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -286,6 +293,7 @@
   },
   "A snapshot from {day}. Open Keepfold for the live view.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -305,6 +313,7 @@
   },
   "AI activity": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -352,6 +361,7 @@
   },
   "About me": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -401,6 +411,7 @@
   },
   "Accepted": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -422,6 +433,7 @@
   },
   "Active": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -432,6 +444,7 @@
   },
   "Active minutes each day this week: {list}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -462,6 +475,7 @@
   },
   "Add a test": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -498,6 +512,7 @@
   },
   "Add history": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -581,6 +596,7 @@
   },
   "Add your next test": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -666,6 +682,7 @@
   },
   "Again": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -740,6 +757,7 @@
   },
   "An AI app": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -870,6 +888,7 @@
   },
   "Application": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -880,6 +899,7 @@
   },
   "Applied": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1030,6 +1050,7 @@
   },
   "Apr": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1039,6 +1060,7 @@
   },
   "Archived": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1048,6 +1070,7 @@
   },
   "Area": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1058,6 +1081,7 @@
   },
   "Arrow keys": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1067,6 +1091,7 @@
   },
   "As of": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1096,6 +1121,7 @@
   },
   "Ask Chat": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1132,6 +1158,7 @@
   },
   "Ask about this page…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1141,6 +1168,7 @@
   },
   "Ask about what you have saved": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1150,6 +1178,7 @@
   },
   "Ask for a quiz, or explain a topic back": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1159,6 +1188,7 @@
   },
   "Ask or keep anything": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1168,6 +1198,7 @@
   },
   "Ask or keep anything…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1177,6 +1208,7 @@
   },
   "Ask or keep in {cluster}…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1215,6 +1247,7 @@
   },
   "Asked, not graded": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1225,6 +1258,7 @@
   },
   "Asked: {topics}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1252,6 +1286,7 @@
   },
   "Assessment": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1280,6 +1315,7 @@
   },
   "Attendance {pct}%": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1289,6 +1325,7 @@
   },
   "Aug": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1317,6 +1354,7 @@
   },
   "Back on your mind": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1335,6 +1373,7 @@
   },
   "Backlinks": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1353,6 +1392,7 @@
   },
   "Balanced": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1407,6 +1447,7 @@
   },
   "Bigger star: more recalled": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1466,6 +1507,7 @@
   },
   "Bring in the notes and chats you already have.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1584,6 +1626,7 @@
   },
   "Built {day} {year}, {time}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1620,6 +1663,7 @@
   },
   "By topic": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1657,6 +1701,7 @@
   },
   "Can miss {n} more": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1729,6 +1774,7 @@
   },
   "Card {i} of {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1857,6 +1903,7 @@
   },
   "Chat answers from your notes, chats and files.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -1903,6 +1950,7 @@
   },
   "Chats": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2147,6 +2195,7 @@
   },
   "Claude, ChatGPT, Codex and Cursor then know your preferences.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2175,6 +2224,7 @@
   },
   "Clear the filter": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2184,6 +2234,7 @@
   },
   "Clear the filter: {what}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2229,6 +2280,7 @@
   },
   "Close review": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2248,6 +2300,7 @@
   },
   "Close the reader (Esc)": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2312,6 +2365,7 @@
   },
   "Cluster": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2321,6 +2375,7 @@
   },
   "Cluster, {n} memory | Cluster, {n} memories": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2330,6 +2385,7 @@
   },
   "Clusters": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2443,6 +2499,7 @@
   },
   "Companies": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2452,6 +2509,7 @@
   },
   "Company not recorded": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2479,6 +2537,7 @@
   },
   "Concept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2489,6 +2548,7 @@
   },
   "Concepts": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2500,6 +2560,7 @@
   },
   "Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2509,6 +2570,7 @@
   },
   "Confident miss": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2655,6 +2717,7 @@
   },
   "Continue": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2692,6 +2755,7 @@
   },
   "Copied /keepfold review. Paste it into Claude or another AI app to start.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2720,6 +2784,7 @@
   },
   "Copied.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2729,6 +2794,7 @@
   },
   "Copies /keepfold review": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2752,6 +2818,7 @@
   },
   "Copy a prompt instead": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2761,6 +2828,7 @@
   },
   "Copy a prompt to add the steps": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2797,6 +2865,7 @@
   },
   "Copy failed. Select the text and copy it.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2880,6 +2949,7 @@
   },
   "Copy for Claude": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2917,6 +2987,7 @@
   },
   "Copy mock paper prompt": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2926,6 +2997,7 @@
   },
   "Copy mock prompt": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2935,6 +3007,7 @@
   },
   "Copy mock prompt for {name}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2944,6 +3017,7 @@
   },
   "Copy prompt": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2962,6 +3036,7 @@
   },
   "Copy: file this chat under {topic}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -2998,6 +3073,7 @@
   },
   "Correct": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3027,6 +3103,7 @@
   },
   "Could not copy. Type /keepfold review in your AI app.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3074,6 +3151,7 @@
   },
   "Courses": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3083,6 +3161,7 @@
   },
   "Coursework": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3174,6 +3253,7 @@
   },
   "Credits: {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3263,6 +3343,7 @@
   },
   "Deadline today": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3272,6 +3353,7 @@
   },
   "Deadline {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3290,6 +3372,7 @@
   },
   "Dec": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3299,6 +3382,7 @@
   },
   "Decision": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3309,6 +3393,7 @@
   },
   "Decisions": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3412,6 +3497,7 @@
   },
   "Digest": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3421,6 +3507,7 @@
   },
   "Discard": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3522,6 +3609,7 @@
   },
   "Domain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3592,6 +3680,7 @@
   },
   "Done {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3756,6 +3845,7 @@
   },
   "Drag to turn, scroll to zoom, click to pick.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3783,6 +3873,7 @@
   },
   "Dropped": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3793,6 +3884,7 @@
   },
   "Dropped {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3830,6 +3922,7 @@
   },
   "Due": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3841,6 +3934,7 @@
   },
   "Due this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3850,6 +3944,7 @@
   },
   "Due this week: {days}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3859,6 +3954,7 @@
   },
   "Due today": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3869,6 +3965,7 @@
   },
   "Due {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3878,6 +3975,7 @@
   },
   "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3896,6 +3994,7 @@
   },
   "Each button copies a prompt. Paste it in Claude to begin.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3905,6 +4004,7 @@
   },
   "Easy": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3961,6 +4061,7 @@
   },
   "Ended": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -3970,6 +4071,7 @@
   },
   "Ended {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4043,6 +4145,7 @@
   },
   "Enter opens, arrows move, Esc closes.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4117,6 +4220,7 @@
   },
   "Every cluster and memory": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4126,6 +4230,7 @@
   },
   "Every concept due today or earlier, in all clusters": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4135,6 +4240,7 @@
   },
   "Every concept here is solid.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4153,6 +4259,7 @@
   },
   "Everyone is hidden.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4244,6 +4351,7 @@
   },
   "Evidence trail": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4280,6 +4388,7 @@
   },
   "Explain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4307,6 +4416,7 @@
   },
   "Explain back: {title}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4386,6 +4496,7 @@
   },
   "Feb": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4450,6 +4561,7 @@
   },
   "File this chat under…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4477,6 +4589,7 @@
   },
   "Filed under {topics}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4540,6 +4653,7 @@
   },
   "Filter memories": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4549,6 +4663,7 @@
   },
   "Filter memories…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4558,6 +4673,7 @@
   },
   "Filter the map": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4567,6 +4683,7 @@
   },
   "Filter the map…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4630,6 +4747,7 @@
   },
   "Finish paper": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4639,6 +4757,7 @@
   },
   "Finish setup": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4648,6 +4767,7 @@
   },
   "Finished": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4657,6 +4777,7 @@
   },
   "Finished {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4702,6 +4823,7 @@
   },
   "Fit the map": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4711,6 +4833,7 @@
   },
   "Fit the whole brain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4748,6 +4871,7 @@
   },
   "Follow a syllabus": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4895,6 +5019,7 @@
   },
   "From this chat": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4913,6 +5038,7 @@
   },
   "From {month}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4949,6 +5075,7 @@
   },
   "Full view": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4958,6 +5085,7 @@
   },
   "Full view (E), Esc leaves": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4967,6 +5095,7 @@
   },
   "Full view. Esc leaves.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -4976,6 +5105,7 @@
   },
   "Galaxy": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5177,6 +5307,7 @@
   },
   "Give the path a name.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5258,6 +5389,7 @@
   },
   "Goal date": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5285,6 +5417,7 @@
   },
   "Good": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5343,6 +5476,7 @@
   },
   "Grade {grade}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5352,6 +5486,7 @@
   },
   "Graded answers each day this week: {list}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5388,6 +5523,7 @@
   },
   "Hard": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5455,6 +5591,7 @@
   },
   "Hide {name} from Home": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5473,6 +5610,7 @@
   },
   "High": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5630,6 +5768,7 @@
   },
   "How to update": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5639,6 +5778,7 @@
   },
   "How to update: Keepfold {version} is ready. Status shows the command.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5648,6 +5788,7 @@
   },
   "How well did you remember it?": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5686,6 +5827,7 @@
   },
   "Ideas": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5814,6 +5956,7 @@
   },
   "In Claude, type /keepfold to see what is due. In a terminal, keepfold import <file> adds your notes or chats.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5823,6 +5966,7 @@
   },
   "In the Brain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5832,6 +5976,7 @@
   },
   "In the Brain and the Galaxy": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5841,6 +5986,7 @@
   },
   "In the map": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5860,6 +6006,7 @@
   },
   "In {cluster}: {text}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5869,6 +6016,7 @@
   },
   "In {n} note so far | In {n} notes so far": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5878,6 +6026,7 @@
   },
   "In {n} note this month | In {n} notes this month": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -5887,6 +6036,7 @@
   },
   "In {n} note this week | In {n} notes this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6115,6 +6265,7 @@
   },
   "Jan": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6152,6 +6303,7 @@
   },
   "Joining letter": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6161,6 +6313,7 @@
   },
   "Journal": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6182,6 +6335,7 @@
   },
   "Jul": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6200,6 +6354,7 @@
   },
   "Jun": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6209,6 +6364,7 @@
   },
   "Just kept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6286,6 +6442,7 @@
   },
   "Keep a thought, or ask about anything": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6567,6 +6724,7 @@
   },
   "Keepfold is closing to install the update. It reopens by itself when it is done.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6594,6 +6752,7 @@
   },
   "Keepfold is not answering.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6603,6 +6762,7 @@
   },
   "Keepfold is not answering. Your view is from {time}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6657,6 +6817,7 @@
   },
   "Keepfold local agent": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6821,6 +6982,7 @@
   },
   "Keepfold’s guess. You have not confirmed it.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6839,6 +7001,7 @@
   },
   "Kept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6876,6 +7039,7 @@
   },
   "Kept in the last hour": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6913,6 +7077,7 @@
   },
   "Kept this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -6991,6 +7156,7 @@
   },
   "Key": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7009,6 +7175,7 @@
   },
   "Kind": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7129,6 +7296,7 @@
   },
   "Last handoff per app": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7165,6 +7333,7 @@
   },
   "Last kept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7174,6 +7343,7 @@
   },
   "Last note: {note}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7201,6 +7371,7 @@
   },
   "Last studied {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7240,6 +7411,7 @@
   },
   "Learn something new": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7249,6 +7421,7 @@
   },
   "Learning": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7268,6 +7441,7 @@
   },
   "Left": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7286,6 +7460,7 @@
   },
   "Left the full view.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7376,6 +7551,7 @@
   },
   "Library": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7515,6 +7691,7 @@
   },
   "Linked from {n} note this week | Linked from {n} notes this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7524,6 +7701,7 @@
   },
   "Linked pages": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7533,6 +7711,7 @@
   },
   "Linked to": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7551,6 +7730,7 @@
   },
   "Linked: {pages}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7560,6 +7740,7 @@
   },
   "Links": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7578,6 +7759,7 @@
   },
   "List": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7614,6 +7796,7 @@
   },
   "Loading your notes": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7623,6 +7806,7 @@
   },
   "Loading your notes (up to a minute after Keepfold starts)": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7732,6 +7916,7 @@
   },
   "Logical reasoning": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7768,6 +7953,7 @@
   },
   "Look back": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7786,6 +7972,7 @@
   },
   "Look quality": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7795,6 +7982,7 @@
   },
   "Loop": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7805,6 +7993,7 @@
   },
   "Low": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7850,6 +8039,7 @@
   },
   "Map": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7859,6 +8049,7 @@
   },
   "Map of {memories} in {clusters}, seen from above. Plus and minus zoom, arrows move, zero resets.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7868,6 +8059,7 @@
   },
   "Mar": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7904,6 +8096,7 @@
   },
   "May": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7913,6 +8106,7 @@
   },
   "Memories": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7931,6 +8125,7 @@
   },
   "Memory lens": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7940,6 +8135,7 @@
   },
   "Memory lens (R)": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7967,6 +8163,7 @@
   },
   "Mistake": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -7977,6 +8174,7 @@
   },
   "Mistakes to retry": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8183,6 +8381,7 @@
   },
   "Name": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8211,6 +8410,7 @@
   },
   "Needs refresh": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8241,6 +8441,7 @@
   },
   "Needs you · {at} of {of}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8250,6 +8451,7 @@
   },
   "Needs {n} class in a row to reach 75% | Needs {n} classes in a row to reach 75%": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8350,6 +8552,7 @@
   },
   "Next review": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8360,6 +8563,7 @@
   },
   "Next review on {day}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8369,6 +8573,7 @@
   },
   "Next section": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8378,6 +8583,7 @@
   },
   "Next step: {step}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8387,6 +8593,7 @@
   },
   "Next test": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8396,6 +8603,7 @@
   },
   "Next test {when}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8405,6 +8613,7 @@
   },
   "Next test: {name} {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8414,6 +8623,7 @@
   },
   "Next test: {name} {when}, {pct}% ready": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8432,6 +8642,7 @@
   },
   "Next: {name} {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8441,6 +8652,7 @@
   },
   "Next: {title} on {day}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8461,6 +8673,7 @@
   },
   "Night shift, {day}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8479,6 +8692,7 @@
   },
   "No AI app has asked Keepfold anything yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8551,6 +8765,7 @@
   },
   "No answer.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8560,6 +8775,7 @@
   },
   "No answers yet this week. Start a review to put the first bar up.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8578,6 +8794,7 @@
   },
   "No applications yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8587,6 +8804,7 @@
   },
   "No backlinks: no other page links here yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8596,6 +8814,7 @@
   },
   "No backup yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8641,6 +8860,7 @@
   },
   "No class to spare": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8659,6 +8879,7 @@
   },
   "No concepts yet": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8668,6 +8889,7 @@
   },
   "No concepts yet. They show up here as you learn them.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8695,6 +8917,7 @@
   },
   "No learning path yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8713,6 +8936,7 @@
   },
   "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8722,6 +8946,7 @@
   },
   "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8740,6 +8965,7 @@
   },
   "No memories yet. Run /keepfold learn in Claude to start one.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8771,6 +8997,7 @@
   },
   "No open mistakes right now.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8825,6 +9052,7 @@
   },
   "No saved answer for this one. Think it through, then rate it.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8834,6 +9062,7 @@
   },
   "No section was sat.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8888,6 +9117,7 @@
   },
   "No sprint yet": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8897,6 +9127,7 @@
   },
   "No sprint yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8906,6 +9137,7 @@
   },
   "No steps yet": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -8925,6 +9157,7 @@
   },
   "No topics yet": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9015,6 +9248,7 @@
   },
   "Not applied": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9072,6 +9306,7 @@
   },
   "Not checked yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9081,6 +9316,7 @@
   },
   "Not cleared": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9237,6 +9473,7 @@
   },
   "Not started": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9246,6 +9483,7 @@
   },
   "Not started.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9255,6 +9493,7 @@
   },
   "Not started. Next: {step}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9264,6 +9503,7 @@
   },
   "Not studied yet": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9366,6 +9606,7 @@
   },
   "Nothing checked yet. Ask Chat to quiz you.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9384,6 +9625,7 @@
   },
   "Nothing due.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9448,6 +9690,7 @@
   },
   "Nothing is due today.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9457,6 +9700,7 @@
   },
   "Nothing is due.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9475,6 +9719,7 @@
   },
   "Nothing kept this week yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9493,6 +9738,7 @@
   },
   "Nothing matches “{q}”. Clear the filter to see everything.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9502,6 +9748,7 @@
   },
   "Nothing matches. Clear the filter to see everything.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9531,6 +9778,7 @@
   },
   "Nothing new this week yet.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9667,6 +9915,7 @@
   },
   "Nothing yet. When the Night shift files or links this chat, it shows here with Undo.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9676,6 +9925,7 @@
   },
   "Nov": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9685,6 +9935,7 @@
   },
   "Now": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9704,6 +9955,7 @@
   },
   "Oct": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9771,6 +10023,7 @@
   },
   "Offer": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9825,6 +10078,7 @@
   },
   "On this day, a year ago": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9834,6 +10088,7 @@
   },
   "On this day, {n} years ago": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -9899,6 +10154,7 @@
   },
   "One more check after a break": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10051,6 +10307,7 @@
   },
   "Open Keepfold from the tray or Start menu.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10119,6 +10376,7 @@
   },
   "Open full chat": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10128,6 +10386,7 @@
   },
   "Open in Obsidian": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10202,6 +10461,7 @@
   },
   "Open source {n}: {title}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10322,6 +10582,7 @@
   },
   "Other": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10343,6 +10604,7 @@
   },
   "Overdue": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10379,6 +10641,7 @@
   },
   "Pages": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10388,6 +10651,7 @@
   },
   "Pages appear month by month, dated by the source, not by when it was saved.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10442,6 +10706,7 @@
   },
   "Paper": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10451,6 +10716,7 @@
   },
   "Paper saved.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10487,6 +10753,7 @@
   },
   "Passed": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10577,6 +10844,7 @@
   },
   "People": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10598,6 +10866,7 @@
   },
   "Person": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10617,6 +10886,7 @@
   },
   "Phases": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10653,6 +10923,7 @@
   },
   "Pick up": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10734,6 +11005,7 @@
   },
   "Placement prep": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10744,6 +11016,7 @@
   },
   "Plan steps": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10874,6 +11147,7 @@
   },
   "Problem": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10893,6 +11167,7 @@
   },
   "Problems": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10902,6 +11177,7 @@
   },
   "Problems by topic": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10930,6 +11206,7 @@
   },
   "Project": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10952,6 +11229,7 @@
   },
   "Projects, decisions and loops": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10970,6 +11248,7 @@
   },
   "Properties": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -10988,6 +11267,7 @@
   },
   "Quantitative": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11006,6 +11286,7 @@
   },
   "Questions": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11143,6 +11424,7 @@
   },
   "Read {n} of your notes": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11161,6 +11443,7 @@
   },
   "Reader": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11207,6 +11490,7 @@
   },
   "Ready to learn": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11292,6 +11576,7 @@
   },
   "Reference": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11330,6 +11615,7 @@
   },
   "Rejected": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11490,6 +11776,7 @@
   },
   "Required by": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11499,6 +11786,7 @@
   },
   "Requires": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11545,6 +11833,7 @@
   },
   "Resource": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11584,6 +11873,7 @@
   },
   "Restart to update: Keepfold {version} is ready": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11759,6 +12049,7 @@
   },
   "Retry": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11768,6 +12059,7 @@
   },
   "Retry: {title}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11824,6 +12116,7 @@
   },
   "Rollup": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -11853,6 +12146,7 @@
   },
   "Routines, projects and the rest": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12024,6 +12318,7 @@
   },
   "SGPA {sgpa}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12098,6 +12393,7 @@
   },
   "Save paper": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12288,6 +12584,7 @@
   },
   "Score trend by section": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12297,6 +12594,7 @@
   },
   "Search": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12364,6 +12662,7 @@
   },
   "Search pages, sections and commands": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12419,6 +12718,7 @@
   },
   "Section {n} of {m}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12440,6 +12740,7 @@
   },
   "See all you kept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12449,6 +12750,7 @@
   },
   "See all {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12485,6 +12787,7 @@
   },
   "Selected {title}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12567,6 +12870,7 @@
   },
   "Sep": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12594,6 +12898,7 @@
   },
   "Session": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12789,6 +13094,7 @@
   },
   "Settings": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12904,6 +13210,7 @@
   },
   "Show 200 more": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12958,6 +13265,7 @@
   },
   "Show all ({n})": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12976,6 +13284,7 @@
   },
   "Show answer": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12985,6 +13294,7 @@
   },
   "Show concepts": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -12994,6 +13304,7 @@
   },
   "Show fewer": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13003,6 +13314,7 @@
   },
   "Show hidden people": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13012,6 +13324,7 @@
   },
   "Show in brain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13039,6 +13352,7 @@
   },
   "Show pages tagged {tag} in the Library": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13123,6 +13437,7 @@
   },
   "Similar meaning": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13132,6 +13447,7 @@
   },
   "Sites": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13235,6 +13551,7 @@
   },
   "Solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13271,6 +13588,7 @@
   },
   "Something to learn": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13327,6 +13645,7 @@
   },
   "Space shows the answer. Keys 1 to 4 rate it.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13381,6 +13700,7 @@
   },
   "Stage options": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13409,6 +13729,7 @@
   },
   "Start a new path": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13418,6 +13739,7 @@
   },
   "Start a path": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13447,6 +13769,7 @@
   },
   "Start explaining": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13456,6 +13779,7 @@
   },
   "Start here": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13465,6 +13789,7 @@
   },
   "Start path": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13474,6 +13799,7 @@
   },
   "Start placement prep": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13483,6 +13809,7 @@
   },
   "Start review": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13495,6 +13822,7 @@
   },
   "Start the paper": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13523,6 +13851,7 @@
   },
   "Started. {name}, {n} minutes.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13625,6 +13954,7 @@
   },
   "Steps come from your chats.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13690,6 +14020,7 @@
   },
   "Stop": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13813,6 +14144,7 @@
   },
   "Study sessions": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13822,6 +14154,7 @@
   },
   "Study subjects": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13842,6 +14175,7 @@
   },
   "Studying now": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13887,6 +14221,7 @@
   },
   "Switch to the day theme": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13896,6 +14231,7 @@
   },
   "Switch to the night theme": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13943,6 +14279,7 @@
   },
   "Taught today, not yet checked": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13952,6 +14289,7 @@
   },
   "Taught today.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13961,6 +14299,7 @@
   },
   "Taught yesterday, not yet checked": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13970,6 +14309,7 @@
   },
   "Taught yesterday.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13979,6 +14319,7 @@
   },
   "Taught {n} days ago, not yet checked": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13988,6 +14329,7 @@
   },
   "Taught {n} days ago.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -13997,6 +14339,7 @@
   },
   "Taught, not yet checked": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14043,6 +14386,7 @@
   },
   "Tell Keepfold the subject and the date.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14052,6 +14396,7 @@
   },
   "Tell Keepfold: DSA exam on 14 Dec": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14100,6 +14445,7 @@
   },
   "Tests and applications": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14118,6 +14464,7 @@
   },
   "That did not save. Try again.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14139,6 +14486,7 @@
   },
   "That page is no longer shown.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14400,6 +14748,7 @@
   },
   "The paper is over. Type your marks.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14573,6 +14922,7 @@
   },
   "Thinking…": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14756,6 +15106,7 @@
   },
   "This page’s key expired. Open Keepfold from the tray or Start menu.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14786,6 +15137,7 @@
   },
   "This week on this path": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14831,6 +15183,7 @@
   },
   "Timed paper": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14840,6 +15193,7 @@
   },
   "Timeline": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14849,6 +15203,7 @@
   },
   "To explain back": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14922,6 +15277,7 @@
   },
   "Top clusters": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14958,6 +15314,7 @@
   },
   "Topics": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14967,6 +15324,7 @@
   },
   "Topics by state": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -14985,6 +15343,7 @@
   },
   "Track": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15099,6 +15458,7 @@
   },
   "Type": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15135,6 +15495,7 @@
   },
   "Type the marks for at least one section.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15261,6 +15622,7 @@
   },
   "Undo: {what}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15311,6 +15673,7 @@
   },
   "Unfiled": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15412,6 +15775,7 @@
   },
   "Unsorted": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15433,6 +15797,7 @@
   },
   "Unsorted chats: {total}. Waiting for you: {waiting}. No topic yet: {none}. Coding sessions are kept apart: {coding}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15460,6 +15825,7 @@
   },
   "Unverified": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15489,6 +15855,7 @@
   },
   "Upcoming": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15580,6 +15947,7 @@
   },
   "Use the command line": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15698,6 +16066,7 @@
   },
   "Usually answers in about {n} s": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15718,6 +16087,7 @@
   },
   "Verbal": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15727,6 +16097,7 @@
   },
   "View": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15764,6 +16135,7 @@
   },
   "Waiting for a result": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15782,6 +16154,7 @@
   },
   "Waiting for result": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15856,6 +16229,7 @@
   },
   "Warm-up": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15865,6 +16239,7 @@
   },
   "Warm-up after a break": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15920,6 +16295,7 @@
   },
   "Website": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -15938,6 +16314,7 @@
   },
   "Week {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16269,6 +16646,7 @@
   },
   "What you keep will show up here.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16395,6 +16773,7 @@
   },
   "Where you are": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16557,6 +16936,7 @@
   },
   "Withdrawn": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16790,6 +17170,7 @@
   },
   "You kept {n} this week.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16808,6 +17189,7 @@
   },
   "You reviewed {n} card. | You reviewed {n} cards.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16838,6 +17220,7 @@
   },
   "YouTube": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16847,6 +17230,7 @@
   },
   "YouTube and NotebookLM": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16883,6 +17267,7 @@
   },
   "Your AI chats, notes and calendar become pages you can ask about.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16928,6 +17313,7 @@
   },
   "Your brain": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -16937,6 +17323,7 @@
   },
   "Your brain grew": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17036,6 +17423,7 @@
   },
   "Your messages only": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17126,6 +17514,7 @@
   },
   "Your paths": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17180,6 +17569,7 @@
   },
   "Your timed papers show here as a trend for each section.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17189,6 +17579,7 @@
   },
   "Zoom": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17199,6 +17590,7 @@
   },
   "Zoom in": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17209,6 +17601,7 @@
   },
   "Zoom out": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17393,6 +17786,7 @@
   },
   "close the reader or the search": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17429,6 +17823,7 @@
   },
   "confident miss on {n}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17447,6 +17842,7 @@
   },
   "correct": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17528,6 +17924,7 @@
   },
   "drag to move, scroll or + and − to zoom, 0 fits the whole map, arrows move, Esc closes the card": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17537,6 +17934,7 @@
   },
   "drag to turn, scroll or + and − to zoom, 0 fits the whole view, arrows turn, Esc goes back a level or closes the card": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17546,6 +17944,7 @@
   },
   "due since {n} day | due since {n} days": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17564,6 +17963,7 @@
   },
   "each cluster name is a button: Tab reaches it, Enter opens its card": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17705,6 +18105,7 @@
   },
   "in the section tabs: move between sections": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17714,6 +18115,7 @@
   },
   "in {n} day | in {n} days": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17861,6 +18263,7 @@
   },
   "missed once": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17870,6 +18273,7 @@
   },
   "missed twice": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -17879,6 +18283,7 @@
   },
   "missed {n} times": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18024,6 +18429,7 @@
   },
   "new memory kept this week | new memories kept this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18051,6 +18457,7 @@
   },
   "no refresh scheduled": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18156,6 +18563,7 @@
   },
   "now": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18256,6 +18664,7 @@
   },
   "partial": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18312,6 +18721,7 @@
   },
   "refresh due today": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18321,6 +18731,7 @@
   },
   "refresh in {n} day | refresh in {n} days": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18376,6 +18787,7 @@
   },
   "search pages, sections and commands": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18403,6 +18815,7 @@
   },
   "solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18502,6 +18915,7 @@
   },
   "switch sections": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18573,6 +18987,7 @@
   },
   "tomorrow": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18645,6 +19060,7 @@
   },
   "wrong": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18678,6 +19094,7 @@
   },
   "{app} · {ago}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18768,6 +19185,7 @@
   },
   "{client} asked, {time}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18849,6 +19267,7 @@
   },
   "{day}: {n} kept": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18858,6 +19277,7 @@
   },
   "{done} is over. Next: {name}, {n} minutes.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18867,6 +19287,7 @@
   },
   "{done} of {n} problem | {done} of {n} problems": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -18876,6 +19297,7 @@
   },
   "{done} of {n} step ticked | {done} of {n} steps ticked": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19036,6 +19458,7 @@
   },
   "{kind} {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19045,6 +19468,7 @@
   },
   "{kind}, {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19054,6 +19478,7 @@
   },
   "{kind}: {result}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19081,6 +19506,7 @@
   },
   "{memories} in {clusters}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19090,6 +19516,7 @@
   },
   "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19162,6 +19589,7 @@
   },
   "{name} is hidden from Home.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19261,6 +19689,7 @@
   },
   "{name} {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19309,6 +19738,7 @@
   },
   "{name}: time left": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19318,6 +19748,7 @@
   },
   "{name}: use whole numbers, with at least 1 question and correct up to the questions.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19354,6 +19785,7 @@
   },
   "{n} answer | {n} answers": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19372,6 +19804,7 @@
   },
   "{n} application | {n} applications": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19381,6 +19814,7 @@
   },
   "{n} asked, not graded": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19418,6 +19852,7 @@
   },
   "{n} card, about {min} min | {n} cards, about {min} min": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19492,6 +19927,7 @@
   },
   "{n} cluster | {n} clusters": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19502,6 +19938,7 @@
   },
   "{n} company | {n} companies": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19511,6 +19948,7 @@
   },
   "{n} concept | {n} concepts": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19521,6 +19959,7 @@
   },
   "{n} day ago | {n} days ago": {
     "where": [
+      "app",
       "dash",
       "capture"
     ],
@@ -19550,6 +19989,7 @@
   },
   "{n} day to its deadline | {n} days to its deadline": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19577,6 +20017,7 @@
   },
   "{n} due now": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19625,6 +20066,7 @@
   },
   "{n} link | {n} links": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19634,6 +20076,7 @@
   },
   "{n} match | {n} matches": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19652,6 +20095,7 @@
   },
   "{n} memory | {n} memories": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19663,6 +20107,7 @@
   },
   "{n} min": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19672,6 +20117,7 @@
   },
   "{n} min in all": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19681,6 +20127,7 @@
   },
   "{n} min this week": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19690,6 +20137,7 @@
   },
   "{n} min | {n} min": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19708,6 +20156,7 @@
   },
   "{n} month ago | {n} months ago": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19726,6 +20175,7 @@
   },
   "{n} more": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19735,6 +20185,7 @@
   },
   "{n} more step | {n} more steps": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19794,6 +20245,7 @@
   },
   "{n} other thing is due. | {n} other things are due.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19803,6 +20255,7 @@
   },
   "{n} page that day | {n} pages that day": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19831,6 +20284,7 @@
   },
   "{n} path | {n} paths": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19840,6 +20294,7 @@
   },
   "{n} path. | {n} paths.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19867,6 +20322,7 @@
   },
   "{n} review | {n} reviews": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19913,6 +20369,7 @@
   },
   "{n} thing | {n} things": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19922,6 +20379,7 @@
   },
   "{n} topic | {n} topics": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19931,6 +20389,7 @@
   },
   "{n} visit | {n} visits": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19958,6 +20417,7 @@
   },
   "{n} year ago | {n} years ago": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19976,6 +20436,7 @@
   },
   "{pages}, most in {topic}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19985,6 +20446,7 @@
   },
   "{pct}% ready": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -19994,6 +20456,7 @@
   },
   "{pct}% solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20005,6 +20468,7 @@
   },
   "{pct}% · {sec} s a question": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20032,6 +20496,7 @@
   },
   "{reviews} due today, about {n} min.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20077,6 +20542,7 @@
   },
   "{solid} of {total} concepts solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20086,6 +20552,7 @@
   },
   "{solid} of {total} solid": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20113,6 +20580,7 @@
   },
   "{things} about you to confirm.": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20131,6 +20599,7 @@
   },
   "{time} used": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
@@ -20176,6 +20645,7 @@
   },
   "{title}, {when}": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [

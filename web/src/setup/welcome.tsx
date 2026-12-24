@@ -25,6 +25,7 @@ import { isToday } from './calls';
 import { ClaudeSteps, Field, Filled, RESTART_DESKTOP, TextInput, planThenApply, shape } from './common';
 import { Tick } from './history';
 import { vaultJob } from './state';
+import { where } from '../shell/nav';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type D = any;
@@ -199,7 +200,7 @@ function wgClosed(record = true) {
 export const wgClose = () => wgClosed();
 function wgGo(s: string) { // a page from the guide: close it, then open the page
   wgClose();
-  if (s === 'home') location.assign('/');
+  if (s === 'home') location.hash = '#home';
   else show(s, true);
 }
 // Finish: the two boxes, only now and only as the user left them (D-11: nothing starts at login without this click)
@@ -457,7 +458,7 @@ export default function WelcomeDialog() {
   }, [step, s.open]); // eslint-disable-line react-hooks/exhaustive-deps
   // by itself on a first run, never over another open dialog (a confirm, the egress sheet): once that one closes. The hash #welcome opens it now.
   useEffect(() => {
-    if (embedded()) return;
+    if (embedded() || where.get().g !== 'app') return; // a first run opens it from the app group, as before (a Home load is not that)
     if (location.hash === '#welcome') void openWelcome(1);
     const auto = (dd?: D) => {
       const wait = window.setInterval(() => {

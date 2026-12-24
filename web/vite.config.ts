@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 // (no unsafe-inline), so: fixed file names (the server cache-busts with ?v=<build id>), no inline
 // script or style, no data: assets (fonts are files under fonts/), no preload polyfill.
 //
-// Two documents, two builds into the same folder: the app (index.html: next.js, next.css) and the
-// dashboard (dash.html: dash.js, dash.css, `vite build --mode dash`). Each bundle is ONE self-
+// Two builds into the same folder: the live app (index.html: next.js, next.css; `/` and `/manage` both serve it, Home, Brain and Study included) and the
+// dashboard snapshot's (dash.html: dash.js, dash.css, `vite build --mode dash`). Each bundle is ONE self-
 // contained file, because the dashboard snapshot inlines its script in a single <script> under a
 // hash-only CSP: a shared chunk could not be inlined. The hashed fonts are the same files in both.
 const DASH = (mode: string) => mode === 'dash';
@@ -30,6 +30,9 @@ const scaleText = {
 
 export default defineConfig(({ mode }) => ({
   base: './',
+  // the live page holds the dashboard's palette too (cmdk): its Radix Dialog drags in a style-element injector, dead code (the palette is never a Command.Dialog) that the
+  // app's strict CSP would still have to be able to ignore. The live bundle gets an empty RemoveScroll, so it keeps its one createElement(`style`), React's own hoist.
+  resolve: DASH(mode) ? {} : { alias: { 'react-remove-scroll': fileURLToPath(new URL('./src/dash/noRemoveScroll.ts', import.meta.url)) } },
   css: { postcss: { plugins: [scaleText] } },
   plugins: [
     react(),

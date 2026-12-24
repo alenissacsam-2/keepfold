@@ -16,7 +16,7 @@ import { copyText } from './copy';
 import { hasWord } from './aliases';
 import { closePalette, palette } from './layers';
 import { show } from './route';
-import { ITEMS, hrefOf } from '../shell/nav';
+import { ITEMS } from '../shell/nav';
 import { LIVE } from './mode';
 import { TITLES, type Section } from './sections';
 import { commandRows, kindWord, search, snippet } from './search';
@@ -32,7 +32,7 @@ import { dash, type Home } from './store';
 type Row = { value: string; title: string; sub?: string; words?: string[]; right: ReactNode; icon?: LucideIcon; run: () => void; page?: true };
 type Group = { heading: string; rows: Row[] };
 const APP_PLACES = (['chat', 'review', 'tonight', 'settings'] as const).map((id) => ITEMS[id]);
-// The app's settings pages (/manage#settings/<id>), found from every page by name or by a word a learner would type.
+// The app's settings pages (#settings/<id>), found from every page by name or by a word a learner would type.
 const SETTINGS_PAGES: { id: string; title: string; words: string }[] = [
   { id: 'connect', title: t('Connect AI apps'), words: 'connect claude chatgpt cursor' },
   { id: 'appearance', title: t('Appearance & sound'), words: 'theme dark light language hindi malayalam sound mascot' },
@@ -50,18 +50,18 @@ function build(home: Home, q: string, sections: Section[], theme: { day: boolean
   const needle = q.toLowerCase();
   const out: Group[] = [];
   const secs = sections.filter((s) => !needle || hasWord(needle, s, TITLES[s] + ' ' + s));
-  // the app's places (Chat, Needs you, Wrap-up, Vault & Settings) are pages of /manage, so a live dashboard links to them; a snapshot has no app
+  // the app's places (Chat, Needs you, Wrap-up, Vault & Settings) are pages of the same document, so a live dashboard opens them in place; a snapshot has no app
   const apps = LIVE ? APP_PLACES.filter((it) => !needle || hasWord(needle, it.id, it.label + ' ' + it.id)) : [];
   const rows: Row[] = [
     ...secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: KEY(sections.indexOf(s) + 1), icon: ITEMS[s].icon, run: () => show(s) })),
-    ...apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', icon: it.icon, run: () => location.assign(hrefOf(it, 'dash')) })),
+    ...apps.map((it) => ({ value: 'app:' + it.id, title: it.label, right: '', icon: it.icon, run: () => { location.hash = it.hash; } })),
   ];
   if (!needle) return [...quiet(home, theme), ...(rows.length ? [{ heading: t('Sections'), rows }] : [])]; // an empty query: recent notes, actions, then the sections
   if (rows.length) out.push({ heading: t('Sections'), rows });
   const pages = LIVE ? SETTINGS_PAGES.filter((x) => hasWord(needle, x.id, x.title + ' ' + x.words)) : [];
   const acts = actionRows(theme).filter((r) => hasWord(needle, r.value, r.title));
   if (acts.length) out.push({ heading: t('Actions'), rows: acts });
-  if (pages.length) out.push({ heading: t('Settings'), rows: pages.map((x) => ({ value: 'set:' + x.id, title: x.title, right: '', run: () => location.assign('/manage#settings/' + x.id) })) });
+  if (pages.length) out.push({ heading: t('Settings'), rows: pages.map((x) => ({ value: 'set:' + x.id, title: x.title, right: '', run: () => { location.hash = '#settings/' + x.id; } })) });
   const cmds = commandRows(home).filter((c) => c.cmd.toLowerCase().includes(needle) || c.desc.toLowerCase().includes(needle)).slice(0, 6);
   if (cmds.length) {
     out.push({ heading: t('Commands'), rows: cmds.map((c) => ({ value: 'cmd:' + c.cmd, title: c.cmd, sub: c.desc, right: t('Copy'), run: () => void copyText(c.cmd) })) });

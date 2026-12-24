@@ -33,8 +33,9 @@ export async function readEvents(body: ReadableStream<Uint8Array>, on: (ev: any)
   }
 }
 
+const FIX = { llm: '#llm', setup: '#setup' }; // the app pages that fix each need
 const Need = ({ what, why }: { what: 'llm' | 'setup'; why: string }) => (
-  <p className="hm-need-line">{why + ' '}<a href={what === 'llm' ? '/manage#llm' : '/manage#setup'}>{what === 'llm' ? t('Set up a local model') : t('Finish setup')}</a></p>
+  <p className="hm-need-line">{why + ' '}<a href={FIX[what]}>{what === 'llm' ? t('Set up a local model') : t('Finish setup')}</a></p>
 );
 
 /** What the answer box shows for the current state: thinking, a failure with its fix, or the answer with its sources. */
@@ -48,7 +49,7 @@ function AnswerBody({ out, pages }: { out: Out; pages: NonNullable<ReturnType<ty
   if (out.k !== 'answer') return null;
   return (
     <>
-      <div className="md">{md(out.text, { resolve: (id: string) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
+      <div className="md md-box">{md(out.text, { resolve: (id: string) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
       {out.src.length > 0 && (
         <ul className="hm-chips" aria-label={t('Sources')}>
           {out.src.map((s) => {
@@ -80,7 +81,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
   useEffect(() => {
     dapi('/api/chat').then((s) => {
       if ((s.missing || []).includes('llm')) setNeed(<Need what="llm" why={memory ? t('No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing.') : t('No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.')} />);
-      else if (s.loads) setNeed(<p className="hm-need-line">{tr('{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.', { model: s.loads, link: <a href="/manage#llm">{t('Local model')}</a> })}</p>);
+      else if (s.loads) setNeed(<p className="hm-need-line">{tr('{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.', { model: s.loads, link: <a href="#llm">{t('Local model')}</a> })}</p>);
     }, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -146,7 +147,7 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
           <div aria-live="polite" aria-busy={out.k === 'thinking'}>{open ? <AnswerBody out={out} pages={pages} /> : need}</div>
           {open && (
             <div className="hm-answer-foot">
-              <a className="hm-open" href="/manage#chat">{t('Open full chat')}</a>
+              <a className="hm-open" href="#chat">{t('Open full chat')}</a>
               {out.k !== 'thinking' && <Btn variant="ghost" sm onClick={() => { setOut({ k: 'none' }); input.current?.focus(); }}>{t('Close')}</Btn>}
             </div>
           )}

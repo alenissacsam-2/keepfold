@@ -74,10 +74,12 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   const stage = useCallback((el: HTMLDivElement | null) => { box.current = el; setRoom(el); }, []);
   const [tip, setTip] = useState<{ id: string; x: number; y: number; site?: any } | null>(null);
   const hits = useHits(D), galaxy = galaxyOf(s.view), mesh = useMesh(D.m.blob);
+  const latest = useRef(D); // the engine's callbacks read the newest data, though the engine is made for one blob
+  latest.current = D;
 
-  // the engine, made for a layout (a new one is made when the data changes) and taken down with it
+  // the engine, made for one brain blob (a new one is made when the blob or its mesh changes, never for a poll that only touched pages) and taken down with it
   useEffect(() => {
-    const eng = engine(), el = host.current!;
+    const eng = engine(), el = host.current!, D = latest.current;
     if (mesh === null) return; // the mesh is on its way: the next render makes the engine (false: it could not be fetched, so the mount throws and the map shows)
     let c: any, deep = false; // deep: the engine showed a picked page or region, so a bare overview now means it let go
     try {
@@ -92,7 +94,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
           if (cur?.id === n.id) return;
           pick(n.kind === 'site' ? { kind: 'site', id: String(n.id), title: String(n.title), words: siteWords(n) } : { kind: 'page', id: String(n.id) });
         },
-        onCluster(l: any) { if (l && D.clusterAt.has(String(l.id)) && bk.get().sel?.id !== l.id) pick({ kind: 'cluster', id: String(l.id) }); },
+        onCluster(l: any) { if (l && latest.current.clusterAt.has(String(l.id)) && bk.get().sel?.id !== l.id) pick({ kind: 'cluster', id: String(l.id) }); },
         onCrumbs(cr: any[]) { if (cr.length > 1) deep = true; else if (deep) { deep = false; unpick(); } }, // Esc, 0 or the first crumb on the stage: the card goes too
         onMode(m: string) { if ((m === 'memory') !== bk.get().lens) bk.set({ lens: m === 'memory' }); }, // the engine's own R key (the stage focused) says it too
         onView(v: string) { if (v !== 'galaxy' && galaxyOf(bk.get().view)) bk.set({ view: 'brain' }); }, // the engine lost WebGL2: it fell back to the brain
@@ -107,7 +109,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     return () => { seen = { camera: c.camera, galaxy: c.view() === 'galaxy' }; c.destroy(); ctl.current = null; setTip(null); };
     // the view it starts in is read once: a later switch is the effect below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [D, mesh]);
+  }, [D.m.blob, mesh]); // eslint-disable-line react-hooks/exhaustive-deps -- D is read through `latest`
 
   // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
   useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);

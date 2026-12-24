@@ -31,7 +31,7 @@ export function UpdateChip() {
   const body = <><Icon icon={Download} size={16} /><span className="ks-update-label">{label}</span></>;
   return (
     <Tip label={title} side="bottom">
-      {installer ? <Btn sm className="ks-update" onClick={() => void applyUpdate()}>{body}</Btn> : <Btn sm className="ks-update" href="/manage#settings/status">{body}</Btn>}
+      {installer ? <Btn sm className="ks-update" onClick={() => void applyUpdate()}>{body}</Btn> : <Btn sm className="ks-update" href="#settings/status">{body}</Btn>}
     </Tip>
   );
 }

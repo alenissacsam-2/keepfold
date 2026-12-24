@@ -185,7 +185,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
         </Section>
       )}
       {!concept && fold}
-      <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(chat.body, opts), String(p.title))}</div>
+      <div className="md md-box rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(chat.body, opts), String(p.title))}</div>
       {concept && status}
       {concept && fold}
       {more.length > 0 && <Section title={t('Links')}><div className="rd-chips">{more.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}

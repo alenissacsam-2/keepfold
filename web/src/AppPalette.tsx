@@ -15,6 +15,7 @@ import { morphClose, morphOpen } from './morph';
 import { SPRING, canMove } from './motion';
 import { show } from './route';
 import { useStore } from './store';
+import { where } from './shell/nav';
 import './palette.css';
 
 type Row = { value: string; title: string; run: () => void };
@@ -61,6 +62,7 @@ export default function AppPalette() {
   useLayoutEffect(() => { if (!open && box.current) morphClose(box.current, asker.current); }, [open]);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
+      if (where.get().g !== 'app') return; // the dashboard group has its own palette on the same chord
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (paletteUi.get().open) closePalette();

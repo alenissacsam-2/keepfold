@@ -145,12 +145,12 @@ def test_the_dock_says_thinking_asks_once_and_waits_for_enter_outside_a_composit
     [
         (
             "JSON.stringify({ t: 'err', code: 'no_local_model', message: 'No model is loaded.' }) + '\\n'",
-            ("No model is loaded. Set up a local model", "/manage#llm"),
+            ("No model is loaded. Set up a local model", "#llm"),
             "q",
         ),
         (
             "JSON.stringify({ t: 'err', code: 'not_set_up', message: 'Keepfold is not set up.' }) + '\\n'",
-            ("Keepfold is not set up. Finish setup", "/manage#setup"),
+            ("Keepfold is not set up. Finish setup", "#setup"),
             "q",
         ),
         (
@@ -229,5 +229,5 @@ def test_the_dock_failures_of_the_app_itself_and_the_nudges_when_nothing_is_set_
     )
     assert loads["by"]["t"] == [
         "Qwen 2B is set up; LM Studio loads it into memory when you ask. To turn it off: Local model.",
-        "/manage#llm",
+        "#llm",
     ]

@@ -3,10 +3,9 @@
 
 The wash: a pointer click on the theme control spreads the new theme from that point as a soft radial mask on the root
 view transition's new picture (motion.ts wash(), tokens.css "the wash"); a key or reduced motion gets a plain fade.
-The page switch: Home, Brain and Chat are two documents joined by a cross-document view transition. The new document
-used to draw before its data came, and the window passed through a bare shell, an empty column and a "Loading" line
-(each a flash); the entry scripts now wait for the first data (firstpaint.ts) and the Brain's first picture is already
-in the night set. A probe samples the page every frame, across documents."""
+The page switch: Home, Brain and Chat are one document (App.tsx hosts both groups), so a click on the sidebar swaps the page in place
+under a root view transition. A first draw used to pass through a bare shell, an empty column and a "Loading" line (each a flash); the entry
+script waits for the first data (firstpaint.ts) and the Brain's first picture is already in the night set. A probe samples the page every frame."""
 
 import json
 
@@ -113,14 +112,15 @@ def test_the_wash_is_a_plain_fade_for_a_key_or_reduced_motion(tmp_path, url):
 
 # ---- the page switch ----
 
-# every frame, in every document of the run: what the page shows. Kept in sessionStorage across the document changes.
+# every frame of the run: what the page shows. Kept in sessionStorage, so a reload (there must be none) would not lose it.
 PROBE = r"""(() => {
   const log = JSON.parse(sessionStorage.getItem('__probe') || '[]');
   const hash0 = location.hash; // the address this document opened at
   window.__probeLog = log; // a test empties it after the warm-up round
+  window.__same = 1; // survives only while the document does
   const sample = () => {
     const h = document.documentElement; // not before the first frame: the script runs before the document element exists
-    const wrap = document.querySelector('.ks-wrap'), panel = document.querySelector('#dash .dpanel:not([hidden])');
+    const wrap = document.querySelector('.ks-wrap'), dash = document.querySelector('#dash'), panel = dash && !dash.parentElement.hidden ? dash.querySelector('.dpanel:not([hidden])') : null; // the dashboard group on screen
     log.push({ hash0, view: panel ? panel.id : null, path: location.pathname, theme: h.dataset.theme || null, night: h.hasAttribute('data-page-night'),
       shell: !!document.querySelector('[data-static-shell]'), text: wrap ? wrap.innerText.trim().length : -1,
       skel: !!document.querySelector('.ks-skel, .k-skel, .k-hand'), loading: /Loading your notes/.test(document.body.innerText) });
@@ -149,12 +149,15 @@ def test_switching_home_brain_and_chat_never_draws_a_half_made_page(tmp_path, ur
     Home -> Brain -> Chat -> Brain -> Home -> Chat -> Home, a page that has left the static shell has text in its column, shows no
     "Loading" line or skeleton, keeps the one theme, and has data-page-night exactly on the Brain."""
     dash = url.replace("/manage?", "/?")
-    brain = "location.pathname === '/' && location.hash === '#brain' && !!document.querySelector('#view-brain:not([hidden])')"
-    home = "location.pathname === '/' && location.hash === '#home' && !!document.querySelector('#view-home:not([hidden])')"
-    chat = "location.pathname === '/manage' && !!document.querySelector('main h1')"
-    to_brain, to_home = ("#brain", brain), ("#home", home)  # from the dashboard's own rail
-    from_chat_brain, from_chat_home = ("/#brain", brain), ("/#home", home)  # from the app's rail
-    to_chat = ("/manage#chat", chat)
+    brain = "location.hash === '#brain' && !!document.querySelector('#view-brain:not([hidden])') && !document.querySelector('#dash').parentElement.hidden"
+    home = "location.hash === '#home' && !!document.querySelector('#view-home:not([hidden])') && !document.querySelector('#dash').parentElement.hidden"
+    chat = "location.hash === '#chat' && [...document.querySelectorAll('main h1')].some((h) => h.getClientRects().length && h.textContent.trim() === 'Chat')"
+    to_brain, to_home, to_chat = (
+        ("#brain", brain),
+        ("#home", home),
+        ("#chat", chat),
+    )  # one rail, one document
+    from_chat_brain, from_chat_home = to_brain, to_home
     hops = lambda *h: [s for href, ok in h for s in _hop(href, ok)]  # noqa: E731
     steps = [
         {"op": "eval", "js": f"localStorage.setItem('keepfold-theme', '{theme}'); 0", "skip": True},
@@ -169,6 +172,9 @@ def test_switching_home_brain_and_chat_never_draws_a_half_made_page(tmp_path, ur
         # Home -> Brain -> Chat -> Brain -> Home -> Chat -> Home: every ordered pair of the three pages
         *hops(to_brain, to_chat, from_chat_brain, to_home, to_chat, from_chat_home),
         ev("sessionStorage.getItem('__probe')"),
+        ev(
+            "[window.__same, performance.getEntriesByType('navigation').length]"
+        ),  # no document load in any hop
     ]
     out = run_page(
         tmp_path,
@@ -178,7 +184,8 @@ def test_switching_home_brain_and_chat_never_draws_a_half_made_page(tmp_path, ur
         scheme="light" if theme == "day" else "dark",
         limit=170,
     )
-    frames = json.loads(out["vals"][-1])
+    assert out["vals"][-1] == [1, 1]
+    frames = json.loads(out["vals"][-2])
     assert len(frames) > 200
     drawn = [
         f for f in frames if not f["shell"]
@@ -194,9 +201,11 @@ def test_switching_home_brain_and_chat_never_draws_a_half_made_page(tmp_path, ur
 
     # the night stage is on for the Brain from its first frame, static shell included, and on no other page
     def want_night(f):
-        if f["path"] != "/":
-            return False
-        return f["view"] == "view-brain" if f["view"] else f["hash0"].startswith("#brain")
+        if f["view"]:
+            return f["view"] == "view-brain"
+        return f["shell"] and f["hash0"].startswith(
+            "#brain"
+        )  # an app page, or the static shell of a Brain address
 
     wrong = [f for f in frames if f["night"] != want_night(f)]
     assert not wrong, json.dumps(wrong[:3])

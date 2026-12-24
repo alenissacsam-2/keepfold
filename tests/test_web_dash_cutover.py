@@ -624,7 +624,7 @@ SWEEP = r"""(async (scope) => {
     if (!root) return out;
     for (const e of root.querySelectorAll(SEL)) {
       if (!vis(e) || e.closest('.ks-pills')) continue;  // the page head's private switch is the shell's, not the tab's
-      if ((e.getAttribute('data-value') || '').startsWith('app:')) continue;  // the palette's app places leave this page for /manage
+      if ((e.getAttribute('data-value') || '').startsWith('app:')) continue;  // the palette's app places open in place (the other group of the same document)
       const k = label(e);
       if (/, no pages$/.test(k)) continue;  // a day with no page has nothing to open
       seen[k] = (seen[k] || 0) + 1;

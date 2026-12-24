@@ -65,7 +65,7 @@ def attrs(text):
     return re.search(r'<html lang="([^"]*)" dir="([^"]*)" data-script="([^"]*)">', text).groups()
 
 
-@pytest.mark.parametrize("path,where", [("/manage", "app"), ("/", "dash"), ("/capture", "capture")])
+@pytest.mark.parametrize("path,where", [("/manage", "app"), ("/", "app"), ("/capture", "capture")])
 def test_each_page_carries_its_language_and_only_its_keys(live, langs, monkeypatch, path, where):
     monkeypatch.setenv("KEEPFOLD_LANG", "hi")
     text, table, r = page(live, path)

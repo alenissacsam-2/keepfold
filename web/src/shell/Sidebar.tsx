@@ -3,7 +3,7 @@ import { Badge, FoldGlyph, Icon, Kbd, SearchGlyph, UnfoldGlyph } from '../kit';
 import Logo from '../Logo';
 import Tip from '../Tip';
 import { t } from '../i18n';
-import { ITEMS, hrefOf, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
+import { ITEMS, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
 import ThemeControl from './ThemeControl';
 
 type Props = {
@@ -14,7 +14,7 @@ type Props = {
   onFold: () => void;
   /** open this entry's search palette (Ctrl K) */
   onSearch: () => void;
-  /** go to an item this entry owns, in place; the other entry's items are plain links */
+  /** go to an item, in place: one document holds both groups */
   onNavigate: (id: NavId) => void;
   /** the Needs you count (the app knows it; zero hides the badge) */
   review?: number;
@@ -24,17 +24,17 @@ type Props = {
   slot?: ReactNode;
 };
 
-type RowProps = { item: NavItem; here: Entry; current: NavId | null; folded: boolean; badge?: number; /** the digit that opens it (the dashboard's 1 to n) */ key1?: string; onNavigate: (id: NavId) => void };
-export function Row({ item, here, current, folded, badge, key1, onNavigate }: RowProps) {
+type RowProps = { item: NavItem; current: NavId | null; folded: boolean; badge?: number; /** the digit that opens it (the dashboard's 1 to n) */ key1?: string; onNavigate: (id: NavId) => void };
+export function Row({ item, current, folded, badge, key1, onNavigate }: RowProps) {
   const on = item.id === current;
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (item.entry !== here || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // another entry, or a new-tab click: the link does it
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; // a new-tab click: the link does it
     e.preventDefault();
     onNavigate(item.id);
   };
   // the count is drawn (a badge, or a dot when folded) and said once: "Needs you, 3 waiting"
   const link = (
-    <a className="ks-item" href={hrefOf(item, here)} aria-current={on ? 'page' : undefined} onClick={click}>
+    <a className="ks-item" href={item.hash} aria-current={on ? 'page' : undefined} onClick={click}>
       <Icon icon={item.icon} />
       <span className="ks-item-label">{item.label}</span>
       {!!badge && !on && !folded && <Badge aria-hidden="true">{badge}</Badge>}
@@ -88,10 +88,10 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
       )}
       {!folded && slot}
       <nav className="ks-nav" aria-label={t('Sections')}>
-        {shown.map((it) => <Row key={it.id} item={it} here={here} current={current} folded={folded} badge={it.id === 'review' ? review : undefined} key1={digit(it)} onNavigate={onNavigate} />)}
+        {shown.map((it) => <Row key={it.id} item={it} current={current} folded={folded} badge={it.id === 'review' ? review : undefined} key1={digit(it)} onNavigate={onNavigate} />)}
       </nav>
       <div className="ks-foot">
-        {live && <Row item={ITEMS.settings} here={here} current={current} folded={folded} onNavigate={onNavigate} />}
+        {live && <Row item={ITEMS.settings} current={current} folded={folded} onNavigate={onNavigate} />}
         <div className="ks-ctl">
           <ThemeControl />
           <Tip label={folded ? t('Unfold the sidebar') : t('Fold the sidebar')} side="right">

@@ -5,10 +5,9 @@ import { t } from '../i18n';
 import { canMove } from '../motion';
 import QuickCapture from './QuickCapture';
 import ThemeControl from './ThemeControl';
-import { ITEMS, hrefOf, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
+import { ITEMS, places, type Edition, type NavId, type NavItem } from './nav';
 
 type Props = {
-  here: Entry;
   edition: Edition;
   current: NavId | null;
   onNavigate: (id: NavId) => void;
@@ -23,19 +22,19 @@ type Props = {
 
 /** The phone's glass tab bar (under 768 px): Home, Brain, +, Chat and More, in both editions. + opens quick capture; More opens a sheet with the rest of
  *  the sidebar, Study (the student edition's) first. */
-export default function PhoneTabs({ here, edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
+export default function PhoneTabs({ edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
   const [you, setYou] = useState(false);
   const [keep, setKeep] = useState(false);
   const tabs = [ITEMS.home, ITEMS.brain, ITEMS.chat].filter((it) => live || it.entry === 'dash');
   const inTabs = new Set<NavId>(tabs.map((it) => it.id));
   const rest = [...places(edition), ITEMS.settings].filter((it) => !inTabs.has(it.id) && it.id !== 'home' && (live || it.entry === 'dash'));
   const tab = (it: NavItem) => (
-    <a key={it.id} className="ks-tab" href={hrefOf(it, here)} aria-current={it.id === current ? 'page' : undefined} onClick={(e) => go(e, it)}>
+    <a key={it.id} className="ks-tab" href={it.hash} aria-current={it.id === current ? 'page' : undefined} onClick={(e) => go(e, it)}>
       <Icon icon={it.icon} size={24} /><span>{it.label}</span>
     </a>
   );
   const go = (e: MouseEvent, it: NavItem) => {
-    if (it.entry !== here || e.ctrlKey || e.metaKey || e.shiftKey || (e as MouseEvent<HTMLAnchorElement>).button) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || (e as MouseEvent<HTMLAnchorElement>).button) return;
     e.preventDefault();
     setYou(false);
     onNavigate(it.id);
@@ -88,7 +87,7 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
             <Dialog.Title render={<h2 />} className="ks-sheet-title">{t('More')}</Dialog.Title>
             <div className="ks-sheet-list">
               {rest.map((it) => (
-                <a key={it.id} className="ks-item" href={hrefOf(it, here)} aria-current={it.id === current ? 'page' : undefined} onClick={(e) => go(e, it)}>
+                <a key={it.id} className="ks-item" href={it.hash} aria-current={it.id === current ? 'page' : undefined} onClick={(e) => go(e, it)}>
                   <Icon icon={it.icon} /><span className="ks-item-label">{it.label}</span>
                   {it.id === 'review' && review > 0 && <><Badge aria-hidden="true">{review}</Badge><span className="visually-hidden">{t(', {n} waiting', { n: review })}</span></>}
                 </a>

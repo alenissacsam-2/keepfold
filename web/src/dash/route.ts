@@ -1,22 +1,20 @@
 import { useEffect } from 'react';
 import { createStore, useStore } from '../store';
 import { ALL, sectionsFor, type Section } from './sections';
-import { LIVE } from './mode';
 import { dash } from './store';
+import { groupOf, where } from '../shell/nav';
 import { arrive, leave } from '../shell/scroll';
 
 // Sections, as the old dashboard script's show(): replaceState (never pushState); hashchange shows the section;
 // boot reads the hash, else Home; the page scrolls to the top on a change. Study alone has a sub-address, #study/<path id>:
 // `sub` is that id (decoded), null on every other address.
-// Old addresses: Library is now the Brain's list, Ideas a card on Home; You, Timeline and Help moved to the app (only the live
-// page can follow them: a snapshot has no app, so it opens Home).
+// Old addresses: Library is now the Brain's list, Ideas a card on Home; You, Timeline and Help are pages of the app group (aliases in ../sections.ts;
+// a snapshot has no app, so it opens Home).
 const MOVED: Record<string, string> = { library: 'brain', ideas: 'home' };
-const OTHER: Record<string, string> = { you: '/manage#settings/about', timeline: '/manage#tonight', help: '/manage#settings' };
 
-/** Where a hash goes: a section of this page, or (live) another page of the app. */
+/** Where a hash goes: a section of this group, or Home. */
 function resolve(h: string): Section {
   const name = MOVED[h] ?? h;
-  if (LIVE && OTHER[h]) location.replace(OTHER[h]);
   return (ALL as readonly string[]).includes(name) ? (name as Section) : 'home';
 }
 
@@ -41,18 +39,20 @@ export function show(name: string) {
   const next = list.includes(target) ? target : 'home';
   const keep = next === 'study' && head === 'study' ? sub : null;
   const cur = route.get();
+  const crossing = where.get().g !== 'dash'; // from the app group: its scroll is not this router's to keep
   const changed = next !== cur.current || keep !== cur.sub;
   if (changed) {
-    leave(`${cur.current}/${cur.sub ?? ''}`); // where this place was scrolled to, for a way back (shell/scroll.ts)
+    if (!crossing) leave(`${cur.current}/${cur.sub ?? ''}`); // where this place was scrolled to, for a way back (shell/scroll.ts)
     route.set({ current: next, sub: keep });
   }
+  if (crossing) where.set({ g: 'dash' });
   const hash = '#' + next + (keep != null ? '/' + rest : '');
   try {
-    if (location.hash !== hash) history.replaceState(null, '', hash); // an old name is rewritten even on the place it lands on
+    if (location.hash !== hash) history[crossing ? 'pushState' : 'replaceState'](null, '', hash); // an old name is rewritten even on the place it lands on; a crossing from the app is one Back step
   } catch {
     /* a file URL may refuse */
   }
-  if (changed) arrive(`${next}/${keep ?? ''}`); // the top, or where this place was left on a way back
+  if (changed || crossing) arrive(`${next}/${keep ?? ''}`); // the top, or where this place was left on a way back
 }
 
 export const useSections = (): Section[] => sectionsFor(useStore(dash).home);
@@ -61,12 +61,13 @@ export const useSections = (): Section[] => sectionsFor(useStore(dash).home);
 export function useRoute(sections: Section[]) {
   const cur = useStore(route).current;
   useEffect(() => {
-    const f = () => show(location.hash.slice(1));
+    const f = () => { if (groupOf(location.hash) === 'dash') show(location.hash.slice(1)); }; // the app's hashes are its router's
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
+  const mine = useStore(where).g === 'dash';
   useEffect(() => {
-    if (!sections.includes(cur)) show('home');
-  }, [sections, cur]);
+    if (mine && !sections.includes(cur)) show('home'); // a tab this edition lacks; never while the app group is on screen
+  }, [sections, cur, mine]);
   return cur;
 }

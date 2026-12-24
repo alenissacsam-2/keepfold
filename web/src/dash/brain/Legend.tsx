@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import { route } from '../route';
+import { where } from '../../shell/nav';
 import { Chip, Icon } from '../../kit';
 import { langOf, t } from '../../i18n';
 import type { BrainData } from './data';
@@ -23,7 +24,7 @@ const CHIPS: { id: Exclude<Layer, null>; word: () => string; key: string; three?
 
 export default function Legend({ D, view }: { D: BrainData; view: View }) {
   const { layer, lens, sel } = useStore(bk), three = view === 'brain' || view === 'galaxy', first = useState(() => !seenBefore())[0], [open, setOpen] = useState(first), [shown, setShown] = useState(first);
-  const onBrain = useStore(route).current === 'brain'; // the page is mounted while Home shows: the first visit is the first time it is on screen
+  const here = useStore(where).g === 'dash', onBrain = useStore(route).current === 'brain' && here; // the page is mounted while Home shows: the first visit is the first time it is on screen
   useEffect(() => { if (onBrain) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked: it opens each time */ } }, [onBrain]);
   const top = [...D.L.clusters].sort((a, b) => b.n - a.n).slice(0, TOP);
   const box = useRef<HTMLDivElement>(null);

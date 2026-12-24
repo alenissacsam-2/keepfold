@@ -103,7 +103,7 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
       {dock && <div inert={inert}>{dock}</div>}
       {/* the tab bar is fixed at the bottom whatever its place in the markup: last, so a keyboard or a screen reader reaches the page before it */}
       <div inert={inert} className="ks-chrome">
-        <PhoneTabs here={here} edition={edition} current={current} onNavigate={go} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
+        <PhoneTabs edition={edition} current={current} onNavigate={go} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
       </div>
     </div>
     </HeadExtraContext.Provider>

@@ -1,5 +1,5 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { useEffect, type ComponentType } from 'react';
+import { useEffect, useMemo, type ComponentType } from 'react';
 import Mascot from '../Mascot';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { flash, useEyes } from '../eyes';
@@ -8,6 +8,7 @@ import { Bone, Handoff } from '../kit';
 import { useStore } from '../store';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
+import type { Edition } from '../shell/nav';
 import { greeting } from '../shell/phase';
 import Notices, { PrivateToggle, UpdateChip } from './Notices';
 import Palette from './Palette';
@@ -70,20 +71,23 @@ const Skeleton = () => (
   </div>
 );
 
-export default function DashApp() {
+const FIRST_EDITION: Edition = 'student'; // until the first home says otherwise
+
+/** The dashboard group's hooks and pieces, for whichever root draws them: the live document (App.tsx, one Shell for both groups) or the snapshot (DashApp below).
+ *  `active` is whether the group is on screen: its data loads, its keys and the #read= link work only then, and the panels stay mounted (hidden) either way. */
+export function useDash(active: boolean) {
   const { home } = useStore(dash);
   const sections = useSections();
   const waiting = useStore(needs).n;
   const cur = useRoute(sections);
-  const list = sections;
   useEffect(() => {
-    void boot();
-  }, []);
-  useEffect(() => installKeys(() => list), [list]);
+    if (active) void boot(); // once: boot() ignores a second call
+  }, [active]);
+  useEffect(() => (active ? installKeys(() => sections) : undefined), [sections, active]);
   // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31): the reader opens once the pages are in
   const loaded = !!home;
   useEffect(() => {
-    const m = loaded && /^#read=(.+)$/.exec(location.hash);
+    const m = active && loaded && /^#read=(.+)$/.exec(location.hash);
     if (!m) return;
     try {
       readerBus.open(decodeURIComponent(m[1]));
@@ -91,8 +95,32 @@ export default function DashApp() {
       /* a bad escape: no page */
     }
     history.replaceState(null, '', '#' + route.get().current);
-  }, [loaded]);
-  const edition = home && (['personal', 'business'].includes(String(home.edition)) || home.studies === false) ? 'memory' : 'student';
+  }, [loaded, active]);
+  // the same element until the places, the current one or the page count change: a change of group re-renders the root, and React skips this whole subtree
+  const count = home?.pages.length, places = sections.join();
+  const body = useMemo(() => (
+    <Handoff ready={loaded} skeleton={<Skeleton />}>
+      {loaded && <div id="dash" data-pages={count}>{places.split(',').map((s) => <Panel key={s} id={s as Section} current={s === cur} />)}</div>}
+    </Handoff>
+  ), [loaded, count, places, cur]);
+  const edition: Edition | null = home ? ((['personal', 'business'].includes(String(home.edition)) || home.studies === false) ? 'memory' : 'student') : null;
+  return {
+    edition,
+    current: cur,
+    review: waiting,
+    busy: !home,
+    notice: <Notices />,
+    headExtra: <UpdateChip />,
+    sheetExtra: <PrivateToggle />,
+    dock: LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined,
+    body,
+    overlays: <><Reader /><Palette sections={sections} /></>,
+  };
+}
+
+/** The snapshot's root: the dashboard group alone, in its own Shell (dash.tsx). */
+export default function DashApp() {
+  const d = useDash(true);
   return (
     <Tooltip.Provider delay={500} timeout={300}>
       <ToastProvider>
@@ -101,7 +129,7 @@ export default function DashApp() {
           href="#main"
           onClick={(e) => {
             e.preventDefault();
-            const h1 = document.querySelector<HTMLElement>(`#view-${cur} h1`);
+            const h1 = document.querySelector<HTMLElement>(`#view-${d.current} h1`);
             h1?.focus();
             h1?.scrollIntoView({ block: 'start' });
           }}
@@ -110,26 +138,23 @@ export default function DashApp() {
         </a>
         <Shell
           here="dash"
-          edition={edition}
-          current={cur}
+          edition={d.edition ?? FIRST_EDITION}
+          current={d.current}
           onNavigate={(id) => show(id)}
           onSearch={openPalette}
           live={LIVE}
-          review={waiting}
-          busy={!home}
-          notice={<Notices />}
-          headExtra={<UpdateChip />}
-          sheetExtra={<PrivateToggle />}
+          review={d.review}
+          busy={d.busy}
+          notice={d.notice}
+          headExtra={d.headExtra}
+          sheetExtra={d.sheetExtra}
           capture={LIVE ? capture : undefined}
-          dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
+          dock={d.dock}
           after={<Announcer />}
         >
-          <Handoff ready={!!home} skeleton={<Skeleton />}>
-            {home && <div id="dash" data-pages={home.pages.length}>{sections.map((s) => <Panel key={s} id={s} current={s === cur} />)}</div>}
-          </Handoff>
+          {d.body}
         </Shell>
-        <Reader />
-        <Palette sections={sections} />
+        {d.overlays}
         <ToastHost />
       </ToastProvider>
     </Tooltip.Provider>

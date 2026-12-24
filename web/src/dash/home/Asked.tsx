@@ -52,9 +52,9 @@ export default function Asked() {
     <MTile as="section" className="hm-asked" aria-labelledby="asked-h" aria-busy={!asks || undefined} {...arrive}>
       <div className="hm-kept-head">
         <h2 id="asked-h" className="t-label">{t('AI activity')}</h2>
-        <a className="t-label hm-muted" href="/manage#xray">{t('What AI apps were told')}</a>
+        <a className="t-label hm-muted" href="#xray">{t('What AI apps were told')}</a>
       </div>
-      {asks && asks.length === 0 && <p className="hm-soft">{t('No AI app has asked Keepfold anything yet.')} <a href="/manage#connect">{t('Connect an AI app')}</a></p>}
+      {asks && asks.length === 0 && <p className="hm-soft">{t('No AI app has asked Keepfold anything yet.')} <a href="#connect">{t('Connect an AI app')}</a></p>}
       <div className="hm-asks">
         {shown.map((a) => {
           const name = appName(a.client);

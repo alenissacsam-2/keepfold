@@ -56,15 +56,16 @@ UPLOAD_EXT = (
 WEB = Path(__file__).resolve().parents[2] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
-# path -> (its file, type); "/" is the dashboard (the live home) and "/manage" the app, both
-# filled by the same templating (`{{V}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
+# path -> (its file, type); "/" and "/manage" are one document (index.html: Home, Brain and Study
+# and the app's pages; web/src/App.tsx reads the address), filled by the same templating
+# (`{{V}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
 # shortcut: built files keep the next.* names, rename with the dashboard cut-over
 STATIC = {
-    "/": (WEB / "dash.html", _HTML),
+    "/": (WEB / "index.html", _HTML),
     "/manage": (WEB / "index.html", _HTML),
     "/next.js": (WEB / "next.js", _JS),
     "/next.css": (WEB / "next.css", _CSS),
-    # the dashboard's own two files
+    # the snapshot's build (the export inlines them; no live page loads them)
     "/dash.js": (WEB / "dash.js", _JS),
     "/dash.css": (WEB / "dash.css", _CSS),
     # quick capture's box (the desktop app's hotkey): its own page and script
@@ -77,7 +78,7 @@ STATIC = {
     "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon"),
 }  # browsers ask unasked
 # the templated pages and the string-table page each one takes (`i18n.page_table`)
-PAGES = {"/": "dash", "/manage": "app", "/capture": "capture"}
+PAGES = {"/": "app", "/manage": "app", "/capture": "capture"}
 QUERY_GETS = {
     "/api/chat/get",
     "/api/chat/passage",
