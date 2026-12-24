@@ -320,33 +320,6 @@ def test_the_night_brain_tile_is_the_lifted_stone_token_and_stands_apart_from_th
     )  # --stone-tile at night (it was the day charcoal, the cards' own weight)
 
 
-ARRIVE = "(() => [document.querySelectorAll('.hm-bento > *, .hm-tail > *').length, [...document.querySelectorAll('.hm-bento > *, .hm-tail > *')].map((e) => e.style.getPropertyValue('--hm-i')).join(',')])()"
-
-
-def test_the_first_open_of_a_launch_staggers_its_tiles_and_counts_up_to_its_own_value(
-    tmp_path, url
-):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until(HOME),
-            E("a", ARRIVE),
-            E("flag", "document.getElementById('home').hasAttribute('data-arrive')"),
-            E("n", "document.querySelector('.hm-due .k-roll').getAttribute('aria-label')"),
-            E("old", "document.querySelectorAll('.k-roll-out').length"),
-        ],
-        init=app(student(), NEEDS + ASKED),
-    )
-    n, steps = out["by"]["a"]
-    assert (
-        steps.split(",")[:5] == ["1", "2", "3", "4", "5"] and "6" not in steps
-    )  # the Needs card is 0; tiles 40 ms apart, six at most (the AI tile arrives later)
-    assert (
-        out["by"]["flag"] is False and out["by"]["n"] == "5" and out["by"]["old"] == 0
-    )  # over in under a second; the count landed on its own value
-
-
 def test_a_test_named_by_its_company_does_not_say_its_kind_twice(tmp_path, url):
     foot = "document.querySelector('.hm-due-foot .hm-dr-t').textContent"
 

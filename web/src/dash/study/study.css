@@ -61,6 +61,8 @@
 .st4-dial svg { width: 236px; height: 236px; }
 .st4-tick { stroke: var(--bar); stroke-width: 6; stroke-linecap: round; }
 .st4-tick[data-lit] { stroke: var(--tx); }  /* ink: the page's one ember is its primary button */
+.st4-dial svg[data-sweep] .st4-tick { animation: k-fade-in 160ms var(--ease-out) calc(var(--ti, 0) * 14ms) both; } /* the dial draws on round, tick by tick (566 ms in all); a still page fades them together */
+@media (prefers-reduced-motion: reduce) { .st4-dial svg[data-sweep] .st4-tick { animation-delay: 0ms; } }
 .st4-num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .st4-num b { display: block; font-size: 60px; font-stretch: 110%; }
 .st4-num small { display: block; margin-top: 2px; font-size: 13px; font-weight: 520; color: var(--tx2); }
@@ -78,7 +80,7 @@
 .st4-mname { flex: 1 1 14ch; min-width: 0; overflow-wrap: anywhere; } /* the quiet action drops under a name that would be squeezed under 14 characters (I8) */
 .st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
 .st4-link { min-height: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; text-underline-offset: 3px; } /* a name like the rows beside it; the underline shows on hover */
-@media (hover: hover) { .st4-link:hover { text-decoration: underline; } }
+@media (hover: hover) and (pointer: fine) { .st4-link:hover { text-decoration: underline; } }
 .st4-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-mlist .k-btn svg { margin-inline-end: -4px; }
 .st4-explain .st4-go { margin-top: 14px; }
@@ -136,7 +138,7 @@
 .st4-legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
 .st4-crow { display: grid; grid-template-columns: minmax(0, 1fr) 132px 96px; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 24px; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
 button.st4-crow { cursor: pointer; }
-@media (hover: hover) { button.st4-crow:hover { background: var(--fill); } }
+@media (hover: hover) and (pointer: fine) { button.st4-crow:hover { background: var(--fill); } }
 button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-ctitle { font-weight: 540; overflow-wrap: anywhere; }
 .st4-cdue { text-align: end; font-size: 13px; }
@@ -222,7 +224,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-n { margin-inline-start: auto; font-size: 13px; color: var(--tx2); }
 .st4-rv-t + .st4-rv-x { margin-inline-start: auto; } /* the end screen has no counter: the X still goes to the far edge */
 .st4-rv-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color var(--duration-press); }
-@media (hover: hover) { .st4-rv-x:hover { background: var(--fill); } }
+@media (hover: hover) and (pointer: fine) { .st4-rv-x:hover { background: var(--fill); } }
 .st4-rv-x:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-rv-x:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-rv-bar { display: block; height: 3px; margin-inline: 24px; border-radius: 2px; background: var(--bar); overflow: hidden; }
@@ -237,7 +239,7 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-rv-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: auto; }
 .st4-rate { display: grid; justify-items: center; gap: 2px; box-sizing: border-box; min-height: 64px; padding: 10px 8px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color var(--duration-press); }
 .st4-rate kbd { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--tx2); }
-@media (hover: hover) { .st4-rate:hover { background: var(--bar); } }
+@media (hover: hover) and (pointer: fine) { .st4-rate:hover { background: var(--bar); } }
 .st4-rate:active { transform: scale(0.97); transition-duration: 80ms; }
 .st4-rate:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .st4-rv-err { color: var(--em); font-weight: 560; }

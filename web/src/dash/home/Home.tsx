@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../store';
 import { needsAnswered } from '../needs';
 import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
-import { MTile, SettledProvider, useArrive, useLaunch, useSettled } from './arrive';
+import { MTile, SettledProvider, useArrive, useSettled } from './arrive';
 import Anniversary from './Anniversary';
 import Asked from './Asked';
 import Back from './Back';
@@ -94,11 +94,10 @@ function useHold(live: boolean): boolean {
 function Body() {
   const c = useCtx();
   const held = useHold(c.live), ready = !held;
-  const first = useFirstRun(), settled = useSettled(ready), root = useRef<HTMLDivElement>(null);
-  useLaunch(root, ready);
+  const first = useFirstRun(), settled = useSettled(ready);
   return (
     <SettledProvider value={settled}>
-      <div className="hm" id="home" ref={root}>
+      <div className="hm" id="home">
         {c.live && <Needs />}
         {!held && (
           <>

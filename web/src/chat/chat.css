@@ -232,7 +232,7 @@ html[data-sky="night"] .msg.you .bub, :root[data-theme="dark"] .msg.you .bub { b
   .cp[data-done="false"] .cp-done, .cp[data-done="true"] .cp-copy { filter: none; scale: 1; }
 }
 /* the delete cross rests at half strength where a pointer can hover (touch shows it already) */
-@media (hover: hover) { .chat-del.k-btn { opacity: 0.5; } .chat-item:hover .chat-del, .chat-item:focus-within .chat-del, .chat-del:focus-visible { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) { .chat-del.k-btn { opacity: 0.5; } .chat-item:hover .chat-del, .chat-item:focus-within .chat-del, .chat-del:focus-visible { opacity: 1; } }
 /* a picked example: the composer rings once, 300 ms; reduced motion shows the ring without the fade */
 .chat-dock[data-picked] { animation: chat-picked 300ms var(--ease-fold) 1; }
 @keyframes chat-picked { from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tx) 25%, transparent); } }

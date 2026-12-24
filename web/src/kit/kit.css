@@ -34,7 +34,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 /* a ghost button that starts a line sits flush with the text above it: its padding is pulled out by the same amount. data-flush="narrow" does it on a phone only (a row's buttons wrap there) */
 .k-btn[data-variant="ghost"][data-flush]:not([data-flush="narrow"]) { margin-inline-start: calc(var(--btn-px) * -1); }
 @media (max-width: 639.98px) { .k-btn[data-variant="ghost"][data-flush="narrow"] { margin-inline-start: calc(var(--btn-px) * -1); } }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .k-btn[data-variant="primary"]:not(:disabled, [aria-disabled="true"]):hover { filter: brightness(1.06); }
   .k-btn:is([data-variant="secondary"], [data-variant="danger"]):not(:disabled, [aria-disabled="true"]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
   .k-btn[data-variant="ghost"]:not(:disabled, [aria-disabled="true"]):hover { background: var(--fill); }
@@ -69,7 +69,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .k-chip-ck { flex: none; animation: k-pop 150ms var(--ease-fold); }
 @media (prefers-reduced-motion: reduce) { .k-chip-ck { animation-name: k-fade-in; } }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .k-chip:not(:disabled, [aria-pressed="true"]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
   .k-chip[aria-pressed="true"]:not(:disabled):hover { filter: brightness(1.15); }
 }
@@ -90,7 +90,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-seg > button:disabled, .k-seg > button[data-disabled] { opacity: 0.45; cursor: not-allowed; }
 .k-seg-pill { position: absolute; inset: 0; border-radius: 16px; background: var(--onbg); box-shadow: 0 0 0 1px var(--hair); }
 .k-seg-t { position: relative; }
-@media (hover: hover) { .k-seg > button:not(:disabled, [aria-checked="true"], [aria-selected="true"]):hover { color: var(--tx); } }
+@media (hover: hover) and (pointer: fine) { .k-seg > button:not(:disabled, [aria-checked="true"], [aria-selected="true"]):hover { color: var(--tx); } }
 
 /* ---- Ring ---- */
 .k-roll { font-variant-numeric: tabular-nums; } /* Roll: one box a digit, so the digits stack while one leaves and one comes in */
@@ -103,6 +103,7 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 html[data-input="key"] .k-roll-in { animation-name: k-fade-in; } /* a key never moves: the fade stays */
 html[data-input="key"] .k-roll-out { animation-name: k-fade-out; }
 @media (prefers-reduced-motion: reduce) { .k-roll-in { animation-name: k-fade-in; } .k-roll-out { animation-name: k-fade-out; } }
+.k-roll-d[data-entry] > * { animation-delay: calc(var(--rp, 0) * 45ms); animation-fill-mode: both; } /* an entry: the units first, then each place to the left 45 ms later (600 ms in all at most) */
 .k-ring { flex: none; color: var(--tx); }
 .k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
 .k-ring-arc { stroke: currentColor; transition: stroke-dasharray var(--dur-number) var(--ease-out); } /* a new value draws the arc on from the old one; a key or reduced motion snaps it (tokens.css) */
@@ -188,7 +189,7 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 .k-choice[data-checked] { background: color-mix(in srgb, var(--cardbg), var(--tx) 4%); }
 .k-choice[data-checked] .k-choice-badge { opacity: 1; scale: 1; }
 .k-choice[data-disabled] { cursor: not-allowed; color: var(--tx2); }
-@media (hover: hover) { .k-choice:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 3%); } }
+@media (hover: hover) and (pointer: fine) { .k-choice:not([data-checked], [data-disabled]):hover { background: color-mix(in srgb, var(--cardbg), var(--tx) 3%); } }
 @media (prefers-reduced-motion: reduce) { .k-choice-badge { scale: 1; transition: opacity 120ms var(--ease-fold); } }
 @media (forced-colors: active) { .k-choice { border: 1px solid CanvasText; box-shadow: none; } .k-choice::before { display: none; } .k-choice[data-checked] { border: 2px solid Highlight; } .k-choice-badge { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 
@@ -239,3 +240,24 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 /* the search box holds focus from the start: the caret says so, and the divider under it stays the quiet hairline (a thick edge-coloured underline read as heavy); the shadow keeps the ring the focus test looks for */
 :where(.k-line):focus-visible { outline: none; box-shadow: inset 0 -1px 0 var(--hair-solid); }
 @media (forced-colors: active) { :where(.k-line):focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* box-shadow is dropped in forced colours */
+
+/* ---- A page comes on screen (enter.ts): the main tiles fade in and rise 8 px, staggered unevenly (--ed, 0 to 180 ms, set per tile), 380 ms in all at most. `translate` is its own
+   property, so it never fights a tile's own transform. A still page (reduced motion, or the app's Motion setting off) fades with no delay; a key press never gets here. ---- */
+[data-in] { animation: k-arrive 200ms var(--ease-out) var(--ed, 0ms) both; }
+@keyframes k-arrive { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { [data-in] { animation-name: k-fade-in; animation-delay: 0ms; } }
+/* a ring or a gauge sweeps on once when its page comes on screen: the arc draws from empty (stroke-dasharray, the ring's own transition property), a gauge's lit ticks switch on in turn */
+.k-ring-arc[data-sweep] { animation: k-ring-sweep var(--dur-number) var(--ease-out); }
+@keyframes k-ring-sweep { from { stroke-dasharray: 0 88; } }
+@media (prefers-reduced-motion: reduce) { .k-ring-arc[data-sweep] { animation-name: k-fade-in; } }
+
+/* ---- press feedback for the buttons the kit does not own (the toast's close, the Local badge, a chat row): the same 0.97 as every kit control, going in over 80 ms and back over --duration-press. A still page keeps no scale. ---- */
+:is(.toast-x, .local-badge, .chat-open) { transition: transform var(--duration-press) var(--ease-out); }
+:is(.toast-x, .local-badge, .chat-open):not(:disabled, [aria-disabled="true"]):active { transform: scale(0.97); transition-duration: 80ms; }
+@media (prefers-reduced-motion: reduce) { :is(.toast-x, .local-badge, .chat-open):active { transform: none; } }
+
+/* ---- a button's label that swaps for a confirmation (Copy to Copied): the new words rise 3 px and fade in over 160 ms; a still page fades only ---- */
+.k-swap { display: inline-flex; align-items: center; gap: 8px; animation: k-swap-in 160ms var(--ease-out); }
+@keyframes k-swap-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .k-swap { animation-name: k-fade-in; } }
+html[data-input="key"] .k-swap { animation-name: k-fade-in; }

@@ -8,7 +8,7 @@
 .hm-due .hm-due-rows > li { display: block; }
 .hm-due .hm-dr { display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; align-items: start; box-sizing: border-box; width: 100%; min-height: 44px; padding: 7px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: start; transition: background var(--dur-hover) var(--ease-out, ease-out); }
 .hm-due button.hm-dr { cursor: pointer; }
-@media (hover: hover) { .hm-due button.hm-dr:hover { background: var(--fill); } }
+@media (hover: hover) and (pointer: fine) { .hm-due button.hm-dr:hover { background: var(--fill); } }
 .hm-due button.hm-dr:active { background: var(--bar); }
 .hm-due .hm-dr .k-state { margin-top: 3px; color: var(--tx2); }
 .hm-due .hm-dr-t { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }

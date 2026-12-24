@@ -13,17 +13,9 @@
 .hm-wide { width: 100%; }  /* a button that spans its tile; its label never wraps (kit.css) */
 /* a title that opens a page: text, with a hit area of 40 px that does not move the layout */
 .hm-open { display: block; max-width: 100%; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
-@media (hover: hover) { .hm-open:hover { text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .hm-open:hover { text-decoration: underline; text-underline-offset: 3px; } }
 a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 
-/* ---- the first open of a launch: the tiles fade and rise 8 px, 40 ms apart (arrive.tsx sets data-arrive on #home and --hm-i, 0 to 5, on each tile; total under 460 ms).
-   `translate` is its own property, so it never fights the layout glide's transform. Reduced motion: the fade alone; a key: nothing. ---- */
-#home[data-arrive] > :is(.hm-bento, .hm-tail) > *, #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation: hm-arrive 220ms var(--ease-out) calc(var(--hm-i, 0) * 40ms) both; }
-@keyframes hm-arrive { from { opacity: 0; translate: 0 8px; } }
-@media (prefers-reduced-motion: reduce) { #home[data-arrive] > :is(.hm-bento, .hm-tail) > *, #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation-name: hm-fade; } }
-html[data-input="key"] #home[data-arrive] > :is(.hm-bento, .hm-tail) > *, html[data-input="key"] #home[data-arrive] > :is(.hm-needs-fold, .hm-start) { animation: none; }
-
-/* ---- Needs you: one question at a time ---- */
 /* Answering the last question: the card fades out (120 ms), then it is gone and every tile below glides up to its new place (arrive.tsx's layout animation) */
 /* the last question answered: the card fades (120 ms), then its row folds shut (a grid row 1fr to 0fr, --duration-unfold) and the tiles below move up with it.
    The card carries the gap below it as its own margin, and the fold takes the flex gap back (-1 gap), so the row is 0 high when it ends and nothing jumps when it unmounts.
@@ -48,7 +40,7 @@ html[data-input="key"] .hm-needs-fold[data-closing] { grid-template-rows: 1fr; }
 /* the page's one filled button is Start review (Due); Yes is secondary, Not right is ghost, Later is quiet text */
 .hm-yes.k-btn { min-width: 96px; }
 .hm-later.k-btn { font-weight: 520; }
-@media (hover: hover) { .hm-later.k-btn:hover { background: transparent; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .hm-later.k-btn:hover { background: transparent; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
 .hm-need[data-slid] { animation: hm-in var(--duration-unfold) var(--ease-fold) both; }
 @keyframes hm-in { from { opacity: 0; transform: translateX(16px); } }
 @keyframes hm-fade { from { opacity: 0; } }
@@ -230,7 +222,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-chips :is(button, span) { display: inline-block; max-width: 100%; padding: 5px 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12.5px; font-weight: 520; overflow-wrap: anywhere; }
 .hm-chips button { cursor: pointer; }
-@media (hover: hover) { .hm-chips button:hover { background: var(--bar); } }
+@media (hover: hover) and (pointer: fine) { .hm-chips button:hover { background: var(--bar); } }
 .hm-asked .hm-soft { margin: 0; }
 .hm-asked .hm-kept-head { margin-bottom: 12px; } /* room between the header and the first ask */
 .hm-asked .hm-kept-head a { display: inline-block; padding: 10px 0; margin: -10px 0; } /* a 20 px link gets a 40 px target without moving the header */
@@ -246,11 +238,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-hide { position: relative; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tx2); cursor: pointer; opacity: 0; transition: opacity var(--dur-hover) var(--ease-out, ease-out), transform var(--dur-hover) var(--ease-out, ease-out); }
 .hm-people-list li:hover .hm-hide, .hm-hide:focus-visible { opacity: 1; }
 @media (hover: none) { .hm-hide { opacity: .7; } }
-@media (hover: hover) { .hm-hide:hover { background: var(--bar); color: var(--tx); } }
+@media (hover: hover) and (pointer: fine) { .hm-hide:hover { background: var(--bar); color: var(--tx); } }
 .hm-hide::after { content: ""; position: absolute; inset: -6px; } /* the look stays 28 px, the hit area is 40 */
 .hm-hide:active { transform: scale(.97); }
 .hm-people-show { display: block; margin: 8px 0 -6px; padding: 6px 0; border: 0; background: none; color: var(--tx2); font: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
-@media (hover: hover) { .hm-people-show:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .hm-people-show:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; } }
 @media (prefers-reduced-motion: reduce) { .hm-hide { transition-property: opacity; } .hm-hide:active { transform: none; } }
 @media (forced-colors: active) { .hm-hide { color: ButtonText; opacity: 1; } }
 

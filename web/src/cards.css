@@ -26,7 +26,7 @@
 }
 .rc-acts .k-btn[data-variant="secondary"][data-key]::after, .rc-acts .k-btn[data-variant="ghost"][data-key]::after { background: var(--fill); }
 .rc-acts [data-later] { margin-left: auto; padding-inline: 10px; }
-@media (hover: hover) { .rc-acts [data-later]:hover { box-shadow: none; text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) and (pointer: fine) { .rc-acts [data-later]:hover { box-shadow: none; text-decoration: underline; text-underline-offset: 3px; } }
 @media (hover: none) { .rc-acts .k-btn[data-key]::after { display: none; } }
 @media (max-width: 599.98px) {
   .rcard { padding: 18px 18px 18px; }

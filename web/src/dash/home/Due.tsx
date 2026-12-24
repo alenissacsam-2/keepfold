@@ -9,7 +9,7 @@ import { readerBus } from '../reader/bus';
 import { show } from '../route';
 import { pollNow } from '../store';
 import { ReviewDialog, useReviewQueue } from '../study/Review';
-import { MLi, MTile, useArrive, useLaunchCount } from './arrive';
+import { MLi, MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { dueWeek, minutesFor, type DueRow } from './glance';
 import { nextReview, nextTest, testWhen } from './dueNext';
@@ -49,7 +49,6 @@ export default function Due() {
   const arrive = useArrive(), row = useArrive(true);
   const d = useMemo(() => dueWeek(home, byId), [home, byId]);
   const { queue, load } = useReviewQueue();
-  const shownCount = useLaunchCount(d.count);
   const [open, setOpen] = useState(false);
   const closed = useRef(0); // when the review last closed: focus has to land somewhere if the button went with the last card
   const top = Math.max(1, ...d.days.map((x) => x.n));
@@ -102,7 +101,7 @@ export default function Due() {
       <h2 id="due-h" className="t-label" {...(mode === 'idle' && !next && !quiet ? { tabIndex: -1, 'data-after': '' } : {})}>{t('Due today')}</h2>
       {mode === 'due' && (
         <>
-          <p className="t-display hm-big" data-count={d.count}><Roll value={shownCount} /></p>
+          <p className="t-display hm-big" data-count={d.count}><Roll value={d.count} /></p>
           {d.reviews > 0 && (
             <>
               <Btn variant="primary" size="lg" className="hm-wide hm-start" data-sound="keep" aria-describedby="due-cap" onClick={() => (inApp ? setOpen(true) : void copy())}>

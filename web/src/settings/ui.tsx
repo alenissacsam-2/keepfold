@@ -76,7 +76,7 @@ export function CopyButton({ text, label = t('Copy'), variant = 'secondary', fai
         () => { announce(t('Copied')); onDone?.(); setDone(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setDone(false), 1500); },
         () => (typeof fail === 'function' ? fail() : toast.error(fail)),
       )}>
-      {done ? <><Check size={16} strokeWidth={1.8} aria-hidden="true" />{t('Copied')}</> : label}
+      {done ? <span className="k-swap"><Check size={16} strokeWidth={1.8} aria-hidden="true" />{t('Copied')}</span> : label}
     </Button>
   );
 }

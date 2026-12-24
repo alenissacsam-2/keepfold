@@ -53,7 +53,10 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
             stub("/api/tonight", tonight()),
             *QUIET,
             {"op": "reload"},
-            until("!!document.querySelector('.wu-pulse')", 8000),
+            until(
+                "!!document.querySelector('.wu-pulse') && !document.querySelector('.k-roll-out')",
+                8000,
+            ),  # the figures have finished rolling up
             N(
                 "cells",
                 "[...document.querySelectorAll('.wu-pulse b')].map((c) => [c.getAttribute('role'), c.getAttribute('aria-label'), c.dataset.l])",
@@ -727,7 +730,10 @@ def test_today_hides_a_count_of_zero_and_says_so_once_and_kept_today_shows_no_ze
             stub("/api/tonight", tonight(counts=quiet, sources=[])),
             *QUIET,
             {"op": "reload"},
-            until("!!document.querySelector('.wu-figs')", 8000),
+            until(
+                "!!document.querySelector('.wu-figs') && !document.querySelector('.k-roll-out')",
+                8000,
+            ),
             N("some", "[...document.querySelectorAll('.wu-figs li')].map((li) => li.textContent)"),
             N("note", "!!document.querySelector('#kept-today .wu-note')"),
         ],
