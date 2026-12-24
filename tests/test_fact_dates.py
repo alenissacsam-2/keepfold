@@ -12,7 +12,7 @@ from keepfold import claims, cli, query
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 OLD = "I live in Kochi, in a PG near Edappally"
 NEW = "I live in Bengaluru, in a flat in HSR Layout"

@@ -10,7 +10,7 @@ import os
 import pytest
 from test_fact_dates import World
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 OLD_RENT = "My rent is 18,000 rupees a month for the flat in Indiranagar"
 NEW_RENT = "My rent is 21,000 rupees a month for the flat in Indiranagar"

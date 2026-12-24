@@ -12,7 +12,7 @@ from keepfold.cli import app
 from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@ from keepfold.events import EventLog
 from keepfold.semantic import page_weights
 from keepfold.vault import Vault
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = pytest.mark.usefixtures("home", "relayed_yes_counts")
 
 GOALS = "# Goals\n\n## Now\n- Pass the OA\n"
 PATCH = {"id": "me/goals", "op": "revise", "text": "Pass the OA with a 3/3 score"}

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 
 from keepfold import (
     chats,
@@ -17,7 +17,7 @@ from keepfold import (
     review,
 )
 from keepfold.catalog import KINDS as CATALOG_KINDS
-from keepfold.events import local_day
+from keepfold.events import local_day, parse_ts
 from keepfold.index import link_targets
 from keepfold.tools.limits import (
     CONFIRM_PAGES,
@@ -28,8 +28,9 @@ from keepfold.tools.limits import (
 from keepfold.tools.patch import inferred
 from keepfold.vault import ID_RE, VaultError, invalid, logical
 
-# a model's retires on one page in one session stay under this share of the page's lines
+# a model's retires on one page in 24 hours (any session) stay under this share of its lines
 CLEANUP_SHARE = 0.5
+CLEANUP_WINDOW = timedelta(hours=24)
 REWRITE_DROP = 0.5  # a model's revise may not drop this share of the old line's words
 NO_LOG_PAGES = ("portrait", "core", "setup")  # a relayed yes needs a chat log to count here
 # Hindi, Malayalam and romanised negators, added to review's English ones for the relay check
@@ -60,6 +61,14 @@ def _said_in(line: str, want: frozenset, window: str) -> bool:
     )
 
 
+def _turn_says(line: str, turns: list[str]) -> bool:
+    """Some logged user turn, or one clause of it, says `line` (`_said_in`)."""
+    want = review._bag(line)
+    return bool(want) and any(
+        _said_in(line, want, w) for t in turns for w in (t, *_CLAUSE.split(t))
+    )
+
+
 class PatchGates:
     """The refusals of keepfold_patch."""
 
@@ -67,6 +76,13 @@ class PatchGates:
         """The write is the user's own act: their click in Keepfold's dialog or the app, or a
         //tag they typed."""
         return call.clicked or self.app_clicks or self.tagged
+
+    def _yes_evidenced(self, call) -> bool:
+        """A relayed `user_confirmed` is the user's: their click or //tag, or a logged user turn
+        of this chat that says the new line. A yes with none of these is a model's own word."""
+        from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
+
+        return self._user_words(call) or _turn_says(dates.unpin(call.text), self._user_turns())
 
     def _check_inferred(self, call) -> None:
         """A model's line for a me/ page is refused when it holds a credential's value, a
@@ -92,8 +108,8 @@ class PatchGates:
         ]
         old = next((r for r in live if r["id"] == cid), None)
         if call.op == "revise":
-            if call.user_confirmed or call.nid in CONFIRM_PAGES:
-                return  # the user's yes stands (_relay_unsaid checked it); _revised_line asks
+            if call.nid in CONFIRM_PAGES or (call.user_confirmed and self._yes_evidenced(call)):
+                return  # the user's yes stands; _revised_line asks
             if old and inferred.dropped_share(old["text"], call.text) >= REWRITE_DROP:
                 raise invalid(
                     "Nothing was written: the new wording drops half or more of the old line. "
@@ -109,15 +125,17 @@ class PatchGates:
             )
 
     def _retired_here(self, page: str) -> int:
-        """How many lines of me/<page> this session's patches retired."""
-        sid = self.session.id
+        """How many lines of me/<page> a model's patches retired in the last 24 hours, in any
+        session (a new session id is free to mint). The user's clicks do not count."""
+        since = self._now() - CLEANUP_WINDOW
         return sum(
             1
             for e in self.log.iter_events()
-            if e.get("session") == sid
-            and e.get("kind") == "change"
+            if e.get("kind") == "change"
             and isinstance(c := (e.get("payload") or {}).get("change"), dict)
             and (c.get("tool"), c.get("op"), c.get("id")) == ("patch", "retire", page)
+            and c.get("confirm") != "clicked"
+            and parse_ts(e["ts"]) >= since
         )
 
     def _unsaid(self, line: str) -> str | None:
@@ -128,12 +146,7 @@ class PatchGates:
         if self.session.exposed:
             return "this chat read outside text"
         turns = self._user_turns()
-        want = review._bag(line)
-        if (
-            not turns
-            or not want
-            or any(_said_in(line, want, w) for t in turns for w in (t, *_CLAUSE.split(t)))
-        ):
+        if not turns or not review._bag(line) or _turn_says(line, turns):
             return None
         return "the user's messages in this chat do not say it"
 

@@ -302,8 +302,11 @@ class PatchTool:
         """A relayed yes counts only from a clean chat whose logged user turns say the
         line; the owner's clicks (the app, Keepfold's own dialog) are never downgraded. A yes
         that does not count runs the patch again unconfirmed, and its result says so. The logged
-        turns are the model's own words, so they can only downgrade a yes, never rescue one: a
-        relayed revise of a line on a confirmed page always waits for Approve."""
+        turns are read as written: a hook-written turn is the user's, but a model's own
+        `chat_turn` (Claude Desktop has no hook) counts too, so a log can rescue a yes. What
+        evidences a yes for the rewrite guards (`_yes_evidenced`): the user's click or //tag, or
+        a logged turn that says the line; a bare relayed yes is a model's. A relayed revise of a
+        line on a confirmed page always waits for Approve."""
         from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
 
         if not (

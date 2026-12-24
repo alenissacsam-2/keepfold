@@ -62,8 +62,11 @@ class Reconsolidation:
     def _hold_reason(self, call: Any, old: dict, opened: bool, events: list, day: str) -> str:
         """Why an AI app's revise of `old` is saved beside it: "outside" (the window is not open)
         or "stable" (a line of the user's that has held unchanged for a while); "" for the
-        user's own words and for a page that waits for a yes (its revise refuses a guess itself)."""
-        if call.user_confirmed or call.clicked or self.app_clicks or call.nid in CONFIRM_PAGES:
+        user's own words (a yes with no click, //tag or logged turn behind it is the model's) and
+        for a page that waits for a yes (its revise refuses a guess itself)."""
+        if call.clicked or self.app_clicks or call.nid in CONFIRM_PAGES:
+            return ""
+        if call.user_confirmed and self._yes_evidenced(call):
             return ""
         if not opened:
             return "outside"

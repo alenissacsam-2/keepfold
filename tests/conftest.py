@@ -558,6 +558,15 @@ def _no_real_embedder(monkeypatch):
 
 
 @pytest.fixture
+def relayed_yes_counts(monkeypatch):
+    """A model's `user_confirmed` revise counts as the user's own, for tests about what a
+    confirmed revise does (the guard itself: tests/test_patch_relay_guards.py)."""
+    from keepfold.tools.patch.gates import PatchGates
+
+    monkeypatch.setattr(PatchGates, "_yes_evidenced", lambda self, call: True)
+
+
+@pytest.fixture
 def home(tmp_path, monkeypatch):
     """A home folder at tmp_path/home, for tests that look inside it: HOME, Path.home(),
     APPDATA and LOCALAPPDATA (doctor and clients never read the real Claude configs), no
