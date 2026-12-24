@@ -379,7 +379,7 @@ html[data-script="indic"] :is(
   line-height: var(--leading-heading-indic);
 }
 /* tracking breaks conjunct clusters */
-html[data-script="indic"] :is(.callno, #welcome .dsheet-title, .hm-kept-item[data-main] .hm-open) {
+html[data-script="indic"] :is(.callno, #welcome .dsheet-title, .hm-kept-item[data-main] .hm-open, .dv-in, .dv-code) {
   letter-spacing: normal;
 }
 /* Malayalam words of 20+ characters: chips and labels wrap instead of overflowing */

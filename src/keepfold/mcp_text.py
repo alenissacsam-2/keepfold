@@ -20,8 +20,8 @@ _HEAD = (
 _REMIND = "- To remind the user, add a loop with remind_at (local YYYY-MM-DDTHH:MM).\n"
 # the end of the record bullet
 _TAIL = (
-    ", after a task keepfold_log kind=skill_use {task, used}. Say in a line what you saved; "
-    "on error say so once, keep saving.\n"
+    ", after a task usually keepfold_log kind=skill_use {task, used}. Say in a line what you "
+    "saved; on error say so once, keep saving.\n"
 )
 
 # the Student edition's bullet (see mcp_text.instructions_for): the other editions get none

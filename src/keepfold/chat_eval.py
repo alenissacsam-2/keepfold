@@ -229,16 +229,20 @@ def _event_fields(e: dict) -> dict:
 def _write_events(v: Vault, sp: dict) -> None:
     """One event per spec event (a grade, or a lesson taught), stamped on its own local day."""
     from keepfold.events import EventLog
+    from keepfold.levels import APP_CLIENT
 
     log = EventLog(v)
     for i, e in enumerate(sp["events"], 1):
         d = date.fromisoformat(e["day"])
+        kind = e.get("kind", "grade")
         log.append(
             session="cli",
-            kind=e.get("kind", "grade"),
+            kind=kind,
             source="tutor",
             key=f"eval:{i}",
             fields=_event_fields(e),
+            # the made-up learner checks every answer, so a pass is checked Solid, not Practiced
+            grader={"client": APP_CLIENT, "model": "self"} if kind == "grade" else None,
             now=datetime(d.year, d.month, d.day, 12).astimezone(),
         )  # that local day
 

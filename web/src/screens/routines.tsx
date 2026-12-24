@@ -13,7 +13,7 @@ type Data = { routines: Rule[] };
 
 // the rules the app starts with and the ones other parts add, by id, then by action; a rule the owner made shows its id
 const BY_ID: Record<string, string> = { 'weekly-review': t('Weekly review'), night: t('Night passes'), backup: t('Backup'), heartbeat: t('Daily check'), sync: t('Sync with your devices') };
-const BY_ACTION: Record<string, string> = { notify: t('Reminder'), week: t('Weekly review'), night: t('Night passes'), import: t('Watched folders'), backup: t('Backup'), check: t('Daily check'), sync: t('Sync with your devices') };
+const BY_ACTION: Record<string, string> = { notify: t('Reminder'), remind: t('Reminders'), week: t('Weekly review'), night: t('Night passes'), import: t('Watched folders'), backup: t('Backup'), check: t('Daily check'), sync: t('Sync with your devices') };
 const name = (r: Rule) => BY_ID[r.id] ?? BY_ACTION[r.action] ?? r.id;
 
 const clock = (hm: string) => fmt.date(new Date(`2000-01-01T${hm}`), { hour: 'numeric', minute: '2-digit' });

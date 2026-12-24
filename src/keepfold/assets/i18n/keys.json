@@ -12347,6 +12347,15 @@
     ],
     "plural": false
   },
+  "Reminders": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Remove": {
     "where": [
       "app"
