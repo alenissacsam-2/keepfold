@@ -377,4 +377,4 @@ def test_cli_imports_an_export_and_links_it(root_plain, tmp_path):
     out = runner.invoke(
         app, ["import", str(apkg), "--vault", str(root_plain), "--source", "anki"]
     ).output
-    assert "Anki: read 4, imported 0, private 0, duplicate 2" in out
+    assert "Anki: read 1, imported 0, private 0, duplicate 1" in out  # the cursor: unchanged

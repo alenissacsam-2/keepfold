@@ -27,6 +27,10 @@ from keepfold.vault import (
 
 STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
 SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
+# an imported export is a bulk load: by default its chats older than CAP_DAYS and its one-turn
+# chats are left out, so a few years of history do not flood the brain (`everything` keeps them)
+CAP_DAYS = 365
+EXPORTED = frozenset(label for _, label in chats.EXPORT_DIRS.values())
 
 
 class _Stop(Exception):
@@ -126,10 +130,18 @@ class State:
             )
 
 
-def pending(vault: Vault, now: float | None = None, sigs: dict | None = None) -> list:
+def _too_old(source: str, age_s: float, everything: bool) -> bool:
+    """Whether an exported chat last updated `age_s` seconds ago is left out by the cap."""
+    return not everything and source in EXPORTED and age_s > CAP_DAYS * 86_400
+
+
+def pending(
+    vault: Vault, now: float | None = None, sigs: dict | None = None, everything: bool = False
+) -> list:
     """(source, path, (mtime_ns, size)) of each transcript to look at, newest first: not
-    handled at this (mtime, size) and not touched in the last chats.LIVE_SECONDS. A directory
-    listing and stats only."""
+    handled at this (mtime, size) and not touched in the last chats.LIVE_SECONDS. An exported
+    chat not updated for CAP_DAYS is left out unless `everything`. A directory listing and
+    stats only."""
     if sigs is None:
         with closing(State(vault)) as st:
             sigs = st.sigs()
@@ -141,6 +153,19 @@ def pending(vault: Vault, now: float | None = None, sigs: dict | None = None) ->
         except OSError:
             continue
         sig = (s.st_mtime_ns, s.st_size)
-        if now - s.st_mtime >= chats.LIVE_SECONDS and sigs.get(_key(source, p)) != sig:
+        if (
+            now - s.st_mtime >= chats.LIVE_SECONDS
+            and sigs.get(_key(source, p)) != sig
+            and not _too_old(source, now - s.st_mtime, everything)
+        ):
             out.append((source, p, sig))
     return sorted(out, key=lambda x: x[2][0], reverse=True)
+
+
+def estimate(vault: Vault, now: float | None = None) -> dict:
+    """What a pass would do: {"waiting": chats to look at, "older": exported chats the age cap
+    leaves out of them}. Stats only, so it is cheap to show first."""
+    with closing(State(vault)) as st:
+        sigs = st.sigs()
+    every, capped = pending(vault, now, sigs, True), pending(vault, now, sigs)
+    return {"waiting": len(capped), "older": len(every) - len(capped)}

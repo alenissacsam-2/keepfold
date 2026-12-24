@@ -129,7 +129,7 @@ def test_an_ordinary_chat_page_holds_my_turns_only_redacted(root_committed, dirs
             {"type": "assistant", "message": {"content": "EXPORT-ANSWER"}, "timestamp": T0},
         ],
     )
-    got = chat_import.run(Vault(root_committed))
+    got = chat_import.run(Vault(root_committed), everything=True)  # the export has one question
     assert got == {"saved": 2}
     body = page(root_committed, "claude-code", "D--Dev-proj/sess1")
     assert body.count("**Me:**") == 2 and "How do heaps work?\nsecond line" in body
@@ -484,7 +484,7 @@ def test_saved_by_hand_excluded_folders_and_earlier_imports_are_left_alone(
         exp / "gemini" / "2026-11-10-0900.jsonl",
         [{"type": "user", "message": {"content": "How do tides work?"}, "timestamp": T0}],
     )
-    assert chat_import.run(Vault(root_committed)) == {
+    assert chat_import.run(Vault(root_committed), everything=True) == {
         "saved_by_hand": 1,
         "excluded_folder": 1,
         "earlier_import": 1,

@@ -23,6 +23,7 @@ from keepfold.chat_import.ledger import UNDONE, _event, _ledger, _pid
 from keepfold.chat_import.page import AGENTS, LABELS, Page, _hash, build, page_id
 from keepfold.chat_import.readers import read
 from keepfold.chat_import.summary import _GONE, Chat, _when
+from keepfold.chat_import.transcripts import EXPORTED
 from keepfold.events import EventLog
 from keepfold.skill_use import skill_use_payload
 from keepfold.vault import Vault, VaultError, _dump_fm, _load_fm, _newline, _split, truthy
@@ -40,6 +41,7 @@ class Writer:
     ctx: Ctx
     ledger: dict
     dry_run: bool = False
+    everything: bool = False  # keep the exported one-turn chats too (transcripts.CAP_DAYS)
 
 
 @dataclass
@@ -202,6 +204,16 @@ def _with_partner(
     return c, keys, had
 
 
+def _too_small(c: Chat, source: str, writer: Writer, had: dict | None) -> str | None:
+    """The count's name for a chat with nothing of the user's ("empty"), or an exported one with
+    a single question ("one_turn": not worth a page in a bulk import unless `everything`)."""
+    if not c.n:
+        return "empty"
+    if c.n < 2 and source in EXPORTED and not writer.everything and had is None:
+        return "one_turn"
+    return None
+
+
 def _one(
     writer: Writer, source: str, path: Path, prev: dict | None, pace: Callable[[], None]
 ) -> tuple[str, dict]:
@@ -212,8 +224,8 @@ def _one(
     if prev and isinstance(prev.get("adopted"), str):
         return "earlier_import", prev
     c, rec = read(path, prev, pace, source)
-    if not c.n:
-        return "empty", rec
+    if why := _too_small(c, source, writer, had):
+        return why, rec
     if writer.ctx.excluded(c.cwd):
         return "excluded_folder", rec
     c, keys, had = _with_partner(writer, source, path, c, had, pace=pace)

@@ -318,6 +318,7 @@ def source(path: Path | str | None = None, recs: list[dict] | None = None) -> so
     """The library at `path` (else found, `find`): every item, or only `recs` (a watched pass's
     new and changed ones)."""
     d = find(path)
+    cursor = importers.Cursor() if recs is None else None  # a watched pass keeps its own state
     if recs is None:
         recs = [r for _, r in records(d).values()]
 
@@ -325,8 +326,24 @@ def source(path: Path | str | None = None, recs: list[dict] | None = None) -> so
         parse = more_sources._Parser()
         try:
             for rec in recs:
-                yield item(rec, parse)
+                yield _entry(rec, parse, cursor)
         finally:
             parse.close()
 
-    return sources.Source("zotero", LABEL, "folder", items, updates=True, keeps_edits=True)
+    return sources.Source(
+        "zotero", LABEL, "folder", items, updates=True, keeps_edits=True, cursor=cursor
+    )
+
+
+def _entry(rec: dict, parse, cursor) -> sources.Item | str:
+    """One record's page; with a `cursor`, a record unchanged since the last import (its fields,
+    notes and files' times and sizes) is not read again, its PDFs included."""
+    if cursor is None:
+        return item(rec, parse)
+    key = f"zotero {rec['key']}"
+    sig = hashlib.sha256(json.dumps(rec, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    if cursor.same(key, sig):
+        return cursor.UNCHANGED
+    got = item(rec, parse)
+    got.mark = (key, sig)
+    return got

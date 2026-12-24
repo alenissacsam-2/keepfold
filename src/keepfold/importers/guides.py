@@ -29,6 +29,8 @@ SOURCES = {
     "highlights": "highlights",
     "mail": "mail",
     "selfchat": "selfchat",
+    "whatsapp": "whatsapp",
+    "sheets": "sheets",
     "location": "location",
     "photos": "photos",
     "spotify": "spotify",
@@ -141,6 +143,33 @@ GUIDES = {
         ],
         "wait": "instant on WhatsApp; minutes for a Telegram export",
         "pick": "the WhatsApp .txt or .zip, or Telegram's result.json",
+    },
+    "whatsapp": {
+        "name": "WhatsApp chat with other people",
+        "link": "https://faq.whatsapp.com/1180414079177245",
+        "steps": [
+            "WhatsApp (phone): open the chat, tap its name, then Export chat > Without "
+            "media, and save the .txt (or the .zip).",
+            "Run the import with --me and your own name as the chat shows it. Only your "
+            "messages are kept, one line each on a private page; what other people wrote "
+            "is never read into a page.",
+            "Sentences where you speak about yourself (I am, my...) wait in Review for "
+            "your click; nothing is saved as a fact before it.",
+        ],
+        "wait": "instant",
+        "pick": "the WhatsApp .txt or .zip, and your name",
+    },
+    "sheets": {
+        "name": "Spreadsheets (.csv, .tsv, .xlsx)",
+        "link": "https://support.google.com/docs/answer/181352",
+        "steps": [
+            "Google Sheets: File > Download > Microsoft Excel (.xlsx) or Comma-separated "
+            "values (.csv). Excel: Save As .xlsx or .csv.",
+            "Each sheet becomes one private page: the header row and up to 500 rows. A row "
+            "with more cells than the header is left out, and hidden sheets are skipped.",
+        ],
+        "wait": "instant",
+        "pick": "the file, or a folder of them",
     },
     "location": {
         "name": "Location (Google Timeline)",

@@ -632,20 +632,21 @@ def docs_source(
     `files`: `importers._files` entries already walked (a watched folder's changed ones)."""
     path = Path(path)
     images = images or path.suffix.lower() in IMAGE_SUFFIXES
+    cursor = importers.Cursor() if files is None else None  # a watched pass keeps its own state
     if files is None:
         files = importers._files(path, skip_dir=lambda rel: skip_folder(rel, skip))
 
     def items():
         parse = _Parser()
         try:
-            yield from _doc_items(path, files, skip, parse, images)
+            yield from _doc_items(path, files, skip, parse, images=images, cursor=cursor)
         finally:
             parse.close()
 
-    return _docs(items)
+    return _docs(items, cursor)
 
 
-def _docs(items) -> sources.Source:
+def _docs(items, cursor=None) -> sources.Source:
     """`updates` (keyed by the text the import kept before the full text was stored), so a
     page imported clipped gets its full text, unless the owner edited it (`keeps_edits`)."""
     return sources.Source(
@@ -657,6 +658,7 @@ def _docs(items) -> sources.Source:
         updates=True,
         keeps_edits=True,
         not_summary=NOT_SUMMARY,
+        cursor=cursor,
     )
 
 
@@ -664,7 +666,9 @@ def doc_source(name: str, size: int, mtime: float, read, parse) -> sources.Sourc
     """The documents import of one file already read (the app Chat's Save to your brain,
     askfile): `read` gives its bytes, `parse` stands in for the child (`_Parser`'s result)."""
     image = Path(name).suffix.lower() in IMAGE_SUFFIXES  # one image given by name is asked for
-    return _docs(lambda: _doc_items(Path(name), [(name, size, mtime, read)], (), parse, image))
+    return _docs(
+        lambda: _doc_items(Path(name), [(name, size, mtime, read)], (), parse, images=image)
+    )
 
 
 def _skip_reason(name: str, skip: tuple[str, ...], images: bool = False) -> str | None:
@@ -731,9 +735,21 @@ def _doc_entry(
     return got if isinstance(got, str) else _doc_item(path, name, mtime, got)
 
 
-def _doc_items(path: Path, files: list, skip: tuple[str, ...], parse: _Parser, images=False):
+def _doc_items(
+    path: Path, files: list, skip: tuple[str, ...], parse: _Parser, *, images=False, cursor=None
+):
+    """One entry per file. With a `cursor`, a file whose size and time are as the last import
+    saw them is not read again, and an item carries its `mark`."""
     for file in files:
-        yield _doc_entry(path, file, skip, parse, images)
+        name, size, mtime, _ = file
+        key, sig = _origin(path, name), f"{size}:{mtime}"
+        if cursor and cursor.same(key, sig):
+            yield cursor.UNCHANGED
+            continue
+        got = _doc_entry(path, file, skip, parse, images)
+        if cursor and isinstance(got, sources.Item):
+            got.mark = (key, sig)
+        yield got
 
 
 # ---- repos ----
@@ -1162,10 +1178,12 @@ def anki_source(path: Path) -> sources.Source:
     """Anki decks (keepfold.anki); the caller runs `anki.link` after the import."""
     from keepfold import anki  # loaded only for an Anki import
 
-    return anki.source(path)
+    return anki.source(path, cursor=importers.Cursor())
 
 
 SOURCE_OF = {
+    "sheets": lambda path: importers.sheets_source(path),  # the package is complete when called
+    "whatsapp": lambda path: importers.whatsapp_source(path),
     "docs": docs_source,
     "repos": repos_source,
     "highlights": highlights_source,

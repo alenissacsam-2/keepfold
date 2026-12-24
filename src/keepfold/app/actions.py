@@ -477,8 +477,13 @@ def chat_import(job, root: Path) -> dict:
     except VaultError as e:  # busy (another import) or a file open elsewhere: next pass
         print(f"keepfold app: chat archive not moved yet ({e.code})")
     try:
+        # everything: the bulk caps are for an import someone starts; this recurring pass keeps
+        # every new chat (a one-question chat from today is still a chat the owner had)
         counts = ci.run(
-            v, progress=lambda k, n, s: job.say(ci.eta(k, n, s)), cancelled=job.cancelled.is_set
+            v,
+            progress=lambda k, n, s: job.say(ci.eta(k, n, s)),
+            cancelled=job.cancelled.is_set,
+            everything=True,
         )
     except Exception as e:
         print(f"keepfold app: chat import failed ({type(e).__name__})")  # type only: no chat text

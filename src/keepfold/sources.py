@@ -104,6 +104,7 @@ class Item:
     who: str = ""  # the person the item is by or with, when the source knows (an author)
     summary: str = ""  # the item's own summary, when it has one (a note's frontmatter)
     aliases: list[str] = field(default_factory=list)  # a note's checked `aliases:`
+    mark: tuple[str, str] | None = None  # (cursor key, signature) once the source has a cursor
 
 
 @dataclass
@@ -139,6 +140,9 @@ class Source:
     # item page written or rewritten, never in a dry run
     made: Callable[[Vault, Item, str, bool, dict], None] | None = None
     vault: Vault | None = None  # set by `run`, for items that need it (voice memos' prompt)
+    # importers.cursor.Cursor: `run` binds and saves it, marks each item that has a `mark`, and
+    # counts a `cursor.UNCHANGED` entry the source skipped as a duplicate
+    cursor: object | None = None
 
 
 def tier(value: str | Audience) -> Audience:
@@ -391,7 +395,15 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: boo
     if tier is Audience.SKIP:
         return r
     src.vault = vault
-    (_items if src.page == "item" else _months)(vault, src, tier is Audience.LOCAL, dry_run, r)
+    if src.cursor:
+        src.cursor.bind(vault, src.id, save=not dry_run)
+    ok = False
+    try:
+        (_items if src.page == "item" else _months)(vault, src, tier is Audience.LOCAL, dry_run, r)
+        ok = True
+    finally:  # a cancelled run keeps what it finished
+        if src.cursor:
+            src.cursor.finish(ok)
     return r
 
 
@@ -414,12 +426,21 @@ def _forgotten(it: Item, src: Source, tomb: tombstone.Tombstone) -> bool:
     return False
 
 
+def _count_skip(src: Source, r: dict, reason: str) -> None:
+    """An entry the source skipped: a duplicate when its cursor says it is unchanged, else a
+    reason counted under `reasons`."""
+    if src.cursor and reason == src.cursor.UNCHANGED:
+        r["duplicate"] += 1
+    else:
+        r["reasons"][reason] = r["reasons"].get(reason, 0) + 1
+
+
 def _read(src: Source, r: dict, walked: set[str] | None = None):
     tomb = tombstone.load(src.vault) if src.vault else tombstone.Tombstone()
     for it in src.items():
         r["read"] += 1
         if isinstance(it, str):
-            r["reasons"][it] = r["reasons"].get(it, 0) + 1
+            _count_skip(src, r, it)
             continue
         if tomb and _forgotten(it, src, tomb):
             r["reasons"][FORGOTTEN] = r["reasons"].get(FORGOTTEN, 0) + 1
@@ -471,6 +492,8 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
     writer = _ItemWriter(vault, src, ids, dry_run, r)
     for t in todo:
         writer.write(t)
+        if src.cursor and t.item.mark:
+            src.cursor.mark(*t.item.mark, t.nid)
 
 
 def _plan_items(vault: Vault, src: Source, private: bool, r: dict) -> list[_Todo]:
@@ -483,6 +506,8 @@ def _plan_items(vault: Vault, src: Source, private: bool, r: dict) -> list[_Todo
         old = known.get(h)
         if h in seen or (h in known and not (src.updates and old)):
             r["duplicate"] += 1
+            if src.cursor and it.mark and old:
+                src.cursor.mark(*it.mark, old.stem)
             continue
         seen.add(h)
         todo.append(
