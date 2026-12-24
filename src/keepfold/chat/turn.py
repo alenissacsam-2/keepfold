@@ -23,11 +23,11 @@ The events `reply` sends through `emit`:
     day}] when two pages it cited (read, when none cited) hold a recorded pair (`_conflicts`; saved
     too)}; {"t": "text", "s"} replaces the words so far (a loop cut, leaked tokens dropped, a
     retry). A model that says nothing is asked once more; still nothing, the answer is SAID_NOTHING
-    with the pages it searched (saved with `unanswered`). A past date range (the question's or a
-    follow-up's) that holds no page the search could read is answered at once by Keepfold
-    (`_nothing`), with no search model or runner. Then {"t": "done", id, model, seconds, stopped,
-    remembers (`remembers` of the chat now)}; or {"t": "err", code (not_set_up, no_local_model,
-    no_answer), message}.
+    with the passages it read as a result list (saved with `unanswered`). A past date range
+    (the question's or a follow-up's) that holds no page the search could read is answered at
+    once by Keepfold (`_nothing`), with no search model or runner. Then {"t": "done", id, model,
+    seconds, stopped, remembers (`remembers` of the chat now)}; or {"t": "err", code
+    (not_set_up, no_local_model, no_answer), message}.
 
 Inputs beyond the question:
 

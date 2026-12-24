@@ -2857,5 +2857,17 @@
   "Saving the page…": "पेज सहेजा जा रहा है…",
   "Copy prep prompt": "प्रेप प्रॉम्प्ट कॉपी करें",
   "Copied your prep prompt. Paste it into Claude or another AI app.": "आपका प्रेप प्रॉम्प्ट कॉपी हो गया। इसे Claude या किसी दूसरे AI ऐप में पेस्ट करें।",
-  "Could not copy. Try again.": "कॉपी नहीं हो सका। फिर कोशिश करें।"
+  "Could not copy. Try again.": "कॉपी नहीं हो सका। फिर कोशिश करें।",
+  "I don't know from your archive.": "आपके आर्काइव से मुझे यह नहीं पता।",
+  "{model} gave no answer, twice. The passages it read are shown below; open one to read it, or ask again in other words.": "{model} ने दो बार कोई जवाब नहीं दिया। जो अंश उसने पढ़े वे नीचे दिखाए गए हैं; कोई खोलकर पढ़ें, या दूसरे शब्दों में फिर पूछें।",
+  "Search by meaning is off: download the search model in Setup to find notes by meaning.": "अर्थ से खोज बंद है: नोट्स को अर्थ से खोजने के लिए सेटअप में सर्च मॉडल डाउनलोड करें।",
+  "Found by words only: the search model and a local model would answer this part in full (Setup).": "सिर्फ़ शब्दों से मिला: सर्च मॉडल और लोकल मॉडल इस हिस्से का पूरा जवाब देते (सेटअप)।",
+  "A local model would answer this part in full (Setup).": "लोकल मॉडल इस हिस्से का पूरा जवाब देता (सेटअप)।",
+  "Start Ollama (recommended) or LM Studio: keepfold app → Setup.": "Ollama (सुझाया गया) या LM Studio शुरू करें: keepfold ऐप → सेटअप।",
+  "No local model answered, so these are the pages Keepfold's search found{why}:": "किसी लोकल मॉडल ने जवाब नहीं दिया, इसलिए ये वे पेज हैं जो Keepfold की खोज को मिले{why}:",
+  "These are the pages Keepfold's search found{why}:": "ये वे पेज हैं जो Keepfold की खोज को मिले{why}:",
+  "I couldn't find that in Keepfold{why}.": "मुझे यह Keepfold में नहीं मिला{why}।",
+  "No local model is running, so here are the passages that match.": "कोई लोकल मॉडल नहीं चल रहा, इसलिए मेल खाते अंश यहाँ हैं।",
+  "Files are answered on this computer only.": "फ़ाइलों के जवाब सिर्फ़ इसी कंप्यूटर पर बनते हैं।",
+  "No passage in the file matches these words.": "फ़ाइल का कोई अंश इन शब्दों से मेल नहीं खाता।"
 }

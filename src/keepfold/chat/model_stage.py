@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from keepfold import ask, askfile, chat_facts, localllm
+from keepfold import ask, askfile, chat_facts, i18n, localllm
 from keepfold.index import _wrap
 
 from . import evidence, turn_context, turn_words
@@ -33,8 +33,9 @@ def _prompt(t) -> None:
     elif t.shown is not None:  # no local model: the search results, by code
         _show_results(t)
     elif not t.found and not t.front_text:
-        t.parts.append(turn_words.NO_ANSWER)
-        t.emit({"t": "tok", "s": turn_words.NO_ANSWER})
+        said = i18n.t(turn_words.NO_ANSWER)
+        t.parts.append(said)
+        t.emit({"t": "tok", "s": said})
     else:
         _model_messages(t)
 
@@ -58,20 +59,22 @@ def _show_file_passages(t) -> None:
     said_once = askfile.cloud_set() and not all(f.told for f in files)
     for f in files if said_once else []:
         f.told = True
-    head = [askfile.LOCAL_ONLY] * said_once + [askfile.NO_MODEL]
+    head = [i18n.t(askfile.LOCAL_ONLY)] * said_once + [i18n.t(askfile.NO_MODEL)]
     shown = [
         f"**{p['title']}** [{n}]\n{evidence._inert(p['text'])}" for n, p in enumerate(found, 1)
     ]
-    t.parts.append("\n\n".join(head + (shown or [askfile.NO_MATCH])))
+    t.parts.append("\n\n".join(head + (shown or [i18n.t(askfile.NO_MATCH)])))
     t.emit({"t": "tok", "s": t.parts[0]})
     labels = ["\n".join(f"- {p['title']} [{n}]" for n, p in enumerate(found, 1))] if found else []
-    t.kept = "\n\n".join(head + (labels or [askfile.NO_MATCH]))
+    t.kept = "\n\n".join(head + (labels or [i18n.t(askfile.NO_MATCH)]))
 
 
 def _show_results(t) -> None:
     """No local model: the search results as the answer (a refused setting: `shown` says why)."""
     t.off = None if t.shown else turn_context.model_off(t.arg, t.runner)
-    t.parts.append(ask.results(t.found, t.text, t.today, t.shown, t.s["sources"], t.off is None))
+    t.parts.append(
+        ask.results(t.found, t.text, t.today, t.shown, t.s["sources"], t.off is None, i18n.t)
+    )
     t.emit({"t": "tok", "s": t.parts[0]})
 
 

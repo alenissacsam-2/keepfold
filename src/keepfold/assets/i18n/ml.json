@@ -2856,5 +2856,17 @@
   "Saving the page…": "പേജ് സേവ് ചെയ്യുന്നു…",
   "Copy prep prompt": "പ്രെപ് പ്രോംപ്റ്റ് കോപ്പി ചെയ്യുക",
   "Copied your prep prompt. Paste it into Claude or another AI app.": "നിങ്ങളുടെ പ്രെപ് പ്രോംപ്റ്റ് കോപ്പി ചെയ്തു. Claude-ലോ മറ്റൊരു AI ആപ്പിലോ പേസ്റ്റ് ചെയ്യൂ.",
-  "Could not copy. Try again.": "കോപ്പി ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ."
+  "Could not copy. Try again.": "കോപ്പി ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.",
+  "I don't know from your archive.": "നിങ്ങളുടെ ആർക്കൈവിൽ നിന്ന് എനിക്ക് ഇത് അറിയില്ല.",
+  "{model} gave no answer, twice. The passages it read are shown below; open one to read it, or ask again in other words.": "{model} രണ്ടു തവണ ഉത്തരം തന്നില്ല. അത് വായിച്ച ഭാഗങ്ങൾ താഴെ കാണിക്കുന്നു; ഒന്ന് തുറന്ന് വായിക്കൂ, അല്ലെങ്കിൽ മറ്റ് വാക്കുകളിൽ വീണ്ടും ചോദിക്കൂ.",
+  "Search by meaning is off: download the search model in Setup to find notes by meaning.": "അർത്ഥം നോക്കിയുള്ള തിരയൽ ഓഫാണ്: നോട്ടുകൾ അർത്ഥം കൊണ്ട് കണ്ടെത്താൻ സെറ്റപ്പിൽ സെർച്ച് മോഡൽ ഡൗൺലോഡ് ചെയ്യൂ.",
+  "Found by words only: the search model and a local model would answer this part in full (Setup).": "വാക്കുകൾ മാത്രം നോക്കി കണ്ടെത്തിയത്: സെർച്ച് മോഡലും ലോക്കൽ മോഡലും ഈ ഭാഗത്തിന് പൂർണ്ണ ഉത്തരം തരും (സെറ്റപ്പ്).",
+  "A local model would answer this part in full (Setup).": "ഒരു ലോക്കൽ മോഡൽ ഈ ഭാഗത്തിന് പൂർണ്ണ ഉത്തരം തരും (സെറ്റപ്പ്).",
+  "Start Ollama (recommended) or LM Studio: keepfold app → Setup.": "Ollama (ശുപാർശ ചെയ്യുന്നു) അല്ലെങ്കിൽ LM Studio തുടങ്ങൂ: keepfold ആപ്പ് → സെറ്റപ്പ്.",
+  "No local model answered, so these are the pages Keepfold's search found{why}:": "ലോക്കൽ മോഡൽ ഉത്തരം തന്നില്ല, അതിനാൽ Keepfold-ന്റെ തിരയലിൽ കിട്ടിയ പേജുകൾ ഇവയാണ്{why}:",
+  "These are the pages Keepfold's search found{why}:": "Keepfold-ന്റെ തിരയലിൽ കിട്ടിയ പേജുകൾ ഇവയാണ്{why}:",
+  "I couldn't find that in Keepfold{why}.": "ഇത് Keepfold-ൽ കണ്ടെത്താനായില്ല{why}.",
+  "No local model is running, so here are the passages that match.": "ലോക്കൽ മോഡൽ പ്രവർത്തിക്കുന്നില്ല, അതിനാൽ പൊരുത്തപ്പെടുന്ന ഭാഗങ്ങൾ ഇതാ.",
+  "Files are answered on this computer only.": "ഫയലുകൾക്കുള്ള ഉത്തരം ഈ കമ്പ്യൂട്ടറിൽ മാത്രമാണ് ഉണ്ടാക്കുന്നത്.",
+  "No passage in the file matches these words.": "ഫയലിലെ ഒരു ഭാഗവും ഈ വാക്കുകളുമായി പൊരുത്തപ്പെടുന്നില്ല."
 }

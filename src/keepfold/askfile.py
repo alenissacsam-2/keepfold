@@ -51,6 +51,7 @@ SHOWN = 3  # passages shown when no local model is running
 NO_MODEL = "No local model is running, so here are the passages that match."
 LOCAL_ONLY = "Files are answered on this computer only."
 NO_MATCH = "No passage in the file matches these words."
+I18N_KEYS = (NO_MODEL, LOCAL_ONLY, NO_MATCH)  # worded by Chat (the i18n check reads it)
 ORIGIN = "imported from an attached file"  # its From line: never the person's own words
 SCAN = "This PDF has no text layer (it is a scan). Keepfold can't read scans yet."  # not Windows
 NO_OCR = (

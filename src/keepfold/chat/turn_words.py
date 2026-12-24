@@ -37,23 +37,28 @@ NO_SEARCH_MODEL = (
 )
 
 # under a split question's other half, answered from its best page with no model
-PARTIAL = {
-    NO_SEARCH_MODEL: "Found by words only: the search model and a local model would "
-    "answer this part in full (Setup).",
-    ask.NO_MODEL: "A local model would answer this part in full (Setup).",
-}
+PARTIAL_WORDS = (
+    "Found by words only: the search model and a local model would answer this part in full "
+    "(Setup)."
+)
+PARTIAL_MODEL = "A local model would answer this part in full (Setup)."
+PARTIAL = {NO_SEARCH_MODEL: PARTIAL_WORDS, ask.NO_MODEL: PARTIAL_MODEL}
+
 
 SAID_NOTHING = (
-    "{model} gave no answer, twice. These are the pages it searched; open one to "
+    "{model} gave no answer, twice. The passages it read are shown below; open one to "
     "read it, or ask again in other words."
 )
+
+# worded with i18n.t where they are said (the Python i18n check reads this tuple)
+I18N_KEYS = (NO_ANSWER, SAID_NOTHING, NO_SEARCH_MODEL, PARTIAL_WORDS, PARTIAL_MODEL)
 
 CITE = "\n\n(Answer from the passages above and cite each one you use as [n].)"  # 2B models forget
 
 SYSTEM = ask.SYSTEM + (
     " Earlier messages are the conversation so far: use them to understand a "
     "follow-up question, but answer only from the passages in the latest "
-    "message. Today is {today}."
+    "message. Answer in the language of the user's question. Today is {today}."
 )
 
 # a data answer that found nothing: site_list, digest and `_nothing`, the study answers

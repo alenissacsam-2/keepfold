@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from types import SimpleNamespace
 
-from keepfold import ask, chat_facts, chat_study, events
+from keepfold import ask, chat_facts, chat_study, events, i18n
 from keepfold.vault import Vault
 
 from . import day_digest, storage, turn_context, turn_words
@@ -111,8 +111,8 @@ def _final_answer(t) -> SimpleNamespace | None:
         answer = chat_facts.say(t.facts, t.today)
         t.emit({"t": "tok", "s": answer})
     unanswered = not answer and not stopped and bool(t.found)
-    if unanswered:  # still nothing: the pages it searched, listed below, instead of an error
-        answer = turn_words.SAID_NOTHING.format(model=t.runner.model)
+    if unanswered:  # still nothing: the passages it read, shown as found, not an error
+        answer = _passages_instead(t)
         t.emit({"t": "tok", "s": answer})
     if not answer and not stopped:
         t.emit(
@@ -136,6 +136,14 @@ def _final_answer(t) -> SimpleNamespace | None:
     return SimpleNamespace(
         answer=answer, stopped=stopped, by_model=by_model, unanswered=unanswered, cited=cited
     )
+
+
+def _passages_instead(t) -> str:
+    """The model said nothing twice: why, then the passages it read as a result list (cited
+    [n], so they show as sources)."""
+    said = i18n.t(turn_words.SAID_NOTHING).format(model=t.runner.model)
+    shown = ask.results(t.found, t.text, t.today, "", t.s["sources"], False, i18n.t)
+    return f"{said}\n\n{shown}" if t.found else said  # results() drops noise from found
 
 
 def _pill(p: dict) -> dict:

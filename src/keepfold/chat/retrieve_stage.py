@@ -8,7 +8,7 @@ about the path: `route_stage` did.
 
 from __future__ import annotations
 
-from keepfold import ask, askfile, chat_facts, semantic
+from keepfold import ask, askfile, chat_facts, i18n, semantic
 from keepfold import query as qparse
 
 from . import chat_settings, evidence, follow_ups, routing, turn_context, turn_words
@@ -75,8 +75,8 @@ def _blocked_half(t) -> None:
     )
     if lead:
         t.found += top
-    why = turn_words.PARTIAL.get(t.blocked, t.blocked)
-    t.parts.append("\n\n" + (f"{lead}\n\n{why}" if lead else t.blocked))
+    why = i18n.t(turn_words.PARTIAL.get(t.blocked, t.blocked))
+    t.parts.append("\n\n" + (f"{lead}\n\n{why}" if lead else i18n.t(t.blocked)))
     t.emit({"t": "tok", "s": t.parts[-1]})
 
 
