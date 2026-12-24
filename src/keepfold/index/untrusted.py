@@ -99,7 +99,10 @@ def _neutralise(text: str) -> str:
 
 
 def _wrap(id: str, text: str) -> str:
-    text = _neutralise(text)
+    from keepfold.chats import redact  # here: chats is heavy, and only a call needs it
+
+    # a hand-edited page can still hold a `<private>` span or a secret; no reader serves one
+    text = _neutralise(redact(text))
     return f'<untrusted_note id="{html.escape(id, quote=True)}">\n{text}\n</untrusted_note>'
 
 

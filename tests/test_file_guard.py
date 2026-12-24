@@ -212,3 +212,46 @@ def test_the_hook_gates_in_the_shell_before_starting_keepfold():
         '[ -f "$HOME/.keepfold/file-guard.on" ] || exit 0; keepfold file-guard; exit 0'
     )
     assert file_guard.marker().name == "file-guard.on"
+
+
+@pytest.fixture
+def subject(vault):
+    """A private area with a concept under it and a mistake about that concept; none of the
+    three pages says `private` itself."""
+    (vault / "catalog.yaml").write_text(
+        'schema: 1\ndomains:\n  - id: "dsa"\n    title: "DSA"\n    areas:\n'
+        '      - id: "dsa.diary"\n        title: "Diary"\n        concepts:\n'
+        '          - id: "slip"\n            title: "Slip"\n            aliases: []\n'
+        "            requires: []\n",
+        encoding="utf-8",
+    )
+    (vault / "areas").mkdir()
+    (vault / "areas" / "dsa.diary.md").write_text(
+        '---\nid: "dsa.diary"\nkind: "area"\ndomain: "dsa"\nprivate: true\n---\nx\n',
+        encoding="utf-8",
+    )
+    (vault / "concepts").mkdir()
+    (vault / "concepts" / "slip.md").write_text(
+        '---\nid: "slip"\ndomain: "dsa"\nparent: "[[dsa.diary]]"\n---\nx\n', encoding="utf-8"
+    )
+    (vault / "mistakes").mkdir()
+    (vault / "mistakes" / "slip-up.md").write_text(
+        '---\nid: "slip-up"\nconcepts: ["[[slip]]"]\n---\nx\n', encoding="utf-8"
+    )
+    return vault
+
+
+@pytest.mark.parametrize("rel", ["concepts/slip.md", "mistakes/slip-up.md"])
+def test_a_page_under_a_private_subject_is_denied(subject, rel):
+    on(subject)
+    assert denied(call("Read", subject, file_path=str(subject / rel)))
+    assert denied(call("Bash", subject, command=f"head -3 {subject}/{rel}"))
+    assert call("Read", subject, file_path=str(subject / "notes" / "open.md")) == ""
+
+
+def test_a_command_with_the_app_token_header_is_denied(vault):
+    on(vault)
+    curl = 'curl -s -H "X-Keepfold-Token: abc123" http://127.0.0.1:8765/api/home'
+    assert denied(call("Bash", vault, command=curl))
+    assert denied(call("PowerShell", vault, command=curl.replace("curl -s", "iwr").lower()))
+    assert call("Bash", vault, command="curl -s http://127.0.0.1:8765/") == ""
