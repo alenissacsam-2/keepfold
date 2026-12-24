@@ -527,7 +527,6 @@
   "Forgotten.": "भुला दिया गया।",
   "Forming": "बन रहा है",
   "Found": "मिला",
-  "Found a page that needs you": "एक ऐसा पेज मिला जिसे आपके ध्यान की ज़रूरत है",
   "Found on this computer; not connected.": "इस कंप्यूटर पर मिला; कनेक्ट नहीं है।",
   "Found on this computer": "इस कंप्यूटर पर मिला",
   "Found: {names}": "मिला: {names}",
@@ -2656,5 +2655,9 @@
   "Not checked yet.": "अभी जाँचा नहीं।",
   "Taught today.": "आज पढ़ाया।",
   "Taught yesterday.": "कल पढ़ाया।",
-  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।"
+  "Taught {n} days ago.": "{n} दिन पहले पढ़ाया।",
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "one": "{n} ऐसा पेज मिला जिसे आपके ध्यान की ज़रूरत है",
+    "other": "{n} ऐसे पेज मिले जिन्हें आपके ध्यान की ज़रूरत है"
+  }
 }

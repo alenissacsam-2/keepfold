@@ -526,7 +526,6 @@
   "Forgotten.": "മറന്നു.",
   "Forming": "രൂപപ്പെടുന്നു",
   "Found": "കണ്ടെത്തി",
-  "Found a page that needs you": "നിങ്ങളെ ആവശ്യമുള്ള ഒരു പേജ് കണ്ടെത്തി",
   "Found on this computer; not connected.": "ഈ കമ്പ്യൂട്ടറിൽ കണ്ടെത്തി; ബന്ധിപ്പിച്ചിട്ടില്ല.",
   "Found on this computer": "ഈ കംപ്യൂട്ടറിൽ കണ്ടെത്തി",
   "Found: {names}": "കണ്ടെത്തിയത്: {names}",
@@ -2655,5 +2654,9 @@
   "Not checked yet.": "ഇതുവരെ പരിശോധിച്ചില്ല.",
   "Taught today.": "ഇന്ന് പഠിപ്പിച്ചു.",
   "Taught yesterday.": "ഇന്നലെ പഠിപ്പിച്ചു.",
-  "Taught {n} days ago.": "{n} ദിവസം മുമ്പ് പഠിപ്പിച്ചു."
+  "Taught {n} days ago.": "{n} ദിവസം മുമ്പ് പഠിപ്പിച്ചു.",
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "one": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജ് കണ്ടെത്തി",
+    "other": "നിങ്ങളെ ആവശ്യമുള്ള {n} പേജുകൾ കണ്ടെത്തി"
+  }
 }

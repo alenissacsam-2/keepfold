@@ -100,37 +100,44 @@ def test_send_double_clicked_is_not_a_stop_a_stop_later_is(tmp_path, url):
     assert g["double"] == ["Stop", False, 1] and g["later"] == ["Send", True]
 
 
+MSG_TOP = "(() => { const m = [...document.querySelectorAll('.msg.you')].pop(); return Math.round(m.getBoundingClientRect().top); })()"
+AT_TOP = "(() => { const t = " + MSG_TOP + "; return t >= 0 && t <= 24; })()"
+LONG = {
+    "t": "tok",
+    "s": "\n\n".join(f"Paragraph {i} of a long answer about heaps." for i in range(90)),
+}
+
+
 @SLOW
 @GROUP
-def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy_leaves_markers_out(
+def test_the_page_does_not_chase_a_stream_a_long_answer_offers_jump_to_latest_esc_stops_copy_leaves_markers_out(
     tmp_path, url
 ):
-    """D10-D13 (ported): follows the stream at the end; scrolled up, it stays and shows New text; the
-    chip jumps; Esc stops; Copy leaves the [n] markers out; the box keeps focus."""
+    """D10-D13: the sent message goes to the top and the page stays there as the answer streams; a long
+    answer shows Jump to latest, which goes to the end; Esc stops; Copy leaves the [n] markers out."""
     y = "[Math.round(scrollY), Math.round(document.documentElement.scrollHeight - innerHeight)]"
     r = Run()
     r.js("document.querySelector('.ks-main').style.minHeight = '3000px'; window.scrollTo(0, 0)")
     r.js("window.__type('q1'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Hello'})")
-    r.until(  # drawn, and the page has followed it to the end
-        "document.getElementById('chat-log').textContent.includes('Hello') && scrollY >= document.documentElement.scrollHeight - innerHeight - 48"
-    )
-    r.ev(
-        "streaming",
-        "[window.__send(), " + y + ", !!document.querySelector('.new-text')]",
-    )
-    r.js("window.scrollTo(0, 400)")  # the reader scrolls up
-    # two frames: the page has seen the scroll event before the next token comes
-    r.until(
-        "new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(() => d(Math.round(scrollY) === 400))))"
-    )
-    r.js("window.__stream.push({t: 'tok', s: ' more [1]'})")
+    r.until("document.getElementById('chat-log').textContent.includes('Hello') && " + AT_TOP, 8000)
+    r.ev("streaming", "[window.__send(), " + MSG_TOP + ", !!document.querySelector('.new-text')]")
+    r.js("window.__stream.push(" + json.dumps(LONG) + ")")
     r.until("!!document.querySelector('.new-text')")
     r.ev(
-        "scrolledUp",
-        "[Math.round(scrollY), !!document.querySelector('.new-text'), (document.querySelector('.new-text') || {textContent: ''}).textContent.trim()]",
+        "long",
+        "["
+        + MSG_TOP
+        + ", (document.querySelector('.new-text') || {textContent: ''}).textContent.trim()]",
     )
+    r.js("window.scrollTo(0, 0)")  # the reader scrolls up
+    r.until(
+        "new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(() => d(Math.round(scrollY) === 0))))"
+    )
+    r.js("window.__stream.push({t: 'tok', s: ' more [1]'})")
+    r.do(wait(250))
+    r.ev("scrolledUp", "[Math.round(scrollY), !!document.querySelector('.new-text')]")
     r.do(click(".new-text"))
     r.until("!document.querySelector('.new-text')")
     r.ev("jumped", "[" + y + ", !!document.querySelector('.new-text')]")
@@ -144,12 +151,12 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     r.until("window.__clip.length === 1")
     r.ev(
         "copied",
-        "[window.__clip.slice(-1)[0], document.querySelector('.msg.bot .msg-acts button').textContent.trim(), document.getElementById('announce').textContent]",
+        "[window.__clip.slice(-1)[0].slice(-12), document.querySelector('.msg.bot .msg-acts button').textContent.trim(), document.getElementById('announce').textContent]",
     )
     r.js(
         "window.__ask('q2', [{t: 'start', model: 'm'}, {t: 'tok', s: 'A heap [1] is a tree [1, 2].'}, {t: 'src', sources: [{n: 1, path: 'a.md', title: 'A', kind: 'note'}]}, {t: 'done', seconds: 1}]); document.activeElement.blur()"
     )
-    r.do(wait(500))
+    r.until("!!document.querySelector('.msg.bot:last-of-type .msg-acts button')", 8000)
     r.js("document.querySelector('.msg.bot:last-of-type .msg-acts button').click()")
     r.until("window.__clip.length === 2")
     r.ev(
@@ -157,19 +164,46 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
         "[window.__clip.slice(-1)[0], document.activeElement.id, window.__send()]",
     )
     g = r.go(tmp_path, url, limit=150)
-    # "at the end" is the page's own: within 48 px (state.tsx atEnd). 100 to 250 ms after the token the document grows 4 px (measured: scrollHeight
-    # 2156 to 2160, no element's height changed, no draw of the log; probably the job line's padding): the page follows on a draw, not on a
-    # layout shift, so an exact end holds only until then. Following or not is a gap of ~2000 px here (the page is 3000 px tall)
-    assert (
-        g["streaming"][0] == "Stop"
-        and g["streaming"][1][0] >= g["streaming"][1][1] - 48
-        and g["streaming"][2] is False
-    )
-    assert g["scrolledUp"] == [400, True, "Jump to latest"]
+    assert g["streaming"] == ["Stop", g["streaming"][1], False] and 0 <= g["streaming"][1] <= 24
+    # the page did not move to the end of the 90 paragraphs: the message is still at the top, and the chip offers the way down
+    assert 0 <= g["long"][0] <= 24 and g["long"][1] == "Jump to latest"
+    assert g["scrolledUp"] == [0, True]  # a reader who scrolled up is left there
     assert g["jumped"][0][0] >= g["jumped"][0][1] - 48 and g["jumped"][1] is False
     assert g["stopped"] == ["Send", True, "chat-input"]
-    assert g["copied"][0] == "Hello more" and g["copied"][1] == "Copied"
+    assert g["copied"][0].endswith("more") and g["copied"][1] == "Copied"
     assert g["whole"][0] == "A heap is a tree." and g["whole"][2] == "Send"
+
+
+@SLOW
+@GROUP
+@pytest.mark.parametrize(
+    "size,reduced",
+    [((1280, 800), False), ((375, 812), False), ((1280, 800), True)],
+    ids=["desktop", "phone", "reduced-motion"],
+)
+@pytest.mark.parametrize("old", [False, True], ids=["new-chat", "open-chat"])
+def test_a_sent_message_sits_at_the_top_and_stays_while_a_long_answer_streams(
+    tmp_path, url, size, reduced, old
+):
+    """On a new chat and an open one, desktop and phone, with reduced motion (an instant scroll): after
+    Send the message's top is within 24 px of the view's top, and it stays there as tokens stream."""
+    r = Run()
+    if old:  # a chat with two turns is open (the past-chats list; click() works while it is hidden on a phone)
+        r.js("document.querySelector('.chat-open').click()")
+        r.until("document.querySelectorAll('.msg').length >= 2", 6000)
+    r.js("window.__type('where do heaps come from?'); document.getElementById('chat-send').click()")
+    r.until("!!window.__stream")
+    r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Short start.'})")
+    r.until(AT_TOP, 8000)
+    r.ev("first", MSG_TOP)
+    for i in range(3):
+        r.js("window.__stream.push(" + json.dumps(LONG) + ")")
+        r.do(wait(300))
+        r.ev(f"t{i}", "[" + MSG_TOP + ", Math.round(scrollY)]")
+    g = r.go(tmp_path, url, width=size[0], height=size[1], reduced=reduced, limit=150)
+    assert 0 <= g["first"] <= 24
+    for i in range(3):
+        assert 0 <= g[f"t{i}"][0] <= 24, g[f"t{i}"]
 
 
 # ---- past chats: open, the memory line, delete ----

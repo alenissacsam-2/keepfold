@@ -4856,15 +4856,6 @@
     ],
     "plural": false
   },
-  "Found a page that needs you": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
   "Found on this computer": {
     "where": [
       "app"
@@ -4883,6 +4874,15 @@
       "src/setup/welcome.tsx"
     ],
     "plural": false
+  },
+  "Found {n} page that needs you | Found {n} pages that need you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "Found: {names}": {
     "where": [

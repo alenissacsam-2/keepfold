@@ -158,8 +158,26 @@ type NightData = { of: unknown; health: any; letter: any };
 let nightCache: NightData | null = null; // one fetch per tonight answer
 const NIGHT_DID: Record<string, (n: number) => string> = {
   filed: (n) => tn(n, 'Filed {n} chat', 'Filed {n} chats'), linked: (n) => tn(n, 'Linked {n} chat to pages', 'Linked {n} chats to pages'),
-  proposed: () => t('Found a page that needs you'), change: () => t('Saved a guess about you'),
+  proposed: (n) => tn(n, 'Found {n} page that needs you', 'Found {n} pages that need you'), change: () => t('Saved a guess about you'),
 };
+type NightEvent = { id: string; kind: string; n: number; time: string; in_effect: number };
+/** Rows in a run of the same kind (the list is newest first) become one: counts add up, the time is the run's span, oldest to newest. */
+function groupNight(events: NightEvent[]): (NightEvent & { time: string })[] {
+  const out: (NightEvent & { time: string })[] = [];
+  let end = '';
+  for (const e of events) {
+    const last = out[out.length - 1];
+    if (last && last.kind === e.kind) {
+      last.n += e.n;
+      last.in_effect += e.in_effect;
+      last.time = e.time === end ? e.time : `${e.time}–${end}`;
+    } else {
+      out.push({ ...e });
+      end = e.time;
+    }
+  }
+  return out;
+}
 const NIGHT_WAIT: Record<string, string> = { wait_idle: t('Waiting for the PC to be idle and plugged in.'), wait_model: t('Waiting for the search model. Setup can download it.') };
 
 // the step names (night/health.py PASSES) and their labels
@@ -223,9 +241,10 @@ function Night({ d }: { d: any }) {
       {week && <Panel id="week" title={t('This week')} note={t('Sunday')}><Quiet>{week.text}</Quiet></Panel>}
       <Panel id="night" title={t('Night shift')} note={dayWords(n.day)}>
         {n.events.length === 0 && <Quiet>{t('Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.')}</Quiet>}
-        {n.events.map((e: any) => (
+        {groupNight(n.events).map((e) => (
           <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => tn(k, 'Made {n} change', 'Made {n} changes')))(e.n)} value={e.time}
-            sub={e.in_effect >= e.n ? null : e.in_effect ? t('{done} of {n} still in place', { done: String(e.in_effect), n: String(e.n) }) : t('Undone or changed since')} />
+            sub={e.in_effect >= e.n ? null : e.in_effect ? t('{done} of {n} still in place', { done: String(e.in_effect), n: String(e.n) }) : t('Undone or changed since')}
+            actions={e.kind === 'proposed' ? <Btn sm variant="ghost" onClick={() => show('review', true)}>{t('Open Needs you')}</Btn> : undefined} />
         ))}
         {n.events.length > 0 && (
           <div className="wu-acts">

@@ -8,7 +8,7 @@ import { Btn, HoldBtn, Icon, Pill, Select, Tile } from '../kit';
 import Tip from '../Tip';
 import { ChatSettings } from '../chat/Settings';
 import {
-  attachFile, cs, deleteChat, followEnd, onScroll, openChat, removeChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
+  anchorSent, attachFile, cs, deleteChat, followEnd, onScroll, openChat, removeChat, send, stop, syncData, type ChatData, type ChatItem, type Src,
 } from '../chat/state';
 import '../chat/chat.css';
 import { useHtmlFlag } from '../hooks';
@@ -131,9 +131,10 @@ function Chat({ d }: { d: ChatData }) {
     cs.set({ ask: '', draft: s.ask });
     void send();
   }, [s.ask, s.busy, d.vault]);
-  // follow a streaming answer (and its end), only while the reader is at the bottom
+  // a sent message goes to the top of the view; the page does not chase the answer (state.tsx)
   useLayoutEffect(() => {
-    if (s.busy || was.current) followEnd();
+    if (s.busy && !was.current) anchorSent();
+    else if (s.busy || was.current) followEnd();
     was.current = !!s.busy;
   }, [s.tail, s.msgs.length, s.busy]);
 
