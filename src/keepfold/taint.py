@@ -20,7 +20,13 @@ from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 
-MARKER = ".keepfold/taint"
+MARKER = ".keepfold/taint"  # vault-wide: written when the hook payload names no chat and folder
+# One marker per Claude Code chat (the hook's session id), holding its folder. The MCP server
+# cannot learn that id (stdio gives it none), so it matches a chat's marker by folder: its own
+# working directory is the one Claude Code started it in.
+MARKER_DIR = ".keepfold/taint.d"
+SID_OK = re.compile(r"[A-Za-z0-9_-]{1,100}")  # a safe file name, as prime_hook.SID_RE
+PRUNE_S = 86400  # a chat's marker this old is deleted by the next write
 # Keepfold's own servers, the Claude desktop app's one-word `ccd_*` servers (not ccd_session_mgmt:
 # it returns other chats' text), widgets, schedules and the savvy-progress bar, whose tools
 # return no outside text.
@@ -459,7 +465,7 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
         or EXCLUDED.match(tool)
         or GEMINI_OWN.match(tool)
         or not _exposes(tool, hook)
-        or _marked(hook.get("session_id"))
+        or _marked(hook)
     ):
         return None
     return tool, hook
@@ -473,13 +479,52 @@ VAULT_LINE = re.compile(
 )
 
 
-def _marked(sid) -> bool:
-    """True when the vault's marker is this session's and under REFRESH_S old, so the call has
+def marker_path(root, hook: dict) -> Path:
+    """Where this hook payload's marker lives: the chat's own file when it carries a safe
+    session id and a folder, else the vault-wide MARKER."""
+    sid, cwd = hook.get("session_id"), hook.get("cwd")
+    if isinstance(sid, str) and SID_OK.fullmatch(sid) and isinstance(cwd, str) and cwd:
+        return Path(root) / MARKER_DIR / sid
+    return Path(root) / MARKER
+
+
+def _related(a, b) -> bool:
+    """Whether folder `a` is `b` or lies inside it, or the other way round (a chat that
+    `cd`ed into a subfolder still counts as the project's)."""
+
+    def norm(p) -> Path:
+        return Path(os.path.normcase(str(Path(p).expanduser().resolve())))
+
+    x, y = norm(a), norm(b)
+    return x == y or x in y.parents or y in x.parents
+
+
+def marker_times(root, cwd) -> list[float]:
+    """The mtimes of the markers that expose a server running in folder `cwd`: the vault-wide
+    one, and every chat marker whose folder is `cwd`, inside it or holding it. Unreadable or
+    half-written files are skipped."""
+    root, found = Path(root), []
+    with suppress(OSError):
+        found.append((root / MARKER).stat().st_mtime)
+    with suppress(OSError):
+        for p in (root / MARKER_DIR).iterdir():
+            try:
+                folder = json.loads(p.read_text(encoding="utf-8")).get("cwd")
+                if isinstance(folder, str) and _related(folder, cwd):
+                    found.append(p.stat().st_mtime)
+            except OSError, ValueError, AttributeError:
+                continue
+    return found
+
+
+def _marked(hook: dict) -> bool:
+    """True when the vault's marker for this payload's chat is under REFRESH_S old, so the call has
     nothing to add. Read-only and cheap (no YAML, no keepfold.vault, both ~0.3 s cold): the
     vault is config.yaml's `vault:` line found by a regex, else KEEPFOLD_VAULT, as in
     `_vault_root`; a misread only means the full path runs. shortcut: a Keepfold server that
     starts within REFRESH_S after the last write misses this session's exposure until the next
     rewrite; key the marker by server start if that bites."""
+    sid = hook.get("session_id")
     if not isinstance(sid, str) or not sid:
         return False
     try:
@@ -489,7 +534,7 @@ def _marked(sid) -> bool:
     root = m[2] if m else os.environ.get("KEEPFOLD_VAULT")
     if not root:
         return False
-    p = Path(root) / MARKER
+    p = marker_path(root, hook)
     try:
         return (
             time.time() - p.stat().st_mtime < REFRESH_S
@@ -511,24 +556,36 @@ def run(raw: str) -> bool:
             return False
         from keepfold.vault import Vault
 
-        sid = hook.get("session_id")
-        Vault(root).write_text(
-            root / MARKER,
+        sid, cwd = hook.get("session_id"), hook.get("cwd")
+        vault = Vault(root)
+        path = marker_path(root, hook)
+        vault.write_text(
+            path,
             json.dumps(
                 {
                     "ts": time.time(),
                     "tool_name": tool[:200],
                     "session_id": sid[:200] if isinstance(sid, str) else None,
+                    **({"cwd": cwd[:500]} if path.parent.name == Path(MARKER_DIR).name else {}),
                 }
             )
             + "\n",
         )
+        _prune(vault)
         return True
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy lock, a secret-scan refusal)
         from keepfold import crashlog  # a hook's stderr is unseen
 
         crashlog.record("taint", e)
         return False
+
+
+def _prune(vault) -> None:
+    """Delete the chat markers untouched for PRUNE_S, so the folder never grows."""
+    with suppress(OSError):
+        for p in (vault.root / MARKER_DIR).iterdir():
+            if time.time() - p.stat().st_mtime > PRUNE_S:
+                vault.remove(p)
 
 
 def read_stdin() -> str:
