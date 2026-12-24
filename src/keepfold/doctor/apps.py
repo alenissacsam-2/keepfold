@@ -232,7 +232,7 @@ def check_mcp_tools(root: Path) -> tuple[str, str, str, str]:
         for p in profiles.load(Vault(root))["profiles"]
         if p.get("tools")
     ]
-    detail = f"{'five' if flags.mcp_tools() == 'five' else 'all'} by default"
+    detail = f"{profiles.tool_set(flags.mcp_tools())} by default"
     return "PASS", "MCP tool set", detail + (f"; {', '.join(own)}" if own else ""), ""
 
 

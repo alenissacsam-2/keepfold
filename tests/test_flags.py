@@ -10,7 +10,7 @@ DEFAULTS = {
     flags.night: True,  # the student edition, which an unset edition reads as
     flags.warm_hook: True,
     flags.prime_rank: "words",
-    flags.mcp_tools: "five",  # the student default
+    flags.mcp_tools: "student",  # the student default
 }
 
 

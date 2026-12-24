@@ -89,11 +89,11 @@ USE_TEXT_FIVE = USE_TEXT.replace(f"- {TOPIC_LINE}\n", f"- {TOPIC_LINE_FIVE}\n")
 
 
 def use_text() -> str:
-    """USE_TEXT, or USE_TEXT_FIVE when `mcp.tools` is "five" (pasted text is for any app, so
-    the config decides, not a profile)."""
-    from keepfold import flags
+    """USE_TEXT, or USE_TEXT_FIVE when `mcp.tools` is "five" or "student" (pasted text is for any
+    app, so the config decides, not a profile)."""
+    from keepfold import flags, profiles
 
-    return USE_TEXT_FIVE if flags.mcp_tools() == "five" else USE_TEXT
+    return USE_TEXT_FIVE if flags.mcp_tools() in profiles.FIVE_LIKE else USE_TEXT
 
 
 _HIDDEN_KINDS = ("domain", "area", "concept", "mistake")

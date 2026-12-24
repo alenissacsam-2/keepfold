@@ -52,7 +52,11 @@ DEFAULT = {
 LOCAL_CLIENTS = ("lmstudio", "ollama", "openwebui", "anythingllm")  # one with a profile keeps it
 MAX_PROFILES = 30
 PRIME_CHARS = (500, 8000)  # the range a profile's `prime_chars` may take
-TOOLS = ("all", "five")  # every tool, or keepfold_prime, _recall, _read, _write, _log
+# every tool; "five": keepfold_prime, _recall, _read, _write, _log and _start (_ask, _grade, _end,
+# _reflect only while a study session is open: needs a host that honours list_changed); or
+# "student": those five plus the five study tools, always listed (no list_changed)
+TOOLS = ("all", "five", "student")
+FIVE_LIKE = ("five", "student")  # the sets that list keepfold_write and rewrite old tool names
 
 
 def norm(name: str) -> str:
@@ -167,11 +171,16 @@ def prime_chars(vault: Vault, client: str) -> int:
 
 
 def tools(vault: Vault, client: str) -> str:
-    """Which MCP tools `client` gets, "five" or "all": its profile's `tools`, else the
-    `mcp.tools` config (flags.mcp_tools; any value but "five" is "all")."""
+    """Which MCP tools `client` gets (TOOLS): its profile's `tools`, else the `mcp.tools` config
+    (flags.mcp_tools); a value outside TOOLS reads as "all"."""
     from keepfold import flags
 
-    return "five" if (tools_of(load(vault), client) or flags.mcp_tools()) == "five" else "all"
+    return tool_set(tools_of(load(vault), client) or flags.mcp_tools())
+
+
+def tool_set(value: str) -> str:
+    """`value` when it names a tool set (TOOLS), else "all"."""
+    return value if value in TOOLS else "all"
 
 
 STUDY_TOOLS = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end")

@@ -39,7 +39,7 @@ The Claude desktop **Chat tab** gets the same tools but no automatic prime, so t
 
 ### Which Keepfold: Studying, My own life and work, or My team or company
 
-The first run asks one question, "What will you use Keepfold for?", and you can change the answer any time under **About you** in the app. It is stored as `edition:` in `~/.keepfold/config.yaml`. If you never answered, Keepfold behaves as **Studying**, exactly as before. **Studying** also gives AI apps the short five-tool list (`mcp.tools: five`) unless you set `mcp.tools` yourself; the other two give the full list.
+The first run asks one question, "What will you use Keepfold for?", and you can change the answer any time under **About you** in the app. It is stored as `edition:` in `~/.keepfold/config.yaml`. If you never answered, Keepfold behaves as **Studying**, exactly as before. **Studying** also gives AI apps a short list of ten tools (`mcp.tools: student`) unless you set `mcp.tools` yourself; the other two give the full list.
 
 | | Studying | My own life and work | My team or company |
 |---|---|---|---|

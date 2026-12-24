@@ -173,11 +173,13 @@ def test_keepfold_write_create_takes_the_same_syllabus():
 
 
 def test_the_instruction_text_names_the_syllabus_the_taught_log_and_the_study_tools():
-    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):
+    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE, mcp_text.INSTRUCTIONS_STUDENT):
         assert "syllabus" in text and "taught" in text and len(text) <= 2000
         assert "usually" in text and "must" not in text.lower().replace("mustn", "")
-    assert "keepfold_ask" in mcp_text.INSTRUCTIONS and "keepfold_grade" in mcp_text.INSTRUCTIONS
+    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_STUDENT):
+        assert "keepfold_ask" in text and "keepfold_grade" in text
     assert "keepfold_add(" not in mcp_text.INSTRUCTIONS_FIVE
+    assert "keepfold_add(" not in mcp_text.INSTRUCTIONS_STUDENT
 
 
 def test_a_catalog_batch_saves_what_was_added_even_when_a_later_add_fails(root):

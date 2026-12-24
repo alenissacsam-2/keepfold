@@ -424,7 +424,7 @@ def test_two_open_pages_make_a_result_by_company_ask_for_the_id(root):
 
 
 def test_the_fixed_agent_texts_name_tests_and_plans():
-    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):
+    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE, mcp_text.INSTRUCTIONS_STUDENT):
         assert "assessment, track" in text
     assert "a track's status done|dropped ends a plan" in mcp_text.DESCRIPTIONS["keepfold_patch"]
     assert "never a sprint, study plan or test" in hints.HARVEST_NEXT

@@ -161,7 +161,7 @@ def build_server(
         server,
         lambda client: profiles.tools(vault, client),
         _profile_shape(core, hooks),
-        lambda pick, name, args: route(name, args, lambda: pick() == "five"),
+        lambda pick, name, args: route(name, args, lambda: pick() in profiles.FIVE_LIKE),
     )
     add_contract(server)  # an unknown argument is refused, never dropped
     return server
@@ -279,15 +279,18 @@ async def _run_core_call(core, name, fn, kwargs, *, extra, hooks):
 
 
 async def _five_profile_result(core, vault, ctx, client, out, *, was, study):
-    """Under "five", Keepfold's lines naming a tool it does not list name the five call
-    (tools5.result); a study session opened or closed (`was` != `study`) changes the list."""
-    if (was != study or isinstance(out, dict) and tools5.needs(str(out), study)) and profiles.tools(
-        vault, client or core.sessions.client or ""
-    ) == "five":
-        if isinstance(out, dict):
-            out = tools5.result(out, study)  # a copy: _call keeps `out` for retries
-        if was != study:
-            await tools_changed(ctx)
+    """Under "five" and "student", Keepfold's lines naming a tool it does not list name the five
+    call (tools5.result). "five": a study session opened or closed (`was` != `study`) changes the
+    list, announced with list_changed. "student": the study tools are always listed, so nothing
+    is announced and the lines keep their ask and grade calls."""
+    if was != study or isinstance(out, dict) and tools5.needs(str(out), study):
+        profile = profiles.tools(vault, client or core.sessions.client or "")
+        if profile in profiles.FIVE_LIKE:
+            student = profile == "student"
+            if isinstance(out, dict):
+                out = tools5.result(out, study or student)  # a copy: _call keeps `out` for retries
+            if was != study and not student:
+                await tools_changed(ctx)
     return out
 
 
@@ -489,7 +492,13 @@ def _profile_shape(core: Keepfold, hooks: ServerHooks | None):
         )
         # no study tools listed in Personal and Business (a team server reads no
         # home folder, so only the local server asks)
-        if hooks is None and "tools" in out and (off := profiles.unlisted()):
+        # (the student set names its own tools: it lists them in any edition)
+        if (
+            hooks is None
+            and profile != "student"
+            and "tools" in out
+            and (off := profiles.unlisted())
+        ):
             out["tools"] = [t for t in out["tools"] if t.get("name") not in off]
 
     return shape
