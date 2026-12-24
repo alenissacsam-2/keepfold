@@ -50,6 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_longmemeval as lme
 import bench_search as bs
+import bench_stats
 
 from keepfold import semantic, taint
 from keepfold.browse import lists
@@ -330,6 +331,7 @@ def main() -> None:
         "when": f"{datetime.now():%Y-%m-%d %H:%M}",
         "note": NOTE,
         "commit": lme.commit(),
+        "provenance": bench_stats.provenance([data], [k for k, _, _ in models]),
         "platform": platform.platform(),
         "data": str(data),
         "models": [k for k, _, _ in models],

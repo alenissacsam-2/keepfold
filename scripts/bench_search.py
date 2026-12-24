@@ -1094,6 +1094,10 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # a Windows console is cp1252
     print(md)
     raw.with_suffix(".md").write_text(md + "\n", encoding="utf-8")
+    import bench_stats  # beside this script; run as a script it is on the path
+
+    prov = bench_stats.provenance(sorted(FIXTURE.glob("*.jsonl")), [r["model"] for r in results])
+    raw.with_suffix(".provenance.json").write_bytes(json.dumps(prov).encode())
     print(f"\nwritten to {raw.with_suffix('.md')} and .json", file=sys.stderr)
 
 

@@ -50,6 +50,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench_search as bs
+import bench_stats
 
 from keepfold import chat_import, chats, semantic, taint
 from keepfold.browse import lists
@@ -446,6 +447,7 @@ def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str])
         "when": f"{datetime.now():%Y-%m-%d %H:%M}",
         "note": NOTE,
         "commit": commit(),
+        "provenance": bench_stats.provenance([a.data], a.models.split(",")),
         "platform": platform.platform(),
         "data": a.data.name,
         "models": a.models.split(","),
