@@ -14,7 +14,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold.night import health
+from keepfold.night import commitments, health
 from keepfold.vault import Vault
 
 CAP_S = 30.0
@@ -208,3 +208,6 @@ def _toolkit(app, until):
 
 
 register("toolkit", _toolkit, "Skills and tools")
+
+
+register("commitments", lambda app, until: commitments.tick(app, until), "Deadlines and promises")

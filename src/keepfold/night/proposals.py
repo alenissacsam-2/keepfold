@@ -18,6 +18,11 @@ change; Not now a `dismiss` change. Both clicks have the shape of a commit-decis
 (more_sources: `tool` decide|dismiss, `confirm: clicked`) on id `night` with
 `hash: <pid>` and the producer, so review.ledger and night.extract.caps count them.
 
+A commitment (night.commitments: a deadline or a promise in the owner's own words) proposes through
+`make_commitment` under its own producer COMMITMENT_PRODUCER, its pid a fingerprint of the
+commitment alone (the same one said in two chats is one card, and a dismissed one never
+returns): Create adds a loop with its `due` and, for "remind me at ...", its `remind_at`.
+
 A syllabus (keepfold.syllabus) proposes through `make_syllabus` under its own producer
 SYLLABUS_PRODUCER (its rejects never pause the night's, and its many cards never fill the
 night's caps): a `syllabus_topic` (Create adds a concept under the course's domain and a
@@ -43,6 +48,8 @@ PRODUCER = "night_pages"  # review.PRODUCERS
 TYPES = ("decision", "project")
 SYLLABUS = ("syllabus_topic", "syllabus_assessment")
 SYLLABUS_PRODUCER = "syllabus"  # review.PRODUCERS
+COMMITMENT = ("commitment",)
+COMMITMENT_PRODUCER = "commitments"  # review.PRODUCERS
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
@@ -213,6 +220,56 @@ def make_syllabus(
     )
 
 
+def make_commitment(
+    vault: Vault,
+    quote: str,
+    source: str,
+    title: str,
+    why: str,
+    *,
+    due: str | None = None,
+    remind_at: str | None = None,
+    now: datetime | None = None,
+) -> dict | None:
+    """Log one commitment proposal (module docstring): `quote` is the owner's sentence in the
+    chat page `source` (checked verbatim, as for a decision), `title` the loop's, `due` a
+    `YYYY-MM-DD` and `remind_at` a `YYYY-MM-DDTHH:MM`. The new `proposed` event, or None when
+    it fails the checks or the same commitment was logged before."""
+    title = render.plain(title, TITLE_CHARS).strip(" .!,;:")
+    title = title[:1].upper() + title[1:]
+    if (
+        not title
+        or claims.unsafe(title)
+        or claims.command(title)
+        or secret_pattern(title)
+        or not verbatim(vault, quote, [source])
+    ):
+        return None
+    p = pid("commitment", [], f"{title} {due or ''}")
+    if EventLog(vault).has_key(record.event_key(PASS, [p])):
+        return None
+    when = ", ".join(x for x in (due and f"due {due}", remind_at and f"remind {remind_at}") if x)
+    return record.propose(
+        vault,
+        PASS,
+        {
+            "pid": p,
+            "type": "commitment",
+            "title": title,
+            "before": None,
+            "after": f"{title} ({when})" if when else title,
+            "sources": [source],
+            "why": why,
+            "quotes": [quote[:QUOTE_CHARS]],
+            "ext": EXT,
+            "producer": COMMITMENT_PRODUCER,
+            **({"due": due} if due else {}),
+            **({"remind_at": remind_at} if remind_at else {}),
+        },
+        now,
+    )
+
+
 def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
     """The proposals that wait (the module docstring), newest first: their payload with `id`
     (the event's) and `day`."""
@@ -239,7 +296,7 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
             and e.get("id") not in voided
             and p.get("pid") not in answered
             and (e.get("day") or "") > fresh
-            and p.get("type") in (*TYPES, *SYLLABUS)
+            and p.get("type") in (*TYPES, *SYLLABUS, *COMMITMENT)
             and not _not_a_project(p["type"], p.get("title"))
             and all(
                 verbatim(vault, q, p.get("sources") or (), p["type"] in SYLLABUS, cache)
@@ -260,6 +317,11 @@ def answer(core, item: dict, create: bool) -> dict:
             out = _create_syllabus(core, item)
             if "error" in out:
                 return out
+        elif create and item["type"] in COMMITMENT:
+            when = {k: item[k] for k in ("due", "remind_at") if item.get(k)}
+            out = core.keepfold_add(
+                "loop", item["title"], fields={"related": item["sources"], **when}, force=True
+            )
         elif create:
             fields = {"status": "active", "related": item["sources"]}
             if item["type"] == "decision":
@@ -276,9 +338,11 @@ def answer(core, item: dict, create: bool) -> dict:
                 "tool": tool,
                 "id": "night",
                 "op": tool,
-                "kind": {"syllabus_topic": "concept", "syllabus_assessment": "assessment"}.get(
-                    item["type"], item["type"]
-                ),
+                "kind": {
+                    "syllabus_topic": "concept",
+                    "syllabus_assessment": "assessment",
+                    "commitment": "loop",
+                }.get(item["type"], item["type"]),
                 "target": out.get("id"),
                 "hash": item["pid"],
                 "confirm": "clicked",
