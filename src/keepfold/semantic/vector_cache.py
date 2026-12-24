@@ -8,6 +8,7 @@ drops the memory copy so the mapped files close."""
 from __future__ import annotations
 
 import gc
+import importlib.metadata
 import json
 import logging
 import os
@@ -84,8 +85,44 @@ def _pages(index: Index) -> dict[str, tuple]:
 # (`vecstore.stack`) when there is none; on disk, the rows of CACHE.
 
 
-def _want(dim: int, model: str = presets.MODEL) -> dict:
+def _runtime() -> str:
+    """onnxruntime's major.minor: another one may round a vector differently."""
+    try:
+        return ".".join(importlib.metadata.version("onnxruntime").split(".")[:2])
+    except importlib.metadata.PackageNotFoundError:
+        return ""
+
+
+def _legacy(dim: int, model: str) -> dict:
+    """The stamp before it held the prefixes, the pooling and the runtime."""
     return {"model": model, "text": chunking.TEXT_VERSION, "chunk": chunking.CHUNKING, "dim": dim}
+
+
+def _want(dim: int, model: str = presets.MODEL) -> dict:
+    """What a store's vectors were made with: other values empty it, so two devices that chose
+    different models, prefixes or runtimes never mix vectors in one store."""
+    s = next((s for s in presets.PRESETS.values() if s["model"] == model), {})
+    return {
+        **_legacy(dim, model),
+        "query": s.get("query", ""),
+        "passage": s.get("passage", ""),
+        "pool": s.get("pool", ""),
+        "runtime": _runtime(),
+    }
+
+
+def _stamp_ok(conn, dim: int, model: str, adopt: bool) -> bool:
+    """The store's stamp is `_want`. A legacy stamp (the same four values) counts too: the vectors
+    were made with the same prefixes, so with `adopt` it is upgraded in place, not emptied."""
+    got = vecstore.get_meta(conn, "settings")
+    if got == _want(dim, model):
+        return True
+    if got != _legacy(dim, model):
+        return False
+    if adopt:
+        with vecstore.tx(conn):
+            vecstore.set_meta(conn, "settings", _want(dim, model))
+    return True
 
 
 def _mem_key(root: Path, model: str):
@@ -132,13 +169,14 @@ def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = 
         if not p.is_file():
             return None
         conn = vecstore.connect(p, create=False)
-        if vecstore.get_meta(conn, "settings") != _want(dim, model):
+        if not _stamp_ok(conn, dim, model, adopt=False):
             conn.close()
             return None
         return conn
     conn = vecstore.connect(p, vault=vault)
     try:
-        vecstore.prepare(conn, _want(dim, model))
+        if not _stamp_ok(conn, dim, model, adopt=True):
+            vecstore.prepare(conn, _want(dim, model))
         # idempotent: a rerun upserts the same rows; the .npz was made by the fast model
         if model == presets.MODEL and not vecstore.get_meta(conn, "migrated"):
             vecstore.put(

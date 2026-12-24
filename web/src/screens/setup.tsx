@@ -15,6 +15,7 @@ import { useStore } from '../store';
 import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, RUNNER, TextInput, cap, gb, planThenApply, shape } from '../setup/common';
 import { heard, heardWhen, isToday, same, useCalls } from '../setup/calls';
 import { HistoryBody } from '../setup/history';
+import { Languages } from '../setup/languages';
 import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
 import { openWelcome, wg } from '../setup/welcome';
 
@@ -92,6 +93,7 @@ function EmbedStep({ d }: { d: D }) {
           {e.retry && <Button variant="quiet" onClick={() => job('/api/setup/embed', { preset: e.retry })}>{t('Try again')}</Button>}
         </div>
       )}
+      {!e.busy && e.languages && <Languages e={e} />}
       {!e.busy && <>{e.presets.map(choice)}<p className="pad soft">{t('Writing in Hindi or Malayalam? Best for meaning finds those notes much better.')}</p></>}
       <SettingsRow label={t('Index my notes')} value={e.indexed ? t('indexed {n}', { n: String(e.indexed) }) : t('not yet')} detail={t('Reads every note once so search by meaning can find it. Safe to stop and run again.')}
         actions={<Button disabled={!(e.done && d.vault.done)} onClick={() => job('/api/setup/index', {})}>{t('Index my notes')}</Button>} />

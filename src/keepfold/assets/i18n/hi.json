@@ -2768,5 +2768,13 @@
   },
   "{n} on": "{n} चालू",
   "{on} of {total} on": "{total} में से {on} चालू",
-  "“{name}” did not finish. Status shows why.": "“{name}” पूरा नहीं हुआ। कारण स्थिति में दिखेगा।"
+  "“{name}” did not finish. Status shows why.": "“{name}” पूरा नहीं हुआ। कारण स्थिति में दिखेगा।",
+  "Which languages do you write in?": "आप किन भाषाओं में लिखते हैं?",
+  "Tick every one you use. Keepfold picks the search model that fits, and downloads nothing until you press the button.": "जो भी भाषाएँ आप इस्तेमाल करते हैं, सब चुनें। Keepfold सही सर्च मॉडल चुनता है, और बटन दबाने तक कुछ डाउनलोड नहीं करता।",
+  "This computer has {gb} GB of memory, too little for Best for meaning. Fast reads these notes by their words only.": "इस कंप्यूटर में {gb} GB मेमोरी है, जो \"मतलब के लिए सबसे अच्छा\" के लिए कम है। \"तेज़\" मॉडल इन नोट्स को सिर्फ़ शब्दों से पढ़ता है।",
+  "Best for meaning reads your languages.": "\"मतलब के लिए सबसे अच्छा\" मॉडल आपकी भाषाएँ पढ़ता है।",
+  "Fast reads English.": "\"तेज़\" मॉडल अंग्रेज़ी पढ़ता है।",
+  "Not measured yet: {names}. Search may find less there.": "अभी नापा नहीं गया: {names}। वहाँ खोज कम नतीजे दे सकती है।",
+  "This is a large download. Use home Wi-Fi, not a hostel network or a phone hotspot.": "यह बड़ा डाउनलोड है। घर के Wi-Fi का इस्तेमाल करें, हॉस्टल नेटवर्क या फ़ोन हॉटस्पॉट का नहीं।",
+  "Download {name} ({size})": "{name} डाउनलोड करें ({size})"
 }
