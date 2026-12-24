@@ -99,7 +99,8 @@ def test_the_first_device_signs_its_own_entry(tmp_path, vault):
         e = dk.enrol(vault, "  Laptop  ")
         devs = dk.devices(vault)
         again = dk.enrol(vault, "Laptop")
-    assert again == e and e["name"] == "Laptop"
+    assert again == e and e["name"] == dk.label(e["kid"])
+    assert devs[0]["name"] == "Laptop"  # the name given stays on this computer
     assert len(devs) == 1 and devs[0]["kid"] == e["kid"] == dk.kid_of(e["sign_pub"])
     assert devs[0]["added_by"] == e["kid"] and devs[0]["revoked_at"] is None
     assert len(e["kid"]) == 16 and len(bytes.fromhex(e["seal_pub"])) == 32
@@ -120,7 +121,7 @@ def test_a_second_device_is_pending_until_approved_with_the_matching_code(tmp_pa
         devs = dk.devices(vault)
     assert rec["added_by"] == _kid(ea) and [d["kid"] for d in devs] == [_kid(ea), _kid(eb)]
     with b.on():
-        assert [d["name"] for d in dk.devices(vault)] == ["Laptop", "Phone"]
+        assert [d["name"] for d in dk.devices(vault)] == [dk.label(_kid(ea)), "Phone"]
 
 
 def test_a_wrong_code_is_refused_and_writes_nothing(tmp_path, vault):

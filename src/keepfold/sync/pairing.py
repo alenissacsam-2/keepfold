@@ -200,18 +200,19 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
         raise
     _save_tries({k: v for k, v in _tries().items() if k != kid})
     relay.publish_list(folder, dk.list_records(vault))
-    _flush(vault, folder)
+    _flush(vault, folder, kid)
     _send_snapshot(vault, folder, pending["entry"], me)
     relay.pending_path(folder, kid).unlink(missing_ok=True)
     return record
 
 
-def _flush(vault: Vault, folder: Path) -> None:
+def _flush(vault: Vault, folder: Path, kid: str) -> None:
     """Send what changed here to the devices now on the list before the copy is taken, so the
     new device's copy and this device's record of what the others have agree. A round that is
-    running already does it."""
+    running already does it. The new device `kid` gets the copy, so no catch-up bundle."""
     from . import engine
 
+    engine.know(vault, kid)
     try:
         engine.sync_now(vault, folder)
     except VaultError as e:

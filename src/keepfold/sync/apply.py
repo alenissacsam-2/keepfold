@@ -6,6 +6,9 @@ after all of them):
 2. events are added by id (`merge_events`): the forget ledger first, then the rest with the
    forgotten text redacted, as `EventLog.append` does; one already here is skipped;
 3. pages (`pages.apply`) against the ledger as it is now.
+A bundle with an event dated more than `eventclock.FUTURE_LIMIT` ahead of this clock is held back
+whole (`clock_ahead`, before anything is written; the device's later bundles wait behind it): its
+sender's clock is wrong, and an event that far ahead would put every new event here after it.
 An event that is not shaped like one, or a page that is not, is counted and skipped, never
 fatal: one bad item must not stop every later bundle. A ledger that names a forget key this device
 still lacks stops the bundle (`key_missing`) before any of its events or pages is written, since
@@ -18,7 +21,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime
 
-from keepfold import tombstone
+from keepfold import eventclock, tombstone
 from keepfold.events import SESSION_RE, EventLog
 from keepfold.vault import Vault, VaultError, check_day
 
@@ -86,11 +89,21 @@ def _when(text: str) -> datetime:
         return datetime.fromtimestamp(0, UTC)
 
 
+def _refuse_future(events: list[dict]) -> None:
+    if any(_valid_event(e) and eventclock.too_far(e["ts"]) for e in events):
+        raise VaultError(
+            "clock_ahead",
+            "A bundle holds an event dated more than a day ahead, so it waits: fix the clock of "
+            "the device that wrote it.",
+        )
+
+
 def apply_bundle(vault: Vault, state: dict, bundle: bundles.Bundle) -> Counter:
     """Apply `bundle` (steps in the module doc); counts of what happened: `events`, `bad_events`,
     `big_events`, and one for each page outcome (`new`, `overwrite`, `same`, `conflict`,
     `refused`, `bad`)."""
     counts: Counter = Counter()
+    _refuse_future(bundle.events)
     if bundle.keys is not None:
         bundles.open_keys(vault, bundle.keys, bundle.signer)
     crashpoint.point()

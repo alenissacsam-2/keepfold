@@ -5,13 +5,16 @@ never page or event text.
 
     seq          the last bundle this device wrote
     last_to      {kid: seq} the last bundle of mine addressed to that device (a bundle names it so
-                 the receiver can tell a missing bundle from one it was never sent)
+                 the receiver can tell a missing bundle from one it was never sent); a device
+                 with no key here is new to this one, and gets a catch-up bundle (`engine`)
     peers        {kid: seq} the last bundle of that device applied here (replays and old bundles
                  are refused by it)
     ev_cursor    events dated before this are settled: sent, received, or older than the start
     ev_recent    {id: ts} of the events at or after the cursor that are settled too
     pages        {"<kind>:<id>": {m, s, h, k}} mtime_ns and size of the page file, its hash with
                  the derived status lines left out, and the hash last agreed with the relay
+    deleted      {"<kind>:<id>": hash} pages gone from here that were agreed at that hash and
+                 whose deletion is not sent yet
     resolve      conflict copies were written and `sync_resolve` has not run since
     last_ok      epoch seconds of the last round that finished
 """
@@ -50,6 +53,7 @@ def blank() -> dict:
         "ev_cursor": None,
         "ev_recent": {},
         "pages": {},
+        "deleted": {},
         "last_ok": 0,
         "resolve": False,
     }

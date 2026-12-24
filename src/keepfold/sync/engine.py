@@ -12,9 +12,12 @@ A round, in order (every step safe to run again; `crashpoint.point()` follows ea
 4. the acks file says how far we applied, so the sender can prune;
 5. forgets the other devices wrote are applied to the vault (`forget.sweep_synced`); conflict copies
    that need no choice are settled (`sync_resolve.resolve`); what was written is committed;
-6. what changed here since the last round is sealed to every live device in bundles of at most
-   `bundle.CHUNK_BYTES` of text: new events (not ones a bundle brought in), changed pages, and the
-   forget keys; the state records each bundle after its file is whole;
+6. a device on the list this one has never sent to gets a catch-up first: every event and page,
+   sealed to it alone (it was not on the list for the earlier bundles, and its copy of the vault
+   may be older than what another device wrote since). Then what changed here since the last round
+   is sealed to every live device in bundles of at most `bundle.CHUNK_BYTES` of text: new events
+   (not ones a bundle brought in), changed pages, deleted pages, and the forget keys; the state
+   records each bundle after its file is whole;
 7. our bundles every other live device has acked are deleted, and so is anything a revoked
    device left.
 
@@ -52,6 +55,7 @@ class Report:
     applied: int = 0  # bundles applied
     events: int = 0  # events added
     pages: int = 0  # pages written (new or changed)
+    deleted: int = 0  # pages deleted because another device deleted them
     conflicts: int = 0  # incoming pages that became copies beside the page
     refused: int = 0  # pages or events not applied (forgotten text, malformed, too big)
     waiting: int = 0  # bundles that wait for an earlier one
@@ -99,6 +103,16 @@ def baseline(vault: Vault) -> None:
     pages.scan(vault, state)
     pages.settle_all(state)
     _settle_events(state, list(EventLog(vault).iter_events()))
+    for d in dk.devices(vault):  # the devices already on the list have all of this: no catch-up
+        if d["revoked_at"] is None:
+            state["last_to"][d["kid"]] = 0
+    st.save(vault, state)
+
+
+def know(vault: Vault, kid: str) -> None:
+    """Device `kid` is given a copy of this vault as it is (an approval): it needs no catch-up."""
+    state = st.load(vault)
+    state["last_to"].setdefault(kid, 0)
     st.save(vault, state)
 
 
@@ -135,6 +149,7 @@ def _count(report: Report, counts) -> None:
     report.applied += 1
     report.events += counts["events"]
     report.pages += counts["new"] + counts["overwrite"]
+    report.deleted += counts["deleted"]
     report.conflicts += counts["conflict"]
     report.refused += counts["refused"] + counts["bad"] + counts["bad_events"]
     report.refused += counts["big_events"]
@@ -179,25 +194,62 @@ def _send(
         pages.settle_all(state)
         _settle_events(state, events)
         return
+    if fresh := [k for k in live if k != me and k not in state["last_to"]]:
+        everything = pages.pending(vault, state, tombstone.read(vault), everything=True)
+        _emit(
+            vault,
+            folder,
+            state,
+            me=me,
+            to=[me, *fresh],
+            live=live,
+            what=(events, everything),
+            report=report,
+        )
     cursor, recent = state["ev_cursor"], state["ev_recent"]
     todo_events = [
         e for e in events if (cursor is None or e["ts"] >= cursor) and e["id"] not in recent
     ]
     todo_pages = pages.pending(vault, state, tombstone.read(vault))
+    _emit(
+        vault,
+        folder,
+        state,
+        me=me,
+        to=live,
+        live=live,
+        what=(todo_events, todo_pages),
+        report=report,
+    )
+    _settle_events(state, events)
+
+
+def _emit(
+    vault: Vault,
+    folder: Path,
+    state: dict,
+    *,
+    me: str,
+    to: list[str],
+    live: list[str],
+    what: tuple[list[dict], list[dict]],
+    report: Report,
+) -> None:
+    """Write `what` (events, pages) as bundles sealed for the devices `to` (all of `live`, or only
+    the new ones of a catch-up)."""
     now = _stamp()
-    for chunk_events, chunk_pages in _chunks(todo_events, todo_pages):
+    for chunk_events, chunk_pages in _chunks(*what):
         seq = state["seq"] + 1
-        prev = {k: state["last_to"].get(k, 0) for k in live}
+        prev = {k: state["last_to"].get(k, 0) for k in sorted(to)}
         out = bundle.Bundle(
-            me, seq, sorted(live), prev, now, bundle.keys_part(vault), chunk_events, chunk_pages
+            me, seq, sorted(to), prev, now, bundle.keys_part(vault), chunk_events, chunk_pages
         )
         bundle.write(vault, folder, out)
         crashpoint.point()
-        _record_sent(state, out)
+        _record_sent(state, out, live)
         st.save(vault, state)
         crashpoint.point()
         report.sent += 1
-    _settle_events(state, events)
 
 
 def _chunks(events: list[dict], page_list: list[dict]):
@@ -217,13 +269,16 @@ def _chunks(events: list[dict], page_list: list[dict]):
         yield chunk
 
 
-def _record_sent(state: dict, out: bundle.Bundle) -> None:
-    """The state after bundle `out` is in the relay (also how an unrecorded one is recorded)."""
+def _record_sent(state: dict, out: bundle.Bundle, live: list[str]) -> None:
+    """The state after bundle `out` is in the relay (also how an unrecorded one is recorded). Its
+    events and pages are settled only when every live device has it: a catch-up for the new ones
+    leaves them to go to the rest."""
     state["seq"] = out.seq
     for kid in out.to:
         state["last_to"][kid] = out.seq
-    state["ev_recent"].update({e["id"]: e["ts"] for e in out.events})
-    pages.mark_sent(state, out.pages)
+    if all(kid in out.to for kid in live):
+        state["ev_recent"].update({e["id"]: e["ts"] for e in out.events})
+        pages.mark_sent(state, out.pages)
 
 
 def _settle_events(state: dict, events: list[dict]) -> None:
@@ -257,7 +312,7 @@ def _adopt_own(vault: Vault, folder: Path, state: dict, me: str, devs: list[dict
         if own is None:
             return
         pages.scan(vault, state)
-        _record_sent(state, own)
+        _record_sent(state, own, live)
         st.save(vault, state)
         crashpoint.point()
 

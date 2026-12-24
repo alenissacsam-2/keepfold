@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
-from keepfold import seams, tombstone
+from keepfold import eventclock, seams, tombstone
 from keepfold.atomic import sync_dir
 from keepfold.vault import (
     ID_RE,
@@ -888,7 +888,7 @@ class EventLog:
         for s in _strings([fields, grader, key]):
             scan_secrets(s)
 
-        now = now or datetime.now(UTC)
+        now = now or eventclock.server_now(self._dir())
         now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
         with self.vault.lock():
             keys = self._key_map() if key is not None else {}  # unkeyed: no repeat to find

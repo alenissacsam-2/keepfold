@@ -91,7 +91,11 @@ def test_two_homes_pair_and_the_new_vault_equals_the_first(world):
     with world["b"].on():
         b_list = dk.devices(Vault(world["dest"]))
         assert dk.my_kid() == asked["entry"]["kid"]
-    assert a_list == b_list and [d["name"] for d in a_list] == ["Laptop", "Phone"]
+    strip = lambda devs: [{k: v for k, v in d.items() if k != "name"} for d in devs]  # noqa: E731
+    assert strip(a_list) == strip(b_list)
+    # each computer knows its own name; the other is a hash label
+    assert [d["name"] for d in a_list] == ["Laptop", dk.label(b_list[1]["kid"])]
+    assert [d["name"] for d in b_list] == [dk.label(a_list[0]["kid"]), "Phone"]
     assert not relay.pending_path(world["relay"], asked["entry"]["kid"]).exists()
 
 
@@ -248,7 +252,8 @@ def test_a_revoked_device_cannot_be_approved_again_nor_approve(world):
         )
     assert code(e) == "device_not_enrolled"
     with world["a"].on():
-        assert [d["name"] for d in dk.devices(Vault(world["root"]))] == ["Laptop", "Phone"]
+        names = [d["name"] for d in dk.devices(Vault(world["root"]))]
+        assert names[0] == "Laptop" and names[1].startswith("device-")
     with world["b"].on(), pytest.raises(VaultError):
         pairing.request(world["relay"], "Phone")  # a revoked key cannot ask again
 
@@ -364,15 +369,16 @@ def test_the_commands_pair_two_devices_and_print_no_key(world):
     r3 = run(world, "a", "devices", "approve", "--code", "000000", "--vault", root)
     assert r3.exit_code == 1 and "pairing_code" in r3.output
     r4 = run(world, "a", "devices", "approve", "--code", typed, "--vault", root)
-    assert r4.exit_code == 0 and "added Phone" in r4.output, r4.output
+    assert r4.exit_code == 0 and "added device-" in r4.output, r4.output
     r5 = run(world, "b", "devices", "join", "--folder", folder, "--into", dest)
     assert r5.exit_code == 0 and "keepfold setup --vault" in r5.output, r5.output
     listed = run(world, "a", "devices", "list", "--json", "--vault", root)
     rows = json.loads(listed.output)
-    assert [r["name"] for r in rows] == ["Laptop", "Phone"] and rows[0]["this_device"]
+    assert rows[0]["name"] == "Laptop" and rows[1]["name"].startswith("device-")
+    assert rows[0]["this_device"]
     kid = rows[1]["kid"]
     r6 = run(world, "a", "devices", "revoke", kid, "--yes", "--vault", root)
-    assert r6.exit_code == 0 and "revoked Phone" in r6.output
+    assert r6.exit_code == 0 and "revoked device-" in r6.output
     secrets = [s for d in ("a", "b") for s in world[d].secrets()]
     for r in (r1, r2, r3, r4, r5, r6, listed):
         assert not any(s.hex() in r.output for s in secrets)

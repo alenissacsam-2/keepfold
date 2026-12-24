@@ -12,6 +12,8 @@ The device list `<vault>/.keepfold/devices.json` holds public halves only:
     {"v": 1, "records": [{"kid", "sign_pub", "seal_pub", "name", "added_by", "added_at",
                           "revoked_at", "sig"}, ...]}
 
+`name` is `label(kid)`, a hash that says nothing about the device: the list is copied into the
+sync folder, and the name a person gives a computer stays on it (`_names_path`).
 `sign_pub` and `seal_pub` are the raw 32-byte keys in lower-case hex; times are UTC
 `YYYY-MM-DDTHH:MM:SSZ`. The list is append-only, and `added_by` is the kid of the device that
 signed the record. A record with `revoked_at` null adds a device (the first device is signed by
@@ -74,6 +76,7 @@ KINDS = ("events", "pages", "keys", "snapshot", "bundle", "ack")
 ENTRY_LABEL = b"keepfold device-list v1\0"
 BUNDLE_LABEL = b"keepfold device-bundle v1\0"
 CODE_LABEL = b"keepfold pairing code v1\0"
+LABEL_PREFIX = b"keepfold device label v1\0"
 FIELDS = {"kid", "sign_pub", "seal_pub", "name", "added_by", "added_at", "revoked_at"}
 _HEX32 = re.compile(r"[0-9a-f]{64}")
 _KID = re.compile(r"[0-9a-f]{16}")
@@ -149,17 +152,49 @@ def _keys() -> tuple[Ed25519PrivateKey, bytes, bytes]:
     )
 
 
-def _public(sign: Ed25519PrivateKey, seal_pub: bytes, name: str) -> dict:
+def label(kid: str) -> str:
+    """The name a device goes by in the list and the relay: a hash of its id, stable for the
+    device and saying nothing about it. The person's own name for it stays in `_names_path`."""
+    return "device-" + sha256(LABEL_PREFIX + kid.encode()).hexdigest()[:8]
+
+
+def _public(sign: Ed25519PrivateKey, seal_pub: bytes) -> dict:
     sp = sign.public_key().public_bytes_raw()
-    return {"kid": kid_of(sp), "sign_pub": sp.hex(), "seal_pub": seal_pub.hex(), "name": name}
+    kid = kid_of(sp)
+    return {"kid": kid, "sign_pub": sp.hex(), "seal_pub": seal_pub.hex(), "name": label(kid)}
+
+
+def _names_path() -> Path:
+    return Path.home() / ".keepfold" / "device-names.json"
+
+
+def _local_names() -> dict[str, str]:
+    """{kid: the name the person gave this computer}; on this computer only, never in the list
+    or the relay."""
+    try:
+        doc = json.loads(atomic.read_text(_names_path()) or "{}")
+    except ValueError:
+        doc = {}
+    return {k: v for k, v in doc.items() if isinstance(v, str)} if isinstance(doc, dict) else {}
+
+
+def _remember_name(kid: str, name: str) -> None:
+    names = _local_names()
+    if names.get(kid) != name:
+        path = _names_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.replace(path, json.dumps({**names, kid: name}, sort_keys=True))
 
 
 def my_entry(name: str) -> dict:
-    """This device's public entry `{kid, sign_pub, seal_pub, name}`, made without a vault and
-    never written to one: what a new device carries to an enrolled one (`enrol` would make a
-    vault with no devices list this device as its first)."""
+    """This device's public entry `{kid, sign_pub, seal_pub, name}` (the name is `label`, the
+    given one stays here), made without a vault and never written to one: what a new device
+    carries to an enrolled one (`enrol` would make a vault with no devices list this device as
+    its first)."""
     sign, _, seal_pub = _keys()
-    return _public(sign, seal_pub, _name(name))
+    entry = _public(sign, seal_pub)
+    _remember_name(entry["kid"], _name(name))
+    return entry
 
 
 def my_kid() -> str:
@@ -269,9 +304,15 @@ def _live(devs: dict[str, dict], kid: str) -> str:
     return d["sign_pub"]
 
 
-def devices(vault: Vault) -> list[dict]:
-    """The verified device list, [] when the vault has none yet. Raises `devices_damaged`."""
+def _verified(vault: Vault) -> list[dict]:
     return verify_list(_records(vault))
+
+
+def devices(vault: Vault) -> list[dict]:
+    """The verified device list, [] when the vault has none yet, each with the name this computer
+    knows for it (the one given here; `label` for the others). Raises `devices_damaged`."""
+    names = _local_names()
+    return [{**d, "name": names.get(d["kid"], d["name"])} for d in _verified(vault)]
 
 
 def list_records(vault: Vault) -> list[dict]:
@@ -314,7 +355,7 @@ def _me(vault: Vault) -> tuple[Ed25519PrivateKey, bytes, str, list[dict]]:
     and unrevoked."""
     sign, seal_secret, _ = _keys()
     kid = kid_of(sign.public_key().public_bytes_raw())
-    devs = devices(vault)
+    devs = _verified(vault)
     if not any(d["kid"] == kid and d["revoked_at"] is None for d in devs):
         raise _not_enrolled()
     return sign, seal_secret, kid, devs
@@ -335,7 +376,8 @@ def enrol(vault: Vault, name: str) -> dict:
     again for a device already on the list returns its entry."""
     name = _name(name)
     sign, _, seal_pub = _keys()
-    entry = _public(sign, seal_pub, name)
+    entry = _public(sign, seal_pub)
+    _remember_name(entry["kid"], name)
     with vault.lock():
         recs = _records(vault)
         devs = verify_list(recs)
@@ -387,7 +429,7 @@ def approve(vault: Vault, entry: dict, code: str) -> dict:
     `pairing_code` error, nothing written."""
     e = checked_entry(entry)
     sign, _, seal_pub = _keys()
-    mine = _public(sign, seal_pub, "")
+    mine = _public(sign, seal_pub)
     if not hmac.compare_digest(str(code).strip().encode(), pairing_code(mine, e).encode()):
         raise _msg(
             "pairing_code",
@@ -489,7 +531,7 @@ def open_from_device(vault: Vault, blob: bytes, sig: bytes, kid: str, kind: str)
     signature against the signer before anything is decrypted."""
     digest = _digest(kind, blob)
     _, seal_secret, _ = _keys()  # a revoked device may still open what was sealed to it before
-    devs = devices(vault)
+    devs = _verified(vault)
     signer = next((d for d in devs if d["kid"] == kid and d["revoked_at"] is None), None)
     if signer is None:
         raise _msg(

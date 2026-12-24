@@ -361,7 +361,9 @@ class _Reverter:
     """`git revert --no-commit` of a session's commit, with the vault's private browse pages
     left as they are on disk."""
 
-    def __init__(self, v: Vault, commit: str, session_id: str, private_kept: bool) -> None:
+    def __init__(
+        self, v: Vault, commit: str, session_id: str, private_kept: bool, keep_events: bool = False
+    ) -> None:
         from keepfold.browse.forget import PRIVATE_IGNORE
         from keepfold.session import _git
 
@@ -369,18 +371,17 @@ class _Reverter:
         # A private browse page the commit holds (an older vault) is never reverted, committed
         # or deleted: git may overwrite an ignored file, so what is on disk now is put back,
         # and the index left as HEAD has it, after each step that may touch it. With
-        # `git.private_browsing` on they are ordinary tracked pages and revert as such.
-        self.private = (
-            []
-            if private_kept
-            else [
-                p
-                for p in _git(
-                    v.root, "diff-tree", "-r", "--name-only", "--no-commit-id", "--relative", commit
-                ).stdout.splitlines()
-                if p.startswith(PRIVATE_IGNORE)
-            ]
-        )
+        # `git.private_browsing` on they are ordinary tracked pages and revert as such. The
+        # event files are held the same way when another device has copies (`keep_events`).
+        changed = _git(
+            v.root, "diff-tree", "-r", "--name-only", "--no-commit-id", "--relative", commit
+        ).stdout.splitlines()
+        self.private = [
+            p
+            for p in changed
+            if (not private_kept and p.startswith(PRIVATE_IGNORE))
+            or (keep_events and p.startswith("events/"))
+        ]
         self.saved = {p: (v.root / p).read_bytes() for p in self.private if (v.root / p).is_file()}
 
     def keep_private(self) -> None:
@@ -447,6 +448,29 @@ class _Reverter:
             raise VaultError("invalid_argument", f"unresolved: {', '.join(left)}")
 
 
+def _peers_exist(v: Vault) -> bool:
+    """Whether another live device may hold copies of this vault's events (sync with a peer)."""
+    from keepfold import devicekeys
+    from keepfold.vault import VaultError
+
+    try:
+        return sum(d["revoked_at"] is None for d in devicekeys.devices(v)) > 1
+    except VaultError:  # a damaged list: do not delete what a peer may hold
+        return True
+
+
+def _void_session_events(v: Vault, session_id: str) -> int:
+    """Append a void for each live event of the session, so the undone events stay in the log
+    (a peer's copy would bring them back on the next sync) and no longer count."""
+    from keepfold.events import EventLog, live, void_event
+
+    log = EventLog(v)
+    mine = [e for e in live(log.iter_events()) if e["session"] == session_id]
+    for e in mine:
+        void_event(log, session="cli", event_id=e["id"], reason="undo", source="self")
+    return len(mine)
+
+
 def _commit_undo(v: Vault, session_id: str) -> None:
     from keepfold.session import _git
     from keepfold.vault import VaultError
@@ -466,7 +490,8 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
     """Revert a session's vault commit.
 
     Where a later session changed the same lines, the later text is kept. Then restamps props and
-    Today.md and commits."""
+    Today.md and commits. With another synced device, the session's events are not deleted but
+    voided, so they cannot come back when the devices sync."""
     from keepfold.vault import VaultError
 
     if not SESSION_ID_RE.fullmatch(session_id):
@@ -483,9 +508,12 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
             return
         _refuse_unclean_repo(v)
         filed = _filed_cards(v, session_id)
-        reverter = _Reverter(v, commit, session_id, private_kept)
+        peers = _peers_exist(v)  # then the events stay in the files and are voided instead
+        reverter = _Reverter(v, commit, session_id, private_kept, keep_events=peers)
         try:
             kept = reverter.revert()
+            if peers:
+                _void_session_events(v, session_id)
             _unfile_cards(v, filed)
             replay(dry_run=False, vault=v)  # stamp props and Today.md as session close does
             today(vault=v)

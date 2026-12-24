@@ -40,3 +40,14 @@ def test_ten_changes_on_a_6k_page_vault_sync_in_under_five_seconds(tmp_path):
     assert {k: v for k, v in pages(w.paths["a"]).items() if "keepfold" not in k} == {
         k: v for k, v in pages(w.paths["b"]).items() if "keepfold" not in k
     }
+
+
+@pytest.mark.perf
+def test_the_snapshot_of_a_6k_page_vault_is_under_50_mb(tmp_path):
+    src = tmp_path / "src"
+    _gen().generate(src, 6000, seed=3)
+    w = pair(tmp_path / "world", src)
+    sizes = [p.stat().st_size for p in w.relay.rglob("snapshot.age")]
+    assert len(sizes) == 1
+    print(f"snapshot {sizes[0] / 2**20:.1f} MB")
+    assert sizes[0] < 50 << 20
