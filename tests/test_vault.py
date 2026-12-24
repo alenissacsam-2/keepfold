@@ -806,6 +806,46 @@ def test_sweep_tmp_leaves_young_files(v):
     assert v.sweep_tmp(older_than=0) == 1 and not young.exists()
 
 
+def test_sweep_tmp_matches_only_keepfolds_own_temp_name(v):
+    """X4.9b: a killed writer leaves `.<page>.<8 random>.tmp`; a user's own hidden .tmp stays."""
+    mine = _tmp(v.root / "concepts" / ".p0.md.k3j9x_a1.tmp", 7200)
+    theirs = [
+        _tmp(v.root / "concepts" / ".draft.tmp", 7200),
+        _tmp(v.root / "concepts" / ".notes.md.short.tmp", 7200),
+        _tmp(v.root / ".keepfold" / ".my-backup.tmp", 7200),
+    ]
+    assert v.tmp_left() == 1  # a count, nothing removed
+    assert mine.exists()
+    assert v.sweep_tmp() == 1 and not mine.exists() and all(p.exists() for p in theirs)
+
+
+def test_tmp_left_counts_only_old_files_and_doctor_reports_it(v):
+    from keepfold import doctor
+
+    young = _tmp(v.root / "concepts" / ".p1.md.ab12cd34.tmp", 60)
+    assert v.tmp_left() == 0 and doctor.check_leftover_tmp(v.root)[0] == "PASS"
+    for i in range(3):
+        _tmp(v.root / "concepts" / f".p{i}.md.ab12cd3{i}.tmp", 7200)
+    status, name, detail, _ = doctor.check_leftover_tmp(v.root)
+    assert (status, name) == ("WARN", "Leftover temp files") and detail.startswith("3 temp files")
+    assert young.exists()
+
+
+def test_the_app_start_sweeps_old_temp_files(v):
+    from keepfold.app.server import lifecycle
+
+    old = _tmp(v.root / "concepts" / ".p0.md.ab12cd34.tmp", 7200)
+    young = _tmp(v.root / "concepts" / ".p1.md.ab12cd34.tmp", 60)
+
+    class _App:
+        @staticmethod
+        def _vault():
+            return v
+
+    lifecycle._sweep_tmp(_App)
+    assert not old.exists() and young.exists()
+
+
 def test_sweep_tmp_skips_a_read_only_vault(v, monkeypatch):
     old = _tmp(v.root / "concepts" / ".two-pointers.md.ab12cd34.tmp", 7200)
     stamp = v.root / ".keepfold" / "format.json"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -42,19 +43,35 @@ def _new_page_text(id: str, fields: dict, body: str) -> str:
     return "---\n" + frontmatter._dump_fm(data, "\n") + "---\n" + body
 
 
-def _sweep_folder(folder: Path, cut: float) -> int:
-    """Delete the temp files of `folder` last changed before `cut` (a time); how many went."""
+# atomic.replace's temp name, `.<file name>.<8 random characters>.tmp` (tempfile.mkstemp): a
+# user's own hidden `.x.tmp` is not matched
+_TMP_NAME = re.compile(r"\..+\.[a-z0-9_]{8}\.tmp")
+
+
+def _stale_tmp(folder: Path, cut: float) -> list[str]:
+    """Paths of the temp files of `folder` last changed before `cut` (a time)."""
     try:
         with os.scandir(folder) as it:
-            found = [e for e in it if e.name.startswith(".") and e.name.endswith(".tmp")]
+            found = [e for e in it if _TMP_NAME.fullmatch(e.name)]
     except OSError:  # no such folder (yet)
-        return 0
-    gone = 0
+        return []
+    old = []
     for e in found:
         try:
             if e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut:
-                os.unlink(e.path)
-                gone += 1
+                old.append(e.path)
+        except OSError:  # removed meanwhile
+            continue
+    return old
+
+
+def _sweep_folder(folder: Path, cut: float) -> int:
+    """Delete the temp files of `folder` last changed before `cut` (a time); how many went."""
+    gone = 0
+    for path in _stale_tmp(folder, cut):
+        try:
+            os.unlink(path)
+            gone += 1
         except OSError:  # taken or removed meanwhile
             continue
     return gone
@@ -348,19 +365,26 @@ class WriteMixin:
             "needs_upgrade",
         ):
             return 0
-        folders = [
-            self.root,
-            self.root / ".keepfold",
-            *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
-        ]
         cut, gone = time.time() - older_than, 0
         try:
             with self.lock(timeout=1.0):
-                for folder in folders:
+                for folder in self._tmp_folders():
                     gone += _sweep_folder(folder, cut)
         except VaultError:  # busy, or the format gate
             pass
         return gone
+
+    def _tmp_folders(self) -> list[Path]:
+        return [
+            self.root,
+            self.root / ".keepfold",
+            *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
+        ]
+
+    def tmp_left(self, older_than: float = 3600) -> int:
+        """How many temp files `sweep_tmp` would delete (a read: no lock, nothing removed)."""
+        cut = time.time() - older_than
+        return sum(len(_stale_tmp(f, cut)) for f in self._tmp_folders())
 
     def move(self, src: Path, dst: Path) -> None:
         """Move one vault file under the lock: `dst` written atomically with `src`'s bytes and
