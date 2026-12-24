@@ -291,7 +291,32 @@ def _session_start(turn: _Turn, off: bool) -> str:
     done = AGAIN_SOURCES[source]
     if got is None:
         return _out("SessionStart", AGAIN_NUDGE.format(source=done))
-    return _out("SessionStart", "\n\n".join([AGAIN.format(source=done), got[0], AGAIN_NEXT]))
+    live = _compact_live(turn) if source == "compact" else ""
+    return _out(
+        "SessionStart",
+        "\n\n".join(x for x in (AGAIN.format(source=done), got[0], live, AGAIN_NEXT) if x),
+    )
+
+
+def _compact_live(turn: _Turn) -> str:
+    """After a compaction: the open mistakes, the playbook's current step and the `(ask)` lines
+    on the files the chat touched (keepfold.compact_live); "" on any error."""
+    try:
+        from keepfold import compact_live
+        from keepfold.vault import Vault
+
+        path = turn.hook.get("transcript_path")
+        names = compact_live.touched(path) if isinstance(path, str) else []
+        got = (
+            _light(turn.root, " ".join(names), set(), turn.name, budget=turn.budget, late=turn.late)
+            if names
+            else None
+        )
+        ids = (_sessions(turn.root).get(turn.sid) or {}).get("ids", [])
+        return compact_live.block(Vault(turn.root), ids, names, got[0] if got else "")
+    except Exception as e:  # noqa: BLE001  (the plain re-serve still goes out)
+        _crash(e)
+        return ""
 
 
 def _tag_notes(saved: list[str], refused: list[str]) -> list[str]:

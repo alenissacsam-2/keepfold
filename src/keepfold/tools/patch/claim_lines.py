@@ -120,8 +120,14 @@ class ClaimLines:
                 f"user_confirmed=true and supersedes=['{keep['id']}'].",
             }
         if (s := self.sessions.current) is not None:  # the kept line came back
+            chat = self._chat[0] if self._chat else None
             review.reinforce(
-                self.log, s.id, lost["keep"]["page"], lost["keep"]["id"], self.sessions.client
+                self.log,
+                s.id,
+                lost["keep"]["page"],
+                lost["keep"]["id"],
+                self.sessions.client,
+                chat=chat,
             )
         return {
             "changed": False,

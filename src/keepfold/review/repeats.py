@@ -30,10 +30,13 @@ __all__ = (
 )
 
 
-def reinforce(log, session: str, page: str, claim: str, client: str | None = None) -> None:
+def reinforce(
+    log, session: str, page: str, claim: str, client: str | None = None, *, chat: str | None = None
+) -> None:
     """A new line repeated live line `claim` of me/<page> (a near-copy dropped at write
-    time): a `change` event {note: reinforce, page, claim, client} in `session`. `client` is
-    the AI app as the server knows it (the MCP handshake), never tool input; id, day and
+    time): a `change` event {note: reinforce, page, claim, client, chat} in `session`. `client` is
+    the AI app as the server knows it (the MCP handshake), `chat` its live chat (None: not
+    known), never tool input; id, day and
     session are stamped by the log. History only (`reinforced` folds it); best effort."""
     # a sighting is never worth failing the write it rides on
     with contextlib.suppress(VaultError):
@@ -47,6 +50,7 @@ def reinforce(log, session: str, page: str, claim: str, client: str | None = Non
                     "page": page,
                     "claim": claim,
                     **({"client": client[:100]} if client else {}),
+                    **({"chat": chat[:100]} if chat else {}),
                 }
             },
         )
@@ -83,7 +87,7 @@ class _Sightings:
         self.out: dict[str, dict] = {}
         self.apps: dict = {}
         self.wrote: dict = {}
-        self.served = served or {}  # served_first: (app, claim id) -> when it was first served
+        self.served = served or {}  # served_first: (app, claim id) -> {chat: first served}
 
     def saw(self, cid, by) -> dict | None:
         """Record that session `by[0]` said line `cid` again on day `by[1]` at `by[3]`, via app
@@ -91,9 +95,9 @@ class _Sightings:
         is Keepfold's own voice coming back."""
         if not isinstance(cid, str) or by is None or not by[1]:
             return None
-        sid, day, app, ts = by
+        sid, day, app, ts, chat = by
         app = app or self.apps.get(sid)
-        if ts and (first := self.served.get((app, cid))) and first <= ts:
+        if ts and self._echo(app, cid, chat, ts):
             return None
         x = self.out.setdefault(cid, {"sessions": set(), "apps": set(), "last": "", "days": {}})
         x["sessions"].add(sid)
@@ -103,6 +107,13 @@ class _Sightings:
         x["last"] = max(x["last"], day)
         return x
 
+    def _echo(self, app, cid: str, chat, ts: str) -> bool:
+        """Was `cid` served to `app` before `ts`: in this `chat` (or to no chat in particular)
+        when the sighting knows its chat, in any chat of the app when it does not?"""
+        firsts = self.served.get((app, cid)) or {}
+        stamps = firsts.values() if chat is None else (firsts.get(chat), firsts.get(""))
+        return any(t and t <= ts for t in stamps)
+
     def take(self, e: dict, known: dict | None) -> None:
         """Fold one `open` or `change` event that Undo has not voided."""
         pl, sid, day = changes._payload(e), e.get("session"), str(e.get("day") or "")
@@ -111,9 +122,9 @@ class _Sightings:
         if e.get("kind") != "change":
             return
         if pl.get("note") == limits.REINFORCE:
-            self.saw(pl.get("claim"), (sid, day, pl.get("client"), e.get("ts")))
+            self.saw(pl.get("claim"), (sid, day, pl.get("client"), e.get("ts"), pl.get("chat")))
         if isinstance(c := pl.get("change"), dict):
-            self._change(c, (sid, day, None, e.get("ts")), known)
+            self._change(c, (sid, day, None, e.get("ts"), None), known)
 
     def _change(self, c: dict, by: tuple, known: dict | None) -> None:
         if c.get("tier") and c.get("claim"):
@@ -138,20 +149,22 @@ class _Sightings:
         return self.out
 
 
-def served_first(vault) -> dict[tuple[str, str], str]:
-    """{(AI app, claim id): stamp of the first X-ray call that served it to that app}: what
+def served_first(vault) -> dict[tuple[str, str], dict[str, str]]:
+    """{(AI app, claim id): {chat: stamp of the first X-ray call that served it there}}: what
     `reinforced` takes as `served`, so a line an app repeats after Keepfold showed it is no
-    sighting. shortcut: the ring keeps xray.CAP calls and names an app, not a chat, so one app's
-    other chat counts as served too; stamp rows with a chat id if that over-drops."""
+    sighting. A row's chat is its `chat` key ("" when it has none: an app-wide serve). shortcut:
+    only keepfold_prime rows name a chat (the hook's rows and a sighting from Claude Code do
+    not), so those stay app-wide; stamp the hook's rows with its session id to narrow them."""
     from keepfold import xray
 
-    out: dict[tuple[str, str], str] = {}
+    out: dict[tuple[str, str], dict[str, str]] = {}
     for c in xray.calls(vault):
         if c.stamp and c.claims:
-            app = str(c.row.get("client") or "unknown")
+            app, chat = str(c.row.get("client") or "unknown"), str(c.row.get("chat") or "")
             for i in c.claims:
-                if out.get((app, i), "~") > c.stamp:
-                    out[app, i] = c.stamp
+                firsts = out.setdefault((app, i), {})
+                if firsts.get(chat, "~") > c.stamp:
+                    firsts[chat] = c.stamp
     return out
 
 
