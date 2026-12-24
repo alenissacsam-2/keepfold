@@ -2853,5 +2853,9 @@
   "A chat that saved a line that may steer an AI can have saved this too.": "जिस चैट ने AI को भटका सकने वाली पंक्ति सहेजी, उसने यह भी सहेजा हो सकता है।",
   "Retire moves the line to Past. Keep it leaves it as it is.": "“रिटायर करें” दबाने पर पंक्ति “Past” में चली जाती है। “इसे रखें” दबाने पर वह जैसी है वैसी रहती है।",
   "Open shows the page. Keep it stops this question.": "“खोलें” पेज दिखाता है। “इसे रखें” दबाने पर यह सवाल दोबारा नहीं आएगा।",
-  "Kept. This question will not come back.": "रख लिया गया। यह सवाल दोबारा नहीं आएगा।"
+  "Kept. This question will not come back.": "रख लिया गया। यह सवाल दोबारा नहीं आएगा।",
+  "Saving the page…": "पेज सहेजा जा रहा है…",
+  "Copy prep prompt": "प्रेप प्रॉम्प्ट कॉपी करें",
+  "Copied your prep prompt. Paste it into Claude or another AI app.": "आपका प्रेप प्रॉम्प्ट कॉपी हो गया। इसे Claude या किसी दूसरे AI ऐप में पेस्ट करें।",
+  "Could not copy. Try again.": "कॉपी नहीं हो सका। फिर कोशिश करें।"
 }

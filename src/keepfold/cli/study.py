@@ -1,4 +1,4 @@
-"""The daily study commands: `brief`, `today`, `dashboard`, `void` and `replay`.
+"""The daily study commands (`brief`, `today`, `dashboard`, `void`, `replay`) and `study`.
 
 Levels are folded from events, so `replay` only restamps `keepfold_status` and `keepfold_next`
 on the concept notes where they differ. Note text printed here is escaped.
@@ -8,12 +8,20 @@ from __future__ import annotations
 
 import webbrowser
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import typer
 
 from keepfold.cli.catalog import state_reason, sync_report_lines
-from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
+from keepfold.cli.common import (
+    JsonOpt,
+    VaultOpt,
+    cli_command,
+    echo_json,
+    open_vault,
+    refuse_if_excluded,
+)
 from keepfold.cli.root import app, examples
 
 if TYPE_CHECKING:
@@ -265,3 +273,68 @@ def replay(
     for s in levels.STATES:
         typer.echo(f"{levels.GLYPH[s]} {levels.LABEL[s]}: {found.counts[s]}")
     typer.echo(f"{found.changed} note(s) {'would change' if dry_run else 'updated'}")
+
+
+study_app = typer.Typer(
+    no_args_is_help=True, help="Study extras: flashcards out, evidence for a role."
+)
+
+
+@study_app.command(
+    "export-cards",
+    epilog=examples(
+        "keepfold study export-cards cards.csv",
+        "keepfold study export-cards deck.txt --format anki",
+    ),
+)
+@cli_command
+def study_export_cards(
+    out: Annotated[
+        Path, typer.Argument(help="File to write (outside the vault and the Keepfold repo).")
+    ],
+    fmt: Annotated[
+        str, typer.Option("--format", help="csv (front, back, tags) or anki (tab-separated).")
+    ] = "csv",
+    vault: VaultOpt = None,
+) -> None:
+    """Write your flashcards as CSV or an Anki import file.
+
+    The inline cards on your concept pages (`Question :: Answer`), and the last question asked
+    on a concept with none. Private concepts are left out; text is plain, one line a card."""
+    from keepfold import export_context, study_cards
+
+    refuse_if_excluded("export")
+    v = open_vault(vault)
+    target = export_context.check_target(out, v)
+    cards = study_cards.rows(v)
+    text = study_cards.render(cards, fmt)
+    with open(target, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    typer.echo(f"wrote {len(cards)} cards to {target}")
+
+
+@study_app.command(
+    "evidence", epilog=examples("keepfold study evidence", "keepfold study evidence --json")
+)
+@cli_command
+def study_evidence(as_json: JsonOpt = False, vault: VaultOpt = None) -> None:
+    """Per role: what your projects and solved problems prove, and what is missing."""
+    from keepfold import render
+    from keepfold.catalog import Catalog
+    from keepfold.planner import evidence
+
+    refuse_if_excluded("print the evidence map")
+    v = open_vault(vault)
+    roles = evidence.fold(v, Catalog.load(v))
+    if as_json:
+        return echo_json(roles)
+    if not roles:
+        return typer.echo("No open role links concepts yet.")
+    for r in roles:
+        proved = len(r["concepts"]) - len(r["missing"])
+        typer.echo(f"## {render.plain(r['title'])} ({proved} of {len(r['concepts'])} proved)")
+        for c in r["concepts"]:
+            proof = [*c["projects"], *c["problems"]]
+            line = ", ".join(render.plain(p, 40) for p in proof) if proof else "missing"
+            typer.echo(f"- {render.plain(c['title'])}: {line}")
+    return None

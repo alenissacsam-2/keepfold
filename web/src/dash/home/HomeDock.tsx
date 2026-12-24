@@ -98,7 +98,21 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     return () => document.removeEventListener('kf:dock-hint', on);
   }, []);
 
+  // A pasted web address is clipped as a page (the server's `keepfold clip` path, which fetches it); anything else is kept as a line.
+  async function clip(url: string): Promise<boolean> {
+    const p = toast.progress(t('Saving the page…'));
+    try {
+      p.done((await dapi('/api/study/clip', { url })).said);
+      flash('saving', 1000);
+      return true;
+    } catch (e) {
+      p.fail((e as Error).message);
+      return false;
+    }
+  }
+
   async function keep(text: string): Promise<boolean> {
+    if (/^https?:\/\/\S+$/i.test(text)) return clip(text);
     try {
       const r = await dapi('/api/capture', { text });
       toast.ok(r.said || t('Kept.'));

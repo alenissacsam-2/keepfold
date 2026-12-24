@@ -3,6 +3,7 @@ import { Calendar, Check, Copy, Play } from 'lucide-react';
 import { Bars, Btn, Roll, State } from '../../kit';
 import { toast } from '../../feedback';
 import { t, tn, tr } from '../../i18n';
+import { dapi } from '../api';
 import { copyText } from '../copy';
 import { readerBus } from '../reader/bus';
 import { show } from '../route';
@@ -60,6 +61,15 @@ export default function Due() {
   const copy = async () => {
     if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
     else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
+  };
+  const prep = async () => { // the morning prompt for an AI app: today's plan, a 90-second card, the confirmed profile
+    try {
+      const { text } = await dapi('/api/study/prep');
+      if (await copyText(text)) toast.ok(t('Copied your prep prompt. Paste it into Claude or another AI app.'));
+      else toast.error(t('Could not copy. Try again.'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   };
   const close = () => {
     setOpen(false);
@@ -127,6 +137,7 @@ export default function Due() {
           {next_ && <p className="hm-due-line hm-due-first" tabIndex={-1} data-after>{next_}</p>}
         </>
       )}
+      {live && <Btn variant="ghost" sm className="hm-copy" onClick={() => void prep()}>{t('Copy prep prompt')}</Btn>}
       {test && (
         <div className="hm-due-foot">
           <p id="next-test-h" className="t-label">{t('Next test')}</p>
