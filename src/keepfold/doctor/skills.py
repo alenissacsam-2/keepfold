@@ -15,6 +15,7 @@ __all__ = (
     "skill_copies",
     "stale_skills",
     "check_skills",
+    "check_skill_use",
 )
 
 
@@ -87,6 +88,16 @@ def skill_copies(
 def stale_skills(**kw) -> list[str]:
     """The message for each installed skill copy older than this Keepfold (skill_copies)."""
     return [SKILL_STALE[app] for app, ok in skill_copies(**kw).items() if not ok]
+
+
+def check_skill_use() -> tuple[str, str, str, str]:
+    """The honest limit of the toolkit's use counts: only Claude Code's hook records a skill run."""
+    return (
+        "PASS",
+        "Skill use record",
+        "hook-recorded on Claude Code only; Codex and Gemini rely on the model to log it",
+        "",
+    )
 
 
 def check_skills(**kw) -> list[tuple[str, str, str, str]]:

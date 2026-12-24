@@ -9,13 +9,24 @@ from __future__ import annotations
 from collections import Counter
 
 from keepfold import xray
-from keepfold.toolkit import match
+from keepfold.toolkit import match, store
 from keepfold.vault import Vault
 
 
+def _overlaps(snap: dict) -> dict[str, list[str]]:
+    """{skill: the other installed skills serving exactly the same kinds}, kinds-less ones apart."""
+    groups: dict[frozenset, list[str]] = {}
+    for s in snap["skills"]:
+        if ks := frozenset(store.kinds_of(snap, s)):
+            groups.setdefault(ks, []).append(s["name"])
+    return {n: [m for m in g if m != n] for g in groups.values() for n in g if len(g) > 1}
+
+
 def served_vs_used(vault: Vault, runs, today: str) -> list[dict]:
-    """[{name, served, used, status}] for each skill ever served, most served first. `used`:
-    runs in the last procedures.WINDOW_DAYS that named it; `status`: "used" or "unmeasured"."""
+    """[{name, served, used, status, overlap}] for each skill ever served, most served first.
+    `used`: runs in the last procedures.WINDOW_DAYS that named it; `status`: "used" or
+    "unmeasured"; `overlap`: installed skills with the very same kinds (a pair that competes)."""
+    overlap = _overlaps(store.load(vault))
     served = Counter(
         n
         for r in xray.rows(vault)
@@ -29,6 +40,7 @@ def served_vs_used(vault: Vault, runs, today: str) -> list[dict]:
             "served": k,
             "used": used[match._leaf(n)],
             "status": "used" if used[match._leaf(n)] else "unmeasured",
+            "overlap": overlap.get(n, []),
         }
         for n, k in served.items()
     ]

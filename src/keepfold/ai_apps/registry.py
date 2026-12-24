@@ -30,6 +30,8 @@ __all__ = (
     "VSCODE_HEAD",
     "targets",
     "by_id",
+    "SKILL_HOLDERS",
+    "skill_clients",
 )
 
 
@@ -141,6 +143,22 @@ def targets() -> list:
         OpenClaw(),
         OpenCode(),
     ]
+
+
+# MCP client name (lower case, a substring) -> the skill folders the app runs, by the names of
+# toolkit.scan.SKILL_CLIENTS. An app named here is served only skills it holds; any other app
+# (Claude Desktop, a local model) is not filtered, since nothing says what it can run.
+SKILL_HOLDERS = (
+    ("claude-code", {"claude"}),
+    ("codex", {"codex", "agents"}),
+    ("gemini", {"agents"}),
+)
+
+
+def skill_clients(client: str) -> set[str] | None:
+    """The skill folders the MCP `client` runs, or None when it is not one of SKILL_HOLDERS."""
+    low = client.lower()
+    return next((held for key, held in SKILL_HOLDERS if key in low), None)
 
 
 def by_id() -> dict:

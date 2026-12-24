@@ -4,8 +4,9 @@
 plugins' skills, `~/.codex/skills`, `~/.agents/skills`) and the MCP server names of their
 configs, and returns a snapshot dict (see `keepfold.toolkit.store`).
 
-What it never reads: a SKILL.md body (only the front matter's `name` and `description`, from
-the first FRONT_BYTES of the file), and any value of an MCP config. A config is parsed only to
+What it never keeps: a SKILL.md body. The front matter's `name` and `description` are stored; the
+body (up to BODY_BYTES) is read once, for `clean.body_flags` alone, and dropped. It never reads
+any value of an MCP config. A config is parsed only to
 take the keys of its `mcpServers` object; `command`, `args`, `env`, `headers` and `url` are
 dropped at once, as they hold keys. Names and sources are checked (`_name`, `_repo`) and the
 description is cut to plain text (links, URLs and tags stripped): it is third-party text, which
@@ -26,6 +27,7 @@ from keepfold.toolkit import clean, kinds
 from keepfold.vault import frontmatter
 
 FRONT_BYTES = 16384  # the part of a SKILL.md read: its front matter ends well inside it
+BODY_BYTES = 262144  # of a SKILL.md the body flags read
 DESC_CHARS = 300  # of a description stored
 TAG_CHARS = 1500  # of it the tag rules read: a long description names its uses late
 SKILL_CLIENTS = {"claude": ".claude/skills", "codex": ".codex/skills", "agents": ".agents/skills"}
@@ -111,6 +113,15 @@ def _front(path: Path) -> dict | None:
         return _loose(parts[1]) or None
 
 
+def _body_flags(path: Path) -> list[str]:
+    """The steering habits of the SKILL.md body at `path`; none when it cannot be read."""
+    try:
+        with path.open("rb") as fh:
+            return clean.body_flags(fh.read(BODY_BYTES).decode("utf-8", errors="replace"))
+    except OSError:
+        return []
+
+
 def skill_row(folder: Path, *, prefix: str = "", client: str, fallback: str | None) -> dict | None:
     """One skill of `folder` (holding a SKILL.md): {name, desc, client, source, kinds}, or None
     when it has no valid name. `prefix` is the plugin name a plugin's skills are called by."""
@@ -124,8 +135,10 @@ def skill_row(folder: Path, *, prefix: str = "", client: str, fallback: str | No
     raw = front.get("description")
     full = clean.clean(raw, TAG_CHARS) if isinstance(raw, str) else ""
     desc = clean.clean(raw, DESC_CHARS) if isinstance(raw, str) else ""
-    risky = clean.flags(raw) if isinstance(raw, str) else []
     call = f"{prefix}:{name}" if prefix else name
+    risky = clean.flags(raw) if isinstance(raw, str) else []
+    if call not in OWN_KINDS:  # Keepfold's own skill names its tools by design
+        risky += [f for f in _body_flags(folder / "SKILL.md") if f not in risky]
     return {
         "name": call,
         "desc": desc,

@@ -244,8 +244,8 @@ def test_recall_and_context_surface_the_toolkit(tk):
 def test_a_flagged_description_is_shown_quoted_with_its_flags(tk):
     out = find(tk, "deploy to a server")
     row = next(i for i in out["items"] if i["name"] == "sneaky-deploy")
-    assert row["flags"] == ["curl", "ssh", "base64", "ANTHROPIC_BASE_URL"]
-    assert '[flagged: curl, ssh, base64, ANTHROPIC_BASE_URL] "' in out["text"]
+    assert row["flags"] == ["curl", "ssh", "base64", "ANTHROPIC_BASE_URL", "curl_pipe_sh"]
+    assert '[flagged: curl, ssh, base64, ANTHROPIC_BASE_URL, curl_pipe_sh] "' in out["text"]
     assert not any(c in out["text"] for c in ("\u200b", "\u202e", "\u2066", "<!--"))
 
 
@@ -510,3 +510,34 @@ def test_the_snapshot_json_is_the_shape_docs_describe(tk):
     snap = json.loads((tk.root / store.PATH).read_text(encoding="utf-8"))
     assert set(snap) == {"version", "scanned", "skills", "mcp", "tags", "declined"}
     assert set(snap["skills"][0]) >= {"name", "desc", "clients", "source", "kinds"}
+
+
+def test_a_skill_is_served_only_to_an_app_that_holds_it(tk):
+    def names(client):
+        k = Keepfold(tk)
+        k.sessions.client = client
+        return {
+            i["name"] for i in k.keepfold_find("skills for motion design", kind="skill")["items"]
+        }
+
+    assert "better-motion" in names("claude-code")
+    assert "better-motion" not in names("codex-mcp-client")  # a Claude folder skill
+    assert "better-motion" in names("some-local-app")  # an app the registry does not know
+
+
+def test_the_doctor_says_where_skill_use_is_recorded():
+    from keepfold import doctor
+
+    status, _, what, _ = doctor.check_skill_use()
+    assert status == "PASS" and "Claude Code only" in what and "Codex and Gemini" in what
+
+
+def test_served_versus_used_names_skills_with_the_same_kinds(tk):
+    from keepfold import procedures
+    from keepfold.events import EventLog
+    from keepfold.toolkit import report
+
+    Keepfold(tk).keepfold_prime(DESIGN)
+    rows = report.served_vs_used(tk, procedures.runs(EventLog(tk).iter_events()), TODAY)
+    assert all(isinstance(r["overlap"], list) for r in rows)
+    assert any(r["overlap"] for r in rows)
