@@ -40,6 +40,8 @@ _BOARD_ORDER = (
     "rules",
     "decisions",
     "forget",
+    "forgetting",
+    "retire_asks",
     "imports",
     "unsafe",
     guarded.OUTSIDE,
@@ -206,6 +208,24 @@ def _forget_cards(ctx: _Context) -> list[dict]:
     ]
 
 
+def _forgetting_cards(ctx: _Context) -> list[dict]:
+    """The //forget sweeps inside their grace (forget.waiting): Undo cancels one."""
+    from keepfold import forget
+
+    return [
+        {"key": x["key"], "text": plain(x["text"], limits.SHOWN), "hours": x["hours"]}
+        for x in reversed(forget.waiting(ctx.events))
+    ]
+
+
+def _retire_cards(ctx: _Context) -> list[dict]:
+    from keepfold import tags  # it imports this package
+
+    return [
+        {"key": x["key"], **ctx.side(x)} for x in tags.retire_asks(ctx.vault, ctx.events, ctx.today)
+    ]
+
+
 def _import_cards(ctx: _Context) -> list[dict]:
     from keepfold import sources
 
@@ -325,6 +345,8 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     boards["rules"] = _rule_cards(ctx)
     boards["decisions"] = _decision_cards(ctx)
     boards["forget"] = _forget_cards(ctx)
+    boards["forgetting"] = _forgetting_cards(ctx)
+    boards["retire_asks"] = _retire_cards(ctx)
     boards["imports"] = _import_cards(ctx)
     boards["unsafe"] = _unsafe_cards(ctx)
     boards[guarded.OUTSIDE] = _outside_cards(ctx)

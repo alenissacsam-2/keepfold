@@ -67,7 +67,7 @@ def watch(app, srv, idle: bool, echo) -> None:
 
 
 def forget_due(app, echo) -> None:
-    """Apply a //forget's sweep, queued by a hook or keepfold_prime."""
+    """Apply a //forget's sweep, queued by a hook or the app."""
     if app.read_only():  # no background pass writes a vault that refuses writes
         return
     _step(

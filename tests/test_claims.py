@@ -29,6 +29,26 @@ def write(root, rel, text):
     p.write_bytes(text.encode("utf-8"))  # a hand edit: straight to disk, no Keepfold
 
 
+def click_retire(root, page, target):
+    """The user's own Retire click in the app (a model's retire of their line only asks)."""
+    return click_patch(root, page, op="retire", target=target)
+
+
+def click_patch(root, page, **args):
+    """A patch the user clicked in the app (a model's relayed yes never replaces or retires)."""
+    from keepfold.tools.keepfold import Keepfold
+
+    core = Keepfold(Vault(root), build=False)
+    core.app_clicks = True
+    out = core._call(
+        "keepfold_patch",
+        core.keepfold_patch,
+        {"id": f"me/{page}", "user_confirmed": True, **args},
+    )
+    core.sessions.close(summary="test")
+    return out
+
+
 def read(root, rel):
     return (root / rel).read_bytes().decode("utf-8")
 
@@ -161,15 +181,15 @@ def test_revise_retire_reject_and_not_me(root):
         p = {"id": "me/preferences", "target": vim}
         bad = await call("keepfold_patch", {**p, "op": "revise", "text": "Neovim"})
         assert bad["error"] == "invalid_argument" and "user_confirmed" in bad["message"]
-        new = (
-            await call(
-                "keepfold_patch", {**p, "op": "revise", "text": "- Neovim", "user_confirmed": True}
-            )
-        )["claim"]
+        relayed = await call(
+            "keepfold_patch", {**p, "op": "revise", "text": "- Neovim", "user_confirmed": True}
+        )
+        assert relayed["changed"] is False  # a relayed yes never replaces the user's own line
+        new = click_patch(root, "preferences", op="revise", target=vim, text="- Neovim")["claim"]
         assert ID.match(new) and new != vim
-        assert (await call("keepfold_patch", {**p, "op": "retire", "target": f"^{tabs}"}))[
-            "claim"
-        ] == tabs
+        held = await call("keepfold_patch", {**p, "op": "retire", "target": f"^{tabs}"})
+        assert held["queued"] and not held["changed"]  # their line: only their click retires it
+        assert click_retire(root, "preferences", tabs)["claim"] == tabs
         gone = await call("keepfold_patch", {**p, "op": "retire", "target": tabs})
         assert gone["error"] == "invalid_argument"
         # the user's yes: an AI guess would be saved beside the line (test_reconsolidate)
@@ -573,7 +593,8 @@ def test_an_old_setup_page_becomes_a_claim_page_and_keeps_every_line(root):
         out = await call(
             "keepfold_patch", {"id": "me/setup", "op": "retire", "target": rows[0]["id"]}
         )
-        assert out["claim"] == rows[0]["id"]
+        assert out["queued"] and not out["changed"]  # a legacy line: only the user retires it
+        assert click_retire(root, "setup", rows[0]["id"])["claim"] == rows[0]["id"]
 
     run(root, body)
     text = read(root, "me/setup.md")

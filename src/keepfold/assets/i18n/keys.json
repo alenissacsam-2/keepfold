@@ -747,6 +747,15 @@
     ],
     "plural": false
   },
+  "An AI app asked to retire a line you wrote or confirmed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "An AI app wrote this line in me/{page}, and it holds a command to run: {what}. AI apps don't get it until you keep it.": {
     "where": [
       "app"
@@ -4810,6 +4819,15 @@
     ],
     "plural": false
   },
+  "Forgetting in {n} h": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Forgotten": {
     "where": [
       "app"
@@ -6981,6 +6999,15 @@
     "plural": false
   },
   "Kept. Earlier results no longer count.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept. The line stays.": {
     "where": [
       "app"
     ],
@@ -11701,6 +11728,15 @@
     ],
     "plural": false
   },
+  "Retire moves it to your past lines. Dismiss keeps it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Retire the line you meant": {
     "where": [
       "app"
@@ -15170,11 +15206,21 @@
       "src/actions.tsx",
       "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/makers.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/screens/llm.tsx",
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo cancels the removal. The line stays in your past lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -15184,6 +15230,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo forgetting: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -15288,6 +15343,15 @@
       "src/ShellStory.tsx",
       "src/actions.tsx",
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Undone. Nothing will be removed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -16851,6 +16915,15 @@
     ],
     "files": [
       "src/dash/store.ts"
+    ],
+    "plural": false
+  },
+  "Your //forget line retired this line. Keepfold removes it from everywhere it keeps it after this wait.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },

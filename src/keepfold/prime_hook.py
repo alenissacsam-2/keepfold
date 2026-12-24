@@ -479,7 +479,10 @@ def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
 
         day = local_day(datetime.now(UTC))
         return tags.apply_in(
-            Vault(root), [(t, x, day) for t, x in tags.find(prompt)], refused=refused
+            Vault(root),
+            [(t, x, day) for t, x in tags.find(prompt)],
+            refused=refused,
+            held=tags.pasted_forgets(prompt),  # a //forget that may be pasted text: a card
         ), refused
     except Exception as e:  # noqa: BLE001  (a tag must never cost the prompt)
         _crash(e)

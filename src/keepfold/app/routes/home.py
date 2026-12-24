@@ -599,20 +599,21 @@ class HomeRoutes:
         if (found := tags.find(text)) == [("off", "")]:  # a chat's switch, not a capture
             raise ValueError("Nothing saved: //off only works in a chat.")
         if found:
-            return self._capture_tags(found)
+            return self._capture_tags(found, tags.pasted_forgets(text))
         parts = urlsplit(clean) if URL_ONLY.fullmatch(clean) else None
         if parts is not None and parts.hostname:
             return self._capture_link(clean, parts)
         return self._capture_journal(clean)
 
-    def _capture_tags(self, found: list) -> dict:
+    def _capture_tags(self, found: list, held: frozenset = frozenset()) -> dict:
         from keepfold import tags
         from keepfold.events import local_day
 
         def tag(core) -> tuple[list[str], list[str]]:
             refused: list[str] = []
             day = local_day(core._now())
-            return tags.apply(core, [(t, x, day) for t, x in found], refused=refused), refused
+            items = [(t, x, day) for t, x in found]
+            return tags.apply(core, items, refused=refused, held=held), refused
 
         lines, refused = self._with_core(tag, "Quick capture in the Keepfold app")
         if refused:
