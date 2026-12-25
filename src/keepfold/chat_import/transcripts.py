@@ -55,12 +55,15 @@ class Pace:
 
 def _transcripts():
     """(source, path) of every Claude Code transcript (Cowork's run Claude Code too), Codex,
-    Gemini CLI and Copilot CLI session, imported export conversation and live-logged chat."""
+    Gemini CLI, Copilot CLI and VS Code Copilot Chat session, Cursor database (many chats to a
+    file), imported export conversation and live-logged chat."""
     yield from (("claude-code", p) for p in chats.root().glob("*/*.jsonl"))
     yield from (("claude-code", p) for p in chats.cowork_files())
     yield from (("codex", p) for p in chats.codex_files())
     yield from (("gemini-cli", p) for p in chats.gemini_files())
     yield from (("copilot-cli", p) for p in chats.copilot_files())
+    yield from (("vscode-copilot", p) for p in chats.vscode_files())
+    yield from (("cursor", p) for p in chats.cursor_dbs())
     for d, s in [*chats.EXPORT_DIRS.values(), (chats.LIVE, chats.LIVE)]:
         yield from ((s, p) for p in (chats.export_root() / d).glob("*.jsonl"))
 

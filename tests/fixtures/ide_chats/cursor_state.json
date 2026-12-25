@@ -1,0 +1,91 @@
+{
+  "_modelled": "Cursor 2.x state.vscdb: cursorDiskKV composerData/bubbleId rows, ItemTable chatdata tabs",
+  "global": {
+    "composerData:c0000001-0000-4000-8000-000000000001": {
+      "composerId": "c0000001-0000-4000-8000-000000000001",
+      "name": "Linked lists",
+      "createdAt": 1794308400000,
+      "lastUpdatedAt": 1794310200000,
+      "fullConversationHeadersOnly": [
+        {
+          "bubbleId": "b1",
+          "type": 1
+        },
+        {
+          "bubbleId": "b2",
+          "type": 2
+        },
+        {
+          "bubbleId": "b3",
+          "type": 1
+        },
+        {
+          "bubbleId": "b-missing",
+          "type": 1
+        }
+      ]
+    },
+    "bubbleId:c0000001-0000-4000-8000-000000000001:b1": {
+      "type": 1,
+      "text": "How do I reverse a linked list?",
+      "createdAt": "2026-11-10T11:00:05.000Z"
+    },
+    "bubbleId:c0000001-0000-4000-8000-000000000001:b2": {
+      "type": 2,
+      "text": "AI-REPLY-NEVER-KEPT",
+      "createdAt": "2026-11-10T11:00:09.000Z"
+    },
+    "bubbleId:c0000001-0000-4000-8000-000000000001:b3": {
+      "type": 1,
+      "text": "And a doubly linked one?",
+      "createdAt": "2026-11-10T11:02:00.000Z"
+    },
+    "composerData:c0000002-0000-4000-8000-000000000002": {
+      "composerId": "c0000002-0000-4000-8000-000000000002",
+      "createdAt": 1794312000000,
+      "conversation": [
+        {
+          "type": 1,
+          "text": "what do these symptoms mean"
+        },
+        {
+          "type": 2,
+          "text": "AI-INLINE-NEVER-KEPT"
+        }
+      ]
+    },
+    "composerData:c0000003-0000-4000-8000-000000000003": {
+      "composerId": "c0000003-0000-4000-8000-000000000003",
+      "createdAt": 1794315600000,
+      "fullConversationHeadersOnly": []
+    },
+    "composerData:c0000004-0000-4000-8000-000000000004": "a row of a shape nobody knows"
+  },
+  "workspace": {
+    "workbench.panel.aichat.view.aichat.chatdata": {
+      "tabs": [
+        {
+          "tabId": "d0000001-0000-4000-8000-000000000001",
+          "chatTitle": "Old tab",
+          "lastSendTime": 1794297600000,
+          "bubbles": [
+            {
+              "type": "user",
+              "text": "What is a hash map?",
+              "rawText": "What is a hash map?"
+            },
+            {
+              "type": "ai",
+              "text": "AI-TAB-NEVER-KEPT"
+            }
+          ]
+        },
+        {
+          "tabId": "d0000002-0000-4000-8000-000000000002",
+          "bubbles": []
+        },
+        "a tab of a shape nobody knows"
+      ]
+    }
+  }
+}

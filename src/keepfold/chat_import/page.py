@@ -53,6 +53,8 @@ LABELS = {
     "codex": "Codex",
     "gemini-cli": "Gemini CLI",
     "copilot-cli": "Copilot CLI",
+    "vscode-copilot": "VS Code Copilot",
+    "cursor": "Cursor",
     "hermes": "Hermes",
     **MEMORY_TOOLS,
 }

@@ -1,0 +1,9 @@
+{"kind": 0, "v": {"version": 3, "sessionId": "5f1c2a90-0002-4000-8000-000000000002", "creationDate": 1794304800000, "requests": []}}
+{"kind": 2, "k": ["requests"], "v": [{"requestId": "request_1", "message": {"text": "Explain binary search trees", "parts": [{"kind": "text", "text": "Explain binary search trees", "range": {"start": 0, "endExclusive": 27}}]}, "variableData": {"variables": []}, "response": [], "timestamp": 1794304860000, "modelId": "copilot/example-model"}]}
+{"kind": 1, "k": ["requests", 0, "response"], "v": [{"value": "A binary search tree keeps smaller keys left and larger keys right.", "supportThemeIcons": false}]}
+{"kind": 2, "k": ["requests"], "v": [{"requestId": "request_2", "message": {"text": "DROPPED-BY-TRUNCATE", "parts": [{"kind": "text", "text": "DROPPED-BY-TRUNCATE", "range": {"start": 0, "endExclusive": 19}}]}, "variableData": {"variables": []}, "response": [], "timestamp": 1794304920000, "modelId": "copilot/example-model"}]}
+{"kind": 2, "k": ["requests"], "i": 1, "v": [{"requestId": "request_2", "message": {"text": "What is a balanced tree?", "parts": [{"kind": "text", "text": "What is a balanced tree?", "range": {"start": 0, "endExclusive": 24}}]}, "variableData": {"variables": []}, "response": [], "timestamp": 1794304980000, "modelId": "copilot/example-model"}]}
+{"kind": 1, "k": ["customTitle"], "v": "Trees"}
+{"kind": 3, "k": ["customTitle"]}
+{"kind": 1, "k": ["nowhere", 4, "deep"], "v": 1}
+{"kind":2,"k":["requests"],"v":[{"requ

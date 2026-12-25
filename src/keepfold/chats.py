@@ -790,6 +790,47 @@ def copilot_files() -> Iterator[Path]:
     return (base / "session-state").glob("*/events.jsonl")
 
 
+def user_data(app: str) -> Path:
+    """The user data folder of a VS Code family editor (`Code`, `Code - Insiders`, `Cursor`):
+    %APPDATA%/<app> on Windows, ~/Library/Application Support/<app> on macOS,
+    $XDG_CONFIG_HOME (default ~/.config)/<app> on Linux."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / app
+
+
+def vscode_files() -> Iterator[Path]:
+    """GitHub Copilot Chat sessions of VS Code (stable and Insiders): <user data>/User/
+    workspaceStorage/<workspace hash>/chatSessions/<session id>.json, or the .jsonl change log
+    newer versions write (a .json beside a .jsonl of its name is the older copy), and the chats
+    of a window with no folder under User/globalStorage/emptyWindowChatSessions
+    (microsoft/vscode src/vs/workbench/contrib/chat/common/model/chatSessionStore.ts,
+    https://github.com/microsoft/vscode)."""
+    for app in ("Code", "Code - Insiders"):
+        user = user_data(app) / "User"
+        for pattern in ("workspaceStorage/*/chatSessions", "globalStorage/emptyWindowChatSessions"):
+            for p in user.glob(f"{pattern}/*.json*"):
+                if (
+                    p.suffix == ".jsonl"
+                    or p.suffix == ".json"
+                    and not p.with_suffix(".jsonl").exists()
+                ):
+                    yield p
+
+
+def cursor_dbs() -> Iterator[Path]:
+    """Cursor's chat databases: <user data>/User/globalStorage/state.vscdb (Composer and agent
+    chats in its cursorDiskKV table) and each workspaceStorage/<hash>/state.vscdb (older chat
+    tabs in ItemTable). Undocumented, so only read defensively (keepfold.chat_import.cursor)."""
+    user = user_data("Cursor") / "User"
+    yield from user.glob("globalStorage/state.vscdb")
+    yield from user.glob("workspaceStorage/*/state.vscdb")
+
+
 def _files() -> list[Path]:
     """Transcripts of both sources, newest mtime first, without the Claude Code one being
     written right now (it is still growing)."""

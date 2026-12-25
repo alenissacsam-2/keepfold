@@ -55,7 +55,10 @@ FILING = {
 # app other than a MEMORY_TOOLS one. CODING: chat_import.AGENTS' labels, coding sessions, never
 # filed under a topic.
 CODING = frozenset({"claude code", "codex", "gemini cli", "copilot cli"})
-CHATS = frozenset({"claude", "chatgpt", "gemini", "perplexity", "hermes"}) | CODING
+CHATS = (
+    frozenset({"claude", "chatgpt", "gemini", "perplexity", "hermes", "vs code copilot", "cursor"})
+    | CODING
+)
 TOUCH_FLOOR = 0.71  # prime's bare prompt vector to a hub centroid; see arena/touch-final.md
 MIN_MEMBERS = 3
 MAX_HUBS = 4

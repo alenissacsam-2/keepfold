@@ -3,7 +3,9 @@ per past conversation, written with no model.
 
 Claude Code transcripts (chats.root(), the desktop app's Code tab included, and its Cowork
 sessions: chats.cowork_files()), Codex, Gemini CLI and Copilot CLI sessions (chats.codex_files,
-gemini_files, copilot_files; one reader each turns them into the same Chat), imported chat
+gemini_files, copilot_files; one reader each turns them into the same Chat), VS Code Copilot Chat
+sessions (chats.vscode_files; chat_import.vscode) and Cursor's databases (chats.cursor_dbs; the
+user's turns of each chat, chat_import.cursor), imported chat
 exports (chats.export_root()) and the chats a Claude app logged live over MCP (chats.LIVE) not
 saved yet, or changed since their page was written, become `resource` pages whose `Timeline:`
 line names their `Source:` app (semantic.is_chat), new ones in the git-ignored archive/chats/
@@ -54,7 +56,17 @@ from keepfold import chat_archive, chats, taint
 from keepfold.browse import privacy
 
 # the submodules too, so `chat_import.readers` and the others are reachable by name
-from keepfold.chat_import import context, landing, ledger, page, readers, summary, transcripts
+from keepfold.chat_import import (
+    context,
+    cursor,
+    landing,
+    ledger,
+    page,
+    readers,
+    summary,
+    transcripts,
+    vscode,
+)
 from keepfold.chat_import.context import (
     EXPORT,
     OPENING,
@@ -289,6 +301,8 @@ __all__ = [
     "run",
     "strip_thinking",
     "context",
+    "cursor",
+    "vscode",
     "landing",
     "ledger",
     "page",
@@ -319,14 +333,19 @@ def _import_one(
     source: str,
     path: Path,
     pace: Pace,
-) -> tuple[str, dict, bool]:
-    """One transcript of a pass: (what happened as a count's name, its new STATE record, whether
-    to look at it again next pass). A failure is logged and counted, never raised; _Stop is."""
+) -> tuple[Counter, dict, bool]:
+    """One transcript (or Cursor database) of a pass: (what happened as counts by name, its new
+    STATE record, whether to look at it again next pass). A failure is logged and counted, never
+    raised; _Stop is."""
     try:
         if pace.cancelled is not None and pace.cancelled():
             raise _Stop
         pace()
+        if source == "cursor":  # many chats to a file, no byte offset to resume from
+            return cursor.import_db(writer, path, pace), {}, False
         what, rec = one(writer, source, path, state.get(_key(source, path)), pace)
+    except vscode.Unrecognised:  # a file of a shape this Keepfold does not know: skipped, counted
+        return Counter(unrecognised=1), {}, False
     except (OSError, ValueError, VaultError) as e:
         log.warning(
             "chat import: %s not imported (%s)",
@@ -334,8 +353,9 @@ def _import_one(
             getattr(e, "code", type(e).__name__),
         )
         # read from the start once it changes; a transient failure is tried again next pass
-        return "failed", {}, isinstance(e, OSError) or getattr(e, "code", None) in TRANSIENT
-    return what, rec, False
+        failed = isinstance(e, OSError) or getattr(e, "code", None) in TRANSIENT
+        return Counter(failed=1), {}, failed
+    return Counter({what: 1}), rec, False
 
 
 def run(
@@ -346,12 +366,15 @@ def run(
     settings: privacy.Settings | None = None,
     now: float | None = None,
     everything: bool = True,
+    dry_run: bool = False,
 ) -> dict:
     """One pass over pending() under LOCK (VaultError("busy") while another runs), newest
     first, STATE saved after each transcript. Returns counts: saved, updated, unchanged, failed
     and each kind of skip (`one_turn`: an exported chat with one question); `stopped` when
     cancelled. `progress(done, total, seconds)` follows each chat. Exported chats older than
-    CAP_DAYS and one-turn ones are left out when not `everything` (the CLI passes that)."""
+    CAP_DAYS and one-turn ones are left out when not `everything` (the CLI passes that).
+    `dry_run` reads everything and writes no page, event, log line or STATE record: the counts
+    are what a real pass would do (the cache file itself is still opened)."""
     taint.check_config("the chat import")
     with vault.job_lock(LOCK, 0, BUSY), closing(State(vault)) as state:
         todo = pending(vault, now, state.sigs(), everything)
@@ -360,23 +383,28 @@ def run(
         counts: Counter = Counter()
         evlog = EventLog(vault)
         writer = Writer(
-            vault, evlog, Ctx(vault, settings), _ledger(evlog.iter_events()), everything=everything
+            vault,
+            evlog,
+            Ctx(vault, settings),
+            _ledger(evlog.iter_events()),
+            dry_run=dry_run,
+            everything=everything,
         )
         started, pace = time.monotonic(), Pace(cancelled)
-        if writer.ctx.folder:
+        if writer.ctx.folder and not dry_run:
             chat_archive.ensure_ignored(vault)  # an older vault: before a page lands there
         for k, (source, path, sig) in enumerate(todo, 1):
             try:
-                what, rec, retry = _import_one(writer, state, source, path, pace)
+                got, rec, retry = _import_one(writer, state, source, path, pace)
             except _Stop:
                 counts["stopped"] = 1
                 break
-            counts[what] += 1
-            if not retry:
+            counts.update(got)
+            if not retry and not dry_run:
                 state.put(_key(source, path), sig, rec)
             if progress is not None:
                 progress(k, len(todo), time.monotonic() - started)
-        if n := counts["saved"] + counts["updated"]:
+        if (n := counts["saved"] + counts["updated"]) and not dry_run:
             vault.append_log(
                 local_day(datetime.now(UTC)),
                 "chat",

@@ -1,0 +1,105 @@
+{
+  "version": 3,
+  "sessionId": "5f1c2a90-0001-4000-8000-000000000001",
+  "creationDate": 1794301200000,
+  "initialLocation": 1,
+  "responderUsername": "GitHub Copilot",
+  "customTitle": "Heap sort",
+  "requests": [
+    {
+      "requestId": "request_1",
+      "message": {
+        "text": "How does heap sort work?",
+        "parts": [
+          {
+            "kind": "text",
+            "text": "How does heap sort work?",
+            "range": {
+              "start": 0,
+              "endExclusive": 24
+            }
+          }
+        ]
+      },
+      "variableData": {
+        "variables": []
+      },
+      "response": [
+        {
+          "value": "Heap sort builds a max-heap, then moves the largest item to the end and repeats. ",
+          "supportThemeIcons": false
+        },
+        {
+          "kind": "inlineReference",
+          "inlineReference": {
+            "path": "/TOOL-REFERENCE.py"
+          }
+        },
+        {
+          "kind": "toolInvocationSerialized",
+          "toolId": "TOOL-CALL",
+          "isComplete": true
+        },
+        {
+          "kind": "markdownContent",
+          "content": {
+            "value": "It runs in n log n time."
+          }
+        }
+      ],
+      "timestamp": 1794301260000,
+      "modelId": "copilot/example-model"
+    },
+    {
+      "requestId": "request_2",
+      "message": {
+        "text": "SYSTEM-INITIATED-PROMPT",
+        "parts": [
+          {
+            "kind": "text",
+            "text": "SYSTEM-INITIATED-PROMPT",
+            "range": {
+              "start": 0,
+              "endExclusive": 23
+            }
+          }
+        ]
+      },
+      "variableData": {
+        "variables": []
+      },
+      "response": [
+        {
+          "value": "x",
+          "supportThemeIcons": false
+        }
+      ],
+      "timestamp": 1794301320000,
+      "modelId": "copilot/example-model",
+      "isSystemInitiated": true
+    },
+    {
+      "requestId": "request_3",
+      "message": "Why is it not stable?",
+      "variableData": {
+        "variables": []
+      },
+      "response": [
+        {
+          "value": "Sure.",
+          "supportThemeIcons": false
+        }
+      ],
+      "timestamp": 1794301380000,
+      "modelId": "copilot/example-model"
+    },
+    "an entry of a shape nobody knows",
+    {
+      "requestId": "request_5",
+      "message": {
+        "parts": []
+      },
+      "response": null
+    }
+  ]
+}

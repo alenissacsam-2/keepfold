@@ -127,9 +127,17 @@ ImportChatsAuto = Annotated[
     bool,
     typer.Option(
         "--auto",
-        help="Instead: write a chat page for each Claude Code chat and imported "
-        "conversation not saved yet or changed since (what the app does "
-        "every 5 minutes); no model.",
+        help="Instead: write a chat page for each AI-app chat (Claude Code, Codex, Gemini CLI, "
+        "Copilot CLI, VS Code Copilot Chat, Cursor) and imported conversation not saved yet or "
+        "changed since (what the app does every 5 minutes); no model.",
+    ),
+]
+
+ImportChatsDry = Annotated[
+    bool,
+    typer.Option(
+        "--dry-run",
+        help="With --auto: read the chats and print what would be saved; write nothing.",
     ),
 ]
 
@@ -144,13 +152,45 @@ ImportChatsAll = Annotated[
 ]
 
 
+def _import_auto(vault, *, everything: bool, dry_run: bool) -> None:
+    """`import-chats --auto`: one pass of the automatic chat import, printed."""
+    from keepfold import chat_import
+
+    v = open_vault(vault)
+    if not dry_run:
+        apply_synced_forgets(v)
+    hint = chat_import.estimate(v)
+    if hint["older"] and not everything:
+        typer.echo(
+            f"{hint['waiting']} chats to save; {hint['older']} exported chats older than "
+            f"{chat_import.CAP_DAYS // 30} months are left out (--all keeps them)."
+        )
+    counts = chat_import.run(
+        v,
+        everything=everything,
+        dry_run=dry_run,
+        progress=lambda k, n, s: (
+            typer.echo(chat_import.eta(k, n, s)) if k == n or k % 25 == 0 else None
+        ),
+    )
+    wrote = counts.get("saved", 0) + counts.get("updated", 0)
+    said = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
+    verb = "would be written (dry run: nothing written)" if dry_run else "written"
+    typer.echo(
+        f"{wrote} chat page{'s' * (wrote != 1)} {verb}"
+        + (f" ({said})." if counts else "; no new or changed chats.")
+    )
+
+
 @app.command("import-chats")
 @cli_command
 def import_chats_cmd(
     export: ImportChatsExport = None,
     source: ImportChatsSource = None,
     auto: ImportChatsAuto = False,
+    *,
     everything: ImportChatsAll = False,
+    dry_run: ImportChatsDry = False,
     vault: VaultOpt = None,
 ) -> None:
     """Import chats from a claude.ai, ChatGPT, Gemini or Perplexity export.
@@ -161,30 +201,10 @@ def import_chats_cmd(
     from keepfold import chats, importers
     from keepfold.vault import VaultError
 
+    if dry_run and not auto:
+        raise VaultError("invalid_argument", "--dry-run goes with --auto.")
     if auto:
-        from keepfold import chat_import
-
-        v = open_vault(vault)
-        apply_synced_forgets(v)
-        hint = chat_import.estimate(v)
-        if hint["older"] and not everything:
-            typer.echo(
-                f"{hint['waiting']} chats to save; {hint['older']} exported chats older than "
-                f"{chat_import.CAP_DAYS // 30} months are left out (--all keeps them)."
-            )
-        counts = chat_import.run(
-            v,
-            everything=everything,
-            progress=lambda k, n, s: (
-                typer.echo(chat_import.eta(k, n, s)) if k == n or k % 25 == 0 else None
-            ),
-        )
-        wrote = counts.get("saved", 0) + counts.get("updated", 0)
-        said = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
-        typer.echo(
-            f"{wrote} chat page{'s' * (wrote != 1)} written"
-            + (f" ({said})." if counts else "; no new or changed chats.")
-        )
+        _import_auto(vault, everything=everything, dry_run=dry_run)
         return
     if export is None:
         raise VaultError("invalid_argument", "Give the export to import, or --auto.")

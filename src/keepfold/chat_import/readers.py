@@ -2,9 +2,10 @@
 
 `read` streams a transcript from the byte offset a previous pass reached and hands each JSON line
 to the reader of its source: Claude Code's own format (also the claude.ai exports and the live
-Chat-tab logs), Codex rollouts, Copilot CLI events. A Gemini CLI session is replayed whole, since
-its records can rewrite earlier ones. Each reader skips any record type it does not know, and keeps
-no tool input or output beyond the paths written and the commit subjects.
+Chat-tab logs), Codex rollouts, Copilot CLI events. A Gemini CLI session and a VS Code Copilot
+Chat one are replayed whole, since their records can rewrite earlier ones. Each reader skips any
+record type it does not know, and keeps no tool input or output beyond the paths written and
+the commit subjects.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from keepfold import chats
+from keepfold.chat_import import vscode
 from keepfold.chat_import.summary import PATHS, SUBJECTS, Chat, _line
 from keepfold.skill_use import NAME_RE, is_plumbing
 
@@ -97,6 +99,8 @@ def read(
     record."""
     if source == "gemini-cli":
         return _gemini(path, pace), {}
+    if source == "vscode-copilot":  # a session file is replayed whole, as Gemini CLI's is
+        return vscode.read(path, pace), {}
     if "subagents" in path.parts:  # a sub-agent's own transcript: the parent's Agent call counts
         return Chat(), {}
     add = _READERS.get(source, _add)
