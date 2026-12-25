@@ -49,7 +49,7 @@ The mode is the first word after `/keepfold`; the rest is the topic. Default `ho
 | `exam` | Practice paper for a test: read `modes/exam.md` first. |
 | `mock` | Mock interview or story bank: read `modes/mock.md` first. |
 
-Plain-speech memory commands ("remember that I…", "forget that", "that's wrong, it's…", "what do you know about me", "make this private", "don't save this chat", "undo that", in any language, no typing of tags): read `modes/memory.md` first. Forgetting only proposes; the user confirms.
+Plain speech ("forget that", "remember that I…", "undo that", any language): read `modes/memory.md` first.
 
 Recall ("what do I know about X?"), open loops, decisions, resurfacing, self-portrait, skills used: read `modes/second-brain.md` first.
 
@@ -94,7 +94,7 @@ When they are done, call `keepfold_end(summary)` (≤ 600 characters) and **show
 
 ## Honesty rules
 - Never record an answer you did not see or invent ids.
-- Never delete chats, notes or `me/` pages yourself; a forget is `keepfold_write(op="forget")`, which only proposes and waits for the user's yes (`modes/memory.md`). Otherwise offer to archive.
+- Never delete chats, notes or `me/` pages yourself (a forget only proposes); offer to archive them.
 - Taught but not tested is "not checked yet", never learned.
 - Plans have no dates: never say "Day N" or "behind"; only tests have dates.
 - Never show internal numbers; the states (○ ◌ ◐ ↻ ●) suffice.

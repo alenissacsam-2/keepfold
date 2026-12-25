@@ -22,7 +22,11 @@ from pathlib import Path
 
 PENDING = ".keepfold/forget-pending.json"
 MAX_ITEMS = 10
-HOOK_MINUTES = 15  # how long the user's next prompt may release a proposal
+HOOK_MINUTES = 15  # how long the user's very next prompt may release a proposal
+SESSIONS = ".keepfold/hook-sessions.json"  # {session id: ts} of the prompts the hook saw
+SESSION_KEEP_MIN, MAX_SESSIONS = 30, 20
+BIND_MIN = 10  # a proposal with no session id binds to the one session that prompted this lately
+LINK = ".keepfold/forget-link.json"  # how the last Claude Code proposal found its chat (doctor)
 CARD_HOURS = 24  # how long its card waits in the app's Needs you
 MAX_WORDS = 8  # a yes or a no is a short prompt
 SID_RE = re.compile(r"[A-Za-z0-9_-]{1,100}")
@@ -86,6 +90,64 @@ def chat_of(client: str | None) -> str:
     "" for any other app, whose proposals only the app's Approve releases."""
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     return sid if client == "claude-code" and SID_RE.fullmatch(sid) else ""
+
+
+def _recent(vault, minutes: float, now: float) -> dict[str, float]:
+    """The hook's {session id: ts} within `minutes` (a file that is not that shape: none)."""
+    try:
+        data = json.loads((vault.root / SESSIONS).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    ok = isinstance(data, dict)
+    return {
+        sid: ts
+        for sid, ts in (data.items() if ok else ())
+        if SID_RE.fullmatch(str(sid)) and isinstance(ts, int | float) and now - ts < minutes * 60
+    }
+
+
+def note_prompt(root, sid: str, now: float | None = None) -> None:
+    """The prime hook (Claude Code): chat `sid` just got a real prompt. Kept for SESSION_KEEP_MIN
+    minutes, at most MAX_SESSIONS (the newest), so a proposal whose MCP server cannot read the
+    session id can still find its chat (`chat_for`). A busy vault records nothing: the fallback
+    then fails closed."""
+    from keepfold.vault import Vault, VaultError
+
+    now = time.time() if now is None else now
+    vault = Vault(root)
+    if not SID_RE.fullmatch(sid) or now - _recent(vault, SESSION_KEEP_MIN, now).get(sid, 0) < 60:
+        return  # a prompt a minute after the last one changes nothing
+    try:
+        with vault.lock(0.5):
+            fresh = _recent(vault, SESSION_KEEP_MIN, now)
+            fresh.pop(sid, None)
+            kept = sorted([*fresh.items(), (sid, now)], key=lambda x: x[1])[-MAX_SESSIONS:]
+            vault.write_text(vault.root / SESSIONS, json.dumps(dict(kept)))
+    except VaultError, OSError:
+        pass
+
+
+def chat_for(vault, client: str | None, now: float | None = None) -> tuple[str, str]:
+    """(chat, how) a proposal of `client` belongs to: Claude Code's own session id when this server
+    has it ("env"); else the one session the hook saw prompt in the last BIND_MIN minutes
+    ("fallback"); else ("", "none"): two sessions, none, or another app. Unbound, only the app's
+    Approve releases it."""
+    if chat := chat_of(client):
+        return chat, "env"
+    if client != "claude-code":
+        return "", "none"
+    now = time.time() if now is None else now
+    lately = list(_recent(vault, BIND_MIN, now))
+    return (lately[0], "fallback") if len(lately) == 1 else ("", "none")
+
+
+def link_state(vault) -> tuple[str, float] | None:
+    """(how, ts) of the last Claude Code proposal's chat link (`chat_for`), None before any."""
+    try:
+        d = json.loads((vault.root / LINK).read_text(encoding="utf-8"))
+        return str(d["how"]), float(d["ts"])
+    except OSError, ValueError, KeyError, TypeError:
+        return None
 
 
 def _item(vault, raw: str, hidden: set[str]) -> dict:
@@ -161,12 +223,16 @@ def propose(core, ids: list[str] | None, text: str | None) -> dict:
     items = list({i["id"]: i for i in items}.values())[:MAX_ITEMS]
     if not items:
         raise invalid("Nothing in Keepfold matches that; nothing to forget.")
-    code = secrets.token_hex(2)
-    entry = {"ts": time.time(), "chat": chat_of(core.sessions.client), "items": items}
+    code, now = secrets.token_hex(2), time.time()
+    client = core.sessions.client
+    chat, how = chat_for(core.vault, client, now)
+    entry = {"ts": now, "chat": chat, "items": items}
     with core.vault.lock():
         data = read(core.vault)
         data[code] = entry
         _save(core.vault, data)
+        if client == "claude-code":
+            core.vault.write_text(core.vault.root / LINK, json.dumps({"how": how, "ts": now}))
     listing = "\n".join(f"- {i['id']} ({i['kind']})" for i in items)
     return {
         "changed": False,
@@ -224,8 +290,12 @@ def reply(root, sid: str, prompt: str, now: float | None = None) -> list[str]:
         return []
     code, entry = got
     what = verdict(prompt, code)
-    if what is None:
-        return []
+    if what is None:  # only the very next prompt answers: a later "yes" is to another question
+        _drop(vault, code)
+        return [
+            f"Proposal {code} lapsed: the user's next message was not a yes, so nothing was "
+            "removed. Ask again if they still want it."
+        ]
     if what == "no":
         _drop(vault, code)
         return [f"The user said no: nothing was removed (proposal {code} cancelled)."]

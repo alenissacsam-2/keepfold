@@ -237,3 +237,58 @@ def test_the_apps_remove_forgets_a_page_everywhere_and_refuses_a_bad_id(root):
     ):  # a concept: its entry lives in the catalog
         with pytest.raises(ValueError):
             app.page_forget(bad)
+
+
+def test_only_the_very_next_prompt_answers_a_proposal(root, monkeypatch):
+    _setup(root)
+    out = _propose(root, {"ids": ["lc-1"]})
+    lapsed = _hook(root, monkeypatch, "shall we continue with the next topic?")
+    assert f"Proposal {out['proposal']} lapsed" in lapsed and "nothing was removed" in lapsed
+    assert not forget_ask.read(Vault(root))  # the app's card goes with it: one store
+    assert "removed" not in (
+        _hook(root, monkeypatch, "yes") or ""
+    )  # a later yes is to something else
+    assert (root / "problems/lc-1.md").exists()
+
+
+def test_a_yes_as_the_very_next_prompt_still_releases(root, monkeypatch):
+    _setup(root)
+    _propose(root, {"ids": ["lc-1"]})
+    assert "removed 1 of 1" in _hook(root, monkeypatch, "yes")
+    assert not (root / "problems/lc-1.md").exists()
+
+
+def test_the_hook_notes_each_chats_prompt_and_keeps_few_and_fresh(root, monkeypatch):
+    _hook(root, monkeypatch, "hello there", sid="one")
+    assert list(forget_ask._recent(Vault(root), 30, time.time())) == ["one"]
+    now = time.time()
+    for n in range(25):
+        forget_ask.note_prompt(root, f"s{n}", now - 1500 + n)
+    kept = forget_ask._recent(Vault(root), 30, now)
+    assert len(kept) == forget_ask.MAX_SESSIONS and "s24" in kept and "s0" not in kept
+    assert not forget_ask._recent(Vault(root), 30, now + 31 * 60)  # past 30 minutes: none
+
+
+def test_without_the_env_one_active_session_binds_and_two_do_not(root, monkeypatch):
+    monkeypatch.undo()  # the autouse chat patch: the env path is under test
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    v, now = Vault(root), time.time()
+    assert forget_ask.chat_for(v, "claude-code", now) == ("", "none")  # nobody prompted
+    forget_ask.note_prompt(root, "only", now - 60)
+    assert forget_ask.chat_for(v, "claude-code", now) == ("only", "fallback")
+    assert forget_ask.chat_for(v, "cursor", now) == ("", "none")  # another app: never
+    forget_ask.note_prompt(root, "other", now - 30)
+    assert forget_ask.chat_for(v, "claude-code", now) == ("", "none")  # two: fails closed
+    assert forget_ask.chat_for(v, "claude-code", now + 11 * 60) == ("", "none")  # both too old
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "mine")
+    assert forget_ask.chat_for(v, "claude-code", now) == ("mine", "env")  # the env wins
+
+
+def test_doctor_says_whether_a_yes_in_chat_can_confirm(root):
+    from keepfold import doctor
+
+    assert doctor.check_forget_by_chat(root)[0] == "PASS"  # nothing proposed yet
+    for how, status in (("env", "PASS"), ("fallback", "PASS"), ("none", "WARN")):
+        (root / ".keepfold").mkdir(exist_ok=True)
+        (root / forget_ask.LINK).write_text(json.dumps({"how": how, "ts": 1}), encoding="utf-8")
+        assert doctor.check_forget_by_chat(root)[:2] == (status, "Forget by chat")

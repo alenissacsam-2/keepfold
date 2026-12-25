@@ -75,6 +75,7 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
         doctor_mod.check_browse_legacy(root),
         *doctor_mod.check_clients(root),
         doctor_mod.check_mcp_tools(root),
+        doctor_mod.check_forget_by_chat(root),
         *doctor_mod.check_import_shapes(root),
     ]
 

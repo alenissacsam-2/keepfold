@@ -17,6 +17,7 @@ __all__ = (
     "check_ai_apps",
     "check_old_connections",
     "check_mcp_tools",
+    "check_forget_by_chat",
     "_base",
     "_is_keepfold_server",
     "_read_json",
@@ -234,6 +235,31 @@ def check_mcp_tools(root: Path) -> tuple[str, str, str, str]:
     ]
     detail = f"{profiles.tool_set(flags.mcp_tools())} by default"
     return "PASS", "MCP tool set", detail + (f"; {', '.join(own)}" if own else ""), ""
+
+
+def check_forget_by_chat(root: Path) -> tuple[str, str, str, str]:
+    """Can a forget an AI app proposes be confirmed by a yes in Claude Code? It can when the MCP
+    server saw Claude Code's session id at its last proposal, or the hook's one-session fallback
+    found the chat; else only the app's Approve card removes it."""
+    from keepfold import forget_ask
+    from keepfold.vault import Vault
+
+    name = "Forget by chat"
+    got = forget_ask.link_state(Vault(root))
+    if got is None:
+        return "PASS", name, "no forget proposed from Claude Code yet", ""
+    how = got[0]
+    if how == "env":
+        return "PASS", name, "a yes in Claude Code confirms a forget (session id seen)", ""
+    if how == "fallback":
+        return "PASS", name, "a yes confirms a forget (found by the only active chat)", ""
+    return (
+        "WARN",
+        name,
+        "the last proposal could not find its chat, so only Approve in the Keepfold app confirms",
+        "Claude Code does not pass its session id to the MCP server; the app's Needs you card "
+        "still works",
+    )
 
 
 def check_hidden_errors() -> tuple[str, str, str, str]:

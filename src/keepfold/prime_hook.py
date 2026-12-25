@@ -523,14 +523,18 @@ def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
 
 
 def _forget_reply(turn: _Turn, prompt: str) -> list[str]:
-    """Claude Code only: the user's short yes or no to a forget this chat's AI app proposed
-    (keepfold.forget_ask) releases or cancels it; the lines say what was removed. [] otherwise
-    and on any error."""
-    if turn.name != "claude-code" or not (turn.root / FORGET_PENDING).is_file():
+    """Claude Code only: the chat's prompt is noted (a proposal whose MCP server cannot read the
+    session id finds its chat by it), and the user's very next prompt after a forget this chat's
+    AI app proposed (keepfold.forget_ask) releases it on a short yes, cancels it on a no and lets
+    it lapse otherwise; the lines say what happened. [] otherwise and on any error."""
+    if turn.name != "claude-code":
         return []
     try:
         from keepfold import forget_ask
 
+        forget_ask.note_prompt(turn.root, turn.sid)
+        if not (turn.root / FORGET_PENDING).is_file():
+            return []
         return forget_ask.reply(turn.root, turn.sid, prompt)
     except Exception as e:  # noqa: BLE001  (a forget must never cost the prompt)
         _crash(e)
