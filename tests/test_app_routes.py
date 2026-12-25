@@ -14,6 +14,7 @@ ROUTES = Path(routes.__file__).parent
 MIXINS = (
     "home",
     "review",
+    "forget",
     "xray",
     "chat",
     "setup",

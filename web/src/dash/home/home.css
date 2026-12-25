@@ -177,10 +177,8 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
 .hm-kept-item:not([data-main]) .hm-open { font-size: 14px; font-weight: 600; }
 .hm-dates { margin-top: 0; }
-/* the whole row is the link: the title button stretches over it (one tab stop); its focus ring goes round the row */
+/* the whole row is the link: the title button stretches over it (one tab stop); its own focus ring (`.hm :focus-visible`) stays on the button, which the test and a screen magnifier can find */
 :is(.hm-kept-item, .hm-kept-list li) .hm-open::after { content: ""; position: absolute; inset: -4px -6px; border-radius: 10px; }
-:is(.hm-kept-item, .hm-kept-list li) .hm-open:focus-visible { outline: none; }
-:is(.hm-kept-item, .hm-kept-list li) .hm-open:focus-visible::after { outline: 2px solid var(--focus-ring); }
 @media (hover: hover) and (pointer: fine) { :is(.hm-kept-item, .hm-kept-list li):hover .hm-open { text-decoration: underline; text-underline-offset: 3px; } }
 /* Remove from Keepfold: a small icon button over the row's end, seen on hover and focus (always on touch and narrow widths); it sits above the stretched link */
 .hm-kept-item { padding-inline-end: 34px; }

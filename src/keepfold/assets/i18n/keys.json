@@ -5545,6 +5545,15 @@
     ],
     "plural": false
   },
+  "Fri": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "From this chat": {
     "where": [
       "app",
@@ -9146,6 +9155,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Mon": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
     ],
     "plural": false
   },
@@ -13971,6 +13989,15 @@
     ],
     "plural": false
   },
+  "Sat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "Save": {
     "where": [
       "app"
@@ -16062,6 +16089,15 @@
     ],
     "plural": false
   },
+  "Sun": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "Sunday": {
     "where": [
       "app"
@@ -17174,6 +17210,15 @@
     ],
     "plural": false
   },
+  "Thu": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "Tick at least one browser.": {
     "where": [
       "app"
@@ -17475,6 +17520,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Tue": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
     ],
     "plural": false
   },
@@ -18498,6 +18552,15 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Wed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
     ],
     "plural": false
   },

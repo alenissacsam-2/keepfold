@@ -369,7 +369,7 @@ def _released(vault, code: str, entry: dict) -> str:
     )
     if out["failed"]:
         lead += " Could not remove: " + "; ".join(f"{i} ({w})" for i, w in out["failed"]) + "."
-    if any(i.startswith("me/") for i in out["removed"]):
+    if any("^" in i for i in out["removed"]):  # claim ids are me/<page>^<claim>
         lead += (
             " Removed lines can be undone with `keepfold undo`; the Keepfold app clears them "
             "from everywhere within 10 minutes."

@@ -3,6 +3,7 @@ import { Tile } from '../kit';
 import { api } from '../api';
 import { fmt, t, tn } from '../i18n';
 import Tip from '../Tip';
+import { MON } from '../dash/home/model';
 import ShareCard from './ShareCard';
 import './activity.css';
 
@@ -14,6 +15,7 @@ type Day = { day: string; kept: number; reviews: number; lessons: number; level:
 type Grid = { today: string; weeks: number; days: Day[] };
 const ROWS = 7;
 const STEPS = ['0', '1–2', '3–7', '8+']; // the fixed steps, as the legend says them
+const WEEKDAY = [t('Sun'), t('Mon'), t('Tue'), t('Wed'), t('Thu'), t('Fri'), t('Sat')]; // the left labels, by getUTCDay
 
 const at = (day: string, opts: Intl.DateTimeFormatOptions) => fmt.date(day + 'T12:00', opts) || day; // noon keeps a day off a time-zone edge
 
@@ -30,7 +32,7 @@ function monthAt(days: Day[], weeks: number): (string | null)[] {
   const first = Array.from({ length: weeks }, (_, c) => (c * ROWS < days.length ? days[c * ROWS].day : null));
   const starts = first.map((d, c) => (d && (c === 0 || d.slice(5, 7) !== first[c - 1]?.slice(5, 7)) ? d : null));
   if (starts[1]) starts[0] = null;
-  return starts.map((d) => (d ? at(d, { month: 'short' }) : null));
+  return starts.map((d) => (d ? MON[+d.slice(5, 7) - 1] : null));
 }
 
 function Heat({ g }: { g: Grid }) {
@@ -53,7 +55,7 @@ function Heat({ g }: { g: Grid }) {
       </div>
       {Array.from({ length: ROWS }, (_, r) => (
         <div key={r} className="wa-row" role="row">
-          <span className="wa-wd" aria-hidden="true">{[0, 2, 4].includes(r) && days[r] ? at(days[r].day, { weekday: 'short' }) : ''}</span>
+          <span className="wa-wd" aria-hidden="true">{[0, 2, 4].includes(r) && days[r] ? WEEKDAY[new Date(days[r].day + 'T00:00:00Z').getUTCDay()] : ''}</span>
           {Array.from({ length: weeks }, (_, c) => {
             const i = c * ROWS + r, d = days[i];
             if (!d) return <span key={c} className="wa-c" data-future="" aria-hidden="true" />; // this week's days that have not come yet
