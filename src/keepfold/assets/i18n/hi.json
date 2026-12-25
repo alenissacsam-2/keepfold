@@ -3389,5 +3389,27 @@
     "one": "{n} पेज की एक कॉपी आपके सिंक टूल ने बनाई है",
     "other": "{n} पेजों की कॉपी आपके सिंक टूल ने बनाई है"
   },
-  "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two computers changed, and copy private pages to the cloud.": "सिंक Keepfold के लॉक और सुरक्षित लेखन को तोड़ सकता है, दो कंप्यूटरों पर बदले पेज की दूसरी कॉपी छोड़ सकता है और निजी पेज क्लाउड पर कॉपी कर सकता है।"
+  "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two computers changed, and copy private pages to the cloud.": "सिंक Keepfold के लॉक और सुरक्षित लेखन को तोड़ सकता है, दो कंप्यूटरों पर बदले पेज की दूसरी कॉपी छोड़ सकता है और निजी पेज क्लाउड पर कॉपी कर सकता है।",
+  "Career": "करियर",
+  "Coding and tools": "कोडिंग और टूल",
+  "Energy": "ऊर्जा",
+  "How you learn": "आप कैसे सीखते हैं",
+  "How you like answers": "आपको जवाब कैसे पसंद हैं",
+  "Last updated {day}": "आख़िरी बार {day} को बदला",
+  "Lines held per area, the thinnest first. Only counts and days are shown.": "हर क्षेत्र में रखी लाइनें, सबसे कम वाला पहले। सिर्फ़ गिनती और तारीख़ें दिखती हैं।",
+  "Mood": "मूड",
+  "Mood and energy, last 2 weeks": "मूड और ऊर्जा, पिछले 2 हफ़्ते",
+  "Nothing yet.": "अभी कुछ नहीं।",
+  "Nothing yet. Tell an AI app how your day felt, and Keepfold keeps the numbers.": "अभी कुछ नहीं। किसी AI ऐप को बताएँ कि आपका दिन कैसा रहा, Keepfold संख्याएँ रख लेगा।",
+  "Personal": "निजी",
+  "Strengths and values": "ताकत और मूल्य",
+  "Study and work": "पढ़ाई और काम",
+  "Tasks": "कार्य",
+  "What Keepfold knows about you": "Keepfold आपके बारे में क्या जानता है",
+  "Your computer and software": "आपका कंप्यूटर और सॉफ़्टवेयर",
+  "{n} line | {n} lines": {
+    "one": "{n} लाइन",
+    "other": "{n} लाइनें"
+  },
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day} को 5 में से {n}, पिछले 2 हफ़्तों की आख़िरी रीडिंग।"
 }

@@ -75,10 +75,12 @@ def _has_assessment(vault, what: str, day: str) -> bool:
 
 
 def _settle_kind(vault, sid: str) -> str:
-    """ "assessment" or "track" for the page `sid`; a missing or private one is never named."""
+    """ "assessment", "track" or "loop" for page `sid`; a missing or private one is never named."""
     from keepfold.vault import is_private
 
-    kind = next((k for k in ("assessment", "track") if vault.path_for(k, sid).is_file()), None)
+    kind = next(
+        (k for k in ("assessment", "track", "loop") if vault.path_for(k, sid).is_file()), None
+    )
     if kind is None or is_private(vault.read(kind, sid)):
         raise _settle_missing()
     return kind
@@ -259,11 +261,14 @@ class HomeRoutes:
         ]
 
     def about(self) -> dict:
-        from keepfold import flags, intent, starters
+        from keepfold import flags, gaps, intent, starters
         from keepfold.app.routes.playbooks import templates
+        from keepfold.events import EventLog
+        from keepfold.planner.energy import series
         from keepfold.vault import Vault
 
         v = Vault(self.need_root())
+        today = self._today()
         picks = intent.load(v)
         ticks = intent.playbook_ticks(picks)
         return {
@@ -277,6 +282,9 @@ class HomeRoutes:
             ],
             "how": self._how(),
             "starters": starters.listing(v),
+            "gaps": gaps.gaps(v, EventLog(v).iter_events(), today),
+            "mood": series(v, today),
+            "today": today,
         }
 
     def then_view(self, query: dict) -> dict:
@@ -532,15 +540,16 @@ class HomeRoutes:
         """Home's Needs a date or a result rows (dashboard `unsettled`): one action on a test
         or a plan, written by the core's own calls as home_date is (an `app_clicks` Keepfold,
         the app as client, a session closed at once so `keepfold undo` takes it back).
-        Body {id, and one of outcome | date | plan}: `outcome` taken|pass|fail|unknown logs an
-        assessment_result; `date` YYYY-MM-DD sets a test's date (a past day too) or a plan's
-        deadline (today or later); `plan` "done" ends a plan. Refused: an unknown or private
-        id, the wrong kind for the action, a bad outcome or date, and more than one action."""
+        Body {id, and one of outcome | date | plan | task}: `outcome` taken|pass|fail|unknown logs
+        an assessment_result; `date` YYYY-MM-DD sets a test's date (a past day too) or a plan's
+        deadline (today or later); `plan` "done" ends a plan; `task` "done" closes an open loop.
+        Refused: an unknown or private id, the wrong kind for the action, a bad outcome or date,
+        and more than one action."""
         from keepfold.vault import ID_RE, Vault
 
-        acts = [k for k in ("outcome", "date", "plan") if k in body]
-        if set(body) - {"id", "outcome", "date", "plan"} or len(acts) != 1:
-            raise ValueError("Send the id and one of outcome, date or plan.")
+        acts = [k for k in ("outcome", "date", "plan", "task") if k in body]
+        if set(body) - {"id", "outcome", "date", "plan", "task"} or len(acts) != 1:
+            raise ValueError("Send the id and one of outcome, date, plan or task.")
         act, value, sid = acts[0], body[acts[0]], body.get("id")
         if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
             raise _settle_missing()
@@ -551,6 +560,7 @@ class HomeRoutes:
                 "outcome": self._settle_outcome,
                 "date": self._settle_date,
                 "plan": self._settle_plan,
+                "task": self._settle_task,
             }
             tool, kwargs = build[act](kind, sid, value)
             self._ambient_call(root, tool, kwargs, "Settled a test or plan in the Keepfold app")
@@ -576,6 +586,8 @@ class HomeRoutes:
             day = None
         if day is None:
             raise ValueError("Pick a date.")
+        if kind == "loop":
+            raise ValueError("A task has no date to set here.")
         if kind == "track" and day.isoformat() < self._today():
             raise ValueError("That date has passed. Pick today or a later day.")
         field = "date" if kind == "assessment" else "deadline"
@@ -593,6 +605,15 @@ class HomeRoutes:
             raise ValueError("Only a plan can be marked done.")
         if value != "done":
             raise ValueError("plan must be done.")
+        ref = _settle_ref(kind, sid)
+        return "keepfold_patch", {"id": ref, "op": "set_field", "target": "status", "text": "done"}
+
+    @staticmethod
+    def _settle_task(kind: str, sid: str, value) -> tuple[str, dict]:
+        if kind != "loop":
+            raise ValueError("Only a task can be ticked.")
+        if value != "done":
+            raise ValueError("task must be done.")
         ref = _settle_ref(kind, sid)
         return "keepfold_patch", {"id": ref, "op": "set_field", "target": "status", "text": "done"}
 

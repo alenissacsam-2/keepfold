@@ -1980,6 +1980,15 @@
     ],
     "plural": false
   },
+  "Career": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Category": {
     "where": [
       "app"
@@ -2658,6 +2667,15 @@
       "src/ShellStory.tsx",
       "src/dash/study/MockTimer.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Coding and tools": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -4397,6 +4415,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/Tasks.tsx",
       "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
@@ -4521,6 +4540,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Energy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -6083,7 +6111,8 @@
       "app"
     ],
     "files": [
-      "src/makers.tsx"
+      "src/makers.tsx",
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -6513,6 +6542,24 @@
     ],
     "files": [
       "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
+  "How you learn": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "How you like answers": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -8345,6 +8392,15 @@
     ],
     "plural": false
   },
+  "Last updated {day}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Later": {
     "where": [
       "app",
@@ -8624,6 +8680,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Lines held per area, the thinnest first. Only counts and days are shown.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -9355,6 +9420,24 @@
     ],
     "files": [
       "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
+  "Mood": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Mood and energy, last 2 weeks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -11267,6 +11350,24 @@
     ],
     "plural": false
   },
+  "Nothing yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing yet. Tell an AI app how your day felt, and Keepfold keeps the numbers.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Nothing yet. When the Night shift files or links this chat, it shows here with Undo.": {
     "where": [
       "app",
@@ -12415,6 +12516,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Personal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -16337,6 +16447,15 @@
     ],
     "plural": false
   },
+  "Strengths and values": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Study": {
     "where": [
       "app",
@@ -16356,6 +16475,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Study and work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -16545,6 +16673,16 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Tasks": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Tasks.tsx"
     ],
     "plural": false
   },
@@ -16835,7 +16973,8 @@
       "src/chat/state.tsx",
       "src/dash/home/ExportOffer.tsx",
       "src/dash/home/HomeDock.tsx",
-      "src/dash/home/Needs.tsx"
+      "src/dash/home/Needs.tsx",
+      "src/dash/home/Tasks.tsx"
     ],
     "plural": false
   },
@@ -19000,6 +19139,15 @@
     ],
     "plural": false
   },
+  "What Keepfold knows about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "What a connected app can read": {
     "where": [
       "app"
@@ -20165,6 +20313,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your computer and software": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -23138,6 +23295,15 @@
     ],
     "plural": true
   },
+  "{n} line | {n} lines": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": true
+  },
   "{n} link | {n} links": {
     "where": [
       "app",
@@ -23856,6 +24022,15 @@
     ],
     "plural": false
   },
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "{what}…": {
     "where": [
       "app"
@@ -23903,9 +24078,11 @@
   },
   "… and {n} more": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Tasks.tsx",
       "src/screens/then.tsx"
     ],
     "plural": false
