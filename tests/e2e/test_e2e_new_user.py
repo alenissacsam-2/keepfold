@@ -151,7 +151,9 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
     # 1. init: folders, a git repo, and the pointer at the vault
     r = run_cli("init", vault)
     assert r.returncode == 0, r.stderr
-    assert (vault / ".git").is_dir() and (vault / ".keepfold").is_dir() and (vault / "me").is_dir()
+    assert (
+        (vault / ".git").is_dir() and (vault / ".keepfold").is_dir() and (vault / "1-me").is_dir()
+    )
     cfg = YAML(typ="safe").load((home / ".keepfold" / "config.yaml").read_text(encoding="utf-8"))
     assert cfg["vault"] == str(vault.resolve())
 
@@ -215,7 +217,9 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
         assert list((vault / "browse" / "private").rglob("*.md"))
 
         # 6. ask, with the local model: the answer cites a path; the passages went as data
-        (vault / "notes" / "minimum-spanning-tree.md").write_text(  # as written in Obsidian
+        note = Vault(vault).path_for("note", "minimum-spanning-tree")  # the rooms layout's folder
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(  # as written in Obsidian
             "# Minimum spanning tree\n\nA minimum spanning tree joins every vertex of a "
             "weighted graph at the least total edge weight; Kruskal and Prim build one.\n",
             encoding="utf-8",
@@ -237,7 +241,9 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
 
         # 8. the MCP tools over stdio: nothing private, no secret
         got = anyio.run(_mcp, env, vault)
-        assert {"keepfold_find", "keepfold_recall", "keepfold_read"} <= got["tools"]
+        assert {"keepfold_recall", "keepfold_read"} <= got[
+            "tools"
+        ]  # find is called by its old name
         assert "spanning" in _text(got["keepfold_find"][0]).lower()
         for name in ("keepfold_find", "keepfold_recall", "keepfold_read"):
             for res in got[name]:

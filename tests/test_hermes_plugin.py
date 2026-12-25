@@ -119,7 +119,7 @@ class Fake:
                 "next": "Call keepfold_read.",
             },
             "keepfold_log": {"recorded": 1},
-            "keepfold_patch": {"changed": True},
+            "keepfold_write": {"changed": True},
         }
         self.delay: dict[str, float] = {}
         self.raises: dict[str, BaseException] = {}
@@ -410,7 +410,7 @@ def test_hermes_memory_writes_become_guesses_never_confirmed(plug):
     p.on_memory_write("remove", "user", "Prefers short answers")
     p.on_memory_write("add", "user", "  ")
     p._link.flush(3)
-    patches = [a for n, a in plug.fake.calls if n == "keepfold_patch"]
+    patches = [a for n, a in plug.fake.calls if n == "keepfold_write"]
     assert len(patches) == 3  # the remove and the blank one were not sent
     assert patches[0] == {
         "id": "me/profile",
@@ -528,7 +528,7 @@ def test_package_is_standalone_and_outside_the_root_project():
 def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path, monkeypatch):
     kf = shutil.which("keepfold") or str(Path(sys.executable).parent / "keepfold.exe")
     # the child `keepfold mcp` inherits this env: a home of its own, so it never reads or writes
-    # the machine's real ~/.keepfold (whose edition can hide keepfold_patch). No browser here.
+    # the machine's real ~/.keepfold (its edition sets which tools the child lists). No browser.
     kf_home = tmp_path / "kf-home"
     kf_home.mkdir()
     monkeypatch.setenv("USERPROFILE", str(kf_home))
@@ -561,8 +561,10 @@ def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path, monkeypatch):
         p.sync_turn("tell me more", "sure")
         p.on_memory_write("add", "user", "Plays chess on Sundays")
         p._link.flush(10)
-        line = next(x for x in profile.read_text("utf-8").splitlines() if "chess" in x)
-        assert "confirmed" not in line  # a guess: it waits in Review
+        # an AI app's me/profile line is a guess: it waits for Approve in inbox.md
+        inbox = (vault / "inbox.md").read_text("utf-8")
+        line = next(x for x in inbox.splitlines() if "chess" in x)
+        assert "me/profile" in line and "chess" not in profile.read_text("utf-8")
     finally:
         p.shutdown()
     assert p._link is None

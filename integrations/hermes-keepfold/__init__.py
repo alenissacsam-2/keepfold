@@ -270,7 +270,7 @@ class KeepfoldProvider(MemoryProvider):
         )
         key = "hermes-" + hashlib.sha256(f"{target}\0{text}".encode()).hexdigest()[:20]
         link.submit(
-            "keepfold_patch",
+            "keepfold_write",
             {"id": page, "op": "append_to_section", "target": section, "text": text, "key": key},
             timeout=WRITE_TIMEOUT,
         )
