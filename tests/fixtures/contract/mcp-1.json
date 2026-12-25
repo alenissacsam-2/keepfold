@@ -296,6 +296,12 @@
       "id": {
        "type": "string"
       },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "key": {
        "type": "string"
       },
@@ -328,7 +334,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },
@@ -805,6 +812,12 @@
       "id": {
        "type": "string"
       },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "key": {
        "type": "string"
       },
@@ -837,7 +850,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },
@@ -3318,6 +3332,12 @@
       "id": {
        "type": "string"
       },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "key": {
        "type": "string"
       },
@@ -3350,7 +3370,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },

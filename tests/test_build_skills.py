@@ -78,8 +78,9 @@ def test_modes_have_rows_and_files():
     for r in refs:
         assert (skill / r).is_file(), r
     # 900 until 3 Dec: the exam and plan kinds took 20 words; 21 Dec: the plan mode row;
-    # 22 Dec: the syllabus, teach and skill_use lines, then the cards and exam rows
-    assert len(core.split()) <= 985
+    # 22 Dec: the syllabus, teach and skill_use lines, then the cards and exam rows; 25 Dec: the
+    # plain-speech memory line
+    assert len(core.split()) <= 1005
 
 
 def test_help_lists_every_mode_and_command():

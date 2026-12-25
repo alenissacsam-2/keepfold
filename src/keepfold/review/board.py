@@ -43,6 +43,7 @@ _BOARD_ORDER = (
     "forget",
     "forgetting",
     "retire_asks",
+    "forget_asks",
     "imports",
     "unsafe",
     "interview",
@@ -229,6 +230,23 @@ def _retire_cards(ctx: _Context) -> list[dict]:
     ]
 
 
+def _forget_ask_cards(ctx: _Context) -> list[dict]:
+    """What an AI app proposed to forget (forget_ask): the user's Approve removes exactly these."""
+    from keepfold import forget_ask
+
+    asks = sorted(forget_ask.read(ctx.vault).items(), key=lambda x: -x[1]["ts"])
+    return [
+        {
+            "key": code,
+            "items": [
+                {"id": i["id"], "kind": i["kind"], "label": plain(i["label"], limits.SHOWN)}
+                for i in e["items"]
+            ],
+        }
+        for code, e in asks
+    ]
+
+
 def _import_cards(ctx: _Context) -> list[dict]:
     from keepfold import sources
 
@@ -363,6 +381,7 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     boards["forget"] = _forget_cards(ctx)
     boards["forgetting"] = _forgetting_cards(ctx)
     boards["retire_asks"] = _retire_cards(ctx)
+    boards["forget_asks"] = _forget_ask_cards(ctx)
     boards["imports"] = _import_cards(ctx)
     boards["unsafe"] = _unsafe_cards(ctx)
     boards["interview"] = _interview_cards(ctx)

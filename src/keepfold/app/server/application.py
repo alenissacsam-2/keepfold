@@ -21,6 +21,7 @@ from keepfold.app.routes.activity import ActivityRoutes
 from keepfold.app.routes.chat import ChatRoutes
 from keepfold.app.routes.devices import DevicesRoutes
 from keepfold.app.routes.egress import EgressRoutes
+from keepfold.app.routes.forget import ForgetRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
 from keepfold.app.routes.lang import LangRoutes
@@ -68,6 +69,7 @@ def _bind_routes(app: App, table: dict[str, str | None]) -> dict:
 class App(
     HomeRoutes,
     ReviewRoutes,
+    ForgetRoutes,
     XrayRoutes,
     ChatRoutes,
     SetupRoutes,

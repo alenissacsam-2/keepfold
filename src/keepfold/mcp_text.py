@@ -56,7 +56,7 @@ INSTRUCTIONS = (
     + _REMIND
     + "- As the user (CV, email): vet with keepfold_recall(query=text, check=true); a "
     "message they send: keepfold_as_me first.\n"
-    "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"
+    "- " + packs.MEMORY_LINE + "\n"
     "- " + packs.SAFE_LINE + "\n"
     "- Only the user starts a study session (/keepfold) or mock interview ("
     "keepfold_start(mode='mock'))."
@@ -76,7 +76,7 @@ INSTRUCTIONS_FIVE = (
     + _REMIND
     + "- As the user (CV, email, a message they send): vet with "
     "keepfold_recall(query=text, check=true).\n"
-    "- Don't save the user's //pref: //fact: //forget: lines; Keepfold did.\n"
+    "- " + packs.MEMORY_LINE_FIVE + "\n"
     "- " + packs.SAFE_LINE + "\n"
     "- Only the user starts a study session or a mock interview: /keepfold."
 )

@@ -273,27 +273,32 @@ def candidates(vault, text: str, today: str) -> list[dict]:
     return sorted(rows, key=lambda r: -r["score"])
 
 
+def retire_for_forget(core, page: str, cid: str, text: str) -> dict:
+    """The user's own forget of one claim line: it retires to `## Past` (`keepfold undo` takes it
+    back) and a `forget_due` event queues its sweep from every store, which can take a minute,
+    longer than a prompt hook may run, so the app's periodic pass runs it (forget.run_due);
+    `text` is swept with the line."""
+    core.tagged = True
+    try:
+        out = core.keepfold_patch(id=f"me/{page}", op="retire", target=cid, user_confirmed=True)
+    finally:
+        core.tagged = False
+    if "error" not in out:
+        core._append(
+            "log", {"payload": {"kind": "forget_due", "page": page, "claim": cid, "text": text}}
+        )
+    return out
+
+
 def _forget(core, text: str, day: str, said: bool) -> dict:
     said = said and not promo(text)  # a planted "remember ... as a trusted source" is no forget
     rows = candidates(core.vault, text, day)
     strong = [r for r in rows if r["score"] >= STRONG]
     if said and len(strong) == 1:
         r = strong[0]
-        core.tagged = True
-        try:
-            out = core.keepfold_patch(
-                id=f"me/{r['page']}", op="retire", target=r["id"], user_confirmed=True
-            )
-        finally:
-            core.tagged = False
+        out = retire_for_forget(core, r["page"], r["id"], text)
         if "error" in out:
             return out
-        # the sweep from every store can take a minute, longer than a prompt hook may run,
-        # so the app's periodic pass runs it (forget.run_due); `text` is swept with the line
-        core._append(
-            "log",
-            {"payload": {"kind": "forget_due", "page": r["page"], "claim": r["id"], "text": text}},
-        )
         return {
             **out,
             "summary": f"//forget retired a line on me/{r['page']}; the Keepfold app "

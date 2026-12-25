@@ -40,6 +40,7 @@ import time
 from collections import namedtuple
 from pathlib import Path
 
+from keepfold.forget_ask import PENDING as FORGET_PENDING  # stdlib only: the hook stays light
 from keepfold.taint import _same_dir, _vault_root, config, excluded, session_dirs
 
 STATE = ".keepfold/primed"  # session ids already primed, newest last
@@ -343,7 +344,7 @@ def _prompt_turn(turn: _Turn, off: bool) -> str:
         return _out(event_out, OFF_LINE)
     saved, refused = _tags(root, prompt)
     _ask(root, prompt)
-    note = _tag_notes(saved, refused)
+    note = _tag_notes(saved, refused) + _forget_reply(turn, prompt)
     if sid in _primed(root):
         extra = [
             *_later(
@@ -519,6 +520,21 @@ def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
     except Exception as e:  # noqa: BLE001  (a tag must never cost the prompt)
         _crash(e)
         return [], refused
+
+
+def _forget_reply(turn: _Turn, prompt: str) -> list[str]:
+    """Claude Code only: the user's short yes or no to a forget this chat's AI app proposed
+    (keepfold.forget_ask) releases or cancels it; the lines say what was removed. [] otherwise
+    and on any error."""
+    if turn.name != "claude-code" or not (turn.root / FORGET_PENDING).is_file():
+        return []
+    try:
+        from keepfold import forget_ask
+
+        return forget_ask.reply(turn.root, turn.sid, prompt)
+    except Exception as e:  # noqa: BLE001  (a forget must never cost the prompt)
+        _crash(e)
+        return []
 
 
 def _primed(root) -> list[str]:

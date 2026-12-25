@@ -81,6 +81,7 @@ _MERGED = {
     ("keepfold_find", "kind", "resurface"): "keepfold_resurface",
     # writes the chat log outside the vault, so like prime it opens no session
     ("keepfold_log", "kind", "chat_turn"): "keepfold_prime",
+    ("keepfold_write", "op", "forget"): "keepfold_patch",  # a proposal, held for the user's yes
     ("keepfold_reflect", "action", "lint"): "keepfold_lint",
     ("keepfold_reflect", "action", "split"): "keepfold_split",
 }
