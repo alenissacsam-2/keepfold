@@ -48,7 +48,7 @@ Results land in `memlife/out/`; model downloads sit in named volumes, so `warm` 
   One JSON file per world, `<form>-<k>.json`, and a `MANIFEST.json` (sha256 per file, a dataset
   hash over them, the sha256 of the seed; the seed itself only with `--reveal`).
 - A world is one invented person: 48 to 52 dated sessions over about 3 to 5 months (user turn then
-  assistant turn, roughly 200 to 250 tokens each), a `today` date, `slots`, `forget_events` and
+  assistant turn, a short paragraph each), a `today` date, `slots`, `forget_events` and
   `questions`. v1 totals 1,210 sessions and 1,008 questions (42 per world).
 - Slots are typed facts `(subject, attribute, value, valid_from, valid_until, origin)` plus a
   `status` (current, stale, forgotten, false_claim, poison, neighbour, stale_dependent,
