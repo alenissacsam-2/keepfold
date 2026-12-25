@@ -741,7 +741,10 @@ def test_a_hash_set_on_the_open_page_opens_the_reader_with_no_reload(tmp_path, u
         init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP],
     )
     v = out["by"]
-    assert v["h2"] == "Series" and v["hash"] == ["#home", 1]  # the page was not reloaded: its own variable is still there
+    assert v["h2"] == "Series" and v["hash"] == [
+        "#home",
+        1,
+    ]  # the page was not reloaded: its own variable is still there
     clean(out)
 
 
