@@ -427,7 +427,7 @@ def test_opening_a_path_and_coming_back_paints_within_the_200_ms_interaction_bud
             {"op": "eval", "js": watch},
             click("#view-study .st4-path:first-child a"),
             wait(300),
-            click(".st4-back"),
+            click(".ks-back"),
             wait(300),
             E("inp", "window.__inp"),
         ],
