@@ -91,13 +91,17 @@ def _preflight() -> None:
         raise typer.Exit(1)
     if session_mod.git_exe() is None and session_mod.git_choice()[0]:
         typer.echo(
-            "WARN  git not found: the vault gets no history or push block until you "
-            "install git and rerun `keepfold setup`."
+            i18n.t(
+                "WARN  git not found: the vault gets no history or push block until you "
+                "install git and rerun `keepfold setup`."
+            )
         )
     if shutil.which("keepfold") is None:
         typer.echo(
-            "WARN  `keepfold` is not on PATH: run `uv tool update-shell`, then open a new "
-            "terminal. Claude Code's plugin needs it on PATH."
+            i18n.t(
+                "WARN  `keepfold` is not on PATH: run `uv tool update-shell`, then open a new "
+                "terminal. Claude Code's plugin needs it on PATH."
+            )
         )
 
 
@@ -214,7 +218,7 @@ def _print_plan(plan: _SetupPlan) -> None:
     )
     _print_desktop_plan(plan)
     typer.echo("plan     run the doctor checks")
-    typer.echo("dry run: nothing written")
+    typer.echo(i18n.t("dry run: nothing written"))
 
 
 def _print_desktop_plan(plan: _SetupPlan) -> None:
@@ -423,8 +427,10 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
 
     if not configs:
         typer.echo(
-            "Claude desktop: no config folder found. Open Settings > Developer > Edit "
-            'Config and add this under "mcpServers":'
+            i18n.t(
+                "Claude desktop: no config folder found. Open Settings > Developer > Edit "
+                'Config and add this under "mcpServers":'
+            )
         )
         typer.echo(json.dumps({"keepfold": entry}, indent=2))
     for p in configs:

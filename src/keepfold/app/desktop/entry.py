@@ -9,6 +9,7 @@ import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from keepfold import i18n
 from keepfold.app import server
 from keepfold.secret_rules import log_exc
 
@@ -298,7 +299,7 @@ def run(
     app.jobs.on_end = notes.job_ended
     threading.Thread(target=notes.loop, args=(echo,), daemon=True, name="keepfold-notify").start()
     echo(f"Keepfold app: {url.split('?')[0]}")  # never the key (?t=): stdout may be a shared log
-    echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
+    echo(i18n.t("Closing the window keeps Keepfold in the tray; Quit there stops it."))
     try:
         _serve_windows(d, webview, url, hidden=hidden, smoke=smoke, echo=echo)
     except Exception as e:  # noqa: BLE001  (WebView2 failed to start: the page in the browser)
