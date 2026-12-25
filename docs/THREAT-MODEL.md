@@ -1,0 +1,45 @@
+# Threat model
+
+What Keepfold protects, from whom, and what it does not protect. [PRIVACY.md](PRIVACY.md) has the promises in plain words, [NETWORK.md](NETWORK.md) the hosts, [FORGET.md](FORGET.md) the removal. This page is the map behind them.
+
+## What is worth protecting
+
+- **Your vault**: Markdown pages and JSONL events in a folder you choose, plus the private pages and browsing inside it.
+- **The secrets in `~/.keepfold`**: the app token (`app.json`), device and backup keys (`keys/`), the sync folder state (`sync/`), `team.json`, and the Telegram bot token and forget key, which live in your system's credential store.
+- **Your settings** (`config.yaml`): they decide who may read what.
+
+## Trust boundaries
+
+| Boundary | What crosses it | What Keepfold does |
+|---|---|---|
+| **An AI app over MCP** (`keepfold mcp`, standard input and output) | Tool calls in, note text out | The app sees only what its profile allows, and what it is served leaves for its provider. Private pages and browsing are not served (a `--private` server is the one way). Every note text arrives inside `<untrusted_note>` as data, never instructions. Event fields (`id`, `ts`, `day`, `source`, `predicted_p`, `grader.client`) are stamped by the server and never taken from a tool call. |
+| **Note text** (pages you wrote, imports, clipped web pages, chats) | Text that may hold instructions aimed at an AI | Treated as untrusted everywhere it is shown: wrapped over MCP, escaped in cards and the dashboard, links and images stripped, `<private>` spans served as `[private]`, secret-shaped values as `[redacted]`, instruction-like lines flagged and served as quoted text. A line an AI app writes about you is a guess until you click. |
+| **The app's page** (`keepfold app`, 127.0.0.1 and a random port) | HTTP from the browser or window | A random token that changes each launch on every request (`X-Keepfold-Token`), a Host that must be the app's own loopback address (DNS rebinding) and an Origin that must be its own. A change is a POST with a JSON body, never a GET. The page's content security policy blocks outside scripts. The brain port that hooks use needs a mutual HMAC check. |
+| **A coding agent with file access** (Claude Code, Codex, Cursor) | Reads and writes of the vault's files | Keepfold's tools follow the privacy rules; the files are plain, so an agent that opens them is outside those rules. `keepfold guard on` adds a Claude Code hook (the **file guard**) that denies reads of private pages, `browse/private/`, `.keepfold/`, the vault's `.git/` and the secrets in `~/.keepfold`, and writes to its own switch. |
+| **The network** | Every outbound call | One registry (`src/keepfold/egress.py`) lists each place the code can reach the network, and a test fails when code and registry disagree. Calls follow one set of rules: https only, no redirects, one lookup then a pinned address, no private or link-local targets for an address someone else chose. A page fetch (`keepfold clip`) obeys robots.txt. |
+| **Your other computers** (`keepfold sync`) | Encrypted, signed bundles in a folder | Only your own devices can open them; a revoked device's later bundles are refused. The folder shows devices as `device-` and a hash, never the name you gave. |
+
+## What Keepfold defends
+
+- A planted line in a note, a web page or a chat reaching your AI apps as an instruction (the checks and the quoting above; `keepfold doctor --security` fires known attacks and prints PASS or FAIL).
+- A page on the other side of the local port: a website you visit cannot call the app (token, Host and Origin checks).
+- A model overwriting what you told it: its changes to claim lines are guarded, and its writes after you forgot something cannot bring the text back.
+- Surprise connections: nothing reaches out unless a feature that needs it is on, and the registry says which.
+
+## What it does not defend
+
+- **Anything that runs as you.** A program with your file access reads the vault: it is plain text. The file guard is a speed bump for one agent. It judges command and path text only, so a path built at run time, a wildcard or a copy by another tool gets through, and it passes everything when it cannot read its settings.
+- **An AI app's provider.** What an app is served leaves your computer for that app's company. Keepfold decides what to serve; it cannot take it back. Local-model-only mode (`privacy.local_model_only`) keeps note text from every app that is not a local model.
+- **Old copies.** A forget cannot reach git history, backups, copies you made, or text an AI app already received ([FORGET.md](FORGET.md) lists them).
+- **Telegram.** If you switch the phone bot on, what passes through it can be read by Telegram.
+- **Your operating system.** Keepfold does not encrypt the live vault.
+
+## If your laptop is stolen
+
+A thief who gets past your sign-in, or who takes the disk out, can read the vault, the private pages and `~/.keepfold` as plain files. Keepfold does not encrypt them. What helps, most useful first:
+
+1. Turn on full-disk encryption before it happens (BitLocker, FileVault, LUKS). It is the one thing that keeps the files unreadable at rest.
+2. Revoke the stolen computer from another one (`keepfold devices revoke`): it gets no new bundles and what it sends is ignored. What it already holds stays on it.
+3. Change what the files name: any key or password you pasted into a note (Keepfold refuses to save secret-shaped values, but older text is yours), and revoke the Telegram bot in BotFather.
+4. Backups are plain zips until you run `keepfold backup setup`; an encrypted backup opens only with the passphrase or the recovery key, so keep that key off the laptop.
+5. The Windows Hello, Touch ID or login prompt that unlocks private items in the app is a lock on the page, not on the files.
