@@ -339,3 +339,66 @@ def study_evidence(as_json: JsonOpt = False, vault: VaultOpt = None) -> None:
             line = ", ".join(render.plain(p, 40) for p in proof) if proof else "missing"
             typer.echo(f"- {render.plain(c['title'])}: {line}")
     return None
+
+
+@study_app.command(
+    "deck-export",
+    epilog=examples(
+        "keepfold study deck-export dsa.deck.json --topic dsa",
+        "keepfold study deck-export plan.deck.json --track placement-prep",
+    ),
+)
+@cli_command
+def study_deck_export(
+    out: Annotated[
+        Path, typer.Argument(help="File to write (outside the vault and the Keepfold repo).")
+    ],
+    track: Annotated[str | None, typer.Option("--track", help="Share a track's cards.")] = None,
+    topic: Annotated[
+        str | None, typer.Option("--topic", help="Share a concept, area or domain's cards.")
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Write a track's or topic's flashcards as one deck pack others can import.
+
+    Plain text, one line a card; private concepts are left out; no answers or dates go with it."""
+    from keepfold import deck_pack, export_context
+
+    refuse_if_excluded("export")
+    v = open_vault(vault)
+    target = export_context.check_target(out, v)
+    pack = deck_pack.export_pack(v, track=track, topic=topic)
+    with open(target, "w", encoding="utf-8", newline="") as f:
+        f.write(deck_pack.dump(pack))
+    typer.echo(f"wrote {len(pack['cards'])} cards to {target}")
+
+
+@study_app.command(
+    "deck-import", epilog=examples("keepfold study deck-import dsa.deck.json", "... --yes")
+)
+@cli_command
+def study_deck_import(
+    file: Annotated[Path, typer.Argument(help="A deck pack written by deck-export.")],
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Add the new cards; without it, preview only.")
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Preview a deck pack, then add its new cards to your vault.
+
+    Cards you already have are skipped; a card with markup, a link or a script is refused. The
+    new ones go on one concept page under Shared decks and start unpracticed."""
+    from keepfold import deck_pack
+
+    v = open_vault(vault)
+    prev = deck_pack.preview(v, deck_pack.load(file))
+    typer.echo(
+        f"{prev.title}: {len(prev.new)} new, {prev.duplicates} already yours, "
+        f"{len(prev.refused)} refused"
+    )
+    for i, reason in prev.refused[:10]:
+        typer.echo(f"  card {i}: {reason}")
+    if not yes:
+        return typer.echo("(preview only: add --yes to import)")
+    typer.echo(f"added {len(prev.new)} cards to [[{deck_pack.apply(v, prev)}]]")
+    return None

@@ -79,6 +79,7 @@
 .st4-mlist li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-height: 40px; }
 .st4-mname { flex: 1 1 14ch; min-width: 0; overflow-wrap: anywhere; } /* the quiet action drops under a name that would be squeezed under 14 characters (I8) */
 .st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
+.st4-mname em.st4-back { color: var(--tx); } /* the one line that says what to do, over the quiet counts */
 .st4-link { min-height: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; text-underline-offset: 3px; } /* a name like the rows beside it; the underline shows on hover */
 @media (hover: hover) and (pointer: fine) { .st4-link:hover { text-decoration: underline; } }
 .st4-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

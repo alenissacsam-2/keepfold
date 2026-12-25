@@ -10,6 +10,7 @@ The package splits the planner by job; every name it ever exported stays importa
   applications and tests at read time; `path_concepts` and `path_activity` feed it.
 - `placement`: unsettled tests, the application pipeline, eligibility rules, where marks went.
 - `states`: the cached current concept states and the shared due, ready and taught rules.
+- `remedial`: the prerequisite to go back to when a concept is missed (a pure fold).
 - `practice`: the cold sweep, time budgets and mock papers.
 - `daily`: Today, the week summary and Next up.
 

@@ -75,6 +75,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `syllabus <file>` | Propose topics and dated exams, quizzes and deadlines from a syllabus (.pdf, .docx, .ics, .md, .txt); nothing is saved until you click Create in Review |
 | `cram [test]` (`--topic`, `--out`, `--json`) | A one-page cram sheet for a dated test, or for a topic with `--topic <name>`: its concepts, weakest first; changes nothing |
 | `study export-cards <file>` (`--format csv\|anki`) / `study evidence` (`--json`) | Your flashcards as a CSV or Anki file / per open role, what your projects and solved problems prove and what is missing |
+| `study deck-export <file>` (`--track` or `--topic`) / `study deck-import <file>` (`--yes`) | Share a track's or topic's cards as one deck file / preview a deck file, then add its new cards; cards you have are skipped, a card with a link or markup is refused, new cards start unpracticed |
 | `statusline` (`--setup`, `--yes`) | The Claude Code status line: primed, saved today, due now; `--setup` shows the settings change, `--yes` makes it |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |

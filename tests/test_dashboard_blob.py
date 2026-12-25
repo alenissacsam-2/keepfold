@@ -727,3 +727,25 @@ def test_confidence_mirror_in_the_blob_skips_private_concepts(root):
         "right": 3,
         "share": None,
     }  # under the band minimum; the private 5 not counted
+
+
+def test_an_open_mistake_row_names_the_prerequisite_to_go_back_to(root):
+    """A miss on two-pointers after its last pass, with Array basics not yet solid: the row says
+    `back`; before that miss it has no `back` key."""
+    assert "back" not in dashboard.build_data(Vault(root), now=NOW)["mistakes"][0]
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=NOW,
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "wrong",
+            "item_type": "recall",
+            "mistakes": ["dsa.off-by-one"],
+        },
+    )
+    row = dashboard.build_data(Vault(root), now=NOW)["mistakes"][0]
+    assert row["back"] == [
+        {"id": "arrays-basics", "title": "Array basics", "why": "is not solid yet"}
+    ]

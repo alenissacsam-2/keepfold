@@ -3233,5 +3233,9 @@
   "Wed": "ബു",
   "Thu": "വ്യാ",
   "Fri": "വെ",
-  "Sat": "ശ"
+  "Sat": "ശ",
+  "Go back to {title} first: never passed": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഇതുവരെ വിജയിച്ചിട്ടില്ല",
+  "Go back to {title} first: not solid yet": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഇതുവരെ ഉറച്ചിട്ടില്ല",
+  "Go back to {title} first: needs a refresh": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഒന്നുകൂടി പുതുക്കണം",
+  "Go back to {title} first: likely forgotten": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: മറന്നിരിക്കാം"
 }

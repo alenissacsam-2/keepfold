@@ -348,3 +348,27 @@ def test_context_concept_lines_show_prerequisites_overdue_days_and_the_last_taug
     assert "needs: Heap top-k (Not started)" in line
     assert "days overdue" in line
     assert "taught 2026-12-02: Pick the nearest unvisited node" in line
+
+
+# --- remedial paths: a miss on a concept with a weak prerequisite ---------------------------------
+
+
+def test_the_card_says_go_back_to_the_weak_prerequisite_after_misses(world):
+    _grade(world, "dijkstra", "wrong", "Why a heap?")
+    _grade(world, "dijkstra", "wrong", "Why a heap again?", when=datetime(2026, 1, 6, tzinfo=UTC))
+    block = teacher_block(prime(world, "Teach me Dijkstra"))
+    assert "Go back to Heap top-k first: missed twice since your last pass" in block
+    assert "Heap top-k was never passed" in block
+    assert "Needs first" not in block  # the route replaces that line
+
+
+def test_no_miss_keeps_the_plain_needs_line(world):
+    block = teacher_block(prime(world, "Teach me Dijkstra"))
+    assert "Needs first: Heap top-k" in block and "Go back" not in block
+
+
+def test_context_shows_the_route_for_a_missed_concept(world):
+    _grade(world, "dijkstra", "wrong", "Why a heap?")
+    out = call(Keepfold(world), "keepfold_context", topic="Dijkstra")
+    line = next(x for x in out["context"].splitlines() if "(dijkstra)" in x)
+    assert "Go back to Heap top-k first: missed once since your last pass" in line

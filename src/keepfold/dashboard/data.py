@@ -44,6 +44,7 @@ from keepfold.dashboard.mirror import changes
 from keepfold.dashboard.paths import PathInputs, path_rows
 from keepfold.dashboard.rows import _imported, _open_notes, _pages, _ring, _title, _today_ids
 from keepfold.events import EventLog, local_day
+from keepfold.planner import remedial
 from keepfold.render import plain
 from keepfold.vault import Vault, is_private, page_file, read_notes
 
@@ -468,9 +469,10 @@ def _unsettled(b: _Build, raw: list[dict]) -> list[dict]:
 
 
 def _mistake_rows(b: _Build) -> list[dict]:
-    """Every shown mistake, open ones first, then the most recent."""
+    """Every shown mistake, open ones first, then the most recent. The first BACK_ROWS open ones
+    say, as `back`, which prerequisites to go back to first (`planner.remedial`)."""
     titles = {n.id: _title(n) for n in b.notes["mistake"]}
-    return sorted(
+    rows = sorted(
         (
             {
                 "id": m.id,
@@ -484,6 +486,26 @@ def _mistake_rows(b: _Build) -> list[dict]:
         ),
         key=lambda m: (m["status"] != "open", -_ord(m["last_day"]), m["id"]),
     )
+    for row in [r for r in rows if r["status"] == "open"][:BACK_ROWS]:
+        if back := _back(b, b.mstates[row["id"]].concepts):
+            row["back"] = back
+    return rows
+
+
+BACK_ROWS = 5  # the Study page lists this many open mistakes
+
+
+def _back(b: _Build, concepts: list[str]) -> list[dict]:
+    """The prerequisites to go back to ({id, title, why}) for the first of `concepts` that was
+    missed and rests on a weak one; [] when none."""
+    for c in concepts:
+        r = remedial.route(b.catalog, b.states, b.events, c, b.visible.__contains__)
+        if r:
+            return [
+                {"id": s.id, "title": plain(b.catalog.entries[s.id].title) or s.id, "why": s.why}
+                for s in r.steps
+            ]
+    return []
 
 
 # ---- the concept graph ------------------------------------------------------------------

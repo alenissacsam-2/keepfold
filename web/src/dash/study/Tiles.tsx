@@ -39,6 +39,13 @@ export function WeekTile({ days, today, title }: { days: { day: string; answers:
   );
 }
 
+/** The prerequisite to go back to, by the server's reason (`planner.remedial`): one string a reason, so each translates whole. */
+const BACK: Record<string, (title: string) => string> = {
+  'was never passed': (title) => t('Go back to {title} first: never passed', { title }),
+  'is not solid yet': (title) => t('Go back to {title} first: not solid yet', { title }),
+  'needs a refresh': (title) => t('Go back to {title} first: needs a refresh', { title }),
+  'is likely forgotten': (title) => t('Go back to {title} first: likely forgotten', { title }),
+};
 const missed = (n: number) => (n === 1 ? t('missed once') : n === 2 ? t('missed twice') : t('missed {n} times', { n }));
 export function MistakesTile({ h }: { h: Home }) {
   const rows = openMistakes(h), known = new Set(h.pages.map((p) => p.id));
@@ -54,6 +61,7 @@ export function MistakesTile({ h }: { h: Home }) {
                 ? <button type="button" className="st4-link" data-user-content onClick={(e) => readerBus.open(m.id, e.currentTarget)}>{m.title}</button>
                 : <span data-user-content>{m.title}</span>}
               <em>{missed(m.count)}</em>
+              {(m.back ?? []).map((b: any) => BACK[b.why] && <em key={b.id} className="st4-back" data-user-content>{BACK[b.why](b.title)}</em>)}
             </span>
             <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}<ChevronRight size={16} aria-hidden="true" /></Btn>
           </li>
