@@ -340,7 +340,8 @@ class KeepfoldAdapter(Adapter):
         self._live.build()
 
     def _chat_pages(self) -> list[Path]:
-        return sorted((self._live.root / "archive" / "chats").glob("*.md"))
+        root = self._live.root  # the folder the vault files chats in: legacy or rooms layout
+        return sorted((root / Vault(root).chat_home()).glob("*.md"))
 
     def _lesson(self, session: dict[str, Any]) -> None:
         """What the owner does about the session's `lesson` field: `by: user` is a playbook
