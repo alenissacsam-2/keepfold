@@ -90,6 +90,7 @@ class WriteMixin:
             st = path.stat()
             return (st.st_mtime_ns, st.st_size) == (expect.st_mtime_ns, expect.st_size)
 
+        self._journal(path)
         try:
             if not atomic.replace(path, text, guard=None if expect is None else unchanged):
                 return False
@@ -342,6 +343,7 @@ class WriteMixin:
         p = self._contained(raw.parent) / raw.name if raw.is_symlink() else self._contained(path)
         with self.lock():
             reading._PARSED.pop(p, None)
+            self._journal(p)
             for attempt in range(REPLACE_TRIES):
                 try:
                     p.unlink()

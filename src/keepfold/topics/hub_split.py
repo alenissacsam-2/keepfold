@@ -339,7 +339,7 @@ def _write_split(
     vault: Vault, index: Index, hub: str, kids: list[tuple], moves: dict, *, provisional: bool
 ) -> None:
     """Create the child hubs, file their pages under them and rebuild the parts `build` owns."""
-    with vault.lock():
+    with vault.transaction():
         for cid, title, desc, _ in kids:
             fields = {
                 "title": title,

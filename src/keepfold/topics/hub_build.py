@@ -189,7 +189,8 @@ def _page_info(index: Index, mem: dict) -> dict[str, tuple[str, str, str]]:
 def _maybe_lock(vault: Vault, dry_run: bool):
     from contextlib import nullcontext
 
-    return nullcontext() if dry_run else vault.lock()  # a dry run writes nothing, not even a lock
+    # a dry run writes nothing, not even a lock; a real one lands whole or not at all
+    return nullcontext() if dry_run else vault.transaction()
 
 
 def _apply_job(vault: Vault, path, change, what: str, dry_run: bool) -> str:

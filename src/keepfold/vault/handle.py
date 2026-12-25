@@ -16,6 +16,7 @@ from .lockfile import LockMixin
 from .note import Note
 from .reading import ReadMixin
 from .schema import CHAT_ARCHIVE, ID_RE, ROOM_CHATS
+from .txn import TxnMixin
 from .writing import WriteMixin
 
 log = logging.getLogger(__package__)
@@ -69,7 +70,7 @@ def read_notes(vault, kind: str | None = None) -> Iterator[Note]:
 on_track: list[Callable[[Path, Path], None]] = []
 
 
-class Vault(ReadMixin, WriteMixin, LockMixin):
+class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
     """A vault folder: its page kinds and folders, the write counters, and, from the mixins,
     reading, writing and locking. Every write goes through `lock` and `_atomic_write`."""
 

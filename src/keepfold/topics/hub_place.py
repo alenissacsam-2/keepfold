@@ -119,7 +119,7 @@ def place(vault: Vault, page_id: str, hubs: list[str], kind: str | None = None) 
     hubs = list(dict.fromkeys(str(h).strip() for h in hubs if str(h).strip()))
     if len(hubs) > MAX_HUBS:
         raise VaultError("invalid_argument", f"A page takes at most {MAX_HUBS} topics.")
-    with vault.lock():
+    with vault.transaction():
         kind = kind or page_kind(vault, page_id)
         if kind not in TOPIC_KINDS:
             raise VaultError(

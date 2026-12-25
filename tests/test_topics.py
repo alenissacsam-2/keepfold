@@ -597,3 +597,22 @@ def test_cli_split_list_propose_apply_and_eval(vault, monkeypatch):
     out = call("eval", "--splits")
     assert "split hubs: 1; compared with an automatic split: 1" in out
     assert "ratio 1.00" in out
+
+
+# ---- 5. several pages land together or not at all (B3-058) -------------------------------
+
+
+def test_place_build_and_split_are_all_or_none(vault, monkeypatch):
+    from test_vault_txn import every_write_failure
+
+    v = Vault(vault)
+    every_write_failure(monkeypatch, vault, lambda: topics.place(v, "loose-0", ["a-x-1"]), 1)
+    every_write_failure(monkeypatch, vault, lambda: topics.build(v, index(vault)), 1)
+    big_hub(vault)
+    p = proposal(vault)
+    kids = split_children(p)
+
+    def split_it():
+        topics.apply_split(v, index(vault), Dims(), "big", p["hash"], kids)
+
+    every_write_failure(monkeypatch, vault, split_it, 4, step=9)

@@ -499,7 +499,7 @@ class Catalog:
         alias = str(alias).strip()
         if not alias:
             raise VaultError("invalid_argument", "The alias is empty.")
-        with self.vault.lock():
+        with self.vault.transaction():
             self._reload()
             id = self.resolve(id, KINDS)
             e = self.entries[id]
@@ -543,7 +543,7 @@ class Catalog:
 
     def merge(self, src: str, dst: str) -> None:
         """Fold concept `src` into `dst`. The caller appends the remap event."""
-        with self.vault.lock():
+        with self.vault.transaction():
             self._reload()
             src, dst = self.resolve(src), self.resolve(dst)
             if src == dst:
@@ -566,7 +566,7 @@ class Catalog:
     def move(self, id: str, area: str) -> str:
         """Move concept `id` under `area`: its catalog entry, and its note's `parent`, `domain`
         and `areas` in step. Returns the area it left. Levels fold by id, so they do not change."""
-        with self.vault.lock():
+        with self.vault.transaction():
             self._reload()
             id, area = self.resolve(id), self.resolve(area, ("area",))
             e, a = self.entries[id], self.entries[area]
@@ -591,7 +591,7 @@ class Catalog:
         title = " ".join(str(title).split())
         if not page_slug(title):
             raise VaultError("invalid_argument", "The title needs at least one letter or digit.")
-        with self.vault.lock():
+        with self.vault.transaction():
             self._reload()
             id = self.resolve(id, KINDS)
             e = self.entries[id]
@@ -616,7 +616,7 @@ class Catalog:
     def retire(self, id: str) -> None:
         """Take concept `id` out of the catalog (paths, views) and mark its page `status:
         retired`. The page, its events and its levels stay; `sync` leaves it out."""
-        with self.vault.lock():
+        with self.vault.transaction():
             self._reload()
             id = self.resolve(id)
             seq, node = self._node(id)

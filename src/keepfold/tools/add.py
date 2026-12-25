@@ -660,7 +660,7 @@ class AddTools(SyllabusTools):
             self.vault.create_note(kind, nid, fields, body)
             return
         raw = self.vault.root / "raw" / f"{nid}.md"
-        with self.vault.lock():  # raw/ files are written once and never overwritten
+        with self.vault.transaction():  # raw/ files are written once and never overwritten
             if raw.exists():
                 raise invalid(f"raw/{nid}.md already exists; retry the add.")
             self.vault.create_note(kind, nid, {**fields, "source": f"raw/{nid}.md"}, body)

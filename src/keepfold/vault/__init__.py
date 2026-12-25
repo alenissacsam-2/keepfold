@@ -21,6 +21,7 @@ from . import (
     reading,
     schema,
     secret_scan,
+    txn,
     writing,
 )
 
@@ -34,6 +35,7 @@ _MODULES = (
     frontmatter,
     paths,
     reading,
+    txn,
     lockfile,
     writing,
     handle,

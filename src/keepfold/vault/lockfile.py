@@ -182,10 +182,13 @@ class LockMixin:
                 "Keepfold is busy with another task here; wait a few seconds and try again.",
             )
         try:
-            if self._depth == 0:
+            first = self._depth == 0
+            if first:
                 self._acquire_file(timeout)
             self._depth += 1
             try:
+                if first:
+                    self._recover()  # a crashed transaction (keepfold.vault.txn)
                 yield
             finally:
                 self._depth -= 1

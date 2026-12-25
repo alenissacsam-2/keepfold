@@ -269,10 +269,10 @@ def _run_fixes(text: str, fns: list[tuple[str, Callable[[str], str]]], done: Cou
 
 
 def apply(vault: Vault, fixes: Fixes) -> Counter:
-    """Write each fixed file through the vault (rereading under the lock); count changed files
-    per fix kind."""
+    """Write each fixed file through the vault (rereading under the lock), all or none; count
+    changed files per fix kind."""
     done = Counter()
-    with vault.lock():
+    with vault.transaction():
         for path, fns in fixes.items():
 
             def change(text: str, fns=fns) -> str:

@@ -1,0 +1,138 @@
+"""All-or-nothing changes to several pages: `Vault.transaction`.
+
+Before the first write or removal of a file inside a transaction, its old bytes go to
+`.keepfold/txn/<n>.bin` and one line naming it to `journal.jsonl` (fsynced). An error undoes the
+files from that journal, newest first. A crash leaves the journal, and the next vault lock
+(`Vault.lock` calls `_recover`) undoes it the same way. Deleting the journal is the commit.
+Events are append-only and not part of a transaction: log them after it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from keepfold import atomic
+
+from . import reading
+
+__all__ = [
+    "TXN_DIR",
+    "TxnMixin",
+]
+
+TXN_DIR = ".keepfold/txn"
+_JOURNAL = "journal.jsonl"
+
+
+class _Txn:
+    """The files one transaction saved so far."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.owner = threading.get_ident()  # only its thread's writes belong to it
+        self.seen: set[Path] = set()
+
+
+def _entries(folder: Path) -> list[dict]:
+    """The journal's lines. A torn last one is dropped: its write never started."""
+    try:
+        text = (folder / _JOURNAL).read_bytes().decode("utf-8", "replace")
+    except FileNotFoundError:
+        return []
+    out = []
+    for line in text.splitlines():
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            break
+    return out
+
+
+class TxnMixin:
+    """`transaction`, and the journal hooks `_atomic_write` and `_remove` call."""
+
+    _txn: _Txn | None = None
+
+    @contextmanager
+    def transaction(self):
+        """Every page written or removed inside lands, or none does: an error (or a crash,
+        undone by the next lock) puts the files back as they were. Holds the vault lock; one
+        inside another joins it."""
+        with self.lock():
+            if self._txn is not None:
+                yield
+                return
+            folder = self.root / TXN_DIR
+            self._txn = _Txn(folder)
+            try:
+                yield
+                self._txn = None
+                self._end_txn(folder)  # the commit point
+            except BaseException:
+                self._txn = None
+                self._roll_back()
+                raise
+
+    def _journal(self, path: Path) -> None:
+        """Save `path`'s bytes before its first change in the open transaction."""
+        t = self._txn
+        if t is None or t.owner != threading.get_ident() or path in t.seen:
+            return
+        t.seen.add(path)
+        try:
+            rel = path.relative_to(self.root).as_posix()
+        except ValueError:
+            rel = str(path)
+        entry: dict = {"p": rel, "b": None}
+        t.folder.mkdir(parents=True, exist_ok=True)
+        try:
+            data, st = path.read_bytes(), path.stat()
+        except FileNotFoundError:  # a new file: undoing it deletes it
+            pass
+        else:
+            entry |= {"b": len(t.seen), "m": st.st_mtime_ns}
+            atomic.replace(t.folder / f"{entry['b']}.bin", data)
+        with open(t.folder / _JOURNAL, "ab") as f:
+            f.write(json.dumps(entry).encode() + b"\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def _recover(self) -> None:
+        """Undo a transaction a crash left; the caller holds the vault lock."""
+        if (self.root / TXN_DIR).exists():
+            self._roll_back()
+
+    def _roll_back(self) -> None:
+        folder = self.root / TXN_DIR
+        for e in reversed(_entries(folder)):
+            path = self.root / e["p"]
+            reading._PARSED.pop(path, None)
+            if e["b"] is None:
+                self._remove(path)
+                continue
+            old = (folder / f"{e['b']}.bin").read_bytes()
+            if path.is_file() and path.read_bytes() == old:
+                continue
+            atomic.replace(path, old)
+            os.utime(path, ns=(e["m"], e["m"]))  # pages keep their dates
+            self._track(path)
+        self._end_txn(folder)
+
+    @staticmethod
+    def _end_txn(folder: Path) -> None:
+        """Delete the journal (retrying a Windows sharing error), then the saved files."""
+        for attempt in range(atomic.REPLACE_TRIES):
+            try:
+                (folder / _JOURNAL).unlink(missing_ok=True)
+                break
+            except PermissionError:
+                if attempt == atomic.REPLACE_TRIES - 1:
+                    raise
+                time.sleep(0.05 * 2**attempt)
+        shutil.rmtree(folder, ignore_errors=True)  # a leftover is cleaned by the next recovery

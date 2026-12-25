@@ -1,0 +1,181 @@
+"""`Vault.transaction` (B3-058): several pages land together or not at all, after an error and
+after a crash, and the multi-page operations (relink, catalog merge and friends) use it."""
+
+import itertools
+import shutil
+from pathlib import Path
+
+import pytest
+
+from keepfold import relink
+from keepfold.catalog import Catalog
+from keepfold.vault import Vault, VaultError
+from keepfold.vault.txn import TXN_DIR
+
+FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    """Every file of the vault but git's and `.keepfold/`'s, by path."""
+    skip = {".git", ".keepfold"}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and not skip & set(p.relative_to(root).parts)
+    }
+
+
+def every_write_failure(monkeypatch, root: Path, op, at_least: int, step: int = 1) -> None:
+    """Run `op` with its k-th page write failing, for k = 1, 2, ... until `op` finishes: each
+    failure must leave the vault as it was (every `step`-th k, for a long `op`). `op` must write
+    more than `at_least` pages."""
+    before, real = snapshot(root), Vault._atomic_write
+    for k in itertools.count(1, step):
+        calls = []
+
+        def failing(self, path, text, expect=None, calls=calls, k=k):
+            calls.append(path)
+            if len(calls) == k:
+                raise VaultError("vault_locked", "injected")
+            return real(self, path, text, expect)
+
+        monkeypatch.setattr(Vault, "_atomic_write", failing)
+        try:
+            op()
+        except VaultError as e:
+            assert e.code == "vault_locked", e
+            assert snapshot(root) == before, f"write {k} left the vault half changed"
+            assert not (root / TXN_DIR).exists()
+        else:
+            break
+    monkeypatch.setattr(Vault, "_atomic_write", real)
+    assert k > at_least, f"only {k - 1} page writes"
+    assert snapshot(root) != before
+
+
+@pytest.fixture
+def vault(tmp_path):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    return Vault(root)
+
+
+def three_changes(v: Vault, fail: bool = False) -> None:
+    """Edit a page, create one, remove one; then raise when `fail`."""
+    with v.transaction():
+        v.write_text(v.root / "inbox.md", "# Inbox\n\nchanged\n")
+        v.create_note("note", "fresh", {"title": "Fresh"}, "# Fresh\n")
+        v.remove(v.path_for("concept", "two-pointers"))
+        if fail:
+            raise RuntimeError("boom")
+
+
+def test_commit_lands_every_page_and_leaves_no_journal(vault):
+    before = snapshot(vault.root)
+    three_changes(vault)
+    after = snapshot(vault.root)
+    assert after["inbox.md"] == b"# Inbox\n\nchanged\n"
+    assert "notes/fresh.md" in after and "concepts/two-pointers.md" not in after
+    assert set(before) - set(after) == {"concepts/two-pointers.md"}
+    assert not (vault.root / TXN_DIR).exists()
+
+
+def test_an_error_restores_changed_created_and_removed_pages(vault):
+    before = snapshot(vault.root)
+    inbox = vault.root / "inbox.md"
+    mtime = inbox.stat().st_mtime_ns
+    with pytest.raises(RuntimeError):
+        three_changes(vault, fail=True)
+    assert snapshot(vault.root) == before
+    assert inbox.stat().st_mtime_ns == mtime  # a restored page keeps its date
+    assert not (vault.root / TXN_DIR).exists()
+
+
+def test_a_transaction_inside_another_joins_it(vault):
+    before = snapshot(vault.root)
+    with pytest.raises(RuntimeError), vault.transaction():
+        three_changes(vault)  # its own commit waits for the outer one
+        assert (vault.root / TXN_DIR).exists()
+        raise RuntimeError("boom")
+    assert snapshot(vault.root) == before
+
+
+def test_a_crash_is_undone_by_the_next_lock(vault, monkeypatch):
+    before = snapshot(vault.root)
+    monkeypatch.setattr(Vault, "_roll_back", lambda self: None)  # the process died instead
+    with pytest.raises(RuntimeError):
+        three_changes(vault, fail=True)
+    monkeypatch.undo()
+    assert snapshot(vault.root) != before and (vault.root / TXN_DIR).exists()
+    with Vault(vault.root).lock():  # any later open of the vault
+        pass
+    assert snapshot(vault.root) == before
+    assert not (vault.root / TXN_DIR).exists()
+
+
+def test_a_torn_last_journal_line_is_skipped(vault, monkeypatch):
+    before = snapshot(vault.root)
+    monkeypatch.setattr(Vault, "_roll_back", lambda self: None)
+    with pytest.raises(RuntimeError):
+        three_changes(vault, fail=True)
+    monkeypatch.undo()
+    with open(vault.root / TXN_DIR / "journal.jsonl", "ab") as f:
+        f.write(b'{"p": "inbox.md", "b"')  # the crash hit mid-line: that write never began
+    with vault.lock():
+        pass
+    assert snapshot(vault.root) == before
+
+
+def test_a_failed_rollback_keeps_the_journal_for_the_next_lock(vault, monkeypatch):
+    before = snapshot(vault.root)
+    real = Vault._roll_back
+
+    def broken(self):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(Vault, "_roll_back", broken)
+    with pytest.raises(OSError):
+        three_changes(vault, fail=True)
+    monkeypatch.setattr(Vault, "_roll_back", real)
+    with vault.lock():
+        pass
+    assert snapshot(vault.root) == before
+
+
+# ---- the operations that write several pages ----------------------------------------------
+
+
+def test_relink_apply_is_all_or_none(tmp_path, monkeypatch):
+    from test_relink import _vault
+
+    v = _vault(tmp_path)
+    every_write_failure(monkeypatch, tmp_path, lambda: relink.run(v, dry_run=False), 3)
+
+
+def _catalog_op(name):
+    return lambda c: {
+        "merge": lambda: c.merge("arrays-basics", "two-pointers"),
+        "move": lambda: c.move("two-pointers", "other-area"),
+        "retitle": lambda: c.retitle("two-pointers", "Two pointer scans"),
+        "retire": lambda: c.retire("arrays-basics"),
+        "alias": lambda: c.alias("two-pointers", "tp"),
+    }[name]()
+
+
+@pytest.mark.parametrize("name", ["merge", "move", "retitle", "retire", "alias"])
+def test_catalog_edits_are_all_or_none(vault, monkeypatch, name):
+    """catalog.yaml and the concept pages change together (a half merge made `sync` bring the
+    merged concept back from its page)."""
+    Catalog.load(vault).add("area", "Other area", parent="dsa")  # a place for `move`
+    every_write_failure(monkeypatch, vault.root, lambda: _catalog_op(name)(Catalog.load(vault)), 1)
+
+
+def test_add_with_a_raw_copy_is_all_or_none(vault, monkeypatch):
+    from keepfold.tools.add import AddTools
+
+    host = type("Host", (), {"vault": vault})()
+
+    def op():
+        AddTools._store_note(host, "note", "kept", {"title": "Kept"}, "# Kept\n", "raw words\n")
+
+    every_write_failure(monkeypatch, vault.root, op, 1)
