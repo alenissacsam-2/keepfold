@@ -41,6 +41,7 @@ NIGHT_COUNTS = {
     "unread": "no vector yet",
     "coding": "coding sessions (no Projects topic)",
     "left": "left",
+    "checkpoints": "checkpoints written",
 }
 
 

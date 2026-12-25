@@ -207,6 +207,31 @@ def my_kid() -> str:
     return kid_of(_keys()[0].public_key().public_bytes_raw())
 
 
+def signer(vault: Vault) -> tuple[Ed25519PrivateKey, str] | None:
+    """(the sign key, kid) when this device already holds its keys and is enrolled in `vault`,
+    else None. Unlike `_keys` it never makes a key: enrolment is the person's step."""
+    if credstore.get(SIGN_NAME) is None or credstore.get(SEAL_NAME) is None:
+        return None
+    try:
+        sign, _, kid, _ = _me(vault)
+    except VaultError:
+        return None
+    return sign, kid
+
+
+def sign_keys(vault: Vault) -> dict[str, Ed25519PublicKey]:
+    """{kid: public sign key} of every device on the vault's list, revoked ones too (revocation
+    does not reach back: a revoked device's old signatures still count). Empty when there is no
+    list or it is damaged."""
+    try:
+        devs = _verified(vault)
+    except VaultError:
+        return {}
+    return {
+        d["kid"]: Ed25519PublicKey.from_public_bytes(bytes.fromhex(d["sign_pub"])) for d in devs
+    }
+
+
 def my_identity() -> seal.X25519Identity:
     """The age identity of this device's seal key, to open what was sealed to it (its repr
     hides the secret)."""

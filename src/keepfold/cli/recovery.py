@@ -377,6 +377,7 @@ class _Reverter:
         changed = _git(
             v.root, "diff-tree", "-r", "--name-only", "--no-commit-id", "--relative", commit
         ).stdout.splitlines()
+        self.events = [p for p in changed if p.startswith("events/") and p.endswith(".jsonl")]
         self.private = [
             p
             for p in changed
@@ -493,6 +494,7 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
     Where a later session changed the same lines, the later text is kept. Then restamps props and
     Today.md and commits. With another synced device, the session's events are not deleted but
     voided, so they cannot come back when the devices sync."""
+    from keepfold import logchain
     from keepfold.vault import VaultError
 
     if not SESSION_ID_RE.fullmatch(session_id):
@@ -516,6 +518,8 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
             if peers:
                 _void_session_events(v, session_id)
             _unfile_cards(v, filed)
+            # trimmed or deleted event files: the log checkpoints say so, not "tampered"
+            logchain.rewritten(v, [v.root / p for p in reverter.events], "undo")
             replay(dry_run=False, vault=v)  # stamp props and Today.md as session close does
             today(vault=v)
             _commit_undo(v, session_id)

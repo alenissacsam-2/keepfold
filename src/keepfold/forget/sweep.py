@@ -46,7 +46,7 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # watch-files.json keys each watched file by its path, and a dropped key would read the file as
 # new and bring a forgotten page back (`left` says so). The old index-snapshot.json is swept like
 # any cache now (no core code reads it; ee's team spaces still write one until brief H)
-UNSWEPT = ("watch-files.json",)
+UNSWEPT = ("watch-files.json", "log-checkpoints.jsonl")  # the checkpoints hold hashes, no text
 ORPHAN_AGE_S = 600  # a temp file younger than this may be a writer running now
 
 
@@ -115,8 +115,12 @@ def _sweep(
 
 def _sweep_events(vault: Vault, event, needles) -> int:
     """The event log's files, each event through `event`. Events changed."""
+    from keepfold import logchain  # lazy: it brings in the device keys' crypto
+
     files = sorted((vault.root / "events").glob("*/*/*.jsonl"))
-    return sum(scrub._rewrite(vault, p, event, needles) for p in files)
+    changed = {p: scrub._rewrite(vault, p, event, needles) for p in files}
+    logchain.rewritten(vault, [p for p, n in changed.items() if n], "forget")
+    return sum(changed.values())
 
 
 def _sweep_own_pages(vault: Vault, targets: _Targets, ledger_pages: list[Path]) -> int:

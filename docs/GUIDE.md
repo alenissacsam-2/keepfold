@@ -850,6 +850,18 @@ The app's **Dashboard and notes folder** page has two settings under **History**
 
 **One catch:** the Claude desktop **Chat tab** uses a separately uploaded copy of the skill, which predates `harvest`, `sweep` and `mock`. To get them there, download `keepfold-skill.zip` from the latest release (github.com/alenissacsam-2/keepfold/releases) and upload it again in Chat's skill settings (from a source checkout: `uv run python scripts/build_skills.py` builds it into `dist/`). Claude Code already has them after a restart. `keepfold doctor` says when the Chat skill or the Claude Code plugin's skill is older than your Keepfold, and how to update it.
 
+### Check that your history was not edited
+
+Your history is the event log: one line per answer, grade and note, in `events/`. `keepfold verify log` checks that none of those lines was edited or removed since Keepfold last looked. Nothing in the log itself changes: Keepfold keeps a short checkpoint of each file (a fingerprint of every line and a running hash over them) in `.keepfold/log-checkpoints.jsonl`, and the command compares the files with it. It only reads.
+
+- It names each file with a problem: **TAMPERED** with the line number and the event id on that line, **DELETED** when lines or a whole file are gone, **BAD SIGNATURE** when a checkpoint was not signed by the device it names. It then ends with a count. Exit 0 means nothing was changed behind Keepfold's back, exit 1 means something was; `--json` prints the same as one JSON object.
+- Lines added since the last checkpoint are fine. They show as "N new lines not yet covered" and the next checkpoint covers them.
+- Checkpoints are made by `keepfold verify log --checkpoint` (which checks first), by the night passes and when an AI app's session ends. Each one reads only the lines added since the last.
+- A **forget** or an **undo** really does rewrite event files. Keepfold records a new signed checkpoint for those files, and the command shows "rewritten by forget on <date>" as a note, not as tampering.
+- If this computer has no enrolled device key, checkpoints are unsigned and the command says so. They still catch accidental damage and an edit made by hand, but not someone who also edits the checkpoint file. Enrol the computer (`keepfold devices pair`) and new checkpoints are signed with its key; a checkpoint from another of your devices is checked with that device's public key.
+
+What it cannot do: tell who edited a file, or notice a change to a file that has no checkpoint yet, or one made together with a forget on the same file. A sync tool that replaces an event file with another device's copy reads as a change too.
+
 ### Room folders
 
 A new notes folder is made in room folders: `1-me` (about you), `2-wants` (`loops`, `tracks`, `applications`), `3-projects` (`projects`, `decisions`), `4-knowledge` (`concepts`, `domains`, `areas`, `problems`, `mistakes`, `assessments`, `sessions`), `7-people`, `8-episodes` (`journal`, `notes`, `resources` and `chats`) and `9-machine` (`rollups`). `5-ways` and `6-toolbox` appear when something belongs in them. Page ids and `[[links]]` do not change, so nothing an AI app remembers breaks. `keepfold init --layout legacy` makes the old layout, one folder for each kind.

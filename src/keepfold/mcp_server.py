@@ -740,3 +740,7 @@ def serve(
         from keepfold import logwriter
 
         logwriter.at_exit()  # the X-ray and recall-log rows still queued (atexit would too)
+        if role == "owner" and not excluded:
+            from keepfold import logchain
+
+            logchain.checkpoint_quietly(vault)  # only the lines added since the last one

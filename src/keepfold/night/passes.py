@@ -128,6 +128,15 @@ def _nli(app, until):
 
 register("nli", _nli, "Disagreement check")  # flags statements that disagree (lead copy)
 
+
+def _logchain(app, until):
+    from keepfold import logchain
+
+    return {"checkpoints": logchain.checkpoint(Vault(app.root))}
+
+
+register("logchain", _logchain, "History seal")  # checkpoints that make an edited log show
+
 INDEX_RESERVE_S = 5.0  # the time a write_index needs; a tick with less left skips it
 INDEX_STATE = ".keepfold/index-state.json"  # the page count the last write saw (tool-owned)
 

@@ -22,6 +22,7 @@ from keepfold import (
     edge_history,
     fact_harvest,
     flags,
+    logchain,
     rollups,
 )
 from keepfold.app import server, status
@@ -60,6 +61,7 @@ CALLEES = {
     "toolkit": (toolkit_store, "maintain"),
     "commitments": (commitments, "tick"),
     "tidyups": (hubs, "run"),
+    "logchain": (logchain, "checkpoint"),
 }
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 

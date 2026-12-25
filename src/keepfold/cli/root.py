@@ -80,7 +80,7 @@ PANELS = {
         "sample",
     ),
     "For AI apps": ("mcp", "brain", "agent-text", "business", "vault", "toolkit", "statusline"),
-    "Checks": ("lint", "relink", "rollups", "eval", "chat"),
+    "Checks": ("lint", "relink", "rollups", "eval", "chat", "verify"),
 }
 _ORDER = {
     name: (rank, i) for rank, names in enumerate(PANELS.values()) for i, name in enumerate(names)

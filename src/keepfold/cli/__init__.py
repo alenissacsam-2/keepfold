@@ -50,6 +50,7 @@ from keepfold.cli import (
     topics,
     trust,
     vault_tools,  # noqa: F401
+    verify,
 )
 from keepfold.cli.backups import backup
 from keepfold.cli.backups import parse_recovery_key as _parse_recovery_key
@@ -153,6 +154,7 @@ for _name, _sub in (
     ("llm", llm.llm_app),
     ("toolkit", toolkit.toolkit_app),
     ("trust", trust.trust_app),
+    ("verify", verify.verify_app),
 ):
     app.add_typer(_sub, name=_name)
 
