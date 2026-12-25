@@ -99,6 +99,10 @@ _INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu".split())
 _INDIC_SLOT = _INDIC_NEG | _INDIC_POS
 # Malayalam also negates the last word by a suffix (വിൽക്കുന്നു / വിൽക്കുന്നില്ല)
 _ML_NEG = re.compile(r"(?:ില്ല|ല്ല|[ia]lla)$")
+# English words that end like a Manglish "illa"; shortcut: a fixed list, add a word when one shows up
+_ENGLISH_ILLA = frozenset(
+    "gorilla vanilla villa guerrilla flotilla tortilla chinchilla godzilla".split()
+)
 _ML_YES = re.compile(r"(?:ുണ്ട്|ാണ്|ും|ു|ി|und|aanu|um|u|i)$")
 _HAN_NEG = re.compile("没有|不|没|未|别")
 _AUX = frozenset({"do", "does", "did"})
@@ -145,7 +149,7 @@ def _aux(w: str) -> str | None:
 
 def _ml_trim(words: list[str]) -> bool:
     """Take the negation or tense suffix off the last of `words` (in place); True for a negation."""
-    if m := _ML_NEG.search(words[-1]):
+    if words[-1] not in _ENGLISH_ILLA and (m := _ML_NEG.search(words[-1])):
         words[-1] = words[-1][: m.start()]
         return True
     words[-1] = _ML_YES.sub("", words[-1])

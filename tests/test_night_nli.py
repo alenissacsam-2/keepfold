@@ -744,3 +744,8 @@ def test_metadata_lines_are_never_statements():
     }
     got = nli.statements(n, "t", frozenset(), lambda i: set())
     assert [s.text for s in got] == ["Priya works at Acme Corp in Berlin."]
+
+
+def test_d051_english_illa_words_are_not_malayalam_negation():
+    assert nli.clash("Pelli has a gorilla.", "Pelli has a gori.", None, None, D) is None
+    assert nli.clash("Pelli has a vanilla.", "Pelli has a vanil.", None, None, D) is None
