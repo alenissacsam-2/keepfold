@@ -814,11 +814,13 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # with their strings): code 1,173,864 measured, cap +2 KB.
 # uib (25 Dec, the Brain's Look menu, control rail and galaxy extras, with the merged sky pin):
 # code 1,195,3xx, snapshot 1,371,751, Hindi 1,764,516 measured, caps +2 KB.
-CODE_CAP = 1_206_000  # b020 merge (+ fx2 constellation, p4m Remove): 1,203,857 measured, cap +2 KB
+# w22d (25 Dec: cold launch, tooltip warm-up, tile edge sweep): code 1,206,801 measured,
+# snapshot 1,383,337, Hindi 1,777,604 (+2,944 B in each, no new strings), caps +2 KB.
+CODE_CAP = 1_208_900  # w22d: 1,206,801 measured, cap +2 KB
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_382_400  # b020 merge (+ fx2, p4m): 1,380,393 measured, cap +2 KB
+SNAPSHOT_CAP = 1_385_400  # w22d: 1,383,337 measured, cap +2 KB
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -858,7 +860,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P1-04 (24 Dec, Reality check tile): 1,729,039 measured, cap +2 KB.
 # Wave Z (25 Dec): 1,732,560 measured, cap +2 KB.
 # P1-14 (25 Dec, rails and the slice menu, their Hindi strings): 1,745,781 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_776_700  # b020 merge (+ fx2, p4m): 1,774,660 measured, cap +2 KB
+HI_SNAPSHOT_CAP = 1_779_700  # w22d: 1,777,604 measured, cap +2 KB
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

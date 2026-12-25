@@ -28,6 +28,7 @@ import { show as showDash } from './dash/route';
 import { META, SETTINGS, isSub, placeOf } from './sections';
 import { useStore } from './store';
 import BackLink from './shell/BackLink';
+import { TIP_TIMING } from './Tip';
 import { arrive } from './shell/scroll';
 import PageHead from './shell/PageHead';
 import { ITEMS, where, type NavId } from './shell/nav';
@@ -105,9 +106,9 @@ export default function App() {
   }, [focusSeq]);
 
   const meta = current === 'settings' ? SETTINGS : current ? META[current] : null;
-  // tooltips warm up: the first opens after 500 ms, its neighbours then open at once for 300 ms
+  // tooltips warm up (TIP_TIMING, Tip.tsx)
   return (
-    <Tooltip.Provider delay={500} timeout={300}>
+    <Tooltip.Provider {...TIP_TIMING}>
       <ToastProvider>
         <a
           className="skip"

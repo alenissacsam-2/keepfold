@@ -30,6 +30,7 @@ import './setup.css';
 import './kit/kit.css';
 import './dash/home/home.css';
 import './shell/shell.css';
+import './launch.css';
 import './shell/tokens.css'; // last: it lays the glass material over the sheets, the dialog, the toast and the chrome above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one

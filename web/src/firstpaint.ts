@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import type { Root } from 'react-dom/client';
 import type { ReactNode } from 'react';
+import { beginLaunch } from './launch';
 
 // A page opened from another one (Home, Brain, Chat are two documents, joined by a cross-document view transition) should be
 // the finished page in its first picture. Drawn at once, the window passed through three half-made pictures on the way (the
@@ -18,6 +19,7 @@ export async function drawWhenReady(root: Root, page: ReactNode, first: Promise<
     await Promise.race([Promise.all(first.map((p) => p.catch(() => undefined))), cap]);
     clearTimeout(timer);
   }
+  beginLaunch(); // the cold launch plays from the page's first picture (launch.ts)
   flushSync(() => root.render(page));
 }
 

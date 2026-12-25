@@ -91,6 +91,8 @@ def test_the_tiles_of_a_page_arrive_unevenly_and_inside_four_hundred_ms(tmp_path
         url,
         [
             until(READY),
+            wait(900),  # the launch's own cascade (test_web_launch.py) has played
+            E("n0", "window.__w.tiles.length"),
             E("go", go("#brain")),
             wait(300),
             E("back", go("#home")),
@@ -99,7 +101,7 @@ def test_the_tiles_of_a_page_arrive_unevenly_and_inside_four_hundred_ms(tmp_path
         ],
         init=app(student(), NEEDS + ASKED + WATCH),
     )
-    tiles = out["by"]["w"]
+    tiles = out["by"]["w"][out["by"]["n0"] :]  # the return to Home, not the launch
     delays = [int(t["ed"].removesuffix("ms")) for t in tiles if t["ed"]]
     assert delays, tiles
     firstpass = delays[: delays.index(0, 1)] if 0 in delays[1:] else delays

@@ -11,6 +11,7 @@ import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
 import type { Edition } from '../shell/nav';
 import { greeting } from '../shell/phase';
+import { TIP_TIMING } from '../Tip';
 import Notices, { PrivateToggle, UpdateChip } from './Notices';
 import Palette from './Palette';
 import { dapi } from './api';
@@ -132,7 +133,7 @@ export function useDash(active: boolean) {
 export default function DashApp() {
   const d = useDash(true);
   return (
-    <Tooltip.Provider delay={500} timeout={300}>
+    <Tooltip.Provider {...TIP_TIMING}>
       <ToastProvider>
         <a
           className="skip"

@@ -1,4 +1,5 @@
 import { markEntry, still } from './kit/enter';
+import { LAUNCH_TILES, launching } from './launch';
 import { keyInput } from './motion';
 
 // A page coming on screen (the one document keeps its pages mounted, App.tsx): the numbers and the rings listen to markEntry (kit/enter.ts); the page's main tiles
@@ -25,6 +26,7 @@ export function enterPage(key: string) {
   clear();
   markEntry();
   const find = TILES[key];
+  const steps = launching() ? LAUNCH_TILES.steps : STEPS, rise = launching() ? LAUNCH_TILES.rise : RISE_MS; // the first draw of a launch has its own cascade (launch.css)
   if (!find || keyInput()) return;
   let tries = 0;
   const go = () => {
@@ -34,11 +36,11 @@ export function enterPage(key: string) {
       return;
     }
     tiles.forEach((el, i) => {
-      if (!still()) el.style.setProperty('--ed', `${STEPS[Math.min(i, STEPS.length - 1)]}ms`);
+      if (!still()) el.style.setProperty('--ed', `${steps[Math.min(i, steps.length - 1)]}ms`);
       el.setAttribute('data-in', '');
     });
     marked = tiles;
-    timer = window.setTimeout(clear, STEPS[STEPS.length - 1] + RISE_MS + 20);
+    timer = window.setTimeout(clear, steps[steps.length - 1] + rise + 20);
   };
   go();
 }

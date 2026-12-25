@@ -20,6 +20,8 @@ export type Io<C> = {
   show: (cx: C, view: unknown, release: () => void) => void;
   /** An answer failed: these cards are back. */
   restored: (ids: string[]) => void;
+  /** Answers are being saved (true) or all are saved (false): the screen may show it. */
+  saving?: (on: boolean) => void;
   /** The cards left at once: draw the list again. */
   drawn: () => void;
 };
@@ -89,17 +91,20 @@ export function answerQueue<C>(io: Io<C>) {
           cx = j.cx;
           last = await runJob(j);
         }
+        io.saving?.(false); // every POST of this run has answered
         await Promise.all([...fading]); // a card that is still leaving is let go after it, never before
         if (cx) await refresh(cx, last);
       }
     } finally {
       draining = false;
+      io.saving?.(false);
     }
   }
 
   /** Put an answer in the queue (its POST starts when the ones before it are done). `ids`: the cards it answers; `many`: the words for two or
    *  more of its kind ({n}). `now`: the cards go at once (an answer from a button that is not on the card, which has no fade of its own). */
   function enqueue(job: Job<C>, now = false) {
+    io.saving?.(true);
     job.ids.forEach((id) => (now ? answered : leaving).add(id));
     jobs.push(job);
     if (now) io.drawn();

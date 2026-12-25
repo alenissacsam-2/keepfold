@@ -10,6 +10,20 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 /* a tile that floats over something (the answer above the dock, the cards over the brain stage) or says its tone stays opaque: lit glass is for tiles that only sit on the sky */
 .k-tile[data-tone], .hm-answer, .bk-card, .bk-legend, .bk-table { --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
 
+/* a tile that is saving: an ember light runs once round its edge every 1.2 s, only while the save is in flight (Tile's `saving`). A 1.5 px ring cut from a conic gradient
+   whose angle is a registered property, so it repaints every frame, but only for the length of a save. Reduced motion, a still page and forced colours: no light. */
+@property --k-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.k-tile[data-saving]::after {
+  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--k-sweep), transparent 0 62%, rgb(var(--ember-rgb) / 0.9) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: k-sweep 1.2s linear infinite;
+}
+@keyframes k-sweep { to { --k-sweep: 360deg; } }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) { .k-tile[data-saving]::after { display: none; } }
+html[data-motion="off"] .k-tile[data-saving]::after { display: none; }
+
 /* ---- Btn: one system. Variants primary (the one filled ember button of a view), secondary, ghost, quiet-link, danger; sizes sm 32 (size="sm", or the bare data-sm some pages set), md 40, lg 48 (an sm button
    keeps a 40 px hit area). The label never wraps; a caption sits under the button in a .k-cap line. No resting glow: depth is the fill and a 1 px highlight ---- */
 .k-btn {
