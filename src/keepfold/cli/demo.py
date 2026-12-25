@@ -1,13 +1,13 @@
 """`keepfold demo`: the app on a made-up vault that lives in a temp folder and is deleted on exit.
 
-The whole process gets a fresh home folder inside that temp folder, so the app's own settings
-(`~/.keepfold`) are written there too: the learner's config, vault and app settings are never read
-or changed. Nothing is fetched and no model is used."""
+Keepfold's home folder (Path.home) is a fresh one inside that temp folder while it runs, so the
+app's own settings (`~/.keepfold`) are written there too: the learner's config, vault and app
+settings are never read or changed. The environment is not touched.
+Nothing is fetched and no model is used."""
 
 from __future__ import annotations
 
 import contextlib
-import os
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -18,19 +18,14 @@ import typer
 
 @contextlib.contextmanager
 def own_home(home: Path) -> Iterator[None]:
-    """Point every way of finding the home folder at `home`, then put them back."""
-    names = ("HOME", "USERPROFILE", "KEEPFOLD_VAULT")
-    saved = {n: os.environ.get(n) for n in names}
-    os.environ["HOME"] = os.environ["USERPROFILE"] = str(home)
-    os.environ.pop("KEEPFOLD_VAULT", None)
+    """Give Keepfold `home` as its home folder (Path.home), as scripts/readme_shots.py does. The
+    environment is left alone: a browser started from here must see the real profile."""
+    saved = Path.__dict__["home"]
+    Path.home = classmethod(lambda cls: home)  # type: ignore[method-assign]
     try:
         yield
     finally:
-        for n, v in saved.items():
-            if v is None:
-                os.environ.pop(n, None)
-            else:
-                os.environ[n] = v
+        Path.home = saved  # type: ignore[method-assign]
 
 
 def make_vault(base: Path) -> Path:

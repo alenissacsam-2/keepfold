@@ -4,7 +4,11 @@ A card's question is the latest `ask` event on the concept (its own words, never
 concept with no past ask has no card. The answer is that ask's `answer_key`, else the first lines
 of the concept page. Everything shown is plain text (links, images and markup stripped), and a
 private concept never gets a card. Reads only; the grade itself goes through keepfold_grade (the
-app's `study_review_grade`)."""
+app's `study_review_grade`).
+
+A previous-year paper's questions (pyq.py: asks keyed `pyq:`) are each a card of their own, id
+`pyq:<ask event id>`, while ungraded: oldest first, due or not, so a whole paper can be worked
+through. Once graded, a question is an ordinary ask of its concept."""
 
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ CARDS_MAX = 20  # a 5-minute review: the most overdue first
 QUESTION_MAX = 400
 ANSWER_MAX = 400
 ANSWER_LINES = 3  # the page's first lines, when the ask holds no answer key
+PYQ_ID = "pyq:"  # the key prefix of an imported paper's ask (pyq.py) and the id prefix of its card
 
 # Again, Hard, Good, Easy -> (verdict, confidence, the words recorded as the answer): Again is a
 # miss with no claim of sureness; the other three are right at confidence 2, 3 and 4
@@ -33,22 +38,59 @@ RATINGS = {
 }
 
 
+def _concept_events(vault: Vault) -> tuple[list[dict], dict[tuple[str, str], str]]:
+    """The live ask and grade events on concepts (oldest first) as (concept, event), and
+    (concept, question) -> when it was last graded."""
+    rows, graded = [], {}
+    for e in live(EventLog(vault).iter_events()):
+        kind, _, cid = str(e.get("object", "")).partition(":")
+        if kind == "concept" and e.get("kind") in ("ask", "grade"):
+            rows.append({**e, "concept": cid})
+            if e["kind"] == "grade":
+                graded[cid, str(e.get("question") or "")] = str(e.get("ts") or "")
+    return rows, graded
+
+
+def _waiting_pyq(e: dict, graded: dict) -> bool:
+    return (
+        e["kind"] == "ask"
+        and str(e.get("key") or "").startswith(PYQ_ID)
+        and (e["concept"], str(e.get("question") or "")) not in graded
+    )
+
+
 def asks(vault: Vault) -> dict[str, dict]:
     """Concept id -> what the review asks on it: the page's inline card (inline_cards) graded
-    longest ago, else the latest ask that has a question. {"question", "answer_key", ...}."""
+    longest ago, else the latest ask that has a question. {"question", "answer_key", ...}.
+    A paper's question not yet graded is its own card (`pyq_cards`), not the concept's."""
     out: dict[str, dict] = {}
-    graded: dict[tuple[str, str], str] = {}  # (concept, question) -> when it was last graded
-    for e in live(EventLog(vault).iter_events()):  # oldest first, so the last one wins
-        kind, _, cid = str(e.get("object", "")).partition(":")
-        if kind != "concept":
-            continue
-        if e.get("kind") == "ask" and plain(str(e.get("question") or "")):
-            out[cid] = e
-        elif e.get("kind") == "grade":
-            graded[cid, str(e.get("question") or "")] = str(e.get("ts") or "")
+    rows, graded = _concept_events(vault)
+    for e in rows:  # oldest first, so the last one wins
+        if (
+            e["kind"] == "ask"
+            and plain(str(e.get("question") or ""))
+            and not _waiting_pyq(e, graded)
+        ):
+            out[e["concept"]] = e
     for cid, card in _inline(vault, graded).items():
         out[cid] = {"question": card.question, "answer_key": card.answer, "card": card.id}
     return out
+
+
+def pyq_cards(vault: Vault) -> list[dict]:
+    """The ungraded paper questions of visible concepts, oldest first: the ask events, with
+    `concept`."""
+    rows, graded = _concept_events(vault)
+    catalog = Catalog.load(vault)
+    hidden = planner.hidden(vault, catalog)
+    return [
+        e
+        for e in rows
+        if _waiting_pyq(e, graded)
+        and plain(str(e.get("question") or ""))
+        and e["concept"] in catalog.entries
+        and audience_of_study([e["concept"]], hidden) is Audience.CLOUD
+    ]
 
 
 def _inline(vault: Vault, graded: dict[tuple[str, str], str]) -> dict[str, Card]:
@@ -101,8 +143,18 @@ def queue(vault: Vault, now: datetime) -> dict:
     """{"cards": [{id, title, question, answer}], "due": how many cards the review has now}."""
     asked, catalog = asks(vault), Catalog.load(vault)
     ids = due_ids(vault, now, asked)
-    cards = []
-    for cid in ids[:CARDS_MAX]:
+    paper = pyq_cards(vault)
+    cards = [
+        {
+            "id": PYQ_ID + e["id"],
+            "title": plain(catalog.entries[e["concept"]].title) or e["concept"],
+            "question": plain(str(e["question"]), QUESTION_MAX),
+            "answer": plain(str(e.get("answer_key") or ""), ANSWER_MAX)
+            or _page_lines(vault, e["concept"]),
+        }
+        for e in paper[:CARDS_MAX]
+    ]
+    for cid in ids[: CARDS_MAX - len(cards)]:
         key = plain(str(asked[cid].get("answer_key") or ""), ANSWER_MAX)
         cards.append(
             {
@@ -113,4 +165,4 @@ def queue(vault: Vault, now: datetime) -> dict:
                 **({"card": asked[cid]["card"]} if "card" in asked[cid] else {}),
             }
         )
-    return {"cards": cards, "due": len(ids)}
+    return {"cards": cards, "due": len(ids) + len(paper)}

@@ -133,7 +133,15 @@ class StudyRoutes:
         with self.reviewing:  # one click at a time; the offer is checked inside it
             v = self._vault()
             asked = study_review.asks(v)
-            if cid not in study_review.due_ids(v, datetime.now(UTC), asked):
+            if cid.startswith(study_review.PYQ_ID):  # a paper's question: its own card
+                item = next(
+                    (e for e in study_review.pyq_cards(v) if study_review.PYQ_ID + e["id"] == cid),
+                    None,
+                )
+                if item is None:
+                    raise NotFound
+                cid, asked = item["concept"], {item["concept"]: item}
+            elif cid not in study_review.due_ids(v, datetime.now(UTC), asked):
                 raise NotFound
             verdict, confidence, said = study_review.RATINGS[rating]
             kwargs = {
@@ -145,7 +153,7 @@ class StudyRoutes:
                 **({"confidence": confidence} if confidence else {}),
             }
             self._ambient_call(root, "keepfold_grade", kwargs, "Review in the Keepfold app")
-            due = len(study_review.due_ids(v, datetime.now(UTC), asked))
+            due = study_review.queue(v, datetime.now(UTC))["due"]
         return {"recorded": True, "due": due}
 
     def study_path_new(self, body: dict) -> dict:

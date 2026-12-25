@@ -691,11 +691,11 @@ Dates are never guessed silently. A date with no year takes the year the file us
 
 `keepfold sheet pyq <file>` reads a past paper and adds its questions to Review. The file is a CSV with a `question` column (and optional `year`, `subject` and `marks` columns), or a Markdown or plain list with one question a line: a bullet or `Q1.` in front is dropped, an indented line continues the question above, a heading such as `## 2023` sets the year, any other heading sets the subject, and a trailing `[5 marks]` or `(5m)` sets the marks. Each question becomes a question on a concept: the one its subject names, else the one you give with `--concept`. A question with neither is skipped and listed. `--year` and `--subject` fill in what a question does not say. The year, subject and marks lead the question as a tag, for example `[2023 · Physics · 5 marks]`.
 
-Without `--yes` it only prints what it would add, and writes nothing. With `--yes` it writes one question each; running it again adds nothing new. Review asks a concept's latest question when the concept is due, so with several questions on one concept, the last one added is the one asked. The file is read on this computer, with no network and no model.
+Without `--yes` it only prints what it would add, and writes nothing. With `--yes` it writes one question each; running it again adds nothing new. Every question of the paper is its own card in Review, oldest first, whether or not its concept is due; rate it and it leaves the list. The file is read on this computer, with no network and no model.
 
 ### Try it on a made-up vault
 
-`keepfold demo` opens the app on a vault of Sam, a made-up learner, with made-up study history. The vault lives in a temporary folder and is deleted when you stop it (Quit on the page, or Ctrl+C). Your own vault and settings are not read or changed: the app runs with a home folder inside that temporary folder. Nothing is fetched.
+`keepfold demo` opens the app on a vault of Sam, a made-up learner, with made-up study history. The vault lives in a temporary folder and is deleted when you stop it (Quit on the page, or Ctrl+C). Your own vault and settings are not read or changed: the app runs with its own home folder inside that temporary folder. Nothing is fetched.
 
 ### Cram sheet before a test
 

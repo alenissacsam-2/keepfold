@@ -2,13 +2,13 @@
 
 import json
 import shutil
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from _app_helpers import _serve, call
 from typer.testing import CliRunner
 
-from keepfold import pyq, study_review
+from keepfold import pyq
 from keepfold.cli import app
 from keepfold.events import EventLog
 from keepfold.vault import Vault
@@ -78,22 +78,38 @@ def test_a_default_year_and_subject_fill_only_what_a_row_lacks(root):
     assert found[1][1].subject == "Maths"
 
 
-def test_apply_is_idempotent_and_review_asks_the_question_when_due(root):
+def test_apply_is_idempotent(root):
     v = Vault(root)
     found, _ = pyq.plan(v, pyq.parse(PAPER), concept=None, year="", subject="")
     assert pyq.apply(v, found) == (3, 0, [])
     assert pyq.apply(v, found) == (0, 3, [])
-    log = EventLog(v)
-    ago = datetime.now(UTC) - timedelta(days=9)
-    log.append(  # a miss long ago makes the concept due
-        session="cli",
-        kind="grade",
-        source="external",
-        now=ago,
-        fields={"object": "concept:two-pointers", "verdict": "wrong", "item_type": "recall"},
-    )
-    (card,) = study_review.queue(v, datetime.now(UTC))["cards"]
-    assert card["id"] == "two-pointers" and "2022" in card["question"]  # the latest ask shows
+
+
+def test_every_question_of_a_paper_is_in_review_and_grading_one_leaves_the_rest(root):
+    v = Vault(root)
+    found, _ = pyq.plan(v, pyq.parse(PAPER), concept=None, year="", subject="")
+    pyq.apply(v, found)  # three questions on two-pointers; the concept is not even due
+    srv, served = _serve(root)
+    try:
+        got = call(served, "GET", "/api/study/review")[1]
+        assert got["due"] == 3 and len(got["cards"]) == 3
+        assert [c["id"].startswith("pyq:") for c in got["cards"]] == [True] * 3
+        assert [("2023" in c["question"], "2022" in c["question"]) for c in got["cards"]] == [
+            (True, False),
+            (True, False),
+            (False, True),
+        ]  # the order of the paper
+        first = got["cards"][0]["id"]
+        assert call(served, "POST", "/api/study/review", {"id": first, "rating": 3})[1] == {
+            "recorded": True,
+            "due": 2,
+        }
+        left = call(served, "GET", "/api/study/review")[1]
+        assert [c["id"] for c in left["cards"]] == [c["id"] for c in got["cards"][1:]]
+        assert call(served, "POST", "/api/study/review", {"id": first, "rating": 3})[0] == 404
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_a_secret_in_a_question_is_refused_not_fatal(root):
