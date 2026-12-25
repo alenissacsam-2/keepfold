@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Hash, Paperclip, Square } from 'lucide-react';
 import { useRef } from 'react';
 import { post } from '../actions';
+import { arriveAfterSwap } from '../motion';
 import { Btn, Icon } from '../kit';
 import { t, tn } from '../i18n';
 import { useStore } from '../store';
@@ -81,7 +82,7 @@ export function Composer() {
   const open = p.rows.length > 0;
   const busy = !!s.busy;
   return (
-    <div className="composer ks-dock k-glass chat-dock" data-dock="">
+    <div ref={arriveAfterSwap} className="composer ks-dock k-glass chat-dock" data-dock="">
       {s.pill && (
         <Btn variant="primary" sm className="new-text" onClick={jumpToEnd}>
           <Icon icon={ArrowDown} size={16} />

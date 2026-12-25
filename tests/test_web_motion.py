@@ -1,6 +1,6 @@
 # ruff: noqa: E501
 """DESIGN.md: keep motion under 300 ms, ease-out, and off for keyboard actions (pure Python, no browser).
-Scans web/src/**/*.css: every transition duration and every finite animation duration is at most 300 ms (the number roll, --dur-number, and the kept pulse, --dur-kept, may reach 500)
+Scans web/src/**/*.css: every transition duration and every finite animation duration is at most 300 ms (the number roll, --dur-number, the page-entry count-up, --dur-roll, and the kept pulse, --dur-kept, may pass it)
 (literal ms/s, or var(--duration-*) resolved from the CSS), and prefers-reduced-motion is covered: it keeps the fades and drops the movement.
 Also: the motion tokens of KEEPFOLD-PREMIUM-UI 4.1 exist in shell/tokens.css and equal their mirror in web/src/motion.ts, and no transition moves layout."""
 
@@ -117,7 +117,7 @@ def _offenders() -> list[str]:
                 )
                 if dur is None or dur <= LIMIT_MS:
                     continue
-                if re.search(r"var\(--dur-(number|kept)\)", part):
+                if re.search(r"var\(--dur-(number|roll|kept)\)", part):
                     continue  # 4.1: only a number rolling to its value and the kept pulse may reach 500 ms
                 name = toks[0] if prop == "animation" and not longhand else prop
                 if (path.name, name) in EXEMPT:
@@ -181,6 +181,7 @@ TOKEN_TO_KEY = {
     "--dur-theme": "theme",
     "--dur-wash": "wash",
     "--dur-number": "number",
+    "--dur-roll": "roll",
     "--dur-kept": "kept",
 }
 _MOTION_TS = (SRC / "motion.ts").read_text(encoding="utf-8")
@@ -206,10 +207,10 @@ def test_every_motion_token_exists_and_motion_ts_mirrors_its_number():
         assert re.search(rf"{name}: \{{ type: 'spring', {spring} \}}", _MOTION_TS), name
 
 
-def test_only_the_number_roll_the_kept_pulse_and_the_theme_wash_may_pass_300_ms():
+def test_only_the_number_roll_the_count_up_the_kept_pulse_and_the_theme_wash_may_pass_300_ms():
     # the wash travels across the whole window from the theme control, so it gets time to be seen as a gradient (650 ms; WAAPI runs it, no CSS animation)
     over = {t for t in TOKEN_TO_KEY if _ms(f"var({t})") > LIMIT_MS}
-    assert over == {"--dur-number", "--dur-kept", "--dur-wash"}
+    assert over == {"--dur-number", "--dur-roll", "--dur-kept", "--dur-wash"}
 
 
 # transitions that move layout: none, except a grid-row collapse (the measured-height trick, 4.4 disclosures) and what is listed here to burn down

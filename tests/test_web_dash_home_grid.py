@@ -50,7 +50,7 @@ def _no_grew(d):
 # ---- item 3: the two-row bento ----
 
 
-def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_and_the_plans_under_the_two_tiles(
+def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_just_kept_across_the_top_and_the_plans_and_the_brain_tile_under_it(
     tmp_path, url
 ):
     out = run(
@@ -70,13 +70,12 @@ def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_and_the_plans_und
     b = v["b"]
     due, kept, grew, study = b["hm-due"], b["hm-kept"], b["hm-grew"], b["hm-studying"]
     assert v["grid"] == "grid"
+    assert due[0] < kept[0] and _near(kept[0], study[0])  # Just kept at the top of the right block
     assert (
-        due[0] < kept[0] < grew[0] and _near(kept[1], grew[1]) and _near(kept[3], grew[3])
-    )  # Just kept and the brain tile: one row, one height
-    assert _near(study[0], kept[0]) and _near(
-        study[0] + study[2], grew[0] + grew[2]
-    )  # the plans span both columns
-    assert _near(study[1], kept[1] + kept[3] + 16)  # directly under them, one gap
+        study[0] < grew[0] and _near(study[1], grew[1]) and _near(study[3], grew[3])
+    )  # the plans and the brain tile: one row, one height
+    assert _near(kept[0] + kept[2], grew[0] + grew[2])  # Just kept spans both of their columns
+    assert _near(study[1], kept[1] + kept[3] + 16)  # directly under it, one gap
     assert _near(
         due[1] + due[3], study[1] + study[3]
     )  # Due stretches to the bottom of the right block: no hole under it

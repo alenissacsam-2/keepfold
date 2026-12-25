@@ -5,7 +5,7 @@ import { MTile, useArrive } from './arrive';
 import { useCtx } from './ctx';
 import { weekGrowth } from './glance';
 
-const W = 330, H = 172;
+const W = 200, H = 120;
 
 // Your brain grew: the pages the brain took in this week, as a count and the links between them drawn as a small constellation.
 // The charcoal tile in both themes (home.css): matte, never glass. The one kept in the last hour is lit in ember.

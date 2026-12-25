@@ -144,6 +144,7 @@
   --dur-theme: 300ms;      /* the day and night cross-fade (theme.ts), for a key or where the wash may not move */
   --dur-wash: 650ms;       /* the day and night wash from the theme control (motion.ts wash(); the number lives in code, WAAPI runs it) */
   --dur-number: 450ms;     /* a number rolling to its new value */
+  --dur-roll: 1200ms;      /* the count-up when a page comes on screen: slow enough to read the digits (and the ring beside them) */
   --dur-kept: 500ms;       /* the kept pulse */
   --press-scale: 0.97;     /* the one press scale: 80 ms down, 160 ms up */
 }
@@ -161,7 +162,7 @@
   --glass-blur: blur(18px) saturate(140%);  /* Tier 1 */
   --glass-blur-2: var(--glass-blur);        /* Tier 2: html.glass-t2 (glass.ts) puts the refraction in front of a 10 px blur */
   --glass-a: 0.72;                          /* the tint the glass reads: Tier 2 here; each surface sets its own below (the tints that differ are --glass-a-*) */
-  --glass-a-side: 0.8; --glass-a-stage: 0.86; --glass-a-stage-hover: 0.9; --glass-a-dock: 0.9; --glass-a-dock-night: 0.88;
+  --glass-a-side: 0.8; --glass-a-stage: 0.86; --glass-a-stage-hover: 0.9; --glass-a-dock: 0.6; --glass-a-dock-night: 0.56; --glass-a-tabs: 0.74; --glass-a-tabs-night: 0.7;
   --glass-soft: color-mix(in srgb, var(--tx) 40%, var(--tx-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
   --scrim: rgb(23 21 28 / 0.12); /* the layer behind a dialog, a sheet or the palette: a solid tint, no blur (the layer itself blurs) */
   /* layers, low to high, every z-index that crosses one component (a small number that orders the parts of one component stays in its file); popups sit above dialogs so a select inside a dialog opens over it */
@@ -445,11 +446,13 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
    the budget is three backdrop-filter surfaces in view (the Brain page counted five) */
 :root :is(.bk-filter, .bk-seg, .bk-bar, .bk-pill) { --glass-a: var(--glass-a-stage); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (hover: hover) and (pointer: fine) { .bk-pill:not([data-focus]):hover { --glass-a: var(--glass-a-stage-hover); } }
-/* the dock and the phone tab bar: a denser tint than Tier 2, a little lighter at night */
-.ks-dock, .ks-tabs { --glass-a: var(--glass-a-dock); }
-html[data-sky="night"] :is(.ks-dock, .ks-tabs), :root[data-theme="dark"] :is(.ks-dock, .ks-tabs), :root[data-page-night] :is(.ks-dock, .ks-tabs) { --glass-a: var(--glass-a-dock-night); }
+/* the dock and the phone tab bar: the tint lets the page show through the blur (the dock .6, the tab bar, which carries small labels, .74), a little lighter at night */
+.ks-dock { --glass-a: var(--glass-a-dock); }
+.ks-tabs { --glass-a: var(--glass-a-tabs); }
+html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-page-night] .ks-dock { --glass-a: var(--glass-a-dock-night); }
+html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-page-night] .ks-tabs { --glass-a: var(--glass-a-tabs-night); }
 /* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
-:root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 60%, transparent), transparent); }
+:root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 36%, transparent), transparent); }
 
 /* Tier 1: dialogs, menus, the palette and the phone sheets take the 80% tint; the toast is Tier 2 */
 :root :is(.dialog, .toast, .apal, .palette, .look, .ks-sheet) {

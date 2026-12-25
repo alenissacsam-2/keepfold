@@ -58,7 +58,9 @@ def test_home_counts_roll_on_the_first_draw_and_on_each_return_but_never_while_t
             wait(500),
             E("away", "window.__w.rolls"),
             E("back", go("#home")),
-            wait(1200),
+            wait(
+                1900
+            ),  # the count-up takes 1.2 s after its 160 ms wait and 240 ms of stagger at most
             E("returned", "window.__w.rolls"),
             E("label2", f"{DUE}.getAttribute('aria-label')"),
             E(

@@ -80,9 +80,9 @@ html[data-input="key"] .ks-theme-pill { transition: none; }
 
 /* ---- the main column: centred, 1080 wide, room under it for the dock ---- */
 .ks-main { box-sizing: border-box; min-width: 0; margin-left: var(--ks-left); padding: 30px var(--ks-pad) var(--ks-clear); --pad: var(--ks-pad); }
-/* a soft skirt under the floating bar: what scrolls beneath it blurs out instead of showing sharp below the glass (no blur, no skirt, when transparency is off) */
+/* a soft skirt under the floating bar, the full width so the ground stays one piece behind the rail (a skirt that began at the main column left a seam there): what scrolls beneath it fades out instead of showing sharp below the glass (no skirt when transparency is off) */
 .ks::after {
-  content: ""; position: fixed; left: var(--ks-left); right: 0; bottom: 0; z-index: 4; height: calc(var(--ks-clear) - 24px); pointer-events: none; display: none;
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: calc(var(--ks-clear) - 24px); pointer-events: none; display: none;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to top, #000 35%, transparent); mask-image: linear-gradient(to top, #000 35%, transparent);
 }
 html[data-docked] .ks::after { display: block; }
@@ -303,4 +303,18 @@ html[data-vt="theme"]::view-transition-new(ks-theme) { animation: ks-vt-blur-in 
   html[data-vt="fold"]::view-transition-group(ks-side), html[data-vt="fold"]::view-transition-group(ks-dock) { animation: none; } /* no movement: the rail and the dock jump */
   html[data-vt="fold"]::view-transition-old(root), html[data-vt="fold"]::view-transition-new(root) { animation-duration: var(--duration-reduced); }
   html[data-vt="fold"]::view-transition-old(ks-side), html[data-vt="fold"]::view-transition-new(ks-side) { animation-delay: 0ms; animation-duration: var(--duration-reduced); }
+}
+
+/* ---- a change of place (Shell.tsx go sets html[data-vt="screen"]): the page cross-fades in --dur-page, the dock is its own group and keeps its own clock.
+   A dock on both pages cross-fades in 300 ms, so Brain's night dock turns into a day one with the page; a page without one lets it leave with a fade and a small drop,
+   and a page that has one raises it in. A still page keeps the fades alone ---- */
+html[data-vt="screen"]::view-transition-group(ks-dock), html[data-vt="screen"]::view-transition-old(ks-dock), html[data-vt="screen"]::view-transition-new(ks-dock) { animation-duration: 300ms; animation-timing-function: var(--ease-in-out); }
+html[data-vt="screen"]::view-transition-old(ks-dock):only-child { animation: ks-dock-out 200ms var(--ease-out) both; mix-blend-mode: normal; }
+html[data-vt="screen"]::view-transition-new(ks-dock):only-child { animation: ks-dock-in 240ms var(--ease-out) both; mix-blend-mode: normal; }
+@keyframes ks-dock-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes ks-dock-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-vt="screen"]::view-transition-group(ks-dock), html[data-vt="screen"]::view-transition-old(ks-dock), html[data-vt="screen"]::view-transition-new(ks-dock) { animation-duration: var(--duration-reduced); }
+  html[data-vt="screen"]::view-transition-old(ks-dock):only-child { animation-name: ks-vt-out; animation-duration: var(--duration-reduced); }
+  html[data-vt="screen"]::view-transition-new(ks-dock):only-child { animation-name: ks-vt-fade; animation-duration: var(--duration-reduced); }
 }

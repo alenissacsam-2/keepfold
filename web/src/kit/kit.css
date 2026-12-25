@@ -103,7 +103,8 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 html[data-input="key"] .k-roll-in { animation-name: k-fade-in; } /* a key never moves: the fade stays */
 html[data-input="key"] .k-roll-out { animation-name: k-fade-out; }
 @media (prefers-reduced-motion: reduce) { .k-roll-in { animation-name: k-fade-in; } .k-roll-out { animation-name: k-fade-out; } }
-.k-roll-d[data-entry] > * { animation-delay: calc(var(--rp, 0) * 45ms); animation-fill-mode: both; } /* an entry: the units first, then each place to the left 45 ms later (600 ms in all at most) */
+.k-roll-d[data-entry] > * { animation-duration: var(--dur-roll); animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1); animation-delay: calc(160ms + var(--rp, 0) * 80ms); animation-fill-mode: both; } /* an entry: the tile is arriving (pageEntry.ts), then the units roll first and each place to the left 80 ms later, 1.2 s a digit on an ease-out that keeps moving to the end, so the digits can be read rolling */
+@media (prefers-reduced-motion: reduce) { .k-roll-d[data-entry] > * { animation-delay: 0ms; } } /* a still page shows the final number at once, under a 120 ms fade */
 .k-ring { flex: none; color: var(--tx); }
 .k-ring-track { stroke: color-mix(in srgb, var(--tx) 12%, transparent); }
 .k-ring-arc { stroke: currentColor; transition: stroke-dasharray var(--dur-number) var(--ease-out); } /* a new value draws the arc on from the old one; a key or reduced motion snaps it (tokens.css) */
@@ -247,9 +248,9 @@ html[dir="rtl"] .k-sw[data-checked] .k-sw-thumb { translate: -18px 0; }
 @keyframes k-arrive { from { opacity: 0; translate: 0 8px; } }
 @media (prefers-reduced-motion: reduce) { [data-in] { animation-name: k-fade-in; animation-delay: 0ms; } }
 /* a ring or a gauge sweeps on once when its page comes on screen: the arc draws from empty (stroke-dasharray, the ring's own transition property), a gauge's lit ticks switch on in turn */
-.k-ring-arc[data-sweep] { animation: k-ring-sweep var(--dur-number) var(--ease-out); }
+.k-ring-arc[data-sweep] { animation: k-ring-sweep var(--dur-roll) var(--ease-out) 160ms backwards; }
 @keyframes k-ring-sweep { from { stroke-dasharray: 0 88; } }
-@media (prefers-reduced-motion: reduce) { .k-ring-arc[data-sweep] { animation-name: k-fade-in; } }
+@media (prefers-reduced-motion: reduce) { .k-ring-arc[data-sweep] { animation-name: k-fade-in; animation-delay: 0ms; } }
 
 /* ---- press feedback for the buttons the kit does not own (the toast's close, the Local badge, a chat row): the same 0.97 as every kit control, going in over 80 ms and back over --duration-press. A still page keeps no scale. ---- */
 :is(.toast-x, .local-badge, .chat-open) { transition: transform var(--duration-press) var(--ease-out); }

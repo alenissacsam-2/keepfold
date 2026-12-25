@@ -80,14 +80,14 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
      across two columns. Each way a tile can be missing re-draws the areas, so none is left with a hole beside it. */
   .hm-bento[data-edition="student"] {
     display: grid; align-items: stretch; grid-template-columns: minmax(320px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "due kept grew" "due study study";
+    grid-template-areas: "due kept kept" "due study grew";
   }
   .hm-bento[data-edition="student"] > .hm-due { grid-area: due; max-width: none; }
   .hm-bento[data-edition="student"] > .hm-kept { grid-area: kept; }
   .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; }
   .hm-bento[data-edition="student"] > .hm-studying { grid-area: study; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "due study study"; }
-  .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept grew"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept kept" "due grew grew"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "due study study"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due kept kept"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-studying)) { grid-template-areas: "due grew grew"; }
@@ -95,10 +95,12 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due"; }
   .hm-bento[data-edition="student"] > .hm-due:only-child { grid-column: 1 / -1; }
   /* the plans keep their own height (a tile of one or two rows is not stretched); Just kept and the brain tile above them take what the Due tile leaves */
-  .hm-bento[data-edition="student"]:has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)) { grid-template-rows: 1fr auto; }
+  .hm-bento[data-edition="student"]:has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)), .hm-bento[data-edition="student"]:not(:has(> .hm-studying)):has(> .hm-kept):has(> .hm-grew) { grid-template-rows: 1fr auto; }
+  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj { grid-template-columns: minmax(0, 1fr); } /* the plans share their row with the brain tile: one to a row */
+  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj li:nth-child(n + 2) { border-top: 1px solid var(--hair); }
   /* Done or idle, the Due tile is only a few lines: it shrinks to them (align-self) and the tiles beside it take the height it would have held. The plans move up under it
      (Just kept and the brain tile run down both rows); with no plans the tile is a strip across the top. Each selector extends the one for its missing tiles above, so it outranks it. */
-  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) > .hm-due { align-self: start; }
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) > :is(.hm-due, .hm-grew) { align-self: start; } /* the brain tile is as tall as its words, never as the column beside it */
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) { grid-template-areas: "due kept grew" "study kept grew"; grid-template-rows: auto; }
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "study kept kept"; }
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "study grew grew"; }
@@ -124,7 +126,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-tail > .hm-back { --s: 5; }
   .hm-bento[data-edition="memory"] > .hm-pickup { --s: 12; }
   .hm-bento[data-edition="memory"] > .hm-kept { --s: 7; }
-  .hm-bento[data-edition="memory"] > .hm-grew { --s: 5; }
+  .hm-bento[data-edition="memory"] > .hm-grew { --s: 5; align-self: flex-start; }
   .hm-bento[data-edition="memory"] > :is(.hm-people, .hm-pair, .hm-back) { --s: 4; }
   /* two people or fewer: People and the ideas stack in a third column (Home.tsx wraps them), each its own height; the week and the day take the row under all three */
   .hm-bento[data-edition="memory"] > .hm-stack { --s: 4; align-self: flex-start; }
@@ -192,12 +194,12 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 :is([data-sky="night"], [data-page-night], [data-theme="dark"]) .hm .hm-grew[data-tone] { box-shadow: 0 0 0 1px var(--hair), inset 0 0 0 1px rgb(255 255 255 / 0.07); }
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-grew-row { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 12px; }
-.hm-grew-n { margin: 0; font-size: 84px; line-height: 0.9; }
-.hm-grew-s { margin: auto 0 0; max-width: 24ch; font-size: 14px; color: var(--tx); }
+.hm-grew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 8px 0 6px; }
+.hm-grew-n { margin: 0; font-size: 60px; line-height: 0.95; }
+.hm-grew-s { margin: 0; max-width: 26ch; font-size: 14px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }
-.hm-sky { flex: 1 1 140px; min-width: 140px; height: 96px; pointer-events: none; } /* beside the count when 140 px are left, else the line under it */
-.hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; }
+.hm-sky { flex: 1 1 96px; min-width: 96px; height: 72px; pointer-events: none; } /* beside the count when 96 px are left, else the line under it */
+.hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hm-star { --hm-hue: var(--cat-1); fill: color-mix(in srgb, var(--hm-hue) 70%, white); fill-opacity: 0.95; forced-color-adjust: none; } /* lifted a third toward white: the day's mineral hues keep 3:1 on the charcoal */
 .hm-star[data-hue="1"] { --hm-hue: var(--cat-2); }
 .hm-star[data-hue="2"] { --hm-hue: var(--cat-3); }
@@ -328,9 +330,8 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-bento[data-edition="memory"] > :is(.hm-pickup, .hm-kept, .hm-grew, .hm-pair, .hm-people, .hm-stack) { flex-basis: 100%; }
   .hm-big { font-size: 40px; }
   .hm-bento[data-edition="memory"] :is(.hm-due-rows, .hm-kept-item:not([data-main])) { display: none; }
-  .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
-  .hm-grew-n { font-size: 64px; }
-  .hm-sky { height: 72px; }
+  .hm-grew-n { font-size: 52px; }
+  .hm-sky { height: 56px; }
   .hm-grew-s { max-width: none; font-size: 12.5px; }
   .hm-kept-item[data-main] .hm-open { font-size: 20px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }
@@ -343,7 +344,7 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-ai { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
   .hm-link { stroke: CanvasText; }
   .hm-grew-n { line-height: 1.2; } /* the text backplate of a tight line box would cover the label above it */
-  .hm-grew-row { margin-top: 24px; } /* the 84 px count's backplate is taller than its line box (1.2) and still reached the label above; room for the overhang */
+  .hm-grew-row { margin-top: 16px; } /* the count's backplate is taller than its line box (1.2) and still reached the label above; room for the overhang */
 }
 
 /* Your goals: the goals' evidence and the said-versus-did rows. Plain lines in a matte tile; counts only. */

@@ -849,4 +849,4 @@ def test_the_brain_tiles_count_and_constellation_never_overlap(tmp_path, url, ma
         height=900,
     )
     overlap, sky_w, inside = out["by"]["apart"]
-    assert overlap == 0 and sky_w >= 140 and inside, out["by"]["apart"]
+    assert overlap == 0 and sky_w >= 96 and inside, out["by"]["apart"]

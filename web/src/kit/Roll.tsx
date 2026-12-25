@@ -3,8 +3,8 @@ import { still, useEntered } from './enter';
 
 /** A number whose digits roll to the new value (the premium pass, 4.4): the Home counts, the readiness gauge, the wrap-up figures. The old digit leaves up
  *  40% of its height and fades, the new one rises the same way, 450 ms ease-out (--dur-number, kit.css). Tabular figures keep every digit's width, so nothing
- *  around it shifts. When its page comes on screen (the first load and every return, enter.ts) each digit rolls once up from 0, the units first (45 ms a place,
- *  600 ms at most); after that only a real change rolls. Reduced motion and a key keep the fade and drop the movement (kit.css). A screen reader hears the
+ *  around it shifts. When its page comes on screen (the first load and every return, enter.ts) each digit rolls once up from 0, the units first (80 ms a place after a 160 ms wait
+ *  for the tile, 1.2 s a digit, --dur-roll); after that only a real change rolls. Reduced motion and a key keep the fade and drop the movement (kit.css). A screen reader hears the
  *  whole number once. `prefix` and `suffix` are drawn with it ("+", "%"). Plain CSS animations: the app bundle carries no motion-library presence, whose
  *  popLayout injects a <style> the app's CSP rule forbids. */
 export default function Roll({ value, prefix = '', suffix = '' }: { value: number; prefix?: string; suffix?: string }) {

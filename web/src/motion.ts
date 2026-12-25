@@ -7,7 +7,7 @@ export const EASE = { out: [0.22, 1, 0.36, 1], inOut: [0.65, 0, 0.35, 1], exit: 
 /** The same curves as CSS strings, for element.animate(). */
 export const CSS_EASE = { out: 'cubic-bezier(0.22, 1, 0.36, 1)', inOut: 'cubic-bezier(0.65, 0, 0.35, 1)', exit: 'cubic-bezier(0.4, 0, 1, 1)' } as const;
 
-/** Durations in ms. Exits are about 70% of their enter; only number and kept pass 300. */
+/** Durations in ms. Exits are about 70% of their enter; only number, roll and kept pass 300. */
 export const DUR = {
   press: 120,
   hover: 150,
@@ -21,6 +21,7 @@ export const DUR = {
   theme: 300,
   wash: 650,
   number: 450,
+  roll: 1200,
   kept: 500,
   reduced: 120,
 } as const;
@@ -43,6 +44,7 @@ export const canMove = () => !reduced() && !keyInput();
 type Transition = { finished: Promise<unknown>; ready: Promise<unknown> };
 type Vt = { startViewTransition?: (change: () => void) => Transition };
 let latest: Transition | null = null;
+let taken = false; // the latest transition has taken its new picture (its pseudo-elements are up)
 
 /** Where a wash spreads from, in viewport pixels. */
 export type Origin = { x: number; y: number };
@@ -98,6 +100,8 @@ export function swapView(change: () => void, kind: string, origin?: Origin): Pro
   else delete html.dataset.wash;
   const run = doc.startViewTransition(change);
   latest = run;
+  taken = false;
+  void run.ready.then(() => { if (latest === run) taken = true; }, () => {});
   let spread: Animation | undefined;
   if (from) void run.ready.then(() => { spread = wash(from); }, () => {});
   return run.finished.then(
@@ -110,4 +114,12 @@ export function swapView(change: () => void, kind: string, origin?: Origin): Pro
       delete html.dataset.wash;
     }
   });
+}
+
+/** A dock that mounts while a change of place is still running, after its new picture was taken (the Chat composer loads late, so the transition never held it), is
+ *  hidden under that transition and would pop in at its end: it comes in then instead, with the fade and the 8 px rise the other docks have (shell.css). */
+export function arriveAfterSwap(el: HTMLElement | null) {
+  if (!el || !latest || !taken || document.documentElement.dataset.vt !== 'screen' || !canMove()) return;
+  const arrive = () => el.animate({ opacity: [0, 1], transform: ['translateY(8px)', 'none'] }, { duration: 240, easing: CSS_EASE.out, fill: 'backwards' });
+  void latest.finished.then(arrive, arrive);
 }
