@@ -486,10 +486,13 @@ def _log_rows_land(monkeypatch):
     """A test's queued X-ray and recall-log rows (keepfold.logwriter) are written before its
     patches are undone and its temp folder can go; tests that read those files directly call
     logwriter.flush() first. A reader waits up to 30 s here, not the app's 2: a loaded test
-    machine can take longer than 2 s to write a row, and the test would read it stale."""
+    machine can take longer than 2 s to write a row, and the test would read it stale. Exit
+    waits as long: a stalled CI runner (CI, 25 Dec: frozen for over ten seconds) must not make a
+    test that waits on its own rows see "not written at exit"; a hang guard, not a contract."""
     from keepfold import logwriter
 
     monkeypatch.setattr(logwriter, "FLUSH_S", 30.0)
+    monkeypatch.setattr(logwriter, "EXIT_S", 120.0)
     yield
     logwriter.flush()
 

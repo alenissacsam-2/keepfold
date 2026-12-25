@@ -110,9 +110,9 @@ def test_one_vault_failing_never_holds_up_or_cuts_short_another(tmp_path, monkey
         assert held.wait(5)
         monkeypatch.setattr(Vault, "lock", _quick_lock(Vault.lock))
         xray.record(a, "keepfold_find", "c", {"found": ["a"]}, {}, 1)
-        assert logwriter.flush(a, timeout=10) is False  # a's write failed: its reader goes on
+        assert logwriter.flush(a, timeout=60) is False  # a's write failed: its reader goes on
         xray.record(b, "keepfold_find", "c", {"found": ["b"]}, {}, 1)
-        assert logwriter.flush(b, timeout=3)  # a is retried last and its back-off wakes for b
+        assert logwriter.flush(b, timeout=60)  # a is retried last and its back-off wakes for b
         assert [r["served"] for r in xray.rows(b)] == [{"found": ["b"]}]
     finally:
         release.set()

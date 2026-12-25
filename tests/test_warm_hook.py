@@ -17,6 +17,7 @@ import pytest
 
 from keepfold import brain_client, entry, flags, pids, prime, prime_hook, taint
 from keepfold.app import brain, status
+from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -361,16 +362,23 @@ def test_the_warm_hook_is_on_by_default(root, home):
     assert flags.warm_hook() is False
 
 
-def test_a_cold_row_skips_a_busy_lock_and_keeps_20(root):
+def test_a_cold_row_skips_a_busy_lock_and_keeps_20(root, monkeypatch):
     lock = root / ".keepfold" / "lock"  # another live process's write, as the hook sees it
     lock.parent.mkdir(exist_ok=True)
     lock.write_text(f"{os.getppid()} {time.time():.3f} {socket.gethostname()}")
-    start = time.monotonic()
-    try:
-        prime_hook.ring_add(root, {"c": "cold", "ms": 5})
-    finally:
-        lock.unlink()
-    assert time.monotonic() - start < 0.5 and not (root / prime_hook.RING).exists()
+    waits, real = [], Vault.lock  # the contract is the wait asked for: wall time overruns on load
+
+    def spy(self, timeout=5.0):
+        waits.append(timeout)
+        return real(self, timeout)
+
+    with monkeypatch.context() as m:
+        m.setattr(Vault, "lock", spy)
+        try:
+            prime_hook.ring_add(root, {"c": "cold", "ms": 5})
+        finally:
+            lock.unlink()
+    assert waits == [0.2] and not (root / prime_hook.RING).exists()
     for i in range(25):
         prime_hook.ring_add(root, {"c": "cold", "ms": i})
     assert [r["ms"] for r in prime_hook.ring(root)] == list(range(5, 25))
