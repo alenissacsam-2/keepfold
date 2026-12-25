@@ -48,6 +48,7 @@ from keepfold.cli import (
     study,
     toolkit,
     topics,
+    trust,
     vault_tools,  # noqa: F401
 )
 from keepfold.cli.backups import backup
@@ -151,6 +152,7 @@ for _name, _sub in (
     ("browse", browse.browse_app),
     ("llm", llm.llm_app),
     ("toolkit", toolkit.toolkit_app),
+    ("trust", trust.trust_app),
 ):
     app.add_typer(_sub, name=_name)
 

@@ -157,7 +157,8 @@
     "pack-{}",
     "pf-{}-{}",
     "primary",
-    "secondary"
+    "secondary",
+    "tr-{}"
   ],
   "src/screens/llm.tsx": [
     "llm-need",

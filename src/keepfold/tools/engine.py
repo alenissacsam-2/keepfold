@@ -24,6 +24,7 @@ from keepfold import (
     seams,
     share,
     taint,
+    trust,
     vault_format,
 )
 from keepfold import session as session_mod
@@ -223,6 +224,7 @@ class Engine:
         idx = index or self._index
         if self.over_mcp and not self.app_clicks and idx is not None:
             out |= self._withheld_lessons(idx)
+            out |= trust.pages(self.vault, self.log.view())  # pages an untrusted app wrote
         if (scopes := self._scopes()) is not None:
             out |= {p.stem for p in self.vault.note_paths("me")}
             books = getattr(idx, "playbook_scopes", {})
@@ -321,7 +323,11 @@ class Engine:
         if _code_changed():  # run no tool on mixed old and new modules
             return dict(RESTART_ERROR)
         perm, label = _action(name, kwargs)
-        if refused := self._gate(name, kwargs) or self._harvest_gate(name, kwargs, label):
+        if refused := (
+            self._gate(name, kwargs)
+            or self._harvest_gate(name, kwargs, label)
+            or self._untrusted_gate(perm)
+        ):
             return refused
         key = kwargs.get("key")
         # a result kept from before the vault was marked for a team must not skip the read gate
@@ -412,6 +418,17 @@ class Engine:
             "duplicate": True,
             "next": self._next(MORE_NEXT),
         }
+
+    def _untrusted_gate(self, perm: str) -> dict | None:
+        """The refusal of a write from an app the owner stopped trusting (keepfold.trust); reads
+        and the app's own clicks go through."""
+        blocked = (
+            self.over_mcp
+            and not self.app_clicks
+            and perm.removeprefix("keepfold_") in session_mod.WRITES
+            and trust.blocked(self.vault, self.sessions.client)
+        )
+        return trust.refusal(self.sessions.client) if blocked else None
 
     def _gate(self, name: str, kwargs: dict) -> dict | None:
         """Roles and the kill switch: a refusal result, or None to run the tool."""

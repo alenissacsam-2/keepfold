@@ -15,12 +15,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import events as _events
-from keepfold import foldcache
+from keepfold import foldcache, trust
 from keepfold.events import EventLog
 
 from .accumulator import _Acc
 from .facts import _BACK_KINDS, _facts
-from .folds import fold
+from .folds import fold, fold_last_questions
 from .items import _ask_fields
 from .states import ConceptState, MistakeState
 
@@ -167,6 +167,12 @@ def _folded(vault, today: str | None, high: Iterable[str] | None = None):
         )
     )
     pcs = problem_concepts(vault)
+    if trust.load(vault):
+        # shortcut: while an app is untrusted the fold runs over the log minus its events, from
+        # scratch each time and kept nowhere (the caches hold the whole log); upgrade to a
+        # cache keyed on the untrusted names if a vault lives long with one
+        evs = trust.counted(vault, list(EventLog(vault).iter_events()))
+        return fold_last_questions(evs, today or _events.local_day(datetime.now(UTC)), pcs, high)
     if (hit := foldcache.cold(vault, SPEC, _Ctx(None, pcs, high), token)) is not None:
         return hit  # a disk slot and the event files' tails: no view built
     view = EventLog(vault).view()

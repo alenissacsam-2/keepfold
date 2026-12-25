@@ -128,11 +128,13 @@ def _touched_ids(e: dict) -> list:
 
 def _xray_extra(settle: tuple, chat: str | None, xr: dict) -> dict:
     """The X-ray row's own keys: `asked` (the ids the AI app is asked about; `_asked_lately` reads
-    them back), `chat` (what ack_rate counts primes by) and `toolkit` (the skills shown)."""
+    them back), `chat` (what ack_rate counts primes by), `toolkit` (the skills shown) and `upto`
+    (the newest event it saw: since_last's cursor)."""
     return {
         "asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])],
         **({"chat": chat} if chat else {}),
         **({"toolkit": xr["toolkit"]} if xr.get("toolkit") else {}),
+        **({"upto": xr["upto"]} if "upto" in xr else {}),
     }
 
 
@@ -459,7 +461,12 @@ class PrimeTools:
         # a handoff note is taken, the morning letter is served once a day (the X-ray row this
         # call writes is what says so) and a capture line is shown once: a hit must not repeat
         served = result[1]["served"]
-        if not (served.get("handoff") or served.get("letter") or self._prime_capture):
+        if not (
+            served.get("handoff")
+            or served.get("letter")
+            or served.get("since")
+            or self._prime_capture
+        ):
             _cache_put(self, cache, k, mark, result)
         return result
 
@@ -487,6 +494,7 @@ class PrimeTools:
         prime_blocks.put_playbooks(self, p)
         prime_blocks.put_toolkit(self, p)
         prime_teacher.put_teacher(self, p)
+        prime_blocks.put_since(self, p, related_only)  # before Related, which skips its pages
         ids = _gated_ids(self, p, prime_blocks.related_ids(self, p), semantic)
         rel = prime_blocks.put_related_and_lately(self, p, ids)
         prime_blocks.put_visits(self, p, ids[: len(rel)])

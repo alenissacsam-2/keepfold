@@ -30,7 +30,7 @@ type Pack = { id: string; sizes: Size[] };
 type Prof = { profiles: { match: string; scopes: string[] }[]; unknown: string[] };
 type Data = {
   targets: Target[]; vault: boolean; instructions: string; skill_zip: string; skill_zip_found: boolean; skill_url: string; hide_ids: boolean;
-  skill_stale?: string[]; packs?: Pack[]; profiles?: Prof; scopes?: string[];
+  skill_stale?: string[]; packs?: Pack[]; profiles?: Prof; scopes?: string[]; untrusted?: string[];
 };
 
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
@@ -526,6 +526,27 @@ function Summary() {
   );
 }
 
+/* ---- Trusted apps: stop trusting an AI app (keepfold.trust). Its notes stay but leave every app's answers, its new saves are
+   refused, its grades leave your levels; ticking it again restores all of it. Saved at once, from this page only. ---- */
+function Trusted({ untrusted, seen }: { untrusted: string[]; seen: Seen[] | null }) {
+  const [off, setOff] = useState(() => new Set(untrusted));
+  useEffect(() => setOff(new Set(untrusted)), [untrusted]);
+  const names = [...new Set([...(seen ?? []).map((x) => x.client), ...off])].filter((a) => a !== 'keepfold-app' && a !== 'unknown').sort();
+  const change = (app: string) => async (on: boolean) => {
+    if (!(await post('/api/trust', { app, trusted: on }))) return false;
+    setOff((was) => { const next = new Set(was); if (on) next.delete(app); else next.add(app); return next; });
+    return true;
+  };
+  return (
+    <Panel title={t('Trusted apps')} id="connect-trust" note={t('what each AI app may save')}>
+      <p className="pad soft">{t('Untick an app to stop trusting it. Its notes stay, but Keepfold leaves them out of every app’s answers, refuses what it tries to save, and leaves its grades out of your levels. Tick it again and all of it comes back.')}</p>
+      {names.length ? names.map((a) => (
+        <PBox key={a} id={`tr-${a}`} label={t('Trust {app}', { app: a })} text={a} checked={!off.has(a)} change={change(a)} />
+      )) : <p className="pad soft">{t('No AI app has called Keepfold yet.')}</p>}
+    </Panel>
+  );
+}
+
 /* ---- Advanced: the agent profiles and the history of what each app borrowed. Folded, but kept in the page (keepMounted). ---- */
 function Advanced({ d, seen }: { d: Data; seen: Seen[] | null }) {
   return (
@@ -536,6 +557,7 @@ function Advanced({ d, seen }: { d: Data; seen: Seen[] | null }) {
       </Collapsible.Trigger>
       <Collapsible.Panel keepMounted>
         {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
+        {d.untrusted && <Trusted untrusted={d.untrusted} seen={seen} />}
         <Ledger d={d} seen={seen} />
       </Collapsible.Panel>
     </Collapsible.Root>

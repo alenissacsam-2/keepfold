@@ -55,6 +55,7 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/connect/path": "connect_path",
     "/api/connect/copied": "pack_copied",
     "/api/profiles": "profiles_set",
+    "/api/trust": "trust_set",
     "/api/llm/settings": "llm_settings",
     "/api/llm/load": "llm_load",
     "/api/llm/test": "llm_test",

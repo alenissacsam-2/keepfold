@@ -33,6 +33,7 @@ from keepfold import (
     pending,
     planner,
     reflect,
+    trust,
 )
 from keepfold import vault as vault_mod
 from keepfold.catalog import Catalog
@@ -180,7 +181,10 @@ def _open_build(
     gen = memo["gen"] if memo is not None else None
     exam = planner.exam_concepts(vault, catalog, day)
     states, mstates = _once(
-        memo, "fold", (gen, day, pc, exam), lambda: levels.fold(events, day, pc, exam)
+        memo,
+        "fold",
+        (gen, day, pc, exam, trust.load(vault)),
+        lambda: levels.fold(trust.counted(vault, events), day, pc, exam),
     )
     private, hidden = _closed(vault, catalog, notes, mstates)
     entries = [e for e in catalog.entries.values() if e.id not in hidden]
@@ -987,7 +991,9 @@ def open_ids(vault: Vault, now: datetime) -> set[str]:
     with _snapshot_parses(vault):
         notes = {k: list(read_notes(vault, k)) for k in Vault.KIND_DIRS}
     pc = levels.problem_concepts(vault)
-    _, mstates = levels.fold(events, day, pc, planner.exam_concepts(vault, catalog, day))
+    _, mstates = levels.fold(
+        trust.counted(vault, events), day, pc, planner.exam_concepts(vault, catalog, day)
+    )
     _, hidden = _closed(vault, catalog, notes, mstates)
     return set(_open_notes([n for ns in notes.values() for n in ns], hidden))
 

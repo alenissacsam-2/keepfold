@@ -9350,6 +9350,15 @@
     ],
     "plural": false
   },
+  "No AI app has called Keepfold yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "No AI app saved anything today.": {
     "where": [
       "app"
@@ -16789,6 +16798,24 @@
     ],
     "plural": false
   },
+  "Trust {app}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Trusted apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Try again": {
     "where": [
       "app",
@@ -17283,6 +17310,15 @@
     "files": [
       "src/dash/store.ts",
       "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Untick an app to stop trusting it. Its notes stay, but Keepfold leaves them out of every app’s answers, refuses what it tries to save, and leaves its grades out of your levels. Tick it again and all of it comes back.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -20678,6 +20714,15 @@
     "plural": false
   },
   "what each AI app may read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "what each AI app may save": {
     "where": [
       "app"
     ],

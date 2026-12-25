@@ -25,6 +25,7 @@ from keepfold import (
     procedures,
     profiles,
     render,
+    since_last,
     xray,
 )
 from keepfold.events import local_day
@@ -338,12 +339,16 @@ def related_ids(core, p: Pick) -> list[str]:
     from keepfold import topics
 
     notes, xs = p.notes, p.xs
-    p.shown = set(p.books) | {
-        m
-        for b in p.parts
-        if b.startswith(f"## {prime.ATTEMPT_HEAD}\n")
-        for m in re.findall(r"\[\[([^\]|#^]+)", b)
-    }
+    p.shown = (
+        set(p.books)
+        | set(p.xr["served"].get(since_last.ID, ()))
+        | {
+            m
+            for b in p.parts
+            if b.startswith(f"## {prime.ATTEMPT_HEAD}\n")
+            for m in re.findall(r"\[\[([^\]|#^]+)", b)
+        }
+    )
     # a date, an order or a service in the prompt filters and sorts the related pages
     # (keepfold.query), topped up past the pool by keyword within the range
     p.q = core._query(p.prompt)
@@ -489,3 +494,35 @@ def put_capture(core, p: Pick, related_only: bool, take: bool | None) -> None:
             p.parts.append(line)
             p.left[0] -= len(line) + 2
             core._prime_capture = True
+
+
+def put_since(core, p: Pick, related_only: bool) -> None:
+    """The "Since you last looked" block (keepfold.since_last): the pages added or changed since
+    this app's previous prime, at most MAX_LINES, each page once and none a block above served.
+    A full prime of the owner's own server only; nothing to say, no block. Titles are note text,
+    so framed and wrapped like Related's."""
+    if p.save:
+        p.xr["upto"] = p.evs[-1]["id"] if p.evs else ""  # the next prime's cursor (X-ray row)
+    if related_only or core.role != "owner":
+        return
+    since = since_last.last_look(core.vault, core.sessions.client)
+    if since is None:
+        return
+    served = {i for ids in p.xr["served"].values() for i in ids}
+    news = [
+        (i, what)
+        for i, what in since_last.changed(p.evs, since, p.notes)
+        if i not in served and i not in p.xs["mute"]
+    ]
+    lines = prime.fit(
+        [
+            f"- {what}: " + page_line(p, i, p.notes[i]["title"])[2:]
+            for i, what in news[: since_last.MAX_LINES]
+        ],
+        since_last.ID,
+        since_last.CAP,
+        p.left[0],
+    )
+    if lines:
+        p.put(since_last.HEAD, "\n".join(lines), since_last.ID, since_last.CAP, since_last.SAYS)
+        p.xr["served"][since_last.ID] = [i for i, _ in news[: len(lines)]]

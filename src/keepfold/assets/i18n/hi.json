@@ -3117,5 +3117,10 @@
   "Run `keepfold llm start` (or `keepfold app` → Setup → Start).": "`keepfold llm start` चलाएँ (या `keepfold app` → सेटअप → Start)।",
   "Free up space: a full disk stops Keepfold saving notes.": "जगह खाली करें: भरी डिस्क पर Keepfold नोट सहेज नहीं पाता।",
   "Run `keepfold init <vault>`.": "`keepfold init <vault>` चलाएँ।",
-  "Run `keepfold doctor --report` to share it.": "इसे साझा करने के लिए `keepfold doctor --report` चलाएँ।"
+  "Run `keepfold doctor --report` to share it.": "इसे साझा करने के लिए `keepfold doctor --report` चलाएँ।",
+  "Trusted apps": "विश्वसनीय ऐप",
+  "what each AI app may save": "हर AI ऐप क्या सेव कर सकता है",
+  "Untick an app to stop trusting it. Its notes stay, but Keepfold leaves them out of every app’s answers, refuses what it tries to save, and leaves its grades out of your levels. Tick it again and all of it comes back.": "किसी ऐप पर भरोसा बंद करने के लिए उसका निशान हटाएँ। उसके नोट बने रहते हैं, पर Keepfold उन्हें हर ऐप के जवाबों से बाहर रखता है, उसका नया सेव किया हुआ मना कर देता है और उसके ग्रेड आपके लेवल में नहीं गिनता। फिर से निशान लगाएँ तो सब वापस आ जाता है।",
+  "Trust {app}": "{app} पर भरोसा करें",
+  "No AI app has called Keepfold yet.": "किसी AI ऐप ने अभी तक Keepfold को कॉल नहीं किया।"
 }

@@ -189,6 +189,7 @@ OLD_NAMES = {
     "tonight",
     "tonight_undo",
     "touch",
+    "trust_set",
     "unlock",
     "update_apply",
     "update_back",

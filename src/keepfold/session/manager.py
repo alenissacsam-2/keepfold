@@ -241,6 +241,8 @@ class SessionManager:
         from the session, never from tool input."""
         payload = {
             "note": kind,
+            # the app that wrote it, from the MCP handshake: one server can serve several apps
+            **({"client": self.client[:100]} if self.client else {}),
             **({"concept": concept} if concept else {}),
             **({"change": change} if change else {}),
             **({"exposed": True} if s.exposed else {}),

@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from keepfold import chat_paths, levels, planner, render
+from keepfold import chat_paths, levels, planner, render, trust
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.textnorm import WORD_RE, normalize_for_search
@@ -346,10 +346,10 @@ def _fold_states(vault: Vault, catalog: Catalog, day: str) -> tuple[list, dict, 
     # planner.current_states, kept while its inputs are the same: the fold of a heavy user's
     # events took over a second of every answer
     high = planner.exam_concepts(vault, catalog, day)
-    key = (day, stamps, repr(sorted(pc.items())), tuple(sorted(high)))
+    key = (day, stamps, repr(sorted(pc.items())), tuple(sorted(high)), trust.load(vault))
     hit = _STATES.get(vault.root)
     if hit is None or hit[0] != key:
-        hit = _STATES[vault.root] = (key, levels.fold(events, day, pc, high))
+        hit = _STATES[vault.root] = (key, levels.fold(trust.counted(vault, events), day, pc, high))
     states, mistakes = hit[1]
     return events, pc, states, mistakes
 

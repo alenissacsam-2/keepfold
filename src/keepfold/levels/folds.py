@@ -19,6 +19,7 @@ from .states import FOLD_VERSION, STATES, ConceptState, MistakeState
 
 __all__ = (
     "fold",
+    "fold_last_questions",
     "mistakes_as_of",
     "predicted_p",
     "calibration",
@@ -42,6 +43,22 @@ def fold(
     Concepts in `high_retention` (tested by an exam soon) are scheduled at 0.90, others 0.85.
     This is the full fold, the reference the resumable one (`replay`) must equal.
     """
+    return _replayed(events, problem_concepts, version).result(today, high_retention or frozenset())
+
+
+def fold_last_questions(
+    events: Iterable[dict],
+    today: str,
+    problem_concepts: dict[str, str | list[str]] | None = None,
+    high_retention: set[str] | None = None,
+) -> tuple[dict[str, ConceptState], dict[str, MistakeState], dict[str, str]]:
+    """`fold`, and the last question asked on each concept (what `cached.last_questions` reads)."""
+    acc = _replayed(events, problem_concepts, FOLD_VERSION)
+    return (*acc.result(today, high_retention or frozenset()), dict(acc.last_q))
+
+
+def _replayed(events: Iterable[dict], problem_concepts, version: int) -> _Acc:
+    """The accumulator after every event of `events` (the part `fold` and its twin share)."""
     events = list(events)
     evs, its, resolver = items._stream(events, problem_concepts)
     acc = _Acc(problem_concepts, version)
@@ -53,7 +70,7 @@ def fold(
             acc._settle(ev.get("ref"))
         if it is not None:
             acc._take(it)
-    return acc.result(today, high_retention or frozenset())
+    return acc
 
 
 def mistakes_as_of(

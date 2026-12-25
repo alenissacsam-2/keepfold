@@ -420,7 +420,7 @@ class SetupRoutes:
     def connect(self) -> dict:
         """Connect: the AI apps, plus (with a vault) the context packs for web chats and the
         per-agent profiles."""
-        from keepfold import access, doctor, idmask, packs, profiles
+        from keepfold import access, doctor, idmask, packs, profiles, trust
 
         extra = {}
         if self.entry() is not None:
@@ -428,6 +428,7 @@ class SetupRoutes:
             extra = {
                 "packs": self.kept("packs", lambda: self._packs(v), idmask.active()),
                 "profiles": profiles.load(v),
+                "untrusted": sorted(trust.load(v)),
                 "scopes": list(access.SCOPES),
             }
         return {
@@ -494,6 +495,21 @@ class SetupRoutes:
         from keepfold import profiles
 
         return {"profiles": profiles.save(self._vault(), body)}  # body: {profiles, unknown}
+
+    def trust_set(self, body: dict) -> dict:
+        """Stop trusting an AI app, or trust it again (keepfold.trust); from the app only."""
+        from keepfold import trust
+        from keepfold.vault import VaultError
+
+        if not isinstance(body, dict) or set(body) != {"app", "trusted"}:
+            raise ValueError("send app and trusted only.")
+        app, on = body["app"], body["trusted"]
+        if not isinstance(app, str) or not isinstance(on, bool):
+            raise ValueError("app must be a name and trusted true or false.")
+        try:
+            return {"untrusted": trust.set_trusted(self._vault(), app, on)}
+        except VaultError as e:  # the app's own name, a blank name, too many: the owner's input
+            raise ValueError(str(e)) from e
 
     def connect_plan(self, body: dict) -> dict:
         if app_bundle.translocated():  # the configs would name a temporary path: Move first

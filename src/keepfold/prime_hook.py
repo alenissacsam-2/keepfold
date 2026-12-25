@@ -648,7 +648,7 @@ def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
     and leaves `box` empty (no traceback on stderr; the caller nudges instead)."""
     from datetime import UTC, datetime
 
-    from keepfold import access, origin, prime, profiles, xray
+    from keepfold import access, origin, prime, profiles, trust, xray
     from keepfold.events import EventLog
 
     try:
@@ -658,7 +658,7 @@ def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
         allow = None if scopes is None else (lambda p, h: access.scope_section(scopes, p, h))
         evs = list(EventLog(vault).iter_events())
         ai = origin.ai_pages(evs)
-        held = profiles.withheld(vault, scopes)
+        held = profiles.withheld(vault, scopes) | trust.withheld(vault)  # and untrusted apps' pages
         parts, left = prime.core(
             vault, prompt, evs, datetime.now(UTC), held, xr, allow, client, rank, seen is None
         )  # `letter`, first only

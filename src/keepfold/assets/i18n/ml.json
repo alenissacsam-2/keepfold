@@ -3116,5 +3116,10 @@
   "Run `keepfold llm start` (or `keepfold app` → Setup → Start).": "`keepfold llm start` പ്രവർത്തിപ്പിക്കൂ (അല്ലെങ്കിൽ `keepfold app` → സെറ്റപ്പ് → Start).",
   "Free up space: a full disk stops Keepfold saving notes.": "സ്ഥലം ഒഴിവാക്കൂ: ഡിസ്ക് നിറഞ്ഞാൽ Keepfold-ന് നോട്ടുകൾ സേവ് ചെയ്യാനാവില്ല.",
   "Run `keepfold init <vault>`.": "`keepfold init <vault>` പ്രവർത്തിപ്പിക്കൂ.",
-  "Run `keepfold doctor --report` to share it.": "പങ്കിടാൻ `keepfold doctor --report` പ്രവർത്തിപ്പിക്കൂ."
+  "Run `keepfold doctor --report` to share it.": "പങ്കിടാൻ `keepfold doctor --report` പ്രവർത്തിപ്പിക്കൂ.",
+  "Trusted apps": "വിശ്വസ്ത ആപ്പുകൾ",
+  "what each AI app may save": "ഓരോ AI ആപ്പിനും എന്ത് സേവ് ചെയ്യാം",
+  "Untick an app to stop trusting it. Its notes stay, but Keepfold leaves them out of every app’s answers, refuses what it tries to save, and leaves its grades out of your levels. Tick it again and all of it comes back.": "ഒരു ആപ്പിലുള്ള വിശ്വാസം നിർത്താൻ അതിന്റെ ടിക്ക് മാറ്റുക. അതിന്റെ നോട്ടുകൾ അവിടെത്തന്നെ ഉണ്ടാകും, പക്ഷേ Keepfold അവ എല്ലാ ആപ്പുകളുടെയും മറുപടികളിൽ നിന്ന് ഒഴിവാക്കും, അത് സേവ് ചെയ്യാൻ ശ്രമിക്കുന്നത് നിരസിക്കും, അതിന്റെ ഗ്രേഡുകൾ നിങ്ങളുടെ ലെവലുകളിൽ കണക്കാക്കില്ല. വീണ്ടും ടിക്ക് ചെയ്താൽ എല്ലാം തിരിച്ചുവരും.",
+  "Trust {app}": "{app} വിശ്വസിക്കുക",
+  "No AI app has called Keepfold yet.": "ഒരു AI ആപ്പും ഇതുവരെ Keepfold-നെ വിളിച്ചിട്ടില്ല."
 }
