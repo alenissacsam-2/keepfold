@@ -5,6 +5,7 @@ import { shownTitle } from '../titleText';
 import { createStore } from '../store';
 import { ApiError, dapi } from './api';
 import { BLOB, LIVE } from './mode';
+import { sameScene } from './brain/sameScene';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
@@ -101,7 +102,7 @@ function merge(cur: Home, d: Delta): Home {
     for (const id of d.pages.removed as string[]) by.delete(id);
     next.pages = (d.pages.order as string[]).map((id) => by.get(id)).filter((p): p is Page => !!p);
   }
-  if (d.brain) next.brain = d.brain.blob;
+  if (d.brain) next.brain = sameScene(cur.brain, d.brain.blob) ? cur.brain : d.brain.blob; // an unchanged blob keeps its identity: the 3D stage is not made again
   return next;
 }
 
