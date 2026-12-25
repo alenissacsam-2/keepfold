@@ -70,7 +70,7 @@ function catchUp() {
 export function useRoute(sections: Section[]) {
   const cur = useStore(route).current;
   useEffect(() => {
-    const f = () => { if (groupOf(location.hash) === 'dash') show(location.hash.slice(1)); }; // the app's hashes are its router's
+    const f = () => { if (groupOf(location.hash) === 'dash' && !location.hash.startsWith('#read=')) show(location.hash.slice(1)); }; // the app's hashes are its router's, #read= is the reader's (useDash)
     addEventListener('hashchange', f);
     catchUp();
     return () => removeEventListener('hashchange', f);

@@ -88,17 +88,23 @@ export function useDash(active: boolean) {
     if (active) enterPage('dash:' + cur);
   }, [active, cur]);
   useEffect(() => (active ? installKeys(() => sections) : undefined), [sections, active]);
-  // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31): the reader opens once the pages are in
+  // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31), a page just loaded or a window already open (it sets the hash, no reload): the reader opens once the pages are in
   const loaded = !!home;
   useEffect(() => {
-    const m = active && loaded && /^#read=(.+)$/.exec(location.hash);
-    if (!m) return;
-    try {
-      readerBus.open(decodeURIComponent(m[1]));
-    } catch {
-      /* a bad escape: no page */
-    }
-    history.replaceState(null, '', '#' + route.get().current);
+    if (!active || !loaded) return;
+    const open = () => {
+      const m = /^#read=(.+)$/.exec(location.hash);
+      if (!m) return;
+      try {
+        readerBus.open(decodeURIComponent(m[1]));
+      } catch {
+        /* a bad escape: no page */
+      }
+      history.replaceState(null, '', '#' + route.get().current);
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
   }, [loaded, active]);
   // the same element until the places, the current one or the page count change: a change of group re-renders the root, and React skips this whole subtree
   const count = home?.pages.length, places = sections.join();

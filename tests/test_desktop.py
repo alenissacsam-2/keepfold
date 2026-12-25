@@ -671,3 +671,38 @@ def test_the_logout_watch_mac_and_linux_never_holds_logout_up(monkeypatch):
     assert desktop._tray_host() is False
     owner[0] = "boom"
     assert desktop._tray_host() is False
+
+
+def test_a_loaded_window_gets_a_hash_for_a_hit_and_the_wrap_up_and_a_fresh_one_loads(gui, vault):
+    """The quick-capture hit and the tray's Wrap-up set the window's hash (the page opens the
+    reader or the page itself, no reload); a window never loaded, or one that cannot run script,
+    loads the address."""
+    seen = {}
+
+    def start(wv):
+        w = wv.windows[0]
+        w.evaluate_js = lambda js: w.calls.append(("js", js))
+        d = seen["desktop"]
+        d.fresh = False  # a hidden start is fresh until its first show
+        d.open_page("a b")
+        d.saves()
+        d.fresh = True
+        d.open_page("c")  # never loaded: the address, with the key
+        w.evaluate_js = lambda js: 1 / 0
+        d.saves()  # cannot run script: loaded
+        seen["calls"] = [c for c in w.calls if c != "show"]
+        FakeIcon.made[-1].item("Quit").action()
+        w.events.shown.set()
+        assert w.destroyed.wait(10)
+
+    gui(start)
+    orig = desktop.Desktop.__init__
+    desktop.Desktop.__init__ = lambda self, *a, **k: (orig(self, *a, **k), seen.update(desktop=self))[0]
+    try:
+        desktop.run(vault, hidden=True, echo=lambda s: None)
+    finally:
+        desktop.Desktop.__init__ = orig
+    js1, js2, (l1, url1), (l2, url2) = seen["calls"]
+    assert js1 == ("js", 'location.hash = "#read=a%20b"') and js2 == ("js", 'location.hash = "#tonight"')
+    assert l1 == l2 == "load" and "/?t=" in url1 and url1.endswith("#read=c")
+    assert "/manage?t=" in url2 and url2.endswith("#tonight")
