@@ -25,7 +25,7 @@
 
 <p align="center">
   <a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.20.0/keepfold-film.mp4">
-    <img src="docs/images/hero.png" width="1000" alt="The Keepfold paper-box mascot on three legs beside a card titled Kept once that lists 2nd-year CS, prefers Python and exam 12 Jan, saved as me/profile.md.">
+    <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
   </a>
 </p>
 
