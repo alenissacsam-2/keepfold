@@ -3,8 +3,12 @@ launches only the `keepfold` command."""
 
 import json
 import re
+import subprocess
+import zipfile
 import tomllib
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -99,3 +103,17 @@ def test_numpy_is_declared_because_the_core_imports_it():
         for p in (ROOT / "src" / "keepfold").rglob("*.py")
     )
     assert imports and any(re.match(r"numpy\b", d) for d in pyproject["project"]["dependencies"])
+
+
+@pytest.mark.slow
+def test_built_wheel_carries_license_and_third_party_notices(tmp_path):
+    """The wheel is what PyPI serves: its dist-info must hold LICENSE and THIRD_PARTY_NOTICES.md."""
+    subprocess.run(
+        ["uv", "build", "--wheel", "-o", str(tmp_path), str(ROOT)],
+        check=True,
+        capture_output=True,
+    )
+    (wheel,) = tmp_path.glob("keepfold-*.whl")
+    names = zipfile.ZipFile(wheel).namelist()
+    for needed in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        assert any(n.endswith(f".dist-info/licenses/{needed}") for n in names), needed
