@@ -67,12 +67,31 @@ def test_an_unchanged_blob_in_a_delta_keeps_the_engine_and_a_changed_one_makes_a
                 "kept",
                 f"[{HOST}.kfBrain === window.__eng, {HOST}.querySelector('canvas') === window.__canvas]",
             ),
+            E("pose0", f"window.__pose = {HOST}.kfBrain.camera"),
+            # every frame of the swap: how many canvases the stage holds, and how many are showing
+            E(
+                "watch",
+                f"window.__n = []; (function f() {{ window.__n.push([{HOST}.querySelectorAll('canvas').length, window.__eng !== {HOST}.kfBrain]); requestAnimationFrame(f); }})(); 1",
+            ),
             E("flip2", _delta("v3", big, other)),
             {"op": "until", "js": f"{HOST}.kfBrain !== window.__eng", "ms": 10000},
+            {"op": "until", "js": f"{HOST}.querySelectorAll('canvas').length === 1", "ms": 10000},
             E("made", f"!!{HOST}.kfBrain"),
+            E("pose1", f"{HOST}.kfBrain.camera"),
+            E("counts", "window.__n.map((x) => x[0])"),
+            E("canvas", f"{HOST}.querySelector('canvas') !== window.__canvas"),
         ],
         init=app(big),
     )
     v = out["by"]
     assert v["kept"] == [True, True] and v["made"] is True
+    assert (
+        min(v["counts"]) >= 1
+    )  # never a frame with no canvas: the old one stays until the new one has drawn
+    assert v["canvas"] is True  # the old canvas is gone
+    for k in ("pitch", "dist", "tx", "ty", "tz"):  # the view continues where it was
+        assert abs(v["pose1"][k] - v["pose0"][k]) < 0.05, k
+    assert (
+        abs(v["pose1"]["yaw"] - v["pose0"]["yaw"]) < 0.5
+    )  # (the idle spin may have turned it a little)
     assert out["errors"] == []

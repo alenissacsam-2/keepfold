@@ -36,6 +36,27 @@ function overlays(box: HTMLElement): number[][] {
   return out;
 }
 
+// every engine on the stage and its box: one, or two while a new one is built under the old one
+const layers = new Map<any, HTMLElement>();
+const FADE_MS = 180;
+/** `c` has drawn its first frame: it takes the front and every older engine fades out (opacity only) and is taken down. */
+function handover(el: HTMLElement, c: any) {
+  const box = layers.get(c);
+  if (!box) return;
+  const old = [...layers.keys()].filter((e) => e !== c), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.style.position = 'relative';
+  box.style.zIndex = '';
+  for (const e of old) {
+    const b = layers.get(e)!;
+    layers.delete(e);
+    const done = () => { e.destroy(); };
+    if (reduced) { done(); continue; }
+    b.style.zIndex = '1';
+    b.style.pointerEvents = 'none';
+    b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).finished.then(done, done);
+  }
+}
+
 export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
   const s = useStore(bk);
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
@@ -44,16 +65,18 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   const latest = useRef(D); // the engine's callbacks read the newest data, though the engine is made for one blob
   latest.current = D;
 
-  // the engine, made for one brain blob (a new one is made when the blob or its mesh changes, never for a poll that only touched pages) and taken down with it
+  // the engine, made for one brain blob (a new one is made when the blob or its mesh changes, never for a poll that only touched pages). A new one is built on a
+  // second box under the old one, starts where the old camera is, and takes over at its first frame: the old fades out over 180 ms (at once under reduced motion)
   useEffect(() => {
-    const eng = engine(), el = host.current!, D = latest.current;
+    const eng = engine(), el = host.current!, D = latest.current, prev = ctl.current;
     if (mesh === null) return; // the mesh is on its way: the next render makes the engine (false: it could not be fetched, so the mount throws and the map shows)
     let c: any, deep = false; // deep: the engine showed a picked page or region, so a bare overview now means it let go
     try {
       c = eng.mount(el, {
         brain: mesh ? { ...D.m.blob, mesh } : D.m.blob, pages: freshOf(D, enginePages(D.m)), today: D.m.day, colors: COLORS, archive: true, view: galaxy ? 'galaxy' : 'brain',
         mode: bk.get().lens ? 'memory' : 'activity', style: { quality: bk.get().look },
-        camera: seen && seen.galaxy === galaxy ? seen.camera : undefined,
+        camera: prev ? prev.camera : seen && seen.galaxy === galaxy ? seen.camera : undefined,
+        onFrame() { handover(el, c); },
         onHover(n: any, pos: any) { setTip(!n || !pos ? null : { id: String(n.id), x: pos.x, y: pos.y, site: n.kind === 'site' ? n : undefined }); },
         onSelect(n: any) {
           if (!n) return;
@@ -74,10 +97,21 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     }
     ctl.current = c;
     (el as HTMLElement & { kfBrain?: any }).kfBrain = c; // for the tests: the controller of the engine
-    return () => { seen = { camera: c.camera, galaxy: c.view() === 'galaxy' }; c.destroy(); ctl.current = null; setTip(null); };
+    const box = el.lastElementChild as HTMLElement;
+    layers.set(c, box);
+    if (prev) Object.assign(box.style, { position: 'absolute', inset: '0', zIndex: '0' }); // under the old one until it has drawn
     // the view it starts in is read once: a later switch is the effect below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [D.m.blob, mesh]); // eslint-disable-line react-hooks/exhaustive-deps -- D is read through `latest`
+
+  // leaving the page takes the engine (and any older one still fading) down
+  useEffect(() => () => {
+    const c = ctl.current;
+    if (c) seen = { camera: c.camera, galaxy: c.view() === 'galaxy' };
+    for (const e of [...layers.keys()]) { e.destroy(); layers.delete(e); }
+    ctl.current = null;
+    setTip(null);
+  }, []);
 
   // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
   useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);

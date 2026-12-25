@@ -3664,6 +3664,7 @@ void main() {
       }
       R.draw(F);
       overlay(t);
+      if (opts.onFrame) { const f = opts.onFrame; opts.onFrame = null; f(); }  // once: the first frame is drawn (the host swaps a remount in)
       if (busy) { dirty = true; schedule(); }
       else if (ambient() || trailsOn()) schedule();
       else lastT = 0;
@@ -5141,13 +5142,14 @@ void main() {
       // at the overview the camera re-frames for the new size; elsewhere it keeps its direction and target and the zoom it had
       // relative to the overview's fit (the idle turn leaves the overview, so a stage that grows or narrows must still fit)
       const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3), fit0 = home.dist;
+      const sized = W > 0;  // the first size is no change of size: a carried camera (opts.camera) keeps its zoom
       W = w; H = h; dpr = r;
       focal = H / 2 / Math.tan(FOV / 2);
       R.resize(w, h, r);
       if (W && H) {
         rehome();
         if (!camSet || atHome) { Object.assign(cam, home); camSet = true; }
-        else if (!anim && fit0 > 0) cam.dist = clampDist(cam.dist * home.dist / fit0);
+        else if (sized && !anim && fit0 > 0) cam.dist = clampDist(cam.dist * home.dist / fit0);
       }
       invalidate();
     }
