@@ -17,6 +17,7 @@ import Pickup from './Pickup';
 import ExportOffer from './ExportOffer';
 import Start, { useStepsLeft } from './Start';
 import Studying from './Studying';
+import Tasks from './Tasks';
 import Week from './Week';
 import { dueWeek, keptItems, onThisDay, weekDots } from './glance';
 
@@ -48,6 +49,7 @@ function Student() {
         <People />
         {live && <Asked />}
         <Pair />
+        <Tasks />
         <Goals />
         <Back />
       </div>

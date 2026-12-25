@@ -3257,5 +3257,27 @@
   "This stays on your computer. It can take a minute.": "यह आपके कंप्यूटर पर ही रहता है। इसमें एक मिनट लग सकता है।",
   "What is one thing about you that your AI apps should always know?": "आपके बारे में ऐसी एक बात क्या है जो आपके AI ऐप को हमेशा पता होनी चाहिए?",
   "What it adds": "यह क्या जोड़ता है",
-  "Your {name} history is in. One question.": "आपकी {name} हिस्ट्री आ गई। एक सवाल।"
+  "Your {name} history is in. One question.": "आपकी {name} हिस्ट्री आ गई। एक सवाल।",
+  "Career": "करियर",
+  "Coding and tools": "कोडिंग और टूल",
+  "Energy": "ऊर्जा",
+  "How you learn": "आप कैसे सीखते हैं",
+  "How you like answers": "आपको जवाब कैसे पसंद हैं",
+  "Last updated {day}": "आख़िरी बार {day} को बदला",
+  "Lines held per area, the thinnest first. Only counts and days are shown.": "हर क्षेत्र में रखी लाइनें, सबसे कम वाला पहले। सिर्फ़ गिनती और तारीख़ें दिखती हैं।",
+  "Mood": "मूड",
+  "Mood and energy, last 2 weeks": "मूड और ऊर्जा, पिछले 2 हफ़्ते",
+  "Nothing yet.": "अभी कुछ नहीं।",
+  "Nothing yet. Tell an AI app how your day felt, and Keepfold keeps the numbers.": "अभी कुछ नहीं। किसी AI ऐप को बताएँ कि आपका दिन कैसा रहा, Keepfold संख्याएँ रख लेगा।",
+  "Personal": "निजी",
+  "Strengths and values": "ताकत और मूल्य",
+  "Study and work": "पढ़ाई और काम",
+  "Tasks": "कार्य",
+  "What Keepfold knows about you": "Keepfold आपके बारे में क्या जानता है",
+  "Your computer and software": "आपका कंप्यूटर और सॉफ़्टवेयर",
+  "{n} line | {n} lines": {
+    "one": "{n} लाइन",
+    "other": "{n} लाइनें"
+  },
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day} को 5 में से {n}, पिछले 2 हफ़्तों की आख़िरी रीडिंग।"
 }

@@ -17,6 +17,7 @@ from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
 from keepfold.index import _edge_targets, _target, _wrap
+from keepfold.lint_facts import series_parts
 from keepfold.prime import PLAYBOOK_TAG
 from keepfold.tools.framing import _pin_day, _same_company, _unprivate
 from keepfold.tools.hints import MORE_NEXT
@@ -271,6 +272,12 @@ def _check_options(fields: dict) -> None:
         raise invalid("options must be a list of 2 to 6 strings of 80 characters or fewer.")
     if chosen is not None and (opts is None or chosen not in opts):
         raise invalid("chosen must be one of options (and needs options).")
+
+
+def _check_series(fields: dict) -> None:
+    """A note's or resource's `series` reads `<name>, N of M` (lecture 3 of 12), 1 <= N <= M."""
+    if "series" in fields and series_parts(fields["series"]) is None:
+        raise invalid('series must read like "Operating systems, 3 of 12".')
 
 
 def _link_forms(fields: dict) -> None:
@@ -810,6 +817,7 @@ class AddTools(SyllabusTools):
             _check_options(fields)
             review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)
             fields.setdefault("review_on", review_day.isoformat())
+        _check_series(fields)
         _link_forms(fields)
         if fields.get("source") is not None:
             if raw_text is not None:

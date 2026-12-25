@@ -56,3 +56,10 @@
 .abt-then-now { margin-top: 4px; }
 p.abt-then-meta { padding-top: 8px; }
 @media (max-width: 639.98px) { .abt-then-sec, .abt-then-lead, .abt-then-out .st-empty { padding-inline: 16px; } }
+
+/* About you > Mood and energy: two sparklines of the last 14 days (1 to 5), a label above each; ink on the panel, no colour carries meaning */
+.abt-sparks { display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 12px 24px 20px; }
+.abt-spark { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; max-width: 360px; color: var(--tx); }
+.abt-spark-l { font-size: 13.5px; font-weight: 560; color: var(--tx2); }
+.abt-spark svg { display: block; width: 100%; height: auto; }
+@media (max-width: 639.98px) { .abt-sparks { padding-inline: 16px; } }

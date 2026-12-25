@@ -3256,5 +3256,27 @@
   "This stays on your computer. It can take a minute.": "ഇത് നിങ്ങളുടെ കംപ്യൂട്ടറിൽ തന്നെ നിൽക്കും. ഒരു മിനിറ്റ് എടുത്തേക്കാം.",
   "What is one thing about you that your AI apps should always know?": "നിങ്ങളെക്കുറിച്ച് നിങ്ങളുടെ AI ആപ്പുകൾ എപ്പോഴും അറിയേണ്ട ഒരു കാര്യം എന്താണ്?",
   "What it adds": "ഇത് എന്തൊക്കെ ചേർക്കും",
-  "Your {name} history is in. One question.": "നിങ്ങളുടെ {name} ഹിസ്റ്ററി എത്തി. ഒരു ചോദ്യം."
+  "Your {name} history is in. One question.": "നിങ്ങളുടെ {name} ഹിസ്റ്ററി എത്തി. ഒരു ചോദ്യം.",
+  "Career": "കരിയർ",
+  "Coding and tools": "കോഡിങ്ങും ടൂളുകളും",
+  "Energy": "ഊർജം",
+  "How you learn": "നിങ്ങൾ പഠിക്കുന്ന രീതി",
+  "How you like answers": "ഉത്തരങ്ങൾ എങ്ങനെ വേണം",
+  "Last updated {day}": "അവസാനം മാറ്റിയത് {day}",
+  "Lines held per area, the thinnest first. Only counts and days are shown.": "ഓരോ മേഖലയിലും സൂക്ഷിച്ച വരികൾ, കുറവുള്ളത് ആദ്യം. എണ്ണവും തീയതിയും മാത്രമേ കാണിക്കൂ.",
+  "Mood": "മൂഡ്",
+  "Mood and energy, last 2 weeks": "മൂഡും ഊർജവും, കഴിഞ്ഞ 2 ആഴ്ച",
+  "Nothing yet.": "ഇതുവരെ ഒന്നുമില്ല.",
+  "Nothing yet. Tell an AI app how your day felt, and Keepfold keeps the numbers.": "ഇതുവരെ ഒന്നുമില്ല. ഒരു AI ആപ്പിനോട് നിങ്ങളുടെ ദിവസം എങ്ങനെയായിരുന്നെന്ന് പറയൂ; Keepfold സംഖ്യകൾ സൂക്ഷിക്കും.",
+  "Personal": "വ്യക്തിപരം",
+  "Strengths and values": "ശക്തികളും മൂല്യങ്ങളും",
+  "Study and work": "പഠനവും ജോലിയും",
+  "Tasks": "ജോലികൾ",
+  "What Keepfold knows about you": "Keepfold നിങ്ങളെക്കുറിച്ച് എന്തറിയാം",
+  "Your computer and software": "നിങ്ങളുടെ കമ്പ്യൂട്ടറും സോഫ്റ്റ്‌വെയറും",
+  "{n} line | {n} lines": {
+    "one": "{n} വരി",
+    "other": "{n} വരികൾ"
+  },
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day}-ന് 5-ൽ {n}, കഴിഞ്ഞ 2 ആഴ്ചയിലെ അവസാന റീഡിങ്."
 }

@@ -392,3 +392,9 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
 .hm-offer-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .hm-offer-ask .k-in { width: 100%; max-width: 60ch; }
 .hm-offer-acts { display: flex; gap: 8px; flex: none; }
+
+/* Tasks: the open loops as a checklist, one column (a 44 px row; the label takes the box's click, so the whole line ticks it) */
+.hm-tasks-list { display: block; }
+.hm-tasks .hm-task { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 0; cursor: pointer; }
+.hm-tasks .hm-task > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.hm-tasks .hm-task .k-box { margin-top: 1px; }
