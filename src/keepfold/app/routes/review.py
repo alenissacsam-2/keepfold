@@ -852,6 +852,7 @@ class ReviewRoutes:
 
     POST = {
         "/api/review/night": "review_night",
+        "/api/review/interview": "review_interview",
         "/api/review/chats": "review_chats",
         "/api/review/chats/file-all": "review_chats_file_all",
         "/api/review/contra": "review_contra",
@@ -932,6 +933,19 @@ class ReviewRoutes:
         out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
+        return self._answered()
+
+    def review_interview(self, body: dict) -> dict:
+        """{"id", "answer"?: text, "skip"?: true} on the "about you" interview card
+        (interview.status): the answer is saved as a confirmed me/ line (as a typed //fact:), a
+        skip settles the question with no line."""
+        from keepfold import interview
+
+        skip, answer = body.get("skip") is True, body.get("answer")
+        if skip == (answer is not None) or not isinstance(body.get("id"), str):
+            raise ValueError("send id and exactly one of answer or skip")
+        with self.reviewing:
+            interview.record(self._vault(), body["id"], None if skip else answer, self._today())
         return self._answered()
 
     def review_night(self, body: dict) -> dict:

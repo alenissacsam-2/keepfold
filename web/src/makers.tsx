@@ -199,7 +199,27 @@ export function makers(cx: Cx) {
         a(t('Dismiss'), t('Dismiss: {text}', { text: p.after }), 'n', go('dismiss', '/api/review/night', say('dismiss'), t('Dismissed. It will not be suggested again.')))],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, cx };
+  const ASK: Record<string, string> = { work: t('What do you study or work on?'), goals: t('What are you aiming for in the next few months?'), learn: t('How do you like to learn?'),
+    tools: t('Which tools and apps do you use most?'), schedule: t('What does your week look like, and when are you free?'), never: t('What should AI apps never do with or for you?') };
+  // the "about you" interview: one question, a text field and Save or Skip; the answer is read from the field when Save is clicked
+  const interview = (x: X): CardSpec => {
+    const ask = ASK[x.id] || x.text;
+    const field = (el: HTMLElement | null) => el?.querySelector<HTMLInputElement>('.rc-input') ?? null;
+    return {
+      id: `interview:${x.key}`, skip: `interview:${x.key}`, kind: t('A question about you'), where: t('Question {n} of {of}', { n: String(x.n), of: String(x.of) }), title: ask,
+      why: t('Keepfold knows little about you yet. Each answer you give is saved as a line you confirmed.'), change: t('Save writes your answer to your profile or preferences. Skip drops this question.'),
+      body: <input className="rc-input" type="text" aria-label={t('Your answer')} maxLength={300} />,
+      acts: [
+        { text: t('Save'), aria: t('Save your answer: {text}', { text: ask }), variant: 'primary', run: (el) => {
+          const f = field(el);
+          if (!f?.value.trim()) return f?.focus();
+          return act(cx, el, 'keep', '/api/review/interview', { id: x.id, answer: f.value }, t('Saved.'));
+        } },
+        a(t('Skip'), t('Skip: {text}', { text: ask }), undefined, go('dismiss', '/api/review/interview', { id: x.id, skip: true }, t('Skipped.'))),
+      ],
+    };
+  };
+  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, interview, cx };
 }
 type Makers = ReturnType<typeof makers>;
 

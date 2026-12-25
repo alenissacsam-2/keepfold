@@ -244,6 +244,15 @@
     ],
     "plural": false
   },
+  "A question about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "A second app already knows you. Your notes: {open} Everything else is in Setup.": {
     "where": [
       "app"
@@ -6143,6 +6152,15 @@
     ],
     "plural": false
   },
+  "How do you like to learn?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "How each part of Keepfold is doing, and what to do about a problem.": {
     "where": [
       "app"
@@ -7250,6 +7268,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold knows little about you yet. Each answer you give is saved as a line you confirmed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -12325,6 +12352,15 @@
     ],
     "plural": false
   },
+  "Question {n} of {of}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Questions": {
     "where": [
       "app",
@@ -13645,6 +13681,24 @@
     ],
     "plural": false
   },
+  "Save writes your answer to your profile or preferences. Skip drops this question.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Save your answer: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Save your work in it first.": {
     "where": [
       "app"
@@ -14790,6 +14844,7 @@
       "app"
     ],
     "files": [
+      "src/makers.tsx",
       "src/screens/appearance.tsx",
       "src/screens/setup.tsx"
     ],
@@ -14812,6 +14867,15 @@
     "files": [
       "src/App.tsx",
       "src/dash/App.tsx"
+    ],
+    "plural": false
+  },
+  "Skip: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -14839,6 +14903,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Skipped.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -18076,6 +18149,15 @@
     ],
     "plural": false
   },
+  "What are you aiming for in the next few months?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "What are you learning?": {
     "where": [
       "app"
@@ -18223,6 +18305,24 @@
     ],
     "plural": false
   },
+  "What do you study or work on?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "What does your week look like, and when are you free?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "What each AI app borrowed from Keepfold this week": {
     "where": [
       "app"
@@ -18283,6 +18383,15 @@
     ],
     "files": [
       "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "What should AI apps never do with or for you?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -18595,6 +18704,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Which tools and apps do you use most?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -19089,7 +19207,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/SpotCheck.tsx"
+      "src/dash/study/SpotCheck.tsx",
+      "src/makers.tsx"
     ],
     "plural": false
   },

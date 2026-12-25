@@ -13,6 +13,7 @@ __all__ = (
     "QUOTED_DAYS",
     "PAGES",
     "SHOWN",
+    "INTERVIEW_BELOW",
     "COS",
     "JACCARD",
     "MARGIN",
@@ -60,6 +61,7 @@ QUOTED_DAYS = 30  # tools.limits.GUESS_DAYS; a quoted guess this old asks Still 
 # claim page; the order is the guess for an old line with no `me/<page>` tag
 PAGES = (*claims.PAGES, "portrait", "teaching-contract")
 SHOWN = 300  # characters of a line shown
+INTERVIEW_BELOW = 12  # the about-you interview card shows only while the brain has fewer live lines
 COS = 0.72  # cosine (warm embedder) from which two lines say about the same thing
 JACCARD = 0.6  # the same for word overlap, when the embedder is not loaded
 # `collision`'s cosine guess must beat the page's next line by this much: lifecycle bench (5

@@ -3135,5 +3135,18 @@
   "Study days: {title}": "പഠന ദിവസങ്ങൾ: {title}",
   "Loops due": "തീർക്കാനുള്ള ലൂപ്പുകൾ",
   "Decisions to review": "പുനഃപരിശോധിക്കേണ്ട തീരുമാനങ്ങൾ",
-  "Planned {said}, did {did}": "ആസൂത്രണം {said}, ചെയ്തത് {did}"
+  "Planned {said}, did {did}": "ആസൂത്രണം {said}, ചെയ്തത് {did}",
+  "A question about you": "നിങ്ങളെക്കുറിച്ചുള്ള ഒരു ചോദ്യം",
+  "Keepfold knows little about you yet. Each answer you give is saved as a line you confirmed.": "Keepfold-ന് ഇതുവരെ നിങ്ങളെക്കുറിച്ച് കുറച്ചേ അറിയൂ. നിങ്ങൾ നൽകുന്ന ഓരോ ഉത്തരവും നിങ്ങൾ ഉറപ്പിച്ച വരിയായി സേവ് ചെയ്യപ്പെടും.",
+  "Question {n} of {of}": "ചോദ്യം {n} / {of}",
+  "Save writes your answer to your profile or preferences. Skip drops this question.": "സേവ് ചെയ്താൽ നിങ്ങളുടെ ഉത്തരം പ്രൊഫൈലിലോ ഇഷ്ടങ്ങളിലോ എഴുതപ്പെടും. ഒഴിവാക്കിയാൽ ഈ ചോദ്യം ഒഴിവാകും.",
+  "Save your answer: {text}": "ഉത്തരം സേവ് ചെയ്യുക: {text}",
+  "Skip: {text}": "ഒഴിവാക്കുക: {text}",
+  "Skipped.": "ഒഴിവാക്കി.",
+  "What do you study or work on?": "നിങ്ങൾ എന്താണ് പഠിക്കുന്നത്, അല്ലെങ്കിൽ എന്തിലാണ് ജോലി ചെയ്യുന്നത്?",
+  "What are you aiming for in the next few months?": "വരുന്ന കുറച്ച് മാസങ്ങളിൽ നിങ്ങളുടെ ലക്ഷ്യം എന്താണ്?",
+  "How do you like to learn?": "നിങ്ങൾക്ക് എങ്ങനെ പഠിക്കാനാണ് ഇഷ്ടം?",
+  "Which tools and apps do you use most?": "ഏതെല്ലാം ടൂളുകളും ആപ്പുകളുമാണ് നിങ്ങൾ ഏറ്റവും കൂടുതൽ ഉപയോഗിക്കുന്നത്?",
+  "What does your week look like, and when are you free?": "നിങ്ങളുടെ ആഴ്ച എങ്ങനെയാണ്, എപ്പോഴാണ് നിങ്ങൾ ഫ്രീ ആയിരിക്കുന്നത്?",
+  "What should AI apps never do with or for you?": "AI ആപ്പുകൾ നിങ്ങളോടൊപ്പമോ നിങ്ങൾക്കുവേണ്ടിയോ ഒരിക്കലും എന്തു ചെയ്യരുത്?"
 }

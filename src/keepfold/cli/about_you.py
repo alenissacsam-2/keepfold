@@ -243,3 +243,31 @@ def voice_measure(
             f"{n.get('withdrawn', 0)} withdrawn; they wait for your Approve in the Keepfold "
             "app (Needs you)."
         )
+
+
+@app.command("interview")
+@cli_command
+def interview_cmd(vault: VaultOpt = None) -> None:
+    """Six short questions about you, one at a time; each answer is saved as a line you confirmed.
+
+    Type `skip` to pass a question, `stop` (or Ctrl+C) to quit and pick up here next time."""
+    from keepfold import interview
+    from keepfold.events import local_day
+
+    v = open_vault(vault)
+    while nxt := interview.status(v)["next"]:
+        typer.echo(f"\n{nxt['n']} of {len(interview.QUESTIONS)}: {nxt['text']}")
+        try:
+            said = typer.prompt("  answer, skip or stop", default="", show_default=False).strip()
+        except typer.Abort:
+            said = "stop"
+        if said.lower() == "stop":
+            typer.echo("Stopped. `keepfold interview` picks up here.")
+            return
+        try:
+            interview.record(
+                v, nxt["id"], None if said.lower() == "skip" else said, local_day(datetime.now(UTC))
+            )
+        except ValueError as e:
+            typer.echo(f"  {e}")  # the same question is asked again
+    typer.echo("\nThat is all six. Thank you.")

@@ -77,6 +77,7 @@ function Needs({ d }: { d: any }) {
   const specs: CardSpec[] = [
     ...todayCards(d, m).map(chipped),
     ...(d.night || []).map(m.night),
+    ...(d.interview || []).map(m.interview),
     ...rest('pending', d.pending).map((p) => chipped(m.pending(p))),
     ...(d.expired || []).map((x: any) => chipped(m.expired(x))),
     ...stale.map((x) => chipped(m.stale(x))),

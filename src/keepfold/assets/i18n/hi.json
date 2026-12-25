@@ -3136,5 +3136,18 @@
   "Study days: {title}": "पढ़ाई के दिन: {title}",
   "Loops due": "बाकी लूप",
   "Decisions to review": "समीक्षा के फ़ैसले",
-  "Planned {said}, did {did}": "योजना {said}, किया {did}"
+  "Planned {said}, did {did}": "योजना {said}, किया {did}",
+  "A question about you": "आपके बारे में एक सवाल",
+  "Keepfold knows little about you yet. Each answer you give is saved as a line you confirmed.": "Keepfold अभी आपके बारे में कम जानता है। आपका हर जवाब एक ऐसी पंक्ति के रूप में सेव होता है जिसे आपने पक्का किया है।",
+  "Question {n} of {of}": "सवाल {n} / {of}",
+  "Save writes your answer to your profile or preferences. Skip drops this question.": "सेव करने पर आपका जवाब आपकी प्रोफ़ाइल या पसंद में लिखा जाता है। छोड़ें पर यह सवाल हट जाता है।",
+  "Save your answer: {text}": "जवाब सेव करें: {text}",
+  "Skip: {text}": "छोड़ें: {text}",
+  "Skipped.": "छोड़ दिया।",
+  "What do you study or work on?": "आप क्या पढ़ते हैं या किस पर काम करते हैं?",
+  "What are you aiming for in the next few months?": "अगले कुछ महीनों में आपका लक्ष्य क्या है?",
+  "How do you like to learn?": "आपको सीखना किस तरह पसंद है?",
+  "Which tools and apps do you use most?": "आप कौन से टूल और ऐप सबसे ज़्यादा इस्तेमाल करते हैं?",
+  "What does your week look like, and when are you free?": "आपका हफ़्ता कैसा रहता है, और आप कब खाली होते हैं?",
+  "What should AI apps never do with or for you?": "AI ऐप्स को आपके साथ या आपके लिए कभी क्या नहीं करना चाहिए?"
 }

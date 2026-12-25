@@ -45,6 +45,7 @@ _BOARD_ORDER = (
     "retire_asks",
     "imports",
     "unsafe",
+    "interview",
     guarded.OUTSIDE,
     "crowded",
     "unhealthy",
@@ -260,6 +261,17 @@ def _unsafe_cards(ctx: _Context) -> list[dict]:
     ]
 
 
+def _interview_cards(ctx: _Context) -> list[dict]:
+    """The "about you" interview's next question, while the brain is still young (fewer than
+    INTERVIEW_BELOW live lines) and a question is unsettled. Never one of Today's 5."""
+    from keepfold import interview
+
+    nxt = interview.status(ctx.vault)["next"]
+    if not nxt or len(ctx.rows) >= limits.INTERVIEW_BELOW:
+        return []
+    return [{**nxt, "key": nxt["id"], "of": len(interview.QUESTIONS)}]
+
+
 def _outside_cards(ctx: _Context) -> list[dict]:
     return [
         {
@@ -353,6 +365,7 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     boards["retire_asks"] = _retire_cards(ctx)
     boards["imports"] = _import_cards(ctx)
     boards["unsafe"] = _unsafe_cards(ctx)
+    boards["interview"] = _interview_cards(ctx)
     boards[guarded.OUTSIDE] = _outside_cards(ctx)
     boards["crowded"], boards["unhealthy"], boards["unused"] = _capped_cards(ctx)
     boards["promote"] = _pin_cards(ctx)
@@ -372,7 +385,9 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
             "paused": paused,
             "count": len(today_),  # the badge counts only Today's 5 still unanswered
             "guesses": len(boards["pending"]) + len(_guess_ids(boards)),  # cards about a guess
-            "more": sum(len(cards_) for cards_ in boards.values()),
+            "more": sum(
+                len(c) for k, c in boards.items() if k != "interview"
+            ),  # a question is no chore
         }
     )
 
