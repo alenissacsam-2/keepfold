@@ -338,3 +338,16 @@ def test_the_daily_check_sends_counts_only_once_on(tmp_path, monkeypatch):
     assert desktop.daily_notes(tmp_path, MORNING - timedelta(hours=3)) == []  # 05:30
     screen[0] = True
     assert desktop.daily_notes(tmp_path, MORNING) == []  # a full-screen app: it waits
+
+
+def test_the_backlog_line_gives_the_time_left_from_measured_runs(tmp_path):
+    v = a_night(tmp_path)
+    led = ledger.Ledger(v)
+    led.run("extract", "2026-11-27", 1000.0, 1300.0, "ok", {"chats": 3})  # 100 s a chat
+    led.close()
+    # one chat is left: 100 s is "about 2 min"
+    assert texts(letter.build(v, MORNING))[-1] == "1 chat left to read, about 2 min left."
+    led = ledger.Ledger(v)
+    led.run("extract", "2026-11-27", 2000.0, 2000.0, "ok", {"chats": 0})  # no chat read: no rate
+    led.close()
+    assert texts(letter.build(v, MORNING))[-1] == "1 chat left to read, about 2 min left."

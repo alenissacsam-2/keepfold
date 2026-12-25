@@ -288,7 +288,7 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
     const list = (view === 'left' ? nodes.filter((c) => c.state !== 'solid').sort(weak) : nodes.filter((c) => c.next_due && String(c.next_due).slice(0, 10) <= today).sort((a, b) => String(a.next_due).localeCompare(String(b.next_due)) || weak(a, b)));
     body = list.length
       ? <><ul className="st4-clist">{(all ? list : list.slice(0, SHOWN)).map(row)}</ul>{list.length > SHOWN && showAll(list.length)}</>
-      : <p className="t-soft st4-pad">{view === 'left' ? t('Every concept here is solid.') : t('Nothing is due.')}</p>;
+      : <p className="t-soft st4-pad">{view === 'left' ? t('Every concept here is solid.') : t('Nothing is due to review.')}</p>;
   }
   return (
     <Tile as="section" className="st4-tile st4-flush st4-concepts" data-k="concepts" aria-labelledby="st4-k-h">

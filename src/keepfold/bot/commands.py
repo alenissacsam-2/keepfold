@@ -38,7 +38,7 @@ def _due(app, st: dict, arg: str) -> str:
     for r in rows[:SHOWN]:
         title = plain(r["title"], 80)
         out.append(f"Due: {'a loop' if claims.unsafe(title) or not title else title}")
-    return "\n".join(out) or "Nothing is due."
+    return "\n".join(out) or "Nothing is due today."
 
 
 def _card(app, cid: str) -> dict | None:
