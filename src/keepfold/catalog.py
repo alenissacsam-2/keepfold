@@ -14,6 +14,7 @@ import io
 import re
 import threading
 import unicodedata
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -106,6 +107,21 @@ def page_slug(title: str) -> str:
         return s
     read = _read_aloud(title)
     return f"{read[:40].rstrip('-')}-{old[2:8]}" if read else old
+
+
+def existing_id(title: str, exists: Callable[[str], bool]) -> str:
+    """The id a find-or-create gives `title`: `page_slug`, or the old t-<hex> id (`legacy_slug`)
+    when a page of that id exists (`exists(slug)`) and one of the new id does not. Every caller
+    that derives an id from a title to look a page up or make it goes through here, so a page
+    made before readable names is found again, never made twice."""
+    new, old = page_slug(title), legacy_slug(title)
+    return old if old and not exists(new) and exists(old) else new
+
+
+def inbox_key(text: str) -> str:
+    """The id of an inbox line (`inbox:<key>`): it never changed with readable names, so an answer
+    stored under it still finds it."""
+    return legacy_slug(text) or page_slug(text)
 
 
 def _yaml() -> YAML:
@@ -374,6 +390,7 @@ class Catalog:
             ]  # a hand-written area may be unknown
             areas = [a for a in dict.fromkeys(areas) if a != parent]
             prefix = f"{parent}." if kind == "area" else ""
+            slug = existing_id(title, lambda s: (prefix + s)[:81].rstrip("-.") in self.entries)
             base = (prefix + slug)[:81].rstrip("-.")
             # adopting registers the existing note as is, so near-duplicates are not checked
             dups = [] if adopt or force else self._near_duplicates(kind, [title, *aliases], parent)
@@ -708,7 +725,7 @@ def sync(vault: Vault, if_changed: bool = False) -> dict[str, list[str]]:
 def inbox_add(vault: Vault, name: str, context: str = "") -> str:
     """Park an unknown concept name in inbox.md; returns its 'inbox:<slug>' object id."""
     name = " ".join(str(name).split())
-    slug = page_slug(name)
+    slug = inbox_key(name)
     if not slug:
         raise VaultError("invalid_argument", "The name needs at least one letter or digit.")
     context = " ".join(str(context).split())

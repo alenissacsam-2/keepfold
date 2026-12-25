@@ -37,14 +37,14 @@ FIRST_STEPS = (
 
 def _today_line(it: dict) -> str:
     from keepfold import levels
-    from keepfold.catalog import page_slug
+    from keepfold.catalog import legacy_slug, page_slug
 
     state = it["state"]
     head = f"{levels.GLYPH[state]} {levels.LABEL[state]}" if state else "- Plan step"
     # the id only when it says something the title doesn't ("Sorting", not "Sorting (sorting)")
     name = (
         it["title"]
-        if not it["id"] or page_slug(it["title"]) == it["id"]
+        if not it["id"] or it["id"] in (page_slug(it["title"]), legacy_slug(it["title"]))
         else f"{it['title']} ({it['id']})"
     )
     return f"{head}: {name} [{it['why']}]"

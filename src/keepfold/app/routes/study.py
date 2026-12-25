@@ -27,9 +27,9 @@ from datetime import UTC, date, datetime
 
 from keepfold import learning_eval, planner, study_review
 from keepfold.app.routes._common import NotFound
-from keepfold.catalog import page_slug
+from keepfold.catalog import existing_id
 from keepfold.events import EventLog
-from keepfold.vault import VaultError
+from keepfold.vault import Vault, VaultError
 
 
 class StudyRoutes:
@@ -165,7 +165,9 @@ class StudyRoutes:
         title, kind = self._path_title(body["title"]), body["kind"]
         if kind not in self.PATH_KINDS:
             raise ValueError("kind must be placement, coursework or plan.")
-        key = page_slug(title) if kind == "plan" else kind
+        root = self.need_root()
+        paths = {str(n.fields.get("path")) for n in Vault(root).iter_notes("track")}
+        key = existing_id(title, paths.__contains__) if kind == "plan" else kind
         if kind == "plan" and key in self.PATH_KINDS:
             key += "-plan"  # a plan named "Placement" stays a plan, not the placement path
         fields = {"path": key, "status": "active"}
@@ -173,7 +175,6 @@ class StudyRoutes:
             fields["deadline"] = self._goal_day(body["deadline"])
         if not fields["path"]:
             del fields["path"]  # a title with no letter or digit: a path of its own id
-        root = self.need_root()
         with self.reviewing:
             out = self._ambient_call(
                 root,
