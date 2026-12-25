@@ -99,7 +99,7 @@ _INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu".split())
 _INDIC_SLOT = _INDIC_NEG | _INDIC_POS
 # Malayalam also negates the last word by a suffix (വിൽക്കുന്നു / വിൽക്കുന്നില്ല)
 _ML_NEG = re.compile(r"(?:ില്ല|ല്ല|[ia]lla)$")
-# English words that end like a Manglish "illa"; shortcut: a fixed list, add a word when one shows up
+# English words ending like a Manglish "illa" (shortcut: fixed list, add words as found)
 _ENGLISH_ILLA = frozenset(
     "gorilla vanilla villa guerrilla flotilla tortilla chinchilla godzilla".split()
 )
