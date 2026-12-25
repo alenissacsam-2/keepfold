@@ -1,8 +1,8 @@
 """Conflict copies a sync tool leaves beside a file two devices changed (Syncthing, OneDrive,
-Dropbox): `original` names the file a copy stands for, `find` lists a vault's copies for
-`keepfold doctor` and `keepfold lint`. The event log reads its copies itself (events._merged).
-`sync_service` names the sync service a vault folder sits in, and `offline` counts
-its cloud placeholders (Windows; "not checked" elsewhere)."""
+Dropbox, Google Drive's and Explorer's "name (1)"): `original` names the file a copy stands for,
+`find` lists a vault's copies for `keepfold doctor`, `keepfold lint` and the Review card. The
+event log reads its copies itself (events._merged). `sync_service` names the sync service a vault
+folder sits in, and `offline` counts its cloud placeholders (Windows; "not checked" elsewhere)."""
 
 from __future__ import annotations
 
@@ -28,16 +28,20 @@ _DROPBOX = re.compile(
 # holds an upper-case letter, as Windows shows it; page ids are all lower case, so a page's
 # own hyphens never read as one.
 _PC = re.compile(r"(?=[^.]*[A-Z])[A-Za-z0-9-]{1,15}(?:-\d{1,3})?")
+# Google Drive and Explorer: <name> (1).<ext>; like OneDrive's, a copy only beside its original
+_NUMBERED = re.compile(r"(?P<stem>.+) \(\d{1,3}\)")
 
 
 def original(name: str, siblings: Container[str] = ()) -> str | None:
     """The file name a sync conflict copy called `name` stands for, or None when it is not
-    one. A OneDrive name counts only when that file is among `siblings` (the names in its
-    folder): `<name>-<PC>` alone is an ordinary name too."""
+    one. A OneDrive or numbered name counts only when that file is among `siblings` (the names
+    in its folder): `<name>-<PC>` and `<name> (1)` alone are ordinary names too."""
     for rx in (_SYNCTHING, _DROPBOX):
         if m := rx.fullmatch(name):
             return m["stem"] + (m["ext"] or "")
     stem, ext = os.path.splitext(name)
+    if (m := _NUMBERED.fullmatch(stem)) and m["stem"] + ext in siblings:
+        return m["stem"] + ext
     i = stem.find("-")
     while i > 0:
         if _PC.fullmatch(stem[i + 1 :]) and stem[:i] + ext in siblings:
@@ -139,16 +143,18 @@ def sync_service(root: Path) -> str | None:
         return "iCloud (Desktop & Documents)"
     if attributes(root) & SYNC_ATTRS:
         return CLOUD
-    if found := find(root):
-        name = found[0][0].rpartition("/")[2]
-        return (
-            "Syncthing"
-            if _SYNCTHING.fullmatch(name)
-            else "Dropbox"
-            if _DROPBOX.fullmatch(name)
-            else "OneDrive"
-        )
-    return None
+    return next((svc for copy, _ in find(root) if (svc := _copy_service(copy))), None)
+
+
+def _copy_service(copy: str) -> str | None:
+    """The service a conflict copy's name belongs to. A numbered copy (`name (1)`) is what
+    Explorer makes too, so it names none."""
+    name = copy.rpartition("/")[2]
+    if _SYNCTHING.fullmatch(name):
+        return "Syncthing"
+    if _DROPBOX.fullmatch(name):
+        return "Dropbox"
+    return None if _NUMBERED.fullmatch(os.path.splitext(name)[0]) else "OneDrive"
 
 
 def _in_icloud_documents(root: Path) -> bool:

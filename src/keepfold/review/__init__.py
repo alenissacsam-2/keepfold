@@ -49,8 +49,8 @@ they are), `changes` and `claim_rows` (reading the log and the rows), `near_copi
 retired or asked about), `repeats`, `aging` and `pin_core` (lines that came back or went stale),
 `monthly_cap` (crowded, unused and unhealthy), `guarded` (unsafe and outside lines), `siblings`
 (what else a flagged line's chat wrote), `inbox` and `producers` (waiting lines and the
-accept/reject ledger), `contra_flags` and `board` (the view),
-`cached` (the fold memos).
+accept/reject ledger), `contra_flags` and `board` (the view), `sync_card` (the sync copies card,
+which the app's Review adds), `cached` (the fold memos).
 """
 
 from keepfold import pkgforward
@@ -73,6 +73,7 @@ from . import (
     repeats,
     siblings,
     similarity,
+    sync_card,
 )
 
 # Lowest layer first. A module reads its siblings by module name, at call time.
@@ -92,6 +93,7 @@ _SUBMODULES = (
     inbox,
     producers,
     contra_flags,
+    sync_card,
     board,
     cached,
 )

@@ -560,6 +560,7 @@ class _Reader:
     def __init__(self, vault: Vault, idx, events: list, *, hidden: bool):
         self.idx = idx
         self.ai, self.held = origin.ai_for(vault), _ai_lines(vault, events)
+        self.apps = origin.ai_apps(events)
         notes = idx._notes
         if hidden:  # a private page is a marker row in the index
             from keepfold import ask
@@ -620,6 +621,7 @@ class _Reader:
             "title": n.get("title") or x["page"],
             "own": own,
             "origin": tag,
+            "app": self.apps.get(x["page"], "") if tag == origin.AI else "",
             "private": x["page"] in self.idx._private,
             "date": topics.page_date(x["page"], n.get("fields") or {}, n["body"]),
         }
@@ -664,8 +666,8 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
     only for the app's own Review; every other caller leaves it False and never sees
     one. Each: `pid`, `id` (the event's), `day`, `by`,
     `a` (the owner's own side) and `b`, each {page, line, text (plain, at most 160 characters),
-    title, date, origin, own, private}; `private` on the flag too. Text is note text: the
-    caller escapes or wraps it."""
+    title, date, origin, app (the AI app that wrote an AI page, or ""), own, private}; `private`
+    on the flag too. Text is note text: the caller escapes or wraps it."""
     events = list(events if events is not None else EventLog(vault).iter_events())
     flags = [(e, p, False) for e, p in live(events, today)]
     if private:

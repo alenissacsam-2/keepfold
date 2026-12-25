@@ -3237,5 +3237,22 @@
   "Go back to {title} first: never passed": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഇതുവരെ വിജയിച്ചിട്ടില്ല",
   "Go back to {title} first: not solid yet": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഇതുവരെ ഉറച്ചിട്ടില്ല",
   "Go back to {title} first: needs a refresh": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: ഒന്നുകൂടി പുതുക്കണം",
-  "Go back to {title} first: likely forgotten": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: മറന്നിരിക്കാം"
+  "Go back to {title} first: likely forgotten": "ആദ്യം {title} ലേക്ക് മടങ്ങുക: മറന്നിരിക്കാം",
+  "Settle": "തീർപ്പാക്കുക",
+  "Settle adds the new lines of a copy to its page and removes the copy, or only removes a copy with the same text. A copy with other changes stays: open both, keep what you want in the original, and delete the copy.": "‘തീർപ്പാക്കുക’ ഒരു കോപ്പിയുടെ പുതിയ വരികൾ അതിന്റെ പേജിൽ ചേർത്ത് കോപ്പി നീക്കും, അല്ലെങ്കിൽ ഒരേ ടെക്സ്റ്റുള്ള കോപ്പി മാത്രം നീക്കും. മറ്റ് മാറ്റങ്ങളുള്ള കോപ്പി അവശേഷിക്കും: രണ്ടും തുറന്ന് വേണ്ടത് യഥാർത്ഥ പേജിൽ സൂക്ഷിച്ച് കോപ്പി ഇല്ലാതാക്കുക.",
+  "Settle the sync copies": "സിങ്ക് കോപ്പികൾ തീർപ്പാക്കുക",
+  "Settled.": "തീർപ്പാക്കി.",
+  "Sync copies": "സിങ്ക് കോപ്പികൾ",
+  "Two computers changed a page, and your sync tool kept both. Keepfold reads only the original.": "രണ്ട് കമ്പ്യൂട്ടറുകൾ ഒരു പേജ് മാറ്റി, നിങ്ങളുടെ സിങ്ക് ടൂൾ രണ്ടും സൂക്ഷിച്ചു. Keepfold യഥാർത്ഥ പേജ് മാത്രമേ വായിക്കൂ.",
+  "Your notes folder": "നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ",
+  "{copy} is a copy of {original}": "{copy}, {original}-ന്റെ കോപ്പിയാണ്",
+  "{n} copy of a private page is not named | {n} copies of private pages are not named": {
+    "one": "സ്വകാര്യ പേജിന്റെ {n} കോപ്പിയുടെ പേര് കാണിച്ചിട്ടില്ല",
+    "other": "സ്വകാര്യ പേജുകളുടെ {n} കോപ്പികളുടെ പേര് കാണിച്ചിട്ടില്ല"
+  },
+  "{n} page has a copy your sync tool made | {n} pages have a copy your sync tool made": {
+    "one": "{n} പേജിന് നിങ്ങളുടെ സിങ്ക് ടൂൾ ഒരു കോപ്പി ഉണ്ടാക്കി",
+    "other": "{n} പേജുകൾക്ക് നിങ്ങളുടെ സിങ്ക് ടൂൾ കോപ്പി ഉണ്ടാക്കി"
+  },
+  "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two computers changed, and copy private pages to the cloud.": "സിങ്ക് Keepfold-ന്റെ ലോക്കും സുരക്ഷിത എഴുത്തും തകർക്കാം, രണ്ട് കമ്പ്യൂട്ടറുകൾ മാറ്റിയ പേജിന്റെ രണ്ടാമത്തെ കോപ്പി അവശേഷിപ്പിക്കാം, സ്വകാര്യ പേജുകൾ ക്ലൗഡിലേക്ക് പകർത്താം."
 }

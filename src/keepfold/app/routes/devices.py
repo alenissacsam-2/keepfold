@@ -1,4 +1,5 @@
-"""Settings > Devices: pairing and the paired list (keepfold.sync) as four JSON routes.
+"""Settings > Devices: pairing and the paired list (keepfold.sync) as four JSON routes, and
+the Review card's Settle for sync conflict copies (POST /api/review/sync-copies).
 
 GET /api/devices lists the devices with their last sync, and the devices waiting to be approved
 here; POST /api/devices/pair (on the new computer) writes its request into the sync folder and
@@ -45,6 +46,7 @@ class DevicesRoutes:
         "/api/devices/pair": "devices_pair",
         "/api/devices/approve": "devices_approve",
         "/api/devices/revoke": "devices_revoke",
+        "/api/review/sync-copies": "review_sync_copies",
     }
 
     @_refuse
@@ -113,3 +115,16 @@ class DevicesRoutes:
         v = self._vault()
         record = pairing.revoke(v, relay.folder_for(v.root, None), kid)
         return {"ok": True, "name": record["name"]}
+
+    @_refuse
+    def review_sync_copies(self, body: dict) -> dict:
+        """The Review card for a sync tool's conflict copies, Settle: `sync_resolve.resolve` (a
+        copy with the same text, or one that only adds lines, is merged into its page and
+        removed; any other stays for the owner). {ok, applied, left}."""
+        from keepfold import sync_resolve
+
+        if body.get("answer") != "settle":
+            raise ValueError("answer must be settle.")
+        with self.reviewing:  # never beside a Review click
+            out = sync_resolve.resolve(self._vault())
+        return {"ok": True, "applied": len(out["applied"]), "left": len(out["left"])}

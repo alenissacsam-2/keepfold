@@ -28,7 +28,9 @@ still hold what was forgotten here. A copy that is not `same` is checked against
 by anything that prints text. A device that lacks a key the ledger names cannot tell, so it
 merges nothing either.
 
-Every write and removal goes through keepfold.vault. Private pages' copies are never read or
+Every run that finds a copy adds one row of counts to `.keepfold/sync-conflicts.csv` (a plain
+append-only history; no page name, so a forget leaves nothing in it). Every write and removal goes
+through keepfold.vault. Private pages' copies are never read or
 named (`sync_copies.find_visible`); `resolve` counts them as `private`.
 """
 
@@ -43,10 +45,12 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
 from keepfold import session, sync_copies, tombstone
+from keepfold.events import local_day
 from keepfold.vault import Vault, VaultError, _load_fm, _split, logical
 
 log = logging.getLogger(__name__)
@@ -56,6 +60,8 @@ TOP_KEY = re.compile(r"([A-Za-z_][\w-]*)[ \t]*:")
 MERGE_TIMEOUT_S = 30
 CONFLICT_HINT = "open both, keep what you want in the original, delete the copy"
 COMMIT_MESSAGE = "keepfold: sync resolve"
+HISTORY = ".keepfold/sync-conflicts.csv"  # one row per run: counts only, never a page name
+HISTORY_HEAD = "day,found,same,merge,conflict,skip,private\n"
 APPLIED = ("same", "merge")  # the actions `resolve` carries out
 
 
@@ -385,6 +391,8 @@ def resolve(vault: Vault, dry_run: bool = False) -> dict:
         if applied and not dry_run:
             _restamp(vault)
             commit = session._commit(vault, COMMIT_MESSAGE, vault.wrote_since(mark))
+        if not dry_run and (items or hidden):
+            _record(vault, counts, hidden)
     return {
         "applied": applied,
         "left": left,
@@ -392,6 +400,21 @@ def resolve(vault: Vault, dry_run: bool = False) -> dict:
         "commit": commit,
         "dry_run": dry_run,
     }
+
+
+def _record(vault: Vault, counts: dict[str, int], private: int) -> None:
+    """Add this run's counts to HISTORY. It never fails the run it describes."""
+    day = local_day(datetime.now(UTC))
+    cells = (day, sum(counts.values()) + private, *counts.values(), private)
+    try:
+        vault.update_text(
+            vault.root / HISTORY,
+            lambda text: text + ",".join(map(str, cells)) + "\n",
+            default=HISTORY_HEAD,
+            cap=False,
+        )
+    except VaultError, OSError:
+        log.exception("sync-conflicts.csv not written")
 
 
 def _apply(vault: Vault, rel: str, planned: str, merged: str) -> None:

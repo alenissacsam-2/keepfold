@@ -46,23 +46,42 @@ def neutral(text: str) -> str:
     return _FORGED_SAYS.sub(lambda m: m[0][1:-1].strip(), text)
 
 
-def ai_pages(events) -> set[str]:
-    """Ids of pages whose latest `change` event is an AI app's write (AI_TOOLS), by events only
-    (as `session.exposed_pages`); a later tool outside AI_TOOLS clears it. iter_events keeps a
-    voided event, so `live` drops each one a `void` names first: a voided write clears the mark."""
-    latest: dict[str, bool] = {}
+def _written_page(c: object) -> str | None:
+    """The page id a change names: a journal line names its day in `page`, every other write
+    its page in `id`; None for a change of neither."""
+    if not isinstance(c, dict):
+        return None
+    pid = c.get("page") if c.get("tool") == "journal" else c.get("id")
+    return pid if isinstance(pid, str) else None
+
+
+def _latest_writes(events) -> dict[str, tuple[bool, str]]:
+    """{page id: (the latest `change` event is an AI app's write (AI_TOOLS), the app that wrote
+    it)}, by events only; iter_events keeps a voided event, so `live` drops each one a `void`
+    names first. The app is the MCP handshake's name the change event carries, "" when none."""
+    latest: dict[str, tuple[bool, str]] = {}
     for e in live(events):
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
-        # a journal line names its day in `page`, every other write its page in `id`
-        pid = (
-            c.get("page")
-            if isinstance(c, dict) and c.get("tool") == "journal"
-            else (c.get("id") if isinstance(c, dict) else None)
-        )
-        if isinstance(pid, str):
-            latest[pid] = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
-    return {i for i, ai in latest.items() if ai}
+        if (pid := _written_page(c)) is None:
+            continue
+        ai = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
+        client = pl.get("client")
+        latest[pid] = (ai, client if ai and isinstance(client, str) else "")
+    return latest
+
+
+def ai_pages(events) -> set[str]:
+    """Ids of pages whose latest `change` event is an AI app's write (AI_TOOLS), by events only
+    (as `session.exposed_pages`); a later tool outside AI_TOOLS clears it: a voided write clears
+    the mark."""
+    return {i for i, (ai, _) in _latest_writes(events).items() if ai}
+
+
+def ai_apps(events) -> dict[str, str]:
+    """{page id: the AI app that wrote it last} for the pages `ai_pages` names whose change event
+    holds the app's name (the handshake's, never tool input): "Claude says X, Cursor says Y"."""
+    return {i: app for i, (ai, app) in _latest_writes(events).items() if ai and app}
 
 
 # the kind-keyed memo. `ai_pages` reads change events and the voids that name them, nothing

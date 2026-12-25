@@ -541,3 +541,42 @@ def test_a_merge_holds_every_line_of_both_sides_and_a_lost_line_never_merges(tmp
         assert out["counts"]["same"] == 1
     else:
         assert out["counts"]["merge"] == 1, (who, out)
+
+
+# ---- history ----------------------------------------------------------------------------------
+
+
+def test_each_run_adds_one_row_of_counts_and_never_a_name(root_committed):
+    root = root_committed
+    page(root)
+    copy_of(root, suffix=" (1)", committed=False)  # a numbered copy that equals the page
+    copy_of(root, suffix=SYNCTHING, edit=lambda t: t.replace("- item 1\n", "- changed\n"))
+    sync_resolve.resolve(Vault(root), dry_run=True)
+    assert not (root / sync_resolve.HISTORY).exists()  # a dry run writes nothing
+    out = sync_resolve.resolve(Vault(root))
+    assert out["counts"]["same"] == 1 and out["counts"]["conflict"] == 1
+    sync_resolve.resolve(Vault(root))  # the conflict is still there
+    rows = (root / sync_resolve.HISTORY).read_text("utf-8").splitlines()
+    assert rows[0] == sync_resolve.HISTORY_HEAD.strip()
+    assert [r.split(",")[1:] for r in rows[1:]] == [
+        ["2", "1", "0", "1", "0", "0"],
+        ["1", "0", "0", "1", "0", "0"],
+    ]
+    assert "trip" not in "".join(rows) and "sync-conflict" not in "".join(rows)
+
+
+def test_a_failing_history_write_never_fails_the_run(root_committed, monkeypatch):
+    root = root_committed
+    page(root)
+    cp = copy_of(root, suffix=" (1)", committed=False)
+
+    def refuse(self, path, *a, **k):
+        if path.name == "sync-conflicts.csv":
+            raise VaultError("vault_locked", "busy")
+        return real(self, path, *a, **k)
+
+    real = Vault.update_text
+    monkeypatch.setattr(Vault, "update_text", refuse)
+    out = sync_resolve.resolve(Vault(root))
+    assert out["counts"]["same"] == 1 and not cp.exists()
+    assert not (root / sync_resolve.HISTORY).exists()

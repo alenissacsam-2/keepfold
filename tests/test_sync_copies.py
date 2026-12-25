@@ -37,12 +37,17 @@ def root(tmp_path):
         ("profile-DESKTOP-AB12CD3.md", {"profile.md"}, "profile.md"),
         ("graph-theory-LAPTOP-2.md", {"graph-theory.md"}, "graph-theory.md"),
         (f"{SID}-DESKTOP-AB12CD3.jsonl", {f"{SID}.jsonl"}, f"{SID}.jsonl"),
+        ("notes (1).md", {"notes.md"}, "notes.md"),
+        ("graph theory (12).md", {"graph theory.md"}, "graph theory.md"),
         # ordinary names: a page id's own hyphens, a session file, no original beside it
         ("graph-theory.md", {"graph.md"}, None),
         ("README-FIRST.md", (), None),
         (f"{SID}.jsonl", (), None),
         ("cli.jsonl", (), None),
         ("profile.md", (), None),
+        ("notes (1).md", (), None),  # no original beside it: an ordinary name
+        ("notes (1).md", {"other.md"}, None),
+        ("notes (x).md", {"notes.md"}, None),
     ],
 )
 def test_original_names_the_file_a_copy_stands_for(name, siblings, orig):
@@ -287,6 +292,17 @@ def test_a_conflict_copy_names_its_service(plain):
     _copy(root, "concepts/two-pointers.md", "two-pointers.sync-conflict-20261124-101010-ABCDEF7.md")
     assert sync_copies.sync_service(root) == "Syncthing"
     assert doctor.check_onedrive(root)[2].endswith("inside Syncthing")
+
+
+def test_a_numbered_copy_is_found_but_names_no_service(plain):
+    """Explorer makes `name (1)` too: doctor lists it, yet it does not say the vault is synced."""
+    root = plain / "v"
+    shutil.copytree(FIXTURES / "vault_mini", root)
+    _copy(root, "concepts/two-pointers.md", "two-pointers (1).md")
+    assert ("concepts/two-pointers (1).md", "concepts/two-pointers.md") in sync_copies.find(root)
+    assert sync_copies.sync_service(root) is None
+    _copy(root, "concepts/two-pointers.md", "two-pointers-DESKTOP-AB12CD3.md")
+    assert sync_copies.sync_service(root) == "OneDrive"
 
 
 def test_cloud_attributes_on_the_folder(plain, monkeypatch):

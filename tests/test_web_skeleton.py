@@ -309,16 +309,16 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     fonts = [u for u in out["urls"] if "/fonts/" in u]
     assert len(fonts) == 1 and "/fonts/mona-sans-latin-standard-normal-" in fonts[0], fonts
     assert "Mona Sans|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
-    # the key flow: kept in the tab, off the address bar, sent as the header
+    # the key flow (P5-095): the 302 moved the key into an HttpOnly cookie, so the address bar is
+    # clean and no script holds it: the tab stores none and every call sends an empty header
     assert (
-        out["stored"] == live.token
+        out["stored"] is None
         and out["href"] == f"http://127.0.0.1:{live.port}/manage#settings/{expected}"
     )
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1
     heads = [{k.lower(): v for k, v in h.items()} for h in out["headers"].values()]
-    keys = [h["x-keepfold-token"] for h in heads]
-    assert keys and set(keys) == {live.token}  # every call carries the key
+    assert heads and {h.get("x-keepfold-token", "") for h in heads} == {""}
     # nothing was asked of any origin but this one
     assert all(u.startswith((f"http://127.0.0.1:{live.port}/", "data:")) for u in out["urls"]), out[
         "urls"

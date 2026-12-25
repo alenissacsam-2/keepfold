@@ -3238,5 +3238,22 @@
   "Go back to {title} first: never passed": "पहले {title} पर लौटें: अभी तक पास नहीं किया",
   "Go back to {title} first: not solid yet": "पहले {title} पर लौटें: अभी पक्का नहीं हुआ",
   "Go back to {title} first: needs a refresh": "पहले {title} पर लौटें: दोहराना ज़रूरी है",
-  "Go back to {title} first: likely forgotten": "पहले {title} पर लौटें: शायद भूल गए"
+  "Go back to {title} first: likely forgotten": "पहले {title} पर लौटें: शायद भूल गए",
+  "Settle": "निपटाएँ",
+  "Settle adds the new lines of a copy to its page and removes the copy, or only removes a copy with the same text. A copy with other changes stays: open both, keep what you want in the original, and delete the copy.": "‘निपटाएँ’ कॉपी की नई पंक्तियाँ उसके पेज में जोड़कर कॉपी हटा देता है, या वही टेक्स्ट वाली कॉपी बस हटा देता है। जिस कॉपी में और बदलाव हैं वह रहती है: दोनों खोलें, जो चाहिए उसे मूल पेज में रखें और कॉपी मिटा दें।",
+  "Settle the sync copies": "सिंक कॉपियाँ निपटाएँ",
+  "Settled.": "निपटा दिया गया।",
+  "Sync copies": "सिंक कॉपियाँ",
+  "Two computers changed a page, and your sync tool kept both. Keepfold reads only the original.": "दो कंप्यूटरों ने एक पेज बदला और आपके सिंक टूल ने दोनों रख लिए। Keepfold सिर्फ़ मूल पेज पढ़ता है।",
+  "Your notes folder": "आपका नोट्स फ़ोल्डर",
+  "{copy} is a copy of {original}": "{copy}, {original} की कॉपी है",
+  "{n} copy of a private page is not named | {n} copies of private pages are not named": {
+    "one": "निजी पेज की {n} कॉपी का नाम नहीं दिखाया गया",
+    "other": "निजी पेजों की {n} कॉपियों के नाम नहीं दिखाए गए"
+  },
+  "{n} page has a copy your sync tool made | {n} pages have a copy your sync tool made": {
+    "one": "{n} पेज की एक कॉपी आपके सिंक टूल ने बनाई है",
+    "other": "{n} पेजों की कॉपी आपके सिंक टूल ने बनाई है"
+  },
+  "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two computers changed, and copy private pages to the cloud.": "सिंक Keepfold के लॉक और सुरक्षित लेखन को तोड़ सकता है, दो कंप्यूटरों पर बदले पेज की दूसरी कॉपी छोड़ सकता है और निजी पेज क्लाउड पर कॉपी कर सकता है।"
 }

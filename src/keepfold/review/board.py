@@ -63,7 +63,7 @@ def tag_groups(view: dict) -> dict:
     """Mark each card of `view`'s boards `group` ("tidy" or "about_you") and set `groups` to the
     cards per group. The app calls it again once it has added the night cards."""
     n = {"about_you": 0, "tidy": 0}
-    for k in (*_BOARD_ORDER, "night"):
+    for k in (*_BOARD_ORDER, "night", "sync_copies"):
         g = "tidy" if k in TIDY else "about_you"
         for x in view.get(k) or ():
             x["group"] = g

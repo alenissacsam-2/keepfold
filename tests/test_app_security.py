@@ -173,3 +173,62 @@ def test_no_html_sinks_in_any_page_script():
     assert set(ALLOWED_SINKS) <= {p.name for p in scripts}  # an allow-list entry for a gone file
     for page in (*ASSETS.rglob("*.html"), *ASSETS.rglob("*.tmpl")):  # inline scripts too
         assert not SINKS.search(page.read_text("utf-8")), page.name
+
+
+def raw_reply(app, method, path, headers, body=b"") -> tuple[int, dict[str, str]]:
+    """(status, response headers, lower-cased) of one hand-written request."""
+    lines = [f"{method} {path} HTTP/1.0", *(f"{k}: {v}" for k, v in headers.items())]
+    if body:
+        lines.append(f"Content-Length: {len(body)}")
+    with socket.create_connection(("127.0.0.1", app.port), timeout=10) as s:
+        s.sendall(("\r\n".join(lines) + "\r\n\r\n").encode() + body)
+        data = b""
+        while chunk := s.recv(65536):
+            data += chunk
+    head = data.split(b"\r\n\r\n", 1)[0].decode().split("\r\n")
+    out = {k.lower(): v.strip() for k, _, v in (ln.partition(":") for ln in head[1:])}
+    return int(head[0].split(" ", 2)[1]), out
+
+
+def test_a_browser_opening_the_link_gets_the_key_as_an_httponly_cookie(app):
+    """P5-095: a navigation with the right ?t= is answered 302 to the address without it, and the
+    key moves into a SameSite=Strict, HttpOnly cookie named for this port."""
+    host = {"Host": f"127.0.0.1:{app.port}", "Sec-Fetch-Mode": "navigate"}
+    code, h = raw_reply(app, "GET", f"/manage?t={app.token}&x=1#setup", host)
+    assert code == 302
+    assert h["location"] == "/manage?x=1"  # the other query stays, the key goes
+    cookie = h["set-cookie"]
+    assert cookie.startswith(f"keepfold_t_{app.port}={app.token};")
+    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/" in cookie
+    assert h["referrer-policy"] == "no-referrer" and h["cache-control"] == "no-store"
+    # a wrong key, none, or a request that is not a navigation: no redirect, no cookie
+    for path, extra in (
+        ("/manage?t=wrong", {}),
+        ("/manage", {}),
+        (f"/manage?t={app.token}", {"Sec-Fetch-Mode": "cors"}),
+    ):
+        code, h = raw_reply(app, "GET", path, {**host, **extra} if extra else host)
+        assert code == 200 and "set-cookie" not in h, path
+    code, h = raw_reply(app, "GET", f"/manage?t={app.token}", {"Host": host["Host"]})
+    assert code == 200 and "set-cookie" not in h  # a script or an older browser keeps ?t=
+
+
+def test_the_cookie_opens_the_api_only_for_the_page_itself(app):
+    """The cookie is sent by the browser on its own, so it counts for a same-origin fetch only;
+    a cross-site or same-site request, a POST with no Origin, or a wrong cookie gets 401, and the
+    header key works as it did."""
+    host = {"Host": f"127.0.0.1:{app.port}", "Content-Type": "application/json"}
+    own = f"http://127.0.0.1:{app.port}"
+    jar = {"Cookie": f"keepfold_t_{app.port}={app.token}"}
+    assert raw(app, "GET", "/api/job", {**host, **jar}) == 200
+    assert raw(app, "GET", "/api/job", {**host, **jar, "Sec-Fetch-Site": "same-origin"}) == 200
+    for site in ("cross-site", "same-site"):
+        assert raw(app, "GET", "/api/job", {**host, **jar, "Sec-Fetch-Site": site}) == 401
+    assert raw(app, "POST", "/api/job/cancel", {**host, **jar}, b"{}") == 401  # no Origin
+    assert raw(app, "POST", "/api/job/cancel", {**host, **jar, "Origin": own}, b"{}") == 200
+    wrong = {"Cookie": f"keepfold_t_{app.port}=nope"}
+    other = {"Cookie": f"keepfold_t_{app.port + 1}={app.token}"}  # another app's cookie
+    assert raw(app, "GET", "/api/job", {**host, **wrong}) == 401
+    assert raw(app, "GET", "/api/job", {**host, **other}) == 401
+    assert raw(app, "GET", "/api/job", {**host, "Cookie": "a=\x00;;"}) == 401
+    assert raw(app, "GET", "/api/job", {**host, "X-Keepfold-Token": app.token}) == 200

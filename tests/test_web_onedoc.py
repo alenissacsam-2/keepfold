@@ -156,9 +156,7 @@ def test_deep_links_open_their_page_in_either_group(tmp_path, url):
         ev(
             "[document.documentElement.hasAttribute('data-page-night'), [...document.querySelectorAll('.ks-side [aria-current=page]')].map((a) => a.textContent.trim())]"
         ),
-        ev(
-            "fetch('/api/home', { headers: { 'X-Keepfold-Token': sessionStorage.getItem('keepfold.key') } }).then((r) => r.json()).then((h) => h.pages[0].id)"
-        ),
+        ev("fetch('/api/home').then((r) => r.json()).then((h) => h.pages[0].id)"),
     ]
     out = run_page(tmp_path, f"{root}/?t={tok}#home", steps, scheme="light", limit=120)
     v = out["vals"]
