@@ -60,7 +60,8 @@ class ReviewRoutes:
         evs = list(EventLog(v).iter_events())
         view = review.view(v, evs, self._today(), legacy(v), private=True)  # the app only
         view["night"] = self._night_cards(v, evs, view)
-        view["more"] += len(view["night"])
+        view["sync_copies"] = review.sync_cards(v)
+        view["more"] += len(view["night"]) + len(view["sync_copies"])
         return self._related(v, review.tag_groups(view), evs)
 
     def _night_cards(self, v, evs: list, view: dict) -> list[dict]:

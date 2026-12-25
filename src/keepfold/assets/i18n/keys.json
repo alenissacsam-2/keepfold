@@ -15131,6 +15131,42 @@
     ],
     "plural": false
   },
+  "Settle": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Settle adds the new lines of a copy to its page and removes the copy, or only removes a copy with the same text. A copy with other changes stays: open both, keep what you want in the original, and delete the copy.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Settle the sync copies": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Settled.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Setup": {
     "where": [
       "app",
@@ -16453,6 +16489,15 @@
     ],
     "files": [
       "src/SpaceSlot.tsx"
+    ],
+    "plural": false
+  },
+  "Sync copies": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -17887,6 +17932,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Two computers changed a page, and your sync tool kept both. Keepfold reads only the original.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -20269,6 +20323,15 @@
     ],
     "plural": false
   },
+  "Your notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Your notes folder and your Keepfold settings are kept.": {
     "where": [
       "app"
@@ -20515,6 +20578,7 @@
     ],
     "files": [
       "src/chat/Message.tsx",
+      "src/makers.tsx",
       "src/screens/queue.tsx"
     ],
     "plural": false
@@ -22132,6 +22196,15 @@
     ],
     "plural": false
   },
+  "{copy} is a copy of {original}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "{day} {time}": {
     "where": [
       "app"
@@ -22889,6 +22962,15 @@
     ],
     "plural": true
   },
+  "{n} copy of a private page is not named | {n} copies of private pages are not named": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": true
+  },
   "{n} day ago | {n} days ago": {
     "where": [
       "capture"
@@ -23278,6 +23360,15 @@
     ],
     "files": [
       "src/dash/brain/Rails.tsx"
+    ],
+    "plural": true
+  },
+  "{n} page has a copy your sync tool made | {n} pages have a copy your sync tool made": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": true
   },

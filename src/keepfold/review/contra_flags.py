@@ -37,6 +37,8 @@ def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]
         word = limits.CONTRA_ORIGIN.get(x["origin"], "imported")
         if x["origin"] == "chat" and not x["own"]:
             word = "imported"
+        if x["origin"] == "AI" and x.get("app"):
+            word = f"{plain(x['app'], 40)} wrote"  # the app's handshake name: "Cursor wrote"
         if x["private"]:
             word += ", Private page"
         return {

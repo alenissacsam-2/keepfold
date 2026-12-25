@@ -170,5 +170,29 @@ def test_an_ai_and_a_chat_side_read_in_keepfold_words(root, app):  # noqa: F811
     assert (c["a"]["origin"], c["b"]["origin"]) == ("you said in chat", "an AI wrote")
 
 
+def test_an_ai_side_names_the_app_that_wrote_it(root, app):  # noqa: F811
+    """B1-062: "Cursor wrote" instead of "an AI wrote" when the change event holds the app's
+    handshake name; the name is cut and cleaned like any shown text."""
+    page(root, "ai-one", "Priya works at Acme Corp in Berlin.")
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "client": "cursor [x](http://evil.test/a)",
+                "change": {"id": "ai-one", "kind": "note", "tool": "add", "op": "create"},
+            }
+        },
+    )
+    chat(root, "chat-me", "**Me:** Priya does not work at Acme Corp in Berlin.")
+    from types import SimpleNamespace
+
+    assert nli.run(SimpleNamespace(root=root), 10**12, now=datetime.now(UTC))["flags"] == 1
+    (c,) = app.review()["contra"]
+    assert c["b"]["origin"].endswith(" wrote") and c["b"]["origin"].startswith("cursor")
+    assert "evil.test" not in json.dumps(c) and "http" not in json.dumps(c)
+
+
 def test_tick_import_is_used():  # keeps the shared helper import honest
     assert callable(tick)

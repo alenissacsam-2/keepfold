@@ -686,7 +686,7 @@ def test_chat_attaches_a_file_shows_its_line_saves_removes_and_names_it_in_sourc
     r.until("!!document.querySelector('.chip-line')", 3000)
     r.ev(
         "xhr",
-        "(() => { const x = window.__xhrs[0]; return [x.m, x.u, x.h['X-Keepfold-Name'], x.h['X-Keepfold-Token'] === sessionStorage.getItem('keepfold.key'), x.h['Content-Type'], x.size]; })()",
+        "(() => { const x = window.__xhrs[0]; return [x.m, x.u, x.h['X-Keepfold-Name'], x.h['X-Keepfold-Token'] === (sessionStorage.getItem('keepfold.key') ?? ''), x.h['Content-Type'], x.size]; })()",
     )
     r.ev("attached", LOGCALLS % "/api/chat/attach")
     r.ev(

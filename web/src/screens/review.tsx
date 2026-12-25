@@ -96,6 +96,7 @@ function Needs({ d }: { d: any }) {
     ...(d.retire_asks || []).map(m.retireAsk),
     ...(d.forget_asks || []).map(m.forgetAsk),
     ...(d.imports || []).map(m.imported),
+    ...(d.sync_copies || []).map(m.syncCopies),
     ...rest('unsafe', d.unsafe).map((x) => m.unsafe(x)),
     ...(d.unsafe || []).flatMap((x: any) => (x.siblings || []).map((s: any) => m.sibling(x, s))),
     ...rest('outside', d.outside).map((x) => m.outside(x)),

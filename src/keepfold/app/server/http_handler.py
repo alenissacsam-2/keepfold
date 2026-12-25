@@ -14,6 +14,7 @@ import os
 import secrets
 import threading
 import unicodedata
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import PurePosixPath
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -170,6 +171,8 @@ class _Handler(BaseHTTPRequestHandler):
         if not need_token:  # the static page shell holds no data; the API needs the key
             return True
         given = self.headers.get("X-Keepfold-Token") or query_token or ""
+        if not given and self._cookie_is_safe():
+            given = self._cookie_token()
         if not hmac.compare_digest(given.encode(), app.token.encode()):
             if self.command == "GET" and urlsplit(self.path).path == "/":
                 self._send(401, expired(update.mode() == "installer"), HTML_TYPE)
@@ -179,11 +182,66 @@ class _Handler(BaseHTTPRequestHandler):
         app.touch()
         return True
 
+    def _cookie_name(self) -> str:
+        """Per port: cookies are shared by every port of a host, two apps must not clobber."""
+        return f"keepfold_t_{self.app.port}"
+
+    def _cookie_token(self) -> str:
+        """The launch key the browser holds as the HttpOnly cookie (see `_strip_key`), or ""."""
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie") or "")
+        except CookieError:
+            return ""
+        morsel = jar.get(self._cookie_name())
+        return morsel.value if morsel else ""
+
+    def _cookie_is_safe(self) -> bool:
+        """A cookie is sent by the browser on its own, so it counts only for a request the page
+        itself made: no cross-site or same-site fetch metadata, and a POST that names its own
+        Origin (`_gate` already refused a foreign one). The header key needs none of this."""
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() not in ("", "same-origin", "none"):
+            return False
+        return self.command != "POST" or self.headers.get("Origin") is not None
+
+    def _strip_key(self, url, qt: str | None) -> bool:
+        """A browser opening a page with the right `?t=`: answer 302 to the same address without
+        it, and hand the key over as an HttpOnly, SameSite=Strict cookie, so the key never stays
+        in the address bar, the history or a copied link, and no script can read it. Only a
+        navigation (Sec-Fetch-Mode: navigate) is redirected: a script or an older browser keeps
+        the `?t=` flow. True when the redirect was sent."""
+        app = self.app
+        if (
+            not qt
+            or self.headers.get("Sec-Fetch-Mode") != "navigate"
+            or not hmac.compare_digest(qt.encode(), app.token.encode())
+        ):
+            return False
+        rest = "&".join(
+            f"{k}={v}"
+            for k, vs in parse_qs(url.query, keep_blank_values=True).items()
+            if k != "t"
+            for v in vs
+        )
+        jar = SimpleCookie()
+        jar[self._cookie_name()] = app.token
+        jar[self._cookie_name()].update({"httponly": True, "samesite": "Strict", "path": "/"})
+        self.send_response(302)
+        self.send_header("Location", url.path + (f"?{rest}" if rest else ""))
+        self.send_header("Set-Cookie", jar.output(header="").strip())
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        return True
+
     def do_GET(self):
         url = urlsplit(self.path)
         static = STATIC.get(url.path)
         qt = (parse_qs(url.query).get("t") or [None])[0] if static else None
         if not self._gate(qt, need_token=not static):
+            return
+        if static and url.path in PAGES and self._strip_key(url, qt):
             return
         if static:
             self._serve_static(url.path, static, qt)

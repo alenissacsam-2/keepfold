@@ -29,7 +29,9 @@ def test_service_named(vault, monkeypatch):
     r = _rows(vault)["sync"]
     assert (r["label"], r["state"], r["value"]) == ("Sync", "warn", "OneDrive")
     assert r["detail"] == (
-        "Your notes folder is in OneDrive. Keepfold works best outside synced folders."
+        "Your notes folder is in OneDrive. Keepfold works best outside synced folders. "
+        "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two "
+        "computers changed, and copy private pages to the cloud."
     )
 
 
