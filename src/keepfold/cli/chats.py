@@ -152,6 +152,45 @@ ImportChatsAll = Annotated[
 ]
 
 
+ImportChatsEnable = Annotated[
+    str | None,
+    typer.Option(
+        "--enable-source",
+        help="Turn on a chat source that is off until you do: vscode (GitHub Copilot Chat in "
+        "VS Code) or cursor. Saved in ~/.keepfold/config.yaml; the app then saves those chats "
+        "too. Add --auto to save them now.",
+    ),
+]
+
+ImportChatsDisable = Annotated[
+    str | None,
+    typer.Option("--disable-source", help="Turn a source (vscode or cursor) off again."),
+]
+
+
+def _set_sources(enable: str | None, disable: str | None) -> None:
+    """Turn the opt-in chat sources `--enable-source` and `--disable-source` name on or off."""
+    from keepfold import chat_import, taint
+    from keepfold.vault import VaultError
+
+    names = set(chat_import.OPT_IN.values())
+    for name, on in ((enable, True), (disable, False)):
+        if name is None:
+            continue
+        if name not in names:
+            raise VaultError("invalid_argument", f"A source is {' or '.join(sorted(names))}.")
+        taint.check_config("changing a chat source")
+        chat_import.set_opt_in([name], on)
+        typer.echo(
+            f"{name} chats are {'on' if on else 'off'}: "
+            + (
+                "the app saves them as chat pages from now on."
+                if on
+                else "nothing of them is read."
+            )
+        )
+
+
 def _import_auto(vault, *, everything: bool, dry_run: bool) -> None:
     """`import-chats --auto`: one pass of the automatic chat import, printed."""
     from keepfold import chat_import
@@ -191,6 +230,8 @@ def import_chats_cmd(
     *,
     everything: ImportChatsAll = False,
     dry_run: ImportChatsDry = False,
+    enable_source: ImportChatsEnable = None,
+    disable_source: ImportChatsDisable = None,
     vault: VaultOpt = None,
 ) -> None:
     """Import chats from a claude.ai, ChatGPT, Gemini or Perplexity export.
@@ -203,6 +244,12 @@ def import_chats_cmd(
 
     if dry_run and not auto:
         raise VaultError("invalid_argument", "--dry-run goes with --auto.")
+    if enable_source or disable_source:
+        if dry_run:
+            raise VaultError("invalid_argument", "--dry-run changes no setting.")
+        _set_sources(enable_source, disable_source)
+        if not auto:
+            return
     if auto:
         _import_auto(vault, everything=everything, dry_run=dry_run)
         return

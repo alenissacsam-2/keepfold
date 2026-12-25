@@ -20,6 +20,7 @@ from pathlib import Path
 from keepfold import (
     chats,
     quarantine,
+    taint,
 )
 from keepfold.vault import (
     Vault,
@@ -32,6 +33,9 @@ SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
 # library callers (the app, benchmarks, tests) keep everything
 CAP_DAYS = 365
 EXPORTED = frozenset(label for _, label in chats.EXPORT_DIRS.values())
+# the sources that are off until the owner turns each on (`app.chat_import_sources: {vscode: true}`
+# in config.yaml, `keepfold import-chats --enable-source vscode`): the transcript source -> its name
+OPT_IN = {"vscode-copilot": "vscode", "cursor": "cursor"}
 
 
 class _Stop(Exception):
@@ -53,17 +57,45 @@ class Pace:
             self.t = time.perf_counter()
 
 
+def opted_in() -> set[str]:
+    """The OPT_IN sources (their transcript names) the owner turned on; none while the config
+    cannot be read (`taint.config_error`: the privacy choices fail closed)."""
+    cfg, err = taint._read()
+    app = cfg.get("app")
+    on = app.get("chat_import_sources") if isinstance(app, dict) else None
+    if err or not isinstance(on, dict):
+        return set()
+    return {source for source, name in OPT_IN.items() if on.get(name) is True}
+
+
+def set_opt_in(names: list[str], on: bool) -> None:
+    """Turn the OPT_IN sources `names` on or off in config.yaml, keeping every other setting."""
+
+    def merge(cfg: dict) -> dict:
+        app = cfg.get("app") if isinstance(cfg.get("app"), dict) else {}
+        sources = app.get("chat_import_sources")
+        sources = dict(sources) if isinstance(sources, dict) else {}
+        sources.update(dict.fromkeys(names, on))
+        return {"app": {**app, "chat_import_sources": sources}}
+
+    taint.write_config(merge)
+
+
 def _transcripts():
     """(source, path) of every Claude Code transcript (Cowork's run Claude Code too), Codex,
     Gemini CLI, Copilot CLI and VS Code Copilot Chat session, Cursor database (many chats to a
-    file), imported export conversation and live-logged chat."""
+    file; these two only once turned on, `OPT_IN`), imported export conversation and live-logged
+    chat."""
+    allowed = opted_in()
     yield from (("claude-code", p) for p in chats.root().glob("*/*.jsonl"))
     yield from (("claude-code", p) for p in chats.cowork_files())
     yield from (("codex", p) for p in chats.codex_files())
     yield from (("gemini-cli", p) for p in chats.gemini_files())
     yield from (("copilot-cli", p) for p in chats.copilot_files())
-    yield from (("vscode-copilot", p) for p in chats.vscode_files())
-    yield from (("cursor", p) for p in chats.cursor_dbs())
+    if "vscode-copilot" in allowed:
+        yield from (("vscode-copilot", p) for p in chats.vscode_files())
+    if "cursor" in allowed:
+        yield from (("cursor", p) for p in chats.cursor_dbs())
     for d, s in [*chats.EXPORT_DIRS.values(), (chats.LIVE, chats.LIVE)]:
         yield from ((s, p) for p in (chats.export_root() / d).glob("*.jsonl"))
 

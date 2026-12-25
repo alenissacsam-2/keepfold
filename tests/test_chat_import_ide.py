@@ -28,7 +28,7 @@ from test_chat_import import dirs as dirs
 from test_chat_import import page, saved
 from typer.testing import CliRunner
 
-from keepfold import chat_import, chats
+from keepfold import chat_import, chats, taint
 from keepfold.vault import CHAT_ARCHIVE, Vault
 
 pytestmark = pytest.mark.usefixtures("home", "dirs")
@@ -36,6 +36,12 @@ pytestmark = pytest.mark.usefixtures("home", "dirs")
 FIX = Path(__file__).parent / "fixtures" / "ide_chats"
 V3, LOG = "5f1c2a90-0001-4000-8000-000000000001", "5f1c2a90-0002-4000-8000-000000000002"
 COMPOSER = "c0000001-0000-4000-8000-000000000001"
+
+
+def allow(**sources):
+    """Turn the two opt-in sources on (or as given: `allow(cursor=False)`) in the config."""
+    on = {"vscode": True, "cursor": True, **sources}
+    taint.write_config({"app": {"chat_import_sources": on}})
 
 
 def old(path, age=3600):
@@ -100,6 +106,7 @@ def written(root):
 
 
 def test_vscode_sessions_in_both_formats_become_chat_pages(root_committed):
+    allow()
     session(f"{V3}.json")
     session(f"{LOG}.jsonl")
     vscode_workspace()
@@ -121,6 +128,7 @@ def test_vscode_sessions_in_both_formats_become_chat_pages(root_committed):
 
 
 def test_a_vscode_session_is_read_again_only_when_it_changes(root_committed):
+    allow()
     path = session(f"{V3}.json")
     v = Vault(root_committed)
     assert chat_import.run(v) == {"saved": 1}
@@ -141,6 +149,7 @@ def test_a_vscode_session_is_read_again_only_when_it_changes(root_committed):
 
 
 def test_an_unknown_vscode_shape_is_skipped_and_counted(root_committed):
+    allow()
     session("junk-1.json", "not json at all")
     session("junk-2.json", json.dumps({"version": 9, "sessions": []}))
     session("junk-3.jsonl", '{"kind": 7}\n{"kind": 1, "k": ["a"], "v": 2}\n')
@@ -152,6 +161,7 @@ def test_an_unknown_vscode_shape_is_skipped_and_counted(root_committed):
 
 
 def test_the_vscode_workspace_folder_is_the_session_folder(root_committed):
+    allow()
     from keepfold.chat_import import vscode
 
     vscode_workspace()
@@ -162,6 +172,7 @@ def test_the_vscode_workspace_folder_is_the_session_folder(root_committed):
 
 
 def test_a_vscode_chat_in_a_local_only_category_is_written_private(root_committed):
+    allow()
     text = json.dumps(
         {
             "requests": [
@@ -178,6 +189,7 @@ def test_a_vscode_chat_in_a_local_only_category_is_written_private(root_committe
 
 
 def test_cursor_chats_of_every_storage_become_pages_with_the_users_turns_only(root_committed):
+    allow()
     cursor_dbs()
     # a row, a tab and a file of a shape nobody knows: skipped and counted, the rest imported
     assert chat_import.run(Vault(root_committed)) == {"saved": 3, "unrecognised": 3}
@@ -194,6 +206,7 @@ def test_cursor_chats_of_every_storage_become_pages_with_the_users_turns_only(ro
 
 
 def test_a_cursor_chat_in_a_local_only_category_is_written_private(root_committed):
+    allow()
     cursor_dbs()
     chat_import.run(Vault(root_committed))
     body = page(root_committed, "cursor", "cursor/c0000002-0000-4000-8000-000000000002")
@@ -201,6 +214,7 @@ def test_a_cursor_chat_in_a_local_only_category_is_written_private(root_committe
 
 
 def test_reimporting_cursor_adds_nothing_and_a_new_turn_updates_the_page(root_committed):
+    allow()
     cursor_dbs()
     v = Vault(root_committed)
     chat_import.run(v)
@@ -235,6 +249,7 @@ def test_reimporting_cursor_adds_nothing_and_a_new_turn_updates_the_page(root_co
 
 
 def test_a_cursor_database_being_written_is_left_until_it_is_quiet(root_committed):
+    allow()
     cursor_dbs(extra_junk=False)
     os.utime(chats.user_data("Cursor") / "User" / "globalStorage" / "state.vscdb", None)  # just now
     waiting = chat_import.pending(Vault(root_committed))
@@ -242,6 +257,7 @@ def test_a_cursor_database_being_written_is_left_until_it_is_quiet(root_committe
 
 
 def test_a_cursor_database_is_never_changed_by_the_import(root_committed):
+    allow()
     cursor_dbs()
     files = list((chats.user_data("Cursor") / "User").rglob("state.vscdb*"))
     before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in files}
@@ -254,6 +270,7 @@ def test_a_cursor_database_is_never_changed_by_the_import(root_committed):
 
 
 def test_a_dry_run_reads_everything_and_writes_nothing(root_committed):
+    allow()
     session(f"{V3}.json")
     cursor_dbs()
     v = Vault(root_committed)
@@ -265,6 +282,7 @@ def test_a_dry_run_reads_everything_and_writes_nothing(root_committed):
 
 
 def test_the_cli_dry_run_says_what_would_be_written(root_committed):
+    allow()
     from keepfold.cli import app as cli
 
     session(f"{V3}.json")
@@ -278,11 +296,78 @@ def test_the_cli_dry_run_says_what_would_be_written(root_committed):
 
 
 def test_the_switch_off_imports_neither(app):
-    from keepfold import taint
-
     session(f"{V3}.json")
     cursor_dbs()
     taint.write_config({"app": {"chat_import": False}})
     assert app.chat_import_auto() is None and saved(app.root) == []
-    taint.write_config({"app": {"chat_import": True}})
+    taint.write_config(
+        {"app": {"chat_import": True, "chat_import_sources": {"vscode": True, "cursor": True}}}
+    )
     assert {s for s, _, _ in chat_import.pending(Vault(app.root))} == {"vscode-copilot", "cursor"}
+
+
+# ---- off until turned on -----------------------------------------------------------------------
+
+
+def test_neither_app_is_read_until_turned_on(root_committed):
+    session(f"{V3}.json")
+    cursor_dbs()
+    v = Vault(root_committed)
+    assert chat_import.opted_in() == set() and chat_import.pending(v) == []  # no config at all
+    assert chat_import.run(v) == {} and written(root_committed) == []
+    for off in ({}, {"vscode": False, "cursor": "yes"}, {"vscode": 1}):  # only `true` counts
+        taint.write_config({"app": {"chat_import_sources": off}})
+        assert chat_import.pending(v) == []
+    taint.write_config({"app": "not a mapping"})
+    assert chat_import.pending(v) == []
+
+
+def test_each_app_is_turned_on_by_itself_and_off_again(root_committed):
+    from keepfold.cli import app as cli
+
+    session(f"{V3}.json")
+    cursor_dbs(extra_junk=False)
+    v = Vault(root_committed)
+    run = CliRunner().invoke
+    assert "vscode chats are on" in run(cli, ["import-chats", "--enable-source", "vscode"]).output
+    assert chat_import.opted_in() == {"vscode-copilot"}
+    assert chat_import.run(v) == {"saved": 1}  # VS Code only: Cursor's databases stay unread
+    assert [e["payload"]["source"] for e in chat_events(root_committed)] == ["vscode-copilot"]
+
+    out = run(
+        cli, ["import-chats", "--enable-source", "cursor", "--auto", "--vault", str(root_committed)]
+    )
+    assert (
+        out.exit_code == 0
+        and "cursor chats are on" in out.output
+        and "3 chat pages written" in out.output
+    )
+
+    assert "vscode chats are off" in run(cli, ["import-chats", "--disable-source", "vscode"]).output
+    assert chat_import.opted_in() == {"cursor"}
+    assert {s for s, _, _ in chat_import.pending(v)} <= {"cursor"}
+    assert len(written(root_committed)) == 4  # a page already written stays
+
+
+def test_turning_a_source_on_keeps_the_other_settings_and_refuses_what_it_cannot_do(root_committed):
+    from keepfold.cli import app as cli
+
+    taint.write_config({"app": {"chat_import": True}, "exclude": ["D:/secret"]})
+    run = CliRunner().invoke
+    assert run(cli, ["import-chats", "--enable-source", "cursor"]).exit_code == 0
+    cfg = taint.config()
+    assert cfg["app"] == {"chat_import": True, "chat_import_sources": {"cursor": True}}
+    assert cfg["exclude"] == ["D:/secret"]
+    assert run(cli, ["import-chats", "--enable-source", "notes"]).exit_code == 1
+    assert (
+        run(cli, ["import-chats", "--auto", "--dry-run", "--enable-source", "vscode"]).exit_code
+        == 1
+    )
+    assert taint.config()["app"]["chat_import_sources"] == {"cursor": True}
+
+
+def test_an_unreadable_config_turns_the_opt_in_sources_off(root_committed):
+    session(f"{V3}.json")
+    allow()
+    taint._config_path().write_text("app: [broken", encoding="utf-8")
+    assert chat_import.opted_in() == set()

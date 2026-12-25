@@ -5,7 +5,8 @@ Claude Code transcripts (chats.root(), the desktop app's Code tab included, and 
 sessions: chats.cowork_files()), Codex, Gemini CLI and Copilot CLI sessions (chats.codex_files,
 gemini_files, copilot_files; one reader each turns them into the same Chat), VS Code Copilot Chat
 sessions (chats.vscode_files; chat_import.vscode) and Cursor's databases (chats.cursor_dbs; the
-user's turns of each chat, chat_import.cursor), imported chat
+user's turns of each chat, chat_import.cursor), both only once the owner turned them on
+(transcripts.OPT_IN), imported chat
 exports (chats.export_root()) and the chats a Claude app logged live over MCP (chats.LIVE) not
 saved yet, or changed since their page was written, become `resource` pages whose `Timeline:`
 line names their `Source:` app (semantic.is_chat), new ones in the git-ignored archive/chats/
@@ -173,6 +174,7 @@ from keepfold.chat_import.transcripts import (
     CAP_DAYS,
     EXPORTED,
     LOCK,
+    OPT_IN,
     REST_S,
     SLICE_S,
     STATE,
@@ -182,7 +184,9 @@ from keepfold.chat_import.transcripts import (
     _Stop,
     _transcripts,
     estimate,
+    opted_in,
     pending,
+    set_opt_in,
 )
 from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault, VaultError
@@ -209,6 +213,7 @@ __all__ = [
     "LATE",
     "LOCK",
     "MAX_LINE",
+    "OPT_IN",
     "MEMORY_TOOLS",
     "MINE",
     "OPENING",
@@ -294,6 +299,8 @@ __all__ = [
     "one_chat",
     "page_id",
     "pending",
+    "opted_in",
+    "set_opt_in",
     "estimate",
     "CAP_DAYS",
     "EXPORTED",
