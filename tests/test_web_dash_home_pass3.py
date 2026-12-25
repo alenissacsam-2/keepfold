@@ -256,8 +256,14 @@ def test_one_person_makes_a_short_people_tile_with_the_ideas_right_under_it(tmp_
     assert (
         p[3] < 160 and p[3] < k[3] / 2
     )  # as tall as one person (it was as tall as the tile beside it)
-    assert b[0] == p[0] and b[1] == p[1] + p[3] + 16  # the ideas sit under it, one gap away
-    assert w[1] >= k[1] + k[3] and w[2] > 800  # the week and the day take the row under all three
+    # top and height are each rounded to a pixel by STACK, so their sum can sit 1 px off the true
+    # edge (fractional tile heights): compare within 1 px, not exactly
+    assert (
+        b[0] == p[0] and abs(b[1] - (p[1] + p[3] + 16)) <= 1
+    )  # the ideas sit under it, one gap away
+    assert (
+        w[1] >= k[1] + k[3] - 1 and w[2] > 800
+    )  # the week and the day take the row under all three
 
 
 def test_studying_with_one_path_keeps_its_own_height_and_the_tiles_above_take_the_rest(

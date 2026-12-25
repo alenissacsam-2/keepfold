@@ -1,9 +1,9 @@
-"""Bump every version string in the repo: `uv run python scripts/bump100.py 1.0.0 [--root DIR] [--check]`.
+"""Bump every version string: `uv run python scripts/bump100.py 1.0.0 [--root DIR] [--check]`.
 
 Rewrites the machine-read places (manifests, lock, deploy files, plugin_version.txt, the README
 film link) from the version now in pyproject.toml to the new one. It never touches CHANGELOG.md,
 whats_new.json or the README "New in" block: those are prose the lead writes. Running it again
-with the same version changes nothing. `--check` writes nothing and exits 1 if any file would change.
+with the same version changes nothing. `--check` writes nothing; exit 1 if any file would change.
 """
 
 import argparse

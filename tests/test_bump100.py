@@ -32,7 +32,7 @@ def tracked_with_version():
         try:
             if pat.search((ROOT / rel).read_text(encoding="utf-8")):
                 hits.add(rel)
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError, OSError:
             continue
     return hits
 

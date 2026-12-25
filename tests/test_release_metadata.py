@@ -4,8 +4,8 @@ launches only the `keepfold` command."""
 import json
 import re
 import subprocess
-import zipfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 import pytest
