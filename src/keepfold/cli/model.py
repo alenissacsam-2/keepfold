@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import (
     JsonOpt,
     VaultOpt,
@@ -694,7 +695,7 @@ def model_prune(
         v = None
     models, stores = _prune_candidates(v)
     if not models and not stores:
-        typer.echo("nothing to prune")
+        typer.echo(i18n.t("nothing to prune"))
         return
     mb = sum(_dir_mb(f) if f.is_dir() else f.stat().st_size / 2**20 for f in models + stores)
     for f in models + stores:

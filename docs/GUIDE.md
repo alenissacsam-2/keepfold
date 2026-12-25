@@ -852,7 +852,9 @@ The Keepfold app and its dashboard speak English, Hindi and Malayalam. To change
 
 Hindi and Malayalam were translated by an AI model and no native speaker has checked them yet. They are marked "machine draft" in the picker. To send a better word, use **Report a problem** in the app.
 
-Some text stays English on purpose: error messages from the vault and the command line, the output of `keepfold` commands and of the `--help` screen, the text AI apps read through MCP, and the files in your notes folder. Your own notes, chats and the AI's answers are never translated.
+The command line speaks your language too, in Hindi and Malayalam (machine drafts like the rest): the error line `keepfold` prints when a command fails (its fixed messages, such as "No vault set"), the fixed lines of the most used commands, and the names, hints and fixes in `keepfold doctor`. The status words `PASS`, `WARN` and `FAIL`, commands, file names and any message that carries your own text or numbers stay as they are.
+
+Some text stays English on purpose: the rest of the command line's output, the `--help` screen, the text AI apps read through MCP (their error messages included), and the files in your notes folder. Your own notes, chats and the AI's answers are never translated.
 
 ### Appearance and sound
 

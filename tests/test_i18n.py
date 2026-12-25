@@ -77,8 +77,8 @@ def web_keys() -> dict:
 
 
 def _declared_keys(tree: ast.Module) -> set[str]:
-    """The string constants a module lists in `I18N_KEYS = (NAME, ...)`: texts it defines and
-    another module words with i18n.t(mod.NAME)."""
+    """The texts a module lists in `I18N_KEYS = (NAME, "literal", ...)`: constants it defines and
+    another module words with i18n.t(mod.NAME), and literals."""
     consts = {
         n.targets[0].id: n.value.value
         for n in tree.body
@@ -87,15 +87,17 @@ def _declared_keys(tree: ast.Module) -> set[str]:
         and isinstance(n.value, ast.Constant)
         and isinstance(n.value.value, str)
     }
-    return {
-        consts[e.id]
+    listed = [
+        e
         for n in tree.body
         if isinstance(n, ast.Assign)
         and isinstance(n.targets[0], ast.Name)
         and n.targets[0].id == "I18N_KEYS"
         for e in n.value.elts
-        if isinstance(e, ast.Name) and e.id in consts
-    }
+    ]
+    names = {consts[e.id] for e in listed if isinstance(e, ast.Name) and e.id in consts}
+    # a text listed as a literal (cli/messages.py: texts worded where they print, not where raised)
+    return names | {e.value for e in listed if isinstance(e, ast.Constant)}
 
 
 def python_keys() -> set[str]:

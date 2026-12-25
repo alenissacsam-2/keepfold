@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 if TYPE_CHECKING:
@@ -110,8 +110,10 @@ def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
         typer.echo(health.gap_text(found))
     if not on:
         typer.echo(
-            "The night passes are off; `keepfold night on` turns them on (they run "
-            "while the Keepfold app is open)."
+            i18n.t(
+                "The night passes are off; `keepfold night on` turns them on (they run "
+                "while the Keepfold app is open)."
+            )
         )
 
 
@@ -130,7 +132,7 @@ def night_on() -> None:
 
     Sets `app.night: true`."""
     _set_night(True)
-    typer.echo("Night passes: on.")
+    typer.echo(i18n.t("Night passes: on."))
 
 
 @night_app.command("off")
@@ -138,7 +140,7 @@ def night_on() -> None:
 def night_off() -> None:
     """Turn the night passes off (`app.night: false`)."""
     _set_night(False)
-    typer.echo("Night passes: off.")
+    typer.echo(i18n.t("Night passes: off."))
 
 
 def _run_pass(a, name: str, *, cap: bool) -> dict:

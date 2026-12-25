@@ -18,7 +18,7 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
@@ -321,7 +321,7 @@ def vault_release(path: Path) -> None:
     if os.path.normcase(Path(typed.strip().strip('"')).expanduser().resolve()) != os.path.normcase(
         root
     ):
-        typer.echo("The paths differ; nothing was changed.", err=True)
+        typer.echo(i18n.t("The paths differ; nothing was changed."), err=True)
         raise typer.Exit(1)
     seams.release(root)
     typer.echo(f"Released {root}: permissions no longer apply to this folder.")
@@ -416,7 +416,7 @@ def guard_off() -> None:
 
     taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": False}})
     file_guard.set_marker(False)
-    typer.echo("file guard off")
+    typer.echo(i18n.t("file guard off"))
 
 
 @guard_app.command("status")
@@ -489,7 +489,7 @@ def vault_move_to_rooms(
             f"old and a new folder; {out['vault_bytes'] // 2**20} MB, "
             f"{out['free_bytes'] // 2**20} MB free for the backup."
         )
-        typer.echo("Dry run: nothing changed. Run it again with --apply to move.")
+        typer.echo(i18n.t("Dry run: nothing changed. Run it again with --apply to move."))
         return
     typer.echo(f"Backup first: {out['backup']}")
     if out["kept"]:

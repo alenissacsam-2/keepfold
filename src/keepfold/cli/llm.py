@@ -11,7 +11,7 @@ from typing import Annotated, NamedTuple
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import JsonOpt, cli_command, echo_json
 
 llm_app = typer.Typer(no_args_is_help=True, help="The optional local LLM (loopback only).")
@@ -58,9 +58,9 @@ def _print_latency(probe: _Probe) -> None:
     if probe.loaded is not None:
         typer.echo(f"loaded in LM Studio: {'yes' if probe.loaded else 'no'}")
     if not probe.tested:
-        typer.echo("latency: not tested; run `keepfold llm start` to load it")
+        typer.echo(i18n.t("latency: not tested; run `keepfold llm start` to load it"))
     elif probe.seconds is None:
-        typer.echo("latency: no answer")
+        typer.echo(i18n.t("latency: no answer"))
     else:
         typer.echo(f"latency (1 token): {probe.seconds:.2f} s")
 
@@ -172,7 +172,7 @@ def llm_test() -> None:
     The prompt is synthetic: it never contains your data."""
     runner = _local_llm()
     if runner is None:
-        typer.echo("no local LLM found; see `keepfold llm status`")
+        typer.echo(i18n.t("no local LLM found; see `keepfold llm status`"))
         raise typer.Exit(1)
     typer.echo(f"runner: {runner.describe()}")
     text, labels = "Dijkstra shortest path tutorial", ["programming", "cooking", "sports"]

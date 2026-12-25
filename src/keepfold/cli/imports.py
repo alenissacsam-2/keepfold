@@ -13,6 +13,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.browse import browse_import
 from keepfold.cli.common import (
     JsonOpt,
@@ -109,7 +110,7 @@ def digest_cmd(
     events = list(EventLog(v).iter_events())
     rows = digest.new_chats(digest.reviewed(events), limit, since, tombstone.read(v))
     if not rows:
-        typer.echo("No new imported chats since your last digest.")
+        typer.echo(i18n.t("No new imported chats since your last digest."))
         return
     idx, embed = Index(v, Catalog.load(v)), semantic.embedder_at(v.root)
     if embed is None:
@@ -145,7 +146,7 @@ def syllabus_cmd(
     new_t = [(t, e) for t, e in got["topics"] if e]
     new_i = [(i, e) for i, e in got["items"] if e]
     if got["source"] is None:
-        typer.echo("Found no topics or dated assessments in that file.")
+        typer.echo(i18n.t("Found no topics or dated assessments in that file."))
         return
     typer.echo(
         f"Read the syllabus for {render.term(got['course'])}: {len(new_t)} topic"
@@ -234,7 +235,7 @@ def _import_memory_export(
     for line in memwrite.report_lines(res):
         typer.echo(line)
     if res.exit_code:
-        typer.echo("Nothing was imported; the reasons are above.", err=True)
+        typer.echo(i18n.t("Nothing was imported; the reasons are above."), err=True)
         raise typer.Exit(1)
 
 
@@ -769,7 +770,7 @@ def watch_list_cmd(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
         )
         return
     if not rows:
-        typer.echo("No folder is watched; add one with `keepfold watch add <folder>`.")
+        typer.echo(i18n.t("No folder is watched; add one with `keepfold watch add <folder>`."))
     for w in rows:
         last = w.get("last") or {}
         typer.echo(
@@ -815,5 +816,5 @@ def _ask_tier(src) -> str:
         .strip()
         .lower()
     ) not in sources.WORDS:
-        typer.echo("Type private, normal or skip.")
+        typer.echo(i18n.t("Type private, normal or skip."))
     return a

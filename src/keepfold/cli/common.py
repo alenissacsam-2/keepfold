@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -128,7 +128,8 @@ def cli_command(fn):
             vault = sys.modules.get("keepfold.vault")
             if vault is None or not isinstance(e, vault.VaultError):
                 raise
-            typer.echo(f"error ({e.code}): {e}", err=True)
+            line = i18n.t("error ({code}): {message}", code=e.code, message=i18n.same(str(e)))
+            typer.echo(line, err=True)
             raise typer.Exit(1) from None
         finally:
             _depth -= 1

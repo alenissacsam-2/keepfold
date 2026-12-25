@@ -14,6 +14,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 toolkit_app = typer.Typer(
@@ -93,7 +94,7 @@ def toolkit_list(
     for r in rows:
         typer.echo(f"{r['name']} | {', '.join(r['kinds']) or '-'} | {r['source']}")
     if not rows:
-        typer.echo("No skills; run `keepfold toolkit scan`.")
+        typer.echo(i18n.t("No skills; run `keepfold toolkit scan`."))
 
 
 @toolkit_app.command("tag")
@@ -146,7 +147,7 @@ def toolkit_taste(
     for line in lines:
         typer.echo(line)
     if not lines:
-        typer.echo("No new taste questions.")
+        typer.echo(i18n.t("No new taste questions."))
 
 
 @toolkit_app.command("report")
@@ -168,4 +169,4 @@ def toolkit_report(vault: VaultOpt = None, json_out: JsonOpt = False) -> None:
         also = f"; same kinds as {', '.join(r['overlap'])}" if r["overlap"] else ""
         typer.echo(f"{r['name']}: served {r['served']}, used {r['used']} ({r['status']}){also}")
     if not rows:
-        typer.echo("Nothing served yet.")
+        typer.echo(i18n.t("Nothing served yet."))

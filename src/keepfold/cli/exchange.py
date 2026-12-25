@@ -15,6 +15,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import (
     PassStdin,
     VaultOpt,
@@ -47,7 +48,7 @@ def sync_resolve_cmd(
         return typer.echo(json.dumps(r, indent=2))
     n = r["counts"]
     if not (r["applied"] or r["left"] or any(n.values())):
-        return typer.echo("no sync conflict copies")
+        return typer.echo(i18n.t("no sync conflict copies"))
     verb = "would settle" if r["dry_run"] else "settled"
     for a in r["applied"]:
         typer.echo(f"{verb} {a['copy']} -> {a['original']} ({a['action']})")
@@ -148,8 +149,10 @@ def _export_encrypted(
 
     if not passphrase_stdin:
         typer.echo(
-            "Choose a passphrase for this export (at least 14 characters). Keepfold "
-            "cannot open it without it, and nobody can recover it.",
+            i18n.t(
+                "Choose a passphrase for this export (at least 14 characters). Keepfold "
+                "cannot open it without it, and nobody can recover it."
+            ),
             err=True,
         )
     pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)

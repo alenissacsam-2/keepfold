@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import (
     VaultOpt,
     cli_command,
@@ -86,7 +86,7 @@ def init(
 
     print_init_report(*init_vault(path.resolve(), default=default, layout=layout))
     upgrade_vault_format(Vault(path.resolve()))  # a new vault takes every format step
-    typer.echo("Next: run `keepfold app`")
+    typer.echo(i18n.t("Next: run `keepfold app`"))
 
 
 def print_init_report(did: list[str], skipped: list[str], warned: list[str] = ()) -> None:

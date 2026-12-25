@@ -15,7 +15,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import (
     NoPrivate,
     PassStdin,
@@ -51,7 +51,8 @@ def backup(
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
     if to is not None and backup_mod.same_drive(dest, v.root):
         typer.echo(
-            "WARN: the backup is on the same drive as the vault; copy it elsewhere.", err=True
+            i18n.t("WARN: the backup is on the same drive as the vault; copy it elsewhere."),
+            err=True,
         )
 
 
@@ -103,15 +104,17 @@ def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     from keepfold import backupkeys
 
     typer.echo(
-        "Choose a passphrase for your backups (at least 14 characters). If you lose it, "
-        "lose this computer and have not written down the recovery key, nobody, "
-        "Keepfold included, can open your backups.",
+        i18n.t(
+            "Choose a passphrase for your backups (at least 14 characters). If you lose it, "
+            "lose this computer and have not written down the recovery key, nobody, "
+            "Keepfold included, can open your backups."
+        ),
         err=True,
     )
     pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
     root = open_vault_if_set(vault)
     _pub, secret = backupkeys.setup(pw, folder=backup_mod.base(root.root if root else None))
-    typer.echo("Backups are now encrypted. Your recovery key, shown this once:")
+    typer.echo(i18n.t("Backups are now encrypted. Your recovery key, shown this once:"))
     typer.echo(secret)
     typer.echo(
         "Write it down and keep it away from this computer. With it, or with your "
@@ -292,7 +295,7 @@ def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
         raise VaultError("sealed_wrong_key", "That passphrase does not open your recovery key.")
     today = date.today().isoformat()
     taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "checked": today}})
-    typer.echo("The passphrase opens your recovery key.")
+    typer.echo(i18n.t("The passphrase opens your recovery key."))
 
 
 def stdin_secret(passphrase_stdin: bool) -> tuple[str | None, str | None]:
@@ -311,7 +314,8 @@ def run_with_secret(action, secret: tuple[str | None, str | None], *, may_ask: b
         if not may_ask or e.code not in ("sealed_no_key", "sealed_wrong_key"):
             raise
         typer.echo(
-            "This backup is encrypted. Type its passphrase, or your written recovery key.", err=True
+            i18n.t("This backup is encrypted. Type its passphrase, or your written recovery key."),
+            err=True,
         )
         return action(*backup_secret(False))
 
@@ -413,9 +417,9 @@ def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
         raise VaultError(
             "invalid_argument", "Backups are not encrypted yet: run `keepfold backup setup` first."
         )
-    typer.echo("Current passphrase:", err=True)
+    typer.echo(i18n.t("Current passphrase:"), err=True)
     old = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
-    typer.echo("New passphrase:", err=True)
+    typer.echo(i18n.t("New passphrase:"), err=True)
     new = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
     where = backup_mod.base(v.root)
     backupkeys.change_passphrase(old, new, folder=where)

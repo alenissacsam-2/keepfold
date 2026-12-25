@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 
 lessons_app = typer.Typer(no_args_is_help=True, help="Lessons (playbooks) and how they worked.")
@@ -67,7 +68,7 @@ def lessons_list(
             + (f" | {', '.join(r['clients'])}" if r["clients"] else "")
         )
     if not rows:
-        typer.echo("No playbooks.")
+        typer.echo(i18n.t("No playbooks."))
 
 
 @lessons_app.command("retire")

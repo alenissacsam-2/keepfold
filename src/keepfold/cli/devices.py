@@ -13,6 +13,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.exchange import sync_app
 
@@ -157,7 +158,7 @@ def devices_approve_cmd(
     mine = [w for w in pairing.waiting(where) if w["to"] == devicekeys.enrolled_kid(v)]
     if kid is None:
         if not mine:
-            return typer.echo("No device is waiting for this computer.")
+            return typer.echo(i18n.t("No device is waiting for this computer."))
         if len(mine) > 1:
             names = ", ".join(f"{w['name']} ({w['kid']})" for w in mine)
             raise typer.BadParameter(

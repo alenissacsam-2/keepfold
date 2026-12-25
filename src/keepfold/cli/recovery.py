@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.backups import run_with_secret, stdin_secret
 from keepfold.cli.common import PassStdin, VaultOpt, cli_command, open_vault, open_vault_if_set
 from keepfold.cli.root import app
@@ -258,7 +259,7 @@ def restore(
         typer.echo(f"Warning: {line}", err=True)
     if answers.settings:
         backup_mod.apply_settings(answers.settings)
-        typer.echo("Settings applied.")
+        typer.echo(i18n.t("Settings applied."))
     typer.echo(
         f"Restored to {out}. To use it, open the Keepfold app, Notes folder, Use this "
         f'folder; or run: keepfold init "{out}" --default'

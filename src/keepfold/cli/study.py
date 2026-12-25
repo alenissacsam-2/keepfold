@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.catalog import state_reason, sync_report_lines
 from keepfold.cli.common import (
     JsonOpt,
@@ -66,11 +67,11 @@ def _print_today(v: Vault, now: datetime, minutes: int | None = None) -> list[di
         typer.echo(f"Time: {planner.budget_note(shown, minutes)}")
     if not items:  # "done" only after work today; a vault never graded gets first steps
         events = list(EventLog(v).iter_events())
-        typer.echo("Nothing planned yet.")
+        typer.echo(i18n.t("Nothing planned yet."))
         if not any(e.get("kind") == "grade" for e in events):
             typer.echo(FIRST_STEPS)
         elif any(e.get("day") == day for e in events):
-            typer.echo("Done for today ✓")
+            typer.echo(i18n.t("Done for today ✓"))
     return items
 
 
@@ -148,7 +149,7 @@ def dashboard(
             f"Keepfold no longer writes .keepfold/dashboard.html; moved it to {old}", err=True
         )
     if relayout:
-        typer.echo("Laying the brain out again…", err=True)  # a big vault takes a while
+        typer.echo(i18n.t("Laying the brain out again…"), err=True)  # a big vault takes a while
         dashboard_mod.build(v, now=now, relayout=True)
     typer.echo(str(dashboard_mod.write_index(v, now=now)))
     if no_open:
@@ -329,7 +330,7 @@ def study_evidence(as_json: JsonOpt = False, vault: VaultOpt = None) -> None:
     if as_json:
         return echo_json(roles)
     if not roles:
-        return typer.echo("No open role links concepts yet.")
+        return typer.echo(i18n.t("No open role links concepts yet."))
     for r in roles:
         proved = len(r["concepts"]) - len(r["missing"])
         typer.echo(f"## {render.plain(r['title'])} ({proved} of {len(r['concepts'])} proved)")

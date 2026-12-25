@@ -18,7 +18,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
@@ -142,7 +142,7 @@ def _confirm_adopting(root: Path, new: bool, ask) -> None:
         f"{root} has files but is no Keepfold vault yet. Use it? Keepfold adds folders and "
         "never changes your notes."
     ):
-        typer.echo("Nothing changed. Run `keepfold setup` again and pick another folder.")
+        typer.echo(i18n.t("Nothing changed. Run `keepfold setup` again and pick another folder."))
         raise typer.Exit(1)
 
 
@@ -284,7 +284,7 @@ def _verify_and_finish(root: Path, yes: bool) -> None:
         doctor(vault=root)
     except typer.Exit:
         failed = True
-        typer.echo("Fix the FAIL lines above, then rerun `keepfold setup`.")
+        typer.echo(i18n.t("Fix the FAIL lines above, then rerun `keepfold setup`."))
     typer.echo("\nTry these in Claude: " + " | ".join(f'"{p}"' for p in FIRST_PROMPTS))
     typer.echo(PRIVACY)
     if not yes and typer.confirm(
@@ -400,9 +400,9 @@ def _setup_code(ask) -> None:
                 f"{'ran     ' if ok else 'warning '} claude {' '.join(c)}"
                 + ("" if ok else f": {(r.stderr or r.stdout).strip()[:200]}")
             )
-        typer.echo("Restart Claude Code, then type /keepfold.")
+        typer.echo(i18n.t("Restart Claude Code, then type /keepfold."))
         return
-    typer.echo("In Claude Code, type these two commands, then restart it:")
+    typer.echo(i18n.t("In Claude Code, type these two commands, then restart it:"))
     for c in cmds:
         typer.echo(f"  /{' '.join(c)}")
 
@@ -482,7 +482,7 @@ def disconnect() -> None:
             f"{r['change']:<8} {r['label']}: {r.get('file') or ''} {r.get('detail') or ''}".rstrip()
         )
     if not rows:
-        typer.echo("No AI app had Keepfold.")
+        typer.echo(i18n.t("No AI app had Keepfold."))
     if any(r["change"] == "error" for r in rows):
         raise typer.Exit(1)
 

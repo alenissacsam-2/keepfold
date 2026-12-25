@@ -15,6 +15,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import (
     VaultOpt,
     apply_synced_forgets,
@@ -99,7 +100,7 @@ def chats_archive_cmd(
     if r["git"]:
         typer.echo(r["git"])
     elif not dry_run and not (v.root / ".git").exists():
-        typer.echo("The vault is not a git repo: no git step.")
+        typer.echo(i18n.t("The vault is not a git repo: no git step."))
     if not dry_run:
         typer.echo(
             "New chat pages go to resources/ until you run `keepfold chats archive` again."
@@ -330,7 +331,7 @@ def fact_harvest_cmd(vault: VaultOpt = None) -> None:
     v = open_vault(vault)
     runner = fact_harvest.cli_runner()
     if runner is None:
-        typer.echo("No local model is loaded: load the small model, then run this again.")
+        typer.echo(i18n.t("No local model is loaded: load the small model, then run this again."))
         return
     out = fact_harvest.run(v, runner)
     said = ", ".join(

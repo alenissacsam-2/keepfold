@@ -16,6 +16,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
 
@@ -108,7 +109,7 @@ def _confirm_data_removal(home: Path, vault, *, yes: bool, yes_backups: bool) ->
     from keepfold import appdata
 
     rows = appdata.folders(home, vault)
-    typer.echo("Keepfold's data folders:")
+    typer.echo(i18n.t("Keepfold's data folders:"))
     for p, n, is_vault in rows:
         typer.echo(
             f"  {p.name:<12} {appdata.human(n):>9}" + ("  (your vault: kept)" if is_vault else "")
@@ -185,7 +186,7 @@ def uninstall(
             f"{link} link, if it is one.\nYour vault and ~/.keepfold are kept."
         )
         if not typer.confirm("Go ahead?"):
-            typer.echo("Nothing changed.")
+            typer.echo(i18n.t("Nothing changed."))
             return
     failed = uninstall_steps(typer.echo)
     if data_ok:
@@ -213,8 +214,10 @@ def capture() -> None:
         if server.show_capture(url):
             return
         typer.echo(
-            "Quick capture comes with the Keepfold app's window; this Keepfold runs in "
-            "the browser.",
+            i18n.t(
+                "Quick capture comes with the Keepfold app's window; this Keepfold runs in "
+                "the browser."
+            ),
             err=True,
         )
         raise typer.Exit(1)
@@ -224,7 +227,7 @@ def capture() -> None:
         time.sleep(0.5)
         if (url := server.running_url()) and server.show_capture(url):
             return
-    typer.echo("The Keepfold app did not start in time.", err=True)
+    typer.echo(i18n.t("The Keepfold app did not start in time."), err=True)
     raise typer.Exit(1)
 
 

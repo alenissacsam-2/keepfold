@@ -13,7 +13,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import taint
+from keepfold import i18n, taint
 from keepfold.cli.common import VaultOpt, open_vault
 from keepfold.cli.root import app, examples
 
@@ -164,9 +164,9 @@ def _print_checks(vault: Path | None, deep: bool) -> None:
 
     results = doctor_results(vault, deep)
     for status, name, detail, fix in results:
-        typer.echo(f"{status:<4}  {name}: {detail}")
+        typer.echo(f"{status:<4}  {i18n.same(name)}: {i18n.same(detail)}")
         if fix:
-            typer.echo(f"      fix: {fix}")
+            typer.echo("      " + i18n.t("fix: {fix}", fix=i18n.same(fix)))
     typer.echo("\n" + "\n".join(doctor_mod.connects()))
     if any(r[0] == "FAIL" for r in results):
         raise typer.Exit(1)

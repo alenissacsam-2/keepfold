@@ -12,6 +12,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import VaultOpt, cli_command, is_terminal, open_vault
 from keepfold.cli.root import app, examples
 
@@ -137,7 +138,7 @@ def recall_cmd(
     shown = anchor.serve(idx, v, hits, q.topic, evs=evs, keep=keep, quiet=harvest.quiet(evs))
     _print_shown(shown, rank, parts if explain else None)
     if not hits:
-        typer.echo("no hits")
+        typer.echo(i18n.t("no hits"))
     if show_misses:
         _print_misses(misses)
 
@@ -170,9 +171,11 @@ def ask_cmd(
         "terminal", access.Audience.LOCAL, "note", private_flag=True, tty=is_terminal()
     ):
         typer.echo(
-            "Refused: private answers print only in a real terminal, never in one an AI "
-            "app reads (stdin and stdout must both be a terminal). Run `keepfold ask "
-            "--private` yourself in a terminal window, or ask without --private.",
+            i18n.t(
+                "Refused: private answers print only in a real terminal, never in one an AI "
+                "app reads (stdin and stdout must both be a terminal). Run `keepfold ask "
+                "--private` yourself in a terminal window, or ask without --private."
+            ),
             err=True,
         )
         raise typer.Exit(1)

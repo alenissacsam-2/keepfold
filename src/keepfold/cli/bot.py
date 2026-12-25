@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import JsonOpt, cli_command, echo_json
 
 bot_app = typer.Typer(
@@ -61,7 +62,7 @@ def bot_on() -> None:
     if state.token() is None:
         raise VaultError("invalid_argument", "Run `keepfold bot setup` first.")
     state.set_enabled(True)
-    typer.echo("Phone bot on. It runs while the Keepfold app runs.")
+    typer.echo(i18n.t("Phone bot on. It runs while the Keepfold app runs."))
 
 
 @bot_app.command("off")
@@ -71,7 +72,7 @@ def bot_off() -> None:
     from keepfold.bot import state
 
     state.set_enabled(False)
-    typer.echo("Phone bot off. Nothing goes to Telegram.")
+    typer.echo(i18n.t("Phone bot off. Nothing goes to Telegram."))
 
 
 @bot_app.command("forget")
@@ -81,7 +82,7 @@ def bot_forget() -> None:
     from keepfold.bot import state
 
     state.forget()
-    typer.echo("Phone bot removed: off, token deleted, chat unpaired.")
+    typer.echo(i18n.t("Phone bot removed: off, token deleted, chat unpaired."))
 
 
 @bot_app.command("status")

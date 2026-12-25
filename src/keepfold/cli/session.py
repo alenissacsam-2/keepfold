@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 
 session_app = typer.Typer(no_args_is_help=True, help="Close orphan sessions.")
@@ -15,7 +16,7 @@ def _closed(ids: list[str]) -> None:
     for sid in ids:
         typer.echo(f"closed {sid}")
     if not ids:
-        typer.echo("No orphan sessions to close.")
+        typer.echo(i18n.t("No orphan sessions to close."))
 
 
 @session_app.command("sweep")

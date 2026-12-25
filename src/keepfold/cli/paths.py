@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
@@ -161,4 +162,6 @@ def paths_cmd(
     elif found:
         typer.echo("\n".join(_line(p, states, tests, today) for p in found))
     else:
-        typer.echo("No learning paths yet. Add a track with `path`, or tell Claude your plan.")
+        typer.echo(
+            i18n.t("No learning paths yet. Add a track with `path`, or tell Claude your plan.")
+        )

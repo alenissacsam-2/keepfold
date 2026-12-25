@@ -14,6 +14,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import (
     JsonOpt,
     VaultOpt,
@@ -177,7 +178,9 @@ def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
     for (a, c), n in sorted(counts.items()):
         typer.echo(f"{render.esc(a, 60):<30} {render.esc(c, 10):<7} {n:>4}")
     if not counts:
-        typer.echo("No voice samples yet; add your sent messages with `keepfold voice import`.")
+        typer.echo(
+            i18n.t("No voice samples yet; add your sent messages with `keepfold voice import`.")
+        )
 
 
 @voice_app.command("import")

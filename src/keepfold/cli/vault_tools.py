@@ -9,6 +9,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
 
@@ -186,6 +187,8 @@ def pack_cmd(
         raise typer.Exit(2)
     text = packs.pack(open_vault(vault), name, chars)
     if not text:
-        typer.echo("Nothing to pack yet: add lines to me/core.md or me/preferences.md.", err=True)
+        typer.echo(
+            i18n.t("Nothing to pack yet: add lines to me/core.md or me/preferences.md."), err=True
+        )
         raise typer.Exit(1)
     typer.echo(render.term(text))
