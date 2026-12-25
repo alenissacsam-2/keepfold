@@ -95,7 +95,7 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   }
   .hm-bento[data-edition="student"] > .hm-due { grid-area: due; max-width: none; }
   .hm-bento[data-edition="student"] > .hm-kept { grid-area: kept; }
-  .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; align-self: start; } /* the brain tile is as tall as its words */
+  .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; }
   .hm-bento[data-edition="student"] > .hm-studying { grid-area: study; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "due study study"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept grew"; }
@@ -107,15 +107,15 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-bento[data-edition="student"] > .hm-due:only-child { grid-column: 1 / -1; }
   /* the plans keep their own height (a tile of one or two rows is not stretched); Just kept and the brain tile above them take what the Due tile leaves */
   .hm-bento[data-edition="student"]:has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)) { grid-template-rows: 1fr auto; }
-  /* the brain tile on top of the plans in the right-hand column: the first row is the tile's own height, the plans keep theirs under it, and Just kept and Due run down both */
-  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) { grid-template-rows: auto 1fr; }
+  /* the brain tile on top of the plans in the right-hand column: the plans keep their own height under it and the tile takes what Due leaves, so no hole opens in the column; Just kept and Due run down both */
+  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) { grid-template-rows: 1fr auto; }
   .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew) > .hm-studying { align-self: start; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):has(> .hm-grew):has(> .hm-studying) { grid-template-rows: auto 1fr; }
   .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj { grid-template-columns: minmax(0, 1fr); } /* the plans share their row with the brain tile: one to a row */
   .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj li:nth-child(n + 2) { border-top: 1px solid var(--hair); }
   /* Done or idle, the Due tile is only a few lines: it shrinks to them (align-self) and the tiles beside it take the height it would have held. The plans move up under it
      (Just kept and the brain tile run down both rows); with no plans the tile is a strip across the top. Each selector extends the one for its missing tiles above, so it outranks it. */
-  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) > :is(.hm-due, .hm-grew) { align-self: start; } /* the brain tile is as tall as its words, never as the column beside it */
+  .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) > .hm-due { align-self: start; } /* the brain tile is the one that stretches: Just kept and it run down both rows, so no hole opens beside the plans */
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])) { grid-template-areas: "due kept grew" "study kept grew"; grid-template-rows: auto; }
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "study kept kept"; }
   .hm-bento[data-edition="student"]:has(> .hm-due:is([data-state="done"], [data-state="idle"])):not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "study grew grew"; }

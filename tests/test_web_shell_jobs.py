@@ -707,8 +707,10 @@ def test_the_built_css_has_the_scrollbar_rules_the_dark_outline_and_the_rail_tok
         and "--color-rail:#0c0c0b" in css
     )
     # no outline anywhere else: light ink and the eyes-only crop carry none; the other rules are the light box's own stone
-    # outline (its faces and lid), its flap's, and the night outline on the Home mascot in the page head
-    assert css.count("vector-effect:non-scaling-stroke") == 5
+    # outline (its faces and lid), its flap's, and the night outline on the Home mascot in the page head; the sixth
+    # is the Home brain tile's hairline links (.hm-link), a graph line, not a mascot outline
+    assert css.count("vector-effect:non-scaling-stroke") == 6
+    assert ".hm-link{" in css
 
 
 @pytest.mark.parametrize("script", ["typecheck"])

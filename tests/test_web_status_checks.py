@@ -438,6 +438,8 @@ def test_appearance_and_sound_holds_the_look_the_brain_sound_and_language_with_t
             "appearance",
             [
                 "row-theme",
+                "row-sky",
+                "row-city",
                 "row-accent",
                 "row-size",
                 "row-density",
@@ -447,7 +449,7 @@ def test_appearance_and_sound_holds_the_look_the_brain_sound_and_language_with_t
                 "row-fidget",
             ],
         ],
-        ["brain-look", ["row-shape", "row-tone", "row-labels", "row-sites"]],
+        ["brain-look", ["row-ground", "row-shape", "row-tone", "row-labels", "row-sites"]],
         ["sound-panel", ["row-sound", "row-volume", "row-events"]],
         ["language-panel", ["language-field", "hotkey-field"]],
     ]
