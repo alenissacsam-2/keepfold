@@ -17,7 +17,6 @@ pytestmark = pytest.mark.usefixtures("home", "fakes")
 HI = {
     "Look": "रूप",
     "Language": "भाषा",
-    "machine draft": "मशीनी मसौदा",
 }
 
 
@@ -27,7 +26,7 @@ def langs(tmp_path, monkeypatch):
     d.mkdir()
     for code in ("en", "hi", "ml"):
         meta = json.loads((i18n.DIR / f"{code}.json").read_text(encoding="utf-8"))["@meta"]
-        meta["coverage"] = "full" if code != "ml" else "partial"
+        meta["coverage"] = "full"
         (d / f"{code}.json").write_text(
             json.dumps({"@meta": meta, **(HI if code == "hi" else {})}, ensure_ascii=False),
             encoding="utf-8",
@@ -58,7 +57,7 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             click("#language"),
             until("document.querySelectorAll('.k-pop-item').length >= 3"),
             ev(
-                "[...document.querySelectorAll('.k-pop-item')].map((o) => [o.getAttribute('lang'), o.textContent])"
+                "[[...document.querySelectorAll('.k-pop-item')].map((o) => [o.getAttribute('lang'), o.textContent]), document.querySelector('#language-field')?.textContent]"
             ),
             click(".k-pop-item[lang=hi]"),
             until(
@@ -73,10 +72,12 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
     )
     assert out["errors"] == [] and out["csp"] == [], (out["errors"], out["csp"])
     assert out["vals"][2] is True and out["vals"][4] is True  # the waits held
-    opts, hi = out["vals"][3], out["vals"][5]
+    (opts, row), hi = out["vals"][3], out["vals"][5]
     assert opts[0][0] in (None, "") and opts[0][1].startswith("Same as")
     by = {c: t for c, t in opts if c}
-    assert by["en"] == "English" and "machine draft" in by["hi"] and "Hindi" in by["hi"]
+    assert by["en"] == "English" and by["hi"] == "हिन्दी \u00b7 Hindi"
+    assert by["ml"] == "മലയാളം \u00b7 Malayalam"  # no "machine draft" inside a name
+    assert "Hindi and Malayalam screens are machine drafts. Corrections welcome." in row
     assert hi[0] == "hi" and hi[1] is True
     assert desktop._app_cfg().get("language") == "hi"
     run_page(

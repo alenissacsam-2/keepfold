@@ -7,7 +7,7 @@ import { CITIES } from '../cities';
 import { GROUNDS, LABEL_MODES, LOOK_DEFAULT, SHAPES, TONES, brainLook, setBrainLook, type BrainLook } from '../dash/brain/look';
 import { setFidget, useFidget } from '../eyes';
 import { SavedMark, toast, useSaved } from '../feedback';
-import { lang, t, tc } from '../i18n';
+import { t, tc } from '../i18n';
 import { ACCENTS, CORNERS, DENSITIES, GLASSES, MOTIONS, PREFS_DEFAULT, SIZES, SKY_PINS, prefs, setPrefs, usePrefs, type Prefs } from '../prefs';
 import {
   SOUND_MODES, SOUND_NAMES, VOLUMES, getSoundMode, getSoundVolume, play, setSoundMode, setSoundPlays, setSoundVolume, soundPlays, watchSoundMode,
@@ -63,11 +63,11 @@ function Language() {
     return () => { live = false; };
   }, []);
   const auto = (navigator.platform || '').startsWith('Win') ? t('Same as Windows') : t('Same as this computer');
-  const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(', ');
+  const label = (l: Lang) => (l.english !== l.name ? `${l.name} \u00b7 ${l.english}` : l.name); // "हिन्दी · Hindi": the draft status is the line under the row, not in the name
   const opts = d ? [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))] : [];
   return (
     <SettingsRow id="language-field" label={t('Language')}
-      detail={lang() === 'hi' || lang() === 'ml' ? t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.') : undefined}
+      detail={t('Hindi and Malayalam screens are machine drafts. Corrections welcome.')}
       actions={d ? (
         <Pick id="language" name={t('Language')} value={d.chosen ? d.language : AUTO} groups={[{ items: opts.map((o) => ({ value: o.value, label: o.label, lang: o.code })) }]}
           onChange={async (v) => { if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload(); }} />

@@ -723,15 +723,18 @@ class HomeRoutes:
             return {"hits": []}
 
         def find(core) -> list[dict]:
-            out = core._find(q.strip(), None, RECALL_MAX, None, None, None)
+            text = q.strip()
+            hits = core._find(text, None, RECALL_MAX, None, None, None).get("hits") or []
+            found = [h["id"] for h in hits]
+            found += core._romanised(text, found)  # a romanised word meets a page in script
             idx, origin = core.index, core._origin()
             paths = {i: p for p, i in idx._ids.items()}
             rows = []
-            for h in out.get("hits") or []:
-                n = idx._notes.get(h["id"])
-                if n is None or not idx.visible(h["id"]) or n["fields"].get("private") is True:
+            for pid in found:
+                n = idx._notes.get(pid)
+                if n is None or not idx.visible(pid) or n["fields"].get("private") is True:
                     continue
-                rows.append(_recall_hit(idx, h["id"], n, paths.get(h["id"]), origin))
+                rows.append(_recall_hit(idx, pid, n, paths.get(pid), origin))
             return rows[:RECALL_MAX]
 
         return {"hits": self._with_core(find, "Quick capture search in the Keepfold app")}
