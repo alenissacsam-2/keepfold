@@ -617,3 +617,32 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     )
     assert v["legacy_write"] == ["dark", "night", "day"]
     clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_big_first_embedding_shows_a_small_progress_line_that_counts_up_and_goes_when_done(
+    tmp_path, url
+):
+    def ver(done: int | None) -> str:
+        ind = {"done": done, "total": 6049} if done else None
+        return f"window.__stub['/api/home/version'] = {{ v: 'v1', private: false, update: null, indexing: {json.dumps(ind)} }}; 1"
+
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            E("none", CHIP),
+            E("a", ver(3000)),
+            U("first", f"{CHIP} === 'Indexing 3,000 of 6,049 notes'", 8000),
+            E("b", ver(4000)),
+            U("second", f"{CHIP} === 'Indexing 4,000 of 6,049 notes'", 8000),
+            E("usable", "!!document.querySelector('#dash')"),  # the page is not blocked
+            E("c", ver(None)),
+            U("gone", f"{CHIP} === null", 8000),
+        ],
+        init=page(),
+    )
+    assert out["by"]["none"] is None and out["by"]["usable"] is True
+    clean(out)

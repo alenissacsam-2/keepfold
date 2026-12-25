@@ -5,6 +5,7 @@ import { shownTitle } from '../titleText';
 import { createStore } from '../store';
 import { ApiError, dapi } from './api';
 import { BLOB, LIVE } from './mode';
+import { sameScene } from './brain/sameScene';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Page = { id: string; title: string; kind: string; cluster?: string | null; summary?: string | null; body?: string; tags?: string[]; props?: Record<string, any>; [k: string]: any };
@@ -40,6 +41,7 @@ export const dash = createStore({
   priv: false, // the Private switch (live): private items show
   switching: false,
   update: null as Update | null,
+  indexing: null as { done: number; total: number } | null, // a big first embedding of the notes, from the poll
 });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +103,7 @@ function merge(cur: Home, d: Delta): Home {
     for (const id of d.pages.removed as string[]) by.delete(id);
     next.pages = (d.pages.order as string[]).map((id) => by.get(id)).filter((p): p is Page => !!p);
   }
-  if (d.brain) next.brain = d.brain.blob;
+  if (d.brain) next.brain = sameScene(cur.brain, d.brain.blob) ? cur.brain : d.brain.blob; // an unchanged blob keeps its identity: the 3D stage is not made again
   return next;
 }
 
@@ -127,7 +129,7 @@ async function poll() {
     // the switch relocked (30 minutes unused, Windows locked): the public home whole, no private item kept
     if (dash.get().priv && !ver.private) d = { ...(await dapi('/api/home')), full: true, relock: true };
     else if (ver.v !== V) d = await dapi('/api/home/delta?since=' + encodeURIComponent(String(V)) + (dash.get().priv ? '&private=1' : ''));
-    dash.set({ update: ver.update || null, stale: null });
+    dash.set({ update: ver.update || null, indexing: ver.indexing || null, stale: null });
   } catch (e) {
     failed(e);
   }

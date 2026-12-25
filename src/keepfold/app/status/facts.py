@@ -8,6 +8,7 @@ import contextlib
 import json
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -103,6 +104,7 @@ def vault(root: Path | None) -> dict:
         "temp": in_temp_folder(root),
         "notes": n_notes,
         "last_index": indexed(root),
+        "indexing": indexing(root),
         "coverage": coverage(root, n_notes) if ok else None,
         "backups": len(zips),
         "last_backup": when(zips[-1]) if zips else None,
@@ -110,6 +112,13 @@ def vault(root: Path | None) -> dict:
         # the doctor's restore-test row, [PASS|WARN, text], for the Backups row
         "restore_test": (lambda r: [r[0], r[2]])(doctor.restore_test(taint.config().get("backup"))),
     }
+
+
+def indexing(root: Path | None) -> dict | None:
+    """{"done", "total"} while a big first embedding of the notes runs (counts only), else None.
+    Read from the embedder's module only if it is already loaded: asking never imports it."""
+    fill = sys.modules.get("keepfold.semantic.vector_fill")
+    return fill.indexing(root) if fill else None
 
 
 def indexed(root: Path) -> str | None:

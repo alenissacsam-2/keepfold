@@ -724,6 +724,30 @@ def test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address(tmp_path, 
     clean(out)
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_hash_set_on_the_open_page_opens_the_reader_with_no_reload(tmp_path, url):
+    # The desktop window sets the hash of the page it has (quick capture hit): no load, the reader opens, the address goes back to a section
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            E("mark", "window.__same = 1; location.hash = '#read=notes%2Fseries'; 1"),
+            until(RDR),
+            E("h2", RH2 + ".textContent"),
+            E("hash", "[location.hash, window.__same]"),
+        ],
+        init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP],
+    )
+    v = out["by"]
+    assert v["h2"] == "Series" and v["hash"] == [
+        "#home",
+        1,
+    ]  # the page was not reloaded: its own variable is still there
+    clean(out)
+
+
 # The Library page left the dashboard (its rows join the Brain list). The tests below drove that
 # page and wait for its successor; the source checks and the ones that need no page of it stay live.
 _MOVED = "the page moved out of the dashboard; the builder of its successor ports this test"
@@ -733,6 +757,7 @@ _KEEP = [
     "test_every_opener_goes_through_the_reader_bus_and_no_d3_placeholder_is_left",
     "test_no_html_sink_and_no_fetch_in_the_brain_list_and_the_reader_source",
     "test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address",
+    "test_a_hash_set_on_the_open_page_opens_the_reader_with_no_reload",
 ]
 
 

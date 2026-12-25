@@ -3,6 +3,7 @@ relations between them and the tray, and the release build's `--smoke` check."""
 
 from __future__ import annotations
 
+import json
 import sys
 import threading
 
@@ -54,14 +55,13 @@ class Desktop:
         """Bring the window up (Open Keepfold, a second launch); with no window, the browser.
         The page is the one for now (server.start_url: Tonight in the evening) in a new tab or
         on the first show after a hidden start; a window already seen keeps its page. `frag`
-        ("#read=<id>", `open_page`): the window loads the dashboard with it instead."""
+        ("#read=<id>", `open_page`): the window's hash is set to it (`_go`)."""
         if self.win is None:
             server._open(server.start_url(self.app) if not frag else self._dash_url(frag))
             return True
         _hold(True)
         if frag:
-            self.fresh = False
-            self.win.load_url(self._dash_url(frag))
+            self._go(frag)
         elif self.fresh:
             self.fresh = False
             self.win.load_url(server.start_url(self.app))
@@ -121,12 +121,25 @@ class Desktop:
         self.box_up = True
         return True
 
-    def _dash_url(self, frag: str) -> str:
-        return f"http://{server.HOST}:{self.app.port}/?t={self.app.token}{frag}"
+    def _go(self, frag: str, path: str = "/") -> None:
+        """The window to the dashboard address `frag`. A page already loaded only gets the hash
+        (its hashchange opens the reader or the page: no reload, nothing redrawn); one never
+        loaded, or one that cannot run script, loads the address."""
+        w, fresh, self.fresh = self.win, self.fresh, False
+        if not fresh:
+            try:
+                w.evaluate_js("location.hash = " + json.dumps(frag))
+                return
+            except Exception:  # noqa: BLE001  (a page that cannot be told is loaded instead)
+                log_exc()
+        w.load_url(self._dash_url(frag, path))
+
+    def _dash_url(self, frag: str, path: str = "/") -> str:
+        return f"http://{server.HOST}:{self.app.port}{path}?t={self.app.token}{frag}"
 
     def open_page(self, pid: str) -> bool:
-        """The box's hit: the dashboard opens (a full load, the key in its address) on that
-        page's reader; the dashboard reads `#read=<id>` once its pages are in."""
+        """The box's hit: the dashboard opens that page's reader (the hash only, no reload);
+        the dashboard reads `#read=<id>` once its pages are in."""
         from urllib.parse import quote
 
         return self.show("#read=" + quote(pid, safe=""))
@@ -185,12 +198,10 @@ class Desktop:
     def saves(self) -> bool:
         """The tray's Recent saves: the window on Tonight, whose Saves board lists
         what each app saved today, with Undo."""
-        url = f"http://{server.HOST}:{self.app.port}/manage?t={self.app.token}#tonight"
         if self.win is None:
-            server._open(url)
+            server._open(self._dash_url("#tonight", "/manage"))
             return True
-        self.fresh = False
-        self.win.load_url(url)
+        self._go("#tonight", "/manage")
         return self.show()
 
     def capture_label(self) -> str:

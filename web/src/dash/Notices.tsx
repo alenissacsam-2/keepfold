@@ -40,12 +40,13 @@ export function UpdateChip() {
  *  when everything is fine. `inline` is the copy in the Brain List's filter row, where the page's own row is a flow item instead of a float
  *  over the table (it has no id: the page's own copy keeps #notices). */
 export default function Notices({ inline }: { inline?: boolean }) {
-  const { home, stale, update } = useStore(dash);
+  const { home, stale, update, indexing } = useStore(dash);
   const onBrain = useStore(route).current === 'brain'; // the other pages carry the update chip in their head
   const hm = (home?.as_of ?? '').slice(11, 16);
   let text = '';
   if (!home) text = stale === 'key' ? t('Open Keepfold from the tray or Start menu.') : (warmed() ? t('Loading your notes') : t('Loading your notes (up to a minute after Keepfold starts)'));
   else if (LIVE && stale) text = stale === 'key' ? t('Open Keepfold from the tray or Start menu.') : t('Keepfold is not answering. Your view is from {time}.', { time: hm });
+  else if (LIVE && indexing) text = t('Indexing {done} of {total} notes', { done: indexing.done.toLocaleString(), total: indexing.total.toLocaleString() }); // the page works meanwhile
   else if (!LIVE && home.as_of && Date.now() - Date.parse(home.as_of) > 12 * 36e5) text = t('A snapshot from {day}. Open Keepfold for the live view.', { day: fmtDay(home.day || home.as_of.slice(0, 10)) });
   const retry = LIVE && stale === 'down';
   const upd = LIVE && !!update && onBrain;

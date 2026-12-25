@@ -135,6 +135,9 @@ def test_a_hit_opens_the_dashboard_on_its_reader_and_hides_a_grown_box(app, monk
         def load_url(self, u):
             self.calls.append(u)
 
+        def evaluate_js(self, js):
+            self.calls.append(js)
+
         def show(self):
             self.calls.append("show")
 
@@ -143,4 +146,4 @@ def test_a_hit_opens_the_dashboard_on_its_reader_and_hides_a_grown_box(app, monk
     app.desktop = d
     assert call(app, "POST", "/api/capture/open", {"id": "zebra 1/x"})[1] == {"opened": True}
     assert d.box.calls[-2:] == [(desktop.BOX[0], desktop.BOX[1]), "hide"]  # shrunk, then hidden
-    assert d.win.calls[0] == f"http://127.0.0.1:{app.port}/?t={app.token}#read=zebra%201%2Fx"
+    assert d.win.calls[0] == 'location.hash = "#read=zebra%201%2Fx"'  # the hash only: no reload

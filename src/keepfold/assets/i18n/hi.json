@@ -793,6 +793,7 @@
   "Last import": "आखिरी इम्पोर्ट",
   "Last import {ago}: newer visits are not in Keepfold yet.": "आखिरी इम्पोर्ट {ago}: नई विज़िट अभी Keepfold में नहीं हैं।",
   "Last import {date}.": "आखिरी इम्पोर्ट {date}।",
+  "Indexing {done} of {total} notes": "{done} / {total} नोट्स इंडेक्स हो रहे हैं",
   "Last indexed {when}.": "आखिरी इंडेक्स {when}।",
   "Last kept": "आख़िरी बार रखा",
   "Last restore test: {result}": "आखिरी रीस्टोर टेस्ट: {result}",
@@ -3227,7 +3228,7 @@
   "{then} to {now}": "{then} से {now}",
   "Started since": "तब के बाद शुरू हुआ",
   "Your journal that day": "उस दिन की आपकी डायरी",
-  "… and {n} more": "… और {n} और"
+  "… and {n} more": "… और {n} और",
   "Sun": "रवि",
   "Mon": "सोम",
   "Tue": "मंगल",

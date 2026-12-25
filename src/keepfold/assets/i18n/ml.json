@@ -792,6 +792,7 @@
   "Last import": "അവസാന ഇംപോർട്ട്",
   "Last import {ago}: newer visits are not in Keepfold yet.": "അവസാന ഇംപോർട്ട് {ago}: പുതിയ സന്ദർശനങ്ങൾ ഇതുവരെ Keepfold-ൽ ഇല്ല.",
   "Last import {date}.": "അവസാന ഇംപോർട്ട് {date}.",
+  "Indexing {done} of {total} notes": "{done} / {total} നോട്ടുകൾ ഇൻഡെക്സ് ചെയ്യുന്നു",
   "Last indexed {when}.": "അവസാനം ഇൻഡെക്സ് ചെയ്തത് {when}.",
   "Last kept": "അവസാനം സൂക്ഷിച്ചത്",
   "Last restore test: {result}": "അവസാന റീസ്റ്റോർ ടെസ്റ്റ്: {result}",
