@@ -38,12 +38,16 @@ def rule_block(base: dict | None, client: str = "") -> str:
     `client` name (keepfold.profiles, as over MCP); the prime line alone without a vault. Raises
     when the vault cannot be read (busy, a bad profiles.json): a block without the core would
     strip it from every rules file."""
-    from keepfold import packs, profiles
+    from keepfold import flags, packs, profiles
     from keepfold.vault import Vault
 
     root = _vault_of(base)
     v = Vault(root) if root and (root / ".keepfold").is_dir() else None
-    return packs.rule_block(v, scopes=profiles.scopes_for(profiles.load(v), client) if v else None)
+    return packs.rule_block(
+        v,
+        scopes=profiles.scopes_for(profiles.load(v), client) if v else None,
+        lessons=flags.rules_lessons(),
+    )
 
 
 class Rules:

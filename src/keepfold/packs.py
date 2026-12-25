@@ -17,7 +17,7 @@ import hashlib
 import re
 from datetime import UTC, datetime
 
-from keepfold import access, idmask, planner, prime, xray
+from keepfold import access, idmask, lesson_health, planner, prime, render, xray
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, live, local_day
 from keepfold.vault import Vault, is_private
@@ -244,23 +244,63 @@ def copied(events) -> dict[tuple[str, int], str]:
     return out
 
 
-def rule_block(vault: Vault | None, now: datetime | None = None, scopes=None, hide=None) -> str:
+LESSONS_HEAD = "Lessons I confirmed (follow them when they apply):"
+LESSON_CAP, LESSON_CHARS = 5, 160  # lessons in a block, characters of one
+
+
+def _marker_safe(line: str) -> str:
+    """`line` without anything that could close or open the block's HTML-comment markers
+    (until nothing is left to replace: "<!<!---" and "--->" make a marker once replaced once)."""
+    while (new := line.replace("<!--", "<!-").replace("-->", "->")) != line:
+        line = new
+    return line
+
+
+def lesson_lines(vault: Vault, scopes=None, hide=None) -> list[str]:
+    """Up to LESSON_CAP lessons for a rules block: the playbooks the owner confirmed and prime
+    would serve (lesson_health.listing: no private, withheld, unconfirmed or retired one), the
+    most helpful first, one `- title: summary` line each of at most LESSON_CHARS, no two alike. A
+    page whose `scope` the app's profile `scopes` lack, and a line naming a hidden subject, is
+    left out; ID numbers are masked as in the core."""
+    rows = lesson_health.listing(vault, EventLog(vault).iter_events())
+    rows = sorted(
+        (r for r in rows if r["served"]),
+        key=lambda r: (r["counts"]["hurt"] - r["counts"]["helped"], r["id"]),
+    )
+    types = idmask.active() if hide is None else hide
+    bad, seen, out = _hidden_words(vault), set(), []
+    for r in rows:
+        f = vault.read("note", r["id"]).fields
+        if not access.scope_own(scopes, f.get("scope")):
+            continue
+        text = render.plain(f"{r['title']}: {f.get('summary') or ''}".rstrip(": "), LESSON_CHARS)
+        text = _marker_safe(idmask.mask_obj(text, types))
+        if text.casefold() in seen or any(b.search(text.lower()) for b in bad):
+            continue
+        seen.add(text.casefold())
+        out.append(f"- {text}")
+        if len(out) == LESSON_CAP:
+            break
+    return out
+
+
+def rule_block(
+    vault: Vault | None, now: datetime | None = None, scopes=None, hide=None, lessons: bool = False
+) -> str:
     """The Markdown block for agent rule files: the pinned core, the prime line and the memory
     line. `scopes`:
     the app's profile (keepfold.profiles; None: all); without `core` in it, the prime line only.
-    `hide`: the ID types masked (None: idmask.active(), as rules files are cloud apps')."""
+    `hide`: the ID types masked (None: idmask.active(), as rules files are cloud apps').
+    `lessons`: the owner's confirmed lessons (`lesson_lines`) follow, when there are any."""
     core = (
         lines(vault, frozenset(("core",)), now)[0]
         if vault is not None and access.scope_page(scopes, "core")
         else []
     )
     core = idmask.mask_obj(core, idmask.active() if hide is None else hide)
-    # a line may not close the block's HTML-comment markers early
-    # (until nothing is left to replace: "<!<!---" and "--->" make a marker once replaced once)
-    for i, ln in enumerate(core):
-        while (new := ln.replace("<!--", "<!-").replace("-->", "->")) != ln:
-            ln = new
-        core[i] = ln
+    core = [_marker_safe(ln) for ln in core]  # a line may not close the block's markers early
+    found = lesson_lines(vault, scopes, hide) if lessons and vault is not None else []
+    extra = [LESSONS_HEAD, *found] if found else []
     return (
         "\n".join([BLOCK_HEAD, *core] if core else ["## Keepfold"])
         + "\n"
@@ -268,4 +308,5 @@ def rule_block(vault: Vault | None, now: datetime | None = None, scopes=None, hi
         + "\n"
         + MEMORY_LINE
         + "\n"
+        + "".join(f"{ln}\n" for ln in extra)
     )
