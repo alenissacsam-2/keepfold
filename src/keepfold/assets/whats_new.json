@@ -1,4 +1,15 @@
 {
+  "0.21.0": {
+    "items": [
+      "Home shows your goals of the last two weeks and what you did on them, and study days against your plan.",
+      "Chat takes //pref, //fact and //forget lines; in Claude Code you can say \"forget that\" in plain words, and a forget runs only after you say yes.",
+      "The Brain has a Look menu and a deeper, calmer Galaxy; Appearance adds skies by the time of day.",
+      "Wrap-up has a 12-week activity grid and a local year card you can save as a picture.",
+      "You can stop trusting an AI app, check your history with keepfold verify log, and export a proof of what you know.",
+      "A crash in the middle of a save is rolled back, and previous-year papers can become review cards."
+    ],
+    "do": []
+  },
   "0.20.0": {
     "items": [
       "The Brain has a What to look at tile: this week, orphans, gaps, due and wanted pages, with a one-click Link it.",

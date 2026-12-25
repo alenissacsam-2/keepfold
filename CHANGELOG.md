@@ -4,7 +4,49 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-- Docs: number claims with no measurement in the repo were corrected in place. 0.17.0 (Prime p95 now the measured 328 to 345 ms, not 200 ms), 0.18.0 (removed the 2.5 times Chat and the 15.3 s to 3.5 s Home figures), 0.19.0 (removed the 80 second, 200 MB mailbox figures), 0.11.0 (removed the 4 to 8 times Zawgyi figure) and 0.9.0 (removed the 5.1 s to 0.23 s recall figure). README: removed the 86 ms to 5 ms and 49 ms to 2 ms figures.
+## [0.21.0] - 2026-12-26
+
+### Added
+
+- `keepfold sheet pyq FILE` adds a previous-year paper's questions to Review, one card each in paper order, tagged with year, subject and marks. It reads a CSV or Markdown list, shows a dry run first, and `--yes` writes.
+- The night suggests "Move this plan into Placement prep?" for a project that reads as placement prep. Create adds a plan on that path linking the project.
+- `keepfold demo` opens the app on a made-up learner's notes in a temporary folder, deleted on exit. Your own notes and settings are not touched.
+- Chat import can also save VS Code Copilot Chat (VS Code and Insiders) and Cursor chats, off until you turn each on (`keepfold import-chats --enable-source vscode|cursor`). Formats it does not know are skipped and counted. `keepfold import-chats --auto --dry-run` shows what a pass would save and writes nothing.
+- The command line speaks Hindi and Malayalam (machine drafts): the error line, 55 fixed lines of the most used commands, and the names, hints and fixes in `keepfold doctor`. MCP texts, commands and your own text stay English.
+- `keepfold trust off|on|list` and Connect > Advanced > Trusted apps stop trusting an AI app. Its notes stay but leave every app's answers, its new saves are refused (`untrusted_app`) and its grades leave your levels. Trusting it again restores everything.
+- An AI app's first call of a chat gets a short "Since you last looked" block (up to 4 new decisions, notes or changed `me/` pages since that app's previous first call), only when something changed.
+- `keepfold import submissions <file>` turns LeetCode, HackerRank or generic CSV/JSON practice records into one page per platform and dated practice evidence (Accepted is a pass, others a fail). Imported practice never counts as a checked pass.
+- `keepfold export proof [--out FILE] [--format md|html]` writes a document to review before sharing: each topic's level, checked passes, last checked date and imported practice, and nothing overstated.
+- `keepfold verify log [--json] [--checkpoint]` checks the event log against signed checkpoints (a hash per line, never the text, in `.keepfold/log-checkpoints.jsonl`). It names an edited line by its event id, a removed line, or a bad signature. A forget or an undo shows as a note, not as tampering. Checkpoints come from the night pass ("History seal"), the end of an MCP session and `--checkpoint`.
+- Notes carry an optional maturity (seedling, budding, evergreen). Notes an AI app adds start as seedlings, and lint lists seedlings not edited for 30 days.
+- A decision whose cited page changed after it was written reads "may be stale: [[page]] changed on <day>" in recall, context and lint (new lint kind `stale_citation`).
+- Prime offers the 5-item day after a low-energy journal line (energy 1 or 2, today or yesterday). It never switches the plan by itself.
+- Home shows "Your goals, last 2 weeks": each Now goal with the notes it links and what happened on them (touched, taught, passed, steps done), counts only. It also shows "Said and did": study days against a plan's `days_per_week`, loops due against done, and decisions due for review against outcomes written. Both are worked out when Home loads and stored nowhere.
+- Chat: `//pref`, `//fact` and `//forget` lines typed in the Chat tab are saved the same way the prompt hook and quick capture save them (same refusals, same Review card for a pasted forget). A reply that saved something shows a "Saved in this chat" card with an Undo per line.
+- Say it in plain words in Claude Code ("forget that", "remember that I...", "that's wrong, it's..."), no `//` tags needed. A forget is only proposed by the AI app and runs after your own next message says yes, or after Approve in Needs you. `keepfold doctor` has a "Forget by chat" row.
+- Home "Just kept" rows open their page. A Remove from Keepfold button (also in the page reader) forgets a page after a confirm.
+- A six-question "about you" interview (`keepfold interview`, and a card in Needs you while the brain is small). One question at a time, skippable, and it resumes where you stopped. Each answer is saved as a line you confirmed.
+- Appearance: pick one sky (dawn, day, dusk or night) or follow the clock, and pick a city for the sun's rise and set from a list kept in the app (Indian cities included; nothing is looked up). Under Appearance > Brain > Ground, a light, warm "Vellum" ground for the Map; the 3D views and the List keep their own look.
+- The Brain page has a Look button: a menu for node shape, colours, labels, quality, glow, point size, topic spread, auto-rotate and the Memory lens. It applies at once and shares Settings' Brain look, with Reset.
+- Wrap-up shows a 12-week activity grid (a square a day for memories kept, reviews and lessons, four fixed shades, keyboard and screen-reader friendly). It can also make a local "Your year in Keepfold" card (counts and shapes only, no titles, topics or names) and save it as a PNG. Nothing is uploaded.
+
+### Changed
+
+- The Brain's zoom, fit, full view and slice controls sit in a slim rail at the right edge above the Key. The Memory lens and Full view are toggles beside the view switch (in the Look menu on narrow windows).
+- The Galaxy is deeper and calmer: faint drifting stars in three layers, a soft colour cloud round each topic, glowing topic stars and a smooth highlight on the topic you point at. Low quality leaves the extras out, and reduced motion keeps them still.
+- Home: "Your brain grew" is as tall as its words with the constellation as a small accent, and sits on the first screen (top of the right column on a computer, under Needs you on a phone). The brain tile in the first row fills its height with this week's constellation and a faint star field.
+- The number count-up on each page entry takes 1.2 s so the digits can be read rolling. Reduced motion shows the final number.
+- The sidebar no longer shows a seam where it meets the page. The dock and phone tab bar are real glass again, and the dock cross-fades with the page.
+- The "Claude saved 2 lines about you" and "app just asked Keepfold" messages are one compact line that is easy to screenshot.
+- Docs: the last four unsourced numbers are gone (installer size and turn length estimates removed; a display example and two quoted legal deadlines are marked as such in the claims ledger). PRIVACY.md names every chat source the automatic save reads.
+- Docs: earlier number claims with no measurement in the repo were corrected in place. 0.17.0 (Prime p95 now the measured 328 to 345 ms, not 200 ms), 0.18.0 (removed the 2.5 times Chat and the 15.3 s to 3.5 s Home figures), 0.19.0 (removed the 80 second, 200 MB mailbox figures), 0.11.0 (removed the 4 to 8 times Zawgyi figure) and 0.9.0 (removed the 5.1 s to 0.23 s recall figure). README: removed the 86 ms to 5 ms and 49 ms to 2 ms figures.
+
+### Fixed
+
+- Multi-page changes (relink, topics build and split, filing a page under a topic, catalog merge, move, retitle, retire and alias, adding a page with its raw copy) land together or not at all. An error rolls them back, and a crash is undone the next time the notes are opened. Tested with 250 hard kills of a writer.
+- A writer killed while creating the lock file no longer blocks your notes for two minutes (an empty lock is stolen after 3 s). The transaction folder is removed reliably after a crash recovery.
+- A roll back after a crash restores a page the killed writer still held on Windows, instead of failing the next lock.
+- Romanised Malayalam negation no longer fires on English words that end in "illa" (gorilla, vanilla).
 
 ## [0.20.0] - 2026-12-25
 
