@@ -50,7 +50,7 @@ def _no_grew(d):
 # ---- item 3: the two-row bento ----
 
 
-def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_just_kept_across_the_top_and_the_plans_and_the_brain_tile_under_it(
+def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_just_kept_beside_it_and_the_brain_tile_over_the_plans(
     tmp_path, url
 ):
     out = run(
@@ -70,15 +70,17 @@ def test_the_student_bento_is_a_grid_with_due_tall_at_the_left_just_kept_across_
     b = v["b"]
     due, kept, grew, study = b["hm-due"], b["hm-kept"], b["hm-grew"], b["hm-studying"]
     assert v["grid"] == "grid"
-    assert due[0] < kept[0] and _near(kept[0], study[0])  # Just kept at the top of the right block
     assert (
-        study[0] < grew[0] and _near(study[1], grew[1]) and _near(study[3], grew[3])
-    )  # the plans and the brain tile: one row, one height
-    assert _near(kept[0] + kept[2], grew[0] + grew[2])  # Just kept spans both of their columns
-    assert _near(study[1], kept[1] + kept[3] + 16)  # directly under it, one gap
+        due[0] < kept[0] < grew[0] and _near(kept[1], grew[1]) and _near(due[1], grew[1])
+    )  # Due | Just kept | the brain tile, one row
+    assert _near(study[0], grew[0]) and _near(
+        study[2], grew[2]
+    )  # the plans under the brain tile, one column
+    assert _near(study[1], grew[1] + grew[3] + 16)  # directly under it, one gap
     assert _near(
-        due[1] + due[3], study[1] + study[3]
-    )  # Due stretches to the bottom of the right block: no hole under it
+        due[1] + due[3], kept[1] + kept[3]
+    )  # Due and Just kept run to the same bottom: no hole under Due
+    assert grew[1] + grew[3] <= 800  # the brain tile is whole on the first screen
     assert due[2] >= 320 and _near(due[1], kept[1])
     assert out["errors"] == [] and out["csp"] == []
 
@@ -628,3 +630,24 @@ def test_the_studying_and_ideas_lines_read_as_sentences(tmp_path, url):
     assert "History Not started. Next: Reading: causes." in v["rows"]
     assert any(r.endswith("Economics Module 2, Demand curves") for r in v["rows"])
     assert v["back"] == ["Back on your mind", "Linked from 2 notes this week"]
+
+
+@pytest.mark.parametrize("width,height", [(900, 800), (430, 932)])
+def test_the_brain_tile_is_in_the_first_row_of_a_narrower_home(tmp_path, url, width, height):
+    out = run(
+        tmp_path,
+        url,
+        [until(HOME), wait(500), E("b", BOXES)],
+        init=app(student(), ASKED + NEEDS),
+        width=width,
+        height=height,
+    )
+    b = out["by"]["b"]
+    due, grew = b["hm-due"], b["hm-grew"]
+    assert grew[1] + grew[3] <= height  # whole on the first screen
+    if width >= 768:
+        assert (
+            _near(due[1], grew[1]) and due[0] < grew[0]
+        )  # two columns: Due, then the brain tile beside it
+    else:
+        assert grew[1] < due[1]  # one column: the brain tile above Due today

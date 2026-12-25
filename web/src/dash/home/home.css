@@ -75,19 +75,30 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-otd { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
 }
 
+/* narrow (a phone, or a window beside the sidebar): one column, the brain tile first, under Needs you, so its count is on the first screen */
+@container hm (max-width: 559.98px) { .hm-bento[data-edition="student"] > .hm-grew { order: -1; } }
+/* two columns: Due tall at the left, the brain tile on top of the plans at the right, Just kept across the bottom; a tile that is missing leaves its place to the next */
+@container hm (min-width: 560px) and (max-width: 799.98px) {
+  .hm-bento[data-edition="student"] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; align-items: stretch; }
+  .hm-bento[data-edition="student"] > .hm-due { grid-column: 1; grid-row: 1 / span 2; max-width: none; }
+  .hm-bento[data-edition="student"] > .hm-grew { order: 1; align-self: start; }
+  .hm-bento[data-edition="student"] > .hm-studying { order: 2; align-self: start; }
+  .hm-bento[data-edition="student"] > .hm-kept { order: 3; grid-column: 1 / -1; }
+}
+
 @container hm (min-width: 800px) {
-  /* the student's bento: Due today is tall at the left (the one filled button, its footer pinned to the bottom), Just kept and the brain tile side by side, the plans under them
-     across two columns. Each way a tile can be missing re-draws the areas, so none is left with a hole beside it. */
+  /* the student's bento: Due today is tall at the left (the one filled button, its footer pinned to the bottom), Just kept beside a column with the brain tile on top and the plans
+     under it (both on the first screen). Each way a tile can be missing re-draws the areas, so none is left with a hole beside it. */
   .hm-bento[data-edition="student"] {
     display: grid; align-items: stretch; grid-template-columns: minmax(320px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "due kept kept" "due study grew";
+    grid-template-areas: "due kept grew" "due kept study";
   }
   .hm-bento[data-edition="student"] > .hm-due { grid-area: due; max-width: none; }
   .hm-bento[data-edition="student"] > .hm-kept { grid-area: kept; }
-  .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; }
+  .hm-bento[data-edition="student"] > .hm-grew { grid-area: grew; align-self: start; } /* the brain tile is as tall as its words */
   .hm-bento[data-edition="student"] > .hm-studying { grid-area: study; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-grew)) { grid-template-areas: "due kept kept" "due study study"; }
-  .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept kept" "due grew grew"; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-studying)) { grid-template-areas: "due kept grew"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)) { grid-template-areas: "due grew grew" "due study study"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due kept kept"; }
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-studying)) { grid-template-areas: "due grew grew"; }
@@ -95,7 +106,11 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):not(:has(> .hm-grew)):not(:has(> .hm-studying)) { grid-template-areas: "due"; }
   .hm-bento[data-edition="student"] > .hm-due:only-child { grid-column: 1 / -1; }
   /* the plans keep their own height (a tile of one or two rows is not stretched); Just kept and the brain tile above them take what the Due tile leaves */
-  .hm-bento[data-edition="student"]:has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)), .hm-bento[data-edition="student"]:not(:has(> .hm-studying)):has(> .hm-kept):has(> .hm-grew) { grid-template-rows: 1fr auto; }
+  .hm-bento[data-edition="student"]:has(> .hm-studying):has(> :is(.hm-kept, .hm-grew)) { grid-template-rows: 1fr auto; }
+  /* the brain tile on top of the plans in the right-hand column: the first row is the tile's own height, the plans keep theirs under it, and Just kept and Due run down both */
+  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) { grid-template-rows: auto 1fr; }
+  .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew) > .hm-studying { align-self: start; }
+  .hm-bento[data-edition="student"]:not(:has(> .hm-kept)):has(> .hm-grew):has(> .hm-studying) { grid-template-rows: auto 1fr; }
   .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj { grid-template-columns: minmax(0, 1fr); } /* the plans share their row with the brain tile: one to a row */
   .hm-bento[data-edition="student"]:has(> .hm-kept):has(> .hm-grew):has(> .hm-studying) .hm-subj li:nth-child(n + 2) { border-top: 1px solid var(--hair); }
   /* Done or idle, the Due tile is only a few lines: it shrinks to them (align-self) and the tiles beside it take the height it would have held. The plans move up under it
