@@ -14,6 +14,7 @@ import typer
 
 from keepfold import i18n, taint
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
+from keepfold.cli.night_schedule import schedule_app
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -24,6 +25,8 @@ night_app = typer.Typer(
     "Turn them on or off, see their status, or run one now.",
 )
 
+
+night_app.add_typer(schedule_app, name="schedule")
 
 NIGHT_WAIT = {
     "wait_idle": "the PC to be idle and plugged in (or the search model in memory)",
