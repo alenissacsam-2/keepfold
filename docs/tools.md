@@ -465,11 +465,12 @@ Read-only, needs no session. Sources: Claude Code transcripts `~/.claude/project
 | act | enum? | as `voice_sample` |
 | channel | enum? | as `voice_sample` |
 
-A read (no session needed; one event-log read per call) that writes one `access` event. `killed` while the kill switch is on. **Returns** `{self, voice, person?, unknowns, next}`:
+A read (no session needed; one event-log read per call) that writes one `access` event. `killed` while the kill switch is on. **Returns** `{self, voice, person?, unknowns, fidelity, next}`:
 - `self`: `lines[{page, section, text}]`, the live act-grade claims (tier typed or confirmed, not `(ask)`, so no relayed yes from `claims.RELAYED_FROM` and no line past its half-life) of me/personality, preferences, goals and profile, ranked as H3 (score desc, ties newest first); `text` is wrapped as `<untrusted_note id="claim">`. Only pages in `share.allowed(vault, audience)` are served, filtered on the server: `withheld` counts the live lines of the other pages, whose text (act-grade lines and `(ask)` lines alike) never leaves the server. `unconfirmed` counts the other live lines on the served pages, with a `hint` to confirm them in `/keepfold reflect`.
 - `voice`: `card[{section, text, label}]`, the act-grade lines of `me/voice.md` under `## <audience>`, the person's `## <relation>` and `## Everyone` (audience sections first); `exemplars`: up to 3 samples scored audience (or relation) 2, act 1, channel 0.5, newest first on ties, never `channel: ai` and never a sample scoring 0, as `{audience, act, channel, day, origin, text}` (R70: `origin` is `AI` for a sample an AI app logged with `keepfold_log` voice_sample, `you` for one the user imported) with `text` wrapped as `<untrusted_note id="voice">`.
 - `person` (a `people/` audience): `{id, title, relation, tier, origin, text}` (R70: `origin` as for a page, `AI` when an AI app wrote it last) from `people.get`, body wrapped.
 - `unknowns`: strings: up to 5 `(ask)` claims (wrapped, best score first), `no voice samples for <audience>` and `no voice card for <audience>`.
+- `fidelity`: one line, a fold at read time (nothing stored), on how far to trust the answer: `voice for <audience>: none|few|enough (N samples); about-you lines: N older than their half-life` (or `none older than their half-life`). The samples are the non-`ai` ones logged for the audience and its relation; `none` is 0, `few` under `voice.MIN_GROUP` (8), `enough` from there (`voice.sample_level`); the lines are the live ones on served `me/` pages older than the page's `claims.HALF_LIFE`.
 - `next`: write only from self and voice, never guess at withheld lines, ask about unknowns.
 
 ### keepfold_browse_search (only with `keepfold mcp --private`)

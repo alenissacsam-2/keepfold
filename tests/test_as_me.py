@@ -92,13 +92,19 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
         assert ex[0]["text"].startswith('<untrusted_note id="voice">')
         assert out["person"]["id"] == "people/dr-lee" and out["person"]["relation"] == "professor"
         assert out["person"]["text"].startswith('<untrusted_note id="people/dr-lee">')
-        assert not {"boundaries", "fidelity"} & set(out)
+        assert "boundaries" not in out
+        # one non-ai sample for the relation: few; no half-lived line yet
+        assert out["fidelity"] == (
+            "voice for people/dr-lee: few (1 sample); about-you lines: "
+            "none older than their half-life"
+        )
         u = out["unknowns"]
         assert any("Finish the thesis" in x for x in u)
         assert not any(x.startswith("no voice") for x in u)
         assert out["next"] == AS_ME_NEXT
 
         other = await call("keepfold_as_me", {"task": "Cover letter", "audience": "recruiter"})
+        assert other["fidelity"].startswith("voice for recruiter: none (0 samples)")
         assert "no voice samples for recruiter" in other["unknowns"]
         assert "no voice card for recruiter" in other["unknowns"]
         assert [c["section"] for c in other["voice"]["card"]] == ["Everyone"]
@@ -151,3 +157,14 @@ def test_as_me_without_confirmed_lines(root):
         assert {"no voice samples for friend", "no voice card for friend"} <= set(out["unknowns"])
 
     run(root, body)
+
+
+def test_sample_level_thresholds():
+    from keepfold import voice
+
+    assert [voice.sample_level(n) for n in (0, 1, voice.MIN_GROUP - 1, voice.MIN_GROUP)] == [
+        "none",
+        "few",
+        "few",
+        "enough",
+    ]

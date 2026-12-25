@@ -559,6 +559,7 @@ class PrimeTools:
                 "exemplars": [_exemplar_row(s) for s in samples],
             },
             "unknowns": _as_me_unknowns(lines.asks, samples, lines.card, aud, audience),
+            "fidelity": _as_me_fidelity(self.vault, aud, audience, lines.stale),
             "next": AS_ME_NEXT,
         }
         if person:
@@ -587,6 +588,7 @@ class _AsMeLines(NamedTuple):
     asks: list  # (-score, -row, text) of the lines an AI app guessed: asked about, not used
     other: int  # lines left out because they are not confirmed
     withheld: int  # lines left out because the share tier does not reach this audience
+    stale: int  # served-page lines older than their page's half-life
 
 
 def _as_me_route(r: dict, audiences: set[str], allowed: set[str]) -> str | None:
@@ -599,9 +601,10 @@ def _as_me_route(r: dict, audiences: set[str], allowed: set[str]) -> str | None:
 
 def _as_me_lines(vault, events, served: dict, allowed, *, audiences, now) -> _AsMeLines:
     """Sort the user's live claim lines into what keepfold_as_me serves (act-grade only)."""
-    mine, card, asks, other, withheld = [], [], [], 0, 0
+    mine, card, asks, other, withheld, stale = [], [], [], 0, 0, 0
     every = claims.tiers(vault, events)
     replaced = prime.implicit_fold(vault, events, every)[0]  # a value a newer line replaced
+    old = claims.half_lived(every, events, local_day(now))
     for i, r in enumerate(every):
         if claims.expired(r["text"], local_day(now)) or r["id"] in replaced:
             continue
@@ -611,6 +614,7 @@ def _as_me_lines(vault, events, served: dict, allowed, *, audiences, now) -> _As
         if route == "withheld":
             withheld += 1
             continue
+        stale += r["id"] in old  # only goals, preferences, setup have a half-life: never voice
         label, score = served.get((r["page"], r["section"], r["text"]), ("", 0.5))
         if label.endswith(" (ask)"):
             asks.append((-score, -i, r["text"]))
@@ -623,8 +627,18 @@ def _as_me_lines(vault, events, served: dict, allowed, *, audiences, now) -> _As
         else:
             mine.append((-score, -i, {"page": r["page"], **row}))
     return _AsMeLines(
-        [x[-1] for x in sorted(mine)], [x[-1] for x in sorted(card)], asks, other, withheld
+        [x[-1] for x in sorted(mine)], [x[-1] for x in sorted(card)], asks, other, withheld, stale
     )
+
+
+def _as_me_fidelity(vault, aud: set[str], audience: str, stale: int) -> str:
+    """One line on how far to trust what keepfold_as_me served: this audience's (and its
+    relation's) voice samples (none, few, enough) and the about-you lines past their
+    half-life. A fold, nothing stored."""
+    n = sum(voice.sample_count(vault, a) for a in aud)
+    old = f"{stale} older than their half-life" if stale else "none older than their half-life"
+    s = "s" * (n != 1)
+    return f"voice for {audience}: {voice.sample_level(n)} ({n} sample{s}); about-you lines: {old}"
 
 
 def _as_me_self(lines: _AsMeLines) -> dict:
