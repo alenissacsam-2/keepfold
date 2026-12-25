@@ -112,6 +112,15 @@ def test_a_vault_with_no_devices_is_not_enrolled_and_a_get_makes_no_keys(app):
     assert js["enrolled"] is False and js["devices"] == [] and js["folder"] is None
 
 
+def test_a_long_host_name_still_pairs(app, world, monkeypatch):
+    """A Mac's host name can be longer than a device name (64): it is cut, not refused."""
+    set_up(world)
+    monkeypatch.setattr("platform.node", lambda: "runner-" + "x" * 80 + ".local")
+    with world["b"].on():
+        st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
+    assert st == 200 and len(asked["code"]) == 6, asked
+
+
 def test_pair_approve_list_and_revoke(app, world):
     set_up(world)
     with world["a"].on():

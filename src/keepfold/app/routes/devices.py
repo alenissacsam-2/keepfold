@@ -9,7 +9,6 @@ keys and ciphertext only; no route answers a key."""
 from __future__ import annotations
 
 import functools
-import platform
 from pathlib import Path
 
 from keepfold.vault import VaultError
@@ -82,13 +81,13 @@ class DevicesRoutes:
     def devices_pair(self, body: dict) -> dict:
         """{"folder": the sync folder}: ask the first computer to add this one. Answers the code
         to show here and the name of the computer that must type it."""
+        from keepfold import devicekeys as dk
         from keepfold.sync import pairing, relay
 
         folder = body.get("folder")
         if not isinstance(folder, str) or not folder.strip():
             raise ValueError("folder must be the sync folder's path")
-        name = platform.node() or "This computer"
-        asked = pairing.request(relay.check_folder(folder, None), name)
+        asked = pairing.request(relay.check_folder(folder, None), dk.host_name())
         return {"code": asked["code"], "approver": asked["approver"]["name"]}
 
     @_refuse
