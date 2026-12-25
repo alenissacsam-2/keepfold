@@ -4,6 +4,8 @@
 // between two bands the sky is a blend of both. So the sky changes through the day: a warm morning,
 // blue midday, a lavender afternoon and evening. Erasable TypeScript only: node --test runs this file as is.
 
+import { cityPlace } from './cities.ts';
+
 type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
 type SkyWeights = Record<SkyPhase, number>;
 const PHASES: SkyPhase[] = ['dawn', 'day', 'dusk', 'night'];
@@ -29,7 +31,7 @@ export function solarAltitude(date: Date, lat: number, lon: number): number {
 }
 
 // The main city of an IANA zone (lat, lon). A zone that is not here falls back to its UTC offset.
-// shortcut: one city per zone, so Kerala is a few minutes off Delhi's sun; a city setting later.
+// shortcut: one city per zone until the learner picks their own (Appearance, cities.ts).
 const CITIES: Record<string, [number, number]> = {
   'Asia/Kolkata': [28.61, 77.21], // Delhi: India's zone, nearest the IST meridian of its big cities
   'Asia/Calcutta': [28.61, 77.21],
@@ -107,7 +109,18 @@ export function layerOpacities(w: SkyWeights): SkyWeights {
 const query = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('sky');
 const ASKED: SkyPhase | null = PHASES.includes(query as SkyPhase) ? (query as SkyPhase) : null;
 
-const dominant = (w: SkyWeights): SkyPhase => PHASES.reduce((a, b) => (w[b] > w[a] ? b : a));
+// The Appearance choice (prefs.ts calls setSkyChoice): a sky held all day, and a city the sun is measured from. Neither set: the clock, and the zone's main city.
+let pinned: SkyPhase | null = null;
+let chosenPlace: [number, number] | undefined;
+let refresh = () => {};
+/** Hold one sky (dawn, day, dusk or night; anything else follows the clock) and measure the sun from a city id ('' or an unknown id: the time zone's main city). */
+export function setSkyChoice(pin: string, city: string): void {
+  pinned = PHASES.includes(pin as SkyPhase) ? (pin as SkyPhase) : null;
+  chosenPlace = cityPlace(city);
+  refresh();
+}
+
+const dominant =(w: SkyWeights): SkyPhase => PHASES.reduce((a, b) => (w[b] > w[a] ? b : a));
 
 // ---- the page: layers, tokens and the native caption (browser only) ----
 
@@ -164,7 +177,7 @@ export function startSky(): void {
   document.body.prepend(sky);
 
   const update = () => {
-    const w = shown(new Date(), ASKED);
+    const w = shown(new Date(), ASKED ?? pinned, chosenPlace);
     const phase = dominant(w);
     const opacity = layerOpacities(w);
     for (const p of PHASES) html.style.setProperty(`--sky-${p}`, opacity[p].toFixed(3));
@@ -174,6 +187,7 @@ export function startSky(): void {
       tell();
     }
   };
+  refresh = update;
   update();
   addEventListener('pywebviewready', tell); // the bridge may come after the first phase
   new MutationObserver(update).observe(html, { attributes: true, attributeFilter: ['data-theme'] });

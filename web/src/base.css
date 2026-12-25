@@ -102,6 +102,15 @@ html[data-input="key"] .toast { transition: opacity 120ms linear; }
 @media (max-width: 767.98px) { .toasts { left: 12px; right: 12px; width: auto; } } /* the full width but for a 12 px margin: the toast never touches the screen edges */
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity 120ms linear; } .toast[data-starting-style] { transform: none; } }
 .toast-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* a memory receipt (feedback.tsx receipt): one compact line that screenshots well, the sentence at full contrast with its numbers in tabular figures, the Undo beside it.
+   Only the receipt's own words (an app, counts): no note text. The phone lets it wrap, since a 12 px margin leaves no room for one line. */
+.toast[data-receipt] { width: max-content; max-width: min(560px, calc(100vw - 48px)); padding: 8px 8px 8px 16px; }
+.toast[data-receipt] .toast-msg { flex: 0 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+@media (min-width: 768px) {
+  .toast[data-receipt] .toast-body { flex-wrap: nowrap; }
+  .toast[data-receipt] .toast-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 767.98px) { .toast[data-receipt] { width: 100%; max-width: 100%; } }
 .toast-ic { flex: none; align-self: flex-start; margin-top: 2px; }
 .toast-msg { flex: 1; min-width: 12ch; margin: 0; overflow-wrap: anywhere; }
 .toast-x { position: relative; display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -4px -4px 0; background: transparent; color: inherit; border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }

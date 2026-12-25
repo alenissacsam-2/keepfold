@@ -361,5 +361,14 @@
   ],
   "src/logos.tsx": [
     "rotate({} 12 12)"
+  ],
+  "src/cities.ts": [
+    "Kuala Lumpur",
+    "Hong Kong",
+    "New York",
+    "Los Angeles",
+    "Mexico City",
+    "Sao Paulo",
+    "Buenos Aires"
   ]
 }

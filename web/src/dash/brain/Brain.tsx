@@ -7,6 +7,7 @@ import { LIVE } from '../mode';
 import { route } from '../route';
 import { where } from '../../shell/nav';
 import { dash } from '../store';
+import { brainLook } from './look';
 import { stageCaption } from '../../solar';
 import HomeDock from '../home/HomeDock';
 import Bar from './Bar';
@@ -65,7 +66,9 @@ export default function Brain() {
   const view = viewOf({ view: s.view, can3d: can }), three = is3d({ view: s.view, can3d: can }), full = s.full && three && onBrain;
   useLayer(full, leaveFull); // Esc leaves the full view (a picked card closes first: it was opened first)
   useEffect(() => { if (s.full && !full) leaveFull(); }, [s.full, full]); // another page, the List or the map: no full view
-  const dark = onBrain && !!D && view !== 'list'; // the 3D stage and the 2D map are dark in either theme
+  // (the Map is keyed by it below: a new ground reads its colours again)
+  const vellum = useStore(brainLook).ground === 'vellum' && view === 'map'; // the light ground is the Map's only: the 3D light is additive, and the List is a day page already
+  const dark = onBrain && !!D && view !== 'list' && !vellum; // the 3D stage and the 2D map are dark in either theme, unless the map takes the vellum
   // what dash/brain.css and shell.css select on: html[data-stage-dark], [data-on-brain], [data-brain-list] and [data-fullview] (not :root:has, which is re-checked on every DOM change)
   useHtmlFlag('stage-dark', dark);
   useHtmlFlag('on-brain', onBrain);
@@ -82,11 +85,11 @@ export default function Brain() {
   if (!D) return null;
   return (
     <>
-      <div className="bk stage" id="brain-stage" data-view={view} data-picked={s.sel ? '' : undefined} data-full={full ? '' : undefined}>
+      <div className="bk stage" id="brain-stage" data-view={view} data-vellum={vellum ? '' : undefined} data-picked={s.sel ? '' : undefined} data-full={full ? '' : undefined}>
         {!three && <Field />}
         <Bar D={D} />
         {can && started.current && <Stage3D D={D} hidden={!three} />}
-        {view === 'map' && <Map2D D={D} />}
+        {view === 'map' && <Map2D key={String(vellum)} D={D} />}
         {view === 'list' && <List D={D} />}
         <Drawer D={D} />
         {view !== 'list' && <Legend D={D} view={view} />}

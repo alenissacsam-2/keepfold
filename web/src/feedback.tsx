@@ -16,9 +16,10 @@ let current: string | undefined;
 let endsAt = 0; // when the current toast would go (for the 1 s a held toast keeps on release)
 let heldAt = 0; // when the hold began (0: not held); Base UI's timer is paused meanwhile
 const live = createStore({ on: false }); // a visible toast is being read already
-type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void] };
+type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void]; receipt?: boolean };
+type ToastData = { p?: number; receipt?: true };
 
-function add(msg: string, o: ToastOpts, timeout: number, data?: { p: number }): string {
+function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): string {
   if (current) manager.close(current); // one message at a time; the old one fades while the new one rises
   endsAt = Date.now() + timeout;
   if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
@@ -45,10 +46,10 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: { p: number }): 
   return id;
 }
 
-/** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text. */
+/** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text; receipt: a memory receipt, one compact line that is easy to screenshot. */
 export function toast(msg: string, o: ToastOpts = {}) {
   // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
-  add(msg, o, o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length));
+  add(msg, o, o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length), o.receipt ? { receipt: true } : undefined);
 }
 toast.error = (msg: string) => toast(msg, { kind: 'error' });
 toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
@@ -101,7 +102,7 @@ function release() {
 function ToastList() {
   const { toasts } = Toast.useToastManager();
   return toasts.map((ti) => (
-    <Toast.Root key={ti.id} toast={ti} className="toast">
+    <Toast.Root key={ti.id} toast={ti} className="toast" data-receipt={(ti.data as ToastData | undefined)?.receipt ? '' : undefined}>
       <Toast.Content className="toast-body">
         {ti.type === 'error' && <CircleAlert className="toast-ic" size={18} strokeWidth={1.75} aria-hidden="true" />}
         <Toast.Title className="toast-msg" />

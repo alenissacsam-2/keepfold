@@ -5,14 +5,17 @@
 export type Shape = 'dot' | 'square';
 type Tone = 'spectrum' | 'white';
 export type Labels = 'atlas' | 'clusters' | 'none';
-export type BrainLook = { shape: Shape; tone: Tone; labels: Labels; sites: boolean };
+/** The ground of the Map and the List: the night stage, or a light warm vellum. The 3D views stay night (their light is additive, so they have no light ground). */
+export type Ground = 'night' | 'vellum';
+export type BrainLook = { shape: Shape; tone: Tone; labels: Labels; sites: boolean; ground: Ground };
 
 export const SHAPES: Shape[] = ['dot', 'square'];
 export const TONES: Tone[] = ['spectrum', 'white'];
 export const LABEL_MODES: Labels[] = ['atlas', 'clusters', 'none'];
+export const GROUNDS: Ground[] = ['night', 'vellum'];
 /** What an empty key means: squares, the topics' own muted hues (Spectrum, the Brain's look before these choices), every label, the websites shown.
  *  A stored 'ember' (a theme since removed) reads as the default. */
-export const LOOK_DEFAULT: BrainLook = { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true };
+export const LOOK_DEFAULT: BrainLook = { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true, ground: 'night' };
 export const LOOK_KEY = 'keepfold.brain.style';
 
 const pick = <T extends string>(v: unknown, list: T[], dflt: T): T => (list.includes(v as T) ? (v as T) : dflt);
@@ -26,6 +29,7 @@ export function parseLook(raw: string | null): BrainLook {
     tone: pick(o.tone, TONES, LOOK_DEFAULT.tone),
     labels: pick(o.labels, LABEL_MODES, LOOK_DEFAULT.labels),
     sites: typeof o.sites === 'boolean' ? o.sites : LOOK_DEFAULT.sites,
+    ground: pick(o.ground, GROUNDS, LOOK_DEFAULT.ground),
   };
 }
 
@@ -37,6 +41,6 @@ export function packLook(raw: string | null, look: BrainLook): string | null {
   return Object.keys(o).length ? JSON.stringify(o) : null;
 }
 
-/** The engine's style keys for a look: all four, so the engine's own defaults (round dots, Spectrum) never decide. */
+/** The engine's style keys for a look: all four (the ground is the page's, not the engine's), so the engine's own defaults (round dots, Spectrum) never decide. */
 export const lookStyle = (l: BrainLook) => ({ shape: l.shape, tone: l.tone, labels: l.labels, sites: l.sites });
 

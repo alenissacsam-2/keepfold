@@ -70,7 +70,7 @@ export function receiptsTick() {
     const r = fresh.find((x) => x.toast && !x.undone);
     if (first || !r) return; // the page just opened: only what is saved from now on
     const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
-    toast(receiptText(r), { long: true, action: [t('Undo'), () => (Date.now() < until ? undoReceipt(r)
+    toast(receiptText(r), { long: true, receipt: true, action: [t('Undo'), () => (Date.now() < until ? undoReceipt(r)
       : toast(t('Too late to undo here; the Saves list in Today’s wrap-up still can.')))] });
   }, () => {});
 }
@@ -83,7 +83,7 @@ export function asksTick() {
     for (const a of d?.asks ?? []) {
       if (asked.has(a.client)) continue;
       asked.add(a.client);
-      toast(tn(a.lines, '{app} just asked Keepfold and got {n} line.', '{app} just asked Keepfold and got {n} lines.', { app: a.client, n: a.lines }), { long: true });
+      toast(tn(a.lines, '{app} just asked Keepfold and got {n} line.', '{app} just asked Keepfold and got {n} lines.', { app: a.client, n: a.lines }), { long: true, receipt: true });
     }
   }, () => {});
 }

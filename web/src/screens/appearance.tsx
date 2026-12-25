@@ -3,11 +3,12 @@ import { Chip, Seg, Row as SettingsRow } from '../kit';
 import { Button, Panel, Pick, Alert } from '../settings/ui';
 import { post } from '../actions';
 import { api } from '../api';
-import { LABEL_MODES, LOOK_DEFAULT, SHAPES, TONES, brainLook, setBrainLook, type BrainLook } from '../dash/brain/look';
+import { CITIES } from '../cities';
+import { GROUNDS, LABEL_MODES, LOOK_DEFAULT, SHAPES, TONES, brainLook, setBrainLook, type BrainLook } from '../dash/brain/look';
 import { setFidget, useFidget } from '../eyes';
 import { SavedMark, toast, useSaved } from '../feedback';
 import { lang, t, tc } from '../i18n';
-import { ACCENTS, CORNERS, DENSITIES, GLASSES, MOTIONS, PREFS_DEFAULT, SIZES, prefs, setPrefs, usePrefs, type Prefs } from '../prefs';
+import { ACCENTS, CORNERS, DENSITIES, GLASSES, MOTIONS, PREFS_DEFAULT, SIZES, SKY_PINS, prefs, setPrefs, usePrefs, type Prefs } from '../prefs';
 import {
   SOUND_MODES, SOUND_NAMES, VOLUMES, getSoundMode, getSoundVolume, play, setSoundMode, setSoundPlays, setSoundVolume, soundPlays, watchSoundMode,
   type SoundMode, type SoundName,
@@ -106,6 +107,25 @@ function Choice<K extends keyof Prefs>({ k, label, names }: { k: K; label: strin
   return <Seg label={label} value={p[k]} items={Object.keys(names).map((id) => ({ id, label: names[id] }))} onChange={(v) => change({ [k]: v } as Partial<Prefs>)} />;
 }
 
+const SKY_NAME: Record<string, () => string> = { clock: () => t('Follow the clock'), dawn: () => t('Dawn'), day: () => t('Day'), dusk: () => t('Dusk'), night: () => t('Night') };
+/** Which sky the app wears (follow the sun, or hold one) and the city its sun is measured from: both are stored here and read by solar.ts, with no network and no location. */
+function Sky() {
+  const p = usePrefs();
+  const city = (india: boolean) => CITIES.filter((c) => !!c.india === india).map((c) => ({ value: c.id, label: c.name }));
+  return (
+    <>
+      <SettingsRow id="row-sky" label={t('Sky')} detail={t('Follow the clock, or keep one sky all day. A theme you chose (Light or Dark) still comes first.')}
+        actions={<Seg label={t('Sky')} value={p.skyPin} items={SKY_PINS.map((id) => ({ id, label: SKY_NAME[id]() }))} onChange={(v) => change({ skyPin: v as Prefs['skyPin'] })} />} />
+      <SettingsRow id="row-city" label={t('City for the sun')} detail={t('The sun rises and sets by this city. It is a list kept in the app: nothing is looked up and your location is never asked.')}
+        actions={<Pick id="city" name={t('City for the sun')} value={p.city} groups={[
+          { items: [{ value: '', label: t('Same as this computer’s time zone') }] },
+          { label: t('India'), items: city(true) },
+          { label: t('Elsewhere'), items: city(false) },
+        ]} onChange={(v) => change({ city: v })} />} />
+    </>
+  );
+}
+
 function Look() {
   const p = usePrefs();
   const fidget = useFidget();
@@ -117,6 +137,7 @@ function Look() {
   return (
     <Panel title={t('Look')} id="appearance" action={<Button variant="quiet" onClick={reset}>{t('Reset the look')}</Button>}>
       <Theme />
+      <Sky />
       <SettingsRow id="row-accent" label={t('Accent')} detail={t('The colour of buttons, links and the ember light.')} actions={<Swatches value={p.accent} />} />
       <SettingsRow id="row-size" label={t('Text size')} detail={t('Makes the whole app larger or smaller.')}
         actions={<Choice k="size" label={t('Text size')} names={Object.fromEntries(SIZES.map((n) => [n, PCT[n]]))} />} />
@@ -144,9 +165,12 @@ function BrainLooks() {
   const l = useStore(brainLook);
   const shapes: Record<string, string> = { dot: t('Dots'), square: t('Squares') };
   const tones: Record<string, string> = { spectrum: t('Spectrum'), white: t('White') };
+  const grounds: Record<string, string> = { night: t('Night'), vellum: t('Vellum') };
   const labels: Record<string, string> = { atlas: t('All'), clusters: t('Clusters only'), none: t('None') };
   return (
     <Panel title={t('Brain')} id="brain-look" action={<Button variant="quiet" onClick={() => changeBrain(LOOK_DEFAULT)}>{t('Reset the Brain')}</Button>}>
+      <SettingsRow id="row-ground" label={t('Ground')} detail={t('Night is the dark stage. Vellum is a light, warm paper for the Map; the 3D views and the List keep their own.')}
+        actions={<Seg label={t('Ground')} value={l.ground} items={GROUNDS.map((id) => ({ id, label: grounds[id] }))} onChange={(v) => changeBrain({ ground: v as BrainLook['ground'] })} />} />
       <SettingsRow id="row-shape" label={t('Node shape')} detail={t('Dots are soft round stars. Squares are crisp, with a thin dark outline.')}
         actions={<Seg label={t('Node shape')} value={l.shape} items={SHAPES.map((id) => ({ id, label: shapes[id] }))} onChange={(v) => changeBrain({ shape: v as BrainLook['shape'] })} />} />
       <SettingsRow id="row-tone" label={t('Colours')}

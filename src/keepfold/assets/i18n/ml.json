@@ -3148,5 +3148,20 @@
   "How do you like to learn?": "നിങ്ങൾക്ക് എങ്ങനെ പഠിക്കാനാണ് ഇഷ്ടം?",
   "Which tools and apps do you use most?": "ഏതെല്ലാം ടൂളുകളും ആപ്പുകളുമാണ് നിങ്ങൾ ഏറ്റവും കൂടുതൽ ഉപയോഗിക്കുന്നത്?",
   "What does your week look like, and when are you free?": "നിങ്ങളുടെ ആഴ്ച എങ്ങനെയാണ്, എപ്പോഴാണ് നിങ്ങൾ ഫ്രീ ആയിരിക്കുന്നത്?",
-  "What should AI apps never do with or for you?": "AI ആപ്പുകൾ നിങ്ങളോടൊപ്പമോ നിങ്ങൾക്കുവേണ്ടിയോ ഒരിക്കലും എന്തു ചെയ്യരുത്?"
+  "What should AI apps never do with or for you?": "AI ആപ്പുകൾ നിങ്ങളോടൊപ്പമോ നിങ്ങൾക്കുവേണ്ടിയോ ഒരിക്കലും എന്തു ചെയ്യരുത്?",
+  "City for the sun": "സൂര്യനായുള്ള നഗരം",
+  "Dawn": "പ്രഭാതം",
+  "Day": "പകൽ",
+  "Dusk": "സന്ധ്യ",
+  "Elsewhere": "മറ്റിടങ്ങൾ",
+  "Follow the clock": "ക്ലോക്കിനെ പിന്തുടരുക",
+  "Follow the clock, or keep one sky all day. A theme you chose (Light or Dark) still comes first.": "ക്ലോക്കിനെ പിന്തുടരുക, അല്ലെങ്കിൽ ദിവസം മുഴുവൻ ഒരേ ആകാശം നിലനിർത്തുക. നിങ്ങൾ തിരഞ്ഞെടുത്ത തീം (ലൈറ്റ് അല്ലെങ്കിൽ ഡാർക്ക്) എന്നാലും ആദ്യം വരും.",
+  "Ground": "പശ്ചാത്തലം",
+  "India": "ഇന്ത്യ",
+  "Night": "രാത്രി",
+  "Night is the dark stage. Vellum is a light, warm paper for the Map; the 3D views and the List keep their own.": "രാത്രി ഇരുണ്ട വേദിയാണ്. വെല്ലം മാപ്പിനുള്ള ഇളം ചൂടുള്ള കടലാസാണ്; 3D കാഴ്ചകളും പട്ടികയും സ്വന്തം പശ്ചാത്തലം നിലനിർത്തുന്നു.",
+  "Same as this computer’s time zone": "ഈ കമ്പ്യൂട്ടറിന്റെ സമയമേഖലയ്ക്ക് തുല്യം",
+  "Sky": "ആകാശം",
+  "The sun rises and sets by this city. It is a list kept in the app: nothing is looked up and your location is never asked.": "സൂര്യൻ ഉദിക്കുന്നതും അസ്തമിക്കുന്നതും ഈ നഗരത്തിനനുസരിച്ചാണ്. ഇത് ആപ്പിൽ സൂക്ഷിച്ചിരിക്കുന്ന പട്ടികയാണ്: ഒന്നും തിരയുന്നില്ല, നിങ്ങളുടെ ലൊക്കേഷൻ ഒരിക്കലും ചോദിക്കുന്നില്ല.",
+  "Vellum": "വെല്ലം"
 }

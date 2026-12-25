@@ -11,6 +11,7 @@ import { createStore, useStore } from './store';
 // is replaced), and matchMedia answers the same query for the scripts (the motion library, the mascot, the Brain engine). Full and Glass leave the
 // computer's own setting alone.
 export * from './prefsrules';
+import { setSkyChoice } from './solar';
 import { PREFS_DEFAULT, PREFS_KEY, packPrefs, parsePrefs, overrideText, type Prefs } from './prefsrules';
 
 const read = () => { try { return localStorage.getItem(PREFS_KEY); } catch { return null; } /* storage blocked */ };
@@ -104,7 +105,10 @@ function setAttr(name: string, value: string, dflt: string) {
 /** Put the stored choices on <html>. Called before the first paint and after every change. */
 export function applyPrefs() {
   const p = prefs.get();
-  for (const k of Object.keys(PREFS_DEFAULT) as (keyof Prefs)[]) setAttr(k === 'size' ? 'text' : k, p[k], PREFS_DEFAULT[k]);
+  for (const k of Object.keys(PREFS_DEFAULT) as (keyof Prefs)[]) {
+    if (k !== 'skyPin' && k !== 'city') setAttr(k === 'size' ? 'text' : k, p[k], PREFS_DEFAULT[k]); // the sky has its own html[data-sky] (solar.ts)
+  }
+  setSkyChoice(p.skyPin, p.city);
   forced.motion = p.motion !== 'full';
   forced.transparency = p.glass === 'solid';
   if (forced.motion || forced.transparency || lastMotion) { watchSheets(); restyleSheets(); }

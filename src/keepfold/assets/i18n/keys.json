@@ -2289,6 +2289,15 @@
     ],
     "plural": false
   },
+  "City for the sun": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Claude Desktop instructions": {
     "where": [
       "app"
@@ -3604,6 +3613,24 @@
     ],
     "plural": false
   },
+  "Dawn": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Day": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Deadline today": {
     "where": [
       "app",
@@ -4275,6 +4302,15 @@
     ],
     "plural": false
   },
+  "Dusk": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Each app restarts once so it can see Keepfold.": {
     "where": [
       "app"
@@ -4330,6 +4366,15 @@
     "files": [
       "src/ShellStory.tsx",
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Elsewhere": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -5244,6 +5289,24 @@
     ],
     "plural": false
   },
+  "Follow the clock": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Follow the clock, or keep one sky all day. A theme you chose (Light or Dark) still comes first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": {
     "where": [
       "app"
@@ -5915,6 +5978,15 @@
     ],
     "plural": false
   },
+  "Ground": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Guess": {
     "where": [
       "app"
@@ -6497,6 +6569,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "India": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -9337,6 +9418,24 @@
     "files": [
       "src/dash/home/Due.tsx",
       "src/dash/study/Review.tsx"
+    ],
+    "plural": false
+  },
+  "Night": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Night is the dark stage. Vellum is a light, warm paper for the Map; the 3D views and the List keep their own.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -13606,6 +13705,15 @@
     ],
     "plural": false
   },
+  "Same as this computer’s time zone": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
   "Save": {
     "where": [
       "app"
@@ -14912,6 +15020,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Sky": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -16335,6 +16452,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The sun rises and sets by this city. It is a list kept in the app: nothing is looked up and your location is never asked.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
@@ -17812,6 +17938,15 @@
     "files": [
       "src/sections.ts",
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "Vellum": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/appearance.tsx"
     ],
     "plural": false
   },

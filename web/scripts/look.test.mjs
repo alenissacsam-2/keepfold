@@ -8,11 +8,11 @@ import { SOUND_NAMES, VOLUMES, createEngine, parseOpts } from '../src/sound.ts';
 
 test('the Brain look: an empty key is squares in Spectrum, all labels, websites shown; bad values fall back', () => {
   assert.deepEqual(parseLook(null), LOOK_DEFAULT);
-  assert.deepEqual(LOOK_DEFAULT, { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true });
+  assert.deepEqual(LOOK_DEFAULT, { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true, ground: 'night' });
   assert.equal(parseLook('{"tone":"ember"}').tone, 'spectrum'); // the removed orange theme reads as the default
   assert.deepEqual(parseLook('{"shape":"cube","tone":"neon","labels":"hover","sites":"yes"}'), LOOK_DEFAULT);
   assert.deepEqual(parseLook('not json'), LOOK_DEFAULT);
-  assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false });
+  assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false, ground: 'night' });
 });
 
 test('packing a look keeps the quality that store.ts keeps in the same object, and drops a key at its default', () => {
@@ -71,4 +71,21 @@ test('sound options: a bad volume is full, unknown names are dropped, and the en
   assert.equal(e.play('skip'), true);
   const master = gains.filter((g) => g > 0.1 && g < 0.9);
   assert.ok(master.includes(0.4) && master.includes(0.2), String(master)); // subtle 0.4, then half of it
+});
+
+test('the sky pin and the city are stored only when chosen, and a bad pin or an unknown city is the default', () => {
+  assert.equal(packPrefs({ ...PREFS_DEFAULT }), null);
+  assert.deepEqual(JSON.parse(packPrefs({ ...PREFS_DEFAULT, skyPin: 'night', city: 'kochi' })), { skyPin: 'night', city: 'kochi' });
+  assert.deepEqual(parsePrefs('{"skyPin":"dusk","city":"thiruvananthapuram"}'), { ...PREFS_DEFAULT, skyPin: 'dusk', city: 'thiruvananthapuram' });
+  assert.deepEqual(parsePrefs('{"skyPin":"noon","city":"atlantis"}'), PREFS_DEFAULT);
+  assert.equal(PREFS_DEFAULT.skyPin, 'clock');
+});
+
+test('the Brain ground: night by default, vellum is kept, a bad value is night', () => {
+  assert.equal(parseLook(null).ground, 'night');
+  assert.equal(parseLook('{"ground":"vellum"}').ground, 'vellum');
+  assert.equal(parseLook('{"ground":"paper"}').ground, 'night');
+  assert.deepEqual(JSON.parse(packLook('{"quality":"high"}', { ...LOOK_DEFAULT, ground: 'vellum' })), { quality: 'high', ground: 'vellum' });
+  assert.equal(packLook('{"ground":"vellum"}', LOOK_DEFAULT), null);
+  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, ground: 'vellum' }), lookStyle(LOOK_DEFAULT)); // the engine never sees it
 });

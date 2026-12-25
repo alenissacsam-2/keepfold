@@ -5,7 +5,8 @@
 // is the noon time, and the noon altitude is 90 - |latitude - declination| at the solstice's 23.44 degrees.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layerOpacities, shown, skyWeights, solarAltitude } from '../src/solar.ts';
+import { CITIES, CITY_IDS, cityPlace } from '../src/cities.ts';
+import { layerOpacities, setSkyChoice, shown, skyWeights, solarAltitude } from '../src/solar.ts';
 
 const PLACES = { Delhi: [28.61, 77.21, 5.5], Kochi: [9.93, 76.27, 5.5], London: [51.51, -0.13] };
 // [place, date, UTC offset hours, rise, transit, set] as USNO printed them (local clock)
@@ -139,4 +140,28 @@ test('Light mode shows dusk at night, never the midday blue; Dark is always nigh
   doc.documentElement.dataset.theme = 'dark';
   assert.equal(shown(at('2026-12-21', 5.5, 12 * 60), null, place).night, 1);
   delete globalThis.document;
+});
+
+test('the city table: ids are unique, places are real, Indian cities are there, an unknown id has no place', () => {
+  const ids = CITIES.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids, CITY_IDS);
+  for (const c of CITIES) assert.ok(Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180 && /^[a-z-]+$/.test(c.id), c.id);
+  for (const id of ['delhi', 'mumbai', 'kochi', 'thiruvananthapuram', 'chennai', 'kolkata']) assert.ok(CITIES.find((c) => c.id === id)?.india, id);
+  assert.deepEqual(cityPlace('kochi'), [9.93, 76.27]);
+  assert.equal(cityPlace(''), undefined);
+  assert.equal(cityPlace('atlantis'), undefined);
+});
+
+test('a city of its own moves the sun: Kochi is up at 06:40 IST on the shortest day, Delhi is still in the dark', () => {
+  const t = at('2026-12-21', 5.5, 6 * 60 + 40);
+  const [kochi, delhi] = [cityPlace('kochi'), cityPlace('delhi')];
+  assert.ok(solarAltitude(t, ...kochi) > 0 && solarAltitude(t, ...delhi) < -3);
+  assert.ok(skyWeights(t, kochi).night < skyWeights(t, delhi).night);
+});
+
+test('setSkyChoice takes any text without throwing (a bad pin follows the clock, a bad city is the zone)', () => {
+  setSkyChoice('night', 'kochi');
+  setSkyChoice('bogus', 'atlantis');
+  setSkyChoice('clock', '');
 });
