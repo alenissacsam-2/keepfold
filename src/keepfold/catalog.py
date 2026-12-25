@@ -14,6 +14,7 @@ import io
 import re
 import threading
 import unicodedata
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,16 +71,57 @@ def _contains_all(name: str, other: str) -> bool:
     return len(want) >= 2 and want <= have
 
 
+def legacy_slug(title: str) -> str:
+    """The id a title with no ASCII letter got before readable names (`page_slug`): t-<8 hex> of
+    the title, case and spaces folded. "" for a title that has one, or none that is not ASCII.
+    Pages made then keep it, so a lookup by title tries it too."""
+    t = unicodedata.normalize("NFC", " ".join(str(title).split()).casefold())
+    if re.search("[a-z]", slugify(title)) or not any(c.isalnum() and not c.isascii() for c in t):
+        return ""
+    return f"t-{hashlib.blake2s(t.encode(), digest_size=4).hexdigest()}"
+
+
+def _read_aloud(title: str) -> str:
+    """The slug of a title's words in Latin letters (Brahmic scripts only: गणित is "ganit", കുറിപ്പ്
+    "kurippu"; a word of several readings takes its first). "" when no letter comes out (Han,
+    Cyrillic, Arabic script: translit reads no sound for them). shortcut: a token that mixes an
+    Indic word with a Latin one keeps only the first reading's part."""
+    from keepfold import translit
+
+    words = (translit.to_latin(w).split() for w in str(title).split())
+    read = slugify(" ".join(w[0] for w in words if w))
+    return read if re.search("[a-z]", read) else ""  # a Cyrillic title's "3" is no reading
+
+
 def page_slug(title: str) -> str:
     """slugify for a title that becomes a page id. A title whose slug has no ASCII letter but
-    which has a non-ASCII letter or digit ('गणित', '日本語', 'Лекция 3') gets a stable
-    t-<8 hex> id instead, so it is not refused and 'Лекция 3' and 'Тема 3' do not both become
-    '3'. Every other title keeps its slugify id ('' when it has no letter or digit)."""
+    which has a non-ASCII letter or digit gets a stable id no other title shares: its Brahmic
+    words read aloud plus 6 hex of the title's hash ('गणित' is 'ganit-5c9636'; the hash keeps
+    two titles that read alike apart). A title in a script translit reads no sound for ('日本語',
+    'Лекция 3') gets `legacy_slug`, t-<8 hex>, as before. Every other title keeps its slugify id
+    ('' when it has no letter or digit). Tests pin the reading: a change to translit that moves
+    an id strands the pages made under the old one."""
     s = slugify(title)
-    t = unicodedata.normalize("NFC", " ".join(str(title).split()).casefold())
-    if re.search("[a-z]", s) or not any(c.isalnum() and not c.isascii() for c in t):
+    old = legacy_slug(title)
+    if not old:
         return s
-    return f"t-{hashlib.blake2s(t.encode(), digest_size=4).hexdigest()}"
+    read = _read_aloud(title)
+    return f"{read[:40].rstrip('-')}-{old[2:8]}" if read else old
+
+
+def existing_id(title: str, exists: Callable[[str], bool]) -> str:
+    """The id a find-or-create gives `title`: `page_slug`, or the old t-<hex> id (`legacy_slug`)
+    when a page of that id exists (`exists(slug)`) and one of the new id does not. Every caller
+    that derives an id from a title to look a page up or make it goes through here, so a page
+    made before readable names is found again, never made twice."""
+    new, old = page_slug(title), legacy_slug(title)
+    return old if old and not exists(new) and exists(old) else new
+
+
+def inbox_key(text: str) -> str:
+    """The id of an inbox line (`inbox:<key>`): it never changed with readable names, so an answer
+    stored under it still finds it."""
+    return legacy_slug(text) or page_slug(text)
 
 
 def _yaml() -> YAML:
@@ -348,6 +390,7 @@ class Catalog:
             ]  # a hand-written area may be unknown
             areas = [a for a in dict.fromkeys(areas) if a != parent]
             prefix = f"{parent}." if kind == "area" else ""
+            slug = existing_id(title, lambda s: (prefix + s)[:81].rstrip("-.") in self.entries)
             base = (prefix + slug)[:81].rstrip("-.")
             # adopting registers the existing note as is, so near-duplicates are not checked
             dups = [] if adopt or force else self._near_duplicates(kind, [title, *aliases], parent)
@@ -682,7 +725,7 @@ def sync(vault: Vault, if_changed: bool = False) -> dict[str, list[str]]:
 def inbox_add(vault: Vault, name: str, context: str = "") -> str:
     """Park an unknown concept name in inbox.md; returns its 'inbox:<slug>' object id."""
     name = " ".join(str(name).split())
-    slug = page_slug(name)
+    slug = inbox_key(name)
     if not slug:
         raise VaultError("invalid_argument", "The name needs at least one letter or digit.")
     context = " ".join(str(context).split())

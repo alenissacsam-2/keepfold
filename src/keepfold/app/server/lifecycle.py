@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from keepfold import atomic, update, vault_format
+from keepfold import atomic, i18n, update, vault_format
 from keepfold.app import actions, news
 from keepfold.secret_rules import log_exc as _log_exc
 
@@ -389,7 +389,7 @@ def run(
         echo(vault_format.SAFE_TEXT)
     # the key (?t=) only when the link is the output (--no-open): logs get shared
     echo(f"Keepfold app: {url if not open_browser else url.split('?')[0]}")
-    echo("It runs on this computer only. Close it with Quit on the page or Ctrl+C here.")
+    echo(i18n.t("It runs on this computer only. Close it with Quit on the page or Ctrl+C here."))
     if open_browser:
         opener._open(url)
     try:

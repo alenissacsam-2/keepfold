@@ -453,10 +453,10 @@ def _create_syllabus(core, item: dict) -> dict:
                 **({"date": item["date"]} if item.get("date") else {}),
             },
         )
-    from keepfold.catalog import Catalog, page_slug
+    from keepfold.catalog import Catalog, existing_id
 
     cat, course = Catalog.load(core.vault), item.get("course") or "Syllabus"
-    dom = page_slug(course)
+    dom = existing_id(course, cat.entries.__contains__)
     if (e := cat.entries.get(dom)) is None or e.kind != "domain":
         out = core.keepfold_add("domain", course, force=True)
         if "error" in out:

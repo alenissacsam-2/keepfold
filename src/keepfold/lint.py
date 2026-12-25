@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from keepfold import cascade, decay
-from keepfold.catalog import page_slug
+from keepfold.catalog import inbox_key
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
 from keepfold.people import PREFIX
@@ -496,7 +496,7 @@ def _check_old_fleeting(found: _Findings, vault: Vault, now: dt.datetime) -> Non
     for text, since in old_fleeting(vault, now):
         found.add(
             "old_fleeting",
-            f"inbox:{page_slug(text)}",
+            f"inbox:{inbox_key(text)}",
             f"fleeting since {since}; process it into a note or drop it",
         )
 

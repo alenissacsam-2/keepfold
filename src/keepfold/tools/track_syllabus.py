@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from keepfold.catalog import page_slug
+from keepfold.catalog import existing_id, page_slug
 from keepfold.tools.limits import SYLLABUS_MAX
 from keepfold.vault import VaultError, invalid
 
@@ -77,7 +77,9 @@ class SyllabusTools:
         units = check(syllabus)
         if problems := _note_problems("track", fields):
             raise invalid(" ".join(problems))
-        base = page_slug(title)[:81].rstrip("-.")
+        base = existing_id(title, lambda s: self.vault.path_for("track", s).is_file())[:81].rstrip(
+            "-."
+        )
         old = base if base and self._appendable(base) else None
         subject = self._syllabus_subject(title, fields, old)
         if old is None:
@@ -161,7 +163,7 @@ class SyllabusTools:
         """The concept for `lesson`: the one of that name already in `domain`, else a new one
         under `area` that requires the lesson before it. Its page says which plan it belongs to,
         so a lesson nobody has taught yet is not a pending concept."""
-        known = self.catalog.entries.get(page_slug(lesson))
+        known = self.catalog.entries.get(existing_id(lesson, self.catalog.entries.__contains__))
         if known and known.kind == "concept" and known.domain == domain:
             return known.id
         number = NUMBER.match(lesson + " ")

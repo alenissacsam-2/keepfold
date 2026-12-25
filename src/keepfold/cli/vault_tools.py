@@ -183,7 +183,7 @@ def pack_cmd(
         typer.echo(f"error: the pack is one of {', '.join(packs.PACKS)}.", err=True)
         raise typer.Exit(2)
     if chars not in packs.SIZES:
-        typer.echo("error: --chars is 1500 or 5000.", err=True)
+        typer.echo(i18n.t("error: --chars is 1500 or 5000."), err=True)
         raise typer.Exit(2)
     text = packs.pack(open_vault(vault), name, chars)
     if not text:

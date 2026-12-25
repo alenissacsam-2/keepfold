@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
 from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 trust_app = typer.Typer(
@@ -54,4 +55,4 @@ def trust_list(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     for r in rows:
         typer.echo(f"{r['app']}: {'trusted' if r['trusted'] else 'NOT trusted'}")
     if not rows:
-        typer.echo("No AI app has called Keepfold yet.")
+        typer.echo(i18n.t("No AI app has called Keepfold yet."))

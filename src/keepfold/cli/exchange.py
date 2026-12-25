@@ -159,9 +159,11 @@ def _require_private_export_allowed() -> None:
     """--include-private needs a real terminal and the Hello check; exit 1 otherwise."""
     if not is_terminal():
         typer.echo(
-            "Refused: --include-private runs only in a real terminal, never in one "
-            "an AI app reads. Run it yourself in a terminal window, or leave it "
-            "out.",
+            i18n.t(
+                "Refused: --include-private runs only in a real terminal, never in one "
+                "an AI app reads. Run it yourself in a terminal window, or leave it "
+                "out."
+            ),
             err=True,
         )
         raise typer.Exit(1)

@@ -749,3 +749,39 @@ def test_metadata_lines_are_never_statements():
 def test_d051_english_illa_words_are_not_malayalam_negation():
     assert nli.clash("Pelli has a gorilla.", "Pelli has a gori.", None, None, D) is None
     assert nli.clash("Pelli has a vanilla.", "Pelli has a vanil.", None, None, D) is None
+
+
+# P1-070, a draft for a native reader: Hindi and Malayalam "no" words, the is/are and yes words
+# they answer, and the frequency words (always/never) that are no part of the fact
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("मुझे दही पसंद नहीं", "मुझे दही पसंद है"),
+        ("मुझे दही पसंद नहीं है", "मुझे दही बहुत पसंद है"),
+        ("वह कभी देर से नहीं आता", "वह अक्सर देर से आता है"),
+        ("मैं कभी चाय नहीं पीता", "मैं हमेशा चाय पीता हूँ"),
+        ("मुझे चाय नहीं चाहिए", "मुझे चाय चाहिए"),
+        ("ഞാൻ ഒരിക്കലും ചായ കുടിക്കില്ല", "ഞാൻ എപ്പോഴും ചായ കുടിക്കും"),
+        ("എനിക്ക് ചായ വേണ്ട", "എനിക്ക് ചായ വേണം"),
+        ("എനിക്ക് ഒരു കാർ ഉണ്ട്", "എനിക്ക് ഒരു കാർ ഇല്ല"),
+    ],
+)
+def test_p1_070_hindi_and_malayalam_negation_and_frequency_words(a, b):
+    assert nli.clash(a, b, None, None, D) == "rule:polarity"
+    assert nli.clash(b, a, None, None, D) == "rule:polarity"
+
+
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("मुझे दही पसंद है", "मुझे चाय पसंद नहीं है"),  # another object
+        ("मैं हमेशा चाय पीता हूँ", "मैं हमेशा कॉफ़ी पीता हूँ"),  # another thing
+        ("मुझे दही पसंद नहीं है", "मुझे दही बिना चीनी पसंद नहीं है"),  # two negations
+        ("मुझे दही पसंद है", "मुझे दही पसंद नहीं था"),  # another tense
+        ("എനിക്ക് ചായ വേണ്ട", "എനിക്ക് കാപ്പി വേണം"),  # another object
+        ("ഞാൻ എപ്പോഴും ചായ കുടിക്കും", "ഞാൻ എപ്പോഴും കാപ്പി കുടിക്കും"),
+    ],
+)
+def test_p1_070_the_new_words_flag_no_other_pair(a, b):
+    assert nli.clash(a, b, None, None, D) is None
+    assert nli.clash(b, a, None, None, D) is None

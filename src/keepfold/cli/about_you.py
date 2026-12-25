@@ -121,7 +121,9 @@ def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
         )
         typer.echo(f"      undo: {c['undo']}")
     if out["claims"]:
-        typer.echo("To keep an unasked line, say yes in a /keepfold reflect with no outside reads.")
+        typer.echo(
+            i18n.t("To keep an unasked line, say yes in a /keepfold reflect with no outside reads.")
+        )
 
 
 @app.command("know", hidden=True)  # now `claims --summary`
@@ -263,7 +265,7 @@ def interview_cmd(vault: VaultOpt = None) -> None:
         except typer.Abort:
             said = "stop"
         if said.lower() == "stop":
-            typer.echo("Stopped. `keepfold interview` picks up here.")
+            typer.echo(i18n.t("Stopped. `keepfold interview` picks up here."))
             return
         try:
             interview.record(

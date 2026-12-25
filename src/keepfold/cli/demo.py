@@ -15,6 +15,8 @@ from typing import Annotated
 
 import typer
 
+from keepfold import i18n
+
 
 @contextlib.contextmanager
 def own_home(home: Path) -> Iterator[None]:
@@ -60,5 +62,7 @@ def demo_cmd(
         base = Path(tmp)
         with own_home(base / "home"):
             root = make_vault(base)
-            typer.echo("A made-up learner's vault, deleted when this stops. Yours is not touched.")
+            typer.echo(
+                i18n.t("A made-up learner's vault, deleted when this stops. Yours is not touched.")
+            )
             server.run(root, open_browser=not no_open, port=port, echo=typer.echo)

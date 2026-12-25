@@ -398,11 +398,15 @@ def guard_on() -> None:
 
     taint.write_config(lambda cfg: {"guard": {**(cfg.get("guard") or {}), "file_reads": True}})
     file_guard.set_marker(True)
-    typer.echo("file guard on (needs the Claude Code plugin's hooks; see `keepfold doctor`)")
+    typer.echo(
+        i18n.t("file guard on (needs the Claude Code plugin's hooks; see `keepfold doctor`)")
+    )
     if not shutil.which("bash"):  # the hook runs under bash; without it Claude Code skips the guard
         typer.echo(
-            "warning: bash was not found on PATH (on Windows, install Git for Windows): "
-            "the plugin's guard hook cannot run without it",
+            i18n.t(
+                "warning: bash was not found on PATH (on Windows, install Git for Windows): "
+                "the plugin's guard hook cannot run without it"
+            ),
             err=True,
         )
 

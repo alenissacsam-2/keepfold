@@ -18,6 +18,10 @@ PAGES = {  # id: title (each page's body repeats it)
     "ur": "میری کتابیں",
     "study-plan": "Study plan",
     "padhai-log": "Padhai log",
+    "roman-ur": "chemistry ka imtihan",
+    "roman-sabaq": "meray sabaq ke notes",
+    "roman-qanoon": "qanoon ka mazmoon",
+    "roman-hindi": "mera exam kab hai",  # Roman Hindi: no word of Urdu's own, so no key
 }
 
 
@@ -53,6 +57,15 @@ def find_ids(app, q):
 def test_a_romanised_query_finds_the_page_in_script(app, q, want):
     got = ids(app, q)
     assert want in got and got[0] in (want, "padhai-log")  # "Padhai log" is the exact word's page
+
+
+@pytest.mark.parametrize(
+    ("q", "want"),
+    [("امتحان", "roman-ur"), ("سبق", "roman-sabaq"), ("قانون کا مضمون", "roman-qanoon")],
+)
+def test_an_urdu_script_query_finds_the_roman_urdu_page(app, q, want):
+    got = ids(app, q)
+    assert want in got and "roman-hindi" not in got
 
 
 def test_the_exact_word_ranks_before_the_sound_alike(app):

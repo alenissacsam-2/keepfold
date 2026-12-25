@@ -326,7 +326,9 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
         except Exception as first:  # noqa: BLE001
             if not _tls_failure(first, seen) or os.environ.get("HF_HUB_DISABLE_XET") == "1":
                 raise
-            typer.echo("The secure transfer failed; trying once more by the plain route ...")
+            typer.echo(
+                i18n.t("The secure transfer failed; trying once more by the plain route ...")
+            )
             _disable_xet()
             embed = _fetch_search_model(p, semantic.models_dir())
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
@@ -570,7 +572,7 @@ def _print_model_state(s: dict) -> None:
     if cache := s["vectors"]:
         typer.echo(f"vectors: {cache['path']} ({cache['size_bytes'] / 1e6:.1f} MB)")
     else:
-        typer.echo("vectors: not built yet (built on the first recall)")
+        typer.echo(i18n.t("vectors: not built yet (built on the first recall)"))
 
 
 @model_app.command("status")
