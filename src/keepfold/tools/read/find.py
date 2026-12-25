@@ -146,6 +146,19 @@ class FindTools:
         found = self._find_hits(query, kind, keep, limit, listing=listing)
         return self._find_result(query, kind, found, listing=listing)
 
+    def _romanised(self, text: str, have: list[str]) -> list[str]:
+        """The quick search's extra pages: those the phonetic arm finds for the words of `text`
+        (a romanised word meets a page in script) that `have` lacks, within the question's own
+        date range and services, best first."""
+        from keepfold.semantic import keyword_arm
+
+        q = self._query(text)
+        if q.bare:  # only a date, an order or a wrapper: nothing to sound out
+            return []
+        keep = self._q_keep(q, None)
+        found = keyword_arm.phonetic_ids(self.index, q.topic, text)
+        return [i for i in found if i not in have and (keep is None or keep(i))]
+
     def _find_skills(self, query: str, limit: int | None) -> dict[str, Any]:
         """keepfold_find(kind="skill"): the skills the owner has for the kind of task `query`
         names (keepfold.toolkit), by meaning when a model is set up, else by the rules and words."""

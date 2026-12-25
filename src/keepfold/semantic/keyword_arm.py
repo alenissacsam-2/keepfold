@@ -20,6 +20,7 @@ __all__ = [
     "_phonetic",
     "_scaled",
     "_top_one",
+    "phonetic_ids",
 ]
 
 
@@ -69,15 +70,16 @@ def _is_roman(text: str) -> bool:
     return len(_HINDUSTANI.intersection(_tokens(text))) >= 2
 
 
-def _marks(text: str) -> str:
+def _marks(text: str, loose: bool = False) -> str:
     """The gate of a query: `KEY_MARK` when its Latin words may meet Urdu keys (Roman Urdu: two
-    Hindustani function words, or a word of Urdu's own, `query_words.roman_urdu`), `ARABIC_MARK`
+    Hindustani function words, or one with `loose`, for a short typed search; or a word of
+    Urdu's own, `query_words.roman_urdu`), `ARABIC_MARK`
     when they may meet Persian and Arabic keys (Finglish or Arabizi: two function words of one
     list), `ARABIC_SCRIPT` when its Arabic-script words
     may meet an Arabizi page's keys (it holds such a word and no Urdu-only letter)."""
     text = normalize_for_search((text or "").lower())
     tokens = set(WORD_RE.findall(text))
-    roman = len(_HINDUSTANI & tokens) >= 2 or query_words.roman_urdu(tokens)
+    roman = len(_HINDUSTANI & tokens) >= (1 if loose else 2) or query_words.roman_urdu(tokens)
     marks = translit.KEY_MARK if roman else ""
     if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2:
         marks += translit.ARABIC_MARK
@@ -235,6 +237,15 @@ def _phonetic(index: Index, query: str, marks: str | None = None) -> dict[str, f
         for i, b in hit.items():
             s[i] = s.get(i, 0.0) - b
     return _top_one(s)
+
+
+def phonetic_ids(index: Index, query: str, typed: str) -> list[str]:
+    """The pages the phonetic arm finds for `query` (a parsed topic), best first: the quick
+    search's romanised words ("padhai" finds "पढ़ाई"). `typed` is what the user typed, which
+    decides the key marks (`_marks`, loose: a box holds short queries, one Hindustani word
+    such as "meri" is enough to read Roman Urdu)."""
+    hits = _phonetic(index, query, _marks(typed, loose=True))
+    return sorted(hits, key=hits.__getitem__, reverse=True)
 
 
 def _scaled(index: Index, terms: list[str]) -> dict[str, float]:
