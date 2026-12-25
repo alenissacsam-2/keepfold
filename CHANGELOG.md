@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+- Docs: number claims with no measurement in the repo were corrected in place. 0.17.0 (Prime p95 now the measured 328 to 345 ms, not 200 ms), 0.18.0 (removed the 2.5 times Chat and the 15.3 s to 3.5 s Home figures), 0.19.0 (removed the 80 second, 200 MB mailbox figures), 0.11.0 (removed the 4 to 8 times Zawgyi figure) and 0.9.0 (removed the 5.1 s to 0.23 s recall figure). README: removed the 86 ms to 5 ms and 49 ms to 2 ms figures.
+
 ## [0.20.0] - 2026-12-25
 
 ### Added
@@ -97,7 +99,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 ### Changed
 
 - An import you start yourself from an exported chat file or Google Takeout skips chats older than 12 months and exported one-question chats by default, and shows the count first (`--all` keeps everything). The app's automatic chat import still keeps every new chat.
-- A large mailbox imports in one pass: a synthetic 2 GB mailbox took about 80 seconds with a peak of about 200 MB.
+- A large mailbox imports in one pass, keeping about 40 bytes of memory per message instead of a parsed message each.
 - Automatic backups keep the newest 7 daily ones plus 4 weekly ones (was the newest 4, about 4 days with the daily backup routine). Manual, update and migrate backups keep their own counts. `keepfold doctor` shows a "Backup size" row.
 - A question made only of words like "start", "learn" or "recently" ("What did I do lately?") no longer lists pages that happen to hold those words. With no local model, Chat says what it can answer and shows the closest study answer. Recently and lately also put the newest matching pages first when a question does name a topic.
 - Practiced is counted apart from Solid everywhere a count shows (rings, percentages, "N of M solid", the week's wins, Lately, Coming up, exam readiness, `keepfold paths` and chat answers).
@@ -164,8 +166,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Private notes stay unlocked for 30 minutes after their last use. Minimising Keepfold or closing it to the tray no longer locks them; the lock button, locking Windows, sleep or a restart does. Before Windows asks for your PIN, Chat asks whether this answer should use your private notes at all.
 - The Brain header is one row: a filter button that opens into a search field, the due chip and the view switch. Its controls glide when the row changes, the Look menu reads clearly above the map's labels, and the card and menus spring open.
 - Just kept on Home lists your own pages first and at most one digest.
-- Chat opens about 2.5 times faster: the local model check is kept and warmed at start, the chat list reads only changed chats, and the app's scripts and styles are cached by the browser until an update changes them.
-- On a vault over 5,000 pages, the first Home build reads unchanged pages from the search index instead of parsing every file (a 6,000-page test vault: 15.3 s to 3.5 s).
+- Chat opens faster: the local model check is kept and warmed at start, the chat list reads only changed chats, and the app's scripts and styles are cached by the browser until an update changes them.
+- On a vault over 5,000 pages, the first Home build reads unchanged pages from the search index instead of parsing every file.
 - One set of composer hints everywhere, and welcome step 1 fits one screen, with the rest under More choices.
 - The model download and history import buttons show their progress, forgetting a line is a hold-to-confirm "Forget it", the palette's selection glides between rows, and phone sheets and the reader rise on a drawer curve.
 
@@ -197,7 +199,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Reduce motion keeps colour and opacity fades but stops everything that moves.
 - Hover effects only run on devices that can hover, small links and chips have 40 px tap areas, dialogs and lists keep their scrolling to themselves, and long words in prose wrap cleanly.
 - On a phone, the Brain tools wrap onto two lines instead of being cut off, and the update chip no longer covers the dock.
-- Prime answers within 200 ms at the 95th percentile on a 50,000-page vault.
+- Prime on a 50,000-page vault answers at a 95th percentile of 328 to 345 ms on the test machine (`docs/benchmarks/prime.md`); the 200 ms goal is not reached.
 - The Brain's title typeface (Instrument Serif) is gone: one 22 KB font file less to load.
 
 ### Fixed
@@ -237,7 +239,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Undo removes a config file that Apply created; Codex connect replaces a Keepfold entry written inline; the network guard knows more command forms.
 - The guide has a phone and laptop recipe, the teacher moments, the new study commands and what the research log holds.
 - Night passes and the vector fill take the most needed pages first (pages you used lately, the concepts of a test that is near, your own pages); the work is the same, only its order changed.
-- Prime answers a broad message about twice as fast in a large vault (50,000 pages).
+- Prime answers a broad message about twice as fast at the median in a large vault (50,000 pages: 565 to 289 ms, `docs/benchmarks/prime.md`).
 - A short Meitei word no longer matches pages in other languages.
 
 ### Fixed
@@ -440,7 +442,7 @@ Everything since 0.10.0 (released 18 December 2026). [Release page](https://gith
 - The Brain galaxy packs its systems closer and shows small topics with rings. The camera fits the stage it is in, so the full view shows the whole brain and galaxy on a phone too. Labels keep off the stage title.
 - Copied Study prompts hold only ids, fixed text or your own words.
 - Chat's Nothing left this computer line follows the record of what was sent out.
-- Zawgyi conversion is 4 to 8 times faster, with the same output.
+- Zawgyi conversion is faster, with the same output.
 - The Brain legend chips (Kept in the last hour, Due, Sites) switch their layer on and off, the zoom buttons are 44 px, and labels fade instead of snapping.
 
 ### Fixed
@@ -565,7 +567,7 @@ Better search for the AI apps that use your memory, checked against a public ben
 - ID numbers (Aadhaar, PAN, passport, card) are hidden from cloud AI apps. A new vault is readable by your account only. Windows Hello now guards more private actions.
 - Memory receipts list what each AI app saved, with Undo on each.
 - AI apps get an Always block for allergies and medical needs, your current goal, and a project or decision page that matches a later message.
-- Search no longer waits while new pages are embedded: the slowest 5% of `keepfold_recall` calls went from 5.1 s to 0.23 s on a 6,300-page vault.
+- Search no longer waits while new pages are embedded.
 
 ## [0.8.0] - 2026-11-30
 

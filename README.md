@@ -532,7 +532,7 @@ What changes in 0.9.0:
 - For `keepfold_recall`, a date in a question is a soft range: pages from that range come first, and pages from other days follow, marked as outside it. Chat stays strict: a question about a day shows only that day's pages, or says it found none.
 - Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning from 0.867 to 0.966.
 - Chat ranks pages the way `keepfold_recall` does, and a search no longer waits while new pages are embedded: that happens in the background.
-- `keepfold_recall` and `keepfold_find` answer first and write their Agent X-ray and usage rows afterwards. On the test vault with both logs full, a recall went from 86 ms to 5 ms (median) and a find from 49 ms to 2 ms.
+- `keepfold_recall` and `keepfold_find` answer first and write their Agent X-ray and usage rows afterwards.
 
 What changed in 0.8.0:
 - A question is read once, before any search: its dates, sites, and whether it asks for a list, a count, or the first or latest time. Lists and counts are answered by code from your data.
