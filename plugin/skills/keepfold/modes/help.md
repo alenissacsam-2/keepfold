@@ -64,6 +64,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `claims` (`--summary`, `--unasked`) | Lines about you: all, how well Keepfold knows you per page, or saved without asking |
 | `chats` / `import-chats` | Past chats / import a claude.ai export |
 | `clip <address>...` | Save web pages as vault pages (`--file`, `--dry-run`, `--tier`) |
+| `bot` (`setup`, `pair`, `on`, `off`) | A Telegram bot for your phone: capture, what is due, the daily review |
 | `import-clients <path> --source tally\|gst` | Tally exports or GST returns, one folder per client under clients/ in your notes folder (owner only by default) |
 | `digest` | Review chats imported since the last digest; each topic you confirm is a touch, never a grade |
 | `harvest status` | Progress of learning from your old chats, and undo commands |
@@ -73,6 +74,8 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `pocket import [file]` | Log the grades you filled in (again, hard, good, easy); each card once |
 | `syllabus <file>` | Propose topics and dated exams, quizzes and deadlines from a syllabus (.pdf, .docx, .ics, .md, .txt); nothing is saved until you click Create in Review |
 | `cram [test]` (`--topic`, `--out`, `--json`) | A one-page cram sheet for a dated test, or for a topic with `--topic <name>`: its concepts, weakest first; changes nothing |
+| `study export-cards <file>` (`--format csv\|anki`) / `study evidence` (`--json`) | Your flashcards as a CSV or Anki file / per open role, what your projects and solved problems prove and what is missing |
+| `statusline` (`--setup`, `--yes`) | The Claude Code status line: primed, saved today, due now; `--setup` shows the settings change, `--yes` makes it |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |
@@ -82,7 +85,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `verify-forgotten` | After a forget, check that no copy of the text is left in the notes folder or in ~/.keepfold (read-only; the report never shows the text) |
 | `retire-key` | Give up a forget key that is lost for good, so restores and imports are no longer refused for it; text forgotten under it can come back |
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
-| `vault release` | Turn a Keepfold Business team folder back into a plain notes folder |
+| `vault release` / `vault move-to-rooms` | Turn a Keepfold Business team folder back into a plain notes folder / move your notes into room folders (a dry run until `--apply`, `--undo` goes back) |
 | `migrate` | Move what Cortex (0.6.1 and older) left: settings, notes folder, AI-app connections |
 | `agent-text` | Every fixed text Keepfold shows an AI app, with its size per app |
 | `rollups` (`--since YYYY-MM`) | Write the week, month and year summary pages (code only, no model) |
@@ -93,6 +96,11 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `model` (`download`, `build`, `status`) | The local search model |
 | `index rebuild` (`--vectors`) | Rebuild the search index from your notes folder; `--vectors` also rebuilds the search vectors |
 | `browse` (`scan`, `import`, `status`, `pair`, `serve`) / `llm status` | Your browsing as day pages, filtered on this laptop / the optional local LLM |
+| `routines` (`list`, `on`, `off`, `set`, `test`, `run`) | The timed rules the app runs: a weekly review, the night passes, a backup |
+| `devices` (`pair`, `approve`, `join`, `list`, `revoke`) | Pair a new computer with this notes folder, list your devices, revoke one |
+| `sync` (`setup`, `now`, `status`, `resolve`) | Keep your own computers in step through a folder you choose (encrypted); `now` runs it at once, `resolve` settles a conflict copy |
+| `guard` (`on`, `off`, `status`) | Keep a coding agent's file tools out of your private pages (Claude Code plugin; off by default) |
+| `toolkit` (`scan`, `list`, `tag`, `decline`, `taste`, `report`) | The skills and tools your AI apps have, which skill to use for which kind of task, and your taste |
 | `exclude add\|list\|remove` | Folders where Keepfold stays off (e.g. a work repo) |
 | `watch add\|list\|remove` | Folders (or Zotero) the app imports by itself: their new and changed files, every 10 minutes |
 | `voice import` / `forget` / `kill` / `access` | Your writing samples / delete a person's page / emergency stop / what was read as you |

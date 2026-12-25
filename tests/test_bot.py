@@ -18,7 +18,7 @@ from _app_helpers import _serve, call
 
 from keepfold import credstore, egress, levels, routines
 from keepfold.bot import client, poll, state
-from keepfold.events import EventLog
+from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -174,7 +174,7 @@ def say(b, text, chat=CHAT) -> list[str]:
 
 def journal(root) -> str:
     """Today's journal lines, without the session summaries a closed session adds."""
-    p = Vault(root).path_for("journal", datetime.now().date().isoformat())
+    p = Vault(root).path_for("journal", local_day(datetime.now(UTC)))  # the day rolls at 04:00
     lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
     return "\n".join(x for x in lines if x.startswith("- ") and " session " not in x)
 
