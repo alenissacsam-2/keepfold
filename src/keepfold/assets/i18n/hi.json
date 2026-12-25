@@ -1379,7 +1379,6 @@
   "Sources: {text}": "सोर्स: {text}",
   "Space": "स्पेस",
   "Spaces": "स्पेस",
-  "Stage options": "स्टेज के विकल्प",
   "Start": "शुरू करें",
   "Start LM Studio": "LM Studio शुरू करें",
   "Start a new path": "नया पाथ शुरू करें",
@@ -3192,7 +3191,7 @@
   "{day}: {parts}": "{day}: {parts}",
   "{n} kept": "{n} रखीं",
   "{n} lesson | {n} lessons": {
-    "one": "{n} पाठ",
-    "other": "{n} पाठ"
+    "one": "{n} सबक",
+    "other": "{n} सबक"
   }
 }

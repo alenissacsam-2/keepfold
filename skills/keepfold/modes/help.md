@@ -99,12 +99,14 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `routines` (`list`, `on`, `off`, `set`, `test`, `run`) | The timed rules the app runs: a weekly review, the night passes, a backup |
 | `devices` (`pair`, `approve`, `join`, `list`, `revoke`) | Pair a new computer with this notes folder, list your devices, revoke one |
 | `sync` (`setup`, `now`, `status`, `resolve`) | Keep your own computers in step through a folder you choose (encrypted); `now` runs it at once, `resolve` settles a conflict copy |
+| `trust` (`off`, `on`, `list`) | Stop trusting an AI app: what it wrote stays but is not served or counted, and it cannot write; `on` brings it back |
 | `guard` (`on`, `off`, `status`) | Keep a coding agent's file tools out of your private pages (Claude Code plugin; off by default) |
 | `toolkit` (`scan`, `list`, `tag`, `decline`, `taste`, `report`) | The skills and tools your AI apps have, which skill to use for which kind of task, and your taste |
 | `exclude add\|list\|remove` | Folders where Keepfold stays off (e.g. a work repo) |
 | `watch add\|list\|remove` | Folders (or Zotero) the app imports by itself: their new and changed files, every 10 minutes |
 | `voice import` / `forget` / `kill` / `access` | Your writing samples / delete a person's page / emergency stop / what was read as you |
 | `session close\|sweep` | Close leftover sessions |
+| `demo` | Opens the app on a made-up notes folder in a temp folder, deleted when you close it |
 | `setup` / `init` / `sample remove` / `mcp` / `uninstall` | Install, create a notes folder, remove the sample, run the server, remove the app (your notes folder stays) |
 
 `keepfold --help` prints every command; `docs/GUIDE.md` explains each in detail.
