@@ -39,6 +39,7 @@ from keepfold.cli import (
     privacy,
     recovery,  # noqa: F401
     routines,
+    rules,
     scaffold,
     search,  # noqa: F401
     serve,  # noqa: F401
@@ -145,6 +146,7 @@ for _name, _sub in (
     ("chat", evaluate.chat_app),
     ("night", night.night_app),
     ("routines", routines.routines_app),
+    ("rules", rules.rules_app),
     ("harvest", chats.harvest_app),
     ("sync", exchange.sync_app),
     ("devices", devices.devices_app),

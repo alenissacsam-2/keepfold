@@ -19,6 +19,12 @@ def night() -> bool:
     return v if isinstance(v, bool) else edition() != "business"
 
 
+def rules_lessons() -> bool:
+    """`rules.lessons`: the owner's confirmed lessons go into every connected app's rules block.
+    Off unless set to true (the block goes to cloud apps' files, so it is the owner's choice)."""
+    return _get(taint.config().get("rules"), "lessons") is True
+
+
 def research_log() -> bool:
     """`research.log`: the retrieval and cited rows under .keepfold/research (docs/RESEARCH.md).
     On unless set to false; an unreadable config turns them off (its privacy choices fail

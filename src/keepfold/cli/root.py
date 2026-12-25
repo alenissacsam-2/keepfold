@@ -80,7 +80,16 @@ PANELS = {
         "harvest",
         "sample",
     ),
-    "For AI apps": ("mcp", "brain", "agent-text", "business", "vault", "toolkit", "statusline"),
+    "For AI apps": (
+        "mcp",
+        "brain",
+        "agent-text",
+        "business",
+        "vault",
+        "toolkit",
+        "statusline",
+        "rules",
+    ),
     "Checks": ("lint", "relink", "rollups", "eval", "chat", "verify"),
 }
 _ORDER = {

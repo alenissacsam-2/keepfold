@@ -269,6 +269,7 @@ def test_every_config_write_follows_a_shown_plan():
         ("cli/connect.py", "disconnect", "apply_all"),
         ("app/routes/setup.py", "SetupRoutes.connect_apply.run", "apply_all"),
         ("forget/receipt.py", "_refresh_rules", "refresh_rules"),
+        ("cli/rules.py", "_refresh", "refresh_rules"),  # `rules lessons on|off`
         ("app/server/loops.py", "_refresh_rules_block", "refresh_rules"),
         ("app/routes/review.py", "ReviewRoutes._clicks", "refresh_rules"),
         ("app/routes/setup.py", "SetupRoutes.privacy", "refresh_rules"),  # hide_ids switch
@@ -277,6 +278,7 @@ def test_every_config_write_follows_a_shown_plan():
         (rules, "Rules.apply", "_rule_write"),
         (rules, "Rules.remove", "_rule_write"),
         (registry, "refresh_rules", "_rule_write"),
+        ("ai_apps/scoped.py", "change", "_rule_write"),  # `rules scoped on --apply`
         (old, "_mig_old_rule", "_rule_write"),
         (rules, "Hooks.apply", "_hook_write"),
         (rules, "Hooks.remove", "_hook_write"),
