@@ -5957,6 +5957,46 @@
     ],
     "plural": false
   },
+  "Go back to {title} first: likely forgotten": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "Go back to {title} first: needs a refresh": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "Go back to {title} first: never passed": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "Go back to {title} first: not solid yet": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
   "Go back…": {
     "where": [
       "app"

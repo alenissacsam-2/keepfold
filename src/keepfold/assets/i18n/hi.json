@@ -3234,5 +3234,9 @@
   "Wed": "बुध",
   "Thu": "गुरु",
   "Fri": "शुक्र",
-  "Sat": "शनि"
+  "Sat": "शनि",
+  "Go back to {title} first: never passed": "पहले {title} पर लौटें: अभी तक पास नहीं किया",
+  "Go back to {title} first: not solid yet": "पहले {title} पर लौटें: अभी पक्का नहीं हुआ",
+  "Go back to {title} first: needs a refresh": "पहले {title} पर लौटें: दोहराना ज़रूरी है",
+  "Go back to {title} first: likely forgotten": "पहले {title} पर लौटें: शायद भूल गए"
 }

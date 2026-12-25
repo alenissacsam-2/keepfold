@@ -24,6 +24,7 @@ from keepfold.index import (
     _neutralise,
     _wrap,
 )
+from keepfold.planner import remedial
 from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD, teacher
 from keepfold.toolkit import serve
 from keepfold.tools.framing import served_title
@@ -213,6 +214,7 @@ class ContextTools:
                 + _overdue(due, today)
                 + (f" · {note}" if note else "")
                 + self._rests_on(h["id"], hide)
+                + self._go_back(h["id"], events, hide)
                 + _last_taught(events, h["id"])
                 + (f" · open mistakes: {', '.join(mistakes)}" if mistakes else "")
             )
@@ -228,6 +230,21 @@ class ContextTools:
             if r in self.catalog.entries and self._sees(r, hide)
         ]
         return f" · needs: {', '.join(need)}" if need else ""
+
+    def _go_back(self, cid: str, events: list[dict], hide: set[str]) -> str:
+        """` · Go back to A first: ...` when `cid` was missed and a prerequisite this client may
+        see is weak (`planner.remedial`); else "". Titles are note text, so escaped."""
+        route = remedial.route(
+            self.catalog,
+            self.index.states,
+            events,
+            cid,
+            lambda r: self._sees(r, hide),
+        )
+        if route is None:
+            return ""
+        titles = {s.id: render.esc(self.catalog.entries[s.id].title, 40) for s in route.steps}
+        return f" · {remedial.says(route, titles)}"
 
     def _put_projects(self, call: _Context) -> None:
         """The active projects and the plans and tests that are not projects (3 Dec); titles

@@ -27,6 +27,7 @@ from keepfold import (
     xray,
 )
 from keepfold.events import local_day
+from keepfold.planner import remedial
 from keepfold.prime import teacher
 from keepfold.prime.memo import fold_ctx
 
@@ -84,6 +85,13 @@ def _watch(st, notes: dict, mute: set[str], og) -> str:
     return ""
 
 
+def _back(core, p, cid: str) -> str:
+    """ "Go back to A first: ..." when `cid` was missed and a prerequisite is weak; else ""."""
+    r = remedial.route(core.catalog, core.index.states, p.evs, cid, may_name=p.notes.__contains__)
+    titles = {s.id: _text(core.catalog.entries[s.id].title, 30) for s in r.steps} if r else {}
+    return remedial.says(r, titles) if r else ""
+
+
 def _checked_days(st, today: str) -> int | None:
     last = getattr(st, "last_review", None)
     return None if last is None else (date.fromisoformat(today) - last.date()).days
@@ -116,6 +124,7 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
         for r in e.requires
         if r in notes and r in core.catalog.entries
     ][:NEEDS_MAX]
+    f.back = _back(core, p, cid)
     f.watch = _watch(st, notes, p.xs["mute"], p.og)
     last, times = teacher.taught_facts(p.evs, cid)
     if last:

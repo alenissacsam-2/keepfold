@@ -22,14 +22,15 @@ TAG = "keepfold"
 _FORMULA = ("=", "+", "-", "@")  # a spreadsheet would run a cell that starts so
 
 
-def rows(vault: Vault) -> list[tuple[str, str, str]]:
-    """(front, back, tags) of every card of a shown concept, in catalog order."""
+def rows(vault: Vault, only: set[str] | None = None) -> list[tuple[str, str, str]]:
+    """(front, back, tags) of every card of a shown concept, in catalog order; with `only`, of
+    those concept ids alone."""
     catalog = Catalog.load(vault)
     hidden = planner.hidden(vault, catalog)
     asked = study_review.asks(vault)
     out = []
     for cid, entry in catalog.entries.items():
-        if entry.kind != "concept" or cid in hidden:
+        if entry.kind != "concept" or cid in hidden or (only is not None and cid not in only):
             continue
         try:
             note = vault.read("concept", cid)

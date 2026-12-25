@@ -171,6 +171,7 @@ class Facts:
     checked: int | None = None  # days since the last check
     forgotten: bool = False  # retrievability under 0.5
     needs: list[str] = field(default_factory=list)  # "Heap top-k (Not started)"
+    back: str = ""  # "Go back to Heap top-k first: ..." (`planner.remedial.says`)
     watch: str = ""  # one open mistake: its Pattern and Fix
     taught: tuple[str, str] | None = None  # (day, summary) of the last taught event
     times: int = 0  # taught events since the last check
@@ -188,7 +189,9 @@ def card_lines(f: Facts) -> list[str]:
     head += f", last checked {_ago(f.checked)}" if f.checked is not None else ", not checked yet"
     head += ", likely forgotten" if f.forgotten else ""
     out = [head[:ONE_LINE_MAX]]
-    if f.needs:
+    if f.back:  # the same prerequisites as `needs`, with the reason: it replaces that line
+        out.append(f.back)
+    elif f.needs:
         out.append("Needs first: " + ", ".join(f.needs))
     if f.watch:
         out.append(f"Watch: {f.watch}")
