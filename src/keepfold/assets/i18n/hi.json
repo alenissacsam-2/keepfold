@@ -101,8 +101,6 @@
   ", about {n} min left": ", लगभग {n} मिनट बाकी",
   ", less than a minute left": ", एक मिनट से कम बाकी",
   ", {n} waiting": ", {n} इंतज़ार में",
-  "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ फ़िल्टर पर जाता है (Esc उसे साफ़ करके छोड़ देता है), V ब्रेन, गैलेक्सी और सूची के बीच बदलता है",
-  "1 to {n}": "1 से {n}",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "कल 2 मिनट की कोल्ड जाँच: किसी भी AI ऐप से {cmd} कहें।",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "हर क्लस्टर एक तंत्र है और उसकी यादें उसके चारों ओर घूमती हैं। वेबसाइटें गैलेक्सी को घेरती हैं, हर तरह की एक चाप।",
   "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": "कॉन्सेप्ट आज कितना याद है, उसी से चमकता है: ताज़ा चमकीला, धुँधलाता हुआ मंद। खोखला घेरा: अभी रिवीज़न नहीं हुआ। बाकी पेज पीछे रहते हैं।",
@@ -184,7 +182,6 @@
   "Apps whose name contains “{match}”": "वे ऐप जिनके नाम में “{match}” है",
   "Apr": "अप्रैल",
   "Area": "क्षेत्र",
-  "Arrow keys": "ऐरो कीज़",
   "As of": "तारीख तक",
   "As this app": "इस ऐप के रूप में",
   "Ask": "पूछें",
@@ -458,7 +455,6 @@
   "Due this week: {days}": "इस हफ़्ते देय: {days}",
   "Due today": "आज ड्यू",
   "Due {day}": "{day} को ड्यू",
-  "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": "E से स्टेज पूरी विंडो में फैल जाता है और Esc से बाहर आते हैं; R हर कॉन्सेप्ट को इस आधार पर चमकाता है कि वह आज कितना याद है",
   "Each app restarts once so it can see Keepfold.": "हर ऐप एक बार रीस्टार्ट होता है ताकि वह Keepfold को देख सके।",
   "Each button copies a prompt. Paste it in Claude to begin.": "हर बटन एक प्रॉम्प्ट कॉपी करता है। शुरू करने के लिए उसे Claude में पेस्ट करें।",
   "Edit": "बदलें",
@@ -639,9 +635,6 @@
   "Importing…": "इम्पोर्ट हो रहा है…",
   "Importing {pct}%": "{pct}% इम्पोर्ट हो गया",
   "Imports, clips and chats": "इम्पोर्ट, क्लिप और चैट",
-  "In the Brain": "ब्रेन में",
-  "In the Brain and the Galaxy": "ब्रेन और गैलेक्सी में",
-  "In the map": "नक्शे में",
   "In use": "इस्तेमाल में",
   "In {cluster}: {text}": "{cluster} में: {text}",
   "Include private browsing pages in git history": "निजी ब्राउज़िंग पेज को git हिस्ट्री में शामिल करें",
@@ -1236,7 +1229,6 @@
   "Reword this goal": "यह लक्ष्य दोबारा लिखें",
   "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "फ़ाइल एक्सप्लोरर में अपने नोट्स फ़ोल्डर पर राइट-क्लिक करें और इस डिवाइस पर हमेशा रखें चुनें: Keepfold कोई पेज या इवेंट तभी पढ़ता है जब सिंक ऐप उसे डाउनलोड कर चुका हो।",
   "Rollup pages": "सारांश पेज",
-  "Routines, projects and the rest": "रूटीन, प्रोजेक्ट और बाकी",
   "Rule": "नियम",
   "Rules files": "नियम फ़ाइलें",
   "Run a team server, join one, or stay on your own for now.": "टीम सर्वर चलाएँ, किसी में शामिल हों, या अभी अकेले रहें।",
@@ -1428,7 +1420,6 @@
   "Study": "पढ़ाई",
   "Study and placement screens are off; your notes are unchanged.": "पढ़ाई और प्लेसमेंट वाली स्क्रीन बंद हैं; आपके नोट्स जैसे थे वैसे हैं।",
   "Study sessions": "पढ़ाई के सेशन",
-  "Study subjects": "पढ़ाई के सब्जेक्ट",
   "Studying": "पढ़ाई करना",
   "Studying now": "अभी पढ़ रहे हैं",
   "Subtle": "हल्की",
@@ -1530,7 +1521,6 @@
   "Topic": "विषय",
   "Topic concepts": "विषय के कॉन्सेप्ट",
   "Topic name": "विषय का नाम",
-  "Topics": "विषय",
   "Topics by state": "स्थिति के हिसाब से विषय",
   "Trace": "ट्रेस",
   "Track": "ट्रैक",
@@ -1580,7 +1570,6 @@
   "Unreadable files": "न पढ़ी जा सकने वाली फ़ाइलें",
   "Unsorted": "बिना छाँटे",
   "Unsorted chats": "बिना छँटी चैट",
-  "Unsorted chats: {total}. Waiting for you: {waiting}. No topic yet: {none}. Coding sessions are kept apart: {coding}.": "बिना छँटी चैट: {total}। आपके इंतज़ार में: {waiting}। अभी कोई विषय नहीं: {none}। कोडिंग सेशन अलग रखे गए हैं: {coding}।",
   "Unticked profiles are also left out of the automatic imports.": "बिना टिक वाली प्रोफ़ाइल ऑटोमैटिक इम्पोर्ट से भी बाहर रहती हैं।",
   "Until then, Chat can still answer questions like these from what Keepfold already has:": "तब तक चैट Keepfold के पास जो पहले से है, उसी से इस तरह के सवालों के जवाब दे सकती है:",
   "Unverified": "जाँचा नहीं गया",
@@ -1713,7 +1702,6 @@
   "You told {count} chats: {text}": "आपने {count} चैट में बताया: {text}",
   "Your browsing, kept here. This page shows counts only.": "आपकी ब्राउज़िंग, यहीं रखी गई। यह पेज केवल गिनती दिखाता है।",
   "Your notes, your AI apps, and how Keepfold looks and sounds.": "आपके नोट्स, आपके AI ऐप, और Keepfold कैसा दिखता और सुनाई देता है।",
-  "YouTube": "YouTube",
   "YouTube and NotebookLM": "YouTube और NotebookLM",
   "Your AI apps still use your old folder": "आपके AI ऐप अब भी आपका पुराना फ़ोल्डर इस्तेमाल करते हैं",
   "Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.": "आपके AI ऐप अब भी आपका पुराना फ़ोल्डर इस्तेमाल करते हैं। उन्हें बदलने के लिए AI ऐप कनेक्ट करें खोलें और लागू करें पर क्लिक करें।",
@@ -1774,7 +1762,6 @@
   "checked every 6 hours, installed only when you click": "हर 6 घंटे में जाँचा जाता है, सिर्फ़ आपके क्लिक करने पर इंस्टॉल होता है",
   "checked only when you click": "सिर्फ़ आपके क्लिक करने पर जाँचा जाता है",
   "chosen: {model}": "चुना गया: {model}",
-  "close the reader or the search": "रीडर या सर्च बंद करें",
   "cloud sync": "क्लाउड सिंक",
   "coding and communication preferences, for a code review chat": "कोडिंग और बातचीत की पसंद, कोड रिव्यू चैट के लिए",
   "coming up": "आने वाला",
@@ -1789,14 +1776,11 @@
   "done": "हो गया",
   "downloaded": "डाउनलोड हो गया",
   "downloaded, {name} in use": "डाउनलोड हो गया, {name} इस्तेमाल में",
-  "drag to move, scroll or + and − to zoom, 0 fits the whole map, arrows move, Esc closes the card": "खिसकाने के लिए ड्रैग करें, ज़ूम के लिए स्क्रॉल करें या + और -, 0 पूरा नक्शा फ़िट करता है, तीर खिसकाते हैं, Esc कार्ड बंद करता है",
-  "drag to turn, scroll or + and − to zoom, 0 fits the whole view, arrows turn, Esc goes back a level or closes the card": "घुमाने के लिए खींचें, ज़ूम के लिए स्क्रॉल या + और −, 0 पूरा दृश्य फ़िट करता है, तीर घुमाते हैं, Esc एक स्तर पीछे जाता है या कार्ड बंद करता है",
   "due since {n} day | due since {n} days": {
     "one": "{n} दिन से ड्यू",
     "other": "{n} दिन से ड्यू"
   },
   "e.g. {example}": "जैसे {example}",
-  "each cluster name is a button: Tab reaches it, Enter opens its card": "हर क्लस्टर का नाम एक बटन है: Tab से वहाँ पहुँचें, Enter उसका कार्ड खोलता है",
   "every": "हर",
   "everything except private": "निजी को छोड़कर सब कुछ",
   "failed": "फ़ेल हुआ",
@@ -1813,7 +1797,6 @@
   "from {chats}": "{chats} से",
   "hours while Keepfold runs (0 = off)": "Keepfold चलने के दौरान घंटे (0 = बंद)",
   "imported {count} on {date}": "{date} को {count} इम्पोर्ट हुए",
-  "in the section tabs: move between sections": "सेक्शन टैब में: सेक्शन के बीच जाएँ",
   "in {n} day | in {n} days": {
     "one": "{n} दिन में",
     "other": "{n} दिन में"
@@ -1915,7 +1898,6 @@
   "saved AI chats": "सेव की गई AI चैट",
   "saved chats": "सेव की गई चैट",
   "search model not downloaded": "सर्च मॉडल डाउनलोड नहीं हुआ",
-  "search pages, sections and commands": "पेज, सेक्शन और कमांड सर्च करें",
   "served by {tool}, {when}": "{tool} ने दिया, {when}",
   "served {n} time | served {n} times": {
     "one": "{n} बार दिया गया",
@@ -1932,7 +1914,6 @@
   "story": "स्टोरी",
   "study": "पढ़ाई",
   "study events": "पढ़ाई के इवेंट",
-  "switch sections": "सेक्शन बदलें",
   "the bar is {bar} of {total}": "पास होने के लिए {total} में से {bar} चाहिए",
   "thing recorded by AI apps | things recorded by AI apps": {
     "one": "AI ऐप ने एक चीज़ रिकॉर्ड की",
@@ -2192,10 +2173,6 @@
     "one": "{n} मॉडल",
     "other": "{n} मॉडल"
   },
-  "{n} month ago | {n} months ago": {
-    "one": "{n} महीना पहले",
-    "other": "{n} महीने पहले"
-  },
   "{n} month | {n} months": {
     "one": "{n} महीना",
     "other": "{n} महीने"
@@ -2290,10 +2267,6 @@
   "{n} week | {n} weeks": {
     "one": "{n} हफ़्ता",
     "other": "{n} हफ़्ते"
-  },
-  "{n} year ago | {n} years ago": {
-    "one": "{n} साल पहले",
-    "other": "{n} साल पहले"
   },
   "{n} year | {n} years": {
     "one": "{n} साल",

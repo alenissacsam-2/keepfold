@@ -100,8 +100,6 @@
   ", about {n} min left": ", ഏകദേശം {n} മിനിറ്റ് ബാക്കി",
   ", less than a minute left": ", ഒരു മിനിറ്റിൽ താഴെ ബാക്കി",
   ", {n} waiting": ", {n} കാത്തിരിക്കുന്നു",
-  "/ goes to the filter (Esc clears it and leaves it), V switches between the Brain, the Galaxy and the List": "/ ഫിൽട്ടറിലേക്ക് പോകും (Esc അത് മായ്ച്ച് വിടും), V ബ്രെയിൻ, ഗാലക്സി, പട്ടിക എന്നിവയ്ക്കിടയിൽ മാറ്റും",
-  "1 to {n}": "1 മുതൽ {n} വരെ",
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": "നാളെ 2 മിനിറ്റ് കോൾഡ് ചെക്ക്: ഏതെങ്കിലും AI ആപ്പ് തുറന്ന് {cmd} എന്ന് ചോദിക്കൂ.",
   "A cluster is a system, its memories orbit it. Websites ring the galaxy, an arc for each kind.": "ഓരോ ക്ലസ്റ്ററും ഒരു സംവിധാനമാണ്, അതിന്റെ ഓർമ്മകൾ അതിനെ ചുറ്റുന്നു. വെബ്സൈറ്റുകൾ ഗാലക്സിയെ വലയം ചെയ്യുന്നു, ഓരോ തരത്തിനും ഒരു ചാപം.",
   "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": "ആശയം ഇന്ന് എത്ര നന്നായി ഓർമ്മയുണ്ടോ അതനുസരിച്ച് തിളങ്ങുന്നു: പുതിയത് തെളിഞ്ഞത്, മങ്ങുന്നത് മങ്ങിയത്. പൊള്ളയായ വളയം: ഇതുവരെ റിവിഷൻ ഇല്ല. മറ്റു പേജുകൾ പിന്നിലേക്ക് മാറും.",
@@ -183,7 +181,6 @@
   "Apps whose name contains “{match}”": "പേരിൽ “{match}” ഉള്ള ആപ്പുകൾ",
   "Apr": "ഏപ്രി",
   "Area": "മേഖല",
-  "Arrow keys": "ആരോ കീകൾ",
   "As of": "ഇതുവരെ",
   "As this app": "ഈ ആപ്പ് ആയി",
   "Ask": "ചോദിക്കുക",
@@ -457,7 +454,6 @@
   "Due this week: {days}": "ഈ ആഴ്ച ചെയ്യേണ്ടത്: {days}",
   "Due today": "ഇന്ന് വേണ്ടത്",
   "Due {day}": "{day}-ന് വേണം",
-  "E fills the window with the stage and Esc leaves it, R lights each concept by how well you remember it today": "E സ്റ്റേജിനെ വിൻഡോ മുഴുവൻ നിറയ്ക്കുന്നു, Esc അതിൽ നിന്ന് പുറത്തുകടക്കുന്നു; ഓരോ ആശയത്തെയും ഇന്ന് എത്ര നന്നായി ഓർമ്മയുണ്ടെന്നതനുസരിച്ച് R തെളിയിക്കുന്നു",
   "Each app restarts once so it can see Keepfold.": "Keepfold കാണാൻ ഓരോ ആപ്പും ഒരു തവണ റീസ്റ്റാർട്ട് ആകും.",
   "Each button copies a prompt. Paste it in Claude to begin.": "ഓരോ ബട്ടണും ഒരു പ്രോംപ്റ്റ് കോപ്പി ചെയ്യും. തുടങ്ങാൻ അത് Claude-ൽ പേസ്റ്റ് ചെയ്യുക.",
   "Edit": "തിരുത്തുക",
@@ -638,9 +634,6 @@
   "Importing…": "ഇംപോർട്ട് ചെയ്യുന്നു…",
   "Importing {pct}%": "{pct}% ഇംപോർട്ട് ചെയ്തു",
   "Imports, clips and chats": "ഇംപോർട്ടുകൾ, ക്ലിപ്പുകൾ, ചാറ്റുകൾ",
-  "In the Brain": "ബ്രെയിനിൽ",
-  "In the Brain and the Galaxy": "ബ്രെയിനിലും ഗാലക്സിയിലും",
-  "In the map": "മാപ്പിൽ",
   "In use": "ഉപയോഗത്തിൽ",
   "In {cluster}: {text}": "{cluster}-ൽ: {text}",
   "Include private browsing pages in git history": "ഗിറ്റ് ഹിസ്റ്ററിയിൽ സ്വകാര്യ ബ്രൗസിങ് പേജുകൾ ഉൾപ്പെടുത്തുക",
@@ -1235,7 +1228,6 @@
   "Reword this goal": "ഈ ലക്ഷ്യം മാറ്റി എഴുതുക",
   "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "ഫയൽ എക്സ്പ്ലോററിൽ നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡറിൽ റൈറ്റ്-ക്ലിക്ക് ചെയ്ത് ഈ ഉപകരണത്തിൽ എപ്പോഴും സൂക്ഷിക്കുക തിരഞ്ഞെടുക്കൂ: സിങ്ക് ആപ്പ് ഡൗൺലോഡ് ചെയ്തതിന് ശേഷം മാത്രമേ Keepfold ഒരു പേജോ ഇവന്റോ വായിക്കൂ.",
   "Rollup pages": "സംഗ്രഹ പേജുകൾ",
-  "Routines, projects and the rest": "ദിനചര്യകൾ, പ്രോജക്ടുകൾ, ബാക്കിയെല്ലാം",
   "Rule": "നിയമം",
   "Rules files": "നിയമ ഫയലുകൾ",
   "Run a team server, join one, or stay on your own for now.": "ടീം സെർവർ നടത്തുക, ഒന്നിൽ ചേരുക, അല്ലെങ്കിൽ തൽക്കാലം ഒറ്റയ്ക്ക് തുടരുക.",
@@ -1427,7 +1419,6 @@
   "Study": "പഠനം",
   "Study and placement screens are off; your notes are unchanged.": "പഠന, പ്ലേസ്‌മെന്റ് സ്ക്രീനുകൾ ഓഫ് ആണ്; നിങ്ങളുടെ നോട്ടുകൾ മാറിയിട്ടില്ല.",
   "Study sessions": "പഠന സെഷനുകൾ",
-  "Study subjects": "പഠന വിഷയങ്ങൾ",
   "Studying": "പഠിക്കുന്നു",
   "Studying now": "ഇപ്പോൾ പഠിക്കുന്നത്",
   "Subtle": "മൃദുവായത്",
@@ -1529,7 +1520,6 @@
   "Topic": "വിഷയം",
   "Topic concepts": "വിഷയത്തിലെ ആശയങ്ങൾ",
   "Topic name": "വിഷയത്തിന്റെ പേര്",
-  "Topics": "വിഷയങ്ങൾ",
   "Topics by state": "നില അനുസരിച്ച് വിഷയങ്ങൾ",
   "Trace": "ട്രേസ്",
   "Track": "ട്രാക്ക്",
@@ -1579,7 +1569,6 @@
   "Unreadable files": "വായിക്കാൻ കഴിയാത്ത ഫയലുകൾ",
   "Unsorted": "തരംതിരിക്കാത്തത്",
   "Unsorted chats": "തരംതിരിക്കാത്ത ചാറ്റുകൾ",
-  "Unsorted chats: {total}. Waiting for you: {waiting}. No topic yet: {none}. Coding sessions are kept apart: {coding}.": "തരംതിരിക്കാത്ത ചാറ്റുകൾ: {total}. നിങ്ങൾക്കായി കാത്തിരിക്കുന്നത്: {waiting}. വിഷയം ഇതുവരെ ഇല്ല: {none}. കോഡിങ് സെഷനുകൾ വേറിട്ട് സൂക്ഷിക്കുന്നു: {coding}.",
   "Unticked profiles are also left out of the automatic imports.": "ടിക്ക് ചെയ്യാത്ത പ്രൊഫൈലുകളും തനിയെയുള്ള ഇംപോർട്ടുകളിൽ നിന്ന് ഒഴിവാക്കും.",
   "Until then, Chat can still answer questions like these from what Keepfold already has:": "അത് വരെ, Keepfold-ന്റെ കയ്യിൽ ഇതിനകം ഉള്ളതിൽ നിന്ന് ഇതുപോലുള്ള ചോദ്യങ്ങൾക്ക് ചാറ്റിന് ഉത്തരം നൽകാം:",
   "Unverified": "പരിശോധിക്കാത്തത്",
@@ -1712,7 +1701,6 @@
   "You told {count} chats: {text}": "നിങ്ങൾ {count} ചാറ്റുകളോട് പറഞ്ഞത്: {text}",
   "Your browsing, kept here. This page shows counts only.": "നിങ്ങളുടെ ബ്രൗസിംഗ് ഇവിടെ സൂക്ഷിക്കുന്നു. ഈ പേജ് എണ്ണം മാത്രം കാണിക്കുന്നു.",
   "Your notes, your AI apps, and how Keepfold looks and sounds.": "നിങ്ങളുടെ കുറിപ്പുകൾ, AI ആപ്പുകൾ, Keepfold എങ്ങനെ കാണപ്പെടുന്നു, ശബ്ദിക്കുന്നു.",
-  "YouTube": "YouTube",
   "YouTube and NotebookLM": "YouTube-ഉം NotebookLM-ഉം",
   "Your AI apps still use your old folder": "നിങ്ങളുടെ AI ആപ്പുകൾ ഇപ്പോഴും പഴയ ഫോൾഡർ ഉപയോഗിക്കുന്നു",
   "Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.": "നിങ്ങളുടെ AI ആപ്പുകൾ ഇപ്പോഴും പഴയ ഫോൾഡർ ഉപയോഗിക്കുന്നു. അവയെ മാറ്റാൻ AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക തുറന്ന് പ്രയോഗിക്കുക ക്ലിക്ക് ചെയ്യൂ.",
@@ -1773,7 +1761,6 @@
   "checked every 6 hours, installed only when you click": "ഓരോ 6 മണിക്കൂറിലും പരിശോധിക്കും, നിങ്ങൾ ക്ലിക്ക് ചെയ്യുമ്പോൾ മാത്രം ഇൻസ്റ്റാൾ ചെയ്യും",
   "checked only when you click": "നിങ്ങൾ ക്ലിക്ക് ചെയ്യുമ്പോൾ മാത്രം പരിശോധിക്കും",
   "chosen: {model}": "തിരഞ്ഞെടുത്തത്: {model}",
-  "close the reader or the search": "റീഡർ അല്ലെങ്കിൽ തിരയൽ അടയ്ക്കുക",
   "cloud sync": "ക്ലൗഡ് സിങ്ക്",
   "coding and communication preferences, for a code review chat": "കോഡ് റിവ്യൂ ചാറ്റിനുള്ള കോഡിങ്, ആശയവിനിമയ ഇഷ്ടങ്ങൾ",
   "coming up": "വരാനിരിക്കുന്നത്",
@@ -1788,14 +1775,11 @@
   "done": "കഴിഞ്ഞു",
   "downloaded": "ഡൗൺലോഡ് ചെയ്തത്",
   "downloaded, {name} in use": "ഡൗൺലോഡ് ചെയ്തു, {name} ഉപയോഗത്തിൽ",
-  "drag to move, scroll or + and − to zoom, 0 fits the whole map, arrows move, Esc closes the card": "നീക്കാൻ വലിക്കൂ, സൂം ചെയ്യാൻ സ്ക്രോൾ ചെയ്യൂ അല്ലെങ്കിൽ + ഉം - ഉം, 0 മുഴുവൻ മാപ്പും ഒതുക്കും, ആരോകൾ നീക്കും, Esc കാർഡ് അടയ്ക്കും",
-  "drag to turn, scroll or + and − to zoom, 0 fits the whole view, arrows turn, Esc goes back a level or closes the card": "തിരിക്കാൻ വലിക്കുക, സൂം ചെയ്യാൻ സ്ക്രോൾ അല്ലെങ്കിൽ + ഉം −, 0 മുഴുവൻ കാഴ്ചയും ഒതുക്കും, അമ്പുകൾ തിരിക്കും, Esc ഒരു തലം പിന്നോട്ട് പോകും അല്ലെങ്കിൽ കാർഡ് അടയ്ക്കും",
   "due since {n} day | due since {n} days": {
     "one": "{n} ദിവസം മുതൽ വേണ്ടത്",
     "other": "{n} ദിവസം മുതൽ വേണ്ടത്"
   },
   "e.g. {example}": "ഉദാ. {example}",
-  "each cluster name is a button: Tab reaches it, Enter opens its card": "ഓരോ ക്ലസ്റ്റർ പേരും ഒരു ബട്ടണാണ്: Tab കൊണ്ട് എത്താം, Enter അതിന്റെ കാർഡ് തുറക്കും",
   "every": "ഓരോ",
   "everything except private": "സ്വകാര്യം ഒഴികെ എല്ലാം",
   "failed": "പരാജയപ്പെട്ടു",
@@ -1812,7 +1796,6 @@
   "from {chats}": "{chats}-ൽ നിന്ന്",
   "hours while Keepfold runs (0 = off)": "Keepfold പ്രവർത്തിക്കുമ്പോൾ മണിക്കൂർ (0 = ഓഫ്)",
   "imported {count} on {date}": "{date}-ന് {count} ഇംപോർട്ട് ചെയ്തു",
-  "in the section tabs: move between sections": "വിഭാഗ ടാബുകളിൽ: വിഭാഗങ്ങൾക്കിടയിൽ നീങ്ങുക",
   "in {n} day | in {n} days": {
     "one": "{n} ദിവസത്തിൽ",
     "other": "{n} ദിവസത്തിൽ"
@@ -1914,7 +1897,6 @@
   "saved AI chats": "സേവ് ചെയ്ത AI ചാറ്റുകൾ",
   "saved chats": "സേവ് ചെയ്ത ചാറ്റുകൾ",
   "search model not downloaded": "സെർച്ച് മോഡൽ ഡൗൺലോഡ് ചെയ്തിട്ടില്ല",
-  "search pages, sections and commands": "പേജുകൾ, വിഭാഗങ്ങൾ, കമാൻഡുകൾ എന്നിവ തിരയുക",
   "served by {tool}, {when}": "{tool} നൽകിയത്, {when}",
   "served {n} time | served {n} times": {
     "one": "{n} തവണ നൽകി",
@@ -1931,7 +1913,6 @@
   "story": "സ്റ്റോറി",
   "study": "പഠനം",
   "study events": "പഠന ഇവന്റുകൾ",
-  "switch sections": "വിഭാഗങ്ങൾ മാറുക",
   "the bar is {bar} of {total}": "ബാർ {total}-ൽ {bar} ആണ്",
   "thing recorded by AI apps | things recorded by AI apps": {
     "one": "AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ കാര്യം",
@@ -2191,10 +2172,6 @@
     "one": "{n} മോഡൽ",
     "other": "{n} മോഡലുകൾ"
   },
-  "{n} month ago | {n} months ago": {
-    "one": "{n} മാസം മുൻപ്",
-    "other": "{n} മാസം മുൻപ്"
-  },
   "{n} month | {n} months": {
     "one": "{n} മാസം",
     "other": "{n} മാസം"
@@ -2289,10 +2266,6 @@
   "{n} week | {n} weeks": {
     "one": "{n} ആഴ്ച",
     "other": "{n} ആഴ്ച"
-  },
-  "{n} year ago | {n} years ago": {
-    "one": "{n} വർഷം മുൻപ്",
-    "other": "{n} വർഷം മുൻപ്"
   },
   "{n} year | {n} years": {
     "one": "{n} വർഷം",
