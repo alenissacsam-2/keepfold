@@ -8,6 +8,7 @@ import Anniversary from './Anniversary';
 import Asked from './Asked';
 import Back from './Back';
 import Due from './Due';
+import Goals from './Goals';
 import Grew from './Grew';
 import JustKept from './Kept';
 import Needs from './Needs';
@@ -45,6 +46,7 @@ function Student() {
         <People />
         {live && <Asked />}
         <Pair />
+        <Goals />
         <Back />
       </div>
     </>
@@ -72,6 +74,7 @@ function Memory() {
         <Grew />
         {few ? <div className="hm-stack"><People /><Back /></div> : <People />}
         <Pair />
+        <Goals />
         {!few && <Back />}
       </div>
       <p className="hm-quiet">{t('What you keep will show up here.')}</p>

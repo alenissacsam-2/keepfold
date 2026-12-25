@@ -345,3 +345,9 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-grew-n { line-height: 1.2; } /* the text backplate of a tight line box would cover the label above it */
   .hm-grew-row { margin-top: 24px; } /* the 84 px count's backplate is taller than its line box (1.2) and still reached the label above; room for the overhang */
 }
+
+/* Your goals: the goals' evidence and the said-versus-did rows. Plain lines in a matte tile; counts only. */
+.hm-goals .hm-subj li { padding: 8px 0; }
+.hm-goals .hm-subj li + li { border-top: 1px solid var(--hair); }
+.hm-goals .hm-open { margin: 0; cursor: default; }
+.hm-goals-said { margin-top: 18px; }

@@ -3655,6 +3655,16 @@
     ],
     "plural": false
   },
+  "Decisions to review": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
   "Delayed": {
     "where": [
       "app"
@@ -7731,6 +7741,16 @@
     ],
     "plural": false
   },
+  "Last activity: {day}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
   "Last borrowed": {
     "where": [
       "app"
@@ -8528,6 +8548,16 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Loops due": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -9602,6 +9632,16 @@
     ],
     "plural": false
   },
+  "No linked note yet.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
   "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.": {
     "where": [
       "app",
@@ -10518,6 +10558,16 @@
     "files": [
       "src/AppPalette.tsx",
       "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing moved it in the last 2 weeks.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -11658,6 +11708,16 @@
     ],
     "plural": false
   },
+  "Passed: {n}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
   "Past AI chats": {
     "where": [
       "app"
@@ -11973,6 +12033,16 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Planned {said}, did {did}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -13460,6 +13530,16 @@
     ],
     "files": [
       "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
+  "Said and did": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -15242,6 +15322,16 @@
     ],
     "plural": false
   },
+  "Steps done: {n}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
   "Still how you do this?": {
     "where": [
       "app"
@@ -15410,6 +15500,16 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Study days: {title}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -15642,6 +15742,16 @@
     "files": [
       "src/dash/home/model.ts",
       "src/dash/study/Tiles.tsx"
+    ],
+    "plural": false
+  },
+  "Taught: {n}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -16775,6 +16885,16 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Touched: {n}": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },
@@ -19069,6 +19189,16 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Your goals, last 2 weeks": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Goals.tsx"
     ],
     "plural": false
   },

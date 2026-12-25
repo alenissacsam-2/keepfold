@@ -38,9 +38,11 @@ from keepfold import (
     brainmap,
     dashboard,
     flags,
+    goal_board,
     intent,
     planner,
     recall_log,
+    said_did,
     seams,
     semantic,
     taint,
@@ -469,6 +471,7 @@ class HomeCache:
                 "next_up": _next_up(data, parts, scan["day"]),
                 "exams": [a for a in data["assessments"] if a["date"]],
                 "reviewed_today": _reviewed_today(parts, scan["day"]),
+                **_commitments(served, parts, scan["day"]),
                 "cold_check": bool(
                     cold_due(parts["states"], parts["catalog"], parts["hidden"], scan["day"])
                 ),
@@ -1014,6 +1017,21 @@ def _stabilities_by_subject(look: _Lookup, states: dict, hidden: set) -> dict:
         ):
             sharp.setdefault(subj["id"], []).append(st.stability)
     return sharp
+
+
+def _commitments(vault, parts: dict, day: str) -> dict:
+    """Home's goal evidence board and said-versus-did rows: folded here from the live events and
+    the notes, never stored. A private or missing goals page gives an empty board."""
+    evs = live(parts["events"])
+    try:
+        goals = vault.read("me", "goals")
+    except VaultError:  # no goals page yet, or one that does not parse
+        goals = None
+    text = "" if goals is None or is_private(goals) else goals.body
+    return {
+        "goal_board": goal_board.board(text, evs, day),
+        "said_did": said_did.fold(vault, evs, day),
+    }
 
 
 def _reviewed_today(parts: dict, day: str) -> int:

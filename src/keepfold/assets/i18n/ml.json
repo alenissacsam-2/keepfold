@@ -3121,5 +3121,18 @@
   "what each AI app may save": "ഓരോ AI ആപ്പിനും എന്ത് സേവ് ചെയ്യാം",
   "Untick an app to stop trusting it. Its notes stay, but Keepfold leaves them out of every app’s answers, refuses what it tries to save, and leaves its grades out of your levels. Tick it again and all of it comes back.": "ഒരു ആപ്പിലുള്ള വിശ്വാസം നിർത്താൻ അതിന്റെ ടിക്ക് മാറ്റുക. അതിന്റെ നോട്ടുകൾ അവിടെത്തന്നെ ഉണ്ടാകും, പക്ഷേ Keepfold അവ എല്ലാ ആപ്പുകളുടെയും മറുപടികളിൽ നിന്ന് ഒഴിവാക്കും, അത് സേവ് ചെയ്യാൻ ശ്രമിക്കുന്നത് നിരസിക്കും, അതിന്റെ ഗ്രേഡുകൾ നിങ്ങളുടെ ലെവലുകളിൽ കണക്കാക്കില്ല. വീണ്ടും ടിക്ക് ചെയ്താൽ എല്ലാം തിരിച്ചുവരും.",
   "Trust {app}": "{app} വിശ്വസിക്കുക",
-  "No AI app has called Keepfold yet.": "ഒരു AI ആപ്പും ഇതുവരെ Keepfold-നെ വിളിച്ചിട്ടില്ല."
+  "No AI app has called Keepfold yet.": "ഒരു AI ആപ്പും ഇതുവരെ Keepfold-നെ വിളിച്ചിട്ടില്ല.",
+  "Your goals, last 2 weeks": "നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ, കഴിഞ്ഞ 2 ആഴ്ച",
+  "Said and did": "പറഞ്ഞതും ചെയ്തതും",
+  "Touched: {n}": "നോക്കിയത്: {n}",
+  "Taught: {n}": "പഠിപ്പിച്ചത്: {n}",
+  "Passed: {n}": "ജയിച്ചത്: {n}",
+  "Steps done: {n}": "പൂർത്തിയായ ഘട്ടങ്ങൾ: {n}",
+  "No linked note yet.": "ഇതുവരെ ബന്ധിപ്പിച്ച നോട്ടില്ല.",
+  "Nothing moved it in the last 2 weeks.": "കഴിഞ്ഞ 2 ആഴ്ചയിൽ ഇതിൽ ഒന്നും നടന്നില്ല.",
+  "Last activity: {day}": "അവസാന പ്രവർത്തനം: {day}",
+  "Study days: {title}": "പഠന ദിവസങ്ങൾ: {title}",
+  "Loops due": "തീർക്കാനുള്ള ലൂപ്പുകൾ",
+  "Decisions to review": "പുനഃപരിശോധിക്കേണ്ട തീരുമാനങ്ങൾ",
+  "Planned {said}, did {did}": "ആസൂത്രണം {said}, ചെയ്തത് {did}"
 }
