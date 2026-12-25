@@ -355,3 +355,52 @@ def test_a_test_named_by_its_company_does_not_say_its_kind_twice(tmp_path, url):
         "code": "Acme, OA, in 2 days",
         "word": "Acme, interview, in 2 days",
     }
+
+
+# the brain tile stretches beside Just kept (no hole under it), so its constellation takes the free height instead of leaving empty charcoal
+GREW_FILL = """(() => { const t = document.querySelector('.hm-grew'), k = [...t.children].map((e) => e.getBoundingClientRect()), s = document.querySelector('.hm-sky').getBoundingClientRect();
+  return { tile: Math.round(t.getBoundingClientRect().height), sky: Math.round(s.height), dust: document.querySelectorAll('.hm-dust').length,
+    gaps: k.slice(1).map((b, i) => Math.round(b.top - k[i].bottom)) }; })()"""
+
+
+def test_a_stretched_brain_tile_fills_with_its_constellation_not_empty_space(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            until("!!document.querySelector('.hm-sky')", 8000),
+            wait(600),
+            E("g", GREW_FILL),
+        ],
+        init=app(student(), NEEDS),
+        width=1440,
+        height=900,
+    )
+    v = out["by"]["g"]
+    assert v["tile"] > 300, v  # the grid really stretched it
+    assert max(v["gaps"]) <= 48, (
+        v
+    )  # no empty band between the label, the picture, the count and the sentence
+    assert v["sky"] >= 0.4 * v["tile"] and v["dust"] == 24, v
+    assert out["errors"] == [] and out["csp"] == []
+
+
+@pytest.mark.parametrize("make", [student, memory])
+def test_on_a_phone_the_brain_tile_keeps_its_natural_height(tmp_path, url, make):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            until("!!document.querySelector('.hm-sky')", 8000),
+            wait(600),
+            E("g", GREW_FILL),
+        ],
+        init=app(make(), NEEDS),
+        width=430,
+        height=932,
+    )
+    v = out["by"]["g"]
+    assert v["tile"] <= 260 and v["sky"] >= 56, v
+    assert out["errors"] == [] and out["csp"] == []

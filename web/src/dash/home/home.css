@@ -209,11 +209,12 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 :is([data-sky="night"], [data-page-night], [data-theme="dark"]) .hm .hm-grew[data-tone] { box-shadow: 0 0 0 1px var(--hair), inset 0 0 0 1px rgb(255 255 255 / 0.07); }
 .hm-grew { display: flex; flex-direction: column; }
 .hm-grew-l { color: var(--tx2); }
-.hm-grew-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 8px 0 6px; }
+.hm-grew-row { margin: 8px 0 6px; }
 .hm-grew-n { margin: 0; font-size: 60px; line-height: 0.95; }
 .hm-grew-s { margin: 0; max-width: 26ch; font-size: 14px; color: var(--tx); }
 .hm-grew-s b { font-weight: 650; }
-.hm-sky { flex: 1 1 96px; min-width: 96px; height: 72px; pointer-events: none; } /* beside the count when 96 px are left, else the line under it */
+.hm-sky { flex: 1 1 0; width: 100%; min-height: 88px; pointer-events: none; } /* the picture takes the height the grid leaves the tile (basis 0: a tile never keeps a height it was once stretched to) */
+.hm-dust { fill: var(--star-soft); fill-opacity: 0.35; } /* a faint field under the week's stars: fainter and smaller than any of them, and still */
 .hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hm-star { --hm-hue: var(--cat-1); fill: color-mix(in srgb, var(--hm-hue) 70%, white); fill-opacity: 0.95; forced-color-adjust: none; } /* lifted a third toward white: the day's mineral hues keep 3:1 on the charcoal */
 .hm-star[data-hue="1"] { --hm-hue: var(--cat-2); }
@@ -346,7 +347,7 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
   .hm-big { font-size: 40px; }
   .hm-bento[data-edition="memory"] :is(.hm-due-rows, .hm-kept-item:not([data-main])) { display: none; }
   .hm-grew-n { font-size: 52px; }
-  .hm-sky { height: 56px; }
+  .hm-sky { min-height: 56px; }
   .hm-grew-s { max-width: none; font-size: 12.5px; }
   .hm-kept-item[data-main] .hm-open { font-size: 20px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }

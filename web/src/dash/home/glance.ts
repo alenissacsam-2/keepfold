@@ -73,7 +73,7 @@ export function keptItems(h: Home, byId: Map<string, Page>, limit = 4): Kept[] {
 }
 
 /* ---- Your brain grew: the pages the brain took in over the last week, and the links between them ---- */
-type Growth = { n: number; topic: string | null; dots: { x: number; y: number; hue: number; fresh: boolean }[]; links: [number, number][] };
+type Growth = { n: number; topic: string | null; seed: string; dots: { x: number; y: number; hue: number; fresh: boolean }[]; links: [number, number][] };
 const WEEK_MS = 7 * DAY_MS, HOUR_MS = 36e5, DRAWN = 28, HUES = 5;
 // FNV-1a, then murmur's final mix so a short id spreads over the whole range: a number in [0, 1)
 const hash = (s: string) => {
@@ -106,7 +106,7 @@ export function weekGrowth(h: Home, byId: Map<string, Page>, now = Date.now()): 
   const by = new Map<string, number>();
   for (const [id] of fresh) { const c = byId.get(id)!.cluster; if (c) by.set(c, (by.get(c) ?? 0) + 1); }
   const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  return { n: fresh.length, topic: (h.clusters ?? []).find((c) => c.id === top)?.title ?? null, dots, links };
+  return { n: fresh.length, topic: (h.clusters ?? []).find((c) => c.id === top)?.title ?? null, seed: drawn.map((p) => p.id).join('|'), dots, links };
 }
 
 /* ---- Kept this week: a dot for each thing kept, a column for each day, one of five hues for each kind ---- */
