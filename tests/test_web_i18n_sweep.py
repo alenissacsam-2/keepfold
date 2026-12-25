@@ -43,7 +43,7 @@ TABS = ["home", "brain", "study"]
 
 # window.__sweep(label, root) -> {label, text: [unbracketed visible text], over: [overflowing controls]}
 SWEEP = r"""
-const DATE = /^(\p{L}{2,9}\.?,? )?\d{1,2} \p{L}{3,9}\.?( \d{4})?$/u;  // [weekday] day month [year]
+const DATE = /^((\p{L}{2,9}\.?,? )?\d{1,2} \p{L}{3,9}\.?( \d{4})?|\p{L}{3,9}\.? \d{4})$/u;  // [weekday] day month [year], or month year (Then and now chips)
 window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one dialog and not the page behind it
   if (!document.querySelector(root)) return { label, text: ['no element for ' + root], over: [] };
   const skip = 'script,style,noscript,svg,canvas,textarea,kbd,[data-user-content],[translate=no],[lang]:not(html)';
