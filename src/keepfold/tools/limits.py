@@ -55,7 +55,7 @@ ADD_FIELDS = {
         "related",
         "private",
     },
-    "note": {"note_type", "tags", "summary", "related", "private", "scope"},
+    "note": {"note_type", "tags", "summary", "related", "private", "scope", "maturity"},
     "project": {
         "status",
         "repo_url",

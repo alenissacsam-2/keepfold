@@ -570,6 +570,8 @@ class AddTools(SyllabusTools):
     ) -> str:
         """Write a new page of `kind` and return its id; every check runs before any write."""
         fields = self._checked_fields(kind, fields, raw_text)
+        if kind == "note":  # an AI app's note starts a seedling; only the user moves it on
+            fields = {"maturity": "seedling", **fields}
         slug = page_slug(title)
         if not slug:
             raise invalid("The title needs at least one letter or digit.")

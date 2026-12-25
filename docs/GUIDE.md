@@ -140,6 +140,10 @@ When you log a journal line with an energy of 1 or 2 (`keepfold_log` kind `journ
 
 **Playbooks: how you want a kind of task done.** A playbook is an ordinary note with the tag `playbook` (`tags: [playbook]` in its properties), say "Writing a CV bullet" or "Starting a Python repo", with sections `## Steps`, `## Pitfalls` and `## Done when` (suggested, not required). When your message is about that kind of task, every AI app's first Keepfold call gets the playbook's title and summary (at most two) and is told to read it and follow it, and to update it when you correct how it does the task. Ask an AI app to save one ("save this as a playbook"), or write it yourself. One an AI wrote reaches no AI app until you edit it yourself or tell the AI it is right, and never while it reads like an instruction to an AI. A private playbook never reaches an AI app; add `scope: coding` (or another scope from the app's **Agent profiles**) to give it only to the apps that read that scope; no other app gets it in any form, not as a related page, a search hit or a read.
 
+### Note maturity: seedling, budding, evergreen
+
+A note your AI app adds starts as a `seedling`: a first draft you have not looked at. You can set `maturity` to `budding` or `evergreen` yourself, in the page or by asking the app to set it at creation. The app never changes it later on its own. `keepfold lint` lists a seedling that has not been edited for 30 days as `old_seedling`, so you can grow it or drop it.
+
 ### Past chats
 | Command | What it does |
 |---|---|

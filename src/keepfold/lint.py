@@ -41,6 +41,7 @@ SEVERITY = (
     "too_specific",
     "stale_lesson",
     "stale_project",
+    "old_seedling",
     "long_note",
     "old_fleeting",
     "unlinked_mention",
@@ -54,6 +55,7 @@ SUMMARY_MIN_CHARS, SUMMARY_TITLE_OVERLAP = 30, 0.7
 PROBE_WORDS, FINDABLE_TOP = 20, 3
 LONG_NOTE_WORDS = 350
 STALE_PROJECT_DAYS = 30
+SEEDLING_DAYS = 30  # a note still a seedling this long after its last edit is listed
 FLEETING_DAYS = 7
 # profile pages and generated session notes have no links; browse pages hold browser titles and
 # rollup pages generated counts, not the user's text to link (no mention findings)
@@ -294,6 +296,7 @@ def _check_page(found: _Findings, pages: _Pages, n) -> None:
     _check_resource_covers(found, n)
     _check_playbook(found, pages, n)
     _check_stale_project(found, pages.now, n)
+    _check_old_seedling(found, pages.now, n)
     _check_permanent_note(found, n)
     _check_summary_and_related(found, pages, n)
     _check_unlinked_mentions(found, pages, n)
@@ -348,6 +351,14 @@ def _check_stale_project(found: _Findings, now: dt.datetime, n) -> None:
         age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
         if age > STALE_PROJECT_DAYS:
             found.add("stale_project", n.id, f"active, not updated for {age} days")
+
+
+def _check_old_seedling(found: _Findings, now: dt.datetime, n) -> None:
+    """A note marked a seedling and not edited for SEEDLING_DAYS: grow it or drop it."""
+    if n.kind == "note" and n.fields.get("maturity") == "seedling":
+        age = (now - dt.datetime.fromtimestamp(n.path.stat().st_mtime)).days
+        if age > SEEDLING_DAYS:
+            found.add("old_seedling", n.id, f"a seedling, not edited for {age} days")
 
 
 def _check_permanent_note(found: _Findings, n) -> None:

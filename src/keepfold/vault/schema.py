@@ -82,6 +82,11 @@ ENUMS = {
     ("resource", "resource_type"): {"book", "paper", "course", "video", "repo", "article", "other"},
     ("resource", "status"): {"queued", "reading", "done", "reference"},
     ("note", "note_type"): {"fleeting", "literature", "permanent", "structure"},
+    ("note", "maturity"): {
+        "seedling",
+        "budding",
+        "evergreen",
+    },  # keepfold_add starts a note a seedling
     ("project", "status"): {"idea", "active", "paused", "shipped", "archived"},
     ("decision", "status"): {"proposed", "accepted", "superseded", "retired"},
     ("loop", "status"): {"open", "done", "dropped"},
