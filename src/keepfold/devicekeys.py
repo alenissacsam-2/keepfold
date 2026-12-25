@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import platform
 import re
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -150,6 +151,11 @@ def _keys() -> tuple[Ed25519PrivateKey, bytes, bytes]:
         seal_secret,
         X25519PrivateKey.from_private_bytes(seal_secret).public_key().public_bytes_raw(),
     )
+
+
+def host_name() -> str:
+    """This computer's host name as a device name, cut to NAME_MAX (a Mac's can be longer)."""
+    return (platform.node() or "This computer")[:NAME_MAX]
 
 
 def label(kid: str) -> str:

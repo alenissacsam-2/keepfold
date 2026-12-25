@@ -8,7 +8,6 @@ first one. No command prints a key.
 
 from __future__ import annotations
 
-import platform
 from pathlib import Path
 from typing import Annotated
 
@@ -29,7 +28,9 @@ NameOpt = Annotated[
 
 
 def _name(name: str | None) -> str:
-    return name or platform.node() or "This computer"
+    from keepfold import devicekeys
+
+    return name or devicekeys.host_name()
 
 
 @sync_app.command("setup")
