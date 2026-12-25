@@ -35,6 +35,7 @@ PANELS = {
     ),
     "About you and privacy": (
         "claims",
+        "then",
         "interview",
         "correct",
         "forget",

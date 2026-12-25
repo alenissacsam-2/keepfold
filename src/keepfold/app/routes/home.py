@@ -241,7 +241,7 @@ class HomeRoutes:
         return self._home_prefs({})
 
     # ---- Settings, About you: the picks, the goal lines and the playbook gallery ----
-    GET = {"/api/about": "about"}
+    GET = {"/api/about": "about", "/api/then": "then_view"}
     POST = {
         "/api/about/picks": "about_picks",
         "/api/about/goal": "about_goal",
@@ -277,6 +277,17 @@ class HomeRoutes:
             ],
             "how": self._how(),
         }
+
+    def then_view(self, query: dict) -> dict:
+        """About you's "Then and now" (?day=YYYY-MM-DD): `keepfold.then.then`, a read-only fold
+        of the pages and the log; private pages are never in it."""
+        from keepfold import then
+        from keepfold.vault import Vault, VaultError
+
+        try:
+            return then.then(Vault(self.need_root()), (query.get("day") or [""])[0])
+        except VaultError as e:  # a bad or future day: a 400 with the sentence, not a 500
+            raise ValueError(str(e)) from e
 
     def about_edition(self, body: dict) -> dict:
         """Change the edition (Settings): config.yaml only. Notes and events are never touched,

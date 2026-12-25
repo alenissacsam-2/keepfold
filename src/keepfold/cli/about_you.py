@@ -272,3 +272,80 @@ def interview_cmd(vault: VaultOpt = None) -> None:
         except ValueError as e:
             typer.echo(f"  {e}")  # the same question is asked again
     typer.echo("\nThat is all six. Thank you.")
+
+
+def _then_lines(r: dict) -> list[str]:
+    """The text of a `then` answer: a heading and an indented line per entry, one section each."""
+    from keepfold import levels, render
+
+    def state(key: str) -> str:
+        return levels.LABEL.get(key, key.replace("_", " ").capitalize())
+
+    def one(text: str) -> str:
+        return render.plain(text, 140)
+
+    lines = [f"You on {r['day']}, and now ({r['today']})"]
+    sections = [
+        (
+            "Lines that held then and are gone now",
+            "gone",
+            lambda g: (
+                f"me/{g['page']}: {one(g['text'])} (until {g['until']})"
+                + (f"  ->  now: {one(g['now'])}" if g.get("now") else "")
+            ),
+        ),
+        (
+            "Lines added since",
+            "added",
+            lambda a: f"me/{a['page']}: {one(a['text'])} (since {a['since']})",
+        ),
+        (
+            "Concepts that moved",
+            "moved",
+            lambda m: f"{one(m['title'])}: {state(m['then'])} -> {state(m['now'])}",
+        ),
+        ("Started since", "started", lambda s: f"{s['kind']} {one(s['title'])} ({s['day']})"),
+    ]
+    for head, key, line in sections:
+        if r[key]:
+            more = r.get("more", {}).get(key)
+            lines += [f"{head}:", *(f"  {line(x)}" for x in r[key])]
+            lines += [f"  ... and {more} more"] if more else []
+    if r["journal"]:
+        lines += [f"Journal on {r['day']}:", *(f"  {one(j)}" for j in r["journal"])]
+    if r["first"] is None or r["first"] > r["day"]:
+        lines.append("Keepfold did not know you yet on that day.")
+    elif len(lines) == 1:
+        lines.append("Nothing changed since then.")
+    return lines
+
+
+@app.command("then")
+@cli_command
+def then_cmd(
+    when: Annotated[
+        str,
+        typer.Argument(
+            help='A day: 2026-09-01, "1 September", "last month" (a range means its last day).'
+        ),
+    ],
+    json_out: JsonOpt = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Then and now: the you of a past day against the you of today.
+
+    Lists the about-you lines that held then and are gone, the lines added since, the concepts
+    whose level moved, the projects and tracks begun since, and that day's journal lines. Read-only:
+    nothing is stored, and private pages are never listed."""
+    from keepfold import then
+    from keepfold.events import local_day
+
+    refuse_if_excluded("show then and now")
+    v = open_vault(vault)
+    today = local_day(datetime.now(UTC))
+    out = then.then(v, then.parse_day(when, today), today)
+    if json_out:
+        return echo_json(out)
+    for line in _then_lines(out):
+        typer.echo(line)
+    return None

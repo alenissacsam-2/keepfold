@@ -674,6 +674,15 @@
     ],
     "plural": false
   },
+  "Added since": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Added to your core lines.": {
     "where": [
       "app",
@@ -2796,6 +2805,15 @@
     ],
     "files": [
       "src/dash/brain/model.ts"
+    ],
+    "plural": false
+  },
+  "Concepts that moved": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -6140,6 +6158,15 @@
     ],
     "plural": false
   },
+  "Held then, gone now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Help": {
     "where": [
       "app",
@@ -7372,6 +7399,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold did not know you yet on that day.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -8824,6 +8860,15 @@
     ],
     "plural": false
   },
+  "Looking back…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Loop": {
     "where": [
       "app",
@@ -9173,6 +9218,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Month ends": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -10728,6 +10782,15 @@
     ],
     "plural": false
   },
+  "Nothing changed since then.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Nothing changed.": {
     "where": [
       "app"
@@ -11101,7 +11164,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/study/PathDetail.tsx"
+      "src/dash/study/PathDetail.tsx",
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -11820,6 +11884,15 @@
     ],
     "plural": false
   },
+  "Or a day": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Or ask about your notes here, with a model on this computer.": {
     "where": [
       "app"
@@ -12255,6 +12328,15 @@
     ],
     "plural": false
   },
+  "Pick a day to see what changed in you since then. Private pages are never shown.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. {link}": {
     "where": [
       "app"
@@ -12612,7 +12694,8 @@
     ],
     "files": [
       "src/dash/home/words.ts",
-      "src/dash/search.ts"
+      "src/dash/search.ts",
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -15727,6 +15810,15 @@
     ],
     "plural": false
   },
+  "Started since": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "Started. {name}, {n} minutes.": {
     "where": [
       "app",
@@ -16848,6 +16940,15 @@
     ],
     "plural": false
   },
+  "Then and now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "These chats all match one topic closely.": {
     "where": [
       "app"
@@ -17469,7 +17570,8 @@
     ],
     "files": [
       "src/dash/home/words.ts",
-      "src/dash/search.ts"
+      "src/dash/search.ts",
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -19583,6 +19685,15 @@
     ],
     "plural": false
   },
+  "You on {then}, and now ({now}).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "You reviewed {n} card. | You reviewed {n} cards.": {
     "where": [
       "app",
@@ -19843,6 +19954,15 @@
     ],
     "files": [
       "src/dash/home/Goals.tsx"
+    ],
+    "plural": false
+  },
+  "Your journal that day": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -21311,6 +21431,15 @@
     ],
     "plural": true
   },
+  "since {day}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "solid": {
     "where": [
       "app",
@@ -21517,6 +21646,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "until {day}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   },
@@ -23257,6 +23395,15 @@
     ],
     "plural": false
   },
+  "{then} to {now}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
+    ],
+    "plural": false
+  },
   "{things} about you to confirm.": {
     "where": [
       "app",
@@ -23429,6 +23576,15 @@
     ],
     "files": [
       "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "… and {n} more": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/then.tsx"
     ],
     "plural": false
   }
