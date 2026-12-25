@@ -340,9 +340,9 @@ def test_file_all_files_the_topic_cards_like_single_clicks_and_one_undo_takes_th
     assert {c["group"] for c in js["chats"]} == {
         "tidy"
     }  # the filing suggestions are the tidy group
-    assert js["groups"]["tidy"] == len(js["chats"]) and js["groups"]["about_you"] == js[
-        "more"
-    ] - len(js["chats"])
+    # the interview question is an about-you card but no chore, so `more` leaves it out
+    assert js["groups"]["tidy"] == len(js["chats"])
+    assert js["groups"]["about_you"] - len(js["interview"]) == js["more"] - len(js["chats"])
     status, js, _, _ = call(app, "POST", "/api/review/chats/file-all", {})
     assert js == {"ok": True}
     _, js, _, _ = call(app, "GET", "/api/review")

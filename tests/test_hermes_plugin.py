@@ -524,6 +524,21 @@ def test_package_is_standalone_and_outside_the_root_project():
 # ---- a real keepfold mcp -----------------------------------------------------------------------
 
 
+def _from_this_checkout(kf: str, tmp_path: Path) -> str:
+    """A launcher that runs `kf` on this checkout's source. The MCP SDK hands its child only a
+    few environment variables (no PYTHONPATH), so in a worktree whose venv has another checkout
+    installed the child would run that older code."""
+    src = ROOT / "src"
+    if sys.platform == "win32":
+        launcher = tmp_path / "keepfold-here.cmd"
+        launcher.write_bytes(f'@set "PYTHONPATH={src}"\r\n@"{kf}" %*\r\n'.encode())
+    else:
+        launcher = tmp_path / "keepfold-here"
+        launcher.write_bytes(f'#!/bin/sh\nPYTHONPATH="{src}" exec "{kf}" "$@"\n'.encode())
+        launcher.chmod(0o755)
+    return str(launcher)
+
+
 @pytest.mark.slow
 def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path, monkeypatch):
     kf = shutil.which("keepfold") or str(Path(sys.executable).parent / "keepfold.exe")
@@ -547,7 +562,7 @@ def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path, monkeypatch):
     home = tmp_path / "hermes-home"
     home.mkdir()
     p = mod.KeepfoldProvider()
-    p.save_config({"command": kf, "vault": str(vault)}, str(home))
+    p.save_config({"command": _from_this_checkout(kf, tmp_path), "vault": str(vault)}, str(home))
     p.initialize("s1", hermes_home=str(home), platform="cli")
     try:
         # a cold start takes seconds; a first turn that comes sooner gets no memory (by design)

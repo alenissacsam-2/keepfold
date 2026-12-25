@@ -18,6 +18,9 @@ from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/, for conftest.FakeEmbed
+# -I drops PYTHONPATH, so a worktree run would import whatever copy the venv has installed;
+# this checkout's own source must be the one that runs
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from conftest import FakeEmbed
 

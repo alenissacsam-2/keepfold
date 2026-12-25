@@ -457,6 +457,15 @@ def _night_toolkit(request, monkeypatch):
     )
 
 
+def _night_logchain(request, monkeypatch):
+    r = request.getfixturevalue("root")  # Keeps log-checkpoints.jsonl under .keepfold only
+    chat(r, "c1", "I moved to Pune last month.")  # an event line for the seal to cover
+    app = SimpleNamespace(root=r)
+    return check(
+        r, lambda: passes._passes["logchain"](app, time.monotonic() + 60), monkeypatch, write=False
+    )
+
+
 def _night_commitments(request, monkeypatch):
     r = request.getfixturevalue("root")  # Logs `proposed` events, which no receipt covers
     chat(r, "c1", "I promised Riya the notes.")
@@ -482,6 +491,7 @@ NIGHT = {
     "nli": _night_nli,
     "index": _night_index,
     "toolkit": _night_toolkit,
+    "logchain": _night_logchain,
     "commitments": _night_commitments,
     "tidyups": _night_tidyups,
 }
@@ -499,12 +509,14 @@ def test_g20_night_pass(name, request, monkeypatch):
         "nli",
         "index",
         "toolkit",
+        "logchain",
         "commitments",
         "tidyups",
     ):
         assert r is None  # no receipt: the pass changes no page; lint logs no event, and the
         # events of edges and nli are bookkeeping (receipts.writes skips them); brain, ann and
-        # toolkit keep caches under .keepfold only; index rewrites index.md (house, like Today.md)
+        # toolkit and logchain keep caches under .keepfold only; index rewrites index.md (house,
+        # like Today.md)
         return
     assert r["night"] and not r["toast"] and r["client"] == "Night shift"
 
