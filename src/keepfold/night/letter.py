@@ -12,8 +12,9 @@ Lines, in this order, each left out at zero (so at most MAX_LINES):
   when something happened, and only once the ledger exists (the night has run);
 - problem: the file or extract pass in warn or bad (night.health), at its first failure's time.
 No line, no card (`lines` empty). Left out: "grew" (no pass makes a hub yet, and a proposed
-topic's label is not a public hub title), the ETA (the ledger keeps no rates yet) and "Since
-<weekday>" (no dismissal is kept).
+topic's label is not a public hub title) and "Since <weekday>" (no dismissal is kept).
+The backlog line ends "about N min left" once the ledger holds the extract pass's measured
+seconds per chat (its last RATE_RUNS runs that read chats).
 
 On a Sunday `week` holds the weekly line over D−7..D−1, with the id of that week's
 rollup page (rollups.render_week builds it) for its link.
@@ -137,6 +138,30 @@ def _backlog(vault, rows: list[dict] | None) -> int | None:
     )
 
 
+RATE_RUNS = 5  # the newest extract runs that read chats, which set the seconds per chat
+
+
+def _eta(vault, left: int) -> str:
+    """ ", about 20 min left" from the extract pass's measured seconds per chat; "" until a run
+    that read chats is on record (or when nothing is left)."""
+    if not left or not (vault.root / ledger.PATH).is_file():
+        return ""
+    try:
+        led = ledger.Ledger(vault)
+        try:
+            runs = [r for r in led.runs(PASS) if r["counts"].get("chats")][:RATE_RUNS]
+        finally:
+            led.close()
+    except Exception:  # noqa: BLE001  (an unreadable ledger only drops the estimate)
+        return ""
+    chats = sum(r["counts"]["chats"] for r in runs)
+    secs = sum(max(0.0, r["ended"] - r["started"]) for r in runs)
+    if not chats or not secs:
+        return ""
+    mins = max(1, round(left * secs / chats / 60))
+    return f", about {mins} min left" if mins < 120 else f", about {round(mins / 60)} hr left"
+
+
 def _problem(vault, tz) -> str | None:
     for p in health.view(vault.root)["passes"]:
         if p["name"] in STOPPED and p["state"] in ("warn", "bad") and p["first_fail"]:
@@ -197,7 +222,7 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
                 "n": left,
                 "text": "You're all caught up."
                 if not left
-                else f"{_n(left, 'chat')} left to read.",
+                else f"{_n(left, 'chat')} left to read{_eta(vault, left)}.",
             }
         )
     if problem := _problem(vault, tz):

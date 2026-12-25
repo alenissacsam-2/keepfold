@@ -11028,7 +11028,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Rails.tsx"
+      "src/dash/brain/Rails.tsx",
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -11039,16 +11040,6 @@
     ],
     "files": [
       "src/dash/home/Lead.tsx"
-    ],
-    "plural": false
-  },
-  "Nothing is due.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },

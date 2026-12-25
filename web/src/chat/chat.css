@@ -21,6 +21,8 @@
 .drop-line { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-weight: 600; border-radius: calc(24px * var(--brm)); background: color-mix(in srgb, var(--cardbg) 90%, transparent); }
 .chat-log { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding-bottom: 4px; }
 .msg { min-width: 0; }
+/* A long chat paints only what is on screen (find-in-page, focus and the reading order stay); the newest turns are always laid out, so the live answer never jumps. */
+.msg:not(:nth-last-child(-n+8)) { content-visibility: auto; contain-intrinsic-size: auto 520px auto 120px; }
 .msg.you { align-self: flex-end; max-width: min(520px, 100%); }
 .msg.you .bub {
   padding: 13px 18px; border-radius: 22px 22px 6px 22px; background: var(--tx); color: var(--color-eye); font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere;
