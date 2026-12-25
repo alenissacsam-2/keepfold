@@ -116,6 +116,23 @@ def exemplars(
 # ---- the measured style: counted numbers, no model, no network -------------------------
 
 MIN_GROUP = 8  # samples an audience needs before its numbers say anything
+
+
+def sample_level(n: int) -> str:
+    """How far `n` samples of one audience can be trusted: none, few (under MIN_GROUP) or
+    enough; the one threshold table keepfold_as_me's fidelity label reads."""
+    return "none" if n == 0 else "few" if n < MIN_GROUP else "enough"
+
+
+def sample_count(vault, audience: str) -> int:
+    """The samples logged for `audience`, never `channel: ai` ones (they are not voice)."""
+    return sum(
+        1
+        for s in rows(vault, SAMPLES)
+        if s.get("audience") == audience and s.get("channel") != "ai"
+    )
+
+
 SHARED = 0.3  # an opener or sign-off counts when over this share of messages use it
 MEASURED = "Measured: "  # marks the lines `propose` writes, so a re-run finds its own
 # a measured line waiting in inbox.md, as Keepfold._propose writes it

@@ -130,6 +130,21 @@ def follow_ups(vault: Vault, today: str) -> list[dict]:
     return sorted(out, key=lambda r: (r["review_on"], r["id"]))
 
 
+def citing_decisions(vault: Vault, page: str) -> list[str]:
+    """The ids of the accepted (not proposed, superseded or retired), non-private decisions
+    that link to `page` in their body or frontmatter edges, sorted. A fold over the files."""
+    from keepfold.index_cols import edges
+
+    return sorted(
+        n.id
+        for n in read_notes(vault, "decision")
+        if n.id != page
+        and n.fields.get("status") == "accepted"
+        and not is_private(n)
+        and any(dst == page for dst, _ in edges(n))
+    )
+
+
 def shown_days(events) -> dict[str, list[str]]:
     """page id -> days it was shown (non-voided `resurfaced` log events)."""
     out: dict[str, list[str]] = {}
