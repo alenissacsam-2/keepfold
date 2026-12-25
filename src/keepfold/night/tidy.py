@@ -14,6 +14,7 @@ from datetime import datetime
 
 from keepfold import topics
 from keepfold.events import EventLog
+from keepfold.planner.paths import PLACEMENT
 from keepfold.vault import VaultError
 
 PASS = "tidyups"  # the registered pass (night.passes) and its ledger name
@@ -43,6 +44,13 @@ def create(core, item: dict) -> dict:
         if "error" not in out:  # the merged lines go under the new note's Notes heading
             core.vault.append_to_section("note", out["id"], "Notes", item["merged"].rstrip("\n"))
         return out
+    if item["type"] == "move_plan":  # a placement-path track that links the project
+        return core.keepfold_add(
+            "track",
+            item["name"],
+            fields={"path": PLACEMENT, "summary": f"Moved from [[{item['project']}]]."},
+            force=True,
+        )
     return _file_pages(core, item["rows"])
 
 

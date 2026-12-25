@@ -180,9 +180,11 @@ export function makers(cx: Cx) {
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
   const NIGHT_ASK: Record<string, string> = { decision: t('Save this decision from your chats?'), project: t('Start this project from your chats?'),
     syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?'),
-    merge_notes: t('Merge these notes into one?'), hub_pages: t('File these pages under their topics?') };
+    merge_notes: t('Merge these notes into one?'), hub_pages: t('File these pages under their topics?'),
+    move_plan: t('Move this plan into Placement prep?') };
   // a tidy-up (night.consolidate, night.hubs) is about pages, not chats: what Create does differs
-  const TIDY_CHANGE: Record<string, string> = { merge_notes: t('Create adds one new note with these lines. The originals stay.'), hub_pages: t('Create files them under these topics. Nothing is deleted.') };
+  const TIDY_CHANGE: Record<string, string> = { merge_notes: t('Create adds one new note with these lines. The originals stay.'), hub_pages: t('Create files them under these topics. Nothing is deleted.'),
+    move_plan: t('Create adds a plan in Placement prep that links the project. The project stays.') };
   // a commitment's card names what it is: a deadline, a promise or a reminder (night.commitments' `why`)
   const COMMIT_ASK: Record<string, string> = { promised: t('Add this promise from your chat?'), 'remind me': t('Add this reminder from your chat?') };
   const night = (p: X): CardSpec => {

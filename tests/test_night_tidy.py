@@ -18,7 +18,7 @@ from test_topics import Dims, build_tree, git, hub, page
 from keepfold import flags, topics
 from keepfold.browse import titles
 from keepfold.events import EventLog
-from keepfold.night import age, consolidate, hubs, passes, proposals, tick, tidy
+from keepfold.night import age, consolidate, hubs, passes, plans, proposals, tick, tidy
 from keepfold.night import file as night_file
 from keepfold.review import aging
 from keepfold.vault import Vault
@@ -175,6 +175,49 @@ def test_create_files_the_pages_and_undo_takes_them_back(app, vault):
         rel = Vault(vault).read("track", f"py-{k}").fields["related"]
         assert any("python" in str(x) for x in rel)
     assert proposals.pending(Vault(vault), EventLog(Vault(vault)).iter_events()) == []
+
+
+# ---- plans: a placement-prep project becomes a placement-path track ----------------------------
+
+
+def _project(root, pid, title, status="active"):
+    note(root, f"projects/{pid}.md", f'title: "{title}"\nstatus: "{status}"\n', "- [ ] read\n")
+
+
+def test_only_a_live_unlinked_placement_project_is_found(root):
+    _project(root, "prep-plan", "Campus placement prep sprint")
+    _project(root, "chess", "Chess engine")  # not placement
+    _project(root, "old-prep", "Placement prep 2025", status="archived")
+    note(root, "tracks/linked.md", 'title: "Linked"\n', "- [ ] see [[linked-prep]]\n")
+    _project(root, "linked-prep", "Placement prep notes")
+    assert plans.plan(Vault(root)) == {"prep-plan": "Campus placement prep sprint"}
+
+
+def test_a_move_card_writes_nothing_until_create_then_makes_a_placement_track(app, vault):
+    _project(vault, "prep-plan", "Campus placement prep sprint")
+    before = snapshot(vault)
+    assert plans.run(Vault(vault), now=NOW) == {"found": 1, "proposed": 1}
+    assert snapshot(vault) == before
+    assert plans.run(Vault(vault), now=NOW)["proposed"] == 0  # one card per project
+    [card] = proposals.pending(Vault(vault), EventLog(Vault(vault)).iter_events())
+    assert card["type"] == "move_plan" and card["after"].endswith("a plan in Placement prep")
+    assert (
+        call(app, "POST", "/api/review/night", {"pid": card["pid"], "answer": "create"})[0] == 200
+    )
+    v = Vault(vault)
+    [made] = [
+        n
+        for n in (v.read("track", p.stem) for p in v.note_paths("track"))
+        if n.fields.get("path") == "placement"
+    ]
+    assert "[[prep-plan]]" in made.fields["summary"]
+    assert plans.plan(Vault(vault)) == {}  # linked now: the night does not offer it again
+
+
+def test_the_daily_cap_holds_for_plan_cards(root):
+    for k in range(tidy.MAX_NIGHT + 2):
+        _project(root, f"prep-{k}", f"Placement prep plan {k}")
+    assert plans.run(Vault(root), now=NOW)["proposed"] == tidy.MAX_NIGHT
 
 
 # ---- consolidation ---------------------------------------------------------------------------

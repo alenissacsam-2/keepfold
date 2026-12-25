@@ -21,6 +21,7 @@ from keepfold.cli import (
     chats,
     common,
     connect,
+    demo,
     devices,
     evaluate,
     exchange,
@@ -116,6 +117,8 @@ app.command(
     "app",
     epilog=examples("keepfold app", "keepfold app --no-open", "keepfold app --safe"),
 )(launch.app_cmd)
+
+app.command("demo", epilog=examples("keepfold demo", "keepfold demo --no-open"))(demo.demo_cmd)
 
 for _name, _sub in (
     ("log", log.log_app),

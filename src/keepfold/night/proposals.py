@@ -50,7 +50,7 @@ SYLLABUS = ("syllabus_topic", "syllabus_assessment")
 SYLLABUS_PRODUCER = "syllabus"  # review.PRODUCERS
 COMMITMENT = ("commitment",)
 COMMITMENT_PRODUCER = "commitments"  # review.PRODUCERS
-TIDY = ("merge_notes", "hub_pages")  # night.consolidate, night.hubs
+TIDY = ("merge_notes", "hub_pages", "move_plan")  # night.consolidate, hubs, plans
 TIDY_PRODUCER = "night_tidy"  # review.PRODUCERS
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # a card unanswered this long leaves the view; its key stays
@@ -279,7 +279,7 @@ def cited(vault: Vault, quote: str, sources) -> bool:
     if len(q) < 3 or not sources:
         return False
     for s in sources:
-        for kind in ("note", "track", "concept"):
+        for kind in ("note", "track", "concept", "project"):
             try:
                 note = vault.read(kind, s)
             except VaultError:
@@ -415,6 +415,7 @@ def answer(core, item: dict, create: bool) -> dict:
                     "commitment": "loop",
                     "merge_notes": "note",
                     "hub_pages": "note",
+                    "move_plan": "track",
                 }.get(item["type"], item["type"]),
                 "target": out.get("id"),
                 "hash": item["pid"],

@@ -215,10 +215,10 @@ register("commitments", lambda app, until: commitments.tick(app, until), "Deadli
 
 
 def _tidyups(app, until):
-    from keepfold.night import consolidate, hubs  # heavy imports: only when a tick runs
+    from keepfold.night import consolidate, hubs, plans  # heavy imports: only when a tick runs
 
     vault, out = Vault(app.root), Counter()
-    for step in (hubs.run, consolidate.run):
+    for step in (hubs.run, plans.run, consolidate.run):
         out.update(step(vault, until=until, guard=app.reviewing))
     return out
 

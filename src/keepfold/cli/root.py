@@ -17,7 +17,7 @@ EPILOG = "Run `keepfold COMMAND --help` for one command's options and examples."
 # The panels of `keepfold --help`, in order, with each panel's commands in order. A command or
 # group of the root that is not here (a plugin's, a hidden one) is left out of every panel.
 PANELS = {
-    "Start here": ("app", "setup", "init", "doctor", "migrate", "uninstall"),
+    "Start here": ("app", "setup", "init", "demo", "doctor", "migrate", "uninstall"),
     "Every day": ("today", "brief", "ask", "recall", "reflect", "cram", "pack", "dashboard"),
     "Bring things in": (
         "import",

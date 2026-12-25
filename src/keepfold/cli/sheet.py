@@ -48,3 +48,57 @@ def sheet_import(
     typer.echo(f"{track}: {result.added} added, {result.already} already there{made}")
     for line in result.skipped:
         typer.echo(f"skipped {line}", err=True)
+
+
+@sheet_app.command(
+    "pyq",
+    epilog=examples(
+        "keepfold sheet pyq physics-2023.md --concept mechanics",
+        "keepfold sheet pyq papers.csv --yes",
+        "keepfold sheet pyq paper.txt --concept optics --year 2022 --subject Physics --yes",
+    ),
+)
+@cli_command
+def sheet_pyq(
+    file: Annotated[
+        Path,
+        typer.Argument(help="A past paper: a CSV (question[,year,subject,marks]) or a list."),
+    ],
+    *,
+    concept: Annotated[
+        str | None, typer.Option(help="The concept for a question whose subject names none.")
+    ] = None,
+    year: Annotated[str, typer.Option(help="The year of questions that give none.")] = "",
+    subject: Annotated[str, typer.Option(help="The subject of questions that give none.")] = "",
+    yes: Annotated[bool, typer.Option("--yes", help="Write them; without it, a dry run.")] = False,
+    json_out: JsonOpt = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Add a past paper's questions to Review, tagged with year, subject, marks.
+
+    Each becomes a question on a concept (the one its subject names, else --concept) that
+    Review asks when the concept is due. Without --yes it only shows what it would add."""
+    from keepfold import pyq
+    from keepfold.vault import VaultError
+
+    try:
+        text = file.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        raise VaultError("invalid_argument", f"Cannot read {file}: {e}") from None
+    v = open_vault(vault)
+    found, skipped = pyq.plan(v, pyq.parse(text), concept=concept, year=year, subject=subject)
+    added = already = 0
+    if yes:
+        added, already, refused = pyq.apply(v, found)
+        skipped += refused
+    if json_out:
+        echo_json({"found": len(found), "added": added, "already": already, "skipped": skipped})
+        return
+    for cid, q in found:
+        typer.echo(f"{cid}: {q.asked()}")
+    for line in skipped:
+        typer.echo(f"skipped {line}", err=True)
+    if yes:
+        typer.echo(f"{added} added, {already} already there")
+    else:
+        typer.echo(f"{len(found)} questions (dry run: nothing written; add --yes)")

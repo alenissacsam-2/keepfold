@@ -3388,6 +3388,15 @@
     ],
     "plural": true
   },
+  "Create adds a plan in Placement prep that links the project. The project stays.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Create adds one new note with these lines. The originals stay.": {
     "where": [
       "app"
@@ -8894,6 +8903,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Move this plan into Placement prep?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
