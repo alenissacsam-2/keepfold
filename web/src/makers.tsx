@@ -172,6 +172,17 @@ export function makers(cx: Cx) {
     acts: [a(t('Retire it'), t('Retire it: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Retired.'))),
       a(t('Keep it'), t('Keep it: {text}', { text: x.text }), 'n', go('dismiss', '/api/review/retire/dismiss', { key: x.key }, t('Kept. The line stays.')))],
   });
+  // an AI app proposed forgetting these (keepfold.forget_ask); only your click (or your yes in Claude Code) removes them
+  const forgetAsk = (x: X): CardSpec => {
+    const text = x.items.map((i: X) => i.label).join('; ');
+    return {
+      id: `forgeta:${x.key}`, kind: t('An AI app asked to forget these'), where: tn(x.items.length, '{n} item', '{n} items'), title: text,
+      why: t('An AI app proposed this. Nothing is removed until you say yes.'),
+      change: t('Forget them removes the pages everywhere Keepfold keeps them (a removed line can be undone). Keep them removes nothing.'),
+      acts: [a(t('Forget them'), t('Forget them: {text}', { text }), 'r', go('retire', '/api/review/forget-ask/approve', { key: x.key }, t('Forgotten. The receipt is at the top of Needs you.'))),
+        a(t('Keep them'), t('Keep them: {text}', { text }), 'n', go('dismiss', '/api/review/forget-ask/dismiss', { key: x.key }, t('Kept. Nothing was removed.')))],
+    };
+  };
   const imported = (x: X): CardSpec => ({
     id: `import:${x.key}`, where: t('Your edited page {page} is kept; the changed file came in as {new}', { page: x.page, new: x.new }), title: x.title, sub: x.private ? t('private') : null, related: rel(x),
     why: t('A page you edited changed at its source, so the re-import came in beside yours.'), change: t('Dismiss keeps both pages as they are.'),
@@ -219,7 +230,7 @@ export function makers(cx: Cx) {
       ],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, interview, cx };
+  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, forgetAsk, imported, night, interview, cx };
 }
 type Makers = ReturnType<typeof makers>;
 

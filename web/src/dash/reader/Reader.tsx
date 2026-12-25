@@ -15,6 +15,7 @@ import { md, mdInline, type MdOptions } from '../md';
 import { LIVE } from '../mode';
 import { kindWord } from '../search';
 import { dash, type Home, type Page } from '../store';
+import { RemoveBtn } from '../remove';
 import { readerBus, rd } from './bus';
 import CopyBtn from './CopyBtn';
 import { propRows, typeWord } from './props';
@@ -256,6 +257,7 @@ export default function Reader() {
     <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} data-leaving={id == null ? '' : undefined}>
       <div className="rd-head">
         <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
+        {p && LIVE && <RemoveBtn id={p.id} title={String(p.title)} className="dbtn" side="bottom" done={readerBus.close} />}
         <Tip label={t('Close the reader (Esc)')} side="bottom">
           <button type="button" className="dbtn" aria-label={t('Close the reader (Esc)')} onClick={readerBus.close}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
         </Tip>

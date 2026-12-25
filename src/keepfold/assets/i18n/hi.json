@@ -3193,5 +3193,22 @@
   "{n} lesson | {n} lessons": {
     "one": "{n} सबक",
     "other": "{n} सबक"
+  },
+  "Remove “{title}” from Keepfold?": "Keepfold से “{title}” हटाएँ?",
+  "It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.": "इसे Keepfold में हर जगह से हटा दिया जाता है: पेज, खोज और लॉग। इसे वापस नहीं किया जा सकता।",
+  "Removed “{title}”. Keepfold cleaned {n} places.": "“{title}” हटा दिया गया। Keepfold ने {n} जगहें साफ़ कीं।",
+  "Remove from Keepfold": "Keepfold से हटाएँ",
+  "An AI app asked to forget these": "एक AI ऐप ने इन्हें भुलाने को कहा",
+  "An AI app proposed this. Nothing is removed until you say yes.": "यह एक AI ऐप का सुझाव है। आपके हाँ कहने तक कुछ नहीं हटाया जाएगा।",
+  "Forget them removes the pages everywhere Keepfold keeps them (a removed line can be undone). Keep them removes nothing.": "“इन्हें भुलाएँ” पेज को Keepfold में हर जगह से हटा देता है (हटाई गई पंक्ति वापस लाई जा सकती है)। “इन्हें रखें” कुछ नहीं हटाता।",
+  "Forget them": "इन्हें भुलाएँ",
+  "Forget them: {text}": "इन्हें भुलाएँ: {text}",
+  "Keep them": "इन्हें रखें",
+  "Keep them: {text}": "इन्हें रखें: {text}",
+  "Forgotten. The receipt is at the top of Needs you.": "भुला दिया गया। रसीद “आपके लिए” के सबसे ऊपर है।",
+  "Kept. Nothing was removed.": "रखा गया। कुछ नहीं हटाया गया।",
+  "{n} item | {n} items": {
+    "one": "{n} चीज़",
+    "other": "{n} चीज़ें"
   }
 }

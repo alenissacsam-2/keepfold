@@ -177,6 +177,23 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
 .hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
 .hm-kept-item:not([data-main]) .hm-open { font-size: 14px; font-weight: 600; }
 .hm-dates { margin-top: 0; }
+/* the whole row is the link: the title button stretches over it (one tab stop); its focus ring goes round the row */
+:is(.hm-kept-item, .hm-kept-list li) .hm-open::after { content: ""; position: absolute; inset: -4px -6px; border-radius: 10px; }
+:is(.hm-kept-item, .hm-kept-list li) .hm-open:focus-visible { outline: none; }
+:is(.hm-kept-item, .hm-kept-list li) .hm-open:focus-visible::after { outline: 2px solid var(--focus-ring); }
+@media (hover: hover) and (pointer: fine) { :is(.hm-kept-item, .hm-kept-list li):hover .hm-open { text-decoration: underline; text-underline-offset: 3px; } }
+/* Remove from Keepfold: a small icon button over the row's end, seen on hover and focus (always on touch and narrow widths); it sits above the stretched link */
+.hm-kept-item { padding-inline-end: 34px; }
+.hm-kept-list li > div { min-width: 0; flex: 1; }
+.hm-remove { width: 32px; height: 32px; position: absolute; z-index: 1; top: 0; inset-inline-end: -8px; opacity: 0; transition: opacity 120ms var(--ease-out); }
+.hm-kept-list .hm-remove { top: 50%; translate: 0 -50%; }
+:is(.hm-kept-item, .hm-kept-list li):is(:hover, :focus-within) .hm-remove, .hm-remove:focus-visible { opacity: 1; }
+@media (hover: none), (max-width: 640px) { .hm-remove { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hm-remove { transition: none; } }
+@media (forced-colors: active) { .hm-remove { opacity: 1; } }
+/* the row being removed fades and lifts a little (180 ms); reduced motion or a key press: the row just goes (remove.tsx waits only when it can move) */
+:is(.hm-kept-item, .hm-kept-list li)[data-leaving] { opacity: 0; translate: 0 -4px; pointer-events: none; transition: opacity 160ms var(--ease-out), translate 160ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { :is(.hm-kept-item, .hm-kept-list li)[data-leaving] { translate: none; transition: none; } }
 .hm-kept-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-kept-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
 .hm-kept-list li + li { border-top: 1px solid var(--hair); }

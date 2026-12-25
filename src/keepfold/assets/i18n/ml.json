@@ -3192,5 +3192,22 @@
   "{n} lesson | {n} lessons": {
     "one": "{n} പാഠം",
     "other": "{n} പാഠങ്ങൾ"
+  },
+  "Remove “{title}” from Keepfold?": "Keepfold-ൽ നിന്ന് “{title}” നീക്കം ചെയ്യട്ടേ?",
+  "It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.": "Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും ഇത് നീക്കം ചെയ്യും: പേജ്, തിരയൽ, ലോഗുകൾ. ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല.",
+  "Removed “{title}”. Keepfold cleaned {n} places.": "“{title}” നീക്കം ചെയ്തു. Keepfold {n} സ്ഥലങ്ങൾ വൃത്തിയാക്കി.",
+  "Remove from Keepfold": "Keepfold-ൽ നിന്ന് നീക്കം ചെയ്യുക",
+  "An AI app asked to forget these": "ഒരു AI ആപ്പ് ഇവ മറക്കാൻ ആവശ്യപ്പെട്ടു",
+  "An AI app proposed this. Nothing is removed until you say yes.": "ഒരു AI ആപ്പ് ഇത് നിർദേശിച്ചതാണ്. നിങ്ങൾ ശരി എന്ന് പറയുന്നതുവരെ ഒന്നും നീക്കം ചെയ്യില്ല.",
+  "Forget them removes the pages everywhere Keepfold keeps them (a removed line can be undone). Keep them removes nothing.": "“ഇവ മറക്കൂ” പേജുകൾ Keepfold സൂക്ഷിക്കുന്ന എല്ലായിടത്തുനിന്നും നീക്കും (നീക്കിയ വരി തിരിച്ചെടുക്കാം). “ഇവ സൂക്ഷിക്കൂ” ഒന്നും നീക്കില്ല.",
+  "Forget them": "ഇവ മറക്കൂ",
+  "Forget them: {text}": "ഇവ മറക്കൂ: {text}",
+  "Keep them": "ഇവ സൂക്ഷിക്കൂ",
+  "Keep them: {text}": "ഇവ സൂക്ഷിക്കൂ: {text}",
+  "Forgotten. The receipt is at the top of Needs you.": "മറന്നു. രസീത് “നിങ്ങൾക്കായി” എന്നതിന്റെ മുകളിലുണ്ട്.",
+  "Kept. Nothing was removed.": "സൂക്ഷിച്ചു. ഒന്നും നീക്കം ചെയ്തില്ല.",
+  "{n} item | {n} items": {
+    "one": "{n} ഇനം",
+    "other": "{n} ഇനങ്ങൾ"
   }
 }
