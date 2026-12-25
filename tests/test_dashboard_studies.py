@@ -812,11 +812,13 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # stagger, their strings): code 1,162,420 measured, cap +2 KB.
 # P1-14 (25 Dec, Brain rails, the Slice and hide menu, AI-read rings; +8.3 KB code, +3.1 KB css,
 # with their strings): code 1,173,864 measured, cap +2 KB.
-CODE_CAP = 1_175_900
+# uib (25 Dec, the Brain's Look menu, control rail and galaxy extras, with the merged sky pin):
+# code 1,195,3xx, snapshot 1,371,751, Hindi 1,764,516 measured, caps +2 KB.
+CODE_CAP = 1_197_400
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_352_500
+SNAPSHOT_CAP = 1_373_800  # uib: 1,371,751 measured, cap +2 KB
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -856,7 +858,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P1-04 (24 Dec, Reality check tile): 1,729,039 measured, cap +2 KB.
 # Wave Z (25 Dec): 1,732,560 measured, cap +2 KB.
 # P1-14 (25 Dec, rails and the slice menu, their Hindi strings): 1,745,781 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_747_800
+HI_SNAPSHOT_CAP = 1_766_600  # uib: 1,764,516 measured, cap +2 KB
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

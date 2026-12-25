@@ -39,7 +39,7 @@ MENU = """(() => {
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_the_look_quality_menu_is_a_solid_sheet_above_every_label_by_day_and_night(
+def test_the_look_menu_is_a_night_glass_sheet_above_every_label_by_day_and_night(
     tmp_path, big, scheme
 ):
     out = run(
@@ -47,7 +47,7 @@ def test_the_look_quality_menu_is_a_solid_sheet_above_every_label_by_day_and_nig
         snap(tmp_path, big),
         [
             *READY,
-            {"op": "click", "sel": ".bk-more"},
+            {"op": "click", "sel": ".bk-look-btn"},
             {"op": "wait", "ms": 500},
             {"op": "eval", "as": "menu", "js": MENU},
         ],
@@ -58,8 +58,8 @@ def test_the_look_quality_menu_is_a_solid_sheet_above_every_label_by_day_and_nig
     v = out["by"]["menu"]
     assert all(v["top"]), v  # the menu answers at each corner and at its centre: nothing is over it
     assert not any(v["labelFirst"]), v  # and no label of the stage comes before it in the hit order
-    # a solid sheet: the colour has no alpha (rgb(...), not rgba(...)), so no name shows through it
-    assert re.fullmatch(r"rgb\(\d+, \d+, \d+\)", v["bg"]), v["bg"]
+    # glass: a tint of the stage's card (rgb or rgba), blurred, so a name under it is soft
+    assert re.fullmatch(r"rgba?\(\d+, \d+, \d+(, [0-9.]+)?\)", v["bg"]), v["bg"]
     # the engine's names are their own, lowest stacking layer; the menu's positioner sits above the stage's chrome
     assert v["hostPos"] == "absolute" and v["hostZ"] == "0" and v["posZ"] >= 8, v
     assert out["errors"] == []

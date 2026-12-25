@@ -119,9 +119,9 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
     tmp_path, big
 ):
     brain = "document.querySelector('.brain-host').kfBrain"
-    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-stagebar .k-chip:not(.bk-more)')];
+    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-hbtn')];
       return {{ full: document.querySelector('#brain-stage').hasAttribute('data-full'), w: Math.round(r.width), left: Math.round(r.left), top: Math.round(r.top), win: innerWidth,
-        chips: b.map((e) => [e.textContent, e.getAttribute('aria-pressed')]), inert: document.querySelector('.ks-chrome').inert, mode: {brain}.mode, tier: {brain}.quality.tier,
+        chips: b.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-pressed')]), inert: document.querySelector('.ks-chrome').inert, mode: {brain}.mode, tier: {brain}.quality.tier,
         title: !!document.querySelector('.bk-top') && getComputedStyle(document.querySelector('.bk-top')).display }}; }})()"""
     out = run(
         tmp_path,
@@ -137,14 +137,14 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {
                 "op": "eval",
                 "as": "sizes",
-                "js": "[...document.querySelectorAll('.bk-stagebar .k-chip')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.height), Math.round(r.width)]; })",
+                "js": "[...document.querySelectorAll('.bk-hbtn, .bk-look-btn')].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') || e.textContent, Math.round(r.height), Math.round(r.width)]; })",
             },
-            {"op": "click", "sel": ".bk-more"},
+            {"op": "click", "sel": ".bk-look-btn"},
             {"op": "wait", "ms": 400},
             {
                 "op": "eval",
                 "as": "seg",
-                "js": "[...document.querySelectorAll('.bk-more-pop [role=radio]')].map((e) => e.textContent + ':' + e.getAttribute('aria-checked'))",
+                "js": "[...document.querySelectorAll('.bk-look-pop [data-row=quality] [role=radio]')].map((e) => e.textContent + ':' + e.getAttribute('aria-checked'))",
             },
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
             {"op": "wait", "ms": 300},
@@ -158,7 +158,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {"op": "wait", "ms": 300},
             {"op": "eval", "as": "left", "js": state},
             # the chip does the same, and E from the chip's own focus leaves it
-            {"op": "click", "sel": ".bk-stagebar .k-chip:nth-child(2)"},
+            {"op": "click", "sel": ".bk-hbtn[aria-keyshortcuts=E]"},
             {"op": "wait", "ms": 300},
             {"op": "eval", "as": "chip_full", "js": state},
             _keydown("E"),
@@ -184,16 +184,16 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
                 "js": "(() => { const i = document.querySelector('#bk-filter'); i.focus(); const e = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }); i.dispatchEvent(e); const r = new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }); i.dispatchEvent(r); return [e.defaultPrevented, r.defaultPrevented, document.querySelector('#brain-stage').hasAttribute('data-full')]; })()",
             },
             # the look quality: High, kept under the old Look panel's key; Balanced removes it
-            {"op": "click", "sel": ".bk-more"},
+            {"op": "click", "sel": ".bk-look-btn"},
             {"op": "wait", "ms": 400},
-            {"op": "click", "sel": ".bk-more-pop [data-id=high]"},
+            {"op": "click", "sel": ".bk-look-pop [data-id=high]"},
             {"op": "wait", "ms": 500},
             {
                 "op": "eval",
                 "as": "high",
                 "js": f"[{brain}.quality.tier, localStorage.getItem('keepfold.brain.style')]",
             },
-            {"op": "click", "sel": ".bk-more-pop [data-id=balanced]"},
+            {"op": "click", "sel": ".bk-look-pop [data-id=balanced]"},
             {"op": "wait", "ms": 300},
             {
                 "op": "eval",
@@ -203,7 +203,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
             {"op": "wait", "ms": 300},
             # the List has no stage: the keys do nothing there, and a full view is left when the view changes
-            {"op": "click", "sel": ".bk-stagebar .k-chip:nth-child(2)"},
+            {"op": "click", "sel": ".bk-hbtn[aria-keyshortcuts=E]"},
             {"op": "wait", "ms": 200},
             {"op": "click", "sel": ".bk-seg [data-id=list]"},
             {"op": "wait", "ms": 300},
@@ -472,3 +472,70 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
     seen = [out["by"][f"s{i}"] for i in range(5)]
     assert max(s["n"] for s in seen) >= 3, seen  # labels did show
     assert [s["hits"] for s in seen] == [[]] * 5, seen
+
+
+# ---- the Look menu on the page (LookMenu.tsx): live, kept in the Settings key, reset; the galaxy's calm extras follow the quality tier ----
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_look_menu_applies_live_is_kept_and_reset_and_the_galaxy_stars_follow_the_quality(
+    tmp_path, big
+):
+    brain = "document.querySelector('.brain-host').kfBrain"
+    probe = f"""(() => {{ const b = {brain}, s = b.style, g = b.galaxyLook;
+      return {{ ls: localStorage.getItem('keepfold.brain.style'), glow: s.nodeGlow, size: s.nodeScale, spread: s.spread, spin: b.spin, stars: g ? g.drawn.stars : -1 }}; }})()"""
+
+    def row(name: str, value: str) -> dict:
+        return {"op": "click", "sel": f".bk-look-pop [data-row={name}] [data-id={value}]"}
+
+    esc = {"op": "key", "key": "Escape", "code": "Escape", "vk": 27}
+    out = run(
+        tmp_path,
+        snap(tmp_path, big),
+        [
+            {
+                "op": "until",
+                "js": "!!document.querySelector('.brain-host [role=application]')",
+                "ms": 20000,
+            },
+            {"op": "wait", "ms": 500},
+            {"op": "click", "sel": ".bk-look-btn"},
+            {"op": "wait", "ms": 400},
+            row("glow", "more"),
+            row("size", "less"),
+            row("spread", "more"),
+            {"op": "click", "sel": ".bk-look-pop [data-row=spin] [role=switch]"},
+            {"op": "wait", "ms": 600},
+            {"op": "eval", "as": "set", "js": probe},
+            {"op": "click", "sel": ".bk-look-head .k-btn"},
+            {"op": "wait", "ms": 600},
+            {"op": "eval", "as": "reset", "js": probe},
+            esc,
+            {"op": "wait", "ms": 300},
+            {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
+            {"op": "wait", "ms": 1500},
+            {"op": "eval", "as": "balanced", "js": probe},
+            {"op": "click", "sel": ".bk-look-btn"},
+            {"op": "wait", "ms": 400},
+            {
+                "op": "eval",
+                "as": "no_spread",
+                "js": "!document.querySelector('.bk-look-pop [data-row=spread]')",
+            },
+            row("quality", "low"),
+            {"op": "wait", "ms": 800},
+            {"op": "eval", "as": "low", "js": probe},
+            esc,
+        ],
+    )
+    v = out["by"]
+    ls = json.loads(v["set"]["ls"])
+    assert ls == {"glow": "more", "size": "less", "spread": "more", "spin": False}
+    s = v["set"]
+    assert s["glow"] > 0.3 and s["size"] < 1 and s["spread"] > 1 and s["spin"] is False
+    r = v["reset"]
+    assert r["ls"] is None and (r["glow"], r["size"], r["spread"], r["spin"]) == (0.3, 1, 1, True)
+    assert v["balanced"]["stars"] > 0 and v["low"]["stars"] == 0  # Low drops the faint stars
+    assert v["no_spread"] is True  # spreading the topics is the brain's, not the galaxy's
+    assert out["errors"] == [] and out["csp"] == []

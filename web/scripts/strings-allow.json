@@ -327,6 +327,11 @@
     "ghost",
     "{}-help"
   ],
+  "src/dash/brain/LookMenu.tsx": [
+    "bk-l-{}",
+    "k-chip bk-more bk-rail-btn",
+    "k-chip bk-look-btn"
+  ],
   "src/dash/brain/Stage3D.tsx": [
     "brain",
     "galaxy"

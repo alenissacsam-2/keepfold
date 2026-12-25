@@ -785,6 +785,7 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -1412,6 +1413,16 @@
     ],
     "plural": false
   },
+  "Auto-rotate": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
+    ],
+    "plural": false
+  },
   "B.Tech biotech, 3rd year": {
     "where": [
       "app"
@@ -1484,7 +1495,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -1608,6 +1619,16 @@
       "src/palette.ts",
       "src/screens/appearance.tsx",
       "src/shell/nav.ts"
+    ],
+    "plural": false
+  },
+  "Bright": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -2538,9 +2559,11 @@
   },
   "Clusters only": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -2586,9 +2609,11 @@
   },
   "Colours": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -4009,9 +4034,11 @@
   },
   "Dots": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -5526,7 +5553,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/LookMenu.tsx",
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -5536,7 +5565,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -5799,6 +5829,16 @@
     ],
     "plural": false
   },
+  "Glow": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
+    ],
+    "plural": false
+  },
   "Go back": {
     "where": [
       "app"
@@ -5980,9 +6020,11 @@
   },
   "Ground": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -6108,7 +6150,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -7795,9 +7837,11 @@
   },
   "Labels": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -7817,6 +7861,16 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Large": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -8603,9 +8657,11 @@
   },
   "Look": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -8644,7 +8700,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -8675,7 +8731,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -8807,7 +8863,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/LookMenu.tsx",
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -8817,7 +8875,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -9423,9 +9482,11 @@
   },
   "Night": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -10067,18 +10128,22 @@
   },
   "Node shape": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
   },
   "None": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -10103,10 +10168,12 @@
   },
   "Normal": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/Settings.tsx"
+      "src/chat/Settings.tsx",
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -12208,6 +12275,16 @@
     ],
     "plural": false
   },
+  "Point size": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
+    ],
+    "plural": false
+  },
   "Portrait": {
     "where": [
       "app"
@@ -13052,6 +13129,16 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Reset": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -15062,6 +15149,16 @@
     ],
     "plural": false
   },
+  "Small": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
+    ],
+    "plural": false
+  },
   "Snapshot": {
     "where": [
       "app"
@@ -15082,9 +15179,11 @@
   },
   "Soft": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -15223,9 +15322,11 @@
   },
   "Spectrum": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -15236,6 +15337,16 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Spread topics": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -15250,20 +15361,22 @@
   },
   "Squares": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
   },
-  "Stage options": {
+  "Stage controls": {
     "where": [
       "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -16927,6 +17040,16 @@
     ],
     "plural": false
   },
+  "Tight": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
+    ],
+    "plural": false
+  },
   "Timed jobs": {
     "where": [
       "app"
@@ -17943,9 +18066,11 @@
   },
   "Vellum": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -18853,9 +18978,11 @@
   },
   "White": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/LookMenu.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
@@ -18902,6 +19029,16 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Wide": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/LookMenu.tsx"
     ],
     "plural": false
   },
@@ -19692,8 +19829,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx",
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -19703,8 +19839,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx",
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },
@@ -19714,8 +19849,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Map2D.tsx",
-      "src/dash/brain/Stage3D.tsx"
+      "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
   },

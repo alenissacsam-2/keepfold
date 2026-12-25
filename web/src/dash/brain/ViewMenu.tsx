@@ -1,6 +1,8 @@
 import { Popover } from '@base-ui/react/popover';
 import { SlidersHorizontal } from 'lucide-react';
+import { useState } from 'react';
 import { Icon, Seg } from '../../kit';
+import Tip from '../../Tip';
 import { langOf, t } from '../../i18n';
 import { useStore } from '../../store';
 import type { BrainData } from './data';
@@ -14,14 +16,17 @@ const AXES: { id: string; word: () => string; axis: 0 | 1 | 2 | null }[] = [
 ];
 const idOf = (s: Slab) => AXES.find((a) => a.axis === (s ? s.axis : null))!.id;
 
-export default function ViewMenu({ D, room }: { D: BrainData; room: HTMLElement | null }) {
+export default function ViewMenu({ D, side = 'top' }: { D: BrainData; side?: 'top' | 'left' }) {
   const { slab, hide } = useStore(bk);
+  const [stage, setStage] = useState<HTMLElement | null>(null); // the menu opens inside the stage, so it wears the stage's night
   const topics = [...D.L.clusters].sort((a, b) => b.n - a.n);
   return (
     <Popover.Root>
-      <Popover.Trigger className="k-chip bk-more" aria-label={t('Slice and hide topics')} data-on={slab || hide.length ? '' : undefined}><Icon icon={SlidersHorizontal} size={18} /></Popover.Trigger>
-      <Popover.Portal container={room}>
-        <Popover.Positioner className="bk-more-pos" side="top" align="start" sideOffset={10} collisionAvoidance={{ side: 'none', align: 'shift' }}>
+      <Tip label={t('Slice and hide topics')} side="left">
+        <Popover.Trigger ref={(el: HTMLElement | null) => setStage(el?.closest<HTMLElement>('.bk') ?? null)} className="k-chip bk-more bk-rail-btn" aria-label={t('Slice and hide topics')} data-on={slab || hide.length ? '' : undefined}><Icon icon={SlidersHorizontal} size={18} /></Popover.Trigger>
+      </Tip>
+      <Popover.Portal container={stage}>
+        <Popover.Positioner className="bk-more-pos" side={side} align="end" sideOffset={10} collisionAvoidance={{ side: 'none', align: 'shift' }}>
           <Popover.Popup className="bk-more-pop bk-view-pop" aria-label={t('Slice and hide topics')}>
             <p className="t-label bk-look-lab" aria-hidden="true">{t('Slice')}</p>
             <div className="bk-look">

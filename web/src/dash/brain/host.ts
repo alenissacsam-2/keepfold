@@ -18,8 +18,13 @@ export const engine = (): any => {
     wrapped = {
       ...e,
       mount(el: HTMLElement, o: any) {
-        const c = e.mount(el, { ...o, style: { ...lookStyle(brainLook.get()), ...o?.style } });
-        const off = brainLook.sub(() => c.setStyle(lookStyle(brainLook.get())));
+        const c = e.mount(el, { spin: brainLook.get().spin, ...o, style: { ...lookStyle(brainLook.get()), ...o?.style } });
+        let spun = brainLook.get().spin;
+        const off = brainLook.sub(() => {
+          const l = brainLook.get();
+          c.setStyle(lookStyle(l));
+          if (l.spin !== spun) c.setSpin(spun = l.spin); // only when it changed: setSpin turns the brain at once
+        });
         const end = c.destroy;
         c.destroy = (...a: unknown[]) => { off(); return end.apply(c, a); };
         return c;

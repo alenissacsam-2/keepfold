@@ -131,6 +131,13 @@
   const GAL_CROWD = { keep: 0.6, max: 0.8, code: 0.45,
     share: (r, n, c, few) => Math.min(GAL_CROWD.max, Math.max(0, 1 - r / (c * Math.sqrt(Math.max(n, few))) / GAL_CROWD.keep)) };
   const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08;
+  // The galaxy's calm extras (night look; Low draws none of them). GAL_STARS: faint stars in three layers far to near, all of them real
+  // places in a shell round the galaxy (so the camera's turning and dollying moves the near ones more: parallax), each layer a share of
+  // the tier's count, between its radii in brain radii (near[l] to far[l]), px big, alpha bright, and drifting round the galaxy at
+  // drift[l] rad/s (the far ones barely). GAL_NEB: how strong the colour cloud of each system is, by tier; NEB_A: its most alpha.
+  const GAL_STARS = { count: { low: 0, balanced: 1800, high: 3600 }, share: [0.5, 0.3, 0.2], near: [7.5, 4.5, 3], far: [11, 7.5, 4.6],
+    px: [1.3, 1.8, 2.5], alpha: [0.32, 0.46, 0.62], drift: [0.002, 0.005, 0.011] };
+  const GAL_NEB = { low: 0, balanced: 1, high: 1.35 }, NEB_A = 0.32;
   const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 1, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
@@ -797,12 +804,15 @@ void main() {
   // becomes (the rings' scale in quad units, rings, haze alpha, ring alpha).
   const GAL_VS = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aS; layout(location=2) in vec4 aI; layout(location=3) in vec4 aCol;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK, uSunK; uniform int uKind;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK, uSunK, uGlow; uniform int uKind;
 ${GAL_FN}
-out vec2 vUV; out vec4 vCol, vI; out float vSeed;
+out vec2 vUV; out vec4 vCol, vI; out float vSeed, vHot; out vec3 vTint;
 void main() {
   vCol = aCol; vUV = aCorner; vI = aI;
   vSeed = dot(aS.xyz, vec3(0.173, 0.291, 0.447));  // a haze's own place in the noise
+  vHot = aI.w;  // a system or sun: how much it is pointed at (0 to 1, eased by the engine)
+  float pk = aCol.z;  // a system's cloud colour, three bytes in one exact float
+  vTint = vec3(floor(pk / 65536.0), mod(floor(pk / 256.0), 256.0), mod(pk, 256.0)) / 255.0;
   vec4 c;
   if (uKind == 0) {
     c = uVP * vec4(aS.xyz + vec3(aCorner.x, aCorner.x * aCol.x + aCorner.y * aCol.y, aCorner.y) * aS.w * uHazeK, 1.0);
@@ -810,7 +820,7 @@ void main() {
     vCol.a = 1.0;
   } else if (uKind == 1) {
     c = uVP * vec4(aS.xyz, 1.0);
-    c.xy += aCorner * aS.w * uSunK * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
+    c.xy += aCorner * aS.w * uSunK * uGlow * (1.0 + 0.2 * vHot) * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
   } else {
     float p = clamp((uComet - aI.x) / 0.5, 0.0, 1.0);
     vec3 head = galaxyAt(aS.x, uGT) + aS.yzw * pow(1.0 - p, 3.0);
@@ -830,7 +840,7 @@ void main() {
 }`;
   const GAL_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vI; in float vSeed; uniform int uKind; uniform vec3 uInk, uHaze; uniform float uLanes, uHazeA; out vec4 o;
+in vec2 vUV; in vec4 vCol, vI; in float vSeed, vHot; in vec3 vTint; uniform int uKind; uniform vec3 uInk, uHaze; uniform float uLanes, uHazeA, uNeb, uGT; out vec4 o;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n2(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -843,17 +853,23 @@ void main() {
     // the night look (uLanes 1): a haze of at most uHazeA alpha, thicker where the system is busy, with dark lanes of two octaves of noise
     vec2 q = vUV * 2.4 + vSeed;
     float lane = 0.65 * n2(q) + 0.35 * n2(q * 2.1 + 7.3), hz = mix(vI.z, uHazeA * (0.35 + 0.65 * clamp(vI.z / 0.22, 0.0, 1.0)) * smoothstep(0.34, 0.52, lane), uLanes);
-    vec3 col = uHaze * exp(-r * r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * hz;
+    vec3 col = uHaze * exp(-r * r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * hz * (1.0 + 0.9 * vHot);
+    // the system's own colour cloud (uNeb 0 draws none): billowy, three octaves, brighter at the middle, a little more for the topic pointed at
+    vec2 w = vUV * 1.7 + vSeed * 3.1;
+    float fb = 0.55 * n2(w) + 0.3 * n2(w * 2.3 + 4.1) + 0.15 * n2(w * 5.1 + 9.7);
+    col += vTint * uNeb * ${NEB_A} * exp(-r * r * 2.8) * (1.0 - smoothstep(0.55, 1.0, r)) * (0.35 + 1.1 * fb) * (1.0 + 0.9 * vHot);
     float fw = fwidth(r) * 1.2, ring = 0.0;
     for (int b = 1; b <= ${GAL_RINGS}; b++) {
       if (float(b) > vI.y + 0.5) break;
       ring = max(ring, 1.0 - smoothstep(0.0, fw, abs(r - vI.x * (0.18 + 0.82 * sqrt(float(b) / vI.y)))));
     }
-    o = vec4((col + uInk * ring * vI.w) * vCol.a, 0.0);
+    o = vec4((col + uInk * ring * vI.w * (1.0 + 1.2 * vHot)) * vCol.a, 0.0);
   } else if (uKind == 1) {
     float d = length(vUV);
     if (d > 1.0) discard;
-    o = vec4(vCol.rgb * (0.9 * exp(-d * d * 14.0) + 0.3 * exp(-d * d * 4.0)) * (1.0 - smoothstep(0.5, 1.0, d)) * vCol.a, 0.0);
+    // a topic's star: a tight core, a soft halo and a wide faint one, breathing a little (the clock stops under reduced motion), brighter when pointed at
+    float breath = 1.0 + 0.06 * sin(uGT * 0.9 + vSeed * 9.0);
+    o = vec4(vCol.rgb * (0.85 * exp(-d * d * 22.0) + 0.32 * exp(-d * d * 5.0) + 0.1 * exp(-d * d * 1.6)) * (1.0 - smoothstep(0.6, 1.0, d)) * vCol.a * breath * (1.0 + 0.7 * vHot), 0.0);
   } else {
     o = vec4(vCol.rgb * pow(vUV.x, 1.6) * (1.0 - smoothstep(0.2, 1.0, abs(vUV.y))) * vCol.a, 0.0);
   }
@@ -884,6 +900,31 @@ void main() {
   vec2 d = gl_PointCoord * 2.0 - 1.0;
   if (dot(d, d) > 1.0) discard;
   o = vec4(vec3(${INK.map((v) => (v / 255).toFixed(3)).join(', ')}) * vA, 0.0);
+}`;
+
+  // The galaxy's faint stars: aP = (place in brain radii from the galaxy's centre, layer + seed); the layer turns round the vertical
+  // axis at its own rate (uRate, rad/s, times the galaxy's clock: it stops with the orbits, and under reduced motion), so the near layers
+  // slide past the far ones; a seed picks each star's brightness, warmth and slow twinkle (uTwinkle 0 under reduced motion).
+  const STAR_VS = `#version 300 es
+layout(location=0) in vec4 aP;
+uniform mat4 uVP; uniform vec3 uCtr, uPx, uAl, uRate; uniform float uRb, uDpr, uGT, uMorph, uTime, uTwinkle;
+out float vA; out vec3 vC;
+void main() {
+  int l = int(aP.w); float seed = fract(aP.w), a = uGT * uRate[l], c = cos(a), s = sin(a);
+  vec4 q = uVP * vec4(vec3(c * aP.x + s * aP.z, aP.y, c * aP.z - s * aP.x) * uRb + uCtr, 1.0);
+  gl_Position = q;
+  gl_PointSize = uPx[l] * uDpr * (0.7 + 0.6 * fract(seed * 13.7));
+  float tw = 1.0 - uTwinkle * 0.3 * (0.5 + 0.5 * sin(uTime * (0.4 + seed) + seed * 40.0));
+  vA = q.w < 0.05 ? 0.0 : uMorph * uAl[l] * (0.35 + 0.65 * fract(seed * 7.9)) * tw * clamp(1.5 - q.w / (uRb * 18.0), 0.4, 1.0);
+  vC = mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.88, 1.0), smoothstep(0.6, 0.95, fract(seed * 3.3)));
+}`;
+  const STAR_FS = `#version 300 es
+precision highp float;
+in float vA; in vec3 vC; out vec4 o;
+void main() {
+  float d = length(gl_PointCoord * 2.0 - 1.0);
+  if (d > 1.0) discard;
+  o = vec4(vC * vA * (1.0 - smoothstep(0.2, 1.0, d)), 0.0);
 }`;
 
   // sync: link every program before returning (the save-picture renderer draws at once); otherwise, with KHR_parallel_shader_compile,
@@ -1083,8 +1124,8 @@ void main() {
     gl.bindVertexArray(null);
     // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
     // (0 systems, 1 suns, 2 comets) and each kind's instance count; `drawn` counts what the last frame drew.
-    let galP = null, galQ = null, clsBuf = null;
-    const gal = [0, 1, 2].map(() => ({ vao: null, buf: null, n: 0 })), drawn = { sys: 0, suns: 0, comets: 0 };
+    let galP = null, galQ = null, clsBuf = null, starP = null, starQ = null, starVao = null, starBuf = null, nStars = 0;
+    const gal = [0, 1, 2].map(() => ({ vao: null, buf: null, n: 0 })), drawn = { sys: 0, suns: 0, comets: 0, stars: 0 };
     // the orbit motes (setMotes, night look only): their program, buffer and VAO, how many, and the steps behind a page
     let moteP = null, moteVao = null, moteBuf = null, nMotes = 0, moteM = 1;
 
@@ -1331,7 +1372,26 @@ void main() {
         gl.bindVertexArray(moteVao);
         gl.drawArrays(gl.POINTS, 0, nMotes);
       }
-      drawn.sys = drawn.suns = drawn.comets = 0;
+      drawn.sys = drawn.suns = drawn.comets = drawn.stars = 0;
+      if (nStars && F.morph > 0 && F.squares) {
+        const su = starP.u;
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(starP.p);
+        gl.uniformMatrix4fv(su.uVP, false, F.VP);
+        gl.uniform3fv(su.uCtr, F.ctr);
+        gl.uniform3fv(su.uPx, GAL_STARS.px);
+        gl.uniform3fv(su.uAl, GAL_STARS.alpha);
+        gl.uniform3fv(su.uRate, GAL_STARS.drift);
+        gl.uniform1f(su.uRb, F.rb);
+        gl.uniform1f(su.uDpr, dpr);
+        gl.uniform1f(su.uGT, F.gt);
+        gl.uniform1f(su.uMorph, F.morph);
+        gl.uniform1f(su.uTime, F.time);
+        gl.uniform1f(su.uTwinkle, F.twinkle);
+        gl.bindVertexArray(starVao);
+        gl.drawArrays(gl.POINTS, 0, nStars);
+        drawn.stars = nStars;
+      }
       if (galP && F.morph > 0) {
         const gu = galP.u;
         gl.blendFunc(gl.ONE, gl.ONE);
@@ -1350,6 +1410,9 @@ void main() {
         gl.uniform1f(gu.uSunK, F.galK);
         gl.uniform1f(gu.uHazeA, F.hazeA);
         gl.uniform1f(gu.uLanes, F.squares);
+        gl.uniform1f(gu.uGlow, F.sunGlow);
+        gl.uniform1f(gu.uNeb, F.neb);
+        gl.uniform1f(gu.uGT, F.gt);
         gal.forEach((g, kind) => {
           if (!g.n || (kind === 2 && !(F.comet < 1))) return;
           gl.uniform1i(gu.uKind, kind);
@@ -1499,7 +1562,31 @@ void main() {
       // the galaxy's look: G.sys, G.suns, G.comets (GAL_UNIT floats an instance; G.nSys, G.nSuns, G.nComets of them) and
       // G.cls, a float a page (0 an ordinary page, 1 a sun, 2 the belt, 3 the drift, 4 the halo; the point shader's aGal)
       // compile the look's program (a lazy first call costs ~70 ms, over the first galaxy frame's 50 ms budget)
-      warm() { if (!galP && !galQ) galQ = start(GAL_VS, GAL_FS); },
+      warm() { if (!galP && !galQ) galQ = start(GAL_VS, GAL_FS); if (!starP && !starQ) starQ = start(STAR_VS, STAR_FS); },
+      // the eased "pointed at" of each system and sun (aI.w of both instance sets): only those two buffers are sent again
+      setHot(G) {
+        [[G.sys, G.nSys], [G.suns, G.nSuns]].forEach(([data, n], k) => {
+          if (!gal[k].buf) return;
+          gl.bindBuffer(gl.ARRAY_BUFFER, gal[k].buf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, n * GAL_UNIT));
+        });
+      },
+      // the faint stars: 4 floats each (place in brain radii, layer + seed); null: none
+      setStars(data) {
+        if (!data) { nStars = 0; return; }
+        starP = starP || (starQ ? finish(starQ) : program(STAR_VS, STAR_FS));
+        if (!starVao) {
+          starVao = gl.createVertexArray();
+          gl.bindVertexArray(starVao);
+          starBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+          attr(0, 4, gl.FLOAT, false, 16, 0);
+          gl.bindVertexArray(null);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        nStars = data.length / 4;
+      },
       setGalaxy(G) {
         galP = galP || (galQ ? finish(galQ) : program(GAL_VS, GAL_FS));
         [[G.sys, G.nSys], [G.suns, G.nSuns], [G.comets, G.nComets]].forEach(([data, n], k) => {
@@ -2945,7 +3032,7 @@ void main() {
     /* ---- style: `style` is the chosen object; SV holds the numbers the frame draws
        with, cross-faded toward the style's over 300 ms ---- */
     // the app's look choices (shape, colour theme, websites, labels) never change which preset a style is, so they never move the camera
-    const LOOKY = new Set(['shape', 'tone', 'sites', 'labels']);
+    const LOOKY = new Set(['shape', 'tone', 'sites', 'labels', 'nodeGlow', 'bloom', 'nodeScale', 'spread']);  // the Brain page's Look menu: these never re-frame the camera
     const presetOf = (s) => PRESETS.find((p) => STYLE_SCHEMA.every((d) => LOOKY.has(d.key) || mergeStyle(DEFAULT_STYLE, p.style)[d.key] === s[d.key]));
     let style = mergeStyle(DEFAULT_STYLE, opts.style);
     if (opts.alive === false) style.alive = false;  // the older option still works
@@ -3525,6 +3612,7 @@ void main() {
         busy = true;
       }
       if (morph > 0 && ORB && awake()) { gT += dt; busy = true; }  // the orbits turn (not under reduced motion; after 2 idle minutes they rest)
+      if (stepHot(dt)) busy = true;
       if (GX && GX.nComets && morph > 0) {  // the new pages' streaks fly for COMET_MS from the galaxy's first frame, once
         if (cometT0 < 0) cometT0 = t;
         cometP = Math.min(1, (t - cometT0) / COMET_MS);
@@ -3601,7 +3689,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, box: style.shape === 'square' ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, box: style.shape === 'square' ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, ctr, rb: Rb, neb: crisp(style) ? GAL_NEB[style.quality] : 0, sunGlow: 0.6 + 0.4 * SV.glow / 0.3, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3731,7 +3819,8 @@ void main() {
       const on = crisp(style), key = on ? style.quality + '|' + N : '';
       if (key === nightKey) return;
       nightKey = key;
-      if (!on) { R.setMotes(null, 0); return; }
+      if (!on) { R.setMotes(null, 0); R.setStars(null); return; }
+      R.setStars(starField(GAL_STARS.count[style.quality]));
       const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), keep = GAL_MOTES.gain(ORB, N, M), rnd = seeded(0x51ed270b);
       const all = new Float32Array(N * M * 3);
       let k = 0;
@@ -3741,6 +3830,18 @@ void main() {
         all[k++] = i; all[k++] = m; all[k++] = seed;
       }
       R.setMotes(all.slice(0, k), M);
+    }
+    // The galaxy's faint stars (the same ones every time: seeded), `n` of them in the layers' shells round the galaxy's centre
+    function starField(n) {
+      if (!n) return null;
+      const rnd = seeded(0x5ca1ab1e), out = new Float32Array(4 * n);
+      for (let i = 0, l = 0, left = Math.round(n * GAL_STARS.share[0]); i < n; i++) {
+        while (left <= 0 && l < 2) left = Math.round(n * GAL_STARS.share[++l]);
+        left--;
+        const r = GAL_STARS.near[l] + (GAL_STARS.far[l] - GAL_STARS.near[l]) * rnd(), z = 2 * rnd() - 1, a = TAU * rnd(), xy = Math.sqrt(1 - z * z);
+        out.set([r * xy * Math.cos(a), r * z, r * xy * Math.sin(a), l + Math.min(0.999, rnd())], 4 * i);
+      }
+      return out;
     }
     function orbits(still) {
       if (ORB) return;
@@ -3775,7 +3876,7 @@ void main() {
     // a still switch), and a class a page for the point shader (sun, belt, drift, halo). Built once; no loop at a frame.
     function lookOf(lay, k, still) {
       const nL = lobes.length, sys = new Float32Array(GAL_UNIT * nL), suns = new Float32Array(GAL_UNIT * nL);
-      const comets = new Float32Array(GAL_UNIT * COMET_CAP), cls = new Float32Array(N), sunOf = new Map();
+      const comets = new Float32Array(GAL_UNIT * COMET_CAP), cls = new Float32Array(N), sunOf = new Map(), hot = new Float32Array(nL);
       let nSys = 0, nSuns = 0, nComets = 0;
       for (let q = 0; q < nL; q++) {
         const r = lay.sys[5 * q + 3];
@@ -3795,7 +3896,7 @@ void main() {
         const an = i * 2.399963, len = 0.8 * Rb;  // a start place out along a golden-angle bearing, a little above the plane
         comets.set([i, Math.cos(an) * len, 0.45 * len, Math.sin(an) * len, (i * 0.6180339 % 1) * 0.5], GAL_UNIT * nComets++);
       }
-      return { sys, nSys, suns, nSuns, comets, nComets, cls, sunLobe, sunOf, count };
+      return { sys, nSys, suns, nSuns, comets, nComets, cls, sunLobe, sunOf, count, hot };
     }
     // the suns' glow in their topics' colours and the comets in vermilion (colors.read, the colour of memory moving);
     // run when the look is built and whenever the palette changes
@@ -3806,9 +3907,30 @@ void main() {
         const c = crisp(style) && style.tone === 'spectrum' ? INK : pal[5 + k] || pal[0];
         GX.suns.set([c[0] / 255, c[1] / 255, c[2] / 255, crisp(style) ? 0.45 : 0.8], GAL_UNIT * q + 8);
       });
+      GX.sunLobe.forEach((k, q) => {  // a system's cloud: its topic's own muted hue under Spectrum, the warm haze under White
+        const c = style.tone === 'spectrum' ? LC0[k] : HAZES.warm;
+        GX.sys[GAL_UNIT * q + 10] = (c[0] << 16) + (c[1] << 8) + c[2];
+      });
       for (let q = 0; q < GX.nComets; q++) GX.comets.set([v[0], v[1], v[2], 1], GAL_UNIT * q + 8);
       R.setGalaxy(GX);
       invalidate();
+    }
+    // The topic pointed at (a page of it, or its sun, or one picked or focused) glows: each system's and sun's `hot` eases to 1 for it and to 0 for the
+    // rest (about 110 ms; at once under reduced motion). True while one still moves.
+    function stepHot(dt) {
+      if (!GX || !morph || !R.setHot) return false;
+      const pointed = hover >= 0 && LOBE[hover] < L ? LOBE[hover] : selected >= 0 && LOBE[selected] < L ? LOBE[selected] : focus, k = reduced ? 1 : 1 - Math.exp(-dt * 9);
+      let moving = false, changed = false;
+      GX.sunLobe.forEach((lobe, q) => {
+        const to = lobe === pointed ? 1 : 0, h = GX.hot[q];
+        if (h === to) return;
+        const next = Math.abs(to - h) < 0.004 ? to : h + (to - h) * k;
+        GX.hot[q] = GX.sys[GAL_UNIT * q + 7] = GX.suns[GAL_UNIT * q + 7] = next;
+        changed = true;
+        if (next !== to) moving = true;
+      });
+      if (changed) R.setHot(GX);
+      return moving;
     }
     // Reduced motion: the stage fades out, `swap` runs at the middle, it fades back in.
     function crossfade(ms, swap) {
@@ -3935,7 +4057,7 @@ void main() {
           const r = [q[0] + 8, q[1] - 9, q[0] + textW(text, 13) + 24, q[1] + 9];
           if (r[2] > W || !roomy(r)) continue;
           boxes.push(r);
-          setPlate(lobePl[sj], text, q[0] + 14, q[1], false, 13, morph, V3 ? LABC[k] : null);
+          setPlate(lobePl[sj], text, q[0] + 14, q[1], false, 13, morph * (pointed >= 0 && k !== pointed ? 0.55 : 1), V3 ? LABC[k] : null);  // the others step back while one is pointed at
           lobePl[sj++].k = k;
         }
       }

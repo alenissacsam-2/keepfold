@@ -99,10 +99,12 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-pill[data-dim] { opacity: 0.4; }
 .bk-pill[data-hidden]:not([data-focus]) { visibility: hidden; }
 .bk-pill :focus-visible, .bk-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* one glass bar at the bottom left holds the zoom buttons and, on the 3D stage, the stage's options (B4) */
-.bk-bar { position: absolute; left: 24px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 48px - 392px); padding: 4px; border-radius: 28px; }
-.bk-zoom { display: flex; align-items: center; }
-.bk-zoom:not(:only-child) { padding-inline-end: 6px; border-inline-end: 1px solid var(--hair2); }
+/* the control rail: a slim vertical glass strip at the right edge, standing on the key (so it clears the ask bar at any width) and stepping left of the picked card.
+   It keeps the class .bk-bar too: tokens.css gives the stage's glass its denser tint and no blur by that name. */
+.bk-rail { position: absolute; right: 24px; bottom: calc(var(--bk-leg-b) + var(--bk-leg-h, 0px) + 12px); z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 28px; transition: translate 300ms var(--bk-spring); }
+.bk[data-picked] .bk-rail { translate: -364px 0; } /* the card is 352 wide at right 24 */
+.bk-rail-sep { width: 24px; height: 1px; margin: 3px 0; border: 0; background: var(--hair2); }
+.bk-zoom { display: flex; flex-direction: column; align-items: center; }
 .bk-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx); cursor: pointer; transition: scale var(--duration-press) var(--ease-fold); }
 .bk-zoom button:active { scale: 0.97; transition-duration: 80ms; }
 .bk-tip { position: absolute; z-index: 6; box-sizing: border-box; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--gc)); box-shadow: var(--cardsh), 0 8px 20px -8px rgb(0 0 0 / 0.5); font-size: 13px; line-height: 1.35; pointer-events: none; animation: bk-fade var(--dur-pop-in) var(--ease-out) backwards; }
@@ -312,10 +314,13 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-top-clusters .bk-link em { flex: none; margin-inline-start: auto; font-style: normal; font-variant-numeric: tabular-nums; color: var(--tx2); }
 .bk-top-clusters .bk-link[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--dot); }
 
-/* ---- the stage's own options (the Memory lens, the full view, the look quality) in a glass pill beside the zoom pill; the 3D views only ---- */
-.bk-stagebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-inline-end: 8px; }
-.bk-stagebar .k-chip { min-height: 44px; padding-inline: 16px; }
-.bk-more { display: grid; place-items: center; min-width: 44px; padding-inline: 0; } /* the menu at the end of the bar: the look quality (an engineering choice, made once) */
+/* ---- the Look menu, the rail's buttons and the header's toggles ---- */
+.bk-more { display: grid; place-items: center; min-width: 44px; padding-inline: 0; }
+.bk .bk-rail-btn, .bk .bk-hbtn { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+.bk-rail-btn:not([aria-pressed="true"]), .bk-hbtn:not([aria-pressed="true"]) { background: transparent; box-shadow: none; }
+.bk .bk-hbtn { background: rgb(var(--gc) / var(--glass-a-stage)); }
+.bk-rail-btn svg, .bk-hbtn svg, .bk-look-btn svg { color: inherit; }
+.bk-hbtn:not([aria-pressed="true"]) { box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1px var(--hair); }
 .bk-more-pos { z-index: 8; }
 /* a menu on the stage is a solid sheet (the stage's matte card, never glass over the names): nothing shows through it, and it opens from the ⋯ it hangs on */
 .bk-more-pop {
@@ -327,34 +332,46 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-look-lab { margin: 0 0 6px 4px; white-space: nowrap; }
 .bk-look .k-seg { height: 44px; padding: 0; background: transparent; box-shadow: none; }
 .bk-look .k-seg button { min-width: 44px; min-height: 44px; border-radius: 22px; }
-@media (hover: hover) and (pointer: fine) { .bk-stagebar .k-chip[aria-pressed="false"]:hover { background: var(--bar); } }
+@media (hover: hover) and (pointer: fine) { :is(.bk-rail, .bk-row) .k-chip:not([aria-pressed="true"]):hover { background: var(--bar); } }
+.bk .bk-look-btn { gap: 8px; min-height: 44px; padding: 0 16px 0 13px; box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1px var(--hair); background: rgb(var(--gc) / var(--glass-a-stage)); }
+/* the Look menu: a night glass sheet that opens from its button (origin from Base UI), the rows a label and a control */
+.bk-look-pop { width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px 14px; background: rgb(var(--gc) / 0.82); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); box-shadow: inset 1px 1px 0 var(--stage-hl), 0 0 0 1px var(--hair2), 0 18px 40px -14px rgb(0 0 0 / 0.65); }
+.bk-look-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+.bk-look-h { margin: 0; font-size: 13px; }
+.bk-lrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.bk-lrow-l { margin: 0; white-space: nowrap; }
+.bk-lrow .k-seg { height: 36px; padding: 3px; }
+.bk-lrow .k-seg > button { min-width: 36px; min-height: 30px; padding: 0 11px; font-size: 13px; border-radius: 15px; }
+.bk .bk-look-full { display: none; width: 100%; margin-top: 8px; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .bk-look-pop { background: var(--cardbg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* the header's two round toggles need room: below 1400 px they live in the Look menu, and the Look button is its icon alone */
+@media (max-width: 1399.98px) { .bk-look-btn span { display: none; } .bk .bk-look-btn { width: 44px; padding: 0; justify-content: center; } }
+@media (max-width: 1399.98px) { .bk .bk-hbtn { display: none; } .bk .bk-look-full { display: block; } }
 /* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's bar
    and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
    the map views, where it only blurred the key's last line */
 @media (min-width: 768px) {
   .bk { --bk-leg-b: 112px; } /* the key's bottom edge: above the ask bar; the card above it ends --bk-leg-h (the key's height, Legend.tsx) and 12 px higher */
   .bk[data-full] { --bk-leg-b: 26px; }
-  .bk-bar { bottom: 112px; }
-  .bk[data-full] .bk-bar { bottom: 26px; }
   :root[data-stage-dark] .ks::after { display: none; }
 }
 /* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
 @media (min-width: 768px) and (max-width: 1099.98px) {
-  .bk-bar { max-width: calc(100% - 48px); }
   .bk { --bk-leg-b: 176px; }
   .bk[data-full] { --bk-leg-b: 26px; }
 }
+/* a phone: the rail (the full view and the slice menu; no zoom, a phone pinches) stands at the right, above the card's sheet when one is open */
 @media (max-width: 767.98px) {
-  .bk-bar { left: 12px; right: 12px; bottom: 8px; max-width: none; justify-content: center; }
-  .bk-bar:not(:has(.bk-stagebar)) { display: none; } /* the map has only the zoom buttons: a phone pinches */
+  .bk-rail { right: 12px; bottom: 16px; }
+  .bk[data-picked] .bk-rail { translate: 0 0; bottom: calc(108px + 36dvh + 8px); }
+  .bk-rail:not(:has(.bk-rail-btn)) { display: none; }
+  .bk-zoom + .bk-rail-sep { display: none; }
 }
 /* the full view: the stage covers the sidebar, the title, the filter, the key and the ask bar; the card and the stage's own pills stay */
 .bk[data-full] { z-index: var(--z-raised); }
 .bk[data-full] .bk-top, .bk[data-full] .bk-legend, .bk[data-full] .bk-rails { display: none; }
 .bk[data-full] .bk-stage3d.bk-view { top: 0; bottom: 0; left: 0; --brain-crumbs-left: 24px; --brain-crumbs-top: 24px; }
-.bk[data-full] .bk-bar { max-width: calc(100% - 48px); }
 .bk[data-full] .bk-card { top: 24px; max-height: calc(100dvh - 48px); }
-@media (max-width: 767.98px) { .bk[data-full] .bk-bar { bottom: 16px; } }
 /* the List fills the page to the bottom: the "As of" chip (the map views show it) would sit over its rows, so the List leaves it out */
 :root[data-brain-list] .ks-asof { display: none; }
 /* the List shows the notice in its own filter row (Notices inline), at the row's end: a float would cover the title or the rows in a language that sets its lines taller (I5) */

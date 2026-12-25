@@ -1,6 +1,5 @@
-import { Maximize, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '../../kit';
+import StageRail from './StageRail';
 import { langOf, t, tn } from '../../i18n';
 import { REDUCE, useMedia } from '../../hooks';
 import { useStore } from '../../store';
@@ -229,13 +228,7 @@ export default function Map2D({ D }: { D: BrainData }) {
         </button>
       ))}
       {!L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <div className="bk-bar k-glass">
-        <div className="bk-zoom" role="group" aria-label={t('Zoom')}>
-          <button type="button" aria-label={t('Zoom in')} onClick={() => eng.current?.zoomBy(1.25)}><Icon icon={Plus} size={18} /></button>
-          <button type="button" aria-label={t('Zoom out')} onClick={() => eng.current?.zoomBy(1 / 1.25)}><Icon icon={Minus} size={18} /></button>
-          <button type="button" aria-label={t('Fit the map')} onClick={() => eng.current?.reset()}><Icon icon={Maximize} size={18} /></button>
-        </div>
-      </div>
+      <StageRail zoom={{ in: () => eng.current?.zoomBy(1.25), out: () => eng.current?.zoomBy(1 / 1.25), fit: () => eng.current?.reset(), fitWord: t('Fit the map') }} />
     </div>
   );
 }

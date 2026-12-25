@@ -8,11 +8,11 @@ import { SOUND_NAMES, VOLUMES, createEngine, parseOpts } from '../src/sound.ts';
 
 test('the Brain look: an empty key is squares in Spectrum, all labels, websites shown; bad values fall back', () => {
   assert.deepEqual(parseLook(null), LOOK_DEFAULT);
-  assert.deepEqual(LOOK_DEFAULT, { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true, ground: 'night' });
+  assert.deepEqual(LOOK_DEFAULT, { shape: 'square', tone: 'spectrum', labels: 'atlas', sites: true, ground: 'night', glow: 'normal', size: 'normal', spread: 'normal', spin: true });
   assert.equal(parseLook('{"tone":"ember"}').tone, 'spectrum'); // the removed orange theme reads as the default
   assert.deepEqual(parseLook('{"shape":"cube","tone":"neon","labels":"hover","sites":"yes"}'), LOOK_DEFAULT);
   assert.deepEqual(parseLook('not json'), LOOK_DEFAULT);
-  assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false, ground: 'night' });
+  assert.deepEqual(parseLook('{"shape":"square","tone":"white","labels":"clusters","sites":false}'), { shape: 'square', tone: 'white', labels: 'clusters', sites: false, ground: 'night', glow: 'normal', size: 'normal', spread: 'normal', spin: true });
 });
 
 test('packing a look keeps the quality that store.ts keeps in the same object, and drops a key at its default', () => {
@@ -21,7 +21,7 @@ test('packing a look keeps the quality that store.ts keeps in the same object, a
   assert.deepEqual(JSON.parse(packLook(raw, LOOK_DEFAULT)), { quality: 'high' });
   assert.equal(packLook('{"shape":"dot"}', LOOK_DEFAULT), null); // nothing left: the key is removed
   assert.equal(packLook('garbage', LOOK_DEFAULT), null);
-  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, tone: 'white' }), { shape: 'square', tone: 'white', labels: 'atlas', sites: true });
+  assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, tone: 'white' }), { shape: 'square', tone: 'white', labels: 'atlas', sites: true, nodeGlow: 0.3, bloom: 0.35, nodeScale: 1, spread: 1 });
 });
 
 test('the app look: only what differs from the default is stored, bad values are the default', () => {
@@ -88,4 +88,15 @@ test('the Brain ground: night by default, vellum is kept, a bad value is night',
   assert.deepEqual(JSON.parse(packLook('{"quality":"high"}', { ...LOOK_DEFAULT, ground: 'vellum' })), { quality: 'high', ground: 'vellum' });
   assert.equal(packLook('{"ground":"vellum"}', LOOK_DEFAULT), null);
   assert.deepEqual(lookStyle({ ...LOOK_DEFAULT, ground: 'vellum' }), lookStyle(LOOK_DEFAULT)); // the engine never sees it
+});
+
+test('the Brain page\'s Look menu: glow, size, spread and turning are kept when they differ, bad values are the default, and the engine gets numbers', () => {
+  const l = parseLook('{"glow":"more","size":"less","spread":"more","spin":false}');
+  assert.deepEqual([l.glow, l.size, l.spread, l.spin], ['more', 'less', 'more', false]);
+  assert.deepEqual(parseLook('{"glow":"loud","size":3,"spread":null,"spin":"no"}'), LOOK_DEFAULT);
+  assert.deepEqual(JSON.parse(packLook('{"quality":"low"}', l)), { quality: 'low', glow: 'more', size: 'less', spread: 'more', spin: false });
+  assert.equal(packLook(packLook(null, l), LOOK_DEFAULT), null); // Reset drops them all
+  const st = lookStyle(l);
+  assert.ok(st.nodeGlow > lookStyle(LOOK_DEFAULT).nodeGlow && st.nodeScale < 1 && st.spread > 1);
+  assert.equal('spin' in st, false); // the turning goes to the engine's setSpin, not its style
 });

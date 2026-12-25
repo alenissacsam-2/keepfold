@@ -1,9 +1,5 @@
-import { Popover } from '@base-ui/react/popover';
-import { Ellipsis, Maximize, Maximize2, Minimize2, Minus, Plus, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { announceLater } from '../../feedback';
-import { Chip, Icon, Seg } from '../../kit';
-import Tip from '../../Tip';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { dapi } from '../api';
@@ -16,8 +12,9 @@ import { useHits } from './hits';
 import { useMesh } from './mesh';
 import { enginePages, siteWords } from './model';
 import { keptLastHour } from './rules';
-import ViewMenu from './ViewMenu';
-import { bk, LOOKS, pick, setLook, toggleFull, toggleLens, unpick, type Look, type View } from './store';
+import StageRail from './StageRail';
+import { brainLook, setBrainLook } from './look';
+import { bk, pick, unpick, type View } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The 3D stage: the brain or the galaxy, drawn by the engine (host.ts) in the div this renders empty. What React keeps is the
@@ -29,54 +26,19 @@ const galaxyOf = (v: View) => v === 'galaxy';
 /** The pages with a `fresh` flag for the engine: kept in the last hour, the only ones that get a streak in the galaxy. */
 const freshOf = (D: BrainData, pages: ReturnType<typeof enginePages>) => { const now = Date.now(); return pages.map((p) => ({ ...p, fresh: keptLastHour(D.L.kept[D.at.get(p.id) ?? -1], now) })); };
 const KEY = { in: '+', out: '-', fit: '0' };
-const LOOK_WORD: Record<Look, () => string> = { low: () => t('Low'), balanced: () => t('Balanced'), high: () => t('High') };
 /** The boxes the stage's labels keep off: the title, the tools, the card, the key and the bottom bar, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-rails, .bk-bar')) {
+  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-rails, .bk-rail')) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }
   return out;
 }
 
-// the lens and full view over the stage; the look quality (an engineering choice, picked once) is in the menu at the end, opening upward inside the stage so it wears the night
-function StageBar({ s, room, D }: { s: ReturnType<typeof bk.get>; room: HTMLElement | null; D: BrainData }) {
-  return (
-    <div className="bk-stagebar" role="group" aria-label={t('Stage options')}>
-      <Tip label={t('Memory lens (R)')} side="top"><Chip icon={Sparkles} selected={s.lens} aria-keyshortcuts="R" onClick={toggleLens}>{t('Memory lens')}</Chip></Tip>
-      <Tip label={t('Full view (E), Esc leaves')} side="top"><Chip icon={s.full ? Minimize2 : Maximize2} selected={s.full} aria-keyshortcuts="E" onClick={toggleFull}>{t('Full view')}</Chip></Tip>
-      <Popover.Root>
-        <Popover.Trigger className="k-chip bk-more" aria-label={t('Look quality')}><Icon icon={Ellipsis} size={18} /></Popover.Trigger>
-        <Popover.Portal container={room}>
-          <Popover.Positioner className="bk-more-pos" side="top" align="start" sideOffset={10} collisionAvoidance={{ side: 'none', align: 'shift' }}>
-            <Popover.Popup className="bk-more-pop" aria-label={t('Look quality')}>
-              <p className="t-label bk-look-lab" aria-hidden="true">{t('Look quality')}</p>
-              <div className="bk-look"><Seg label={t('Look quality')} value={s.look} onChange={(v) => setLook(v as Look)} items={LOOKS.map((id) => ({ id, label: LOOK_WORD[id]() }))} /></div>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-      <ViewMenu D={D} room={room} />
-    </div>
-  );
-}
-
-function ZoomPill({ press }: { press: (key: string) => void }) {
-  return (
-    <div className="bk-zoom" role="group" aria-label={t('Zoom')}>
-      <button type="button" aria-label={t('Zoom in')} onClick={() => press(KEY.in)}><Icon icon={Plus} size={18} /></button>
-      <button type="button" aria-label={t('Zoom out')} onClick={() => press(KEY.out)}><Icon icon={Minus} size={18} /></button>
-      <button type="button" aria-label={t('Fit the whole brain')} onClick={() => { unpick(); press(KEY.fit); }}><Icon icon={Maximize} size={18} /></button>
-    </div>
-  );
-}
-
 export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
   const s = useStore(bk);
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
-  const [room, setRoom] = useState<HTMLElement | null>(null); // the stage, for the look-quality menu to open in
-  const stage = useCallback((el: HTMLDivElement | null) => { box.current = el; setRoom(el); }, []);
   const [tip, setTip] = useState<{ id: string; x: number; y: number; site?: any } | null>(null);
   const hits = useHits(D), galaxy = galaxyOf(s.view), mesh = useMesh(D.m.blob);
   const latest = useRef(D); // the engine's callbacks read the newest data, though the engine is made for one blob
@@ -101,6 +63,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
         },
         onCluster(l: any) { if (l && latest.current.clusterAt.has(String(l.id)) && bk.get().sel?.id !== l.id) pick({ kind: 'cluster', id: String(l.id) }); },
         onCrumbs(cr: any[]) { if (cr.length > 1) deep = true; else if (deep) { deep = false; unpick(); } }, // Esc, 0 or the first crumb on the stage: the card goes too
+        onSpin(on: boolean) { if (on !== brainLook.get().spin) setBrainLook({ spin: on }); }, // the engine's own S key says it too
         onMode(m: string) { if ((m === 'memory') !== bk.get().lens) bk.set({ lens: m === 'memory' }); }, // the engine's own R key (the stage focused) says it too
         onView(v: string) { if (v !== 'galaxy' && galaxyOf(bk.get().view)) bk.set({ view: 'brain' }); }, // the engine lost WebGL2: it fell back to the brain
       });
@@ -213,15 +176,12 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
   const press = (key: string) => host.current?.querySelector<HTMLElement>('[role=application]')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   const w = box.current?.clientWidth ?? 0, i = tip && !tip.site ? D.at.get(tip.id) : undefined;
   return (
-    <div className="bk-stage3d bk-view" ref={stage} hidden={hidden} data-look={galaxy ? 'galaxy' : 'brain'}>
+    <div className="bk-stage3d bk-view" ref={box} hidden={hidden} data-look={galaxy ? 'galaxy' : 'brain'}>
       <div className="brain-host" ref={host} />
       {tip && i !== undefined && <HoverCard D={D} i={i} x={tip.x} y={tip.y} w={w} />}
       {tip?.site && <SiteTip n={tip.site} x={tip.x} y={tip.y} w={w} />}
       {!D.L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
-      <div className="bk-bar k-glass">
-        <ZoomPill press={press} />
-        <StageBar s={s} room={room} D={D} />
-      </div>
+      <StageRail D={D} zoom={{ in: () => press(KEY.in), out: () => press(KEY.out), fit: () => { unpick(); press(KEY.fit); }, fitWord: t('Fit the whole brain') }} />
     </div>
   );
 }
