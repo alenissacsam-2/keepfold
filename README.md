@@ -34,9 +34,16 @@
 **Keepfold is a memory for your AI apps that lives on your own computer: the AI apps you connect, such as Claude, Cursor and Codex, read from it and add to it, so a new chat can start from what you already told them.**
 
 <p align="center">
-  <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download Keepfold for Windows</a></b><br>
-  Free. One file. No account. Windows 10 and 11.<br>
-  From Keepfold 0.7.0 there is also an app for Macs with Apple silicon and for Ubuntu: see <a href="#install">Install</a>.
+  <b>Studying? Personal? Teams?</b> Start with <a href="#who-it-is-for">Who it is for</a>.
+</p>
+
+<p align="center">
+  <b><a href="https://github.com/alenissacsam-2/keepfold/releases/latest/download/KeepfoldSetup.exe">Download for Windows</a></b>
+  &nbsp;|&nbsp;
+  <b><a href="#on-a-mac-from-keepfold-070">Download for Mac</a></b>
+  &nbsp;|&nbsp;
+  <b><a href="#on-ubuntu-from-keepfold-070">Download for Ubuntu</a></b><br>
+  Free. One file. No account. Windows 10 and 11, macOS 14+ on Apple silicon, Ubuntu 24.04+.
 </p>
 
 Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edges, and please [open an issue](https://github.com/alenissacsam-2/keepfold/issues) when something breaks. Questions, ideas and your setup go in [Discussions](https://github.com/alenissacsam-2/keepfold/discussions), which also has a Students section (Hindi, Malayalam and English welcome).
@@ -376,11 +383,11 @@ Keepfold is its own Windows app: a window and a tray icon. The window shows a pa
 - **Browsing:** after your first import, new history comes in by itself every 10 minutes while the app runs, since browsers keep only about 90 days. The local model checks new page titles only while the computer is idle and the model is already loaded.
 - **Chat:** never uses a cloud model. **Attach a file** to ask about a PDF, Word or text file; **Save to your brain** imports it. Questions about your own record ("what's due?", "summarize my week", "which sites did I visit this month?") are answered from Keepfold's data, even with no model.
 - **Review:** at most five cards a day (**Today's 5**): lines that may steer an AI, teaching rules a chat suggested, lines that clash, corrections you repeated, decisions from your commit messages. Keys: J and K move, Y approves, N dismisses.
-- **Night filing** *(0.9.0, off until you run `keepfold night on`)*: while the app is open, it files new pages and imported chats it is sure about into your topics, and a coding agent's session goes with your projects. The rest become **Unsorted chats** cards in Review: approve, rename or decline a new topic, file chats in a batch, or choose a topic for one chat. Nothing on a card changes until you click.
-- **Tonight** (the start page between 8 p.m. and 4 a.m.): your day hour by hour, Today's 5, what each AI app saved today with one **Undo** per chat, and what is due tomorrow. *(0.9.0)* When an AI app saves something to your memory, a note pops up with **Undo** for an hour, and Tonight's **Saves** list keeps every save of the day with its own **Undo**.
+- **Night filing** *(0.9.0, on unless you run `keepfold night off`)*: while the app is open, it files new pages and imported chats it is sure about into your topics, and a coding agent's session goes with your projects. The rest become **Unsorted chats** cards in Review: approve, rename or decline a new topic, file chats in a batch, or choose a topic for one chat. Nothing on a card changes until you click.
+- **Wrap-up** (its own place in the sidebar, once called Tonight): what was kept today, Today's 5, what each AI app saved today with one **Undo** per chat, what is due tomorrow and what the night shift did. *(0.9.0)* When an AI app saves something to your memory, a note pops up with **Undo** for an hour, and Wrap-up's **Saves** list keeps every save of the day with its own **Undo**.
 - **Agent X-ray:** what Keepfold told each AI app in its first calls. **Pin** a line to serve it in every chat, **Mute** one to never serve it, choose what each app may read, and **Dry run** a message.
 - **Local model:** pick, load, test and download models; an optional slower **Model for background work** handles browsing imports.
-- **Home page tabs** (also `keepfold dashboard`): Home, Brain, Library, You, Timeline, Ideas, Help, and Study once your vault has a concept, a test or a grade. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
+- **Pages** (the app's sidebar on a computer, a tab bar on a phone; `keepfold dashboard` opens it): Home, Brain, Chat, Study (the Studying edition only), Needs you, Wrap-up and Vault & Settings. The offline **Export snapshot** holds Home, Brain and, for students, Study. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
 - **Study:** a test's readiness forecast stays hidden until Keepfold has 30 checked reviews to calibrate it. `keepfold today --minutes 30` cuts the plan to fit; `/keepfold mock paper 30` builds a timed paper from your weak spots; `/keepfold sweep` asks 10 cold questions with "how sure? 1-4"; `keepfold digest` suggests topics for imported chats (a yes is never a grade).
 
 ## Using it

@@ -26,12 +26,21 @@ Keepfold looks for the page or line, then for the text of it in each store it ow
 - **The working files under `.keepfold/`:** the search log, the X-ray, the local Chat's history and the other ledgers.
 - **Chat transcripts Keepfold keeps itself**, under `~/.keepfold/claude-chat`. They are swept, or deleted when the page you forget is that chat's own page. A forgotten chat is marked so a re-import skips it.
 - **The search index** (`.keepfold/index.db`). The page is dropped and the freed space is scrubbed. If the file cannot be scrubbed, it is deleted and built again.
+- **Temp files from interrupted writes** (`.<name>.<8 characters>.tmp`, over 10 minutes old) in the vault folder, `.keepfold/` and `.keepfold/tmp` that hold the text; the receipt counts them. A younger one that holds it (a write still running) stays, and the receipt's "cannot remove" list names it.
 - **Search vectors** for the page, in every model's copy, including the raw vector files.
 - **The night ledger** (`.keepfold/night.sqlite`), which holds ids and hashes, never text. The page's rows and its chats' rows go.
 - **The databases themselves.** They are compacted (`VACUUM`, with the write-ahead log emptied) so a deleted row does not stay in free space.
 - **Damaged copies** Keepfold moved aside earlier (`*.damaged-*`). They cannot be cleaned safely, so they are deleted. Live stores are rebuilt from your pages.
 - **The rules files** Keepfold writes your pinned core into for other AI apps (Cursor, VS Code, Codex's `AGENTS.md`). They are rewritten, and the receipt names each.
 - **The forget list** (the tombstone ledger). This one adds something rather than removing it: Keepfold writes keyed fingerprints of the forgotten page, phrases and line to `events/<year>/<month>/redact.jsonl`. It never writes the text. The fingerprints are why importing the same export again leaves the thing out, why every read of the log shows `[forgotten]`, and why restoring an older backup or syncing another device forgets it again. They are made with a key kept outside the vault, in your system's credential store.
+
+### Derived copies and a stopped forget
+
+Some things Keepfold writes rest on a page: an about-me line it took from a chat, a week or month rollup that lists your notes. Keepfold keeps a link for each, made of ids only (a `derived_from` log event; a rollup page is its own link). When you forget a page, every item that rested on it is flagged for your review (a `derived_flag` event), the receipt names them ("flagged for your review"), and `keepfold forget` shows the count in its confirmation first. Keepfold does not rewrite them: they may still repeat what you forgot in other words. Review them, or forget them too. A flagged rollup rebuilt without the forgotten page clears its own flag.
+
+The forgotten phrases go on the forget list before any page or line is removed, so a forget that is cut off (power loss, a crash, a closed window) is finished by Keepfold's next periodic pass, which also deletes the chat transcripts a stopped forget left.
+
+A page that is a link (a symlink) is forgotten by removing the link. The file it points to is yours and is not touched; the receipt says where it is.
 
 ### The name sweep
 
@@ -103,6 +112,7 @@ Keepfold names these in the receipt. Where something can be done, it is listed h
 | **Raw exports and files you imported**, under `raw/` or in Downloads. | They are the original files. | Delete them. The receipt lists each raw file a page was made from. |
 | **Rules-file backups** (`*.keepfold-<date>.bak`) beside AI apps' rules files, when they still hold the text. | They are older copies that existed before the rewrite. | Delete them, and check the rules files the receipt names. |
 | **Watched folders and Zotero.** They keep their files, and Keepfold keeps their paths so an unchanged file is not read again. | Keepfold does not edit your source files. | Delete the file there, or stop watching its folder. A file that changes later comes in without the forgotten text. |
+| **Sync bundles not yet applied by every device.** With Keepfold's own sync, a forget on one computer reaches the others at their next sync. | Until every device has applied it, a bundle in the sync folder can still hold the forgotten text, as ciphertext only your own devices can open. | `keepfold forget` says so. Run `keepfold sync now` on each computer; applied bundles are deleted from the folder. |
 | **A synced folder's history.** OneDrive, Dropbox, iCloud and similar keep versions and a recycle bin. | They sit outside the program. | Clear them in that service. |
 | **Your own pages that still mention it.** | Keepfold leaves what you wrote and lists those pages. | Edit them. |
 | **Text too short or common to sweep.** | Sweeping "Python" from every chat would remove other things too. | Edit by hand where the receipt says. |
@@ -119,7 +129,7 @@ Keepfold names these in the receipt. Where something can be done, it is listed h
   - A `//forget:` forgets a line about you, not a page. For a page, use the command.
   - The hook that reads your prompt treats the line as your own words. A `//forget:` that a model sends over MCP, or that comes from an imported chat, only proposes: it becomes a Review card and retires nothing.
 - **Review.** The `//forget:` card, as above.
-- **MCP.** There is no forget tool. An AI app cannot erase for you. It can retire a line with `keepfold_patch`, which moves the line to `## Past` and keeps history, and that is not a forget. Only `keepfold forget`, the `//forget:` line you type and the Review card sweep every store.
+- **MCP.** There is no forget tool. An AI app cannot erase for you. It can retire a line with `keepfold_patch`, which moves the line to `## Past` and keeps history, and that is not a forget. Only `keepfold forget`, the `//forget:` line you type and the Review card sweep every store. What an AI app writes after you forget is checked against the same list; your own typing is not. A forgotten phrase in an AI app's write becomes `[forgotten]`, and the reply's `next` says "A forgotten phrase was left out." An AI app cannot cancel a pending `//forget`; only the Undo click in the Keepfold app does.
 
 ## Related
 

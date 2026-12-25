@@ -1,0 +1,44 @@
+# Vault format
+
+Your vault is a folder of Markdown pages with YAML front matter, plus an append-only event log. Nothing else is the truth: search indexes and levels are rebuilt from these two. The promise that this only grows is in [STABILITY.md](STABILITY.md).
+
+## Folders
+
+Keepfold stamps the vault with `.keepfold/format.json`: `format: 1` is one folder per kind (`concepts/`, `people/`, `notes/` ...), `format: 2` is the room folders. A newer Keepfold's stamp makes an older one read-only. Page ids and links are the same in both layouts, and `keepfold vault move-to-rooms` moves one into the other (`--undo` goes back).
+
+| Room folder | Holds |
+|---|---|
+| `1-me/` | the `me/` pages about you: profile, core, setup, goals, preferences, personality, voice, the teaching contract |
+| `2-wants/` | `applications/`, `tracks/`, `loops/` |
+| `3-projects/` | `projects/`, `decisions/` |
+| `4-knowledge/` | `concepts/`, `areas/`, `domains/`, `mistakes/`, `problems/`, `assessments/`, `sessions/` |
+| `7-people/` | one page per person |
+| `8-episodes/` | `resources/`, `notes/`, `journal/` and `chats/` (saved AI chats) |
+| `9-machine/` | `rollups/`, the week, month and year summaries Keepfold writes |
+
+Also in the vault: `browse/` (browsing pages; `browse/private/` is never served), `events/`, `inbox.md`, `catalog.yaml`, `Today.md`, `index.md`, `log.md`, and `.keepfold/` (working files: the index and vector caches, the format stamp, ledgers, backups). A rebuilt cache can be deleted; the pages and `events/` cannot.
+
+## Pages
+
+One file per page, named by its id (`arrays-basics.md`). Front matter always has `id` and `title`; the other keys depend on the kind (a concept has `parent`, `domain`, `aliases`, `requires`, `mistakes`; a loop has `status`, `due`, `blocker`, `remind_at`; a decision has `status`, `review_on`; a page may be `private: true`, and a people page is private unless it says `private: false`). Links are `[[id]]`. A claim line on a me/ page ends with a block id such as `^c-ab2cd`, and a line that was replaced moves to `## Past` with `(until DAY)`.
+
+The only properties Keepfold itself writes into a page are **`keepfold_status`** and **`keepfold_next`**, on concepts. The vault code treats them as tool-owned (`TOOL_PROPS`), and `keepfold sync resolve` ignores them when it compares a conflict copy.
+
+## Events
+
+`events/YYYY/MM/<session>.jsonl`: one JSON object per line, `schema: 1`, appended once under the vault lock and fsynced. A reader skips a torn last line and repairs it on the next append.
+
+| Field | Who sets it |
+|---|---|
+| `id` (a ULID), `ts` (UTC), `day` (local date, rolling over at 04:00), `session`, `kind`, `mode`, `object`, `ref`, `schema` | the server |
+| `source` (`tutor`, `external`, `self`, `imported`, `run`, `safety_net`; history only, every source counts the same), `predicted_p`, `grader.client` | the server, never from a tool call |
+| `grader.model` | the AI app, self-reported |
+| `verdict`, `question`, `learner_answer`, `confidence`, `hints`, `payload` and the other tool fields | the caller, validated |
+
+An event is never edited. A mistake is undone by a `void` event, a renamed concept by a `remap`, and a forget by rewriting the text out and adding a keyed fingerprint to the `redact` ledger (never the text).
+
+## What is derived and never stored
+
+Levels (Not started, Unverified, Learning, Needs refresh, Solid), the next review date, due lists, forecasts, ratings, rollup counts, the Brain's layout and every number on a dashboard are folds over the events, computed when asked. `keepfold replay` recomputes them. The search index (`.keepfold/index.db`) and the vector store are caches built from the pages. A note never holds a derived number, apart from the two tool-owned properties above, which `keepfold_end` rewrites from the same fold.
+
+Every change to the vault goes through `keepfold.vault`: a page is written by lock, temp file and `os.replace`, an event by one appended line under the lock.
