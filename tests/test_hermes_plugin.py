@@ -525,8 +525,14 @@ def test_package_is_standalone_and_outside_the_root_project():
 
 
 @pytest.mark.slow
-def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path):
+def test_real_keepfold_prefetch_and_sync_turn(mod, tmp_path, monkeypatch):
     kf = shutil.which("keepfold") or str(Path(sys.executable).parent / "keepfold.exe")
+    # the child `keepfold mcp` inherits this env: a home of its own, so it never reads or writes
+    # the machine's real ~/.keepfold (whose edition can hide keepfold_patch). No browser here.
+    kf_home = tmp_path / "kf-home"
+    kf_home.mkdir()
+    monkeypatch.setenv("USERPROFILE", str(kf_home))
+    monkeypatch.setenv("HOME", str(kf_home))
     if not Path(kf).exists() and not shutil.which(kf):
         pytest.skip("the keepfold program is not installed here")
     vault = tmp_path / "vault"
