@@ -110,6 +110,38 @@ def export_context_cmd(
     return None
 
 
+@export_app.command("proof")
+@cli_command
+def export_proof_cmd(
+    out: Annotated[
+        Path | None,
+        typer.Option(help="File to write (outside the vault); default keepfold-proof.<format>."),
+    ] = None,
+    fmt: Annotated[str, typer.Option("--format", help="md or html.")] = "md",
+    vault: VaultOpt = None,
+) -> None:
+    """A document of what you have really learned, to review before you share it.
+
+    Per topic: its level, the checked passes behind it, the last checked date and your imported
+    practice. A topic with no checked pass is never Solid. Private topics stay out."""
+    from keepfold import export_context as ec
+    from keepfold import proof_export
+    from keepfold.events import local_day
+    from keepfold.vault import VaultError
+
+    refuse_if_excluded("export")
+    if fmt not in ("md", "html"):
+        raise VaultError("invalid_argument", "--format must be md or html.")
+    v = open_vault(vault)
+    target = ec.check_target(out or Path.cwd() / f"keepfold-proof.{fmt}", v)
+    now = datetime.now(UTC)
+    rows, bare = proof_export.build_rows(v, now)
+    make = proof_export.markdown if fmt == "md" else proof_export.page
+    target.write_bytes(make(rows, bare, local_day(now)).encode())
+    typer.echo(f"wrote {target} ({len(rows)} topics)")
+    typer.echo(proof_export.REVIEW_NOTE)
+
+
 def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool) -> None:
     """Refuse a bad destination or flag mix before any prompt."""
     from keepfold import export_notes

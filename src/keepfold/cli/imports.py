@@ -255,6 +255,23 @@ def _import_hermes(home: Path | None, *, given: str | None, dry_run: bool, vault
         typer.echo(line)
 
 
+def _import_submissions(file: str | Path | None, *, dry_run: bool, vault) -> None:
+    """`keepfold import submissions <file>`: LeetCode, HackerRank or generic practice records."""
+    from keepfold.importers import submissions
+    from keepfold.vault import VaultError
+
+    if file is None:
+        raise VaultError(
+            "invalid_argument", "Give the export file: keepfold import submissions FILE."
+        )
+    r = submissions.run(open_vault(vault), Path(file), dry_run)
+    typer.echo(
+        f"{r['platform']}: {r['rows']} submissions, {r['new']} new evidence, {r['same']} "
+        f"already imported, {r['unlinked']} with no concept (page only), "
+        f"{r['skipped']} rows skipped{_dry_note(dry_run)}"
+    )
+
+
 def _detect_kinds(path: Path | None, source: str | None) -> list[str]:
     """The kinds of import in `path` (or the one --source names); raise when none."""
     from keepfold import importers
@@ -435,13 +452,18 @@ ImportPath = Annotated[
         "`keepfold import --source supermemory <file>` (or mem0, paste, zep, "
         "mempalace, basicmem, cogx, letta, langmem, memobase, memos, redis) reads "
         "another memory tool's export; "
+        "`keepfold import submissions <file>` reads a LeetCode, HackerRank or generic "
+        "CSV/JSON export of your practice; "
         "`keepfold import undo <batch>` takes a run back."
     ),
 ]
 
 ImportBatch = Annotated[
     str | None,
-    typer.Argument(help="For `keepfold import undo`: the batch id an import run printed."),
+    typer.Argument(
+        help="For `keepfold import undo`: the batch id an import run printed. For "
+        "`keepfold import submissions`: the export file."
+    ),
 ]
 
 ImportSource = Annotated[
@@ -509,6 +531,7 @@ ImportTier = Annotated[
         "keepfold import ~/Downloads/chatgpt-export.zip",
         "keepfold import ~/notes --dry-run",
         "keepfold import undo BATCH_ID",
+        "keepfold import submissions leetcode.json --dry-run",
     ),
 )
 @cli_command
@@ -543,6 +566,10 @@ def import_cmd(
     # `keepfold import hermes`: the word is the source unless a folder or file has that name
     if source == "hermes" or (source is None and path == Path("hermes") and not path.exists()):
         _import_hermes(home, given=given, dry_run=dry_run, vault=vault)
+        return
+    # `keepfold import submissions FILE`: the word is the kind unless a file has that name
+    if source is None and path == Path("submissions") and not path.exists():
+        _import_submissions(batch, dry_run=dry_run, vault=vault)
         return
     kinds = _detect_kinds(path, source)
     _refuse_tier_for_untiered(kinds, given, private)
