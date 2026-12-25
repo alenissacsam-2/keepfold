@@ -23,7 +23,7 @@ from keepfold import (
     render,
     unlock,
 )
-from keepfold.catalog import page_slug
+from keepfold.catalog import legacy_slug, page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
 from keepfold.index import TRUNCATED, _wrap
@@ -709,6 +709,9 @@ class StudyTools:
             raise invalid("new_mistake.title needs at least one letter or digit.")
         domain = self.catalog.entries[cid].domain if cid in self.catalog.entries else ""
         mid = (f"{domain}.{slug}" if domain else slug)[:81].rstrip("-.")
+        if old := legacy_slug(title):  # a page made before readable names keeps its id
+            old = (f"{domain}.{old}" if domain else old)[:81].rstrip("-.")
+            mid = old if self.vault.path_for("mistake", old).is_file() else mid
         self.index.refresh()
         similar = [h["id"] for h in self.index.find(title, "mistake", 4) if h["id"] != mid][:3]
         if self.vault.path_for("mistake", mid).is_file():

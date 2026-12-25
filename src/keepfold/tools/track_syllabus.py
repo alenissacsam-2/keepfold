@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from keepfold.catalog import page_slug
+from keepfold.catalog import legacy_slug, page_slug
 from keepfold.tools.limits import SYLLABUS_MAX
 from keepfold.vault import VaultError, invalid
 
@@ -161,7 +161,9 @@ class SyllabusTools:
         """The concept for `lesson`: the one of that name already in `domain`, else a new one
         under `area` that requires the lesson before it. Its page says which plan it belongs to,
         so a lesson nobody has taught yet is not a pending concept."""
-        known = self.catalog.entries.get(page_slug(lesson))
+        known = self.catalog.entries.get(page_slug(lesson)) or self.catalog.entries.get(
+            legacy_slug(lesson)
+        )
         if known and known.kind == "concept" and known.domain == domain:
             return known.id
         number = NUMBER.match(lesson + " ")
