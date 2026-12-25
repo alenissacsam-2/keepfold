@@ -363,6 +363,7 @@ class HomeRoutes:
             "v": self._home().version(),
             "private": self.private_unlocked,
             "update": r and {"version": r["version"], "mode": r["mode"]},
+            "indexing": status.facts.indexing(self.root),  # a big first embedding: {done, total}
         }
 
     def home_delta(self, query: dict) -> dict:

@@ -38,6 +38,8 @@ __all__ = [
     "QUERY_LRU",
     "BATCH",
     "PROGRESS_S",
+    "INDEXING_MIN",
+    "indexing",
     "_embed",
     "_rows_unit",
     "_QUERIES",
@@ -68,6 +70,19 @@ QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the to
 
 BATCH = 64
 PROGRESS_S = 5.0  # a long embedding pass says how far it got
+INDEXING_MIN = (
+    50  # pages without vectors that make a pass worth a progress line (a few edited notes are not)
+)
+_INDEXING: dict[
+    str, tuple[int, int]
+] = {}  # vault root -> (pages done, pages to do) of the chunk-0 pass now running
+
+
+def indexing(root: Path | None) -> dict | None:
+    """{"done", "total"}: how many of the notes a big first embedding has reached (the dashboard's
+    "Indexing 3,000 of 6,049" line); None when none runs. Counts only."""
+    got = _INDEXING.get(str(root))
+    return {"done": got[0], "total": got[1]} if got else None
 
 
 def _embed(embed, texts: list[str]) -> np.ndarray:
@@ -376,19 +391,25 @@ def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
     """Embed chunk 0 of the pages in `todo`, in batches, within `heads` seconds."""
     started = changes.last_save = time.monotonic()
     step = BATCH if fill_pass.heads is None else TAIL_BATCH
-    for s in range(0, len(todo), step):
-        if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
-            break
-        callgate.yield_now()  # the fill thread only: rests while a tool call runs
-        batch = todo[s : s + step]
-        texts = [chunking._text(fill_pass.index._notes[i]) for i in batch]
-        vecs = _embed(fill_pass.embed, texts)  # outside a transaction
-        for i, v in zip(batch, vecs, strict=True):
-            fill_pass.cache[i] = (fill_pass.pages[i], False, np.zeros(1, np.int32), v[None])
-        changes.changed.update(batch)
-        changes.dirty = True
-        if fill_pass.newest and _due_for_save(fill_pass, changes):
-            _save_now(fill_pass, changes)
+    root = str(fill_pass.index.vault.root)
+    try:
+        for s in range(0, len(todo), step):
+            if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
+                break
+            callgate.yield_now()  # the fill thread only: rests while a tool call runs
+            batch = todo[s : s + step]
+            texts = [chunking._text(fill_pass.index._notes[i]) for i in batch]
+            vecs = _embed(fill_pass.embed, texts)  # outside a transaction
+            for i, v in zip(batch, vecs, strict=True):
+                fill_pass.cache[i] = (fill_pass.pages[i], False, np.zeros(1, np.int32), v[None])
+            changes.changed.update(batch)
+            changes.dirty = True
+            if len(todo) >= INDEXING_MIN:
+                _INDEXING[root] = (s + len(batch), len(todo))
+            if fill_pass.newest and _due_for_save(fill_pass, changes):
+                _save_now(fill_pass, changes)
+    finally:
+        _INDEXING.pop(root, None)
 
 
 def _pending_tails(fill_pass: _Pass) -> list[str]:

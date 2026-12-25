@@ -697,12 +697,18 @@ def test_a_loaded_window_gets_a_hash_for_a_hit_and_the_wrap_up_and_a_fresh_one_l
 
     gui(start)
     orig = desktop.Desktop.__init__
-    desktop.Desktop.__init__ = lambda self, *a, **k: (orig(self, *a, **k), seen.update(desktop=self))[0]
+    desktop.Desktop.__init__ = lambda self, *a, **k: (
+        orig(self, *a, **k),
+        seen.update(desktop=self),
+    )[0]
     try:
         desktop.run(vault, hidden=True, echo=lambda s: None)
     finally:
         desktop.Desktop.__init__ = orig
     js1, js2, (l1, url1), (l2, url2) = seen["calls"]
-    assert js1 == ("js", 'location.hash = "#read=a%20b"') and js2 == ("js", 'location.hash = "#tonight"')
+    assert js1 == ("js", 'location.hash = "#read=a%20b"') and js2 == (
+        "js",
+        'location.hash = "#tonight"',
+    )
     assert l1 == l2 == "load" and "/?t=" in url1 and url1.endswith("#read=c")
     assert "/manage?t=" in url2 and url2.endswith("#tonight")

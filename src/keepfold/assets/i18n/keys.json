@@ -6678,6 +6678,17 @@
     ],
     "plural": false
   },
+  "Indexing {done} of {total} notes": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/Notices.tsx",
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "India": {
     "where": [
       "app"

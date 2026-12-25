@@ -41,6 +41,7 @@ export const dash = createStore({
   priv: false, // the Private switch (live): private items show
   switching: false,
   update: null as Update | null,
+  indexing: null as { done: number; total: number } | null, // a big first embedding of the notes, from the poll
 });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +129,7 @@ async function poll() {
     // the switch relocked (30 minutes unused, Windows locked): the public home whole, no private item kept
     if (dash.get().priv && !ver.private) d = { ...(await dapi('/api/home')), full: true, relock: true };
     else if (ver.v !== V) d = await dapi('/api/home/delta?since=' + encodeURIComponent(String(V)) + (dash.get().priv ? '&private=1' : ''));
-    dash.set({ update: ver.update || null, stale: null });
+    dash.set({ update: ver.update || null, indexing: ver.indexing || null, stale: null });
   } catch (e) {
     failed(e);
   }

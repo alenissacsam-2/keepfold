@@ -15,7 +15,7 @@ import { createStore, useStore } from '../store';
    inline Change folder field, the temp and reconnect warnings, Notes, Snapshot, Backups with
    "Test the newest backup", Health) and the History board. Rows are SettingsRow. */
 type V = {
-  path?: string | null; ok?: boolean; temp?: boolean; notes?: number; last_index?: string | null; backups?: number;
+  path?: string | null; ok?: boolean; temp?: boolean; notes?: number; last_index?: string | null; indexing?: { done: number; total: number } | null; backups?: number;
   exists?: boolean; last_backup?: string | null; backup_folder?: string | null; restore_test?: [string, string] | null;
   git?: { enabled: boolean; private_browsing: boolean };
   rooms?: { on: boolean; left?: number; undo?: boolean } | null;
@@ -179,7 +179,7 @@ function Folder({ d }: { d: V }) {
           actions={<Button variant={lead()} onClick={() => show('connect', true)}>{t('Open Connect AI apps')}</Button>} />
       )}
       <SettingsRow id="row-notes" label={t('Notes')} value={noteCount(d.notes ?? 0)}
-        detail={d.last_index ? tr('Last indexed {when}.', { when: <span title={d.last_index}>{d.last_index}</span> }) : t('Not indexed yet.')} />
+        detail={d.indexing ? t('Indexing {done} of {total} notes', { done: d.indexing.done.toLocaleString(), total: d.indexing.total.toLocaleString() }) : d.last_index ? tr('Last indexed {when}.', { when: <span title={d.last_index}>{d.last_index}</span> }) : t('Not indexed yet.')} />
       <SettingsRow id="row-snapshot" label={t('Snapshot')}
         detail={t('One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.')}
         actions={<Button onClick={exportSnapshot}>{t('Export snapshot')}</Button>} />
