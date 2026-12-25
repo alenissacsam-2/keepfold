@@ -359,9 +359,10 @@ def _checks(fn, monkeypatch) -> int:
 @pytest.mark.perf  # timing bounds: they fail when other work loads every core
 def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, capsys):
     """On an unmarked vault a `seams.check` is a dictionary lookup and a clock read: a
-    `Vault._parse` cache hit asks it once and a recall at most twice, so it adds under 5% to
-    the one and 1% to the other. With -s it prints those calls timed with the gate and with it
-    stubbed out, in turns (the machine's other load makes those two noisy)."""
+    `Vault._parse` cache hit asks it once and a recall at most three times (the reconsolidation
+    fold reads the log), so it adds under 5% to the one and 1% to the other. With -s it prints
+    those calls timed with the gate and with it stubbed out, in turns (the machine's other load
+    makes those two noisy)."""
     r = tmp_path / "vault"
     shutil.copytree(FIXTURE, r)
     words = ["vehicle", "recipe", "kitchen", "motor"]
@@ -398,7 +399,7 @@ def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, 
             f"{p0 * 1e6:.2f} us bare ({per_parse:g} check); recall {r1 * 1e3:.3f} ms gated, "
             f"{r0 * 1e3:.3f} ms bare ({per_recall:g} checks)"
         )
-    assert per_parse == 1 and per_recall <= 2
+    assert per_parse == 1 and per_recall <= 3  # older_versions reads the log per recall (W3-2)
     assert check < 3e-6
     assert per_parse * check < 0.05 * p1
     assert per_recall * check < 0.01 * r1
