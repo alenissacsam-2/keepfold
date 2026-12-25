@@ -59,8 +59,8 @@ Taken 6 Dec 2026 on a quiet CPU (Windows 11, AMD Family 25 Model 68, 16 logical 
   page's front matter (its scanner and composer), then file opens and stats. R71's persistent
   index must not parse every page on a start, and an unchanged page must never be parsed twice.
 - **Cold start**: 1.8 s at 1k, 3.3 s at 10k and 13 s at 50k. At 1k it is mostly importing
-  `keepfold.mcp_server`: an `-X importtime` run put its import at 3.5-4.6 s on a busy CPU
-  (claims, cascade and reflect the heaviest, about 1.9 s together). At 50k the snapshot load and
+  `keepfold.mcp_server`: an `-X importtime` run found claims, cascade and reflect the heaviest
+  imports. At 50k the snapshot load and
   the stale check dominate. To beat: a 50k cold start well under 13 s, and imports that stay
   off the first find's path.
 - **Prime does not scale** like find: p50 247 ms and p95 1.1 s at 50k, against find's 6 / 26 ms.

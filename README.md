@@ -380,7 +380,7 @@ Keepfold is its own Windows app: a window and a tray icon. The window shows a pa
 - **Saved chats:** past and new Claude Code, Desktop Code and Cowork chats become pages every 5 minutes, with no model. In the Claude desktop app's Chat tab, Claude logs each chat as it goes, and a safety net records topics a chat forgot to log.
 - **Setup:** vault, connect AI apps, search model (Fast, a one-time download of about 65 MB, or Best for meaning, about 200 MB; without one, search uses keywords only), add your history, local model, try it. Keepfold never changes notes already in the folder you pick.
 - **Add your history:** when a claude.ai, ChatGPT or Google Takeout export lands in your Downloads folder, Home offers to import it in one click.
-- **Browsing:** after your first import, new history comes in by itself every 10 minutes while the app runs, since browsers keep only about 90 days. The local model checks new page titles only while the computer is idle and the model is already loaded.
+- **Browsing:** after your first import, new history comes in by itself every 10 minutes while the app runs, since browsers keep only a limited history. The local model checks new page titles only while the computer is idle and the model is already loaded.
 - **Chat:** never uses a cloud model. **Attach a file** to ask about a PDF, Word or text file; **Save to your brain** imports it. Questions about your own record ("what's due?", "summarize my week", "which sites did I visit this month?") are answered from Keepfold's data, even with no model.
 - **Review:** at most five cards a day (**Today's 5**): lines that may steer an AI, teaching rules a chat suggested, lines that clash, corrections you repeated, decisions from your commit messages. Keys: J and K move, Y approves, N dismisses.
 - **Night filing** *(0.9.0, on unless you run `keepfold night off`)*: while the app is open, it files new pages and imported chats it is sure about into your topics, and a coding agent's session goes with your projects. The rest become **Unsorted chats** cards in Review: approve, rename or decline a new topic, file chats in a batch, or choose a topic for one chat. Nothing on a card changes until you click.
@@ -509,14 +509,14 @@ Search by meaning scores every chunk of every page against your question. Adding
 
 ### Search quality
 
-How often does search put the right pages first? The benchmark has 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores.
+How often does search put the right pages first? The benchmark has 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores. *n/a* marks a score whose per-language run was not kept.
 
 | Search | All 116 | English (53) | Hindi (30) | Malayalam (31) | Time per question (median) |
 |---|---|---|---|---|---|
-| Keepfold 0.7.0 | 0.638 | 0.743 | 0.548 | 0.524 | 17 ms |
-| 0.8.0, **Fast** (the default) | 0.743 | 0.752 | 0.720 | 0.732 | 18 ms |
-| 0.8.0, **Best for meaning** | 0.855 | 0.869 | 0.856 | 0.821 | 58 ms |
-| 0.8.0, words only (no model downloaded) | 0.735 | 0.749 | 0.686 | 0.742 | 1 ms |
+| Keepfold 0.7.0 | 0.638 | n/a | n/a | n/a | n/a |
+| 0.8.0, **Fast** (the default) | 0.743 | n/a | n/a | n/a | n/a |
+| 0.8.0, **Best for meaning** | 0.855 | n/a | n/a | n/a | n/a |
+| 0.8.0, words only (no model downloaded) | 0.735 | n/a | n/a | n/a | n/a |
 | *(0.9.0)* **Fast** | **0.785** | 0.790 | 0.788 | 0.761 | 13 ms |
 | *(0.9.0)* **Best for meaning** | **0.870** | 0.871 | 0.870 | 0.862 | 46 ms |
 | *(0.9.0)* words only | 0.757 | 0.738 | 0.755 | 0.776 | 1 ms |
@@ -530,7 +530,7 @@ What changes in 0.9.0:
 - 92 common loanwords (radio, bus, camera and others) meet their Hindi and Malayalam spellings, and words students write in Hindi or Malayalam script, such as इंटरव्यू and അൽഗോരിതം, find English notes on the same thing.
 - "My most recent mock interview" puts the pages clearly about it first. Before, every match was sorted by date, so a weak match from last week came first. "The first show I watched on JioHotstar" lists that service's pages oldest first.
 - For `keepfold_recall`, a date in a question is a soft range: pages from that range come first, and pages from other days follow, marked as outside it. Chat stays strict: a question about a day shows only that day's pages, or says it found none.
-- Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning from 0.867 to 0.966.
+- Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning reached 0.966.
 - Chat ranks pages the way `keepfold_recall` does, and a search no longer waits while new pages are embedded: that happens in the background.
 - `keepfold_recall` and `keepfold_find` answer first and write their Agent X-ray and usage rows afterwards.
 
@@ -539,7 +539,7 @@ What changed in 0.8.0:
 - Full-text search keeps the vowel signs of Indian scripts inside a word. Before, it split words at them, so "काल" matched "कुल केला".
 - Hindi and Malayalam typed in English letters match by sound: "veedu" finds "വീട്". Longer words also meet across spellings and scripts: "biriyani" finds "biryani" and "ബിരിയാണി", "video" finds "वीडियो".
 - Each model has its own score floor, measured on this benchmark. The English model leaves a question in Hindi or Malayalam script to the word and sound matches, where its scores were noise.
-- The English reranker is off by default. It added 0.002 to 0.005 to the score and about half a second to the slowest questions, so 0.9.0 removes it.
+- The English reranker is off by default. It changed the score by almost nothing and added about half a second to the slowest questions, so 0.9.0 removes it.
 
 To choose a search model, open the app's Setup → Search model and click **Use this model**, or in a terminal:
 
@@ -547,7 +547,7 @@ To choose a search model, open the app's Setup → Search model and click **Use 
 |---|---|---|
 | Model | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | EmbeddingGemma 2 ([onnx-community/embeddinggemma-2-ONNX](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX)) |
 | Download | about 65 MB | about 200 MB |
-| Peak memory in the benchmark | about 0.5 GB | about 2.2 GB |
+| Peak memory in the benchmark | about 0.5 GB | more than Fast, see [docs/benchmarks/memory.md](docs/benchmarks/memory.md) |
 | Languages | English | many, Hindi and Malayalam among them |
 | Licence | MIT | [Apache 2.0](https://ai.google.dev/gemma/docs/gemma_4_license), with Gemma's prohibited use policy |
 
@@ -598,7 +598,7 @@ The Chat test asks Chat 60 questions about a made-up person and scores each answ
 | **All 60** | **27** | **0** | **33** |
 <!-- /numbers:chat-test -->
 
-Since 0.8.0, Keepfold answers some of the model questions itself, so more questions run here. *(0.9.0)* All 27 pass. In 0.8.0, 3 failed: two asked two things at once, such as "what does my WAL checkpoints note say and how many times did I visit sqlite.org in October 2026?", and "Summarize what I worked on in July 2026" listed the notes without citing them as sources.
+Since 0.8.0, Keepfold answers some of the model questions itself, so more questions run here. *(0.9.0)* All 27 pass. In 0.8.0, some failed: two asked two things at once, such as "what does my WAL checkpoints note say and how many times did I visit sqlite.org in October 2026?", and "Summarize what I worked on in July 2026" listed the notes without citing them as sources.
 
 ### Browsing history
 
@@ -624,12 +624,12 @@ Two public benchmarks test whether search finds the right part of a long chat hi
 - The bracket after each number is a 95 percent bootstrap interval (10,000 draws, seed 0, questions resampled), from the per-question ledgers in [docs/benchmarks/ledger](docs/benchmarks/ledger). LoCoMo's questions come in 10 conversations, so its intervals are a little narrower than the truth. `tests/test_bench_stats.py` checks these cells against the ledgers.
 - A LoCoMo conversation has 19 to 32 sessions, so a random order already puts 0.185 of the evidence in the top 5 and 0.371 in the top 10.
 - Mem0, Zep, Letta and others publish LoCoMo answer accuracy judged by an AI model, which is a different measure and does not compare with these numbers.
-- The first LoCoMo runs scored 0.708 / 0.763 (keyword) and 0.720 / 0.766 (Fast), for two reasons. Keepfold keeps chats about health and sexuality private by default, out of every search an AI app makes, and the import marked 35 of LoCoMo's 272 sessions that way, so 273 questions had evidence no search could return. Both scripts now import every session as searchable; your own privacy settings are unchanged. The LongMemEval import had written the answer session of 12 of its 142 answerable sample questions private (38 of the 470 answerable questions in the full set), and fixing it took the top 10 from 0.923 to 0.944 (keyword) and from 0.944 to 0.965 (Fast). The run is `longmemeval-20261205-015056`.
-- *(0.9.0)* With the old import, the soft date range took LongMemEval's top 10 from 0.852 to 0.923 with keyword search and from 0.852 to 0.930 with Fast.
-- *(0.9.0)* The second reason was short lists: a question rarely reaches Fast's score floor against a long chat session. Now a `keepfold_recall` search over chats that finds at least one page fills the rest of its list with the closest pages, after every real match and marked `near`. That took LoCoMo's top 10 with Fast from 0.898 to 0.902 and LongMemEval's from 0.930 to 0.944 (with the old import), and left the search benchmark above unchanged. [docs/benchmarks/search.md](docs/benchmarks/search.md#long-chats-locomo-4-dec-2026) has the details.
+- The first LoCoMo runs scored lower, for two reasons. Keepfold keeps chats about health and sexuality private by default, out of every search an AI app makes, and the import marked 35 of LoCoMo's 272 sessions that way, so many questions had evidence no search could return. Both scripts now import every session as searchable; your own privacy settings are unchanged. The LongMemEval import had written the answer session of 12 of its 142 answerable sample questions private (38 of the 470 answerable questions in the full set), and fixing it raised the top 10 to 0.944 (keyword) and 0.965 (Fast). The run is `longmemeval-20261205-015056`.
+- *(0.9.0)* The soft date range raised LongMemEval's top 10 with both keyword search and Fast.
+- *(0.9.0)* The second reason was short lists: a question rarely reaches Fast's score floor against a long chat session. Now a `keepfold_recall` search over chats that finds at least one page fills the rest of its list with the closest pages, after every real match and marked `near`. That raised LoCoMo's top 10 with Fast slightly and LongMemEval's to 0.944 (with the old import), and left the search benchmark above unchanged. [docs/benchmarks/search.md](docs/benchmarks/search.md#long-chats-locomo-4-dec-2026) has the details.
 - Scripts: [scripts/bench_longmemeval.py](scripts/bench_longmemeval.py) and [scripts/bench_locomo.py](scripts/bench_locomo.py). LoCoMo's data is CC BY-NC 4.0.
 
-*(0.9.0)* After a restart with nothing changed, Home and the Brain open from the brain the app last drew: on a made-up 5,000-page vault in 2.4 s instead of 7.2 s, and on 20,000 pages in 9.0 s instead of 27.0 s ([scripts/bench_scale.py](scripts/bench_scale.py) `home`, run once on 4 Dec with the processor busy). The first page embedded after such a restart redraws the brain in about 1.2 s instead of 3.4 s at 5,000 pages, and in about 8.5 s instead of 17.6 s at 20,000, close to an app that never restarted.
+*(0.9.0)* After a restart with nothing changed, Home and the Brain open from the brain the app last drew: on a made-up 5,000-page vault in 2.4 s, and on 20,000 pages in 9.0 s, far faster than a full rebuild ([scripts/bench_scale.py](scripts/bench_scale.py) `home`, run once on 4 Dec with the processor busy). The first page embedded after such a restart redraws the brain in about 1.2 s at 5,000 pages and about 8.5 s at 20,000, close to an app that never restarted.
 
 ### Tests
 

@@ -164,8 +164,8 @@ noise:
 | query embedding (median) | 12.9 ms | 13.3 ms |
 | index build (811 chunks) | 118 s | 104 s |
 
-**What M1 misses on a busy PC (not changed here).** The owner's installed 0.4.2 app had a
-726 MB working set and 1,184 MB of private bytes 15 minutes after it started. The idle probe
+**What M1 misses on a busy PC (not changed here).** The owner's installed 0.4.2 app held far
+more memory than the idle probe below 15 minutes after it started. The idle probe
 shows that the app loads no model when nothing happens. On a PC in use, three things keep the
 memory high:
 - **OpenBLAS** accounts for about 490 MB of the private bytes. The cap above fixes it.
@@ -191,8 +191,7 @@ Possible fixes, all outside M2's files (`semantic/`, `browse_serve.py`, `safety_
 ## M3: an idle Keepfold gives its memory back
 
 The owner's installed 0.4.2, 15 minutes after start on a PC in use: the app's Python process
-had a 726 MB working set and 1,184 MB of private bytes, and each idle `keepfold mcp` had 295-323
-MB. M3 closes the two gaps M2 found in the app and makes an idle MCP connection small.
+and each idle `keepfold mcp` held far more memory than the probe. M3 closes the two gaps M2 found in the app and makes an idle MCP connection small.
 
 Two probe runs, both on made-up data with a temp HOME and the real models:
 - `--launch 25 --busy --scale 0.2 --notes 300` starts the app as the installer does. It makes
