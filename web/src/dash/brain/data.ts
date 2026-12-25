@@ -13,7 +13,7 @@ export type BrainData = {
 };
 const cache = new WeakMap<Model, BrainData>();
 
-export function brainData(m: Model): BrainData {
+function brainData(m: Model): BrainData {
   let d = cache.get(m);
   if (d) return d;
   const b = m.blob, ids: string[] = [], keep: number[] = [];

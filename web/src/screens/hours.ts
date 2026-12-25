@@ -1,8 +1,8 @@
 /** What AI apps kept today (the server's `learned` groups, newest first inside each app) as one day log: every item in time order,
  *  grouped by the hour it was kept. Pure: no imports, so a node test reads it. */
-export type Learned = { session: string | number; client: string; rows: { text: string; id: string; time: string }[] }[];
+type Learned = { session: string | number; client: string; rows: { text: string; id: string; time: string }[] }[];
 export type Kept = { time: string; text: string; id: string; client: string; session: string | number };
-export type Hour = { hour: string; rows: Kept[] };
+type Hour = { hour: string; rows: Kept[] };
 
 export function byHour(learned: Learned): Hour[] {
   const all: Kept[] = learned.flatMap((g) => g.rows.map((r) => ({ ...r, client: g.client, session: g.session })));

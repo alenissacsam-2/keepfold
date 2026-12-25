@@ -22,7 +22,7 @@ export function pathConcepts(h: Home, p: PathRow): any[] {
   return (p.concepts || []).flatMap((id) => byId.get(id) ?? []);
 }
 
-export type CountsLine = { parts: { state: (typeof STATES)[number]; n: number }[]; total: number; solidPct: number };
+type CountsLine = { parts: { state: (typeof STATES)[number]; n: number }[]; total: number; solidPct: number };
 /** The path's concepts by state: the non-empty states in the fixed order, the total and the Solid share (0 to 100). Solid means checked; Practiced (Solid on AI grades alone) is its own part and never in the share. */
 export function countsLine(p: PathRow): CountsLine {
   const parts = STATES.map((state) => ({ state, n: +(p.counts?.[state] ?? 0) || 0 })).filter((x) => x.n > 0);
@@ -53,7 +53,7 @@ export function whereYouAre(p: PathRow): Where {
 type Companies = NonNullable<PathRow['companies']>;
 /** The stage a company shows: the server's furthest one, else (an older dashboard) its first application's. */
 export const stageOf = (c: Companies[number]): string | null => c.stage ?? c.applications[0]?.stage ?? null;
-export type CompanyGroups = Record<'upcoming' | 'waiting' | 'done' | 'idle', Companies>;
+type CompanyGroups = Record<'upcoming' | 'waiting' | 'done' | 'idle', Companies>;
 const soonest = (c: Companies[number]) => Math.min(...(c.rounds ?? []).filter((r) => r.status === 'upcoming').map((r) => r.days_left ?? Infinity));
 /** The one group a company stands in: done when closed, not applied when no stage was reached, upcoming with a round ahead, else waiting for a result (or for news, with no round yet), else done. */
 function groupOf(c: Companies[number]): keyof CompanyGroups {
@@ -80,7 +80,7 @@ export function topicsOfPath(h: Home, p: PathRow): Topic[] {
   return topicsOf({ ...h, graph: { nodes: [...nodes, ...mine] } }, undefined);
 }
 
-export type SheetBars = { done: number; total: number; pct: number; topics: { topic: string; done: number; total: number; pct: number }[] };
+type SheetBars = { done: number; total: number; pct: number; topics: { topic: string; done: number; total: number; pct: number }[] };
 const share = (done: number, total: number) => (total ? Math.round((100 * done) / total) : 0);
 
 /** A phase's problem sheet with each share worked out, or null when its steps are not problem links. */

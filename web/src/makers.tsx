@@ -199,7 +199,7 @@ export function makers(cx: Cx) {
   };
   return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, imported, night, cx };
 }
-export type Makers = ReturnType<typeof makers>;
+type Makers = ReturnType<typeof makers>;
 
 /** Today's 5: the view's `today` keys as cards. A card sent to Later stays in the list: the queue puts it last. */
 export function todayCards(d: X, m: Makers): CardSpec[] {

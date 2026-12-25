@@ -42,7 +42,7 @@ export const Filled = ({ size = 14 }: { size?: number }) => (
 /* ---- Connect's plan, then the confirm that lists the exact files, then the caller's job ---- */
 const OPS: Record<string, string> = { add: t('Add'), update: t('Update'), remove: t('Remove'), ran: t('Ran'), error: t('Error'), none: '' };
 export type Change = { change: string; label?: string; file?: string; detail?: string };
-export function ChangeList({ rows }: { rows: Change[] }) {
+function ChangeList({ rows }: { rows: Change[] }) {
   return (
     <ul className="chg-list" tabIndex={0} aria-label={t('Files that change')}>
       {rows.map((r, i) => (
@@ -56,7 +56,7 @@ export function ChangeList({ rows }: { rows: Change[] }) {
     </ul>
   );
 }
-export function confirmChanges(rows: Change[], ok: () => unknown) {
+function confirmChanges(rows: Change[], ok: () => unknown) {
   confirmDialog({
     title: t('Apply these changes?'), ok: t('Apply'), run: ok,
     body: <><p className="soft">{t('Keepfold will change these files, backing each one up first:')}</p><ChangeList rows={rows} /></>,

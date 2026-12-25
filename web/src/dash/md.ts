@@ -8,7 +8,7 @@ import { createElement, type ReactNode } from 'react';
 // event attribute is ever made. Its output is pinned by tests/test_web_md.py (the table-driven
 // cases, a hostile corpus and a speed check).
 
-export type MdPage = { title: string };
+type MdPage = { title: string };
 export type MdOptions = {
   resolve?: (id: string) => MdPage | null;  // a [[id]] that gives a page is a button; null is plain text
   onOpen?: (id: string) => void;

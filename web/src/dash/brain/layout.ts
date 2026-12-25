@@ -6,12 +6,12 @@ import type { Box } from './camera';
 export const SLOTS = 9;    // 0 is the grey of an unsorted memory; 1 to 8 are the topics' data colours
 export const BUCKETS = 4;  // how bright a memory is, by how recently it changed
 export const ALPHAS = [0.45, 0.62, 0.8, 1];
-export const SPREAD = 1.5;  // the topics' centres move this much farther from the middle of the map
-export const TIGHT = 0.72;  // the memories of one topic keep this much of their distance from its centre
+const SPREAD = 1.5;  // the topics' centres move this much farther from the middle of the map
+const TIGHT = 0.72;  // the memories of one topic keep this much of their distance from its centre
 const CELLS = 48;
 export const HALO = 1.9; // a topic's halo reaches this many of its radii
 
-export type LayoutIn = {
+type LayoutIn = {
   ids: string[]; xyz: Float32Array; lobe: Uint16Array; weight: Float32Array;
   lobes: { id: string; title: string; slot?: number; archive?: boolean }[];
   kept: Float64Array; // when each memory was kept, in ms (NaN: unknown)
@@ -19,7 +19,7 @@ export type LayoutIn = {
   fade: Float32Array; // 0 to 1: how recently it changed (1 is new)
 };
 export type Cluster = { id: string; title: string; slot: number; n: number; x: number; y: number; rad: number; lobe: number; box: Box };
-export type Grid = { cell: number; x0: number; y0: number; nx: number; ny: number; start: Int32Array; items: Int32Array };
+type Grid = { cell: number; x0: number; y0: number; nx: number; ny: number; start: Int32Array; items: Int32Array };
 export type Layout = {
   n: number; ids: string[]; x: Float32Array; y: Float32Array; r: Float32Array; cl: Int16Array; slot: Uint8Array;
   order: Uint32Array; starts: Uint32Array; // the memory indices sorted by (slot, bucket); starts has SLOTS * BUCKETS + 1 entries

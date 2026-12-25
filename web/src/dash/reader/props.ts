@@ -15,7 +15,7 @@ const MACHINE = /_|^(kind|covers|related|sample)$/; // resource_type, covers, re
 const SHOWN = /^(tags?|links|summary|title)$/i; // the reader already draws these above, as chips, a line and the heading
 const filled = (v: any) => ([] as any[]).concat(v).some((x) => x != null && String(x).trim() !== '');
 
-export type PropRows = { rows: [string, string][]; own: [string, any][]; details: [string, any][] };
+type PropRows = { rows: [string, string][]; own: [string, any][]; details: [string, any][] };
 
 export function propRows(p: Page): PropRows {
   const all = Object.entries((p.props ?? {}) as Record<string, any>).filter(([k, v]) => filled(v) && !SHOWN.test(k));

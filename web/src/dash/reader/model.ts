@@ -40,7 +40,7 @@ export function backlinks(home: Home, id: string): Back[] {
 }
 
 /** The topic a page's id gives for a "file this chat" prompt (`domain:` is the lobe id's own prefix). */
-export const topicRef = (lobeId: string) => lobeId.replace(/^domain:/, '');
+const topicRef = (lobeId: string) => lobeId.replace(/^domain:/, '');
 export const filePrompt = (pageId: string, lobeId: string) => `File the chat [[${pageId}]] under the topic [[${topicRef(lobeId)}]] in Keepfold.`;
 
 const u8 = (b64: string) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };

@@ -10,7 +10,7 @@ export const explainItems = (h: Home): any[] => ((h.today || []) as any[]).filte
 
 /** The learner model checked against what happened (dashboard history.honesty): the test forecasts against the results, and how
  *  often the solution was given against how often the learner was right alone. A part with nothing to say is left out. */
-export type Honesty = { forecast?: { pct: number; passed: number; n: number }; offload?: { given: number; total: number; pct: number } };
+type Honesty = { forecast?: { pct: number; passed: number; n: number }; offload?: { given: number; total: number; pct: number } };
 export function honestyOf(h: Home): Honesty {
   const x = h.history?.honesty, f = x?.forecast, o = x?.offload, out: Honesty = {};
   if (f?.n) out.forecast = { pct: pctOf(f.mean), passed: f.passed, n: f.n };

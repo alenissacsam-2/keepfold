@@ -1,5 +1,3 @@
-import { BRAIN_KEYS } from './brain/keys';
-import { t } from '../i18n';
 import { bk, cycleView, is3d, toggleFull, toggleLens } from './brain/store';
 import { escapeLayer, keyHold, openPalette, palette } from './layers';
 import { route, show } from './route';
@@ -48,14 +46,3 @@ export function installKeys(sections: () => Section[]): () => void {
   document.addEventListener('keydown', on, true);
   return () => document.removeEventListener('keydown', on, true);
 }
-
-/** Every key the dashboard answers to, as Help lists them: this is the one list, kept beside the
- *  handler above so the two change together. `n` is how many section tabs there are (Study comes and
- *  goes). The Brain section is brain/keys.ts (D2), which keeps it true. */
-export const keymap = (n: number): { k: string; t: string }[] => [
-  { k: 'Ctrl+K', t: t('search pages, sections and commands') },
-  { k: t('1 to {n}', { n: String(n) }), t: t('switch sections') },
-  { k: t('Arrow keys'), t: t('in the section tabs: move between sections') },
-  { k: 'Esc', t: t('close the reader or the search') },
-  ...BRAIN_KEYS,
-];

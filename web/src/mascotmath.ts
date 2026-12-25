@@ -16,7 +16,7 @@ export const GLANCE_AFTER_MS = 3000;
 /** How far the eyes may move, in the art's own units (the eyes are 5 units across). */
 export const GAZE_CAP = { x: 4, y: 3 };
 /** The pointer this far (px) from the mascot's centre, or more, pulls the eyes all the way to the cap. */
-export const GAZE_REACH = 240;
+const GAZE_REACH = 240;
 /** The box turns at most this many degrees toward the pointer. */
 export const TILT_MAX = 2.5;
 /** Inside this radius (px) the lid cracks open in curiosity, up to CRACK_LIFT. */
@@ -30,7 +30,7 @@ export const FLUSTER_TAPS = 5;
 export const FLUSTER_MS = 1100;
 export const COOL_MS = 1500;
 /** Characters typed that carry the eyes from the far left to the far right of their range. */
-export const TYPED_SPAN = 48;
+const TYPED_SPAN = 48;
 
 /** A random wait inside [lo, hi]; `rand` is Math.random, injected for the test. */
 export const wait = ([lo, hi]: Range, rand: Rand = Math.random) => lo + rand() * (hi - lo);
@@ -74,7 +74,7 @@ export function typedGaze(len: number, cap = GAZE_CAP, span = TYPED_SPAN): [numb
   return [(along * 2 - 1) * cap.x, cap.y * 0.5];
 }
 
-export type TapState = { streak: number; last: number; coolUntil: number };
+type TapState = { streak: number; last: number; coolUntil: number };
 export type TapKind = 'hop' | 'flustered' | 'none';
 export const NO_TAPS: TapState = { streak: 0, last: -Infinity, coolUntil: -Infinity };
 

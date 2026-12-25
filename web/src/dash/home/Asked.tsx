@@ -11,7 +11,7 @@ type Ask = { client: string; ts: string; titles: { id: string; title: string }[]
 const SHOWN = 2, CHIPS = 3, HEALTH = 4;
 
 /** An app's name as a person says it: the raw client ids a tool reports ("local-agent-mode-keepfold", "claude_code") get a plain name; a name already spoken ("Claude Code") stays. */
-export function appName(raw: string): string {
+function appName(raw: string): string {
   const id = raw.trim();
   if (/^local-agent-mode/i.test(id)) return t('Keepfold local agent');
   if (!/[-_]/.test(id)) return id || t('An AI app');

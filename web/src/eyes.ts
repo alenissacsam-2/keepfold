@@ -57,8 +57,6 @@ export function endMood(m: Mood) {
   clearTimeout(moodTimer);
   mood.set({ now: null });
 }
-/** Voice (or anything else that listens) starts or stops. */
-export const setListening = (on: boolean) => (on ? setMood('listen') : endMood('listen'));
 export const useMood = () => useStore(mood).now;
 
 // ---- typing in the Ask bar: how long the text is, when it twitches (a space, a pause) and where the field is.

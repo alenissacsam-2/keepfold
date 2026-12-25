@@ -7,7 +7,6 @@ import { confirmDialog, toast } from '../feedback';
 import { onJobEnd, type Job } from '../job';
 import { t, tn } from '../i18n';
 import { loadSection } from '../lifecycle';
-import { show } from '../route';
 import { createStore } from '../store';
 import { canMove } from '../motion';
 
@@ -26,7 +25,7 @@ export type Msg = {
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Facts = any;
-export type Coverage = { read: number; matched: number; more?: boolean; also?: string[] };
+type Coverage = { read: number; matched: number; more?: boolean; also?: string[] };
 export type Fail = { code: string; message: string };
 export type FileLine = { id: string; name: string; unit: string; count: number; cut?: number; scan?: boolean; saved?: { title: string; path: string } | null };
 export type ChatItem = { id: string; title: string; updated: string; count?: number };
@@ -36,9 +35,9 @@ export type ChatData = {
   vault?: boolean; missing?: string[]; llm_error?: string | null; loads?: string | null; model?: string | null;
   settings?: Settings; chats?: ChatItem[]; files?: FileLine[];
 };
-export type Tail = { m: Msg; fail?: Fail };
+type Tail = { m: Msg; fail?: Fail };
 
-export const PAGES_MAX = 3;
+const PAGES_MAX = 3;
 const FILE_MAX: Record<string, number> = { '.pdf': 200, '.docx': 200, '.txt': 5, '.md': 5 }; // MB, as askfile.LIMIT
 
 export const cs = createStore({
@@ -69,12 +68,6 @@ export function syncData(d: ChatData) {
   cs.set({ d, chats: d.chats || [], files: d.files || [], settings: d.settings ?? st().settings });
 }
 
-/** The welcome guide's question: Chat opens and sends it once (no caller until the guide is ported). */
-export const askChat = (q: string) => {
-  cs.set({ ask: q });
-  show('chat', true);
-};
-
 // the window-level drop guard: a file dropped beside a drop zone must never open in this tab
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
@@ -101,7 +94,7 @@ function room() {
   pad = Math.max(0, anchorY + window.innerHeight - end);
   el.style.paddingBottom = pad ? `${pad + 4}px` : '';
 }
-export function clearRoom() {
+function clearRoom() {
   anchorY = null;
   pad = 0;
   log()?.style.removeProperty('padding-bottom');
@@ -134,7 +127,7 @@ export function jumpToEnd() {
 /* ---- opening, deleting ---- */
 const input = () => document.getElementById('chat-input') as HTMLTextAreaElement | null;
 
-export function dropFiles() { // the chat is cleared: its files leave the app's memory too
+function dropFiles() { // the chat is cleared: its files leave the app's memory too
   if (!st().files.length) return;
   cs.set({ files: [] });
   void post('/api/chat/file/remove', { all: true });

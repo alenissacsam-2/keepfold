@@ -79,7 +79,7 @@ function PathCheck({ guide }: { guide: Guide }) {
 }
 
 // a finished job's words (resultNodes): a failure, a cancel, counts, the search model it needs, its lines
-export function JobResult({ j }: { j: D }) {
+function JobResult({ j }: { j: D }) {
   const r = j.result || {};
   return (
     <>

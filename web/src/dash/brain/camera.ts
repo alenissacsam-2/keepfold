@@ -5,7 +5,7 @@ export type Box = [number, number, number, number]; // x0, y0, x1, y1
 export type Cam = { k: number; x: number; y: number };
 export type Safe = { top: number; right: number; bottom: number; left: number };
 
-export const GAP = 16;
+const GAP = 16;
 export const ZOOM_MIN = 0.5, ZOOM_MAX = 8; // relative to the fit
 
 /** The part of the canvas no chrome covers: the top bar and 16 px, the drawer (when open) and 16 px, the ask bar and 16 px, 16 px on the left.

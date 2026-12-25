@@ -5,7 +5,6 @@
    search pill) opens it out of that control and closes it back into it (morph.ts: transform only, a spring that squishes a little, the contents fade in late);
    with no control to grow from it scales .98 to 1. Results never animate while typing. The selected row's pill glides between rows (layoutId, spring `lens`) for a pointer, and jumps for a key or reduced motion. */
 import { Dialog } from '@base-ui/react/dialog';
-import { Search } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, headText, type PaletteAction } from './palette';
@@ -39,14 +38,6 @@ function build(q: string, list: PaletteAction[]): Group[] {
   }
   if (q) out.push({ heading: 'Ask', rows: [{ value: ASK, title: t('Ask Chat: {q}', { q }), run: () => show('chat', true) }] });
   return out;
-}
-
-export function PaletteButton({ className }: { className?: string }) {
-  return (
-    <button type="button" className={className} aria-label={t('Search and actions')} aria-haspopup="dialog" onClick={openPalette}>
-      <Search size={20} strokeWidth={1.75} aria-hidden="true" />
-    </button>
-  );
 }
 
 export default function AppPalette() {

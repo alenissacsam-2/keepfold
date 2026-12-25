@@ -6,7 +6,7 @@ import { langOf, t } from '../i18n';
    no image). Two things Chat adds on top of its output, without touching it: `[n]` citation chips
    (a string child outside code is split on the markers) and the streaming caret (inside the last
    paragraph or list item). */
-export type Cite = (n: string) => void;
+type Cite = (n: string) => void;
 
 const MARK = /(\[\d+(?:\s*,\s*\d+)*\])/;
 

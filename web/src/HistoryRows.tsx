@@ -13,7 +13,7 @@ export type Source = { key: string; browser: string; profile: string; skip?: boo
 export type History = { available?: boolean; imported?: string | null; scanned?: boolean; sources: Source[] };
 
 const BROWSERS: Record<string, string> = { chrome: 'Chrome', edge: 'Edge', brave: 'Brave', comet: 'Comet', chromium: 'Chromium', firefox: 'Firefox' };
-export const untick = new Set<string>();
+const untick = new Set<string>();
 const seeded = new Set<string>();
 function seedUntick(h: History) {
   for (const s of h.sources) {

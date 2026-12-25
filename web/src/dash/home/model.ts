@@ -37,7 +37,7 @@ const WHY: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 export const whyText = (why: string): string => { for (const [re, f] of WHY) { const m = re.exec(why); if (m) return f(m); } return why; };
 
-export type Ed = { personal: boolean; studies: boolean };
+type Ed = { personal: boolean; studies: boolean };
 export function edition(h: Home): Ed {
   const personal = ['personal', 'business'].includes(String(h.edition));
   return { personal, studies: h.studies !== false && !personal };

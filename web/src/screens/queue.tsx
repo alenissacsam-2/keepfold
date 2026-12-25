@@ -27,7 +27,7 @@ export function inOrder(items: QItem[]): QItem[] {
 }
 
 /** What the list beside the card shows: everything but the focused card, starting after it and wrapping round. */
-export const upNext = (n: number, at: number): number[] => Array.from({ length: n - 1 }, (_, k) => (at + 1 + k) % n);
+const upNext = (n: number, at: number): number[] => Array.from({ length: n - 1 }, (_, k) => (at + 1 + k) % n);
 
 const LIST_MAX = 8;
 const typing = (el: HTMLElement) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || el.getAttribute('role') === 'radio';

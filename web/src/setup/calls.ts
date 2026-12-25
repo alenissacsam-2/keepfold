@@ -15,7 +15,7 @@ type X = any;
 const WEEK_MS = 7 * 86400e3;
 const linesOf = (k: X) => ((k.served || []) as X[]).reduce((s: number, b: X) => s + ((b.items || []) as X[]).length, 0);
 
-export function seenFrom(x: X, now = Date.now()): Seen[] {
+function seenFrom(x: X, now = Date.now()): Seen[] {
   return ((x && x.clients) || []).map((c: X): Seen => {
     const calls: Call[] = ((c.calls || []) as X[]).filter((k) => typeof k.ts === 'string').map((k) => ({ client: String(c.client), ts: k.ts as string, lines: linesOf(k) }));
     const week = calls.filter((k) => now - new Date(k.ts).getTime() < WEEK_MS);

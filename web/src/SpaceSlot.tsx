@@ -9,7 +9,7 @@ import { registerAction } from './palette';
 import { app, setSpace, type Space } from './state';
 import { useStore } from './store';
 
-export const spacesShown = (s: { edition: string; spaces: Space[] }) => s.edition === 'business' && s.spaces.length > 1;
+const spacesShown = (s: { edition: string; spaces: Space[] }) => s.edition === 'business' && s.spaces.length > 1;
 
 export default function SpaceSlot({ className }: { className?: string }) {
   const st = useStore(app);

@@ -18,6 +18,6 @@ const WORDS: Record<string, string> = {
 };
 
 /** The extra words for an id (an empty string when it has none). */
-export const aliasesOf = (id: string): string => WORDS[id] ?? '';
+const aliasesOf = (id: string): string => WORDS[id] ?? '';
 /** Does `needle` (already lower case) appear in the text or in the id's other words? */
 export const hasWord = (needle: string, id: string, text: string): boolean => (text + ' ' + aliasesOf(id)).toLowerCase().includes(needle);

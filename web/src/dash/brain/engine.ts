@@ -10,9 +10,9 @@ const TAU = Math.PI * 2;
 const TIER_ALPHA = [0.12, 0.38, 1]; // a memory the filter hides, one the selection steps back, one in front
 const ARC_FADE_MS = 180, TWEEN_MS = 240, MOVE_IDLE_MS = 120, EGO_MAX = 50;
 
-export type Colors = { slot: string[]; coral: string; ring: string; text: string; ink: string };
+type Colors = { slot: string[]; coral: string; ring: string; text: string; ink: string };
 export type Pick = { kind: 'page' | 'cluster'; i: number } | null;
-export type Hooks = {
+type Hooks = {
   /** after a draw that moved the camera: the clusters' screen places (x, y pairs), and the zoom level */
   onPlace(cx: Float32Array, cy: Float32Array, level: Level, settled: boolean): void;
 };

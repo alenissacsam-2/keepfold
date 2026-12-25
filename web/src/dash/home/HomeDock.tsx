@@ -17,7 +17,7 @@ type Src = { n: number; title?: string; path: string };
 type Out = { k: 'none' } | { k: 'thinking' } | { k: 'answer'; text: string; src: Src[] } | { k: 'fail'; code?: string; message: string };
 
 /** Read a body of NDJSON: one event per line, whatever the chunk boundaries (a line may arrive in pieces). */
-export async function readEvents(body: ReadableStream<Uint8Array>, on: (ev: any) => void) {
+async function readEvents(body: ReadableStream<Uint8Array>, on: (ev: any) => void) {
   const rd = body.getReader(), dec = new TextDecoder();
   let buf = '';
   for (;;) {

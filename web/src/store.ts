@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 // One tiny external store: every module-level state (route, job, toast flag, eyes) is one of these.
-export type Store<T> = { get(): T; set(p: Partial<T>): void; sub(f: () => void): () => void };
+type Store<T> = { get(): T; set(p: Partial<T>): void; sub(f: () => void): () => void };
 
 export function createStore<T extends object>(init: T): Store<T> {
   let s = init;

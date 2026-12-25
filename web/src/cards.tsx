@@ -51,7 +51,7 @@ const q = answerQueue<Cx>({
 export const { answered, enqueue, open } = q;
 const { leaving, fading } = q;
 
-export type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost';
 export type Act = { text: string; aria: string; key?: 'y' | 'n' | 'r' | 's'; variant?: Variant; hold?: boolean; run: (card: HTMLElement | null) => unknown };
 export type CardSpec = {
   id: string; // React key and data-key

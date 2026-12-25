@@ -60,7 +60,7 @@ const SECS: Record<string, number> = { h: 3600, m: 60, s: 1 };
 function left(sec: number | null | undefined): string {
   return sec == null ? '' : sec < 60 ? t(', less than a minute left') : sec < 3600 ? t(', about {n} min left', { n: String(Math.round(sec / 60)) }) : t(', about {n} h left', { n: String(Math.round(sec / 3600)) });
 }
-export function pullOf(j: Job): { pct: number | null; text: string } {
+function pullOf(j: Job): { pct: number | null; text: string } {
   const p = j.progress;
   if (p) return { pct: p.pct, text: `${p.pct}%${left(p.eta_s)}` };
   const line = j.line || '';

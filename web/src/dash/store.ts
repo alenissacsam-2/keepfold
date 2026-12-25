@@ -44,7 +44,7 @@ export const dash = createStore({
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const failed = (e: unknown) => dash.set({ stale: e instanceof ApiError && e.key ? 'key' : 'down' });
-export const KEY_TEXT = t('This page’s key expired. Open Keepfold from the tray or Start menu.');
+const KEY_TEXT = t('This page’s key expired. Open Keepfold from the tray or Start menu.');
 
 // A flag, never data: this window has had its first home, so a later page load (Home again from Chat) is not "a minute after
 // Keepfold starts". The notes themselves stay in memory only (private), so a new page still asks the app for them.
@@ -106,7 +106,7 @@ function merge(cur: Home, d: Delta): Home {
 }
 
 /** The whole home or a delta, applied in place; the eyes wake. */
-export function applyDelta(d: Delta) {
+function applyDelta(d: Delta) {
   const cur = dash.get().home;
   if (!cur) return;
   V = d.v;

@@ -8,7 +8,7 @@ import { createStore } from '../store';
 const open: (() => void)[] = [];
 
 /** A layer is open until the returned function is called; Esc calls `close`. */
-export function pushLayer(close: () => void): () => void {
+function pushLayer(close: () => void): () => void {
   open.push(close);
   return () => {
     const i = open.lastIndexOf(close);

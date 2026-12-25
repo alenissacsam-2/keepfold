@@ -4,8 +4,8 @@
 // between two bands the sky is a blend of both. So the sky changes through the day: a warm morning,
 // blue midday, a lavender afternoon and evening. Erasable TypeScript only: node --test runs this file as is.
 
-export type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
-export type SkyWeights = Record<SkyPhase, number>;
+type SkyPhase = 'dawn' | 'day' | 'dusk' | 'night';
+type SkyWeights = Record<SkyPhase, number>;
 const PHASES: SkyPhase[] = ['dawn', 'day', 'dusk', 'night'];
 
 const RAD = Math.PI / 180;
@@ -43,7 +43,7 @@ const CITIES: Record<string, [number, number]> = {
 const FALLBACK_LAT = 30; // mid-latitude: a sensible day length for a zone we do not know
 
 /** Where the sun is measured from: the zone's main city, else the zone's standard UTC offset at the equator-ish default. */
-export function placeFor(zone: string, now: Date): [number, number] {
+function placeFor(zone: string, now: Date): [number, number] {
   const city = CITIES[zone];
   if (city) return city;
   const offsetEast = (d: Date) => -d.getTimezoneOffset() / 60; // hours east of UTC
@@ -108,11 +108,6 @@ const query = typeof location === 'undefined' ? null : new URLSearchParams(locat
 const ASKED: SkyPhase | null = PHASES.includes(query as SkyPhase) ? (query as SkyPhase) : null;
 
 const dominant = (w: SkyWeights): SkyPhase => PHASES.reduce((a, b) => (w[b] > w[a] ? b : a));
-
-/** The phase showing now: `?sky=dawn|day|dusk|night` wins (screenshots and tests), else the sun. */
-export function skyPhase(now: Date = new Date()): SkyPhase {
-  return ASKED ?? dominant(skyWeights(now));
-}
 
 // ---- the page: layers, tokens and the native caption (browser only) ----
 

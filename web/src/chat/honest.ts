@@ -9,7 +9,7 @@ const andList = (xs: string[]): string => new Intl.ListFormat(document.documentE
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Cloud processing is on (cloudllm.py, the one automatic call that sends titles to a cloud model). */
-export const cloudOn = (e: Egress | null | undefined) => !!e?.rows?.some((r) => r.on === true && !r.loopback && r.module === 'cloudllm.py');
+const cloudOn = (e: Egress | null | undefined) => !!e?.rows?.some((r) => r.on === true && !r.loopback && r.module === 'cloudllm.py');
 
 /** The model pill: the local model, or the plain fact that it is missing or that cloud processing is on. */
 export function modelPill(d: ChatData, e: Egress | null | undefined): string {

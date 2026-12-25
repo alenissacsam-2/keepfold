@@ -62,7 +62,7 @@ export function useNight() {
 }
 
 /** `later(fn, ms)` is setTimeout that is cleared when the component unmounts; `cancel(id)` ends one early. */
-export function useLater() {
+function useLater() {
   const ids = useRef(new Set<number>());
   useEffect(() => {
     const all = ids.current;
@@ -84,7 +84,7 @@ export function useLater() {
 }
 
 /** Run `fire` after a random wait in `range`, then again, until `on` goes false or the component unmounts. */
-export function useRandomTimer(on: boolean, range: [number, number], fire: () => void) {
+function useRandomTimer(on: boolean, range: [number, number], fire: () => void) {
   const [lo, hi] = range;
   const act = useRef(fire);
   act.current = fire;
@@ -266,7 +266,7 @@ export function useReactions(ref: RefObject<SVGSVGElement | null>, o: { reacts: 
 // ---- the quiet micro-behaviours ----
 
 export type Micro = 'shift' | 'glance' | 'peek';
-export const MICROS: readonly Micro[] = ['shift', 'glance', 'peek'];
+const MICROS: readonly Micro[] = ['shift', 'glance', 'peek'];
 const MICRO_MS: Record<Micro, number> = { shift: 1500, glance: 1700, peek: 1300 };
 
 /** Now and then, never twice in a row, one small thing; null between. */

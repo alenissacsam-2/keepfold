@@ -5,7 +5,7 @@ import { SHOWN, inOrder, type Need } from './needsQueue';
 // The yes or no questions of the review view (GET /api/review), each with the calls Needs you itself makes for it (makers.tsx).
 
 // the shown text of a line, as plain words: a markdown link or image keeps its label only (never a link on Home)
-export const plainLine = (s: unknown) => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+const plainLine = (s: unknown) => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
 
 /** The questions of "Today's 5" that a yes or no answers; any other kind of card (two lines that conflict, a line that steers an AI)
  *  is answered in Needs you. At most SHOWN, the ones in `later` last. `answered` ones are gone at once, before the list is asked again. */

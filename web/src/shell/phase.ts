@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { fmt, meta, t } from '../i18n';
 
 /** Morning 05:00-11:59, afternoon 12:00-16:59, evening 17:00-21:59, night 22:00-04:59: the local clock only, never the sky or the theme. */
-export type DayPart = 'morning' | 'afternoon' | 'evening' | 'night';
-export const dayPart = (now: Date): DayPart => {
+type DayPart = 'morning' | 'afternoon' | 'evening' | 'night';
+const dayPart = (now: Date): DayPart => {
   const h = now.getHours();
   return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night';
 };

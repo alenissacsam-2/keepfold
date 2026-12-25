@@ -17,7 +17,6 @@ export const InboxGlyph = g('kf-inbox', [p('M3 13h5l1.5 3h5L16 13h5'), p('M5.5 5
 export const SunsetGlyph = g('kf-sunset', [p('M3 17h18M7 17a5 5 0 0 1 10 0M12 4v4M5.2 9.2l1.6 1.6M18.8 9.2l-1.6 1.6M9 21h6')]);
 export const LockGlyph = g('kf-lock', [['rect', { x: 5, y: 11, width: 14, height: 9, rx: 2.5 }], p('M8 11V8a4 4 0 0 1 8 0v3')]);
 export const SearchGlyph = g('kf-search', [['circle', { cx: 11, cy: 11, r: 6.5 }], p('m16 16 4 4')]);
-export const UserGlyph = g('kf-user', [['circle', { cx: 12, cy: 8.5, r: 3.6 }], p('M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4')]);
 export const GridGlyph = g('kf-grid', [['rect', { x: 4, y: 4, width: 6.5, height: 6.5, rx: 1.8 }], ['rect', { x: 13.5, y: 4, width: 6.5, height: 6.5, rx: 1.8 }], ['rect', { x: 4, y: 13.5, width: 6.5, height: 6.5, rx: 1.8 }], ['rect', { x: 13.5, y: 13.5, width: 6.5, height: 6.5, rx: 1.8 }]]);
 export const FoldGlyph = g('kf-fold', [p('M14 6l-6 6 6 6M19 6l-6 6 6 6')]);
 export const UnfoldGlyph = g('kf-unfold', [p('M10 6l6 6-6 6M5 6l6 6-6 6')]);

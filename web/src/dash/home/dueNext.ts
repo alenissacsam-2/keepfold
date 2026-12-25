@@ -6,7 +6,7 @@ import { fmtDay, isDay, todayOf } from './model';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // What the Due tile says about what comes after today: the nearest test, and when the next review falls due. Plain functions over the home data.
 
-export type NextTest = { id: string; title: string; left: number };
+type NextTest = { id: string; title: string; left: number };
 
 /** The nearest dated test that is not over (today counts); null when no test has a date. */
 export function nextTest(h: Home): NextTest | null {

@@ -229,10 +229,10 @@ export function SavedMark({ on }: { on: boolean }) {
 /* ---- confirm (R14): one alert dialog for the page. An irreversible action is a HoldBtn (kit) that confirms by being held; this dialog is
    its screen-reader path and the confirm of everything else. cancelFirst: Cancel takes focus first ---- */
 /** `alt`: an optional second answer, drawn between Cancel and the primary button. */
-export type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; cancelFirst?: boolean; alt?: { label: string; run: () => unknown } };
+type ConfirmSpec = { title: string; ok: string; body?: ReactNode; run: () => unknown; cancelFirst?: boolean; alt?: { label: string; run: () => unknown } };
 const cf = createStore({ spec: null as ConfirmSpec | null });
 export const confirmDialog = (spec: ConfirmSpec) => cf.set({ spec });
-export const closeConfirm = () => cf.set({ spec: null });
+const closeConfirm = () => cf.set({ spec: null });
 
 /* One confirm for the page. While a sheet is open the confirm is drawn inside the sheet's popup (DialogSheet passes
    inSheet), so Base UI sees one dialog nested in the other: two unrelated modals would fight over focus without end. */

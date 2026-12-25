@@ -10,7 +10,7 @@ const DAY_MS = 864e5;
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const utc = (day: string) => Date.parse(day + 'T00:00:00Z');
 /** Minutes a review, or a line, takes: a rough guess, so the number is about right and never exact. */
-export const MIN_PER_REVIEW = 2, MIN_PER_LINE = 0.5;
+const MIN_PER_REVIEW = 2, MIN_PER_LINE = 0.5;
 export const minutesFor = (reviews: number, lines: number) => Math.max(1, Math.round(reviews * MIN_PER_REVIEW + lines * MIN_PER_LINE));
 
 /* ---- Due today: this week, a bar a day ---- */
@@ -73,7 +73,7 @@ export function keptItems(h: Home, byId: Map<string, Page>, limit = 4): Kept[] {
 }
 
 /* ---- Your brain grew: the pages the brain took in over the last week, and the links between them ---- */
-export type Growth = { n: number; topic: string | null; dots: { x: number; y: number; hue: number; fresh: boolean }[]; links: [number, number][] };
+type Growth = { n: number; topic: string | null; dots: { x: number; y: number; hue: number; fresh: boolean }[]; links: [number, number][] };
 const WEEK_MS = 7 * DAY_MS, HOUR_MS = 36e5, DRAWN = 28, HUES = 5;
 // FNV-1a, then murmur's final mix so a short id spreads over the whole range: a number in [0, 1)
 const hash = (s: string) => {
@@ -110,7 +110,7 @@ export function weekGrowth(h: Home, byId: Map<string, Page>, now = Date.now()): 
 }
 
 /* ---- Kept this week: a dot for each thing kept, a column for each day, one of five hues for each kind ---- */
-export type WeekDots = { days: { day: string; hues: number[] }[]; legend: { hue: number; kind: string }[]; total: number };
+type WeekDots = { days: { day: string; hues: number[] }[]; legend: { hue: number; kind: string }[]; total: number };
 
 /** The calendar week of the feed (today and this week, de-duplicated), Monday to Sunday like the due bars above it; the days after today are empty. The four most common kinds take hues 0 to 3, the rest share the fifth. */
 export function weekDots(h: Home, personal: boolean): WeekDots | null {
@@ -151,9 +151,6 @@ export function onThisDay(h: Home): Anniversary | null {
   }
   return best ? { years: y - best.year, page: best.pages[0], pages: best.pages.length } : null;
 }
-
-/** The minutes shown for today's reviews, in the lead line and on the review button alike: what is due plus the lines waiting for a click. */
-export const dueMinutes = (d: Due, lines: number) => minutesFor(d.count, lines);
 
 /* ---- Pick up: the chat worked in last ---- */
 /** The newest chat by its last change (else its day) that is not in `skip`: where a person left off. No chat, no answer. */

@@ -7,7 +7,7 @@ import { tn, t } from '../i18n';
 import { jobFailed, onJobEnd, type Job } from '../job';
 import { createStore } from '../store';
 
-export type LifeKind = 'queued' | 'forming' | 'searchable' | 'done' | 'delayed' | 'failed';
+type LifeKind = 'queued' | 'forming' | 'searchable' | 'done' | 'delayed' | 'failed';
 export type Life = { kind: LifeKind; word: string; title: string; sentence: string; fix?: 'retry' | 'embed' };
 
 /** The jobs that bring browsing in. */

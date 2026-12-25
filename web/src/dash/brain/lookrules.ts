@@ -3,7 +3,7 @@
 // ('keepfold.brain.style', a JSON object of the engine's style keys that differ from the default); store.ts keeps the render quality in the same
 // object, so both writers leave the other's keys alone.
 export type Shape = 'dot' | 'square';
-export type Tone = 'spectrum' | 'white';
+type Tone = 'spectrum' | 'white';
 export type Labels = 'atlas' | 'clusters' | 'none';
 export type BrainLook = { shape: Shape; tone: Tone; labels: Labels; sites: boolean };
 

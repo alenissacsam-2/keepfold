@@ -32,9 +32,6 @@ export const SPRING = {
   sheet: { type: 'spring', visualDuration: 0.35, bounce: 0.08 },
 } as const;
 
-/** The press scale (--press-scale). */
-export const PRESS_SCALE = 0.97;
-
 /** True when the last input was a key (input.ts): keyboard actions never move. */
 export const keyInput = () => document.documentElement.dataset.input === 'key';
 /** May this thing move? Not under reduced motion and not for a keyboard action; a fade is always allowed. */

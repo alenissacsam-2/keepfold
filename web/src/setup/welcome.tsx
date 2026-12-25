@@ -197,7 +197,7 @@ function wgClosed(record = true) {
   wgEmbed();
   if (record && !S().done) { wg.set({ done: true }); void post('/api/app/welcome', { welcome_done: true }); }
 }
-export const wgClose = () => wgClosed();
+const wgClose = () => wgClosed();
 function wgGo(s: string) { // a page from the guide: close it, then open the page
   wgClose();
   if (s === 'home') location.hash = '#home';

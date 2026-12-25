@@ -1,7 +1,7 @@
 // Words of a page as the UI shows them: its day titles, its chat header lines and the line a search hit shows.
 // Plain functions (no words, no DOM), so node --test runs them as is; titleText.ts gives them their words.
 
-export type DayTitle = { kind: 'journal' | 'browsing' | 'calendar'; day: string; priv: boolean };
+type DayTitle = { kind: 'journal' | 'browsing' | 'calendar'; day: string; priv: boolean };
 const DAY_TITLE = /^(Journal|Browsing|Calendar) (\d{4}-\d{2}(?:-\d{2})?)( \(private\))?$/;
 
 /** The day behind a title an importer or the day pages write ("Journal 2026-12-22", "Calendar 2026-11"); null for any other title. */
