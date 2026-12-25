@@ -4,6 +4,7 @@ inside its own untrusted_note, it ends after use or 7 days, and no scope means n
 
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -128,6 +129,16 @@ def test_no_scope_no_text(v):
     assert "core line" in ctx(app(v, "unknown-app", profiles))
 
 
+def _read_held(p, tries=20):
+    """Windows: a background writer can hold a log for a moment (sharing error); wait it out."""
+    for _ in range(tries - 1):
+        try:
+            return p.read_text("utf-8")
+        except PermissionError:
+            time.sleep(0.05)
+    return p.read_text("utf-8")
+
+
 def test_the_note_is_never_a_page_and_never_found(v):
     save(app(v, "chatgpt"), text=f"zebra {CANARY}")
     c = app(v, "claude-ai")
@@ -135,9 +146,7 @@ def test_the_note_is_never_a_page_and_never_found(v):
     assert CANARY not in json.dumps(c.keepfold_recall("zebra"))
     assert CANARY not in json.dumps(c.keepfold_find("zebra"))
     events = "".join(
-        p.read_text("utf-8")
-        for p in (v.root / ".keepfold").rglob("*.jsonl")
-        if "xray" not in p.name
+        _read_held(p) for p in (v.root / ".keepfold").rglob("*.jsonl") if "xray" not in p.name
     )
     assert CANARY not in events  # the text is in no event log
     assert CANARY in ctx(c)
