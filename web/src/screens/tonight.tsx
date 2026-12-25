@@ -13,6 +13,7 @@ import type { Screen } from '../screens';
 import { AppLogo } from '../logos';
 import { receiptText, sourceName } from '../receiptText';
 import { shownTitle } from '../titleText';
+import Activity from './activity';
 import { byHour } from './hours';
 import { item, QueueView } from './queue';
 import { chipped } from './vocab';
@@ -302,6 +303,7 @@ function Tonight({ d }: { d: any }) {
   const toNeeds: 'primary' | 'ghost' = about + tidy > 0 ? 'primary' : 'ghost'; // the button leads when something waits
   return (
     <div className="wu">
+      <Activity dep={d} />
       <Today d={d} />
       <div className="wu-cols">
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">

@@ -3174,5 +3174,24 @@
   "Spread topics": "വിഷയങ്ങളുടെ വ്യാപനം",
   "Stage controls": "സ്റ്റേജ് നിയന്ത്രണങ്ങൾ",
   "Tight": "അടുത്തടുത്ത്",
-  "Wide": "അകലത്തിൽ"
+  "Wide": "അകലത്തിൽ",
+  "Activity in the last 12 weeks": "കഴിഞ്ഞ 12 ആഴ്ചയിലെ പ്രവർത്തനം",
+  "Last 12 weeks": "കഴിഞ്ഞ 12 ആഴ്ച",
+  "Made on this computer from counts only. No titles, topics or names, and nothing is uploaded.": "ഇത് ഈ കമ്പ്യൂട്ടറിൽ എണ്ണങ്ങളിൽ നിന്നു മാത്രം ഉണ്ടാക്കിയതാണ്. തലക്കെട്ടുകളോ വിഷയങ്ങളോ പേരുകളോ ഇല്ല, ഒന്നും അപ്‌ലോഡ് ചെയ്യുന്നില്ല.",
+  "Make a share card": "ഷെയർ കാർഡ് ഉണ്ടാക്കുക",
+  "Memories kept, reviews and lessons each day": "ഓരോ ദിവസവും സൂക്ഷിച്ച ഓർമ്മകൾ, റിവിഷനുകൾ, പാഠങ്ങൾ",
+  "Save image": "ചിത്രം സേവ് ചെയ്യുക",
+  "Your year in Keepfold": "Keepfold-ലെ നിങ്ങളുടെ വർഷം",
+  "Your year in Keepfold: {kept} memories kept, {solid} topics Solid, {days} days active, {reviews} reviews done": "Keepfold-ലെ നിങ്ങളുടെ വർഷം: {kept} ഓർമ്മകൾ സൂക്ഷിച്ചു, {solid} വിഷയങ്ങൾ ഉറച്ചത്, {days} ദിവസം സജീവം, {reviews} റിവിഷൻ പൂർത്തിയായി",
+  "days active": "ദിവസം സജീവം",
+  "memories kept": "ഓർമ്മകൾ സൂക്ഷിച്ചു",
+  "reviews done": "റിവിഷൻ പൂർത്തിയായി",
+  "topics Solid": "വിഷയങ്ങൾ ഉറച്ചത്",
+  "{day}: no activity": "{day}: പ്രവർത്തനമില്ല",
+  "{day}: {parts}": "{day}: {parts}",
+  "{n} kept": "{n} സൂക്ഷിച്ചു",
+  "{n} lesson | {n} lessons": {
+    "one": "{n} പാഠം",
+    "other": "{n} പാഠങ്ങൾ"
+  }
 }

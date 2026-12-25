@@ -1,0 +1,4 @@
+/* The share card dialog: the preview is the canvas scaled down, kept in the 4:5 ratio it is saved in. */
+.sc-body { padding: 0 24px 16px; }
+.sc-canvas { display: block; width: min(100%, 22rem); height: auto; aspect-ratio: 4 / 5; margin: 0 auto 12px; border-radius: 12px; box-shadow: var(--shadow-card); }
+@media (max-width: 599.98px) { .sc-body { padding-inline: 16px; } }

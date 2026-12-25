@@ -76,6 +76,8 @@
   --color-data-6: #966800;  /* ochre */
   --color-data-7: #00887b;  /* teal */
   --color-data-8: #7163b2;  /* lilac */
+  /* The activity grid (Wrap-up) and the year card: three steps of the teal, lightest to darkest; an empty day is --fill. Fixed steps, never a rank. dataviz validator --ordinal: passes on the card. */
+  --heat-1: #5ab8aa; --heat-2: #1f9d8f; --heat-3: #005f56;
   --color-stage: #050505;   /* the brain stage: near-black in both themes, a window into the scene; the chrome around it keeps the theme */
   /* the stage's night, the same in both themes (not --color-*: the light and dark blocks have no part in it) */
   --stage-card: rgb(29 27 34);       /* the matte card on the stage */
@@ -234,6 +236,7 @@
 }
 @utility kf-night {
   @apply kf-night-data;
+  --heat-1: #256f66; --heat-2: #2f9f93; --heat-3: #69d8ca; /* dark: more is lighter */
   --tx: #f4f2f7;
   --tx-strong: #d9d5e0;
   --tx-soft: #a9a5b6;

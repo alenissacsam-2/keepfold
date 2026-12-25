@@ -466,7 +466,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
         ],
     )
     n = out["n"]
-    assert n["h2s"] == ["Today", "Kept today", "Saves", "Night shift", "Tomorrow"]
+    assert n["h2s"] == ["Last 12 weeks", "Today", "Kept today", "Saves", "Night shift", "Tomorrow"]
     assert n["saves"] == [
         [
             "Claude saved 2 lines",

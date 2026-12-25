@@ -1,0 +1,28 @@
+/* Wrap-up's 12-week grid: 12 week columns by 7 day rows, a weekday column on the left, month names on top. Cells shrink with the panel, so
+   430 px needs no scrolling. Four fixed steps of one teal (--heat-1 to --heat-3 in tokens.css); an empty day is the hairline tone. */
+.wa-grid { display: grid; gap: 3px; max-width: 28rem; animation: wa-in var(--dur-hover, 150ms) var(--ease-out); }
+.wa-row { display: grid; grid-template-columns: 2.6em repeat(12, minmax(0, 1fr)); gap: 3px; }
+.wa-m, .wa-wd { font-size: 12px; line-height: 1.2; font-stretch: var(--w-data); color: var(--tx2); white-space: nowrap; }
+.wa-m { overflow: visible; }
+.wa-wd { align-self: center; }
+.wa-c { display: block; aspect-ratio: 1; min-width: 0; border-radius: 4px; background: var(--hair2); }
+.wa-c[data-l="1"] { background: var(--heat-1); }
+.wa-c[data-l="2"] { background: var(--heat-2); }
+.wa-c[data-l="3"] { background: var(--heat-3); }
+.wa-c[data-future] { background: none; }
+.wa-grid .wa-c[role="gridcell"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+@media (hover: hover) { .wa-grid .wa-c[role="gridcell"]:hover { box-shadow: 0 0 0 1.5px var(--tx2); } }
+.wa-skel { height: 11.5rem; max-width: 28rem; border-radius: 8px; background: var(--fill); }
+.wa-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.wa-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx2); }
+.wa-legend li { display: flex; align-items: center; gap: 5px; }
+.wa-legend .wa-c { width: 12px; border-radius: 3px; }
+@keyframes wa-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wa-grid { animation: none; } }
+@media (forced-colors: active) {
+  .wa-c { forced-color-adjust: none; background: none; border: 1px solid GrayText; }
+  .wa-c[data-l="1"] { background: color-mix(in srgb, Highlight 35%, Canvas); }
+  .wa-c[data-l="2"] { background: color-mix(in srgb, Highlight 65%, Canvas); }
+  .wa-c[data-l="3"] { background: Highlight; }
+  .wa-c[data-future] { border-color: transparent; }
+}

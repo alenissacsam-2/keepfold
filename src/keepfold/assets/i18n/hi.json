@@ -3175,5 +3175,24 @@
   "Spread topics": "विषयों का फैलाव",
   "Stage controls": "मंच के नियंत्रण",
   "Tight": "पास-पास",
-  "Wide": "दूर-दूर"
+  "Wide": "दूर-दूर",
+  "Activity in the last 12 weeks": "पिछले 12 हफ़्तों की गतिविधि",
+  "Last 12 weeks": "पिछले 12 हफ़्ते",
+  "Made on this computer from counts only. No titles, topics or names, and nothing is uploaded.": "यह इसी कंप्यूटर पर सिर्फ़ गिनतियों से बना है। कोई शीर्षक, विषय या नाम नहीं, और कुछ भी अपलोड नहीं होता।",
+  "Make a share card": "शेयर कार्ड बनाएँ",
+  "Memories kept, reviews and lessons each day": "हर दिन रखी गई यादें, रिवीज़न और पाठ",
+  "Save image": "इमेज सेव करें",
+  "Your year in Keepfold": "Keepfold में आपका साल",
+  "Your year in Keepfold: {kept} memories kept, {solid} topics Solid, {days} days active, {reviews} reviews done": "Keepfold में आपका साल: {kept} यादें रखीं, {solid} विषय पक्के, {days} दिन सक्रिय, {reviews} रिवीज़न पूरे",
+  "days active": "दिन सक्रिय",
+  "memories kept": "यादें रखीं",
+  "reviews done": "रिवीज़न पूरे",
+  "topics Solid": "विषय पक्के",
+  "{day}: no activity": "{day}: कोई गतिविधि नहीं",
+  "{day}: {parts}": "{day}: {parts}",
+  "{n} kept": "{n} रखीं",
+  "{n} lesson | {n} lessons": {
+    "one": "{n} पाठ",
+    "other": "{n} पाठ"
+  }
 }

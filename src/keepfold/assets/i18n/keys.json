@@ -450,6 +450,15 @@
     ],
     "plural": false
   },
+  "Activity in the last 12 weeks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "Add": {
     "where": [
       "app"
@@ -2428,6 +2437,7 @@
       "src/dash/home/HomeDock.tsx",
       "src/dash/study/MockTimer.tsx",
       "src/dash/study/NewPath.tsx",
+      "src/screens/ShareCard.tsx",
       "src/screens/news.tsx",
       "src/setup/history.tsx"
     ],
@@ -7884,6 +7894,15 @@
     ],
     "plural": false
   },
+  "Last 12 weeks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "Last action: {name}": {
     "where": [
       "app"
@@ -8541,6 +8560,7 @@
       "app"
     ],
     "files": [
+      "src/screens/ShareCard.tsx",
       "src/screens/browse.tsx",
       "src/screens/tonight.tsx",
       "src/settings/Help.tsx",
@@ -8735,6 +8755,15 @@
     ],
     "plural": false
   },
+  "Made on this computer from counts only. No titles, topics or names, and nothing is uploaded.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
+  },
   "Made {n} change | Made {n} changes": {
     "where": [
       "app"
@@ -8743,6 +8772,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": true
+  },
+  "Make a share card": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
   },
   "Make slides": {
     "where": [
@@ -8845,6 +8883,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Memories kept, reviews and lessons each day": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
     ],
     "plural": false
   },
@@ -13827,6 +13874,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Save image": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
     ],
     "plural": false
   },
@@ -19823,6 +19879,24 @@
     ],
     "plural": false
   },
+  "Your year in Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
+  },
+  "Your year in Keepfold: {kept} memories kept, {solid} topics Solid, {days} days active, {reviews} reviews done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
+  },
   "Zoom": {
     "where": [
       "app",
@@ -20107,6 +20181,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "days active": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
     ],
     "plural": false
   },
@@ -20461,6 +20544,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "memories kept": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
     ],
     "plural": false
   },
@@ -20969,6 +21061,15 @@
     ],
     "plural": false
   },
+  "reviews done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
+  },
   "running": {
     "where": [
       "app"
@@ -21203,6 +21304,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "topics Solid": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/ShareCard.tsx"
     ],
     "plural": false
   },
@@ -21503,6 +21613,15 @@
     ],
     "plural": false
   },
+  "{day}: no activity": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
   "{day}: {n} kept": {
     "where": [
       "app",
@@ -21510,6 +21629,15 @@
     ],
     "files": [
       "src/dash/home/Week.tsx"
+    ],
+    "plural": false
+  },
+  "{day}: {parts}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
     ],
     "plural": false
   },
@@ -22328,6 +22456,24 @@
     ],
     "plural": true
   },
+  "{n} kept": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": false
+  },
+  "{n} lesson | {n} lessons": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/activity.tsx"
+    ],
+    "plural": true
+  },
   "{n} line about you | {n} lines about you": {
     "where": [
       "app"
@@ -22644,7 +22790,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/Lead.tsx"
+      "src/dash/home/Lead.tsx",
+      "src/screens/activity.tsx"
     ],
     "plural": true
   },

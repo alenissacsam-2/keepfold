@@ -17,6 +17,7 @@ from keepfold.app import exports
 from keepfold.app.routes._common import (
     _checkout,
 )
+from keepfold.app.routes.activity import ActivityRoutes
 from keepfold.app.routes.chat import ChatRoutes
 from keepfold.app.routes.devices import DevicesRoutes
 from keepfold.app.routes.egress import EgressRoutes
@@ -73,6 +74,7 @@ class App(
     ImportsRoutes,
     SystemRoutes,
     NightRoutes,
+    ActivityRoutes,
     EgressRoutes,
     PlaybooksRoutes,
     ReceiptsRoutes,

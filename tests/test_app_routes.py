@@ -20,6 +20,7 @@ MIXINS = (
     "imports",
     "system",
     "night",
+    "activity",
     "egress",
     "playbooks",
     "receipts",
