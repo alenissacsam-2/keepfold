@@ -337,6 +337,21 @@ def test_stale_lock_stolen(v):
         pass
 
 
+def test_an_empty_lock_file_is_stolen_after_seconds(v):
+    """Found by tests/test_vault_kill.py: a writer killed right after creating the lock file left
+    it empty, and the vault stayed locked for LOCK_STALE_S."""
+    lock = v.root / ".keepfold" / "lock"
+    lock.parent.mkdir(exist_ok=True)
+    lock.write_text("")
+    # just created: its writer may still be about to write
+    with pytest.raises(VaultError), v.lock(timeout=0.3):
+        pass
+    old = time.time() - vault_mod.lockfile.EMPTY_LOCK_S - 1
+    os.utime(lock, (old, old))
+    with v.lock(timeout=0.3):
+        assert lock.read_text().startswith(f"{os.getpid()} ")
+
+
 def test_live_holders_lock_is_never_stolen(v, monkeypatch):
     """R2-3: a lock older than LOCK_STALE_S whose holder is alive (a long sites.write) stays."""
     lock = v.root / ".keepfold" / "lock"

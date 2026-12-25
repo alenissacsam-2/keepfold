@@ -135,4 +135,10 @@ class TxnMixin:
                 if attempt == atomic.REPLACE_TRIES - 1:
                     raise
                 time.sleep(0.05 * 2**attempt)
-        shutil.rmtree(folder, ignore_errors=True)  # a leftover is cleaned by the next recovery
+        for attempt in range(
+            atomic.REPLACE_TRIES
+        ):  # a just-killed writer's file can stay held a moment
+            shutil.rmtree(folder, ignore_errors=True)
+            if not folder.exists() or attempt == atomic.REPLACE_TRIES - 1:
+                break  # a leftover is cleaned by the next recovery
+            time.sleep(0.05 * 2**attempt)

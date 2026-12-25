@@ -179,3 +179,20 @@ def test_add_with_a_raw_copy_is_all_or_none(vault, monkeypatch):
         AddTools._store_note(host, "note", "kept", {"title": "Kept"}, "# Kept\n", "raw words\n")
 
     every_write_failure(monkeypatch, vault.root, op, 1)
+
+
+def test_the_saved_files_are_removed_even_if_one_stays_held_a_moment(vault, monkeypatch):
+    """Found by the kill test (tests/test_vault_kill.py): right after a killed writer, Windows
+    sometimes kept a file of `.keepfold/txn` held, so one rmtree left the folder."""
+    real, calls = shutil.rmtree, []
+
+    def held(path, ignore_errors=False):
+        calls.append(path)
+        if len(calls) < 3:
+            return  # the folder stays
+        real(path, ignore_errors=ignore_errors)
+
+    monkeypatch.setattr(shutil, "rmtree", held)
+    three_changes(vault)
+    assert len(calls) == 3
+    assert not (vault.root / TXN_DIR).exists()

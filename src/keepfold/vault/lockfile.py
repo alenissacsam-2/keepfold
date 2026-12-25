@@ -39,6 +39,7 @@ __all__ = [
 
 
 LOCK_STALE_S = 120
+EMPTY_LOCK_S = 3
 # lock tokens this process holds now: a lock file with this pid and another token is one it
 # failed to delete (Windows refuses while another process reads it), so never a live holder
 _HELD: set[str] = set()
@@ -147,7 +148,9 @@ def _holder_is_gone(content: str, age: float) -> bool:
         pid, ts = int(pid_s), float(ts_s)
         born = float(rest[1]) if len(rest) > 1 else 0  # 0: an older token or unknown
     except ValueError:
-        return age > LOCK_STALE_S
+        # an empty file is a holder killed between creating the lock and writing its token (the
+        # write takes microseconds), so a few seconds settle it; other text waits the full time
+        return age > (EMPTY_LOCK_S if not content.strip() else LOCK_STALE_S)
     age = time.time() - ts
     if rest and rest[0] != socket.gethostname():
         return age > LOCK_STALE_S
