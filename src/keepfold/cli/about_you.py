@@ -248,9 +248,9 @@ def voice_measure(
 @app.command("interview")
 @cli_command
 def interview_cmd(vault: VaultOpt = None) -> None:
-    """Six short questions about you, one at a time; each answer is saved as a line you confirmed.
+    """Six short questions about you; each answer becomes a line you confirmed.
 
-    Type `skip` to pass a question, `stop` (or Ctrl+C) to quit and pick up here next time."""
+    One question at a time. Type `skip` to pass a question, `stop` (or Ctrl+C) to quit and pick up here next time."""
     from keepfold import interview
     from keepfold.events import local_day
 
