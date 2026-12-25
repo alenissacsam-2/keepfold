@@ -142,6 +142,33 @@ def test_a_failed_rollback_keeps_the_journal_for_the_next_lock(vault, monkeypatc
     assert snapshot(vault.root) == before
 
 
+def test_a_page_still_held_by_a_killed_writer_is_restored_anyway(vault, monkeypatch):
+    """Windows: the crashed writer's handle can block one read of the page while it is rolled
+    back; the roll back restores it all the same instead of failing the next lock."""
+    before = snapshot(vault.root)
+    real_read, real_roll, rolling, held = Path.read_bytes, Vault._roll_back, [], []
+
+    def busy(self):
+        if rolling and self.suffix == ".md" and TXN_DIR not in self.parts and not held:
+            held.append(self)
+            raise PermissionError(13, "held by a killed writer")
+        return real_read(self)
+
+    def roll(self):
+        rolling.append(1)
+        try:
+            real_roll(self)
+        finally:
+            rolling.clear()
+
+    monkeypatch.setattr(Path, "read_bytes", busy)
+    monkeypatch.setattr(Vault, "_roll_back", roll)
+    with pytest.raises(RuntimeError):
+        three_changes(vault, fail=True)
+    monkeypatch.undo()
+    assert held and snapshot(vault.root) == before
+
+
 # ---- the operations that write several pages ----------------------------------------------
 
 

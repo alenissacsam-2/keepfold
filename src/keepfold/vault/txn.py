@@ -117,7 +117,11 @@ class TxnMixin:
                 self._remove(path)
                 continue
             old = (folder / f"{e['b']}.bin").read_bytes()
-            if path.is_file() and path.read_bytes() == old:
+            try:
+                same = path.is_file() and path.read_bytes() == old
+            except PermissionError:  # a just-killed writer can hold it a moment: restore it anyway
+                same = False
+            if same:
                 continue
             atomic.replace(path, old)
             os.utime(path, ns=(e["m"], e["m"]))  # pages keep their dates
