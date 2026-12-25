@@ -814,11 +814,11 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # with their strings): code 1,173,864 measured, cap +2 KB.
 # uib (25 Dec, the Brain's Look menu, control rail and galaxy extras, with the merged sky pin):
 # code 1,195,3xx, snapshot 1,371,751, Hindi 1,764,516 measured, caps +2 KB.
-CODE_CAP = 1_197_400
+CODE_CAP = 1_202_100  # b020 merge (uib + uia + p2e-p2i): 1,200,026 measured, cap +2 KB
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_373_800  # uib: 1,371,751 measured, cap +2 KB
+SNAPSHOT_CAP = 1_378_600  # b020 merge: 1,376,562 measured, cap +2 KB
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -858,7 +858,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P1-04 (24 Dec, Reality check tile): 1,729,039 measured, cap +2 KB.
 # Wave Z (25 Dec): 1,732,560 measured, cap +2 KB.
 # P1-14 (25 Dec, rails and the slice menu, their Hindi strings): 1,745,781 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_766_600  # uib: 1,764,516 measured, cap +2 KB
+HI_SNAPSHOT_CAP = 1_772_200  # b020 merge: 1,770,178 measured, cap +2 KB
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
