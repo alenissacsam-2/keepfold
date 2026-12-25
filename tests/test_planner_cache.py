@@ -20,7 +20,11 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 FIXTURES = Path(__file__).parent / "fixtures"
-TODAY = local_day(datetime.now(UTC))
+
+
+def today() -> str:
+    """The app's day now (read at each call: a run can cross the 04:00 rollover)."""
+    return local_day(datetime.now(UTC))
 
 
 @pytest.fixture
@@ -45,12 +49,12 @@ def gen(v):
     return (v.changes(), events.appended())
 
 
-def kept(v, day=TODAY, ttl=3600.0):
-    return planner.current_states(v, day, Catalog.load(v), keep=(gen(v), ttl))
+def kept(v, day=None, ttl=3600.0):
+    return planner.current_states(v, day or today(), Catalog.load(v), keep=(gen(v), ttl))
 
 
-def fold(v, day=TODAY):
-    return planner.current_states(v, day, Catalog.load(v))
+def fold(v, day=None):
+    return planner.current_states(v, day or today(), Catalog.load(v))
 
 
 def counting(monkeypatch):
@@ -77,22 +81,22 @@ def test_the_answer_follows_an_event_appended_and_a_note_written(vault):
     assert after == fold(vault) and after != before
     oa = vault.root / "assessments" / "acme-oa-2026.md"  # an assessment moved into the window
     text = oa.read_text(encoding="utf-8")
-    soon = (date.fromisoformat(TODAY) + timedelta(days=5)).isoformat()
+    soon = (date.fromisoformat(today()) + timedelta(days=5)).isoformat()
     vault.write_text(oa, text.replace('date: "2026-11-20"', f'date: "{soon}"'))
     moved = kept(vault)
     assert moved == fold(vault)
-    assert "two-pointers" in planner.exam_concepts(vault, Catalog.load(vault), TODAY)
+    assert "two-pointers" in planner.exam_concepts(vault, Catalog.load(vault), today())
     vault.write_text(oa, text)
     assert kept(vault) == fold(vault)
 
 
 def test_a_new_day_is_a_new_answer(vault):
     grade(vault, "concept:two-pointers", "correct", 3)
-    today = kept(vault)
-    later = kept(vault, (date.fromisoformat(TODAY) + timedelta(days=30)).isoformat())
-    assert later == fold(vault, (date.fromisoformat(TODAY) + timedelta(days=30)).isoformat())
-    assert later != today
-    assert kept(vault) == today  # and back
+    now = kept(vault)
+    later = kept(vault, (date.fromisoformat(today()) + timedelta(days=30)).isoformat())
+    assert later == fold(vault, (date.fromisoformat(today()) + timedelta(days=30)).isoformat())
+    assert later != now
+    assert kept(vault) == now  # and back
 
 
 def test_an_outside_edit_waits_for_the_ttl_only(vault, monkeypatch):
@@ -110,11 +114,11 @@ def test_no_keep_and_events_given_never_keep(vault, monkeypatch):
     grade(vault, "concept:two-pointers", "correct", 3)
     calls = counting(monkeypatch)
     cat = Catalog.load(vault)
-    planner.current_states(vault, TODAY, cat)
-    planner.current_states(vault, TODAY, cat)
+    planner.current_states(vault, today(), cat)
+    planner.current_states(vault, today(), cat)
     evs = list(EventLog(vault).iter_events())
-    planner.current_states(vault, TODAY, cat, evs, keep=(gen(vault), 3600.0))
-    planner.current_states(vault, TODAY, cat, evs, keep=(gen(vault), 3600.0))
+    planner.current_states(vault, today(), cat, evs, keep=(gen(vault), 3600.0))
+    planner.current_states(vault, today(), cat, evs, keep=(gen(vault), 3600.0))
     assert len(calls) == 4
 
 
