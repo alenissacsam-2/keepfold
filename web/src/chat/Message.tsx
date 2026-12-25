@@ -1,6 +1,6 @@
 import { Check, Copy, NotebookPen, TriangleAlert } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { job, post } from '../actions';
+import { job, post, undoReceipt } from '../actions';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
 import { Btn, Chip, Icon, Pill, Tile, Unfold } from '../kit';
@@ -8,7 +8,7 @@ import Tip from '../Tip';
 import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
 import { Md } from './Md';
-import { type Conflict, type Facts, type Fail, type Msg, type Off, type Src } from './state';
+import { type Conflict, type Facts, type Fail, type Msg, type Off, type Saved, type Src } from './state';
 
 /* One message of the log: the user's slip, the answer with its citations, sources, passage and
    evidence, the facts Keepfold computed, and the boards of an answer that did not come. Every server
@@ -244,6 +244,26 @@ function Evidence({ m, live, nSources, pageLink }: { m: Msg; live: boolean; nSou
   );
 }
 
+/** "Saved in this chat": what its //pref, //fact and //forget lines saved, each with an Undo that goes through the receipts route (never a deleted file). */
+function SavedCard({ saved }: { saved: Saved[] }) {
+  const [undone, setUndone] = useState<Set<number>>(new Set());
+  return (
+    <Tile className="chat-saved">
+      <p className="soft small"><strong>{t('Saved in this chat')}</strong></p>
+      <ul>
+        {saved.map((s, i) => (
+          <li key={i}>
+            <span>{s.say}</span>
+            {s.events.length > 0 && (undone.has(i)
+              ? <span className="soft small">{t('Undone.')}</span>
+              : <Btn variant="ghost" sm onClick={() => void undoReceipt(s).then((ok) => ok && setUndone(new Set(undone).add(i)))}>{t('Undo')}</Btn>)}
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
 /** An answer: `live` while it streams (a caret, no Copy, no evidence yet). */
 export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const [shown, setShown] = useState<Src | null>(null);
@@ -302,6 +322,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
         </div>
         {m.off && !live && <OffLine o={m.off} />}
         {m.facts && <FactsBox f={m.facts} />}
+        {m.saved && m.saved.length > 0 && <SavedCard saved={m.saved} />}
         <Tile className="bub" data-live={live || undefined}>
           {live && !m.text ? <Thinking m={m} />
             : m.thinking && !m.text ? <p className="thinking"><Dots />{t('thinking…')}</p>

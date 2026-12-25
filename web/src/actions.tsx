@@ -53,10 +53,11 @@ export type Receipt = Said & { id: string; toast?: boolean; undone?: boolean; ev
 const seen = new Set<string>();
 let ready = false;
 const isoAgo = (s: number) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
-export function undoReceipt(r: Receipt) {
+export function undoReceipt(r: Pick<Receipt, 'events'>) {
   return post<{ kept?: number }>('/api/receipts/undo', { events: r.events }).then((d) => {
     if (d) toast.ok(d.kept ? tn(d.kept, 'Undone. {n} change made since was kept.', 'Undone. {n} changes made since were kept.') : t('Undone.'));
     if (d && route.get().current === 'tonight') void loadSection('tonight'); // app.js: Saves redraws after an undo
+    return !!d;
   });
 }
 export function receiptsTick() {

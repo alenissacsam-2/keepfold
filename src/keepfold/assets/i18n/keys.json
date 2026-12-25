@@ -13727,6 +13727,15 @@
     ],
     "plural": false
   },
+  "Saved in this chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Saved key": {
     "where": [
       "app",
@@ -17131,6 +17140,7 @@
     "files": [
       "src/ShellStory.tsx",
       "src/actions.tsx",
+      "src/chat/Message.tsx",
       "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
       "src/makers.tsx",
@@ -17279,6 +17289,7 @@
     "files": [
       "src/ShellStory.tsx",
       "src/actions.tsx",
+      "src/chat/Message.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": false

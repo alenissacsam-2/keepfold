@@ -17,11 +17,13 @@ import { canMove } from '../motion';
 
 export type Src = { n?: number; path: string; title?: string; kind: string; at?: number; len?: number; day?: string };
 export type Conflict = { old: { path: string; title?: string; day?: string }; new: { path: string; title?: string; day?: string } };
+/** What a //pref, //fact or //forget line of this chat saved: the words, and the event ids its Undo reverses (none: nothing was written). */
+export type Saved = { say: string; events: string[] };
 export type Off = { say: string; act?: string; model?: string };
 export type Msg = {
   role: 'user' | 'assistant'; text: string; sources?: Src[]; searched?: Src[]; model?: string; t0?: number; step?: string;
   thinking?: boolean; seconds?: number; done?: boolean; stopped?: boolean; facts?: Facts; coverage?: Coverage; unquoted?: string[];
-  quiet?: boolean; certainty?: string; horizon?: { first?: string; last?: string }; conflicts?: Conflict[]; off?: Off | null;
+  quiet?: boolean; saved?: Saved[]; certainty?: string; horizon?: { first?: string; last?: string }; conflicts?: Conflict[]; off?: Off | null;
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Facts = any;
@@ -373,6 +375,7 @@ async function sendNow(choice?: 'unlock' | 'skip') {
           draw({ seconds: ev.seconds, done: true });
           if (ev.remembers != null) remembers = ev.remembers;
         } else if (ev.t === 'think') draw({ thinking: true });
+        else if (ev.t === 'saved') draw({ saved: ev.saved });
         else if (ev.t === 'tok') draw({ text: m.text + ev.s });
         else if (ev.t === 'text') draw({ text: ev.s });
         else if (ev.t === 'facts') draw({ facts: ev.facts });

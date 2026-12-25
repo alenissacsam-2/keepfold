@@ -232,6 +232,30 @@ class ChatRoutes:
             raise Busy("An answer is still being written; wait for it or press Stop.")
         return vault, cid, text
 
+    def chat_tag_save(self, tag: str, text: str, held: bool) -> dict:
+        """One //pref, //fact or //forget typed in Chat, saved as quick capture saves it
+        (`_capture_tags`): {say, events}, `say` the saved line or the refusal, `events` the ids
+        its write left (what the "Saved in this chat" Undo reverses, `receipts_undo`)."""
+        from keepfold import receipts, tags
+        from keepfold.events import local_day
+
+        def one(core) -> tuple:
+            refused: list[str] = []
+            lines = tags.apply(
+                core,
+                [(tag, text, local_day(core._now()))],
+                refused=refused,
+                held=frozenset({text}) if held else frozenset(),
+            )
+            sid = core.sessions.current.id if core.sessions.current else None
+            events = (
+                [e["id"] for e in core.log.iter_events(sid) if receipts.writes(e)] if sid else []
+            )
+            return lines + refused, events
+
+        said, events = self._with_core(one, "A //tag typed in Chat in the Keepfold app")
+        return {"say": "; ".join(said) or "Already saved today.", "events": events}
+
     def chat_delete(self, body: dict) -> dict:
         from keepfold import chat
 

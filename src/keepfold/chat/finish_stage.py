@@ -265,6 +265,7 @@ def _save_answer(t, f) -> None:
             "switches": dict(t.s["sources"]),
             **({"unanswered": True} if f.unanswered else {}),
             **({"stopped": True} if f.stopped else {}),
+            **({"saved": t.saved} if getattr(t, "saved", None) else {}),
             **f.extra,
         }
     )

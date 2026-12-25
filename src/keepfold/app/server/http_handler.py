@@ -333,6 +333,7 @@ class _Handler(BaseHTTPRequestHandler):
                 files=files,
                 settings=app.reply_settings(stream.emit, body.get("private")),  # the Hello pass
                 pages=body.get("pages"),  # ids picked with "#"
+                tag_save=app.chat_tag_save,  # //pref, //fact, //forget lines
             )
         except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
             stream.emit(

@@ -899,3 +899,38 @@ def test_hash_lists_pages_and_picks_them_into_the_message(tmp_path, url, scheme)
         {"id": None, "text": "what do they say?", "pages": ["min-heap", "heap-paper"]}
     ]
     assert g["after"] == []
+
+
+@SLOW
+@GROUP
+def test_a_saved_tag_shows_the_saved_in_this_chat_card_and_its_undo_posts_the_events(tmp_path, url):
+    """B2-022: the //tag reply is words from Keepfold, with a "Saved in this chat" card; Undo of a
+    line posts its event ids to the receipts route and turns into "Undone."; a refused line has
+    no Undo."""
+    ids = ["01HZZZZZZZZZZZZZZZZZZZZZZZ"]
+    r = Run()
+    r.js("window.__r['/api/receipts/undo'] = {ok: true, undone: 1, kept: 0}")
+    saved = [
+        {"say": "//pref saved to me/preferences", "events": ids},
+        {"say": "//fact line: not saved <b>x</b>", "events": []},
+    ]
+    r.ev(
+        "ask",
+        "window.__ask('//pref: tables', [{t: 'start', model: 'Keepfold'}, {t: 'saved', saved: "
+        + json.dumps(saved)
+        + "}, {t: 'text', s: 'ok'}, {t: 'done', seconds: 0, remembers: 0}])",
+    )
+    r.ev(
+        "card",
+        "[document.querySelector('.chat-saved strong').textContent, "
+        + "document.querySelectorAll('.chat-saved li').length, "
+        + "document.querySelectorAll('.chat-saved li button').length, "
+        + "document.querySelectorAll('.chat-saved b').length]",
+    )
+    r.js("document.querySelector('.chat-saved li button').click()")
+    r.until("!document.querySelector('.chat-saved li button')")
+    r.ev("after", "document.querySelector('.chat-saved li').textContent")
+    r.ev("posted", LOGCALLS % "/api/receipts/undo")
+    g = r.go(tmp_path, url)
+    assert g["card"] == ["Saved in this chat", 2, 1, 0]  # the refused line is text, with no Undo
+    assert "Undone." in g["after"] and g["posted"] == [{"events": ids}]

@@ -7,7 +7,9 @@ one reads. Every module name tests patch is looked up when a stage runs.
 
 The events `reply` sends through `emit`:
 
-    {"t": "start", id, model}, {"t": "step", "s"} as it searches and as the model starts reading
+    {"t": "start", id, model}, {"t": "saved", saved: [{say, events}]} after it when the message held
+    //pref, //fact or //forget lines (`tag_turn`; a message of only those is answered by code),
+    {"t": "step", "s"} as it searches and as the model starts reading
     (the app shows each with a live count), {"t": "think"} while a reasoning model only thinks,
     {"t": "facts", facts} before any words of a typed data answer (`chat_facts`: count, first, last,
     timeline, about, compare, gaps; the model then only words them (a compare also reads each side's
@@ -59,6 +61,7 @@ from . import (
     retrieve_stage,
     route_stage,
     storage,
+    tag_turn,
     turn_context,
 )
 
@@ -76,6 +79,7 @@ def reply(
     today: date | None = None,
     files: list | None = None,
     pages: list | None = None,
+    tag_save=None,
 ) -> str:
     """One turn of chat `convo_id` (None: a new chat). Saves the question, retrieves, streams
     the answer through `emit` (the events are listed in the module docstring) and saves it.
@@ -103,12 +107,18 @@ def reply(
         read=read,
         msgs=msgs,
     )
+    # //pref, //fact and //forget lines are saved first, as the prime hook does (`tag_turn`)
+    t.saved = tag_turn.save(text, tag_save) if tag_save else []
+    if t.saved and tag_turn.only(text):
+        return tag_turn.answer(t)
     if not route_stage._route_stage(t):
         return convo_id
     t.model = t.runner.model if t.passages and t.runner is not None else "Keepfold"
     msgs.append({"role": "user", "text": text.strip(), "ts": storage._now()})
     storage._save(vault, convo_id, msgs, s["history"])
     emit({"t": "start", "id": convo_id, "model": t.model})
+    if t.saved:
+        emit({"t": "saved", "saved": t.saved})
     retrieve_stage._retrieve(t)
     model_stage._prompt(t)
     model_stage._stream(t)
