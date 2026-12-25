@@ -259,7 +259,7 @@ class HomeRoutes:
         ]
 
     def about(self) -> dict:
-        from keepfold import flags, intent
+        from keepfold import flags, intent, starters
         from keepfold.app.routes.playbooks import templates
         from keepfold.vault import Vault
 
@@ -276,6 +276,7 @@ class HomeRoutes:
                 for i, (t, s, _) in templates().items()
             ],
             "how": self._how(),
+            "starters": starters.listing(v),
         }
 
     def then_view(self, query: dict) -> dict:

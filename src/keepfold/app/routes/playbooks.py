@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from keepfold import lesson_health, procedures, render
+from keepfold import lesson_health, procedures, render, starters
 from keepfold.catalog import page_slug
 from keepfold.events import EventLog
 from keepfold.prime import PLAYBOOK_TAG, withheld_playbooks
@@ -130,7 +130,12 @@ def _write_tools(core, pid: str, op: str, names: list[str]) -> None:
 
 class PlaybooksRoutes:
     GET = {"/api/playbooks/gallery": "playbooks_gallery", "/api/playbooks/how": "playbooks_how"}
-    POST = {"/api/playbooks/copy": "playbooks_copy", "/api/playbooks/how": "playbooks_how_edit"}
+    POST = {
+        "/api/playbooks/copy": "playbooks_copy",
+        "/api/playbooks/how": "playbooks_how_edit",
+        "/api/starters/add": "starters_add",
+        "/api/starters/remove": "starters_remove",
+    }
 
     def _how(self) -> list[dict]:
         v = Vault(self.need_root())
@@ -160,6 +165,18 @@ class PlaybooksRoutes:
             lambda core: _write_tools(core, pid, op, names), "How I work in the Keepfold app"
         )
         return {"how": self._how()}
+
+    def starters_add(self, body: dict) -> dict:
+        """Add a starter pack's pages (keepfold.starters); the answer holds the new preview."""
+        v = Vault(self.need_root())
+        done = starters.add(v, body.get("id"))
+        return {**done, "starters": starters.listing(v)}
+
+    def starters_remove(self, body: dict) -> dict:
+        """Remove the pages of a starter pack that the owner has not changed."""
+        v = Vault(self.need_root())
+        done = starters.remove(v, body.get("id"))
+        return {**done, "starters": starters.listing(v)}
 
     def playbooks_gallery(self) -> dict:
         return {

@@ -383,3 +383,12 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
 .hm-goals .hm-subj li + li { border-top: 1px solid var(--hair); }
 .hm-goals .hm-open { margin: 0; cursor: default; }
 .hm-goals-said { margin-top: 18px; }
+
+/* the export offer: a chat export noticed in Downloads (ExportOffer.tsx); one card, a question, two quiet buttons */
+.hm-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.hm-offer > div:first-child, .hm-offer-ask { flex: 1 1 260px; min-width: 0; }
+.hm-offer .t-title { margin: 0; }
+.hm-offer .hm-when { margin: 4px 0 0; font-size: 14px; }
+.hm-offer-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.hm-offer-ask .k-in { width: 100%; max-width: 60ch; }
+.hm-offer-acts { display: flex; gap: 8px; flex: none; }
