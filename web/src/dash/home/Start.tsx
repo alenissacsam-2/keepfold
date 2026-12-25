@@ -1,18 +1,18 @@
 import { Btn, Tile } from '../../kit';
 import { t } from '../../i18n';
 import { useCtx } from './ctx';
+import { doneOf, stepsLeft, type StepId } from './firstSteps';
 
 // the first button is the one filled one; its row's title describes every button (its own label is short)
 const variantOf = (i: number) => (i === 0 ? 'primary' : 'secondary');
 const titleId = (i: number) => 'start-s' + i;
 
-type Step = { title: string; sub: string; go: string; href?: string; onGo?: () => void };
+type Step = { title: string; sub: string; go: string; href: string };
 
-// "Add a test": the dock is where a test is told to Keepfold, so the button points the box at an example line and puts the cursor in it (HomeDock.tsx listens).
-// A phone has no dock: Chat takes the line there.
-function askDock() {
-  if (!document.querySelector('.ks-dock-input')) { location.hash = '#chat'; return; }
-  document.dispatchEvent(new CustomEvent('kf:dock-hint', { detail: t('Tell Keepfold: DSA exam on 14 Dec') }));
+/** The steps still to do (firstSteps.ts): none once the owner hid the strip. Each leaves as its own work is done. */
+export function useStepsLeft(): StepId[] {
+  const { home, studies } = useCtx();
+  return home.first_run_hidden === true ? [] : stepsLeft(studies, doneOf(home));
 }
 
 // The terminal way, one quiet disclosure: under the steps, or alone as a row once the page holds real content.
@@ -25,31 +25,28 @@ function CommandLine({ quiet }: { quiet?: boolean }) {
   );
 }
 
-// Start here: the first steps for a vault with nothing to show yet (nothing planned and nothing ever checked, or nothing imported). Each is a row with its own button,
-// and the first button is the page's one filled one (Due's is hidden while nothing is due). A snapshot has no app to go to, so its rows have no button. The terminal way
-// is one quiet disclosure under the rows.
-export default function Start({ quiet }: { quiet?: boolean }) {
-  const { studies, live } = useCtx();
-  if (quiet) return <CommandLine quiet />;
-  const connect: Step = { title: t('Connect an AI app'), sub: t('Claude, ChatGPT, Codex and Cursor then know your preferences.'), go: t('Connect'), href: '#connect' };
-  const steps: Step[] = studies ? [
-    { title: t('Add your next test'), sub: t('Tell Keepfold the subject and the date.'), go: t('Add a test'), onGo: askDock },
-    connect,
-    { title: t('Add your history'), sub: t('Bring in the notes and chats you already have.'), go: t('Add history'), href: '#setup' }] : [
-    { title: t('Add your history'), sub: t('Your AI chats, notes and calendar become pages you can ask about.'), go: t('Add history'), href: '#setup' },
-    connect,
-    { title: t('Ask about what you have saved'), sub: t('Chat answers from your notes, chats and files.'), go: t('Ask Chat'), href: '#chat' }];
+// Start here: the first steps for a vault with nothing to show yet (nothing planned and nothing ever checked, or nothing imported). Each is a row with its own button, and a row
+// leaves when its step is done. The first button is the page's one filled one (Due's is hidden while nothing is due). A snapshot has no app to go to, so its rows have no button.
+// The terminal way is one quiet disclosure under the rows.
+export default function Start({ quiet, left }: { quiet?: boolean; left?: StepId[] }) {
+  const { live } = useCtx();
+  if (quiet || !left?.length) return <CommandLine quiet />;
+  const rows: Record<StepId, Step> = {
+    plan: { title: t('Add a study plan'), sub: t('Pick a starter plan, or tell Keepfold your next test.'), go: t('Pick a plan'), href: '#about' },
+    connect: { title: t('Connect an AI app'), sub: t('Claude, ChatGPT, Codex and Cursor then know your preferences.'), go: t('Connect'), href: '#connect' },
+    import: { title: t('Add your history'), sub: t('Your AI chats, notes and calendar become pages you can ask about.'), go: t('Add history'), href: '#setup' },
+    ask: { title: t('Ask about what you have saved'), sub: t('Chat answers from your notes, chats and files.'), go: t('Ask Chat'), href: '#chat' },
+  };
+  const steps = left.map((id) => rows[id]);
   return (
     <Tile as="section" className="hm-start" aria-labelledby="start-h">
       <h2 id="start-h" className="t-title">{t('Start here')}</h2>
       <ol>
         {steps.map((s, i) => (
-          <li key={i}>
+          <li key={s.href}>
             <span className="hm-num t-data" aria-hidden="true">{i + 1}</span>
             <div><p id={titleId(i)} className="hm-step">{s.title}</p><p className="hm-when">{s.sub}</p></div>
-            {live && (s.href
-              ? <Btn sm variant={variantOf(i)} className="hm-go" href={s.href} aria-describedby={titleId(i)}>{s.go}</Btn>
-              : <Btn sm variant={variantOf(i)} className="hm-go" aria-describedby={titleId(i)} onClick={s.onGo}>{s.go}</Btn>)}
+            {live && <Btn sm variant={variantOf(i)} className="hm-go" href={s.href} aria-describedby={titleId(i)}>{s.go}</Btn>}
           </li>
         ))}
       </ol>

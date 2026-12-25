@@ -275,8 +275,9 @@ def test_the_start_steps_are_rows_with_a_button_and_the_first_is_the_one_ember(
     v = out["by"]
     titles = [r[0] for r in v["rows"]]
     if edition == "student":
-        assert titles == ["Add your next test", "Connect an AI app", "Add your history"]
-        assert [r[1] for r in v["rows"]] == ["Add a test", "Connect", "Add history"]
+        assert titles == ["Add a study plan", "Connect an AI app", "Add your history"]
+        assert [r[1] for r in v["rows"]] == ["Pick a plan", "Connect", "Add history"]
+        assert v["rows"][0][3] == "#about"  # the starter packs live in About you
     else:
         assert [r[1] for r in v["rows"]] == ["Add history", "Connect", "Ask Chat"]
     assert [r[2] for r in v["rows"]] == ["primary", "secondary", "secondary"]
@@ -296,27 +297,6 @@ def test_the_start_steps_are_rows_with_a_button_and_the_first_is_the_one_ember(
     ]  # the terminal way is a closed disclosure
     assert all(h >= 32 for h in v["small"])
     assert out["errors"] == [] and out["csp"] == []
-
-
-def test_add_a_test_points_the_dock_at_an_example_and_puts_the_cursor_in_it(tmp_path, url):
-    out = run(
-        tmp_path,
-        url,
-        [
-            until("!!document.querySelector('.hm-start')"),
-            click(".hm-start .hm-go"),
-            wait(300),
-            E("focus", "[document.activeElement.className, document.activeElement.placeholder]"),
-            E("blur", "document.activeElement.blur(); 1"),
-            wait(200),
-            E("after", "document.querySelector('.ks-dock-input').placeholder"),
-        ],
-        init=app(_first_run("student"), ASKED),
-        width=1280,
-        height=800,
-    )
-    assert out["by"]["focus"] == ["ks-dock-input", "Tell Keepfold: DSA exam on 14 Dec"]
-    assert out["by"]["after"] == "Ask or keep anything"  # the example goes when the box loses focus
 
 
 def test_a_new_memory_vault_draws_the_steps_and_one_quiet_line_and_no_empty_tile(tmp_path, url):

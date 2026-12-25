@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Panel, Empty, Button, Choices, Details } from '../settings/ui';
 import { Input, Row as SettingsRow } from '../kit';
 import { post, setEdition } from '../actions';
-import { toast } from '../feedback';
+import { confirmDialog, toast } from '../feedback';
 import { t, tn } from '../i18n';
 import { peekSection, putSection } from '../lifecycle';
 import { HowIWork, type How } from './how';
@@ -31,7 +31,15 @@ const PLAYBOOK: Record<string, [string, string]> = {
   'weekly-review': [t('Weekly review'), t('Look back at my week and set up the next one in about fifteen minutes.')],
   'write-in-my-voice': [t('Write in my voice'), t('Draft emails, posts and notes so they sound like me, not like a template.')],
 };
-type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[] };
+type StarterPage = { id: string; kind: string; title: string; summary: string; outline: string[] };
+type Starter = { id: string; title: string; summary: string; added: boolean; pages: StarterPage[] };
+type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[]; starters?: Starter[] };
+// the starter packs' title and one line, per pack id (assets/starters/*/pack.md, in English); the pages a pack adds keep their English names
+const STARTER: Record<string, [string, string]> = {
+  'college-semester': [t('College semester'), t('Set up a semester: subjects, deadlines, a weekly rhythm and exam preparation.')],
+  'entrance-exam-plan': [t('JEE/NEET-style study plan'), t('A weekly rhythm for a long entrance exam, plus an error log for your mistakes.')],
+  'placement-prep': [t('Placement prep'), t('A plan for campus placements, and a checklist for your resume.')],
+};
 
 // PLAN 13.1 screen 1: the six picks (app.js WG_PICKS)
 const WG_PICKS: [string, string][] = [['student', t('I’m a student')], ['learning', t('Learning something new')], ['working', t('Working on something')],
@@ -41,7 +49,7 @@ async function aboutDo(path: string, body: unknown, said?: string): Promise<bool
   const r = await post<Partial<Data>>(path, body);
   if (!r) return false;
   const old = peekSection('about') as Data;
-  putSection('about', { ...old, ...(r.picks && { picks: r.picks }), ...(r.goals && { goals: r.goals }), ...(r.edition && { edition: r.edition }), ...(r.how && { how: r.how }) });
+  putSection('about', { ...old, ...(r.picks && { picks: r.picks }), ...(r.goals && { goals: r.goals }), ...(r.edition && { edition: r.edition }), ...(r.how && { how: r.how }), ...(r.starters && { starters: r.starters }) });
   if (r.edition) setEdition(r.edition);
   if (said) toast.ok(said);
   return true;
@@ -170,6 +178,35 @@ function Playbooks({ d }: { d: Data }) {
   );
 }
 
+// Starter packs: a preview of each page first (nothing is written), then Add; Remove deletes the pages you have not changed.
+function StarterPacks({ rows }: { rows: Starter[] }) {
+  const add = (p: Starter) => aboutDo('/api/starters/add', { id: p.id }, t('Added “{title}”. Find it in your notes.', { title: STARTER[p.id]?.[0] ?? p.title }));
+  const remove = (p: Starter) => confirmDialog({
+    title: t('Remove “{title}”?', { title: STARTER[p.id]?.[0] ?? p.title }), ok: t('Remove'), cancelFirst: true,
+    body: <p>{t('Pages you have not changed are deleted. A page you changed or ticked stays.')}</p>,
+    run: () => { void aboutDo('/api/starters/remove', { id: p.id }, t('Removed the pages you had not changed.')); },
+  });
+  return (
+    <Panel title={t('Starter packs')} id="about-starters">
+      <p className="abt-help">{t('A few pages and a study plan to start from. Look first; nothing is added until you press Add.')}</p>
+      {rows.map((p) => (
+        <SettingsRow key={p.id} label={<b>{STARTER[p.id]?.[0] ?? p.title}</b>}
+          detail={(
+            <>
+              <span>{STARTER[p.id]?.[1] ?? p.summary}</span>
+              <Details id={'about-st-' + p.id} label={t('What it adds')}>
+                <ul className="abt-pack">{p.pages.map((pg) => (
+                  <li key={pg.id}><b data-user-content>{pg.title}</b>{pg.outline.length > 0 && <span data-user-content>{': ' + pg.outline.join(', ')}</span>}</li>
+                ))}</ul>
+              </Details>
+            </>
+          )}
+          actions={p.added ? <Button variant="quiet" onClick={() => remove(p)}>{t('Remove')}</Button> : <Button variant="secondary" onClick={() => add(p)}>{t('Add')}</Button>} />
+      ))}
+    </Panel>
+  );
+}
+
 function About({ d }: { d: Data }) {
   useEffect(() => setEdition(d.edition), [d.edition]);
   return (
@@ -178,6 +215,7 @@ function About({ d }: { d: Data }) {
       <Goals d={d} />
       <ThenAndNow />
       <HowIWork rows={d.how ?? []} edit={(body, said) => aboutDo('/api/playbooks/how', body, said)} />
+      {!!d.starters?.length && <StarterPacks rows={d.starters} />}
       <Playbooks d={d} />
     </>
   );

@@ -189,6 +189,15 @@
     ],
     "plural": false
   },
+  "A few pages and a study plan to start from. Look first; nothing is added until you press Add.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "A folder of PDFs, Word documents and text files.": {
     "where": [
       "app"
@@ -241,6 +250,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "A plan for campus placements, and a checklist for your resume.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -306,6 +324,15 @@
     ],
     "files": [
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "A weekly rhythm for a long entrance exam, plus an error log for your mistakes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -464,6 +491,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx",
@@ -480,7 +508,7 @@
     ],
     "plural": false
   },
-  "Add a test": {
+  "Add a study plan": {
     "where": [
       "app",
       "dash"
@@ -655,16 +683,6 @@
     ],
     "plural": false
   },
-  "Add your next test": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
   "Add {file}": {
     "where": [
       "app"
@@ -711,6 +729,15 @@
     ],
     "files": [
       "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Added “{title}”. Find it in your notes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -1665,16 +1692,6 @@
     ],
     "files": [
       "src/dash/brain/LookMenu.tsx"
-    ],
-    "plural": false
-  },
-  "Bring in the notes and chats you already have.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
     ],
     "plural": false
   },
@@ -2641,6 +2658,15 @@
       "src/ShellStory.tsx",
       "src/dash/study/MockTimer.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "College semester": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -6490,6 +6516,16 @@
     ],
     "plural": false
   },
+  "I am a third-year CSE student": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
+    ],
+    "plural": false
+  },
   "I have goals to reach": {
     "where": [
       "app"
@@ -6549,9 +6585,11 @@
   },
   "Import": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/ExportOffer.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -6603,6 +6641,16 @@
     ],
     "plural": false
   },
+  "Import your {name} history?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
+    ],
+    "plural": false
+  },
   "Imported": {
     "where": [
       "app"
@@ -6618,6 +6666,16 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Importing your {name} history": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },
@@ -6982,6 +7040,15 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "JEE/NEET-style study plan": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -7652,6 +7719,16 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold saw {file} in your Downloads. It has read only the file names inside, not your chats. Nothing leaves this computer.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },
@@ -10624,6 +10701,16 @@
     ],
     "plural": false
   },
+  "Not now": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
+    ],
+    "plural": false
+  },
   "Not paired": {
     "where": [
       "app"
@@ -12096,6 +12183,15 @@
     ],
     "plural": false
   },
+  "Pages you have not changed are deleted. A page you changed or ticked stays.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Pages you saved": {
     "where": [
       "capture"
@@ -12397,6 +12493,26 @@
     ],
     "plural": false
   },
+  "Pick a plan": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Pick a starter plan, or tell Keepfold your next test.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
   "Pick any that fit": {
     "where": [
       "app"
@@ -12504,7 +12620,8 @@
     ],
     "files": [
       "src/dash/study/NewPath.tsx",
-      "src/dash/study/pathwords.ts"
+      "src/dash/study/pathwords.ts",
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -13267,6 +13384,7 @@
       "src/chat/Composer.tsx",
       "src/dash/remove.tsx",
       "src/makers.tsx",
+      "src/screens/about.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/screens/how.tsx",
@@ -13322,12 +13440,30 @@
     ],
     "plural": false
   },
+  "Remove “{title}”?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Remove: {text}": {
     "where": [
       "app"
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Removed the pages you had not changed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -14134,10 +14270,12 @@
   },
   "Save": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ShellStory.tsx",
+      "src/dash/home/ExportOffer.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx"
     ],
@@ -14367,6 +14505,16 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Saved. Your AI apps can use it from now on.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },
@@ -14919,6 +15067,15 @@
     ],
     "plural": false
   },
+  "Set up a semester: subjects, deadlines, a weekly rhythm and exam preparation.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Set up in Settings, under Business.": {
     "where": [
       "app"
@@ -15376,9 +15533,11 @@
   },
   "Skip": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/ExportOffer.tsx",
       "src/makers.tsx",
       "src/screens/appearance.tsx",
       "src/screens/setup.tsx"
@@ -15877,6 +16036,15 @@
     ],
     "files": [
       "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "Starter packs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -16461,26 +16629,6 @@
     ],
     "plural": false
   },
-  "Tell Keepfold the subject and the date.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
-  "Tell Keepfold: DSA exam on 14 Dec": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Start.tsx"
-    ],
-    "plural": false
-  },
   "Test": {
     "where": [
       "app",
@@ -16649,6 +16797,7 @@
     ],
     "files": [
       "src/chat/state.tsx",
+      "src/dash/home/ExportOffer.tsx",
       "src/dash/home/HomeDock.tsx",
       "src/dash/home/Needs.tsx"
     ],
@@ -16778,6 +16927,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The import did not finish.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },
@@ -17318,6 +17477,16 @@
     ],
     "files": [
       "src/dash/store.ts"
+    ],
+    "plural": false
+  },
+  "This stays on your computer. It can take a minute.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },
@@ -19014,6 +19183,25 @@
     ],
     "plural": false
   },
+  "What is one thing about you that your AI apps should always know?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
+    ],
+    "plural": false
+  },
+  "What it adds": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "What it cannot read": {
     "where": [
       "app"
@@ -20251,6 +20439,16 @@
     ],
     "files": [
       "src/screens/ShareCard.tsx"
+    ],
+    "plural": false
+  },
+  "Your {name} history is in. One question.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ExportOffer.tsx"
     ],
     "plural": false
   },

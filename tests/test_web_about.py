@@ -457,6 +457,103 @@ def test_how_i_work_posts_confirm_remove_and_add_and_redraws_from_the_answer(tmp
     ]
 
 
+# ---- Starter packs: look first, then Add; Remove asks first ----
+
+
+def pack(pid, title, added, outline=("Plan part",)):
+    return {
+        "id": pid,
+        "title": title,
+        "summary": "Summary of " + title,
+        "added": added,
+        "pages": [
+            {
+                "id": pid + "-plan",
+                "kind": "track",
+                "title": title + " plan",
+                "summary": "s",
+                "outline": list(outline),
+            },
+            {
+                "id": pid + "-note",
+                "kind": "note",
+                "title": title + " note",
+                "summary": "s",
+                "outline": [],
+            },
+        ],
+    }
+
+
+STARTERS = [
+    pack("placement-prep", "Placement prep", False, ("Aptitude and reasoning", "Resume")),
+    pack("college-semester", "College semester", True),
+]
+ABOUT_STARTERS = {**ABOUT, "starters": STARTERS}
+PACK_ROWS = "[...document.querySelectorAll('#about-starters .kr-row')].map((r) => [r.querySelector('.kr-label b').textContent, [...r.querySelectorAll('.kr-acts button')].map((b) => b.textContent)])"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_starter_packs_preview_first_then_add_and_remove_asks(tmp_path, url):
+    added = [{**STARTERS[0], "added": True}, STARTERS[1]]
+    out = page(
+        tmp_path,
+        url,
+        setup(
+            ABOUT_STARTERS,
+            **{
+                "/api/starters/add": {"added": ["a"], "skipped": [], "starters": added},
+                "/api/starters/remove": {"removed": ["a"], "kept": [], "starters": STARTERS},
+            },
+        ),
+        [
+            ev(PACK_ROWS),
+            ev(POSTS),
+            click("#about-starters .st-more"),
+            wt("!!document.querySelector('#about-st-placement-prep')"),
+            ev("document.querySelector('#about-st-placement-prep').innerText"),
+            ev(POSTS),
+            press("#about-starters", "Add"),
+            wt(
+                "("
+                + TOASTS
+                + ").includes('Added \u201cPlacement prep\u201d. Find it in your notes.')"
+            ),
+            wait(300),
+            ev(PACK_ROWS),
+            press("#about-starters", "Remove"),
+            wt("!!document.querySelector('.dialog')"),
+            ev("[document.querySelector('.dialog-title').textContent, window.__posts.length]"),
+            click("#confirm-ok"),
+            wt("window.__posts.length === 2"),
+            ev(POSTS),
+        ],
+    )
+    clean(out)
+    first, nothing, shown, still, after_add, dialog, posts = out["v"]
+    assert first == [["Placement prep", ["Add"]], ["College semester", ["Remove"]]]
+    assert nothing == [] and still == []  # looking at a pack posts nothing
+    assert (
+        "Placement prep plan: Aptitude and reasoning, Resume" in shown
+        and "Placement prep note" in shown
+    )
+    assert after_add[0] == ["Placement prep", ["Remove"]]
+    assert dialog == ["Remove \u201cPlacement prep\u201d?", 1]
+    assert posts == [
+        ["/api/starters/add", {"id": "placement-prep"}],
+        ["/api/starters/remove", {"id": "placement-prep"}],
+    ]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_no_starter_panel_when_the_app_sends_no_packs(tmp_path, url):
+    out = page(tmp_path, url, setup(), [ev("!!document.querySelector('#about-starters')")])
+    clean(out)
+    assert out["v"] == [False]
+
+
 # ---- the Business screen ----
 
 
@@ -794,6 +891,15 @@ SHOT_STATES = {
     "business-join": (setup(**{"/api/business": JOIN}), READY_B, "business", []),
     "business-chosen": (setup(**{"/api/business": biz(choice="joined")}), READY_B, "business", []),
     "business-coming": (setup(), READY_B, "business", []),
+    "about-starters": (
+        setup(ABOUT_STARTERS),
+        READY_A,
+        "about",
+        [
+            click("#about-starters .st-more"),
+            until("!!document.querySelector('#about-st-placement-prep')") | {"skip": True},
+        ],
+    ),
 }
 
 

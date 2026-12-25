@@ -6,6 +6,9 @@
 .st-panel > :is(.abt-help, .abt-chips):last-child { padding-bottom: 20px; }
 .abt-chips + .abt-help { padding-top: 12px; }
 .abt-foot { padding: 6px 24px 10px; }
+.abt-pack { margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--tx2); }
+.abt-pack li + li { margin-top: 6px; }
+.abt-pack b { color: var(--tx); font-weight: 560; }
 .abt-goal { overflow-wrap: anywhere; }
 .abt-in { width: 100%; max-width: none; }
 .biz-fields { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 16px; }
