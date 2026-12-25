@@ -4,10 +4,35 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
 ### Added
 
 - The /keepfold home card adds "Taught, not checked yet: N" to its Due line when N concepts were taught and no grade came after (nothing shown at 0).
 - A skill whose body reads like an instruction to the AI (`ignore previous instructions` and similar) gets a warning on `keepfold export skill` and on `keepfold import hermes`; it is still exported or imported.
+- `keepfold doctor` has two new rows: "Free disk space" (WARN under 1 GB on the notes drive) and "Page files" (WARN naming an unreadable `me/` page and any `.md` whose name is not an id; names only, never text). A fresh vault shows 38 PASS rows.
+- `keepfold doctor --export FILE` writes the redacted bug-report bundle to a file. The redaction now also removes every web address and a `host=` value, besides paths, user name, tokens and keys.
+- Status has an Open logs folder button beside Copy details.
+- When a later prompt's prime runs past the hook's time limit, the AI app is told Keepfold "did not finish", so "nothing found" is never implied.
+- The setup window names why an install failed in plain words: full disk, refused certificate, proxy 407, antivirus or a locked file, no internet. The uninstaller's backups box says the backups hold private pages.
+- The Brain has a "What to look at" tile beside the stage with five short lists. This week names the topics that changed most. Orphans lists notes no other note links to, with a suggested link and a Link it button (one click adds `- [[page]]` under the note's Links, through the vault, never on its own). Gaps lists two topics that share a tag and have no link between them, with a "What connects these?" button that fills the ask bar. Due lists the concepts to review. Wanted lists pages that two or more notes link to and nobody has written (up to 30). Each list shows at most 8 rows and its true count. Nothing is stored; the lists are worked out from your pages each time.
+- The 3D Brain has a Slice and hide menu: a slab keeps one band of the brain bright (front to back, side to side or top to bottom), and Hide topics keeps chosen topics off the stage, the key and the lists for a shared screen. Hidden topics are forgotten when the page reloads.
+- The Brain rings the pages an AI app was just given (checked every 30 seconds while the stage shows). With reduced motion the ring stays still and the brain does not turn.
+- A window that hits a bug no longer goes blank. It shows "Something went wrong. Your notes are safe." with a Reload button, and writes the error's type and file:line (never its message) to `~/.keepfold/logs/crash.log`. `keepfold doctor` lists those lines with the others.
+- Printing a note or the dashboard prints the page without the rail, tab bar, job line, toasts and buttons. Links keep their addresses, and a card is not split across pages.
+- On touch screens controls are at least 40 px tall. Your own words wrap instead of widening the page, and times and counts use tabular numerals.
+- The README's LongMemEval-S and LoCoMo numbers show a 95 percent bootstrap interval beside each figure, worked out by `scripts/bench_stats.py` from per-question ledgers committed in `docs/benchmarks/ledger/` (question ids and scores only). A test checks the README cells against the ledgers.
+- The LongMemEval, LoCoMo and search benchmark scripts write a provenance stamp into their result files: git commit, dirty flag, machine class, date, models and a SHA-256 of the input files.
+
+### Changed
+
+- The README and the brand are redone: a new logo lockup in light and dark, a looping hero image with a 48-second film, new screenshots in the new look, a three-steps image, a social preview, banners and recoloured charts.
+- Tests: regression guards for two gaps from the audit (the numpy dependency is declared, and a dead helper stays deleted), a size budget for the web bundle, a check that hook output stays under 9,500 characters, and a check that `uv.lock` has no dependency that is only a source distribution.
+
+### Fixed
+
+- A device name made from a host name longer than 64 characters is cut instead of refused. Pairing failed on Macs with long host names.
+- CI now runs the web unit tests (`npm test`) in its web job.
 
 ### Security
 

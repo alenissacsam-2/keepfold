@@ -347,6 +347,11 @@ keepfold doctor
 | "These notes were changed by a newer Keepfold" (read-only) | Another Keepfold version wrote these notes. This one can read them but will not change them. Update Keepfold (section 11), then open the app again |
 | "The vault is busy; try again in a moment." | Another Keepfold process holds the vault's lock. Wait a minute and retry. If it stays busy, close other Keepfold windows and run `keepfold doctor` |
 | "The upgrade stopped at ..." after an update | Nothing was lost. If Keepfold made a backup zip first, its name is in the message (backups are in `~/.keepfold/backups/` unless you set `backup.folder`). Keepfold tries again the next time it opens these notes. Run `keepfold doctor` for the details |
+| Setup says "The disk is full" | Free some space (empty the Recycle Bin), then run setup again |
+| Setup says "A security certificate was refused" | A school or work network inspects traffic. Use another Wi-Fi or ask IT |
+| Setup says "proxy ... 407" | The network's proxy wants a sign-in. Use another network |
+| Setup says an antivirus or another program is holding a file | Pause the antivirus, close other programs and run setup again |
+| You need a file to attach to a bug report | `keepfold doctor --export report.txt` writes one with no paths, web addresses or tokens. The app's Status page has Open logs folder |
 | Search seems stale or finds nothing new | Run `keepfold index rebuild`. Your pages are not touched; only the search index is built again |
 | My AI app lost Keepfold after an update | Run `keepfold setup`. It is safe to rerun; it adds Keepfold back to the Claude desktop app and Claude Code. Then restart that app. For other apps, `keepfold setup --print-mcp-config` prints the entry |
 

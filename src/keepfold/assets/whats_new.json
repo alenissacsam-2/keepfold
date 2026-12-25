@@ -1,4 +1,15 @@
 {
+  "0.20.0": {
+    "items": [
+      "The Brain has a What to look at tile: this week, orphans, gaps, due and wanted pages, with a one-click Link it.",
+      "A Slice and hide menu keeps one band of the Brain bright and hides topics for a shared screen.",
+      "The Brain rings the pages an AI app was just given.",
+      "If a window hits a bug it shows Reload instead of going blank, and your notes stay safe.",
+      "Doctor checks free disk space and can write a redacted bug report to a file; Status opens the logs folder.",
+      "A failed install now says why: full disk, certificate, proxy, antivirus or no internet."
+    ],
+    "do": []
+  },
   "0.19.0": {
     "items": [
       "Home, Study and the Brain's list fade in, and counts roll up each time you come back.",

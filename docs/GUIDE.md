@@ -487,6 +487,8 @@ The Brain page of the Keepfold app (or `keepfold dashboard`) draws your notes fo
 
 **Export snapshot** (in the app: Dashboard and notes folder → Snapshot) saves the dashboard as one web page that opens without Keepfold: your non-private pages and the 3D brain, with no network access. In the app window you choose where to save it; in a browser it goes to your downloads.
 
+**What to look at.** The tile beside the stage (closed on a narrow window) has five short lists: This week, Orphans, Gaps, Due and Wanted. A row opens that page or topic on the stage. **Link it** adds the suggested link to the note after one click; to take it back, delete its line in the note's Links section. The `?` button in the stage bar's menu (Slice and hide topics) keeps one band of the brain bright and hides topics for a shared screen; hidden topics are forgotten when the page reloads.
+
 **What you see**
 - Top left: the title "Your brain" and a count such as "120 memories in 9 clusters".
 - Top right: a filter box (press `/` to reach it, Esc clears it), a chip that shows what is filtered (press it to clear), a chip "{n} due" that lights only what is due, and the **View** switch: **Brain**, **Galaxy** and **List**. A computer that cannot draw 3D, a system set to reduced motion, or a 3D start that failed shows **Map** instead of Brain and Galaxy.
