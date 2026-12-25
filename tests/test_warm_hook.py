@@ -15,7 +15,7 @@ import time
 
 import pytest
 
-from keepfold import brain_client, entry, flags, pids, prime, prime_hook, taint
+from keepfold import brain_client, brain_host, entry, flags, pids, prime, prime_hook, taint
 from keepfold.app import brain, status
 from keepfold.vault import Vault
 
@@ -122,6 +122,7 @@ def two(root, tmp_path):
     ],
 )
 def test_warm_equals_cold(two, up, calls, monkeypatch, capsys, prompt):
+    monkeypatch.setattr(brain_host, "_clock", lambda: 0.0)  # a stalled runner cannot make it "lost"
     cold_root, warm_root = two
     cold = hook(monkeypatch, capsys, payload(prompt), cold_root)  # no brain.json yet
     assert calls == [True] and cold.startswith('{"hookSpecificOutput"')
@@ -139,6 +140,18 @@ def test_warm_equals_cold(two, up, calls, monkeypatch, capsys, prompt):
         assert "Keepfold saved" in warm
     if "//off" not in prompt:  # marked primed: a later prompt gets only what is new
         assert SID in (warm_root / prime_hook.STATE).read_text(encoding="utf-8").split()
+
+
+def test_an_answer_past_its_budget_is_lost(root, home, monkeypatch):
+    """Driven by the injected clock: 0 s to 100 s is far past any budget plus slack."""
+    ticks = iter([0.0, 100.0])
+    monkeypatch.setattr(brain_host, "_clock", lambda: next(ticks))
+    monkeypatch.setattr(brain_host, "_warm", lambda r: True)
+    monkeypatch.setattr(prime_hook, "answer", lambda *a, **k: ("out", None))
+    cfg(home, "app: {warm_hook: true}\n")
+    req = {"raw": payload(), "client": "claude", "budget_ms": 100, "vault_env": str(root)}
+    got, row = brain_host.prime(root, {**req, "cwd": None, "project": None})
+    assert got["ok"] and row["c"] == "lost" and row["ms"] == 100_000
 
 
 def test_a_pref_is_saved_once(two, up, monkeypatch, capsys):

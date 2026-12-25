@@ -394,6 +394,9 @@ def prime_op(
     return handler
 
 
+_clock = time.monotonic  # the budget check's clock; tests swap it so a paused runner is not "lost"
+
+
 def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     """The answer to one `prime` request for the vault `root`, and its outcome row (None when
     nothing ran)."""
@@ -417,7 +420,7 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     rank = flags.prime_rank()
     if rank != "words" and not _warm(root):  # by words this once; the next by meaning
         rank = "words"
-    start = time.monotonic()
+    start = _clock()
     out, late = prime_hook.answer(
         raw,
         client,
@@ -427,7 +430,7 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
         mark_first=False,
         rank=rank,
     )
-    ms = round((time.monotonic() - start) * 1000)
+    ms = round((_clock() - start) * 1000)
     c = "lost" if ms > budget + SLACK_MS else "late" if late is not None else "warm"
     return (
         {"ok": True, "out": out, "ms": ms, "late": late is not None, "rank": rank},

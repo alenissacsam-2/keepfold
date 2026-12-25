@@ -186,6 +186,7 @@ def test_warm_equals_cold_with_the_always_block(
     warm_embedder,
 ):
     """No embedder (and, with prime.rank at its default, a warm one too): byte for byte."""
+    monkeypatch.setattr(brain_host, "_clock", lambda: 0.0)  # a stalled runner cannot make it "lost"
     cold_root, warm_root = two
     prompt = "Suggest a quick dinner I can cook in 20 minutes"
     cold = hook(monkeypatch, capsys, payload(prompt), cold_root)
