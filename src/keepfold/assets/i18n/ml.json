@@ -3209,5 +3209,22 @@
   "{n} item | {n} items": {
     "one": "{n} ഇനം",
     "other": "{n} ഇനങ്ങൾ"
-  }
+  },
+  "Then and now": "അന്നും ഇന്നും",
+  "Pick a day to see what changed in you since then. Private pages are never shown.": "ഒരു ദിവസം തിരഞ്ഞെടുക്കൂ, അതിനുശേഷം നിങ്ങളിൽ എന്ത് മാറി എന്ന് കാണാം. സ്വകാര്യ പേജുകൾ ഒരിക്കലും കാണിക്കില്ല.",
+  "Month ends": "മാസാവസാനം",
+  "Or a day": "അല്ലെങ്കിൽ ഒരു ദിവസം",
+  "Looking back…": "പിന്നോട്ട് നോക്കുന്നു…",
+  "You on {then}, and now ({now}).": "{then}-ലെ നിങ്ങൾ, ഇപ്പോൾ ({now}).",
+  "Keepfold did not know you yet on that day.": "ആ ദിവസം Keepfold നിങ്ങളെ അറിഞ്ഞിരുന്നില്ല.",
+  "Nothing changed since then.": "അതിനുശേഷം ഒന്നും മാറിയിട്ടില്ല.",
+  "Held then, gone now": "അന്നുണ്ടായിരുന്നത്, ഇപ്പോഴില്ല",
+  "until {day}": "{day} വരെ",
+  "Added since": "പിന്നീട് ചേർത്തത്",
+  "since {day}": "{day} മുതൽ",
+  "Concepts that moved": "നില മാറിയ കോൺസെപ്റ്റുകൾ",
+  "{then} to {now}": "{then} എന്നതിൽ നിന്ന് {now} ആയി",
+  "Started since": "പിന്നീട് തുടങ്ങിയത്",
+  "Your journal that day": "ആ ദിവസത്തെ നിങ്ങളുടെ ഡയറി",
+  "… and {n} more": "… ഇനിയും {n} എണ്ണം"
 }

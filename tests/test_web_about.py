@@ -8,6 +8,7 @@ Chromium browser."""
 import json
 import os
 import re
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -201,6 +203,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
     assert boards == [
         "What you use Keepfold for",
         "Your goals",
+        "Then and now",
         "How I work",
         "Starter playbooks",
     ]
@@ -593,11 +596,11 @@ def test_the_server_confirms_first_and_solo_posts_toasts_and_reloads(tmp_path, u
             ),
             click("#confirm-ok"),
             wt("window.__posts.some((p) => p[0] === '/api/business/server')"),
-            ev("window.__urls.filter((u) => u === 'GET /api/business').length"),
+            ev("window.__thenUrls.filter((u) => u === 'GET /api/business').length"),
             press("#biz-solo", "Just me for now"),
             wt("(" + TOASTS + ").includes('Saved.')"),
             wait(400),
-            ev("window.__urls.filter((u) => u === 'GET /api/business').length"),
+            ev("window.__thenUrls.filter((u) => u === 'GET /api/business').length"),
             ev(POSTS),
         ],
         section="business",
@@ -874,3 +877,114 @@ def test_the_new_goal_field_has_a_visible_label_and_takes_the_row_and_the_picks_
     assert field[3] > 300  # not the 219 px it had inside a shrunk grid cell
     assert fold == [["What brings you here", "false"]]
     assert chip_ is None  # closed: the chips are not drawn until it opens
+
+
+# ---- Then and now (B2-036) ----
+
+THEN = {
+    "day": "2026-09-01",
+    "today": "2026-12-05",
+    "first": "2026-06-10",
+    "gone": [
+        {
+            "page": "profile",
+            "id": "c-aaaaa",
+            "text": HOSTILE,
+            "until": "2026-09-01",
+            "now": "I live in Bengaluru",
+        }
+    ],
+    "added": [
+        {"page": "goals", "id": "c-bbbbb", "text": "Clear the GATE exam", "since": "2026-10-15"}
+    ],
+    "moved": [
+        {"id": "two-pointers", "title": "Two pointers", "then": "not_started", "now": "learning"}
+    ],
+    "started": [{"kind": "project", "id": "mess-app", "title": "Mess app", "day": "2026-10-01"}],
+    "journal": ["Moved into the PG"],
+    "more": {"added": 3},
+}
+URLS = "window.__thenUrls = []; { const f = window.fetch; window.fetch = (u, o) => { window.__thenUrls.push(String(u)); return f(u, o); }; } 0"
+THEN_READY = "!!document.querySelector('#about-then .abt-then-sec')"
+THEN_TEXT = "document.querySelector('#about-then .abt-then-out').innerText"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_then_and_now_lists_what_changed_for_a_month_end_and_a_picked_day(tmp_path, url):
+    """Twelve month-end chips and a date field ask /api/then?day=; the four lists, the journal line and the overflow count are drawn,
+    and note text is only text."""
+    last_month_end = (date.today().replace(day=1) - timedelta(days=1)).isoformat()
+    out = page(
+        tmp_path,
+        url,
+        [*setup(ABOUT, **{"/api/then": THEN}), URLS],
+        [
+            ev("document.querySelectorAll('#about-then .k-chip').length"),
+            click("#about-then .k-chip"),
+            until_skip(THEN_READY, 4000),
+            ev(THEN_TEXT),
+            ev("document.querySelectorAll('#about-then img, #about-then a, #about-then b').length"),
+            ev("document.querySelector('#about-then .k-chip').getAttribute('aria-pressed')"),
+            typ("#about-then-day", "2026-09-01"),
+            wait(300),
+            ev("window.__thenUrls.filter((u) => u.includes('/api/then'))"),
+        ],
+    )
+    clean(out)
+    chips, text, hostile, pressed, urls = out["v"]
+    assert chips == 12 and pressed == "true" and hostile == 0
+    for want in (
+        "Held then, gone now",
+        HOSTILE,
+        "Now I live in Bengaluru",
+        "Added since",
+        "Clear the GATE exam",
+        "… and 3 more",
+        "Two pointers",
+        "Not started to Learning",
+        "Started since",
+        "Mess app",
+        "Your journal that day",
+        "Moved into the PG",
+    ):
+        assert want in text, want
+    assert urls == [f"/api/then?day={last_month_end}", "/api/then?day=2026-09-01"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_then_and_now_says_when_nothing_was_known_and_shows_a_refusal(tmp_path, url):
+    empty = {
+        **THEN,
+        "first": None,
+        "gone": [],
+        "added": [],
+        "moved": [],
+        "started": [],
+        "journal": [],
+        "more": {},
+    }
+    out = page(
+        tmp_path,
+        url,
+        setup(ABOUT, **{"/api/then": empty}),
+        [
+            click("#about-then .k-chip"),
+            until_skip(
+                "document.querySelector('#about-then .abt-then-out').innerText.includes('did not know')",
+                4000,
+            ),
+            ev(THEN_TEXT),
+            ev(
+                "window.__stub['/api/then'] = {status: 400, json: {error: 'That day has not come yet.'}}; 0"
+            )
+            | {"skip": True},
+            click("#about-then .k-chip:nth-child(2)"),
+            until_skip("!!document.querySelector('#about-then [role=alert]')", 4000),
+            ev("document.querySelector('#about-then [role=alert]').textContent"),
+        ],
+    )
+    clean(out)
+    assert "Keepfold did not know you yet on that day." in out["v"][0]
+    assert out["v"][1] == "That day has not come yet."

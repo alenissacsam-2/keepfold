@@ -3210,5 +3210,22 @@
   "{n} item | {n} items": {
     "one": "{n} चीज़",
     "other": "{n} चीज़ें"
-  }
+  },
+  "Then and now": "तब और अब",
+  "Pick a day to see what changed in you since then. Private pages are never shown.": "कोई दिन चुनिए और देखिए तब से आप में क्या बदला। निजी पेज कभी नहीं दिखाए जाते।",
+  "Month ends": "महीने का आख़िरी दिन",
+  "Or a day": "या कोई दिन",
+  "Looking back…": "पीछे देख रहे हैं…",
+  "You on {then}, and now ({now}).": "{then} को आप, और अब ({now})।",
+  "Keepfold did not know you yet on that day.": "उस दिन Keepfold आपको अभी जानता नहीं था।",
+  "Nothing changed since then.": "तब से कुछ नहीं बदला।",
+  "Held then, gone now": "तब थीं, अब नहीं",
+  "until {day}": "{day} तक",
+  "Added since": "तब के बाद जुड़ा",
+  "since {day}": "{day} से",
+  "Concepts that moved": "जिन कॉन्सेप्ट का स्तर बदला",
+  "{then} to {now}": "{then} से {now}",
+  "Started since": "तब के बाद शुरू हुआ",
+  "Your journal that day": "उस दिन की आपकी डायरी",
+  "… and {n} more": "… और {n} और"
 }

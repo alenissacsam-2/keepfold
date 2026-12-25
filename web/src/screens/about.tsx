@@ -6,6 +6,7 @@ import { toast } from '../feedback';
 import { t, tn } from '../i18n';
 import { peekSection, putSection } from '../lifecycle';
 import { HowIWork, type How } from './how';
+import { ThenAndNow } from './then';
 import { EDITIONS } from '../state';
 import '../about.css';
 
@@ -175,6 +176,7 @@ function About({ d }: { d: Data }) {
     <>
       <Edition d={d} />
       <Goals d={d} />
+      <ThenAndNow />
       <HowIWork rows={d.how ?? []} edit={(body, said) => aboutDo('/api/playbooks/how', body, said)} />
       <Playbooks d={d} />
     </>

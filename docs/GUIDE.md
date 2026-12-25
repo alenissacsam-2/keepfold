@@ -211,6 +211,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold ask "question"` | Answers from your notes, saved AI chats and browsing with your local model, with sources; `--private` adds private notes and private browsing (run it yourself, not through an AI app) |
 | `keepfold claims --summary` | How well Keepfold knows you, per page (and which lines you clicked vs a chat relayed) |
 | `keepfold claims --unasked` | What chats saved about you without asking, each with its undo |
+| `keepfold then <day>` | Then and now: what changed in you since a past day (`2026-09-01`, `1 September`, `last month`): lines gone and added, concepts whose level moved, projects started, that day's journal; `--json` prints JSON. The app's About you page has the same panel |
 | `keepfold voice measure` | Counts how you write in the sent messages you added with `keepfold voice import` (sentence length, questions, greetings and sign-offs, exclamation marks, lowercase, emoji; per audience with at least 8 messages, never what you typed to an AI) and turns the clear ones into short lines; `--propose` puts them in Needs you, and the ones you approve go to `me/voice.md`, where AI apps writing as you read them |
 | `keepfold export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `keepfold export proof [--out FILE] [--format md\|html]` | A document of what you have really learned, to review before you share it ([below](#practice-proof-for-placement)) |
