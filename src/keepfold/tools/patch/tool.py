@@ -12,6 +12,7 @@ from keepfold import (
     access,
     chats,
     claims,
+    loops,
     notme,
     planner,
     render,
@@ -89,6 +90,13 @@ class _Patch:
     def clicked(self) -> bool:
         """The user said yes in Keepfold's own dialog."""
         return self.said == "yes"
+
+
+def _cited_next(ids: list[str]) -> str:
+    """The line that names the decisions citing a page that was just changed."""
+    n = len(ids)
+    names = ", ".join(f"[[{i}]]" for i in ids)
+    return f"{n} decision{'s' * (n != 1)} cite{'s' * (n == 1)} this page: {names}; review them? "
 
 
 def _click_answer(click: Any) -> str | None:
@@ -748,8 +756,10 @@ class PatchTool:
             if isinstance(call.claim, str)
             and self._auto_retire(x["retire"], {"page": call.nid, "id": call.claim}, x["why"])
         ]
+        cited = self._cited_by(call) if call.changed else []
         out = {
             "changed": call.changed,
+            **({"cited_by": cited} if cited else {}),
             **({"claim": call.claim} if call.claim else {}),
             **({"supersedes": [s["claim"] for s in call.sup]} if call.sup else {}),
             **({"replaced": [self._line_ref(x["retire"]) for x in gone]} if gone else {}),
@@ -759,12 +769,21 @@ class PatchTool:
             + (SUPERSEDES_NEXT if call.sup else "")
             + (REPLACED_NEXT if gone else "")
             + (ASK_TICK_NEXT if call.ask and call.changed else "")
+            + (_cited_next(cited) if cited else "")
             + self._next(MORE_NEXT)
             + hint,
         }
         return _update_of(
             None if gone else call.shown, self._held_command(out, f"{call.target}\n{call.text}")
         )
+
+    def _cited_by(self, call: _Patch) -> list[str]:
+        """The accepted decisions this client may see that link to the page just changed
+        (estoppel-lite: ids only; a decision that rested on the old wording may need review)."""
+        if call.kind == "me":  # a claim page is not a page a decision cites
+            return []
+        hide = self._hidden()
+        return [d for d in loops.citing_decisions(self.vault, call.nid) if d not in hide]
 
     def _change_record(self, call: _Patch) -> dict[str, Any]:
         """The session's record of the write, which `keepfold undo` and the Review read."""
