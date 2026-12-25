@@ -539,7 +539,7 @@ What changed in 0.8.0:
 - Full-text search keeps the vowel signs of Indian scripts inside a word. Before, it split words at them, so "काल" matched "कुल केला".
 - Hindi and Malayalam typed in English letters match by sound: "veedu" finds "വീട്". Longer words also meet across spellings and scripts: "biriyani" finds "biryani" and "ബിരിയാണി", "video" finds "वीडियो".
 - Each model has its own score floor, measured on this benchmark. The English model leaves a question in Hindi or Malayalam script to the word and sound matches, where its scores were noise.
-- The English reranker is off by default. It changed the score by almost nothing and added about half a second to the slowest questions, so 0.9.0 removes it.
+- The English reranker is off by default. It changed the score by almost nothing and made the slowest questions slower, so 0.9.0 removes it.
 
 To choose a search model, open the app's Setup → Search model and click **Use this model**, or in a terminal:
 
