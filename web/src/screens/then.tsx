@@ -31,7 +31,7 @@ function Section({ title, more, children }: { title: string; more?: number; chil
     <div className="abt-then-sec">
       <h3 className="abt-then-h">{title}</h3>
       <ul className="abt-then-list">{children}</ul>
-      {!!more && <p className="abt-then-meta">{t('… and {n} more', { n: more })}</p>}
+      {!!more && <p className="abt-then-meta t-label">{t('… and {n} more', { n: more })}</p>}
     </div>
   );
 }
@@ -43,34 +43,35 @@ function Result({ r }: { r: Then }) {
   const none = !(r.gone.length || r.added.length || r.moved.length || r.started.length || r.journal.length);
   return (
     <>
-      <p className="abt-help">{t('You on {then}, and now ({now}).', { then: dayText(r.day), now: dayText(r.today) })}</p>
+      <p className="abt-then-lead">{t('You on {then}, and now ({now}).', { then: dayText(r.day), now: dayText(r.today) })}</p>
       {!known && <p className="abt-help">{t('Keepfold did not know you yet on that day.')}</p>}
       {known && none && <Empty kind="none">{t('Nothing changed since then.')}</Empty>}
       {!!r.gone.length && (
         <Section title={t('Held then, gone now')} more={r.more?.gone}>
           {r.gone.map((g) => (
             <li key={g.id}>
-              <Text>{g.text}</Text> <span className="abt-then-meta">{t('until {day}', { day: dayText(g.until ?? r.day) })}</span>
-              {g.now && <div className="abt-then-now"><span className="abt-then-meta">{t('Now')}</span> <Text>{g.now}</Text></div>}
+              <Text>{g.text}</Text>
+              <div className="abt-then-meta t-label">{t('until {day}', { day: dayText(g.until ?? r.day) })}</div>
+              {g.now && <div className="abt-then-now"><span className="abt-then-meta t-label">{t('Now')}</span> <Text>{g.now}</Text></div>}
             </li>
           ))}
         </Section>
       )}
       {!!r.added.length && (
         <Section title={t('Added since')} more={r.more?.added}>
-          {r.added.map((a) => <li key={a.id}><Text>{a.text}</Text> <span className="abt-then-meta">{t('since {day}', { day: dayText(a.since ?? r.today) })}</span></li>)}
+          {r.added.map((a) => <li key={a.id}><Text>{a.text}</Text><div className="abt-then-meta t-label">{t('since {day}', { day: dayText(a.since ?? r.today) })}</div></li>)}
         </Section>
       )}
       {!!r.moved.length && (
         <Section title={t('Concepts that moved')} more={r.more?.moved}>
           {r.moved.map((m) => (
-            <li key={m.id}><Text>{m.title}</Text> <span className="abt-then-meta">{t('{then} to {now}', { then: STATE_WORD[m.then] ?? m.then, now: STATE_WORD[m.now] ?? m.now })}</span></li>
+            <li key={m.id}><Text>{m.title}</Text><div className="abt-then-meta t-label">{t('{then} to {now}', { then: STATE_WORD[m.then] ?? m.then, now: STATE_WORD[m.now] ?? m.now })}</div></li>
           ))}
         </Section>
       )}
       {!!r.started.length && (
         <Section title={t('Started since')} more={r.more?.started}>
-          {r.started.map((s) => <li key={s.id}><Text>{s.title}</Text> <span className="abt-then-meta">{s.kind === 'track' ? t('Track') : t('Project')}, {dayText(s.day)}</span></li>)}
+          {r.started.map((s) => <li key={s.id}><Text>{s.title}</Text><div className="abt-then-meta t-label">{s.kind === 'track' ? t('Track') : t('Project')}, {dayText(s.day)}</div></li>)}
         </Section>
       )}
       {!!r.journal.length && (

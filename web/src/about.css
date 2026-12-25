@@ -38,15 +38,18 @@
 .st-how-box .abt-chips { padding-bottom: 0; }
 .abt-help:has(+ .st-how) { padding-bottom: 12px; } /* the line above the picks fold keeps room over its hairline */
 
-/* Then and now: the date field beside the month chips, and the lists of what changed */
+/* Then and now: the date field beside the month chips, and the lists of what changed. A line is its text with its date under it (the row's label and detail), 8 px steps */
 .abt-then-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .abt-then-pick label { font-weight: 560; }
-.abt-then-out { padding-bottom: 12px; }
-.abt-then-sec { padding: 12px 24px 0; }
-.abt-then-h { margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
+.abt-then-out { padding-bottom: 16px; }
+.abt-then-lead { margin: 0; padding: 16px 24px 0; font-weight: 560; }
+.abt-then-out .st-empty { padding-inline: 24px; }
+.abt-then-sec { padding: 24px 24px 0; }
+.abt-then-h { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
 .abt-then-list { margin: 0; padding: 0; list-style: none; }
 .abt-then-list li { padding: 8px 0; border-top: 1px solid var(--hair); overflow-wrap: anywhere; }
-.abt-then-list li:first-child { border-top: 0; }
-.abt-then-meta { color: var(--tx2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.abt-then-now { margin-top: 2px; }
-@media (max-width: 639.98px) { .abt-then-sec { padding-inline: 16px; } }
+.abt-then-list li:first-child { border-top: 0; padding-top: 0; }
+.abt-then-meta { margin: 0; }
+.abt-then-now { margin-top: 4px; }
+p.abt-then-meta { padding-top: 8px; }
+@media (max-width: 639.98px) { .abt-then-sec, .abt-then-lead, .abt-then-out .st-empty { padding-inline: 16px; } }
