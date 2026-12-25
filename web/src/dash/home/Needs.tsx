@@ -21,6 +21,7 @@ const closeMs = () => FADE_MS + (canMove() ? FOLD_MS : 0);
 // An answer never makes the next question wait: the question goes at once and its POST joins the serial queue Needs you uses (answerQueue.ts).
 // The list is asked again after the last one; a failed answer brings its question back, with the app's words in a toast.
 const drawn = createStore({ v: 0 }); // Home draws again when the answered questions change
+const saving = createStore({ on: false }); // an answer's POST is in flight: the tile's edge shows it (kit.css)
 const redraw = () => drawn.set({ v: drawn.get().v + 1 });
 type Cx = { commit: (view: unknown) => void };
 const answers = answerQueue<Cx>({
@@ -29,6 +30,7 @@ const answers = answerQueue<Cx>({
   saved: t('{n} answers saved.'),
   ok: toast.ok,
   show(cx, view, release) { cx.commit(view); release(); redraw(); },
+  saving: (on) => saving.set({ on }),
   restored: redraw,
   drawn: redraw,
 });
@@ -43,6 +45,7 @@ export default function Needs() {
   const last = useRef<Need | null>(null);
 
   useStore(drawn);
+  const saves = useStore(saving).on;
   const load = useCallback(() => dapi('/api/review').then(setView, () => {}).finally(() => needsAnswered.set({ done: true })), []);
   useEffect(() => {
     void load();
@@ -93,7 +96,7 @@ export default function Needs() {
   return (
     <div className="hm-needs-fold" data-closing={!now || undefined} inert={!now}>
       <div className="hm-needs-in">
-        <Tile as="section" className="hm-needs" aria-labelledby="needs-h" onKeyDown={onKey}>
+        <Tile as="section" className="hm-needs" aria-labelledby="needs-h" saving={saves} onKeyDown={onKey}>
           <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
           <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
             <div ref={question} tabIndex={-1} className="hm-q">

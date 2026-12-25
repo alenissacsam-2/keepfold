@@ -1,0 +1,18 @@
+/* The cold launch (launch.ts, P2-053), 650 to 850 ms: the surface unfolds (the rail and the page, scale .985 to 1 with the fade, 260 ms), the Home tiles cascade in
+   after it (pageEntry.ts sets --ed per tile), the dock arrives last at 520 ms. Only opacity, scale and translate move, so it runs on the compositor and nothing waits
+   for it: input works from the first frame. The window and the sky stay as they are, so there is no white flash.
+   Why the rail and the page and not #root: a scale on an ancestor makes it the containing block of every fixed child (the dock would sit at the bottom of the
+   whole page until the launch ended), and a fade on it hides the sky from the glass inside. `backwards` fill only, so nothing is left holding a layer after the end.
+   A window back from the tray: 180 ms of fade and scale. Reduced motion: opacity alone, 150 ms, no movement. */
+:root { --ease-launch: cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes k-unfold { from { opacity: 0; scale: 0.985; } }
+@keyframes k-launch-fade { from { opacity: 0; } }
+@keyframes k-launch-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes k-dock-arrive { from { opacity: 0; transform: translateY(8px); } }
+html[data-launch="cold"] :is(.ks-side, .ks-main) { animation: k-unfold 260ms var(--ease-launch) backwards; }
+html[data-launch="cold"] [data-in] { animation: k-launch-rise 260ms var(--ease-launch) var(--ed, 0ms) backwards; }
+html[data-launch="cold"] :is(.ks-dock, .ks-tabs) { animation: k-dock-arrive 220ms var(--ease-launch) 520ms backwards; }
+html[data-launch="restore"] :is(.ks-side, .ks-main) { animation: k-unfold 180ms var(--ease-launch) backwards; }
+/* 150 ms, not the 120 ms every animation takes under reduced motion (tokens.css); the Motion setting off keeps its 1 ms (prefs.css) */
+html[data-launch="still"] :is(.ks-side, .ks-main, .ks-dock, .ks-tabs) { animation: k-launch-fade 150ms linear backwards; }
+html[data-launch="still"]:not([data-motion="off"]) :is(.ks-side, .ks-main, .ks-dock, .ks-tabs) { animation-duration: 150ms !important; }

@@ -7,7 +7,7 @@ import { answerQueue } from '../src/answerQueue.ts';
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 function rig({ fail = [], delay = 50 } = {}) {
-  const log = { started: [], ended: [], views: 0, drawn: 0, shown: [], restored: [], said: [] };
+  const log = { saving: [], started: [], ended: [], views: 0, drawn: 0, shown: [], restored: [], said: [] };
   const q = answerQueue({
     post: async (path) => {
       log.started.push(path);
@@ -22,6 +22,7 @@ function rig({ fail = [], delay = 50 } = {}) {
     show: (cx, view, release) => { log.shown.push(view); release(); },
     restored: (ids) => log.restored.push(ids),
     drawn: () => { log.drawn += 1; },
+    saving: (on) => log.saving.push(on),
   });
   return { q, log };
 }
@@ -50,4 +51,15 @@ test('a failed answer brings its question back and the others still go', async (
   assert.deepEqual(log.restored, [['a']]);
   assert.deepEqual(log.ended, ['/b']);
   assert.equal(q.answered.has('a'), false);
+});
+
+test('saving is on from the first answer until the last POST has answered, and off after a failure too', async () => {
+  const { q, log } = rig({ fail: ['/a'] });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {} }, true);
+  q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {} }, true);
+  assert.equal(log.saving.at(0), true);
+  assert.equal(log.saving.includes(false), false); // still on while the POSTs run
+  await tick(300);
+  assert.equal(log.saving.at(-1), false);
+  assert.equal(log.saving.lastIndexOf(true) < log.saving.lastIndexOf(false), true);
 });
