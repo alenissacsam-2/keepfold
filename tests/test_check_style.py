@@ -40,3 +40,15 @@ def test_compare_reports_rises_and_falls_and_new_files():
 def test_an_equal_count_passes():
     counts = {"a.py": {"cognitive": 2}}
     assert check_style.report_changes(*check_style.compare(counts, counts)) == 0
+
+
+def test_ts_long_functions_count_top_level_declarations_and_arrow_consts():
+    body = "\n".join(f"  const x{i} = {i};" for i in range(90))
+    source = (
+        f"export function Big() {{\n{body}\n}}\n\n"
+        f"export const Arrow = () => {{\n{body}\n}};\n\n"
+        f"export const Wrapped = (p: number) => (\n  <div>{{p}}</div>\n);\n\n"
+        "export const data = { a: 1 };\n"
+        "function small() {\n  return 1;\n}\n"
+    )
+    assert check_style.long_ts_functions(source) == 2

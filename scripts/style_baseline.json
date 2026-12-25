@@ -457,6 +457,69 @@
   "src/keepfold/zotero.py": {
    "cognitive": 1,
    "cyclomatic": 1
+  },
+  "web/src/App.tsx": {
+   "long_functions": 1
+  },
+  "web/src/AppPalette.tsx": {
+   "long_functions": 1
+  },
+  "web/src/Mascot.tsx": {
+   "long_functions": 1
+  },
+  "web/src/answerQueue.ts": {
+   "long_functions": 1
+  },
+  "web/src/chat/Message.tsx": {
+   "long_functions": 1
+  },
+  "web/src/chat/state.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/Palette.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/brain/Map2D.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/brain/Stage3D.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/brain/engine.ts": {
+   "long_functions": 1
+  },
+  "web/src/dash/home/Due.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/home/HomeDock.tsx": {
+   "long_functions": 1
+  },
+  "web/src/dash/study/Review.tsx": {
+   "long_functions": 1
+  },
+  "web/src/makers.tsx": {
+   "long_functions": 1
+  },
+  "web/src/screens/browse.tsx": {
+   "long_functions": 1
+  },
+  "web/src/screens/chat.tsx": {
+   "long_functions": 1
+  },
+  "web/src/screens/llm.tsx": {
+   "long_functions": 1
+  },
+  "web/src/screens/queue.tsx": {
+   "long_functions": 1
+  },
+  "web/src/setup/welcome.tsx": {
+   "long_functions": 1
+  },
+  "web/src/shell/PhoneTabs.tsx": {
+   "long_functions": 1
+  },
+  "web/src/sound.ts": {
+   "long_functions": 1
   }
  }
 }

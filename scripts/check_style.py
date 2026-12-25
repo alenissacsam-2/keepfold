@@ -9,6 +9,7 @@ Rules this script keeps:
 - A count that rises, or a new file with violations, fails the run.
 - A count that falls also fails, until `--update` rewrites the baseline, so every cleanup stays.
 - `--table` prints the totals per metric. `--dup` adds the copied-lines total from jscpd.
+TypeScript (web/src) gets the function-length limit only, by a line heuristic for formatted code.
 It uses only the standard library; ruff and complexipy run from the project's venv.
 """
 
@@ -27,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "scripts" / "style_baseline.json"
+WEB_SOURCE = "web/src"  # the TypeScript sources; only function length is measured there
 SCOPE = [
     "src",
     "ee/keepfold_business/src",
@@ -55,6 +57,12 @@ RUFF_METRICS = {
     "PLR0917": "positional_args",
     "PLR1702": "nested_blocks",
 }
+
+# A top-level TypeScript function: `function` at column 0, or a `const` with an arrow on its line.
+TS_FUNCTION_START = re.compile(
+    r"(?:export\s+)?(?:default\s+)?(?:async\s+)?function\b"
+    r"|(?:export\s+)?const\s+\w+.*(?:=>|\bfunction\b)"
+)
 
 # Ids from private design notes: one capital letter and one or two digits, dashed letter-digit
 # ids, SEARCH plus a number, and section marks. Letters plus digits only, so ordinary words and
@@ -159,6 +167,45 @@ def measure_python_file(path: Path) -> dict[str, int]:
     return {metric: n for metric, n in result.items() if n}
 
 
+def ts_files() -> list[Path]:
+    """Every TypeScript source of the web app."""
+    return sorted(p for p in (ROOT / WEB_SOURCE).rglob("*") if p.suffix in {".ts", ".tsx"})
+
+
+def ts_function_length(lines: list[str], start: int) -> int:
+    """Lines from a function's first line to its closing line (a `}`, `)` or `]` at column 0).
+
+    Heuristic for formatted code: the body is every blank or indented line after the start.
+    """
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end][0] in " \t"):
+        end += 1
+    if end < len(lines) and lines[end][0] in "})]":
+        return end - start + 1
+    while not lines[end - 1].strip():
+        end -= 1
+    return end - start
+
+
+def long_ts_functions(source: str) -> int:
+    """How many top-level functions of a TypeScript file are longer than the limit."""
+    lines = source.splitlines()
+    return sum(
+        1
+        for i, line in enumerate(lines)
+        if TS_FUNCTION_START.match(line) and ts_function_length(lines, i) > MAX_FUNCTION_LINES
+    )
+
+
+def measure_typescript(files: list[Path]) -> dict:
+    """Function length for every TypeScript file."""
+    counts: dict = {}
+    for path in files:
+        if n := long_ts_functions(path.read_text(encoding="utf-8")):
+            count_into(counts, relative(str(path)), "long_functions", n)
+    return counts
+
+
 def measure_stdlib(files: list[Path]) -> dict:
     """File length, function length and private ids for every file."""
     counts: dict = {}
@@ -252,6 +299,7 @@ def measure_all() -> dict:
     paths = scope_paths()
     return merge(
         measure_stdlib(python_files()),
+        measure_typescript(ts_files()),
         measure_ruff(paths),
         measure_cognitive(paths),
     )
