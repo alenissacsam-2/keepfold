@@ -29,8 +29,6 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   --hair: rgb(42 34 24 / 0.12); --hair2: rgb(42 34 24 / 0.2); --fill: rgb(42 34 24 / 0.07); --bar: rgb(42 34 24 / 0.2);
   --onbg: rgb(42 34 24 / 0.08); --gc: 251 247 236; --drop: rgb(42 34 24 / 0.25); --focus-ring: #2a2218;
   --bk-c0: #5c5140; --bk-ring: #2a2218; --bk-text: #2a2218; --bk-ink: #f2e9d6; --bk-coral: #c2461f;
-  --color-data-1: #3d73b6; --color-data-2: #48823b; --color-data-3: #945798; --color-data-4: #767700;
-  --color-data-5: #007fa6; --color-data-6: #966800; --color-data-7: #00887b; --color-data-8: #7163b2;
   color-scheme: light; color: var(--tx); background: radial-gradient(in oklch 120% 90% at 50% 40%, #f7f0e0 0%, #f2e9d6 55%, #e8dcc2 100%);
 }
 .bk[data-vellum] .k-chip[aria-pressed="true"] { background: var(--tx); color: #f2e9d6; }

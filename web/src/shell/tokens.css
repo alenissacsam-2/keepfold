@@ -281,6 +281,12 @@
 .stage {
   @apply kf-night-data;
 }
+/* ...except the Brain map on warm vellum (Appearance > Brain > Ground): a light paper, so the day data set comes back
+   (4.5:1 for text, 3:1 for the dots on it). */
+.bk[data-vellum] {
+  --color-data-1: #3d73b6; --color-data-2: #48823b; --color-data-3: #945798; --color-data-4: #767700;
+  --color-data-5: #007fa6; --color-data-6: #966800; --color-data-7: #00887b; --color-data-8: #7163b2;
+}
 
 /* More contrast: soft text becomes ink, borders become ink, fold lines take the border's colour.
    var() keeps it right in both themes. */
