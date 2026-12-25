@@ -6227,7 +6227,7 @@
     ],
     "plural": false
   },
-  "Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.": {
+  "Hindi and Malayalam screens are machine drafts. Corrections welcome.": {
     "where": [
       "app"
     ],
@@ -20712,15 +20712,6 @@
     ],
     "files": [
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "machine draft": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/appearance.tsx"
     ],
     "plural": false
   },
