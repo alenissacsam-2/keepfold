@@ -13,7 +13,19 @@ import re
 from datetime import date
 from types import SimpleNamespace
 
-from keepfold import access, claims, delta, flags, levels, origin, poison, profiles, render, xray
+from keepfold import (
+    access,
+    claims,
+    delta,
+    flags,
+    levels,
+    origin,
+    planner,
+    poison,
+    profiles,
+    render,
+    xray,
+)
 from keepfold.events import local_day
 from keepfold.prime import teacher
 from keepfold.prime.memo import fold_ctx
@@ -128,6 +140,13 @@ def put_teacher(core, p) -> None:
             p.put("Teacher", text, "teacher", teacher.CARD_MAX)
     if field := teach_field(core, m, cid):
         p.xr["teach"] = field
+
+
+def put_energy_offer(core, p) -> None:
+    """A one-line "Today" block offering the short plan after a low-energy journal line. It
+    offers only: the plan is never switched here. Keepfold's own words, so not wrapped."""
+    if active(core) and (line := planner.energy_offer(core.vault, p.today)):
+        p.put("Today", line, None, 120)
 
 
 def teach_field(core, m: str, cid: str | None) -> dict:

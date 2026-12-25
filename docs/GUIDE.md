@@ -122,6 +122,10 @@ A phase with no steps says "No steps yet." To add steps, copy the prompt the pag
 - On the Study page, press "Start a new path". Give the path a name, a kind and, if you like, a goal date. The form saves a track with the path set.
 - In a chat with your AI app, use one of the buttons on the Study page. Each copies a prompt: "Start placement prep", "Follow a syllabus" or "Learn something new". Your AI app then asks for what it needs, such as a goal, a file or a list of lessons, and saves the path.
 
+### A tired day
+
+When you log a journal line with an energy of 1 or 2 (`keepfold_log` kind `journal`, `energy` 1 to 5), your next chat's first call shows one line under "Today": "Low energy yesterday: a 5-item day is ready if you want it." It is an offer. Your plan does not change unless you ask for the short plan. A later line with a higher energy, or no low line in the last two days, shows nothing. Nothing is stored for this: it is read from your journal pages each time.
+
 ### Second brain
 | Command | What it does |
 |---|---|

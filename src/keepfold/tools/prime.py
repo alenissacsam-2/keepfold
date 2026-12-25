@@ -494,6 +494,7 @@ class PrimeTools:
         prime_blocks.put_playbooks(self, p)
         prime_blocks.put_toolkit(self, p)
         prime_teacher.put_teacher(self, p)
+        prime_teacher.put_energy_offer(self, p)
         prime_blocks.put_since(self, p, related_only)  # before Related, which skips its pages
         ids = _gated_ids(self, p, prime_blocks.related_ids(self, p), semantic)
         rel = prime_blocks.put_related_and_lately(self, p, ids)

@@ -52,6 +52,7 @@ from keepfold.planner.daily import (
     today,
     week_summary,
 )
+from keepfold.planner.energy import offer as energy_offer
 from keepfold.planner.path_activity import Activity, path_minutes, path_streak, study_activity
 from keepfold.planner.paths import LearningPath, paths, phase_paths
 from keepfold.planner.placement import (
@@ -125,6 +126,7 @@ from keepfold.planner.visibility import (
 )
 
 __all__ = [
+    "energy_offer",
     "CAP",
     "COURSE_FIELDS",
     "CLOSED_STAGES",
