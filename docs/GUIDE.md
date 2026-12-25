@@ -144,6 +144,10 @@ When you log a journal line with an energy of 1 or 2 (`keepfold_log` kind `journ
 
 A note your AI app adds starts as a `seedling`: a first draft you have not looked at. You can set `maturity` to `budding` or `evergreen` yourself, in the page or by asking the app to set it at creation. The app never changes it later on its own. `keepfold lint` lists a seedling that has not been edited for 30 days as `old_seedling`, so you can grow it or drop it.
 
+### A decision whose source page changed
+
+When a decision links a page and that page is edited after the decision was last changed, the decision reads "(ask) may be stale: [[page]] changed on 2026-12-10" wherever recall or context shows it. `keepfold lint` lists it as `stale_citation`. This is a flag only: the decision is not changed or hidden. Touch the decision (or set its status) once you have checked it and the flag goes. It works from the changes Keepfold's tools logged, so an edit made by hand in another app does not raise it.
+
 ### Past chats
 | Command | What it does |
 |---|---|

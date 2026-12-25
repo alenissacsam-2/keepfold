@@ -7,6 +7,9 @@ Premises and what rests on them:
   the plan links has one ("[[zoho-oa]] is done");
 - a decision whose status says it no longer holds (superseded, retired): the decisions, projects,
   plans and notes that link it, not one that `supersedes` it;
+- a page a decision links that was edited after the decision's last change event: the decision
+  "may be stale: [[page]] changed on <day>" (from the change events' stamps; an edit made outside
+  Keepfold's tools has no event, so it is not seen here);
 - a line of me/profile or me/goals revised or retired (its `## Past` line) or held back for a
   newer one (prime.held): the plans and live me/goals lines that share a name the newer line
   dropped (`names`), and the plans a loaded model guessed when the line changed (`guess`,
@@ -413,21 +416,39 @@ def _track_text(n: dict) -> str:
     return f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
 
 
+def touched(events) -> dict[str, list[str]]:
+    """{page id: [ts of the first change event naming it, ts of the last, day of the last]}."""
+    out: dict[str, list[str]] = {}
+    for e in events:
+        c = _change(e)
+        if c and isinstance(c.get("id"), str):
+            ts, day = str(e.get("ts") or ""), str(e.get("day") or "")
+            out.setdefault(c["id"], [ts, ts, day])[1:] = [ts, day]
+    return out
+
+
 def pages(
-    notes: dict, edges: list[tuple[str, str]], rows: list[dict], events, held: dict | None = None
+    notes: dict,
+    edges: list[tuple[str, str]],
+    rows: list[dict],
+    events,
+    held: dict | None = None,
+    *,
+    cites: list[tuple[str, str]] = (),
 ) -> dict[str, tuple[str, str]]:
     """{page id: (why, detail)} for each page that rests on a changed premise. `why` is
     Keepfold's own words with page ids ("[[zoho-oa]] is done", "[[use-postgres]] is superseded",
     "me/goals changed"), safe outside the untrusted wrap; `detail` is note text (the shared name)
     for inside it only. `notes`: the index's pages ({kind, title, fields, body}; no private or
     withheld one), `edges`: its (src, dst) links, `rows`: claims.rows, `events`: the log (when
-    each page was made, `_days`), `held`: premises'."""
+    each page was made, `_days`), `held`: premises', `cites`: the (decision, page) links."""
     out: dict[str, tuple[str, str]] = {}
     status = {i: str(n["fields"].get("status") or "") for i, n in notes.items()}
     born, stale_on = _days(events)
     view = _View(notes, {i: n["kind"] for i, n in notes.items()}, status, born)
     tests = _flag_stale_decisions(view, edges, stale_on, out)
     _flag_finished_plans(view, tests, out)
+    _flag_edited_citations(view, cites, touched(events), out)
     ps = [p for p in premises(rows, held) if p["page"] in notes]  # a withheld page is none
     _flag_by_name(view, ps, out)
     _flag_by_goal_word(view, ps, rows, out)
@@ -456,6 +477,38 @@ def _flag_stale_decisions(
         ):
             out.setdefault(src, (f"[[{dst}]] is {status[dst]}", ""))
     return tests
+
+
+def edited_citations(
+    cites: list[tuple[str, str]], touched: dict[str, list[str]]
+) -> dict[str, tuple[str, str]]:
+    """{decision: (ts, "may be stale: [[page]] changed on <day>")} for each (decision, page) of
+    `cites` whose page has a change event after the decision's last one, naming the latest
+    page. A page made after the decision is a later link, not an edit of what it cited."""
+    late: dict[str, tuple[str, str]] = {}
+    for src, dst in cites:
+        if src not in touched or dst not in touched:
+            continue
+        (dst_first, dst_last, day), (src_first, src_last, _) = touched[dst], touched[src]
+        if dst_first < src_first and dst_last > src_last and dst_last > late.get(src, ("",))[0]:
+            late[src] = (dst_last, f"may be stale: [[{dst}]] changed on {day}")
+    return late
+
+
+def _flag_edited_citations(
+    view: _View, cites: list[tuple[str, str]], touched: dict[str, list[str]], out: dict
+) -> None:
+    """Flag each live decision that links a page (not a decision: `_flag_stale_decisions` has
+    those) edited after the decision (`edited_citations`), in `out`."""
+    live = [
+        (src, dst)
+        for src, dst in cites
+        if view.kind.get(src) == "decision"
+        and view.status[src] not in (*STALE, *DONE)
+        and view.kind.get(dst, "decision") != "decision"
+    ]
+    for src, (_, why) in edited_citations(live, touched).items():
+        out.setdefault(src, (why, ""))
 
 
 def _flag_finished_plans(view: _View, tests: dict[str, set[str]], out: dict) -> None:

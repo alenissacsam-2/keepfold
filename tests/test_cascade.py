@@ -737,3 +737,62 @@ def test_the_chat_flags_thread_is_background_and_a_small_vaults_read_is_not():
     small = cascade.ChatFlags(_Resources(2), "v", _flags_fold(seen))
     small.get()
     assert seen == [True, False] and not callgate.is_background()
+
+
+def _edit(page, ts):
+    return {
+        "kind": "change",
+        "ts": ts,
+        "day": ts[:10],
+        "payload": {"change": {"id": page, "op": "set_field", "target": "summary"}},
+    }
+
+
+def test_a_decision_whose_cited_page_was_edited_after_it_may_be_stale():
+    def note(kind, status):
+        return {"kind": kind, "title": "t", "fields": {"status": status}, "body": ""}
+
+    notes = {"use-pg": note("decision", "accepted"), "pg-notes": note("note", "")}
+    cites = [("use-pg", "pg-notes")]
+    events = [
+        _edit("pg-notes", "2026-12-01T09:00:00Z"),
+        _edit("use-pg", "2026-12-02T09:00:00Z"),
+    ]
+    assert cascade.pages(notes, [], [], events, None, cites=cites) == {}  # written after the page
+    edited = [*events, _edit("pg-notes", "2026-12-10T09:00:00Z")]
+    got = cascade.pages(notes, [], [], edited, None, cites=cites)
+    assert got == {"use-pg": ("may be stale: [[pg-notes]] changed on 2026-12-10", "")}
+    reviewed = [*edited, _edit("use-pg", "2026-12-11T09:00:00Z")]  # the decision was touched since
+    assert cascade.pages(notes, [], [], reviewed, None, cites=cites) == {}
+    later = [_edit("use-pg", "2026-12-02T09:00:00Z"), _edit("pg-notes", "2026-12-10T09:00:00Z")]
+    assert (
+        cascade.pages(notes, [], [], later, None, cites=cites) == {}
+    )  # the page was made after it
+
+
+def test_lint_lists_a_decision_whose_cited_page_changed_after_it(root_plain):
+    from datetime import timedelta
+
+    from keepfold.lint import lint_report
+
+    v = Vault(root_plain)
+    for folder, id_, front in (
+        ("notes", "pg-notes", 'title: "PG"\nrelated: ["[[use-pg]]"]\n'),
+        ("decisions", "use-pg", 'title: "Use PG"\nstatus: "accepted"\nrelated: ["[[pg-notes]]"]\n'),
+    ):
+        p = root_plain / folder / f"{id_}.md"
+        p.parent.mkdir(exist_ok=True)
+        p.write_bytes(f'---\nid: "{id_}"\n{front}---\nbody\n'.encode())
+    log, t0 = EventLog(v), datetime(2026, 12, 1, 9, tzinfo=UTC)
+    for page, days in (("pg-notes", 0), ("use-pg", 1), ("pg-notes", 9)):
+        log.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            now=t0 + timedelta(days=days),
+            fields={"payload": {"change": {"id": page, "op": "set_field", "target": "summary"}}},
+        )
+    found = [f for f in lint_report(v)[0] if f["kind"] == "stale_citation"]
+    assert [(f["id"], f["detail"]) for f in found] == [
+        ("use-pg", "may be stale: [[pg-notes]] changed on 2026-12-10")
+    ]

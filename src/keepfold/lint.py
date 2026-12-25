@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from keepfold import decay
+from keepfold import cascade, decay
 from keepfold.catalog import page_slug
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
@@ -41,6 +41,7 @@ SEVERITY = (
     "too_specific",
     "stale_lesson",
     "stale_project",
+    "stale_citation",
     "old_seedling",
     "long_note",
     "old_fleeting",
@@ -179,6 +180,7 @@ def lint_report(
             _check_page(found, pages, n)
     today = (now - DAY_ROLLOVER).date().isoformat()  # `now` is naive local time
     _check_expired_claims(found, vault, pages, today)
+    _check_stale_citations(found, vault, pages)
     _check_recorded_contradictions(found, vault, pages)
     _check_pending_contradictions(found, vault, pages, today)
     _check_old_fleeting(found, vault, now)
@@ -420,6 +422,32 @@ def _check_expired_claims(found: _Findings, vault: Vault, pages: _Pages, today: 
                 f"'{plain(r['text'], 60)}' is past its "
                 f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')",
             )
+
+
+def _check_stale_citations(found: _Findings, vault: Vault, pages: _Pages) -> None:
+    """A live decision whose cited page changed after the decision (cascade.edited_citations)."""
+    live = {
+        n.id
+        for n in pages.notes
+        if n.kind == "decision"
+        and not is_private(n)
+        and n.fields.get("status") not in cascade.STALE + cascade.DONE
+    }
+    cites = []
+    for d in sorted(live):
+        fm, body = pages.edges[("decision", d)]
+        cites += [
+            (d, t)
+            for t in sorted(fm | body)
+            if t in pages.kinds_of
+            and "decision" not in pages.kinds_of[t]
+            and t not in pages.private_ids
+        ]
+    if not cites:
+        return
+    touched = cascade.touched(EventLog(vault).iter_events())
+    for src, (_, why) in cascade.edited_citations(cites, touched).items():
+        found.add("stale_citation", src, why)
 
 
 def _check_recorded_contradictions(found: _Findings, vault: Vault, pages: _Pages) -> None:

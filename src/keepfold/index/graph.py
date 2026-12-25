@@ -48,6 +48,17 @@ class _GraphMixin:
             "e.dst",
         )
 
+    def edges_from_kind(self, kind: str) -> list[tuple[str, str]]:
+        """(src, dst) of the edges out of a page of `kind`, between pages this view shows."""
+        self._fresh()
+        return self._q(
+            "SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.src "
+            "WHERE n.kind = ?{nw}{nw1}",
+            (kind,),
+            "e.src",
+            "e.dst",
+        )
+
     def edge_pairs(self) -> list[tuple[str, str]]:
         """(src, dst) of every edge between pages this view does not withhold (a page it
         shows may still link a private one)."""

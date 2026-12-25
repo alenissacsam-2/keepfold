@@ -205,7 +205,8 @@ class Served:
             if xray.claim(old[1]) in waits and old in live and new in live
         }
         edges = self.index.edges_into_kinds(("assessment", "decision"))
-        return cascade.pages(self.index._notes, edges, rows, evs, held)
+        cites = self.index.edges_from_kind("decision")
+        return cascade.pages(self.index._notes, edges, rows, evs, held, cites=cites)
 
     def _origin(self, evs: list[dict] | None = None):
         """`origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
