@@ -463,3 +463,26 @@ def test_split_export_reads_every_conversations_file_and_keeps_the_latest_copy(o
     rep = got.report()
     assert rep["files"] == 2 and rep["read"] == 3 and rep["duplicate"] == 1
     assert rep["imported"] == 2
+
+
+def _activity(titles: list[str]) -> list[dict]:
+    return [
+        {"header": "Gemini Apps", "title": t, "time": f"2026-10-0{i + 1}T09:00:00Z"}
+        for i, t in enumerate(titles)
+    ]
+
+
+def _user_lines(rows: list[dict]) -> list[str]:
+    return [t[2] for _, _, turns in chats._gemini(rows) for t in turns if t[0] == "user"]
+
+
+def test_gemini_rows_with_a_stray_label_are_not_prompts():
+    rows = _activity(["Prompted What is BFS?", "Prompted And DFS?", "Prompted Hi", "Note: saved"])
+    assert _user_lines(rows) == ["What is BFS?", "And DFS?", "Hi"]
+
+
+def test_gemini_localised_label_and_full_width_colon_still_count():
+    de = _activity([f"Prompt gestellt: Frage {i}" for i in range(4)] + ["Hinweis: gespeichert"])
+    assert _user_lines(de) == [f"Frage {i}" for i in range(4)]
+    zh = _activity(["提问：什么是图", "提问：什么是树"])
+    assert _user_lines(zh) == ["什么是图", "什么是树"]

@@ -19,6 +19,7 @@ import re
 import sys
 import time
 import zipfile
+from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from itertools import chain, islice
@@ -404,10 +405,11 @@ def _chatgpt_branch(nodes: dict, node_id) -> list:
     return turns[::-1]
 
 
-# shortcut: unconfirmed wording for non-English prompt labels, verify with a real export: the
-# label is "Prompted " in English, else any "<label>: " (or full-width "：") up to 40
-# characters; a non-prompt row with a colon slips in as a user line. Add labels if seen.
-_PROMPT = re.compile(r"(?:Prompted |[^:：\n]{1,40}(?:: |：))(.+)", re.DOTALL)
+# a row's prompt label: "Prompted " in English, else "<label>: " (or full-width "：") up to 40
+# characters, whatever the language. A row only counts as a prompt when its label is one a
+# clear share of the export's rows use (`_own_labels`), so a "Note: ..." row does not
+_PROMPT = re.compile(r"(?P<label>Prompted |[^:：\n]{1,40}(?:: |：))(?P<text>.+)", re.DOTALL)
+LABEL_SHARE = 0.3  # of an export's labelled rows
 _GEMINI_CHAT = re.compile(r"/app/(?:c/)?([A-Za-z0-9-]{8,64})")
 _TAG = re.compile(r"<[^>]+>")
 # a heuristic, the usual web-analytics session timeout, not a measured boundary
@@ -421,11 +423,16 @@ def _gemini(data):
     minute, `YYYY-MM-DD-HHMM` (unique: chats start more than the gap apart)."""
     convs: dict[str, list] = {}
     loose = []  # (time, row, prompt match) of rows without a chat id
-    for e in data:
-        if not _is_gemini(e) or not isinstance(e.get("time"), str):
-            continue  # Search, YouTube and Chrome rows are browsing, never chat lines
-        m = _PROMPT.match(str(e.get("title") or ""))
-        if not m:
+    rows = [
+        (e, m)
+        for e in data
+        # Search, YouTube and Chrome rows are browsing, never chat lines
+        if _is_gemini(e) and isinstance(e.get("time"), str)
+        if (m := _PROMPT.match(str(e.get("title") or "")))
+    ]
+    own = _own_labels([m for _, m in rows])
+    for e, m in rows:
+        if m.group("label") not in own:
             continue
         if chat := _GEMINI_CHAT.search(str(e.get("titleUrl") or "")):
             convs.setdefault(chat.group(1), []).extend(_gemini_turns(e, m))
@@ -435,6 +442,12 @@ def _gemini(data):
     for cid, turns in convs.items():
         turns.sort(key=lambda t: t[1])  # newest-first rows; stable, so a prompt stays first
         yield cid, turns[-1][1], turns
+
+
+def _own_labels(matches: list) -> set[str]:
+    """The labels that at least LABEL_SHARE of the export's labelled rows start with."""
+    counts = Counter(m.group("label") for m in matches)
+    return {label for label, n in counts.items() if n >= LABEL_SHARE * len(matches)}
 
 
 def _row_time(e: dict) -> datetime | None:
@@ -464,7 +477,7 @@ def _gemini_turns(e, m) -> list:
         for h in e.get("safeHtmlItem") or []
         if isinstance(h, dict) and isinstance(h.get("html"), str)
     )
-    return [("user", e["time"], m.group(1)), ("assistant", e["time"], answer)]
+    return [("user", e["time"], m.group("text")), ("assistant", e["time"], answer)]
 
 
 _PPLX_SKIP = re.compile(r"\s*(<.*>|\[\^[^\]]+\]:.*|---)\s*$")  # logo, ⁂ divider, footnotes
