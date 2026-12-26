@@ -30,7 +30,7 @@ Each line has one of three statuses:
 | CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt the live vault or team root itself. Backups and server exports are sealed (see 8.24) [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Disk encryption by Keepfold itself] |
 | CC6.8 Malicious software | Not applicable | Keepfold does not manage endpoints. The user or firm runs malware protection [claim: n/a] |
 | CC7.1 Vulnerability detection | Met in code | A leak scan and threat tests run in the suites [claim: tests/test_privacy_scan.py; ee/keepfold_business/tests/test_threats_isolation.py; ee/keepfold_business/tests/test_threats_connectors.py] |
-| CC7.2 Monitoring for anomalies | Met in code | The audit trail records sign-ins, failed sign-ins, token and grant changes. Alerting on it is the organisation's job, since there is no SIEM feed in 1.0 [claim: ee/keepfold_business/src/keepfold_business/audit.py::record; docs/TEAM.md::What is not in 1.0] |
+| CC7.2 Monitoring for anomalies | Met in code | The audit trail records sign-ins, failed sign-ins, token and grant changes. Alerting on it is the organisation's job; the server can push each signed record to a SIEM endpoint listed in `team.yaml` (`webhooks`) [claim: ee/keepfold_business/src/keepfold_business/audit.py::record; docs/TEAM.md::What is not in 1.0] |
 | CC7.3 Incident evaluation | Organisation | The deploying organisation runs its own response. The project takes private reports [claim: SECURITY.md] |
 | CC7.4 Incident response | Organisation | The deploying organisation owns response and notification [claim: org] |
 | CC7.5 Recovery | Met in code | Backup, export and restore exist: `keepfold restore` for a vault, `keepfold business restore` for a team root. Restoring a team root on a new machine does not put the recovery key into its credential store, and no command does that yet [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; ee/keepfold_business/src/keepfold_business/rootbackup.py::restore_root; src/keepfold/backup/restoring.py::restore; docs/TEAM.md::Restoring on a new machine] |
@@ -132,5 +132,5 @@ Each line has one of three statuses:
 
 - No SOC 2 report and no ISO 27001 certificate.
 - Keepfold does not encrypt the live vault or the live team root. Server export downloads and the `--out` copy are plain zips, and a backup is a plain zip until a recovery key is set up. There are no passphrase-encrypted exports from the team server. [claim: docs/TEAM.md::Disk encryption by Keepfold itself; docs/TEAM.md::The downloads are plain]
-- No SIEM feed in 1.0. SAML is sign-in only (no encrypted assertions, provider-started sign-in or logout) and SCIM is users and groups only.
+- SIEM: records reach one only through the `webhooks` endpoints listed in `team.yaml`. SAML is sign-in only (no encrypted assertions, provider-started sign-in or logout) and SCIM is users and groups only.
 - No command puts the recovery key, or the key service credential, into a new machine's credential store after a restore. [claim: docs/TEAM.md::Restoring on a new machine]

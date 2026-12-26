@@ -1166,9 +1166,7 @@ The admin page **Status** (read only) shows: the time and size of the newest bac
 
 - SCIM is users and groups only: no Bulk, no sort, and it never erases a person or sets a role. SAML is sign-in only: no encrypted assertions, no sign-in that starts at the provider, no signed requests and no logout.
 - Chat, the dashboard and the brain on the team server. The server has no route for them.
-- Connectors other than GitHub.
-- Sending the audit trail to a SIEM.
-- Two-steward approval, and per-app policy set by the admin.
+- Two-steward approval.
 - Passphrase-encrypted exports from the server, and a QR code for the authenticator. A server export is sealed with a key only the server holds, and its downloads are plain zips.
 - A command to put the recovery key into a new machine's credential store after a restore, and one to put the key service credential there. Neither exists yet.
 - Keeping a removed person's backup key for a legal claim from a page or a command. The code can; nothing offers it.

@@ -120,7 +120,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | Is there an audit log of admin and access events? | Yes, on the team server. Each line has a hash of the line before it | [claim: ee/keepfold_business/src/keepfold_business/audit.py::record] |
 | Can the log be checked for tampering? | Yes. `keepfold business audit verify` checks the chain | [claim: ee/keepfold_business/src/keepfold_business/audit.py::verify] |
 | Does the log hold personal content? | No. It holds no query, title or page text. A page appears only as a keyed hash | [claim: ee/keepfold_business/src/keepfold_business/audit.py::hid] |
-| Can logs go to a SIEM? | No. Not in 1.0. An admin can export the trail as a file | [claim: docs/TEAM.md::What is not in 1.0; ee/keepfold_business/src/keepfold_business/audit.py::export] |
+| Can logs go to a SIEM? | Yes, by webhook: the admin lists SIEM endpoints in `team.yaml`, and each signed record is pushed to them. An admin can also export the trail as a file | [claim: docs/TEAM.md::SIEM push and webhooks; ee/keepfold_business/src/keepfold_business/audit.py::export] |
 | Do local logs keep note text? | No. They keep status lines and error types | [claim: src/keepfold/secret_rules.py::log_safe] |
 
 ## Security incident management

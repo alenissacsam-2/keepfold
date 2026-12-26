@@ -54,4 +54,4 @@ Keepfold cannot control what a vendor does with data after the tool returns it. 
 
 ## What nobody covers yet
 
-Keepfold does not encrypt the live vault or team root, and the downloads of server exports are plain zips. No command moves the recovery key into a new machine's credential store after a restore. The team server has no way to send the audit trail to a SIEM in 1.0. [claim: docs/TEAM.md::What is not in 1.0]
+Keepfold does not encrypt the live vault or team root, and the downloads of server exports are plain zips. No command moves the recovery key into a new machine's credential store after a restore. The team server sends each signed audit record only to the `webhooks` endpoints you list in `team.yaml`. [claim: docs/TEAM.md::SIEM push and webhooks]
