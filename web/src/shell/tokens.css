@@ -164,9 +164,9 @@
   --glass-blur: blur(18px) saturate(140%);  /* Tier 1 */
   --glass-blur-2: var(--glass-blur);        /* Tier 2: html.glass-t2 (glass.ts) puts the refraction in front of a 10 px blur */
   --glass-a: 0.72;                          /* the tint the glass reads: Tier 2 here; each surface sets its own below (the tints that differ are --glass-a-*) */
-  --glass-a-side: 0.8; --glass-a-stage: 0.86; --glass-a-stage-hover: 0.9; --glass-a-dock: 0.6; --glass-a-dock-night: 0.56; --glass-a-tabs: 0.74; --glass-a-tabs-night: 0.7;
+  --glass-a-side: 0.8; --glass-a-stage: 0.86; --glass-a-stage-hover: 0.9; --glass-a-dock: 0.78; --glass-a-dock-night: 0.72; --glass-a-tabs: 0.86; --glass-a-tabs-night: 0.82;
   --glass-soft: color-mix(in srgb, var(--tx) 40%, var(--tx-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
-  --scrim: rgb(23 21 28 / 0.12); /* the layer behind a dialog, a sheet or the palette: a solid tint, no blur (the layer itself blurs) */
+  --scrim: rgb(23 21 28 / 0.28); /* the layer behind a dialog, a sheet or the palette: a solid tint, no blur (the layer itself blurs) */
   /* layers, low to high, every z-index that crosses one component (a small number that orders the parts of one component stays in its file); popups sit above dialogs so a select inside a dialog opens over it */
   --z-reader: 15; --z-raised: 40; --z-toasts: 50; --z-sheet-scrim: 55; --z-sheet: 56; --z-scrim: 60; --z-dialog: 61; --z-popup: 70; --z-skip: 100;
   /* Sky phases, top to horizon, drawn in OKLCH by the sky section below. Text on the raw sky is full ink (star at night) only. */
@@ -463,7 +463,7 @@ html.glass-t2 { --glass-blur-2: var(--kf-glass) blur(10px) saturate(150%); } /* 
 html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock, :root[data-page-night] .ks-dock { --glass-a: var(--glass-a-dock-night); }
 html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs, :root[data-page-night] .ks-tabs { --glass-a: var(--glass-a-tabs-night); }
 /* the skirt under the dock: a plain fade to the card, not a second blur under the dock's glass */
-:root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 36%, transparent), transparent); }
+:root .ks::after { -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; background: linear-gradient(to top, color-mix(in srgb, var(--cardbg) 70%, transparent), transparent); }
 
 /* Tier 1: dialogs, menus, the palette and the phone sheets take the 80% tint; the toast is Tier 2 */
 :root :is(.dialog, .toast, .apal, .palette, .look, .ks-sheet) {

@@ -275,12 +275,12 @@ def test_the_glass_stays_on_floating_layers_in_two_tiers_and_a_card_is_matte_and
         page_toast["side"][0] == tier1 and page_toast["side"][1] == "rgba(255, 255, 255, 0.8)"
     )  # the sidebar floats: frosted glass
     assert page_toast["card"][0] == "none"  # no glass on a card
-    # a sheet holds reading content, so it is matte (the card, no blur) under a solid-tint scrim (12 % ink, no blur); a toast over it keeps its glass
+    # a sheet holds reading content, so it is matte (the card, no blur) under a solid-tint scrim (28 % ink, no blur); a toast over it keeps its glass
     assert (
         over["sheet"][0] == "none"
         and over["sheet"][1] == "rgb(255, 253, 251)"
         and over["scrim"][0] == "none"
-        and over["scrim"][1] == "rgba(23, 21, 28, 0.12)"
+        and over["scrim"][1] == "rgba(23, 21, 28, 0.28)"
     )
     assert over["toast"][0] == tier2 and over["toast"][1] == toast_tint
     assert "filter" not in over["sheet"][2] and "filter" not in over["toast"][2]
