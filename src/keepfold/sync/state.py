@@ -17,6 +17,9 @@ never page or event text.
                  whose deletion is not sent yet
     resolve      conflict copies were written and `sync_resolve` has not run since
     last_ok      epoch seconds of the last round that finished
+    clock_held   {kid: {seq, text}} the bundle of that device held for its clock ("400 days" ahead)
+    clock_ok     {kid: seq} bundles of that device up to this number are let through despite
+                 their clock (`keepfold sync accept-clock`); a later one is held again
 """
 
 from __future__ import annotations
@@ -56,6 +59,8 @@ def blank() -> dict:
         "deleted": {},
         "last_ok": 0,
         "resolve": False,
+        "clock_held": {},
+        "clock_ok": {},
     }
 
 

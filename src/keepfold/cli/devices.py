@@ -70,8 +70,11 @@ def sync_now_cmd(folder: FolderOpt = None, vault: VaultOpt = None) -> None:
     """Sync with your other devices now: apply what they wrote, send what changed here."""
     from keepfold.sync import engine
 
-    v = open_vault(vault)
-    r = engine.sync_now(v, folder)
+    _echo_report(engine.sync_now(open_vault(vault), folder))
+
+
+def _echo_report(r) -> None:
+    """What a round did; the problems go to stderr and make the exit code 1."""
     typer.echo(
         f"sent {r.sent} bundle(s); applied {r.applied} ({r.events} events, {r.pages} pages, "
         f"{r.conflicts} conflict copies, {r.refused} refused); pruned {r.pruned}"
@@ -82,6 +85,32 @@ def sync_now_cmd(folder: FolderOpt = None, vault: VaultOpt = None) -> None:
         typer.echo(f"problem: {problem}", err=True)
     if r.problems:
         raise typer.Exit(1)
+
+
+@sync_app.command("accept-clock")
+@cli_command
+def sync_accept_clock_cmd(
+    device: Annotated[str, typer.Argument(help="The device id from `keepfold devices list`.")],
+    as_json: JsonOpt = False,
+    folder: FolderOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Apply the bundles of a device that wrote events dated far ahead, then sync.
+
+    Sync holds a bundle with an event more than an hour ahead of this clock. Setting that device's
+    clock right does not re-date events it already wrote, so they would wait for ever. This lets the
+    bundles waiting now through, once; their events keep the dates they were written with. A
+    later bundle that is far ahead again is held again."""
+    from dataclasses import asdict
+
+    from keepfold.sync import engine
+
+    v = open_vault(vault)
+    through = engine.accept_clock(v, device, folder)
+    report = engine.sync_now(v, folder)
+    if as_json:
+        return echo_json({"device": device, "accepted_through": through, **asdict(report)})
+    return _echo_report(report)
 
 
 @sync_app.command("status")
@@ -106,6 +135,11 @@ def sync_status_cmd(
         mark = "  (this computer)" if d["kid"] == s["this_device"] else ""
         state = f"revoked {d['revoked']}" if d["revoked"] else f"{d['waiting']} waiting"
         typer.echo(f"{d['kid']}  {d['name']}  {state}{mark}")
+        if held := d["clock_ahead"]:
+            typer.echo(
+                f"  held: bundle {held['seq']} has an event {held['text']} ahead of this clock; "
+                f"`keepfold sync accept-clock {d['kid']}` applies it"
+            )
     return None
 
 

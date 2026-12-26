@@ -10,10 +10,11 @@ import pytest
 from sync_world import commit, edit, event_ids, log_event, pages, pair
 from typer.testing import CliRunner
 
+from keepfold import devicekeys as dk
 from keepfold.cli import app
 from keepfold.events import EventLog, live
 from keepfold.session import SessionManager
-from keepfold.sync import relay
+from keepfold.sync import engine, relay
 from keepfold.vault import Vault
 
 
@@ -165,7 +166,7 @@ def test_an_incoming_event_over_the_hour_limit_is_held_back(w, ahead, held):
     w.sync("a")
     r = w.sync("b")
     if held:
-        assert r.problems and "clock_ahead" in r.problems[0] and "an hour ahead" in r.problems[0]
+        assert r.problems and "clock_ahead" in r.problems[0] and "the hour allowed" in r.problems[0]
     else:
         assert not r.problems
     assert (ev["id"] in event_ids(w.paths["b"])) is not held
@@ -266,3 +267,81 @@ def test_a_late_device_is_not_a_conflict(w):
     w.sync("b")
     w.sync("c")
     assert not [p for p in pages(w.paths["c"]) if "sync-conflict" in p]
+
+
+# ---- (5) a device whose clock was once far ahead: the way out ------------------------------------
+
+
+def _far_event(w, topic, ahead=timedelta(days=400, hours=1)) -> dict:
+    with w.on("a"):
+        return EventLog(w.vault("a")).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch", "topic": topic}},
+            now=datetime.now(UTC) + ahead,
+        )
+
+
+def _kid(w, who) -> str:
+    with w.on(who):
+        return dk.enrolled_kid(w.vault(who))
+
+
+def _accept_clock(w, kid, *extra):
+    args = ["sync", "accept-clock", kid, "--folder", str(w.relay)]
+    with w.on("b"):
+        return CliRunner().invoke(app, [*args, "--vault", str(w.paths["b"]), *extra])
+
+
+def test_a_held_bundle_names_the_device_how_far_ahead_and_the_command(w):
+    far = _far_event(w, "far")
+    w.sync("a")
+    problem = w.sync("b").problems[0]
+    a = _kid(w, "a")
+    assert f"({a})" in problem and "400 days" in problem
+    assert f"keepfold sync accept-clock {a}" in problem
+    with w.on("b"):
+        row = next(d for d in engine.status(w.vault("b"), w.relay)["devices"] if d["kid"] == a)
+    assert row["clock_ahead"]["seq"] == 1 and "400 days" in row["clock_ahead"]["text"]
+    assert far["id"] not in event_ids(w.paths["b"])
+
+
+def test_accept_clock_applies_the_held_bundles_and_keeps_the_stamps(w):
+    far = _far_event(w, "far")
+    w.sync("a")
+    assert w.sync("b").problems
+    out = _accept_clock(w, _kid(w, "a"))
+    assert out.exit_code == 0, out.output
+    with w.on("b"):
+        got = {e["id"]: e for e in EventLog(w.vault("b")).iter_events()}
+    assert got[far["id"]] == far  # id, ts and day exactly as the sender stamped them
+    assert not w.sync("b").problems
+
+
+def test_accept_clock_is_one_shot_a_later_far_bundle_is_held_again(w):
+    _far_event(w, "far")
+    w.sync("a")
+    w.sync("b")
+    assert _accept_clock(w, _kid(w, "a")).exit_code == 0
+    later = _far_event(w, "later", timedelta(days=500, hours=1))
+    w.sync("a")
+    r = w.sync("b")
+    assert r.problems and "clock_ahead" in r.problems[0]
+    assert later["id"] not in event_ids(w.paths["b"])
+    assert _accept_clock(w, _kid(w, "a")).exit_code == 0
+    assert later["id"] in event_ids(w.paths["b"])
+
+
+def test_accept_clock_with_nothing_held_says_so(w):
+    out = _accept_clock(w, _kid(w, "a"))
+    assert out.exit_code == 1 and "not_held" in out.output
+
+
+def test_accept_clock_json_and_unknown_device(w):
+    _far_event(w, "far")
+    w.sync("a")
+    w.sync("b")
+    out = _accept_clock(w, _kid(w, "a"), "--json")
+    assert json.loads(out.output)["accepted_through"] == 1
+    assert _accept_clock(w, "0" * 16).exit_code == 1

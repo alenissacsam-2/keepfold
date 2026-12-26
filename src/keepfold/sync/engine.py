@@ -109,6 +109,25 @@ def baseline(vault: Vault) -> None:
     st.save(vault, state)
 
 
+def accept_clock(vault: Vault, kid: str, folder: Path | None = None) -> int:
+    """Let the bundles of device `kid` that are in the folder now through the clock check, once:
+    their events keep the stamps they were written with. Returns the last bundle number let
+    through; `not_held` when no round has held one of its bundles."""
+    where = relay.folder_for(vault.root, folder)
+    if not any(d["kid"] == kid and d["revoked_at"] is None for d in dk.devices(vault)):
+        raise VaultError("unknown_device", "That is not a device on this vault's list.")
+    with vault.job_lock(LOCK, 2.0, "Another sync is already running."):
+        state = st.load(vault)
+        if kid not in state["clock_held"]:
+            raise VaultError(
+                "not_held",
+                "No bundle of that device is held for its clock; run `keepfold sync now` first.",
+            )
+        state["clock_ok"][kid] = max(relay.bundle_seqs(where, kid), default=0)
+        st.save(vault, state)
+    return state["clock_ok"][kid]
+
+
 def know(vault: Vault, kid: str) -> None:
     """Device `kid` is given a copy of this vault as it is (an approval): it needs no catch-up."""
     state = st.load(vault)
@@ -140,6 +159,7 @@ def _receive(vault: Vault, folder: Path, state: dict, kid: str, *, me: str, repo
             report.problems.append(f"{kid}/{seq}: {e.code}{said}")
             return
         state["peers"][kid] = seq
+        state["clock_held"].pop(kid, None)
         state["resolve"] = state["resolve"] or counts["conflict"] > 0  # owed until it ran
         st.save(vault, state)
         crashpoint.point()
@@ -361,7 +381,13 @@ def status(vault: Vault, folder: Path | None = None) -> dict:
                 if s > state["peers"].get(d["kid"], 0) and me in _to(where, d["kid"], s)
             )
         rows.append(
-            {"kid": d["kid"], "name": d["name"], "revoked": d["revoked_at"], "waiting": waiting}
+            {
+                "kid": d["kid"],
+                "name": d["name"],
+                "revoked": d["revoked_at"],
+                "waiting": waiting,
+                "clock_ahead": state["clock_held"].get(d["kid"]),  # {seq, text}, or None
+            }
         )
     return {
         "folder": str(where),

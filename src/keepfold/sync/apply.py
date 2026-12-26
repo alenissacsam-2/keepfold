@@ -9,6 +9,8 @@ after all of them):
 A bundle with an event dated more than `eventclock.FUTURE_LIMIT` ahead of this clock is held back
 whole (`clock_ahead`, before anything is written; the device's later bundles wait behind it): its
 sender's clock is wrong, and an event that far ahead would put every new event here after it.
+Fixing that clock does not re-date events already written, so `keepfold sync accept-clock` (the
+engine's `accept_clock`) lets the bundles waiting now through, once, with their stamps as written.
 An event that is not shaped like one, or a page that is not, is counted and skipped, never
 fatal: one bad item must not stop every later bundle. A ledger that names a forget key this device
 still lacks stops the bundle (`key_missing`) before any of its events or pages is written, since
@@ -21,6 +23,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime
 
+from keepfold import devicekeys as dk
 from keepfold import eventclock, tombstone
 from keepfold.events import SESSION_RE, EventLog
 from keepfold.vault import Vault, VaultError, check_day
@@ -89,13 +92,34 @@ def _when(text: str) -> datetime:
         return datetime.fromtimestamp(0, UTC)
 
 
-def _refuse_future(events: list[dict]) -> None:
-    if any(_valid_event(e) and eventclock.too_far(e["ts"]) for e in events):
-        raise VaultError(
-            "clock_ahead",
-            "A bundle holds an event dated more than an hour ahead, so it waits: set the clock of "
-            "the device that wrote it right (its time, date and zone), then sync again.",
-        )
+def ahead_text(ts: str) -> str:
+    """How far ahead of this clock the stamp `ts` is, in the largest whole unit ("400 days")."""
+    secs = int((_when(ts) - datetime.now(UTC)).total_seconds())
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if secs >= size:
+            n = secs // size
+            return f"{n} {unit}{'s' if n != 1 else ''}"
+    return "under a minute"
+
+
+def _refuse_future(vault: Vault, state: dict, bundle: bundles.Bundle) -> None:
+    """Hold the bundle (`clock_ahead`) when an event is over the limit ahead, unless
+    `keepfold sync accept-clock` accepted this and every earlier bundle of its device. What was
+    held is kept in `state["clock_held"]` for `sync status`."""
+    far = [e["ts"] for e in bundle.events if _valid_event(e) and eventclock.too_far(e["ts"])]
+    if not far or state["clock_ok"].get(bundle.signer, 0) >= bundle.seq:
+        return
+    kid = bundle.signer
+    text = ahead_text(max(far))
+    state["clock_held"][kid] = {"seq": bundle.seq, "text": text}
+    name = next((d["name"] for d in dk.devices(vault) if d["kid"] == kid), kid)
+    raise VaultError(
+        "clock_ahead",
+        f"{name} ({kid}) wrote an event dated {text} ahead of this clock, over the hour allowed, "
+        "so its bundle waits. Setting its clock right (time, date and zone) fixes new events only. "
+        "To apply what it has sent so far, dates as written, run "
+        f"`keepfold sync accept-clock {kid}`.",
+    )
 
 
 def apply_bundle(vault: Vault, state: dict, bundle: bundles.Bundle) -> Counter:
@@ -103,7 +127,7 @@ def apply_bundle(vault: Vault, state: dict, bundle: bundles.Bundle) -> Counter:
     `big_events`, and one for each page outcome (`new`, `overwrite`, `same`, `conflict`,
     `refused`, `bad`)."""
     counts: Counter = Counter()
-    _refuse_future(bundle.events)
+    _refuse_future(vault, state, bundle)
     if bundle.keys is not None:
         bundles.open_keys(vault, bundle.keys, bundle.signer)
     crashpoint.point()
