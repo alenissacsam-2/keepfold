@@ -6,14 +6,16 @@ arms, applies `page_weights`, then fills the result slots through the graph."""
 from __future__ import annotations
 
 import heapq
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import partial
+from operator import itemgetter
 from typing import NamedTuple
 
 from keepfold import alias_table, ann, cachedir, seams
 from keepfold._lazynp import lazy_np
 from keepfold.index import Index, fts_excluded
+from keepfold.index.scaled_hits import ScaledHits
 
 from . import (
     embedder,
@@ -161,7 +163,7 @@ class _Arms(NamedTuple):
     """The three scores of the candidate pages after the floors, each page id -> score."""
 
     cosine: dict[str, float]
-    keyword: dict[str, float]
+    keyword: Mapping[str, float]
     phonetic: dict[str, float]
 
 
@@ -182,7 +184,7 @@ class _Scoring:
     w_ph: float
     use_cos: bool
     arm: _CosineArm
-    keyword_raw: dict[str, float]  # BM25 scaled to the best hit, before the floors
+    keyword_raw: Mapping[str, float]  # BM25 scaled to the best hit, before the floors
     phonetic_raw: dict[str, float]
     cover: dict[str, float]  # page -> share of the query's terms it matches
     phonetic_cover: dict[str, float]
@@ -201,7 +203,7 @@ class _Scored(NamedTuple):
     """The result of scoring the candidates."""
 
     score: dict[str, float]  # page id -> final score; the hit slots add to it
-    unweighted: dict[str, float]  # prune path only: every hit's score before the page weight
+    unweighted: Mapping[str, float]  # prune path only: every hit's score before the page weight
     fused: dict[str, float]  # the arms' sum after the floors (not the prune path)
     cosine_raw: dict[str, float]  # the candidate set's cosines (every page's with `explain`)
     arms: _Arms
@@ -360,7 +362,7 @@ def _cosine_arm(index: Index, query: str, embed, save: bool) -> _CosineArm:
 
 
 def _unread_ids(
-    keyword_raw: dict[str, float], phonetic_raw: dict[str, float], arm: _CosineArm
+    keyword_raw: Mapping[str, float], phonetic_raw: dict[str, float], arm: _CosineArm
 ) -> set[str]:
     """The keyword and phonetic hits with no vector yet.
 
@@ -388,7 +390,7 @@ def _floor_for(model_fusion: fusion_table.Fusion, arm: _CosineArm, near: bool) -
 def _covers(
     index: Index,
     query: str,
-    keyword_raw: dict[str, float],
+    keyword_raw: Mapping[str, float],
     phonetic_raw: dict[str, float],
     marks: str,
     *,
@@ -560,11 +562,13 @@ def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
     return _Arms(cosine_kept, keyword_kept, phonetic_kept)
 
 
-def _unweighted_scores(scoring: _Scoring, arms: _Arms) -> dict[str, float]:
+def _unweighted_scores(scoring: _Scoring, arms: _Arms) -> Mapping[str, float]:
     """Each keyword or phonetic hit's weighted sum of the arms, before the page weights."""
     cosine_kept, keyword_kept, phonetic_kept = arms
     w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
     if not (cosine_kept or phonetic_kept):  # the common case: no union, no zero terms
+        if isinstance(keyword_kept, ScaledHits) and w_kw == 1.0:
+            return keyword_kept  # 1.0 x v is v: the hits stay unread arrays until the walk asks
         return {i: w_kw * v for i, v in keyword_kept.items()}
     return {
         i: w_cos * cosine_kept.get(i, 0.0)
@@ -574,7 +578,23 @@ def _unweighted_scores(scoring: _Scoring, arms: _Arms) -> dict[str, float]:
     }
 
 
-def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str, float]]:
+def _best_first(unweighted: Mapping[str, float]) -> Iterator[tuple[str, float]]:
+    """(id, unweighted score) best first, ties in the mapping's order; a `ScaledHits` is read
+    lazily."""
+    if isinstance(unweighted, ScaledHits):
+        return unweighted.best_first()
+    return iter(sorted(unweighted.items(), key=itemgetter(1), reverse=True))
+
+
+def _keep_best(heap: list[float], size: int, sc: float) -> None:
+    """`heap` (a min-heap) holds the `size` best scores seen."""
+    if len(heap) < size:
+        heapq.heappush(heap, sc)
+    elif sc > heap[0]:
+        heapq.heapreplace(heap, sc)
+
+
+def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[Mapping[str, float], dict[str, float]]:
     """(every hit's unweighted score, the final scores) of a keyword-only query. A weight is at
     most `_w_max`, so past the k-th best score no later hit can enter: the hits are weighed best
     unweighted score first and the walk stops there."""
@@ -584,21 +604,19 @@ def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[dict[str, float], di
     max_weight = page_weights._w_max(scoring.quiet, scoring.asks_current) * (1 + 1e-9)
     top_heap: list[float] = []
     score: dict[str, float] = {}
-    # a page `keep` refuses scores 0 whatever its rank, so only the others are put in order
-    # (a typed prime search keeps a few kinds of a broad match: the sort is over them only)
+    # a page `keep` refuses scores 0 whatever its rank, so the walk passes it by (a typed prime
+    # search keeps a few kinds of a broad match)
     keep = scoring.keep
-    kept = unweighted if keep is None else [i for i in unweighted if keep(i)]
-    for i in sorted(kept, key=unweighted.__getitem__, reverse=True):
-        if len(top_heap) >= heap_size and unweighted[i] * max_weight < top_heap[0]:
+    for i, u in _best_first(unweighted):
+        if keep is not None and not keep(i):
+            continue
+        if len(top_heap) >= heap_size and u * max_weight < top_heap[0]:
             break
-        if (sc := final_score(i, unweighted[i])) > 0:
+        if (sc := final_score(i, u)) > 0:
             score[i] = sc
-            if len(top_heap) < heap_size:
-                heapq.heappush(top_heap, sc)
-            elif sc > top_heap[0]:
-                heapq.heapreplace(top_heap, sc)
-    for i in own_ids & unweighted.keys() - score.keys():  # the boost below needs their score
-        if (sc := final_score(i, unweighted[i])) > 0:
+            _keep_best(top_heap, heap_size, sc)
+    for i in own_ids - score.keys():  # the boost below needs their score
+        if (sc := final_score(i, unweighted.get(i, 0.0))) > 0:
             score[i] = sc
     return unweighted, score
 

@@ -18,6 +18,7 @@ from .consts import (
     BM25,
     SNIP,
 )
+from .scaled_hits import ScaledHits
 
 log = logging.getLogger(__name__)
 np: Any = lazy_np(globals())
@@ -188,7 +189,13 @@ class _RankingMixin:
         return out
 
     def fts_ids(self, match: str) -> list[str]:
-        """Ids of the pages this view shows that `match` finds in the full-text index."""
+        """Ids of the pages this view shows that `match` finds in the full-text index, in rowid
+        order. A hot word's pages come from its postings: FTS5 walks every one of them."""
+        self._fresh()
+        if (got := self._hot_all(match)) is not None:
+            rl = np.sort(got[0]).tolist()
+            ids, held = self._rowid_ids(rl), self._withheld
+            return [i for r in rl if (i := ids.get(r)) is not None and i not in held]
         return [i for i, _ in self._by_rowid("SELECT rowid, 0 FROM fts WHERE fts MATCH ?", match)]
 
     def fts_any(self, match: str) -> bool:
@@ -209,6 +216,22 @@ class _RankingMixin:
                 if (i := ids.get(r)) is not None and i not in held
             ]
         return self._by_rowid(f"SELECT rowid, {BM25} FROM fts WHERE fts MATCH ?", match)
+
+    def scaled_hits(self, match: str) -> ScaledHits | None:
+        """`fts_scores(match)` scaled to the best hit, as `ScaledHits`, when the hot postings
+        answer it; None: take `fts_scores`. Reads like the dict it replaces."""
+        self._fresh()
+        if (got := self._hot_all(match)) is None:
+            return None
+        return ScaledHits(
+            got[0],
+            got[1],
+            self._rowid_ids,
+            lambda: self.memo(
+                "rowid_of_id", lambda: {i: r for r, i in self._store.rowid_ids().items()}
+            ),
+            self._withheld,
+        )
 
     def _by_rowid(self, sql: str, match: str) -> list[tuple[str, Any]]:
         """(id, 2nd column) of the pages this view shows among the `fts` rows that `sql` (a rowid

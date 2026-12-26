@@ -5,6 +5,8 @@ Devanagari."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from keepfold import translit
 from keepfold.index import PHON_SCRIPT, Index
 from keepfold.textnorm import RUN_RE, WORD_RE, normalize_for_search
@@ -208,7 +210,7 @@ def _cover(
     return {i: c / len(hits) for i, c in n.items()}
 
 
-def _keyword(index: Index, query: str) -> dict[str, float]:
+def _keyword(index: Index, query: str) -> Mapping[str, float]:
     """BM25 over the FTS index, any non-stopword term (OR), scaled so the best hit is 1. The last
     terms' scores are kept per index generation: the anchor (anchor.serve) asks again for the
     query the search just ranked, and a prime's second search (its keyphrase) has the same
@@ -248,10 +250,16 @@ def phonetic_ids(index: Index, query: str, typed: str) -> list[str]:
     return sorted(hits, key=hits.__getitem__, reverse=True)
 
 
-def _scaled(index: Index, terms: list[str]) -> dict[str, float]:
+def _scaled(index: Index, terms: list[str]) -> Mapping[str, float]:
+    """The OR of `terms` scaled to its best hit. From the hot postings it is a `ScaledHits`, which
+    makes a Python object only for the hits a caller reads (`_rank`'s keyword-only walk reads the
+    best few of tens of thousands); else the dict."""
     if not terms:
         return {}
-    got = index.fts_scores(f"({' OR '.join(terms)})")
+    match = f"({' OR '.join(terms)})"
+    if (hits := index.scaled_hits(match)) is not None:
+        return hits
+    got = index.fts_scores(match)
     top = max((-b for _, b in got), default=0.0)  # _top_one, in one pass
     return {i: -b / top for i, b in got} if top > 0 else {}
 

@@ -43,8 +43,8 @@ log = logging.getLogger(__name__)
 
 K1, B = 1.2, 0.75  # FTS5's bm25 constants
 WEIGHTS = (0, 0, 10, 10, 3, 1, 10, 1, 1)  # = the weights of keepfold.index.BM25 (a test holds them)
-HOT_DF_MIN = 5000  # a word is hot from this many pages ...
-HOT_DF_SHARE = 0.02  # ... or this share of the pages, whichever is more
+HOT_DF_MIN = 500  # a word is hot from this many pages ...
+HOT_DF_SHARE = 0.01  # ... or this share of the pages, whichever is more
 RECENT_MAX = 2000  # changed rows `recent` holds before the scan thread folds them into the entries
 LOG_FALLBACK = 10 * RECENT_MAX  # more than this many changed rows and a query takes FTS5
 HOT_IDLE_S = 30.0  # the store untouched this long: the scan thread folds a smaller log too
