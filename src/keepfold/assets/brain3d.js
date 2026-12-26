@@ -3606,7 +3606,7 @@ void main() {
           let a = 0.3, b = 30;
           for (let it = 0; it < 40; it++) {
             const m = (a + b) / 2, bx = boxAt(m, t);
-            if (!bx || bx[3] - bx[2] > Math.min(cs.fill * H * pull, safeH * SAFE_FIT) || bx[1] - bx[0] > (cs.fillW || 0.92) * W * pull) a = m; else b = m;
+            if (!bx || bx[3] - bx[2] > Math.min(cs.fill * H * pull, safeH * SAFE_FIT) || bx[1] - bx[0] > Math.min((cs.fillW || 0.92) * W * pull, safeW * SAFE_FIT)) a = m; else b = m;
           }
           d = b;
           const bx = boxAt(d, t), k = d / focal, ox = (bx[0] + bx[1]) / 2 - (cs.nudge || 0) * W - sx, oy = (bx[2] + bx[3]) / 2 + sy;
