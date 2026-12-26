@@ -11,12 +11,12 @@ from typing import TYPE_CHECKING, Any, Literal
 from keepfold import (
     access,
     cascade,
-    gaps,
     levels,
     origin,
     planner,
     prime,
     render,
+    topic_gaps,
     xray,
 )
 from keepfold.events import local_day
@@ -144,7 +144,7 @@ class ContextTools:
             cap=CONTEXT_CAPS["topic"],
         )
         if gap := self._gap_lines([h["id"] for h in call.concepts]):
-            call.put("Gaps", "\n".join(gap), "gaps", CONTEXT_CAPS["gaps"], gaps.SAYS)
+            call.put("Gaps", "\n".join(gap), "gaps", CONTEXT_CAPS["gaps"], topic_gaps.SAYS)
         asks = self._cascade(call.evs, topic)
         og = self._origin(call.evs)
         rel = [
@@ -175,10 +175,10 @@ class ContextTools:
         return f" {day}" if day else ""
 
     def _gap_lines(self, concept_ids: list[str]) -> list[str]:
-        """What the user has not shown on these concepts (keepfold.gaps), as `- [[id]]` lines
+        """What the user has not shown on these concepts (keepfold.topic_gaps), as `- [[id]]` lines
         (titles escaped; wrap them); only what this client may see."""
         hide = self._hidden()
-        return gaps.lines(
+        return topic_gaps.lines(
             concept_ids,
             self.index.states,
             self.catalog,

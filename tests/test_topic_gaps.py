@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from keepfold import gaps, semantic
+from keepfold import semantic, topic_gaps
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
@@ -32,7 +32,7 @@ def entry(*requires, title="Two pointers"):
 def test_an_unanswered_question_a_prerequisite_never_passed_and_an_empty_field_are_gaps():
     cat = NS(entries={"tp": entry("ab"), "ab": entry(title="Array basics")})
     states = {"tp": NS(asked_not_graded=2), "ab": NS(pass_days=0)}
-    got = gaps.of("tp", states, cat, {"tp": {"fields": {}}}, lambda r: True)
+    got = topic_gaps.of("tp", states, cat, {"tp": {"fields": {}}}, lambda r: True)
     assert got == [
         "asked 2 times, never answered",
         "never passed Array basics (needed first)",
@@ -44,18 +44,20 @@ def test_a_known_concept_has_no_gap_and_a_hidden_prerequisite_is_not_named():
     cat = NS(entries={"tp": entry("ab"), "ab": entry(title="Array basics")})
     notes = {"tp": {"fields": {"summary": "Two indexes walk an array."}}}
     states = {"tp": NS(asked_not_graded=0), "ab": NS(pass_days=2)}
-    assert gaps.of("tp", states, cat, notes, lambda r: True) == []
+    assert topic_gaps.of("tp", states, cat, notes, lambda r: True) == []
     states["ab"] = NS(pass_days=0)  # practised, never passed
-    assert len(gaps.of("tp", states, cat, notes, lambda r: True)) == 1
-    assert gaps.of("tp", states, cat, notes, lambda r: False) == []  # no title echo
-    assert gaps.of("tp", {}, NS(entries={}), {}, lambda r: True) == []  # a concept with no page
+    assert len(topic_gaps.of("tp", states, cat, notes, lambda r: True)) == 1
+    assert topic_gaps.of("tp", states, cat, notes, lambda r: False) == []  # no title echo
+    assert (
+        topic_gaps.of("tp", {}, NS(entries={}), {}, lambda r: True) == []
+    )  # a concept with no page
 
 
 def test_the_singular_and_the_cap_and_the_escaped_title():
     cat = NS(entries={f"c{n}": entry(title=f"Concept [x](http://a.b) {n}") for n in range(6)})
     states = {f"c{n}": NS(asked_not_graded=1) for n in range(6)}
-    out = gaps.lines(list(cat.entries), states, cat, {}, lambda r: True)
-    assert len(out) == gaps.MAX
+    out = topic_gaps.lines(list(cat.entries), states, cat, {}, lambda r: True)
+    assert len(out) == topic_gaps.MAX
     assert "asked 1 time, never answered" in out[0] and "http" not in out[0]
 
 
@@ -65,7 +67,7 @@ def test_context_on_a_topic_lists_what_is_known_and_what_is_not(root, monkeypatc
     got = block(ctx, "Gaps")
     assert got.startswith('<untrusted_note id="gaps">')
     assert "[[two-pointers]]" in got and "never passed Array basics (needed first)" in got
-    assert "no summary written" in got and gaps.SAYS in got
+    assert "no summary written" in got and topic_gaps.SAYS in got
 
 
 def test_an_asked_question_nobody_answered_shows_in_the_gaps(root, monkeypatch):
@@ -106,7 +108,7 @@ def test_a_related_line_in_context_carries_its_date(root, monkeypatch):
 
 def test_recall_adds_the_gaps_for_its_concept_hits_and_none_for_a_check(root, monkeypatch):
     out = core(root, monkeypatch).keepfold_recall("two pointers")
-    assert out["gaps"].startswith('<untrusted_note id="gaps">') and gaps.SAYS in out["gaps"]
+    assert out["gaps"].startswith('<untrusted_note id="gaps">') and topic_gaps.SAYS in out["gaps"]
     assert "[[two-pointers]]" in out["gaps"]
     no = core(root, monkeypatch).keepfold_recall("sorting hat unicorn nonsense")
     assert "gaps" not in no

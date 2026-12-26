@@ -17,12 +17,12 @@ from keepfold import (
     cascade,
     claims,
     excerpt,
-    gaps,
     origin,
     prime,
     retrieval,
     review,
     supersede,
+    topic_gaps,
     why,
     xray,
 )
@@ -405,7 +405,7 @@ class RecallTools:
             out["visits"] = _wrap("visits", "\n".join(seen))  # no page ids
         concepts = [h["id"] for h in call.hits if h["kind"] == "concept" and h["match"] != "linked"]
         if gap := self._gap_lines(concepts[:3]):  # what the pages above do not show yet
-            out["gaps"] = _wrap("gaps", "\n".join(gap)) + "\n" + gaps.SAYS
+            out["gaps"] = _wrap("gaps", "\n".join(gap)) + "\n" + topic_gaps.SAYS
         if serve.wanted(call.query) and (tk := serve.for_core(self, call.query)):
             out["toolkit"] = serve.wrapped(tk)  # the owner's skills and taste for this kind
 
