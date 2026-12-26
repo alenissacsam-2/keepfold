@@ -17,6 +17,8 @@ ALLOWED = {
     "atomic.py": "the one temp file + os.replace helper every data write goes through",
     "vault/txn.py": "Vault.transaction's journal in .keepfold/txn: one fsynced append per saved "
     "file under the vault lock, deleted at commit; never a page",
+    "cachedir.py": "moves a vault's caches into this device's ~/.keepfold/cache/<hash> (the "
+    "marker and the copies): rebuildable files, never a page or an event",
     "cli/demo.py": "keepfold demo's throwaway home config.yaml in a temp folder, deleted on exit; "
     "never the user's config or a vault page",
     "sync_resolve.py": "scratch ours/base/theirs files for git merge-file under "

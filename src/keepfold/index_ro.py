@@ -21,7 +21,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import seams
+from keepfold import cachedir, seams
 
 log = logging.getLogger(__name__)
 OPEN = 0  # index_store's page states: 1 is a private marker, 2 a hidden page (no rows here)
@@ -51,7 +51,7 @@ def _uri(path: Path) -> str:
 def connect(root: Path) -> sqlite3.Connection | None:
     """A read-only connection to the store of the vault at `root`; None when there is no store
     file, the business gate denies reading, or the file is not a store of this format."""
-    path = Path(root) / ".keepfold" / DB_FILE
+    path = cachedir.at(root, ".keepfold/" + DB_FILE)
     if not path.is_file() or not seams.allowed(root, "read"):
         return None
     try:

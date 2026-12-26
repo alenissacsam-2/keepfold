@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import NamedTuple
 
-from keepfold import alias_table, ann, seams
+from keepfold import alias_table, ann, cachedir, seams
 from keepfold._lazynp import lazy_np
 from keepfold.index import Index, fts_excluded
 
@@ -503,8 +503,9 @@ def _candidate_cosines(
     if scoring.needs_all_cosines or candidate_count >= n:
         rows = np.arange(n)
     else:
-        db = scoring.index.vault.root / presets.store_rel(
-            presets.CACHE, presets.model_of(scoring.embed, len(arm.query_vec))
+        db = cachedir.at(
+            scoring.index.vault.root,
+            presets.store_rel(presets.CACHE, presets.model_of(scoring.embed, len(arm.query_vec))),
         )
         rows, kth_cos = ann.top_rows(
             arm.best_cos,

@@ -119,10 +119,18 @@ def can_check_attributes() -> bool:
 
 
 def sync_service(root: Path) -> str | None:
-    """The sync service the vault folder `root` sits in, or None: a known name in its path
-    (MARKS, FOLDER_MARKS), under a OneDrive folder the environment names, an ancestor that is
-    a Syncthing or Dropbox root, ~/Documents or ~/Desktop under iCloud Desktop & Documents
-    (macOS), cloud-file attributes on the folder (Windows), or a conflict copy in it (`find`)."""
+    """The sync service the vault folder `root` sits in, or None: what `placed_in` finds, or a
+    conflict copy in the vault (`find`: a walk of it)."""
+    return placed_in(root) or next(
+        (svc for copy, _ in find(Path(root).resolve()) if (svc := _copy_service(copy))), None
+    )
+
+
+def placed_in(root: Path) -> str | None:
+    """The sync service the folder `root` is placed in, from its place alone (no walk of it): a
+    known name in its path (MARKS, FOLDER_MARKS), under a OneDrive folder the environment names,
+    an ancestor that is a Syncthing or Dropbox root, ~/Documents or ~/Desktop under iCloud
+    Desktop & Documents (macOS), or cloud-file attributes on the folder (Windows)."""
     root = Path(root).resolve()
     text = str(root).casefold()
     if svc := next((s for m, s in MARKS.items() if m in text), None):
@@ -141,9 +149,7 @@ def sync_service(root: Path) -> str | None:
                 return svc
     if sys.platform == "darwin" and _in_icloud_documents(root):
         return "iCloud (Desktop & Documents)"
-    if attributes(root) & SYNC_ATTRS:
-        return CLOUD
-    return next((svc for copy, _ in find(root) if (svc := _copy_service(copy))), None)
+    return CLOUD if attributes(root) & SYNC_ATTRS else None
 
 
 def _copy_service(copy: str) -> str | None:

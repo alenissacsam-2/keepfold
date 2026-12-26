@@ -7,6 +7,7 @@ import os
 import sqlite3
 from pathlib import Path
 
+from keepfold import cachedir
 from keepfold.events import EventLog
 from keepfold.vault import Vault
 
@@ -53,17 +54,27 @@ def _disk_rows(name: str, root: Path, file: Path) -> list[tuple[str, str, str, s
         rows = [("WARN", name, "the index file cannot be read", STORE_FIX)]
     else:
         rows = [("PASS", name, detail, "")]
-    if service := sync_copies.sync_service(root):
+    if (service := sync_copies.sync_service(root)) and cachedir.where(root)[0] == "vault":
         rows.append(
             (
                 "WARN",
                 name,
                 f"the index file sits in {service}'s folder",
                 "A sync tool can copy the file apart from its -wal and corrupt it: move "
-                "the vault out of the synced folder, or set KEEPFOLD_INDEX=memory.",
+                "the vault out of the synced folder, set `index: {local_cache: on}` in "
+                "config.yaml to keep the caches on this computer, or set KEEPFOLD_INDEX=memory.",
             )
         )
     return rows
+
+
+def _where_row(root: Path) -> tuple[str, str, str, str]:
+    """Where the rebuildable caches (index, vectors, brain map, fold checkpoints) live."""
+    place, folder = cachedir.where(root)
+    if place == "vault":
+        return "PASS", "Cache location", f"in the vault's {folder.name} folder", ""
+    detail = f"on this computer, in {folder} (not synced with the vault)"
+    return "PASS", "Cache location", detail, ""
 
 
 def _leftover_rows(root: Path, file: Path) -> list[tuple[str, str, str, str]]:
@@ -128,9 +139,9 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
 
     name, root = "Search index store", Path(root)
     store = IndexStore(Vault(root))  # decides the mode from the folder; opens no file
-    file = root / ".keepfold" / index_ro.DB_FILE
+    file = cachedir.at(root, ".keepfold/" + index_ro.DB_FILE)
     rows = [_memory_row(name, store)] if store.mode == "memory" else _disk_rows(name, root, file)
-    rows += _leftover_rows(root, file)
+    rows += [_where_row(root), *_leftover_rows(root, file)]
     if deep and store.mode == "disk" and file.is_file():
         rows.append(_integrity_row(store))
     return rows

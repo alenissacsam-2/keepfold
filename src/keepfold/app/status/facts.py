@@ -12,6 +12,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from keepfold import cachedir
 from keepfold.vault import CHAT_ARCHIVE, Vault, in_temp_folder
 
 __all__ = [
@@ -127,7 +128,7 @@ def indexed(root: Path) -> str | None:
     from keepfold import semantic
 
     # the store search uses; a save lands in its -wal first
-    p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))
+    p = cachedir.at(root, semantic.store_rel(semantic.CACHE, semantic.active_model(root)))
     return max(
         filter(None, (when(p), when(Path(f"{p}-wal")) if p.is_file() else None)), default=None
     )

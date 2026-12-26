@@ -110,6 +110,7 @@ def test_no_snapshot_readers():
     deleted (forget, index rebuild), skipped (backup), imported once (the store), or still
     written for ee's team spaces until brief H (index.py)."""
     allowed = {
+        "cachedir.py",  # the cache registry: where a vault's snapshot would live
         "index/consts.py",
         "index/view.py",
         "index_store/sync.py",

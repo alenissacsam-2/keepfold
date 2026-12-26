@@ -17,7 +17,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import callgate, seams, vecmap, vecstore
+from keepfold import cachedir, callgate, seams, vecmap, vecstore
 from keepfold._lazynp import lazy_np
 from keepfold.index import Index
 
@@ -169,7 +169,7 @@ def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = 
     aside through `vault` and made again) and, the fast one's, the .npz read into it once (never
     written again: `prune` deletes it). With `write` False (a dry run) nothing is made, moved or
     changed: None when there is no store or it holds other settings."""
-    p = root / presets.store_rel(presets.CACHE, model)
+    p = cachedir.at(root, presets.store_rel(presets.CACHE, model))
     if not write:
         if not p.is_file():
             return None
@@ -248,7 +248,7 @@ def _save(conn, cache: dict, changed: set, gone) -> None:
 def _read(root: Path, model: str = presets.MODEL) -> dict:
     """Every stored row of `model`'s store: {id: (manifest, full, starts, float32 vectors)}; {}
     without a store."""
-    p = root / presets.store_rel(presets.CACHE, model)
+    p = cachedir.at(root, presets.store_rel(presets.CACHE, model))
     if not p.is_file():
         return {}
     with closing(vecstore.connect(p, create=False)) as conn:
@@ -266,7 +266,7 @@ def _read(root: Path, model: str = presets.MODEL) -> dict:
 def stamp(root: Path, model: str | None = None) -> tuple | None:
     """The change stamp of the store of `model` (None: the one search uses, `active_model`),
     None when there is none or it is unreadable (the brain map's cache key)."""
-    p = root / presets.store_rel(presets.CACHE, model or presets.active_model(root))
+    p = cachedir.at(root, presets.store_rel(presets.CACHE, model or presets.active_model(root)))
     if not p.is_file():
         return None
     try:
@@ -282,7 +282,7 @@ def heads(root: Path, model: str | None = None) -> tuple[list[str], np.ndarray]:
     FileNotFoundError without a store."""
     if not seams.allowed(root, "read"):
         return [], np.zeros((0, 0), np.float32)
-    p = root / presets.store_rel(presets.CACHE, model or presets.active_model(root))
+    p = cachedir.at(root, presets.store_rel(presets.CACHE, model or presets.active_model(root)))
     if not p.is_file():
         raise FileNotFoundError(p)
     with closing(vecstore.connect(p, create=False)) as conn:
@@ -295,7 +295,7 @@ def stores(root: Path, rel: str = presets.CACHE) -> list[Path]:
     return [
         p
         for s in presets.PRESETS.values()
-        if (p := root / presets.store_rel(rel, s["model"])).is_file()
+        if (p := cachedir.at(root, presets.store_rel(rel, s["model"]))).is_file()
     ]
 
 
@@ -335,7 +335,7 @@ def _stack(root: Path, model: str, dim: int, cache: dict, conn) -> tuple:
     the float32 stack."""
     if conn and os.environ.get("KEEPFOLD_VECMAP") != "0":
         try:
-            mx = vecmap.Matrix.open(root / presets.store_rel(presets.CACHE, model), dim)
+            mx = vecmap.Matrix.open(cachedir.at(root, presets.store_rel(presets.CACHE, model)), dim)
             mx.sync()
             if (got := mx.stack(cache)) is not None:
                 return got

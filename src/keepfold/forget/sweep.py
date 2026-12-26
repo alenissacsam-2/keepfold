@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import logwriter, tombstone
+from keepfold import cachedir, logwriter, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
 from keepfold.vault.writing import _stale_tmp
 
@@ -152,8 +152,12 @@ def _sweep_queued_rows(vault: Vault, pat, hashes) -> None:
 
 
 def _sweep_caches(vault: Vault, targets: _Targets) -> int:
-    """The `.keepfold` JSON and JSONL caches. Caches changed."""
-    cache = vault.root / ".keepfold"
+    """The JSON and JSONL caches of `.keepfold/` and of this device's cache folder
+    (keepfold.cachedir). Caches changed."""
+    return sum(_sweep_cache_dir(vault, d, targets) for d in cachedir.dirs(vault.root))
+
+
+def _sweep_cache_dir(vault: Vault, cache: Path, targets: _Targets) -> int:
     swept = 0
     for p in sorted(cache.rglob("*.json*")) if cache.is_dir() else []:
         rel = p.relative_to(cache).parts
@@ -170,9 +174,10 @@ def _sweep_caches(vault: Vault, targets: _Targets) -> int:
 
 def _tmp_files(root: Path):
     """(path, is old) of each temp file (`vault.writing._stale_tmp`'s names) in the vault
-    folder, `.keepfold/` and `.keepfold/tmp`; old is over ORPHAN_AGE_S."""
+    folder, `.keepfold/`, this device's cache folder and `.keepfold/tmp`; old is over
+    ORPHAN_AGE_S."""
     old_cut = time.time() - ORPHAN_AGE_S
-    for folder in (root, root / ".keepfold", root / ".keepfold" / "tmp"):
+    for folder in (root, *cachedir.dirs(root), root / ".keepfold" / "tmp"):
         old = set(_stale_tmp(folder, old_cut))
         for path in _stale_tmp(folder, math.inf):
             yield path, path in old

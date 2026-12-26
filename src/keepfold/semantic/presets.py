@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
-from keepfold import vecstore
+from keepfold import cachedir, vecstore
 
 __all__ = [
     "MODEL",
@@ -238,7 +238,7 @@ def complete(preset: str, root: Path | None = None) -> bool:
     store says so (a store emptied for new settings, or made again, does not)."""
     model = PRESETS[preset]["model"]
     root = _vault_root(root)
-    p = root / store_rel(CACHE, model) if root is not None else None
+    p = cachedir.at(root, store_rel(CACHE, model)) if root is not None else None
     if p is None or not p.is_file():
         return False
     try:

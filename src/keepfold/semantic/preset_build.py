@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from contextlib import closing
 
-from keepfold import vecstore
+from keepfold import cachedir, vecstore
 from keepfold.index import Index
 from keepfold.vault import VaultError
 
@@ -79,7 +79,7 @@ def progress(vault, preset: str) -> dict:
     model, root = presets.PRESETS[preset]["model"], vault.root
 
     def stored(rel: str) -> dict:
-        p = root / presets.store_rel(rel, model)
+        p = cachedir.at(root, presets.store_rel(rel, model))
         if not p.is_file():
             return {}
         with closing(vecstore.connect(p, create=False)) as conn:

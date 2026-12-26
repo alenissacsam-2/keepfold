@@ -36,6 +36,7 @@ import numpy as np
 
 from keepfold import (
     brainmap,
+    cachedir,
     dashboard,
     flags,
     goal_board,
@@ -196,13 +197,11 @@ def _scan(root: Path, day: str, notes: dict | None = None) -> dict:
     db = os.path.join(r, *store.PATH.split("/"))
     # the store of the model search uses (a switch moves to another file); saves
     # land in its -wal
-    vec = os.path.join(
-        r, *semantic.store_rel(semantic.CACHE, semantic.active_model(root)).split("/")
-    )
+    vec = str(cachedir.at(root, semantic.store_rel(semantic.CACHE, semantic.active_model(root))))
     return {
         "events": tuple(_events(r)),
         "notes": notes,
-        **{k: _stat(os.path.join(r, *f.split("/"))) for k, f in FILES.items()},
+        **{k: _stat(str(cachedir.at(root, f))) for k, f in FILES.items()},
         "vectors": _stat(vec),
         "vectors_wal": _stat(vec + "-wal"),
         "browse": (_stat(db), _stat(db + "-wal")),
@@ -441,7 +440,7 @@ class HomeCache:
             wrote = self._memo.get("brain", {}).get("layout")
             if (
                 wrote
-                and wrote[0] == _stat(str(self.vault.root / brainmap.LAYOUT))
+                and wrote[0] == _stat(str(cachedir.at(self.vault.root, brainmap.LAYOUT)))
                 and wrote[0] != scan["layout"]
             ):
                 scan = {**scan, "layout": wrote[0]}

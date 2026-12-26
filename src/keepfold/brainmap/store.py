@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from keepfold import semantic
+from keepfold import cachedir, semantic
 from keepfold.events import EventLog
 from keepfold.vault import VaultError
 
@@ -154,7 +154,7 @@ def _read_layout(root, memo: dict | None = None) -> tuple[str, dict | None]:
     """The stored layout's text, and the layout when it is valid for these parameters.
     `memo` keeps the parsed layout while its file is unchanged; callers get a copy whose
     `pages` and `lobes` they may change."""
-    key = vectors._stamp(root / LAYOUT)
+    key = vectors._stamp(cachedir.at(root, LAYOUT))
     hit = memo.get("layout") if memo is not None else None
     if hit is None or hit[0] != key or key is None:
         hit = (key, *_parse_layout(root))
@@ -166,7 +166,7 @@ def _read_layout(root, memo: dict | None = None) -> tuple[str, dict | None]:
 
 def _parse_layout(root) -> tuple[str, dict | None]:
     try:
-        text = (root / LAYOUT).read_text(encoding="utf-8")
+        text = (cachedir.at(root, LAYOUT)).read_text(encoding="utf-8")
         st = json.loads(text)
     except OSError, ValueError:
         return "", None
@@ -232,7 +232,7 @@ def _read_blob(root, key: str) -> dict | None:
     """The stored blob when its digest is `key`: its `added` cut to the last ADDED_DAYS days
     now, and no relayout (its layout is stored); None otherwise."""
     try:
-        got = json.loads((root / BLOB).read_text(encoding="utf-8"))
+        got = json.loads((cachedir.at(root, BLOB)).read_text(encoding="utf-8"))
         if not isinstance(got, dict) or got.get("key") != key:
             return None
         out = got["out"]
@@ -248,7 +248,7 @@ def _read_blob(root, key: str) -> dict | None:
 def _write_blob(vault, key: str, out: dict, added: dict) -> None:
     try:
         vault.write_text(
-            vault.root / BLOB,
+            cachedir.at(vault.root, BLOB),
             json.dumps({"key": key, "added": added, "out": out}, separators=(",", ":")),
         )
     except (VaultError, OSError) as e:  # a view cache: the next cold start builds the brain
@@ -332,7 +332,7 @@ def _put_memo(vault, key: str, data: dict) -> None:
     text = _memo_text(data)
     try:
         vault.write_text(
-            vault.root / MEMO,
+            cachedir.at(vault.root, MEMO),
             f'{{"key":"{key}","sum":"{hashlib.sha256(text.encode()).hexdigest()}","memo":{text}}}',
         )
     except (VaultError, OSError) as e:  # a view cache: the next first build computes them
@@ -351,7 +351,7 @@ def _read_memo(root, memo: dict, knn_only: bool = False) -> None:
     vectors alone (every row is checked by its digest when it is used): the first build of a
     process whose stored blob is stale (a page changed while the app was closed)."""
     try:
-        got = json.loads((root / MEMO).read_text(encoding="utf-8"))
+        got = json.loads((cachedir.at(root, MEMO)).read_text(encoding="utf-8"))
         data = got["memo"]
         if got["sum"] != hashlib.sha256(_memo_text(data).encode()).hexdigest():
             return
@@ -403,7 +403,7 @@ def _stored_geometry(data: dict, mesh: list) -> tuple:
 def _memo_knn(root) -> tuple | None:
     """The nearest-page table MEMO holds (new form only), when the file is intact."""
     try:
-        got = json.loads((root / MEMO).read_text(encoding="utf-8"))
+        got = json.loads((cachedir.at(root, MEMO)).read_text(encoding="utf-8"))
         data = got["memo"]
         if (
             got["sum"] == hashlib.sha256(_memo_text(data).encode()).hexdigest()
@@ -471,7 +471,7 @@ def refresh(root, until: float) -> dict:
     new, wrote = memo["knn"], False
     if new is not old:
         try:
-            data = json.loads((root / MEMO).read_text(encoding="utf-8"))
+            data = json.loads((cachedir.at(root, MEMO)).read_text(encoding="utf-8"))
             tag, body = data["key"], data["memo"]
             if data["sum"] != hashlib.sha256(_memo_text(body).encode()).hexdigest():
                 raise ValueError("changed")

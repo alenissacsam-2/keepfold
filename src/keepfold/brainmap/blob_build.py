@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 
-from keepfold import semantic
+from keepfold import cachedir, semantic
 
 from . import (
     blob_out,
@@ -101,7 +101,7 @@ def _memo_inputs(root, pages: list[dict], clusters: list[dict], auto_relayout: b
         json.dumps(clusters, sort_keys=True),
         [(p["id"], p["cluster"], p["updated"], p["links"]) for p in pages],
         semantic.stamp(root),
-        vectors._stamp(root / store.LAYOUT),
+        vectors._stamp(cachedir.at(root, store.LAYOUT)),
     )
 
 
@@ -131,7 +131,10 @@ def _restore_memo(root, memo: dict | None) -> None:
 def _keep_blob(vault, memo: dict, inputs: tuple, pages: list[dict], *, out: dict, st: dict) -> None:
     """Remember this build's blob in `memo` and store it (and the memo) under its digest."""
     # the layout as it is now on disk: this build may have written it
-    memo["inputs"], memo["out"] = (*inputs[:4], vectors._stamp(vault.root / store.LAYOUT)), out
+    memo["inputs"], memo["out"] = (
+        (*inputs[:4], vectors._stamp(cachedir.at(vault.root, store.LAYOUT))),
+        out,
+    )
     key = store._blob_key(memo["inputs"], pages)
     if memo.get("blob") != key and store._if_current(
         vault,

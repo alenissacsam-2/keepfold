@@ -15,3 +15,18 @@ below the threshold keeps every text in memory, as before. To change it, add to
 index:
   lazy_bodies_above: 200000   # a whole number, 0 or more; anything else is the default
 ```
+
+## Caches of a vault in a sync folder
+
+A vault in a OneDrive, Dropbox, Google Drive, iCloud or Syncthing folder must not hold a live
+SQLite file: the sync client copies the database apart from its `-wal` file, and two computers
+overwrite each other's. So Keepfold keeps the caches it can rebuild (the search index, the
+vectors, the brain map's saved layout, the fold checkpoints) in `~/.keepfold/cache/<id>/` on each
+computer, and only your pages, events and settings stay in the vault. Each computer builds its own.
+`keepfold doctor` names where they are (the row "Cache location"). The first start after the
+change moves them; your pages are not touched. To choose, add to `~/.keepfold/config.yaml`:
+
+```yaml
+index:
+  local_cache: auto   # auto (the default): on when the vault is in a sync folder; on; off
+```

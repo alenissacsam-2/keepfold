@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from keepfold import vecmap, vecstore
+from keepfold import cachedir, vecmap, vecstore
 from keepfold._lazynp import lazy_np
 
 np = lazy_np(globals())  # numpy loads on first use
@@ -170,7 +170,8 @@ def drop(root: Path) -> int:
             log.warning("forget: a fast index tier failed to let go (%s)", type(e).__name__)
             first = first or e
     n = 0
-    for p in (Path(root) / ".keepfold" / vecmap.DIRNAME).glob(f"*{SUFFIX}"):
+    # the vault's own folder too: a move that did not finish leaves files there
+    for p in (f for d in cachedir.dirs(root) for f in (d / vecmap.DIRNAME).glob(f"*{SUFFIX}")):
         try:
             p.unlink()
             n += 1
