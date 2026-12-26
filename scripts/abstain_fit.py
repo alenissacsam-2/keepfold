@@ -1,7 +1,9 @@
 """Fit "never told" gates on the rows of scripts/bench_abstain.py, and report them.
 
-Dev set: the LongMemEval-S question rows (30 `_abs`, 470 answerable) of lme.jsonl, per mode. A
-gate fires "absent" for a question; with no hit at all the answer is absent already ("Empty").
+Dev set: the LongMemEval-S question rows (30 `_abs`, 470 answerable) of lme.jsonl, per mode (with
+`--power`, also the no-answer rows of scripts/gen_abstain_power.py, reported by source with the
+official 30 apart). A gate fires "absent" for a question; with no hit at all the answer is absent
+already ("Empty").
 Per fold the fit maximises the share of `_abs` questions fired, subject to false-absent <= 0.5%
 of the training answerable questions (Empty ones included), in two variants:
 
@@ -10,10 +12,11 @@ of the training answerable questions (Empty ones included), in two variants:
 
 Tiers: 0 (features that need no model), 0+1 (adds `d_emb`, the embedding contrast), 0+1+2 (adds
 `ce_max` and `ce_drop`, the cross-encoder); tier 3 has no run. Stratified 5-fold CV (strata:
-`_abs` or not) repeated for seeds 0-19: a question's out-of-fold verdicts are averaged over the
-repeats, and 95% bootstrap CIs resample the questions (10,000 times, `_abs` and answerable
-separately, the same draws for every row of a table, so deltas are paired). Probes are scored
-with the gate fitted on all 500 and resampled by probe text. LoCoMo is scored only through
+`_abs` or not; rows carrying a `group` are dealt by group, so a source question, its synthetic
+twins and its haystack share a fold) repeated for seeds 0-19: a question's out-of-fold verdicts are
+averaged over the repeats, and 95% bootstrap CIs resample the questions (10,000 times, `_abs` and
+answerable separately, the same draws for every row of a table, so deltas are paired). Probes are
+scored with the gate fitted on all 500 and resampled by probe text. LoCoMo is scored only through
 `--frozen thresholds.json` (written by `--freeze`), once, after the lead froze the thresholds.
 
     uv run python scripts/abstain_fit.py --rows .bench/abstain/lme*.jsonl
@@ -62,7 +65,9 @@ SCOPES = {
 
 class Data:
     """Rows as arrays: `abs` (the `_abs` flag), `has_hits`, `weak0`, `weak_now`, `gold` (the gold
-    session is in the top 10), the features (NaN for None), and each row's group."""
+    session is in the top 10), the features (NaN for None), `groups` (a group number a row, rows of
+    one source question and its haystack sharing one; None when no row names a group), and `sets`
+    (where an `_abs` row comes from: "official" for LongMemEval's 30, else its power set)."""
 
     def __init__(self, rows: list[dict]):
         self.rows = rows
@@ -76,6 +81,11 @@ class Data:
             f: np.array([np.nan if r.get(f) is None else float(r[f]) for r in rows])
             for f in FEATURES
         }
+        named = [r.get("group", r["id"]) for r in rows]
+        self.groups = (
+            np.unique(named, return_inverse=True)[1] if any("group" in r for r in rows) else None
+        )
+        self.sets = np.array([r.get("set", "official") for r in rows])
 
     def __len__(self) -> int:
         return len(self.id)
@@ -92,11 +102,13 @@ def load_rows(path: Path) -> list[dict]:
     return out
 
 
-def dev(rows: list[dict], mode: str) -> Data:
-    """The LongMemEval question rows of `mode`, in id order (so two modes align)."""
+def dev(rows: list[dict], mode: str, power: bool = False) -> Data:
+    """The LongMemEval question rows of `mode`, in id order (so two modes align); with `power`
+    also the power-set rows (`dataset` "power": no-answer questions of gen_abstain_power.py)."""
+    sets = ("lme", "power") if power else ("lme",)
     return Data(
         sorted(
-            (r for r in rows if r["mode"] == mode and r["dataset"] == "lme" and r["kind"] == "q"),
+            (r for r in rows if r["mode"] == mode and r["dataset"] in sets and r["kind"] == "q"),
             key=lambda r: r["id"],
         )
     )
@@ -248,14 +260,22 @@ def fit_rule(
 # --- cross-validation and metrics -------------------------------------------------------------
 
 
-def folds(strata: np.ndarray, seed: int) -> np.ndarray:
-    """A fold per row, stratified: each class dealt round-robin in a seeded order."""
+def folds(strata: np.ndarray, seed: int, groups: np.ndarray | None = None) -> np.ndarray:
+    """A fold per row, stratified: each class dealt round-robin in a seeded order. With `groups`
+    (a number a row) the unit dealt is the group, so a source question, its synthetic twins and
+    its haystack never straddle a fold; a group is in the `_abs` class when any row of it is. A
+    group of one row each reproduces the ungrouped deal."""
     rng = np.random.default_rng(seed)
-    out = np.zeros(len(strata), dtype=int)
+    if groups is None:
+        groups = np.arange(len(strata))
+    first = np.unique(groups, return_index=True)[1]  # a row of each group, in group order
+    is_abs = (np.bincount(groups, weights=strata.astype(float)) > 0)[groups[first]]
+    fold_of = np.zeros(groups.max() + 1 if len(groups) else 0, dtype=int)
     for cls in (True, False):
-        idx = rng.permutation(np.flatnonzero(strata == cls))
-        out[idx] = np.arange(len(idx)) % FOLDS
-    return out
+        rows = first[is_abs == cls]
+        rows = rows[rng.permutation(len(rows))]
+        fold_of[groups[rows]] = np.arange(len(rows)) % FOLDS
+    return fold_of[groups]
 
 
 def cv(
@@ -270,7 +290,7 @@ def cv(
     """Per row, the share of the `seeds` repeats whose held-out fold fired it."""
     total = np.zeros(len(D))
     for seed in range(seeds):
-        fold = folds(D.abs, seed)
+        fold = folds(D.abs, seed, D.groups)
         for k in range(FOLDS):
             test, train = np.flatnonzero(fold == k), np.flatnonzero(fold != k)
             rule = fit_rule(D, train, feats, variant, fixed=fixed, count_empty=count_empty)
@@ -287,6 +307,11 @@ def interval(v: np.ndarray, ix: np.ndarray) -> tuple[float, float, float]:
     """(point, low, high): the mean of v and the 95% percentile interval of the resampled means."""
     m = v[ix].mean(1)
     return float(v.mean()), float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
+
+
+def sub_interval(v: np.ndarray, boot: int, seed: int = 11) -> tuple[float, float, float]:
+    """The interval of a subset's mean, over draws of its own size."""
+    return interval(v, np.random.default_rng(seed).integers(0, len(v), (boot, len(v))))
 
 
 def metrics(P: np.ndarray, D: Data, d: tuple, prior: np.ndarray | None = None) -> dict:
@@ -309,6 +334,11 @@ def metrics(P: np.ndarray, D: Data, d: tuple, prior: np.ndarray | None = None) -
     }
     if prior is not None:
         out["abs_absent_delta"] = interval(P[a] - prior[a], d[0])
+    if (D.sets[a] != "official").any():  # power rows: each set's own rate, the official 30 apart
+        out["abs_absent_by_set"] = {
+            name: sub_interval(P[a & (D.sets == name)], d[0].shape[0])
+            for name in sorted(set(D.sets[a]))
+        }
     return out
 
 
@@ -395,6 +425,7 @@ def run_mode(
         "n": len(D),
         "n_abs": int(D.abs.sum()),
         "abs": D.abs,
+        "sets": D.sets,
         "d": d,
         "tiers": {},
         "single": {},
@@ -514,6 +545,31 @@ def _paired_lines(s: dict) -> list[str]:
     return out
 
 
+def _set_rows(s: dict) -> list[str]:
+    """With power sets in the data: the absent share of each source apart, the official 30 `_abs`
+    first (they are the only ones that are LongMemEval's own)."""
+    first = next(iter(s["tiers"].values()))["threshold"]["metrics"].get("abs_absent_by_set")
+    if not first:
+        return []
+    names = ["official", *sorted(n for n in first if n != "official")]
+    out = [
+        "",
+        "`_abs` absent share by source (the official 30 apart; each set's own interval):",
+        "",
+        "| tier | gate | " + " | ".join(f"{n} ({n_of(s, n)})" for n in names) + " |",
+        "|" + "---|" * (len(names) + 2),
+    ]
+    for tier, entry in s["tiers"].items():
+        for v in VARIANTS:
+            by = entry[v]["metrics"]["abs_absent_by_set"]
+            out.append(f"| {tier} | {v} | " + " | ".join(f3(by[n]) for n in names) + " |")
+    return out
+
+
+def n_of(s: dict, name: str) -> int:
+    return int((s["sets"][s["abs"]] == name).sum())
+
+
 def table(mode: str, scope: str, s: dict) -> list[str]:
     out = [
         f"### {mode}, {SCOPES[scope]}",
@@ -556,6 +612,7 @@ def table(mode: str, scope: str, s: dict) -> list[str]:
         "",
     ]
     out += _paired_lines(s)
+    out += _set_rows(s)
     out += [
         "",
         "Each feature alone (best direction per fold, false-absent budget 0.5%):",
@@ -659,6 +716,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--seeds", type=int, default=SEEDS)
     ap.add_argument("--boot", type=int, default=BOOT)
     ap.add_argument("--modes", default="bm25,bge-small")
+    ap.add_argument(
+        "--power",
+        action="store_true",
+        help="also fit on the power-set rows of --rows (from bench_abstain --run power)",
+    )
     ap.add_argument("--scopes", default=",".join(SCOPES))
     a = ap.parse_args(argv)
     if not a.frozen and not a.rows:
@@ -682,7 +744,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     study = {}
     for mode in a.modes.split(","):
-        D = dev(rows, mode)
+        D = dev(rows, mode, a.power)
         if not len(D):
             continue
         study[mode] = {

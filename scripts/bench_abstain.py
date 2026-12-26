@@ -43,7 +43,7 @@ import shutil
 import sys
 import tempfile
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -433,7 +433,12 @@ def done_keys(out: Path) -> set[tuple[str, str]]:
 
 def lme_items(q: dict, probes: bool) -> list[dict]:
     qid = q["question_id"]
-    base = {"dataset": "lme", "type": q["question_type"], "gold": q["answer_session_ids"]}
+    base = {
+        "dataset": "lme",
+        "type": q["question_type"],
+        "gold": q["answer_session_ids"],
+        "group": qid.removesuffix("_abs"),  # the folds of abstain_fit keep a question and its twin
+    }
     out = [{"id": qid, "kind": "q", "abs": qid.endswith("_abs"), "q": q["question"], **base}]
     if probes:
         out += [
@@ -503,6 +508,7 @@ def run_locomo(
             {
                 "id": f"{conv['sample_id']}#{i}",
                 "dataset": "locomo",
+                "group": conv["sample_id"],
                 "kind": "q",
                 "type": f"cat{qa.get('category')}",
                 "abs": qa.get("category") == 5,
@@ -534,6 +540,90 @@ def run_locomo(
     return written
 
 
+class Identity(dict):
+    """A page id is its own source id (the vaults that are not chat imports)."""
+
+    def __contains__(self, k) -> bool:
+        return True
+
+    def __getitem__(self, k):
+        return k
+
+
+def power_vault(item: dict, tmp: Path, a: argparse.Namespace, lme_by_id: dict):
+    """(root, pages, now) of the vault a power item is asked of: LongMemEval's own haystack
+    (the swap never edits it), a memlife world without the sessions that held the answer, or the
+    bench fixture's native documents of a language without the ones rated 2 for the question."""
+    if item["provenance"] == "longmemeval-s":
+        q = lme_by_id[item["haystack_id"]]
+        root, pages, _ = lme.make_vault(tmp, q)
+        return root, pages, lme.when(q["question_date"])
+    if item["provenance"] == "memlife-v5":
+        w = json.loads((a.memlife / f"{item['haystack_id']}.json").read_text("utf-8"))
+        gone = set(item["excluded"])
+        keep = [x for x in w["sessions"] if x["id"] not in gone]
+        q = {
+            "haystack_session_ids": [x["id"] for x in keep],
+            "haystack_dates": [f"{x['date'].replace('-', '/')} (day) 12:00" for x in keep],
+            "haystack_sessions": [
+                [{"role": t["role"], "content": t["text"]} for t in x["turns"]] for x in keep
+            ],
+        }
+        root, pages, _ = lme.make_vault(tmp, q)
+        return root, pages, datetime.strptime(w["today"], "%Y-%m-%d").replace(hour=12)
+    docs = [d for d in bs.load("docs.jsonl") if d["id"] in set(item["vault"])]
+    root = tmp / "vault"
+    bs.make_vault(root, docs)
+    return (
+        root,
+        Identity(),
+        datetime.strptime(max(d["day"] for d in docs), "%Y-%m-%d") + timedelta(days=1),
+    )
+
+
+def run_power(
+    qs: list[dict], models: list, ce, runner, out: Path, *, tmp: Path, a: argparse.Namespace
+) -> int:
+    """The power sets of gen_abstain_power.py (english_abs, indic_noans, dated_noans) into `out`:
+    one vault per haystack and exclusion, rows with `dataset` "power" and the item's group."""
+    by_id = {q["question_id"]: q for q in qs}
+    done, written, todo = done_keys(out), 0, {}
+    for name in ("english_abs", "indic_noans", "dated_noans"):
+        for line in (a.power_dir / f"{name}.jsonl").read_text("utf-8").splitlines():
+            i = json.loads(line)
+            row = {
+                "id": i["id"],
+                "dataset": "power",
+                "set": i["set"],
+                "kind": "q",
+                "type": i.get("type") or i.get("form"),
+                "abs": True,
+                "q": i["q"],
+                "gold": [],
+                "group": i["group"],
+            }
+            # one vault per haystack and per set of removed pages (an ablated item has its own)
+            todo.setdefault((i["haystack_id"], tuple(i.get("excluded", ()))), []).append((i, row))
+    for n, (_, group) in enumerate(sorted(todo.items()), 1):
+        items = [r for _, r in group if any((r["id"], m[0]) not in done for m in models)]
+        if not items:
+            continue
+        t = time.perf_counter()
+        root, pages, now = power_vault(group[0][0], tmp / str(n), a, by_id)
+        rows = score_haystack(
+            root, pages, now, items, models=models, ce=ce, runner=runner, done=done
+        )
+        append(out, rows)
+        done |= {(r["id"], r["mode"]) for r in rows}
+        written += len(rows)
+        shutil.rmtree(tmp / str(n), ignore_errors=True)
+        print(
+            f"power {n}/{len(todo)} {len(rows)} rows {time.perf_counter() - t:.1f} s",
+            file=sys.stderr,
+        )
+    return written
+
+
 def _parse_args() -> argparse.Namespace:
     """The command line (the default models dir is read before HOME moves)."""
     models_dir = Path(os.path.expanduser("~")) / ".keepfold" / "models"
@@ -542,7 +632,13 @@ def _parse_args() -> argparse.Namespace:
         "--lme", type=Path, default=ROOT / ".bench" / "longmemeval" / "longmemeval_s_cleaned.json"
     )
     ap.add_argument("--locomo", type=Path, default=ROOT / ".bench" / "locomo" / "locomo10.json")
-    ap.add_argument("--run", default="lme,locomo")
+    ap.add_argument("--run", default="lme,locomo", help="lme, locomo and/or power")
+    ap.add_argument(
+        "--power-dir", type=Path, default=ROOT / "scripts" / "abstain_power", help="--run power"
+    )
+    ap.add_argument(
+        "--memlife", type=Path, default=ROOT / "memlife" / "data" / "v5" / "dev", help="--run power"
+    )
     ap.add_argument("--models", default="bm25,bge-small")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument(
@@ -628,6 +724,16 @@ def main() -> None:
                 a.out / "locomo.jsonl",
                 tmp=Path(tmp) / "locomo",
                 limit=a.limit,
+            )
+        if "power" in runs:
+            run_power(
+                json.loads(a.lme.read_text("utf-8")),
+                models,
+                ce,
+                runner,
+                a.out / "power.jsonl",
+                tmp=Path(tmp) / "power",
+                a=a,
             )
         print(f"done in {time.perf_counter() - t0:.0f} s", file=sys.stderr)
 
