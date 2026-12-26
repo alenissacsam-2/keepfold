@@ -11,6 +11,7 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
   '--disable-background-networking', '--mute-audio', '--enable-unsafe-swiftshader', '--window-size=1000,700', 'about:blank'], { stdio: 'ignore' });
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 const out = { errors: [], csp: [], passes: {} };
+let lost = 0; // requests the runner dropped (ERR_NO_BUFFER_SPACE)
 setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   process.stdout.write(JSON.stringify({ fatal: 'watchdog: 180 s' }) + '\n', () => process.exit(3));
   // Windows: the write callback may never run when the handles are stuck closing
@@ -55,8 +56,11 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
     if (msg.method === 'Runtime.exceptionThrown') {
       const d = p.exceptionDetails;
       out.errors.push((d.exception && d.exception.description) || d.text);
-    // ERR_NO_BUFFER_SPACE is skipped: the runner's sockets ran out under a parallel suite (Windows CI), nothing about the page
-    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && !/ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
+    // ERR_NO_BUFFER_SPACE is not an error of the page: the runner's sockets ran out under a parallel suite (Windows CI); it is counted, because a script
+    // that lost its request never ran (the ready wait below loads the page once more)
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && /ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
+      lost++;
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
       out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);
     }
   });
@@ -78,14 +82,16 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   if (nav.errorText) throw new Error('navigate: ' + nav.errorText);
   // a loaded CI runner can take over 10 s to load the bundle, the language file and the first route; the watchdog still caps the run
   const READY_MS = cfg.ready_ms || 40000;
-  let ready = false;
+  let ready = false, reloaded = false;
   for (let i = 0; i < READY_MS / 50 && !ready; i++) {
     try { ready = await ev(cfg.ready); } catch (e) { /* page not up yet */ }
     if (!ready) await sleep(50);
+    // the page's script lost its request to a full socket table: after 10 s, load it again once
+    if (!ready && lost && !reloaded && i * 50 > 10000) { reloaded = true; await send('Page.reload'); }
   }
   if (!ready) {
     const seen = await ev("JSON.stringify([document.readyState, document.documentElement.lang, location.hash, !!document.querySelector('main h1'), document.body.innerText.slice(0, 120)])").catch((e) => String(e));
-    throw new Error('ready_js never became true in ' + READY_MS + ' ms; page: ' + seen);
+    throw new Error('ready_js never became true in ' + READY_MS + ' ms; page: ' + seen + '; dropped requests: ' + lost + (reloaded ? ' (reloaded once)' : '') + '; errors: ' + JSON.stringify(out.errors).slice(0, 400));
   }
   await sleep(300);
   if (cfg.setup) { await ev(cfg.setup, true); await sleep(300); } // the state under test
