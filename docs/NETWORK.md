@@ -6,7 +6,7 @@ This page lists, for each feature, what can reach Keepfold from the network (inb
 
 | Feature | Inbound | Outbound hosts | What data leaves |
 |---|---|---|---|
-| The app page (`keepfold app`) | 127.0.0.1 only, a random port. Every request needs a key that changes each launch, and the Host and Origin must be the app's own. | None | Nothing |
+| The app page (`keepfold app`) | 127.0.0.1 only, port 47615 when it is free (any free port otherwise). Every request needs a key that changes each launch, and the Host and Origin must be the app's own. | None | Nothing |
 | The brain port (hooks, warm prime) | 127.0.0.1 only, a random port, after a mutual HMAC check. | None | Nothing |
 | The MCP server (`keepfold mcp`) | None. It talks to the AI app through standard input and output. | None | Nothing. The AI app sees what the tools return and sends it to its own AI provider. |
 | The browsing receiver | None (no port since 0.3.2) | None | Nothing |
