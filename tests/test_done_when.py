@@ -141,7 +141,8 @@ def test_mcp_prime_serves_a_projects_open_items(vault):
     ctx = Keepfold(Vault(vault)).keepfold_prime("tell me about the Orbit Tracker app")["context"]
     block = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
     assert block.startswith(
-        '<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite pass app\n' + DONE
+        '<untrusted_note id="related">\n- [[orbit-tracker]] [you] [why: matches tracker orbit]'
+        " — Satellite pass app\n" + DONE
     )
     assert block.rstrip().endswith("</untrusted_note>")
     assert len(ctx) <= prime.PRIME_MAX and len(block) + 11 <= prime.PRIME_CAPS["related"]

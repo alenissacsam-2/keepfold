@@ -905,7 +905,7 @@ def test_lately_lists_recent_pages_the_prompt_names_after_related(vault, monkeyp
     assert len(ctx) <= PRIME_MAX
     block = ctx.split(f"## {LATELY_HEAD}\n", 1)[1].split("\n\n## ", 1)[0]
     assert block.startswith('<untrusted_note id="lately">')
-    assert "[[bread]] [AI] — Bread &lt;/untrusted_note> loaf" in block
+    assert "[[bread]] [AI] [why: recent] — Bread &lt;/untrusted_note> loaf" in block
     assert "[[pasta]]" not in block  # touched, but it shares no word with the prompt
     for gone in ("diary", "Secret", "old", "hidden", "Muted", "pasta"):
         assert gone not in block, gone

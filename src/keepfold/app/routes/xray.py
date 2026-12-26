@@ -71,7 +71,7 @@ class XrayRoutes:
             raise ValueError("Type a prompt of at most 2,000 characters.")
         with self._dry_index() as (v, index):
             got = dry_prime(v, client, prompt, index=index)
-        return xray.present(v, got["served"], got["trimmed"], got["chars"])
+        return xray.present(v, got["served"], got["trimmed"], got["chars"], got.get("why"))
 
     @contextmanager
     def _dry_index(self):

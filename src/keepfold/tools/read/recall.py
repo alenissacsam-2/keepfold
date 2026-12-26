@@ -17,10 +17,13 @@ from keepfold import (
     cascade,
     claims,
     excerpt,
+    gaps,
     origin,
+    prime,
     retrieval,
     review,
     supersede,
+    why,
     xray,
 )
 from keepfold import session as session_mod
@@ -253,9 +256,11 @@ class RecallTools:
     def _recall_out(self, call: _Recall) -> dict[str, Any]:
         """The hits as rows and as the wrapped text the AI app reads."""
         hits, og = call.hits, call.og
+        tags = {h["id"]: self._why_tag(call, h) for h in hits}
         lines = "\n".join(
             f"- [[{h['id']}]] {origin.neutral(str(h['title']))}{copies.note(h)} "
             + origin.tag(og(h["id"]))
+            + tags[h["id"]]
             + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
             + (" (from outside text)" if h["id"] in call.outside else "")
             + (" (outside the dates asked)" if h.get("outside") else "")
@@ -278,11 +283,25 @@ class RecallTools:
                     "origin": og(h["id"]),
                     **self._when(h["id"]),
                     **({"ask": call.asks[h["id"]][0]} if h["id"] in call.asks else {}),
+                    **({"why": tags[h["id"]][7:-1]} if tags[h["id"]] else {}),
                 }
                 for h in hits
             ],
             "text": _wrap("recall", lines) if hits else "",
         }
+
+    def _why_tag(self, call: _Recall, h: dict) -> str:
+        """The hit's ` [why: ...]` tag (keepfold.why): a due review, open mistakes, the arm it was
+        found by and the question's words its title or summary holds. "" for a draft check."""
+        if call.check:
+            return ""
+        cs = why.codes(
+            h.get("match"),
+            state=self.index.states.get(h["id"]),
+            today=local_day(self._now()),
+        )
+        words = why.shared(prime.terms(call.topic), f"{h['title']} {h['summary'] or ''}")
+        return why.tag(cs, words)
 
     def _when(self, id: str) -> dict[str, str]:
         """A hit row's page `date` and, for a decision, its `status`: what an app needs to tell a
@@ -384,6 +403,9 @@ class RecallTools:
             )
         if seen := self._visits(call.topic, call.q):
             out["visits"] = _wrap("visits", "\n".join(seen))  # no page ids
+        concepts = [h["id"] for h in call.hits if h["kind"] == "concept" and h["match"] != "linked"]
+        if gap := self._gap_lines(concepts[:3]):  # what the pages above do not show yet
+            out["gaps"] = _wrap("gaps", "\n".join(gap)) + "\n" + gaps.SAYS
         if serve.wanted(call.query) and (tk := serve.for_core(self, call.query)):
             out["toolkit"] = serve.wrapped(tk)  # the owner's skills and taste for this kind
 

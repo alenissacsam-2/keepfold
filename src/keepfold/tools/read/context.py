@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from keepfold import (
     access,
     cascade,
+    gaps,
     levels,
     origin,
     planner,
@@ -29,6 +30,7 @@ from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD, teacher
 from keepfold.toolkit import serve
 from keepfold.tools.framing import served_title
 from keepfold.tools.limits import CONTEXT_CAPS
+from keepfold.topics import page_date
 from keepfold.vault import is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -141,10 +143,13 @@ class ContextTools:
             "\n".join(lines) or "No matching concepts.",
             cap=CONTEXT_CAPS["topic"],
         )
+        if gap := self._gap_lines([h["id"] for h in call.concepts]):
+            call.put("Gaps", "\n".join(gap), "gaps", CONTEXT_CAPS["gaps"], gaps.SAYS)
         asks = self._cascade(call.evs, topic)
         og = self._origin(call.evs)
         rel = [
-            f"- [[{h['id']}]] {origin.tag(og(h['id']))}{cascade.line(asks.get(h['id']))}"
+            f"- [[{h['id']}]] {origin.tag(og(h['id']))}{self._day(h['id'])}"
+            f"{cascade.line(asks.get(h['id']))}"
             f" — {origin.neutral(str(h.get('summary') or h['title']))}"
             for h in hits
         ]
@@ -162,6 +167,24 @@ class ContextTools:
             call.put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
         if tk := serve.for_core(self, topic, embed=embed):  # the owner's skills and taste
             call.put(serve.HEAD, tk.text, serve.ID, serve.TOOLKIT_CHARS, tk.says)
+
+    def _day(self, id: str) -> str:
+        """` 2026-12-03` for a page that has a date (what held when), else ""."""
+        n = self.index._notes[id]
+        day = page_date(id, n["fields"], n["body"])
+        return f" {day}" if day else ""
+
+    def _gap_lines(self, concept_ids: list[str]) -> list[str]:
+        """What the user has not shown on these concepts (keepfold.gaps), as `- [[id]]` lines
+        (titles escaped; wrap them); only what this client may see."""
+        hide = self._hidden()
+        return gaps.lines(
+            concept_ids,
+            self.index.states,
+            self.catalog,
+            self.index._notes,
+            lambda r: self._sees(r, hide),
+        )
 
     def _topic_hits(self, topic: str, mute: set[str]) -> tuple[Any, Any, list[dict]]:
         """(the topic's parsed words, the embedder or None, the topic's hits): by meaning when

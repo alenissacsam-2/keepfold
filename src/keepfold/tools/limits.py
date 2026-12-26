@@ -158,6 +158,7 @@ CONTEXT_CAPS = {
     "related": 500,
     "personality": 400,
     "goals": 200,
+    "gaps": 350,
 }  # preferences get the rest
 
 # keepfold_prime's Related part; the light blocks and PRIME_MAX, PRIME_CAPS are in keepfold.prime

@@ -28,6 +28,7 @@ _TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.MULTILINE)
 _CHAT_SRC = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.MULTILINE)
 _LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.IGNORECASE)
+_WHY_LOOKALIKE = re.compile(r"\[\s*(why\s*:[^\]]*)\]", re.IGNORECASE)  # keepfold.why's tag
 # the line suffix of a row the server placed as the user's own words (keepfold.anchor)
 ANCHOR_SAYS = " (the user's own words on this question)"
 _FORGED_SAYS = re.compile(
@@ -42,7 +43,7 @@ def tag(origin: str) -> str:
 def neutral(text: str) -> str:
     """`text` with each `[you]`-style lookalike as `(you)`: served tags are the only brackets;
     and the anchor line's suffix without its parentheses (only the server adds that suffix)."""
-    text = _LOOKALIKE.sub(lambda m: f"({m[1]})", text)
+    text = _WHY_LOOKALIKE.sub(lambda m: f"({m[1]})", _LOOKALIKE.sub(lambda m: f"({m[1]})", text))
     return _FORGED_SAYS.sub(lambda m: m[0][1:-1].strip(), text)
 
 

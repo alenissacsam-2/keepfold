@@ -1,7 +1,7 @@
 [
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 38 days ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 38 days ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] [why: due, matches pointers two] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 [why: linked] — Acme OA\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me. If it fits, ask once how [[acme-oa-2026]] went (or its date) and record it: keepfold_log assessment_result, or set_field date.",
    "teach": {
     "concept": "two-pointers",
@@ -15,7 +15,7 @@
  },
  {
   "out": {
-   "context": "## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 38 days ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "context": "## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 38 days ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] [why: due, matches pointers two] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 [why: linked] — Acme OA\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave. If it fits the chat, offer one closed-book question on two-pointers before explaining (ask how sure, 1-4, first); at most one per chat; skip it if they are busy or say just show me.",
    "teach": {
     "concept": "two-pointers",
@@ -47,7 +47,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[dsa.arrays]] [you] — Arrays\n- [[arrays-basics]] [you] — Array basics\n- [[dsa]] [you] — Data structures and algorithms\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[dsa.arrays]] [you] [why: matches arrays] — Arrays\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n- [[dsa]] [you] [why: linked] — Data structures and algorithms\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -56,7 +56,7 @@
  },
  {
   "out": {
-   "context": "## Related\n<untrusted_note id=\"related\">\n- [[dsa.arrays]] [you] — Arrays\n- [[arrays-basics]] [you] — Array basics\n- [[dsa]] [you] — Data structures and algorithms\n</untrusted_note>",
+   "context": "## Related\n<untrusted_note id=\"related\">\n- [[dsa.arrays]] [you] [why: matches arrays] — Arrays\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n- [[dsa]] [you] [why: linked] — Data structures and algorithms\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "touch": []
   },
@@ -90,7 +90,7 @@
  },
  {
   "out": {
-   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 1 day ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "context": "## Profile\n<untrusted_note id=\"me/profile\">\n- Test learner, synthetic.\n</untrusted_note>\n\n## Teaching contract (core)\n<untrusted_note id=\"me/teaching-contract\">\n- Ask before you teach.\n- Keep **answers** short.\n</untrusted_note>\n\n## Preferences\n<untrusted_note id=\"me\">\n- [Coding] Python first, type hints.\n- [Personal] Weekend motor racing fan.\n</untrusted_note>\n\n## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 1 day ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] [why: matches pointers two] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 [why: linked] — Acme OA\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "teach": {
     "concept": "two-pointers",
@@ -104,7 +104,7 @@
  },
  {
   "out": {
-   "context": "## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 1 day ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 — Acme OA\n- [[arrays-basics]] [you] — Array basics\n</untrusted_note>",
+   "context": "## Teacher\n<untrusted_note id=\"teacher\">\n[[two-pointers]] Two pointers: Learning, last checked 1 day ago\n</untrusted_note>\n\n## Related\n<untrusted_note id=\"related\">\n- [[two-pointers]] [you] [why: matches pointers two] — Two pointers\n- [[acme-oa-2026]] [you] 2026-11-20 [why: linked] — Acme OA\n- [[arrays-basics]] [you] [why: due, linked] — Array basics\n</untrusted_note>",
    "next": "Answer with this in mind; cite at most 2 pages as [[id]], only if they fit. Nothing to touch. Record everything durable at once, unasked; about them: their own words -> keepfold_patch with user_confirmed=true, your inference without it (saved as a guess); ask only when it clashes with a line they gave.",
    "teach": {
     "concept": "two-pointers",
