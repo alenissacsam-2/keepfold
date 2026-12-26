@@ -284,16 +284,33 @@ def test_the_cli_downloads_and_status_says_so(pinned):
     r = CliRunner().invoke(app, ["model", "status"])
     assert "not downloaded, rules only" in r.output and "keepfold model download nli" in r.output
     assert "forms on: none" in r.output
-    r = CliRunner().invoke(app, ["model", "download", "nli"])
+    r = CliRunner().invoke(app, ["model", "download", "nli", "--force"])
     assert r.exit_code == 0, r.output
     assert "org/nli-test" in r.output and "MIT" in r.output
+    assert "not used yet" in r.output  # no form is gated on, so the download says so
     assert nli_model.state(s) == "ready"
     r = CliRunner().invoke(app, ["model", "status"])
     assert f"disagreement model {s.repo}: ready" in r.output
     data["m.onnx"] = b"evil"
-    r = CliRunner().invoke(app, ["model", "download", "nli"])
+    r = CliRunner().invoke(app, ["model", "download", "nli", "--force"])
     assert r.exit_code == 1 and "did not match the expected file" in r.output
     assert nli_model.state(s) == "missing"
+
+
+def test_the_cli_refuses_the_nli_download_while_no_form_is_gated_on(pinned):
+    s, _, calls = pinned
+    r = CliRunner().invoke(app, ["model", "download", "nli"])
+    assert r.exit_code != 0 and "not used yet" in r.output and "--force" in r.output
+    assert calls == [] and nli_model.state(s) == "missing"
+
+
+def test_the_nli_download_needs_no_force_once_a_form_is_gated_on(pinned, monkeypatch):
+    s, _, calls = pinned
+    monkeypatch.setitem(nli_model.GATE, "en", True)
+    r = CliRunner().invoke(app, ["model", "download", "nli"])
+    assert r.exit_code == 0, r.output
+    assert "not used yet" not in r.output
+    assert len(calls) == 1 and nli_model.state(s) == "ready"
 
 
 def test_the_cli_refuses_an_unknown_name():

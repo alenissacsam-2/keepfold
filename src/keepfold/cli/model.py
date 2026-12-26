@@ -155,11 +155,21 @@ def _download_setup() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 
-def _download_nli() -> None:
-    """`keepfold model download nli`: the edition's pinned disagreement model, hash-checked."""
+def _download_nli(force: bool) -> None:
+    """`keepfold model download nli`: the edition's pinned disagreement model, hash-checked.
+    Nothing reads it while every form is gated off, so it is refused unless `force`."""
     from keepfold import nli_model, semantic
+    from keepfold.vault import VaultError
 
     s = nli_model.spec()
+    if not any(nli_model.GATE.values()):
+        unused = (
+            f"The disagreement model ({s.size_mb} MB) is not used yet: no language passed "
+            "its gate, so the night check does not run it."
+        )
+        if not force:
+            raise VaultError("invalid_argument", f"{unused} Add --force to download it anyway.")
+        typer.echo(unused)
     typer.echo(
         f"model {s.repo} (about {s.size_mb} MB): licence {s.licence}; "
         f"downloading if missing into {semantic.models_dir()} ..."
@@ -355,7 +365,15 @@ ModelDownloadWhat = Annotated[
     str | None,
     typer.Argument(
         help="nli: instead, the optional model of the disagreement check (about 360 MB, "
-        "450 MB for the business edition)."
+        "450 MB for the business edition). It is not used yet, so it is refused without --force."
+    ),
+]
+
+ModelDownloadForce = Annotated[
+    bool,
+    typer.Option(
+        "--force",
+        help="With nli: download the disagreement model even though no language uses it yet.",
     ),
 ]
 
@@ -407,6 +425,7 @@ def model_download(
     ann: ModelDownloadAnn = False,
     gpu: ModelDownloadGpu = False,
     preset: ModelDownloadPreset = None,
+    force: ModelDownloadForce = False,
 ) -> None:
     """Download the embedding model once, then build the vault's vector cache."""
     from keepfold.vault import VaultError
@@ -424,7 +443,7 @@ def model_download(
                 f"Nothing to download called {what[:40]!r}: "
                 "use `nli`, or no name for the search model.",
             )
-        _download_nli()
+        _download_nli(force)
     elif voice:
         _download_voice_model()
     elif ann:
