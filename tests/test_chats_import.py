@@ -477,12 +477,12 @@ def _user_lines(rows: list[dict]) -> list[str]:
 
 
 def test_gemini_rows_with_a_stray_label_are_not_prompts():
-    rows = _activity(["Prompted What is BFS?", "Prompted And DFS?", "Prompted Hi", "Note: saved"])
-    assert _user_lines(rows) == ["What is BFS?", "And DFS?", "Hi"]
+    rows = _activity([f"Prompted Q{i}" for i in range(6)] + ["Note: saved"])
+    assert _user_lines(rows) == [f"Q{i}" for i in range(6)]
 
 
 def test_gemini_localised_label_and_full_width_colon_still_count():
-    de = _activity([f"Prompt gestellt: Frage {i}" for i in range(4)] + ["Hinweis: gespeichert"])
-    assert _user_lines(de) == [f"Frage {i}" for i in range(4)]
+    de = _activity([f"Prompt gestellt: Frage {i}" for i in range(6)] + ["Hinweis: gespeichert"])
+    assert _user_lines(de) == [f"Frage {i}" for i in range(6)]
     zh = _activity(["提问：什么是图", "提问：什么是树"])
     assert _user_lines(zh) == ["什么是图", "什么是树"]

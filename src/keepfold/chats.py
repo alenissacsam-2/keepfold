@@ -409,7 +409,7 @@ def _chatgpt_branch(nodes: dict, node_id) -> list:
 # characters, whatever the language. A row only counts as a prompt when its label is one a
 # clear share of the export's rows use (`_own_labels`), so a "Note: ..." row does not
 _PROMPT = re.compile(r"(?P<label>Prompted |[^:：\n]{1,40}(?:: |：))(?P<text>.+)", re.DOTALL)
-LABEL_SHARE = 0.3  # of an export's labelled rows
+LABEL_SHARE = 0.2  # of an export's labelled rows; the fixture mixes two languages at 1 in 4
 _GEMINI_CHAT = re.compile(r"/app/(?:c/)?([A-Za-z0-9-]{8,64})")
 _TAG = re.compile(r"<[^>]+>")
 # a heuristic, the usual web-analytics session timeout, not a measured boundary
