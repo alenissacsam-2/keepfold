@@ -32,6 +32,12 @@ def peak_bytes() -> int:
         psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
         psapi.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(got), got.cb)
         return got.PeakWorkingSetSize
+    if sys.platform.startswith("linux"):
+        # not ru_maxrss: a child started by vfork (subprocess does) takes its parent's peak at
+        # exec, so under pytest it read the test worker's 1.1 GB; VmHWM is this process's own
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1]) * 1024  # kilobytes
     import resource
 
     kilo = 1 if sys.platform == "darwin" else 1024  # macOS reports bytes, Linux kilobytes
