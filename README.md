@@ -50,7 +50,7 @@ Its maker uses Keepfold every day. Please [open an issue](https://github.com/ale
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 1.0.0, the current release.** Keepfold is stable: the vault format, the 15 AI app tools and the `keepfold` commands keep working across 1.x. Commands start a little sooner, and High contrast on a light theme reads correctly on Home and the Brain.
+> **New in 1.0.0, the current release.** Keepfold is stable: the vault format, the 15 AI app tools and the `keepfold` commands keep working across 1.x ([what that promises](docs/STABILITY.md)). Commands start a little sooner, and High contrast on a light theme reads correctly on Home and the Brain.
 >
 > **0.22.0:** `keepfold then <day>` and an About you panel set a past day beside today. Quick search finds Hindi, Malayalam and Urdu pages from a romanised word, and Spaces group your pages as School, Work or Family and limit each AI app to some of them. After a miss Keepfold names the earlier topic to go back to, and you can share a track's cards as one file. Prime says why it served each page, Home offers to import your ChatGPT history, and Starter packs add Placement prep, a JEE/NEET-style plan or a College semester.
 >

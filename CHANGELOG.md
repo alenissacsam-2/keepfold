@@ -6,7 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [1.0.0] - 2026-12-26
 
-Keepfold 1.0.0 is the first stable release. From here on, the vault format, the 15 MCP tools and the `keepfold` commands follow Semantic Versioning: a change that would break them waits for 2.0.
+Keepfold 1.0.0 is the first stable release. From here on, [docs/STABILITY.md](docs/STABILITY.md) is a promise: within 1.x, the vault format, the event log, the 15 MCP tools and the `keepfold` commands only gain things, and anything taken away waits for 2.0 after a deprecation notice.
 
 ### Changed
 
