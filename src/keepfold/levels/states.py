@@ -101,6 +101,7 @@ class ConceptState:
     confident_miss: str | None = None  # day of a recent confidence-4 wrong not yet passed
     gap_pass: bool = False  # a pass day ≥ SOLID_GAP_DAYS after the first, ≥ SOLID_REST_DAYS rest
     solid_after: str | None = None  # only the gap blocks Solid: a pass from this day would do
+    key_only: bool = False  # Solid, but every checked pass rests on a key the AI app wrote
     ai_only: bool = False  # Solid (or Needs refresh) on the model's verdicts alone: no checked pass
     lapses: int = 0  # days rated Again after the card was learned (`_schedule`); never cleared
 
@@ -124,6 +125,8 @@ def label(st) -> str:
     """The state's name (Not started for no state); "Practiced" for a Solid concept no checked
     answer backs (the gates still read it as solid), so "Solid" alone means checked."""
     name = state_name(st)
+    if getattr(st, "key_only", False) and name == "solid":
+        return "Solid (key-checked)"  # the AI app wrote the key
     return "Practiced" if name == "practiced" else LABEL[name]
 
 

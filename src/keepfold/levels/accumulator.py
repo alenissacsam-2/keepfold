@@ -92,6 +92,7 @@ def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: boo
         # Solid on the model's word alone still counts as Solid (nothing waits for a check),
         # but it is not proven: no pass day holds a verified correct
         st.ai_only = st.state in ("solid", "needs_refresh") and not rec["loop"][7]
+        st.key_only = st.state == "solid" and rec["loop"][7] == "key"
     else:
         st.state = "learning"
 

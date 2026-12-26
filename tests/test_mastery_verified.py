@@ -77,7 +77,7 @@ def test_a_model_only_verdict_is_not_verified(log):
 def test_an_answer_key_match_is_verified(log):
     ask = put(log, 1, kind="ask", object="concept:c", question="q", answer_key=KEY)
     grade(log, "c", 1, ref=ask["id"], learner_answer=f"  {KEY.upper()} ")
-    assert verified_of(log) == [True]
+    assert verified_of(log) == ["key"]  # the AI app wrote the key: weaker than a click
 
 
 def test_a_key_the_model_went_against_is_not_verified_and_earns_half_credit(log):
@@ -168,7 +168,18 @@ def test_each_checked_source_gives_solid_checked(log, how):
         spaced(log, "c", **({"grader": APP} if how == "app" else {"source": "external"}))
     st = state(log, today="2026-11-09")
     assert (st.state, st.ai_only) == ("solid", False)
-    assert levels.label(st) == "Solid"
+    assert st.key_only == (how == "key")
+    assert levels.label(st) == ("Solid (key-checked)" if how == "key" else "Solid")
+
+
+def test_a_click_beside_key_passes_makes_it_plain_checked(log):
+    firsts = []
+    for d in (1, 8):
+        ask = put(log, d, kind="ask", object="concept:c", question="q", answer_key=KEY)
+        firsts.append(grade(log, "c", d, ref=ask["id"], learner_answer=KEY))
+    spot(log, 9, firsts[0])
+    st = state(log, today="2026-11-09")
+    assert (st.key_only, levels.label(st)) == (False, "Solid")
 
 
 def test_a_spot_check_turns_ai_graded_solid_into_checked_without_moving_the_state(log):

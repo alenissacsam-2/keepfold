@@ -255,6 +255,14 @@ def _scan_items(
     return confident_miss, depth
 
 
+def _stronger(checked, items: list[_Item]):
+    """`checked` after `items`: True (a click, external, kept) outranks "key" (the AI's own key)."""
+    for i in items:
+        if i.verified and i.verdict == "correct":
+            checked = True if checked is True or i.verified is True else "key"
+    return checked
+
+
 def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
     """The day loop of `fold`: (pass_days, last_pass_day, gap_pass, confident_miss, depth_pass,
     last_graded, first_pass, checked). `last_graded` is the last day with primary items; `also`
@@ -273,7 +281,7 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
             pass_days, last_pass_day = pass_days + 1, day
             gap_pass = gap_pass or gap
             first_pass = first_pass or day
-            checked = checked or any(i.verified and i.verdict == "correct" for i in items)
+            checked = _stronger(checked, items)
     return (
         pass_days,
         last_pass_day,

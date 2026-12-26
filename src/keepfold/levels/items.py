@@ -52,7 +52,9 @@ class _Item:
     credit: bool = False  # an `also` copy on a secondary concept: one Hard review, nothing else
     warm: bool = False  # the concept was already taught or exercised earlier this local day
     primed: bool = False  # ... taught or `also`-credited, not just graded (ends the cold block)
-    verified: bool = False  # something other than the model's own verdict settled it (`_verified`)
+    # False; True (an app click, an external source, a kept spot check); or "key" (the answer key
+    # agrees, but the AI app wrote that key at ask time). Truthy either way: the fold math is one.
+    verified: bool | str = False
 
 
 def _prefixed(value, prefix: str) -> str | None:
@@ -213,11 +215,12 @@ class _Items:
             return None
         return key_matches(key, answer)
 
-    def _verified(self, ev: dict, kind: str) -> bool:
+    def _verified(self, ev: dict, kind: str) -> bool | str:
         """Was this settled by something other than the model's own verdict: the owner's click in
         the app (grader.client, server-stamped), an `external` source, a key the verdict agrees
         with (a match, or a wrong on a miss), or a spot_check click that kept it. A model-only
-        verdict, a model-logged `problem_status` and a key the verdict went against are not."""
+        verdict, a model-logged `problem_status` and a key the verdict went against are not.
+        A key alone gives "key": the AI app wrote it, so it is weaker than a click."""
         if (
             ev.get("source") == "external"
             or (ev.get("grader") or {}).get("client") == APP_CLIENT
@@ -225,7 +228,8 @@ class _Items:
         ):
             return True
         match = self._key_match(ev) if kind == "grade" else None
-        return match is True or (match is False and ev.get("verdict") == "wrong")  # key agrees
+        key_agrees = match is True or (match is False and ev.get("verdict") == "wrong")
+        return "key" if key_agrees else False
 
     def _disputed(self, ev: dict, kind: str, item: _Item) -> bool:
         """A grade the model passed that its own answer_key does not match, not yet kept by the
