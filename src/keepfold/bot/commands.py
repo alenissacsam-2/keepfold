@@ -8,6 +8,8 @@ been through `render.plain`."""
 
 from __future__ import annotations
 
+import re
+import time
 from datetime import UTC, datetime
 
 from keepfold import claims, loops
@@ -15,6 +17,11 @@ from keepfold.render import plain
 from keepfold.vault import Vault
 
 REVIEW_CARDS = 3
+IDLE_S = 15 * 60  # a review untouched this long is over; a later message is a note, not an answer
+# a //fact: //pref: //forget: line, or a bare URL, is a note even in the middle of a review
+NOT_AN_ANSWER = re.compile(
+    r"^\s*//(?:fact|pref|forget):|\A\s*https?://\S+\s*\Z", re.IGNORECASE | re.MULTILINE
+)
 SHOWN = 5  # lines of /due and /ask
 HELP = (
     "Send a note and I save it. /due shows what is due. /review asks three questions. "
@@ -62,13 +69,20 @@ def _review(app, st: dict, arg: str) -> str:
     cards = app.study_review()["cards"][:REVIEW_CARDS]
     if not cards:
         return "Nothing is due to review."
-    st["session"] = {"ids": [c["id"] for c in cards], "i": 0, "phase": "ask", "graded": 0}
+    st["session"] = {
+        "ids": [c["id"] for c in cards],
+        "i": 0,
+        "phase": "ask",
+        "graded": 0,
+        "at": time.time(),
+    }
     return _ask_next(app, st)
 
 
 def _answer(app, st: dict, text: str) -> str:
     """The message in the middle of a review: any text reveals the answer, then 1 to 4 grades it."""
     s = st["session"]
+    s["at"] = time.time()
     cid = s["ids"][s["i"]]
     if s["phase"] == "ask":
         card = _card(app, cid)
@@ -126,7 +140,13 @@ COMMANDS = {
 def reply(app, st: dict, text: str) -> str:
     """The answer to one text from the paired chat; `st` (bot.json's dict) is changed in place."""
     cmd, _, arg = text.strip().partition(" ")
-    if cmd.startswith("/"):
+    if cmd.startswith("/") and not cmd.startswith("//"):  # //fact: is a note, not a command
         fn = COMMANDS.get(cmd.partition("@")[0].lower())  # /due@my_bot in a group-style name
         return fn(app, st, arg.strip()) if fn else HELP
-    return _answer(app, st, text) if st.get("session") else _capture(app, st, text)
+    s = st.get("session")
+    if s and time.time() - s.get("at", 0) > IDLE_S:
+        st.pop("session")
+        return f"The review ended (idle).\n{_capture(app, st, text)}"
+    if s and not NOT_AN_ANSWER.search(text.strip()):
+        return _answer(app, st, text)
+    return _capture(app, st, text)

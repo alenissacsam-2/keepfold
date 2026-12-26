@@ -544,3 +544,37 @@ def test_the_command_line_sets_up_and_switches(home):
     assert run("off").exit_code == 0 and not egress.allowed("bot/client.py")
     assert run("forget").exit_code == 0 and credstore.get(state.TOKEN) is None
     assert json.loads(run("status", "--json").output)["token"] is False
+
+
+def _age_review(minutes: int) -> None:
+    st = state.load()
+    st["session"]["at"] -= minutes * 60
+    state.save(st)
+
+
+def test_a_review_idle_for_15_minutes_ends_and_the_next_text_is_a_note(bot):
+    paired(bot)
+    say(bot, "/review")
+    _age_review(16)
+    first = say(bot, "bought milk on the way")[0]
+    assert first.startswith("The review ended") and "Saved." in first
+    assert "session" not in state.load()
+    assert "bought milk" in journal(bot.root)
+    assert not say(bot, "second note")[0].startswith("The review ended")  # said once
+
+
+def test_an_answer_within_15_minutes_still_grades(bot):
+    paired(bot)
+    say(bot, "/review")
+    _age_review(14)
+    assert "Send 1 for Again" in say(bot, "my attempt")[0]
+    assert say(bot, "3")[0].startswith("Question 2 of 3")
+
+
+@pytest.mark.parametrize("line", ["//fact: I live in Pune", "https://example.com/a?b=1"])
+def test_a_fact_line_or_bare_url_in_a_review_is_a_note_not_an_answer(bot, line):
+    paired(bot)
+    say(bot, "/review")
+    reply = say(bot, line)[0]
+    assert reply.startswith(("Saved.", "Not saved."))
+    assert state.load()["session"]["phase"] == "ask"  # still waiting for the first answer
