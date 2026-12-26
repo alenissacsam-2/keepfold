@@ -605,7 +605,8 @@ def test_chips_one_is_a_radio_group_many_are_pressed_buttons_and_the_two_never_m
             key("ArrowRight", "ArrowRight", 39),
             wait(100),
             ev(radios),
-            until_skip(ANIMS_DONE),  # the chips ease between the two looks: mid-way the two colours cross
+            # the chips ease between the two looks: mid-way the two colours cross
+            until_skip(ANIMS_DONE),
             ev(
                 "(() => { const c = document.querySelector('#st-ed [role=radio][aria-checked=true]'), o = document.querySelector('#st-ed [role=radio][aria-checked=false]'); const s = getComputedStyle(c), u = getComputedStyle(o); return [s.borderTopLeftRadius, c.offsetHeight, s.backgroundColor !== u.backgroundColor, s.color !== u.color]; })()"
             ),
