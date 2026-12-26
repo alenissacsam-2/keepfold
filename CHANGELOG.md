@@ -4,6 +4,45 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-26
+
+### Added
+
+- `keepfold then <day>` and the About you "Then and now" panel: the you of a past day against today (lines gone and what replaced them, lines added, concepts that moved, projects begun, that day's journal). Private pages are never listed.
+- Quick search (the capture box `?` and the bot's `/find`) finds a page written in Hindi, Malayalam or Urdu script from a romanised word: "padhai plan" finds पढ़ाई की योजना, "ente kurippukal" finds എന്റെ കുറിപ്പുകൾ, "meri kitabein" finds میری کتابیں.
+- The Language picker reads "हिन्दी · Hindi" and "മലയാളം · Malayalam", with one note under the row: "Hindi and Malayalam screens are machine drafts. Corrections welcome."
+- Spaces: group pages as School, Work, Family or your own names (a folder rule or a `space:` line), and limit each AI app to some spaces under Connect AI apps > Advanced. A limited app never gets another space's titles, text, counts or past chats, cannot change those pages, and its own new pages join its space. Clear the ticks and every page is back.
+- Remedial paths: after a miss, prime's Teacher card, `keepfold_context` and the Study tab say "Go back to <prerequisite> first", with the reason.
+- `keepfold study deck-export` and `deck-import`: share a track's or topic's cards as one file. Import previews first, skips cards you have, starts every card unpracticed, and refuses markup, links and scripts.
+- Each page a prime or recall serves says why in a short tag (`[why: due, matches exam]`), and the X-ray shows the reason in words.
+- After 3 or more days away, the first prime offers up to 3 changes (new decisions, piled-up reviews, a waiting clash) and does nothing unless you say yes.
+- `keepfold_context(topic)` and `keepfold_recall` list the gaps: questions asked and never answered, prerequisites never passed, concepts with no summary.
+- Home offers "Import your ChatGPT history?" when a chat export lands in Downloads, then asks one question about you. "Start here" drops each step as you finish it.
+- Starter packs in About you: Placement prep, a JEE/NEET-style study plan and College semester. Look first, add, and remove the pages you have not changed.
+- About you shows what Keepfold knows per area (line counts and last-updated day only) and a 2-week mood and energy line.
+- Home lists open loops as a checklist you can tick.
+- Notes can carry `series` ("OS, 3 of 12"). Lint flags series gaps and prices, versions or "currently" lines with no date.
+- Review has a "Sync copies" card for copies a sync tool made beside a page (`name (1)`, Dropbox, OneDrive, Syncthing). Settle merges copies that only add lines and removes them.
+- Caches of a vault in a sync folder (the search index, vectors, brain-map layout, fold checkpoints) live on each computer in `~/.keepfold/cache/`, so a sync client never copies a live SQLite file. Setting: `index.local_cache: auto|on|off`; `keepfold doctor` names the place.
+- `keepfold night schedule on|off|status` runs the night passes from the OS scheduler (Task Scheduler, launchd, systemd or cron), no admin rights.
+- `keepfold rules scoped` writes path-scoped rule files for Cursor, Copilot and Claude Code per project. `keepfold rules lessons` adds up to 5 confirmed lessons to the rules block (off by default).
+- `scripts/build_mcpb.py` builds a `.mcpb` bundle for Claude Desktop.
+- A page titled in Hindi, Malayalam, Tamil, Bengali and other Indian scripts gets a readable file name such as `ganit-5c9636`; older pages keep their names and are never doubled.
+- The night clash check reads Hindi and Malayalam "no" and "always/never" words.
+- 116 more command-line lines in Hindi and Malayalam (machine drafts).
+- as_me: a `fidelity` line says how far to trust the answer. patch: a changed page names the accepted decisions that cite it (`cited_by`, ids only).
+
+### Changed
+
+- The Brain page: two tool groups with the due chip, frosted topic pills with counts, sub-topic labels only on zoom or focus, labels that never overlap or sit under the ask bar, a calmer point cloud, one full-view button in the dock, a pull tab for the inspector, and one bottom line for the sidebar, ask bar and Key.
+- The app opens with a short, calm launch (window unfolds, mascot wakes, tiles cascade, dock last); reduced motion gets a plain fade. Tooltips stay ready for 0.8 s after one closes; a tile's edge lights up while it saves.
+- A quick-capture hit and the tray's Wrap-up open in the window you already have, with no reload. Home's 3D brain keeps its view when a page arrives. The first indexing of a big folder shows "Indexing 3,000 of 6,049 notes".
+- A disagreement card names the AI app that wrote a line. The browser keeps the app key in an HttpOnly cookie instead of the address. Long chats paint only the turns on screen. The morning letter says about how long the unread chats will take. Empty "due" lines use one wording.
+
+### Fixed
+
+- A vault in a OneDrive folder keeps its search index on disk (it was rebuilt in memory at every start).
+
 ## [0.21.0] - 2026-12-26
 
 ### Added

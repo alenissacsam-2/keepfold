@@ -1,4 +1,15 @@
 {
+  "0.22.0": {
+    "items": [
+      "keepfold then <day> and an About you panel show the you of a past day against today.",
+      "Quick search finds Hindi, Malayalam and Urdu pages from a romanised word, like padhai plan.",
+      "Spaces group your pages as School, Work or Family, and you can limit each AI app to some of them.",
+      "After a miss, Keepfold says which earlier topic to go back to first, and why.",
+      "You can share a track's cards as one file with keepfold study deck-export and deck-import.",
+      "Starter packs add Placement prep, a JEE/NEET-style plan or a College semester in one look-first step."
+    ],
+    "do": []
+  },
   "0.21.0": {
     "items": [
       "Home shows your goals of the last two weeks and what you did on them, and study days against your plan.",
