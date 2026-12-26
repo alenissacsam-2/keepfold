@@ -182,6 +182,12 @@ class _ViewMixin:
         return self._store.playbook_scopes() if self._ok() else {}
 
     @property
+    def space_marks(self) -> dict[str, tuple[str, str | None]]:
+        """Page id -> (path, own `space:`), for `withhold` to keep out the pages outside the
+        spaces an app is narrowed to (keepfold.spaces)."""
+        return self._store.space_marks() if self._ok() else {}
+
+    @property
     def _private(self) -> frozenset[str]:
         """Pages no result may name: own `private: true`, hidden by a private parent, and what
         this view withholds."""

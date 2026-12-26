@@ -423,6 +423,7 @@ class AddTools(SyllabusTools):
             fields.get("requires") or [],
             force,
             (areas if kind == "concept" else None) or [],
+            skip=self._space_held(),
         )
 
     def _added(self, kind: str, nid: str, title: str, fields: dict, left: str) -> dict[str, Any]:
@@ -645,7 +646,11 @@ class AddTools(SyllabusTools):
         """Refuse a title that looks like an existing page, naming it, unless `force`."""
         self.index.refresh()
         dups = self.index.title_matches(title, kind, 3)
-        if self.vault.path_for(kind, base).is_file() and base not in dups:
+        if (
+            self.vault.path_for(kind, base).is_file()
+            and base not in dups
+            and base not in self._space_held()
+        ):
             dups.insert(0, base)
         if kind in ("assessment", "track"):  # a finished page is not a duplicate of the next round
             dups = [d for d in dups if self._open_page(kind, d)]

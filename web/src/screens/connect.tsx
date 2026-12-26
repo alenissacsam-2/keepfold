@@ -1,9 +1,9 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronRight, Download } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import DateLabel from '../DateLabel';
 import { Lit, Button, Choices, CopyButton, ExtLink, Pre, Alert, Panel } from '../settings/ui';
-import { Box, State, Row as SettingsRow } from '../kit';
+import { Box, Input, State, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '../feedback';
 import { useMedia } from '../hooks';
@@ -28,9 +28,10 @@ type Target = {
 type Size = { chars: number; text: string; hash: string; changed: boolean };
 type Pack = { id: string; sizes: Size[] };
 type Prof = { profiles: { match: string; scopes: string[] }[]; unknown: string[] };
+type Spaces = { folders: { folder: string; space: string }[]; apps: { match: string; spaces: string[] }[]; names: string[] };
 type Data = {
   targets: Target[]; vault: boolean; instructions: string; skill_zip: string; skill_zip_found: boolean; skill_url: string; hide_ids: boolean;
-  skill_stale?: string[]; packs?: Pack[]; profiles?: Prof; scopes?: string[]; untrusted?: string[];
+  skill_stale?: string[]; packs?: Pack[]; profiles?: Prof; scopes?: string[]; untrusted?: string[]; spaces?: Spaces;
 };
 
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
@@ -547,6 +548,62 @@ function Trusted({ untrusted, seen }: { untrusted: string[]; seen: Seen[] | null
   );
 }
 
+/* ---- Spaces: School, Work, Family or your own names (keepfold.spaces). Tick the spaces an app may read; with none ticked it reads
+   everything, as today. Only ever hides more, at read time; untick or remove a rule and every page is back. Saved at once, from
+   this page only. A page is in a space by a folder rule here or by a `space:` line of its own. ---- */
+function SpacesPanel({ cfg, seen }: { cfg: Spaces; seen: Seen[] | null }) {
+  const [data, setData] = useState(cfg);
+  useEffect(() => setData(cfg), [cfg]);
+  const [folder, setFolder] = useState('');
+  const [space, setSpace] = useState('');
+  const save = async (folders: Spaces['folders'], apps: Spaces['apps']) => {
+    const r = await post<{ spaces: Spaces }>('/api/spaces', { folders, apps });
+    if (r) setData(r.spaces);
+    return !!r;
+  };
+  const apps = [...new Set([...(seen ?? []).map((x) => x.client), ...data.apps.map((a) => a.match)])].filter((a) => a !== 'keepfold-app' && a !== 'unknown').sort();
+  const change = (app: string, s: string) => async (on: boolean) => {
+    const have = data.apps.find((a) => a.match === app)?.spaces ?? [];
+    const list = on ? [...have, s] : have.filter((x) => x !== s);
+    return save(data.folders, [...data.apps.filter((a) => a.match !== app), ...(list.length ? [{ match: app, spaces: list }] : [])]);
+  };
+  const add = async () => {
+    if (!folder.trim() || !space.trim() || !(await save([...data.folders, { folder, space }], data.apps))) return;
+    setFolder('');
+    setSpace('');
+  };
+  const enter = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } };
+  return (
+    <Panel title={t('Spaces')} id="connect-spaces" note={t('which pages each AI app may read')}>
+      <p className="pad soft">{t('Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.')}</p>
+      {data.names.length && apps.length ? apps.map((a) => (
+        <fieldset key={a} className="cn-fs">
+          <legend>{a}</legend>
+          {data.names.map((s) => (
+            <div key={s}>
+              <PBox id={`sp-${a}-${s}`} label={t('{app} may read {space}', { app: a, space: s })} text={s} checked={!!data.apps.find((x) => x.match === a)?.spaces.includes(s)} change={change(a, s)} />
+            </div>
+          ))}
+        </fieldset>
+      )) : <p className="pad soft">{data.names.length ? t('No AI app has called Keepfold yet.') : t('No space yet. Add a folder rule below to make one.')}</p>}
+      {data.folders.map((r) => (
+        <SettingsRow key={r.folder} label={t('{folder} holds {space}', { folder: r.folder, space: r.space })}
+          actions={<Button variant="quiet" onClick={() => save(data.folders.filter((x) => x !== r), data.apps)}>{t('Remove')}</Button>} />
+      ))}
+      <SettingsRow
+        label={(
+          <span className="cn-new">
+            <label htmlFor="sp-folder">{t('Folder')}</label>
+            <Input id="sp-folder" className="st-in" type="text" value={folder} maxLength={200} spellCheck={false} autoComplete="off" placeholder="notes" onChange={(e) => setFolder(e.target.value)} onKeyDown={enter} />
+            <label htmlFor="sp-space">{t('Space')}</label>
+            <Input id="sp-space" className="st-in" type="text" value={space} maxLength={40} autoComplete="off" placeholder="Work" onChange={(e) => setSpace(e.target.value)} onKeyDown={enter} />
+          </span>
+        )}
+        actions={<Button variant={folder.trim() && space.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add folder rule')}</Button>} />
+    </Panel>
+  );
+}
+
 /* ---- Advanced: the agent profiles and the history of what each app borrowed. Folded, but kept in the page (keepMounted). ---- */
 function Advanced({ d, seen }: { d: Data; seen: Seen[] | null }) {
   return (
@@ -558,6 +615,7 @@ function Advanced({ d, seen }: { d: Data; seen: Seen[] | null }) {
       <Collapsible.Panel keepMounted>
         {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
         {d.untrusted && <Trusted untrusted={d.untrusted} seen={seen} />}
+        {d.spaces && <SpacesPanel cfg={d.spaces} seen={seen} />}
         <Ledger d={d} seen={seen} />
       </Collapsible.Panel>
     </Collapsible.Root>

@@ -306,9 +306,13 @@ class Catalog:
     def children(self, id: str) -> list[str]:
         return [e.id for e in self.entries.values() if e.parent == id]
 
-    def _near_duplicates(self, kind: str, names: list[str], parent: str | None) -> list[str]:
+    def _near_duplicates(
+        self, kind: str, names: list[str], parent: str | None, skip=()
+    ) -> list[str]:
         out = []
         for e in self.entries.values():
+            if e.id in skip:  # an access-gated caller's hidden id is never suggested
+                continue
             # area ids carry their domain, so "Basics" may exist once per domain
             if e.kind != kind or (kind == "area" and e.parent != parent):
                 continue
@@ -335,7 +339,10 @@ class Catalog:
         requires=(),
         force: bool = False,
         areas=(),
+        skip=(),
     ) -> str:
+        """Add a domain, area or concept; returns its id. `skip`: ids treated as absent (an
+        access-gated caller's hidden ids): never suggested as a duplicate nor resolved."""
         if kind not in KINDS:
             raise VaultError("invalid_argument", "kind must be domain, area or concept.")
         if areas and kind != "concept":
@@ -374,9 +381,9 @@ class Catalog:
                     f"{PARENT_KIND[kind]}." + (" " + self.area_hint() if kind == "concept" else ""),
                 )
             else:
-                parent = self.resolve(parent, kinds=(PARENT_KIND[kind],))
+                parent = self.resolve(parent, kinds=(PARENT_KIND[kind],), skip=skip)
             domain = self.entries[parent].domain if parent else None
-            reqs = [self.resolve(r) for r in requires]
+            reqs = [self.resolve(r, skip=skip) for r in requires]
             for r in note_reqs:  # a hand-written requires may name a concept not added yet
                 try:
                     reqs.append(self.resolve(r))
@@ -384,7 +391,7 @@ class Catalog:
                     if e.code != "unknown_concept":
                         raise
             reqs = list(dict.fromkeys(reqs))
-            areas = [self.resolve(a, ("area",)) for a in areas]
+            areas = [self.resolve(a, ("area",), skip=skip) for a in areas]
             areas += [
                 a for a in note_areas if a in self.entries and self.entries[a].kind == "area"
             ]  # a hand-written area may be unknown
@@ -393,8 +400,12 @@ class Catalog:
             slug = existing_id(title, lambda s: (prefix + s)[:81].rstrip("-.") in self.entries)
             base = (prefix + slug)[:81].rstrip("-.")
             # adopting registers the existing note as is, so near-duplicates are not checked
-            dups = [] if adopt or force else self._near_duplicates(kind, [title, *aliases], parent)
-            if base in self.entries and base not in dups:
+            dups = (
+                []
+                if adopt or force
+                else self._near_duplicates(kind, [title, *aliases], parent, skip)
+            )
+            if base in self.entries and base not in dups and base not in skip:
                 dups.append(base)
             if dups and not force:
                 raise VaultError(

@@ -95,6 +95,24 @@ def stored(root: Path) -> int | None:
         return None
 
 
+def space_marks(root: Path) -> dict[str, tuple[str, str | None]]:
+    """id -> (path, own `space:` field) of every page the store holds, as
+    IndexStore.space_marks reads it (None: no field, "": not a plain string); {} when the
+    store cannot be read."""
+    if (con := connect(root)) is None:
+        return {}
+    sql = "SELECT id, rel, json_type(fields, '$.space'), json_extract(fields, '$.space') FROM pages"
+    try:
+        with closing(con):
+            return {
+                i: (rel, None if kind in (None, "null") else v if kind == "text" else "")
+                for i, rel, kind, v in con.execute(sql)
+            }
+    except sqlite3.Error as e:
+        log.info("index store not read (%s)", type(e).__name__)
+        return {}
+
+
 def pages(
     root: Path, kinds: Iterable[str] | None = None, markers: bool = False, playbooks: bool = False
 ) -> list[Row]:

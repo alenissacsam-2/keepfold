@@ -255,6 +255,24 @@ class _ReadsMixin:
             )
         )
 
+    def space_marks(self) -> dict[str, tuple[str, str | None]]:
+        """id -> (vault-relative path, own `space:` field) of every page the store holds. The
+        field is None when absent and "" when it is not a plain string (keepfold.spaces reads
+        "" as a space no app has, so a malformed field hides the page, never shows it)."""
+        self.rows()
+
+        def read() -> dict[str, tuple[str, str | None]]:
+            sql = (
+                "SELECT id, rel, json_type(fields, '$.space'), json_extract(fields, '$.space') "
+                "FROM pages"
+            )
+            return {
+                i: (rel, None if kind in (None, "null") else v if kind == "text" else "")
+                for i, rel, kind, v in self.db.execute(sql)
+            }
+
+        return self._memo("space_marks", read)
+
     def poll(self) -> set[str]:
         """Take in what other processes committed since the last call or load (changed ids),
         found by `PRAGMA data_version`, which moves only for another connection's commits."""

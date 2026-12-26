@@ -3410,5 +3410,11 @@
     "one": "{n} വരി",
     "other": "{n} വരികൾ"
   },
-  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day}-ന് 5-ൽ {n}, കഴിഞ്ഞ 2 ആഴ്ചയിലെ അവസാന റീഡിങ്."
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day}-ന് 5-ൽ {n}, കഴിഞ്ഞ 2 ആഴ്ചയിലെ അവസാന റീഡിങ്.",
+  "Add folder rule": "ഫോൾഡർ നിയമം ചേർക്കുക",
+  "No space yet. Add a folder rule below to make one.": "ഇതുവരെ സ്പേസ് ഒന്നുമില്ല. താഴെ ഒരു ഫോൾഡർ നിയമം ചേർത്ത് ഒന്ന് ഉണ്ടാക്കുക.",
+  "Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.": "സ്പേസുകൾ നിങ്ങളുടെ പേജുകളെ വേർതിരിച്ച് നിർത്തുന്നു: സ്കൂൾ, ജോലി, കുടുംബം, അല്ലെങ്കിൽ നിങ്ങളുടെ സ്വന്തം പേരുകൾ. ഒരു ആപ്പിന് വായിക്കാവുന്ന സ്പേസുകളിൽ ടിക്ക് ഇടുക. ഒന്നും ടിക്ക് ചെയ്തിട്ടില്ലെങ്കിൽ ഇന്നത്തെപ്പോലെ എല്ലാം വായിക്കും; ചിലത് ടിക്ക് ചെയ്താൽ അവ മാത്രം വായിക്കും, പഴയ ചാറ്റുകൾ കിട്ടില്ല. താഴത്തെ ഫോൾഡർ നിയമത്തിലൂടെയോ പേജിന്റെ മുകളിലെ space: വരിയിലൂടെയോ ഒരു പേജ് ഒരു സ്പേസിൽ വരുന്നു.",
+  "which pages each AI app may read": "ഓരോ AI ആപ്പിനും ഏതൊക്കെ പേജുകൾ വായിക്കാം",
+  "{app} may read {space}": "{app}-ന് {space} വായിക്കാം",
+  "{folder} holds {space}": "{folder}-ൽ {space} ഉണ്ട്"
 }

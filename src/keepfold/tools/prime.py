@@ -541,6 +541,8 @@ class PrimeTools:
         `_call` refuses it while the kill switch is on."""
         _check_as_me_args(task, audience, act, channel)
         person = people.get(self.vault, audience)
+        if person is not None and not self._may_read_person(audience):
+            person = None  # a person outside this app's spaces is as good as no page
         if audience.startswith(people.PREFIX) and person is None:
             raise VaultError(
                 "unknown_id",
