@@ -22,7 +22,7 @@ const Row = ({ title, value, sub, actions }: { title: ReactNode; value?: ReactNo
    a private page is only "a private page". Pin, Mute and Got it answer with the whole view: it replaces
    the screen's data until a newer GET arrives (`posted`). The kept state (open calls, dry runs, traces,
    the compare form) lives here, above the screen, so it survives a redraw and a visit elsewhere. */
-type Item = { id?: string; token?: string; kind: string; title: string; where?: string; pinned?: boolean; muted?: boolean; count?: number };
+type Item = { id?: string; token?: string; kind: string; title: string; where?: string; why?: string; pinned?: boolean; muted?: boolean; count?: number };
 type Block = { block: string; items: Item[] };
 type Call = { ts?: string; tool: string; chars: number; served: Block[]; trimmed: Block[] };
 type Wide = { n: number; day: string; end: string };
@@ -90,7 +90,7 @@ function ItemRow({ x, block, cut, tag }: { x: Item; block: string; cut?: boolean
   const { now } = useContext(X);
   const y = now(x);
   return (
-    <Row title={<Title x={y} tag={tag} />} value={BLOCK[block] || block} sub={cut ? t('cut for space') : y.where || undefined}
+    <Row title={<Title x={y} tag={tag} />} value={BLOCK[block] || block} sub={cut ? t('cut for space') : y.where || y.why || undefined}
       actions={y.id && y.kind !== 'me' ? <><Tog x={y} which="pin" /><Tog x={y} which="mute" /></> : undefined} />
   );
 }

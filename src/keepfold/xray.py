@@ -5,7 +5,8 @@ returned, a broad-read flag, a pasted reply traced to the served items, two apps
 `.keepfold/xray.jsonl` (tool-private, gitignored, never an event): the last CAP calls, and apart
 the last READ_CAP find, recall and read calls, one row each `{ts, tool, client, served:
 {block: [ids]}, trimmed: {block: [ids]}, chars}` (a prime hook's row adds `rank`, "meaning" or
-"words"; `served.always` is the always tier). Ids and counts only, never text, the prompt,
+"words"; `served.always` is the always tier; a prime's `why` is {page id: reason codes}, the
+codes of keepfold.why). Ids, codes and counts only, never text, the prompt,
 the query or a pasted reply. A page is its bare id (`me/profile` for a me/ page), a me/ claim
 is `^c-…`.
 
@@ -33,6 +34,7 @@ from typing import NamedTuple
 from keepfold import atomic, logwriter, seams
 from keepfold.textnorm import MARKS, normalize_for_search
 from keepfold.vault import ID_RE, Vault, VaultError, is_private
+from keepfold.why import spoken
 
 log = logging.getLogger(__name__)
 _CLAIM = re.compile(r"\^c-[a-z2-7]{5}")
@@ -263,6 +265,24 @@ PRIVATE = "a private page"
 OFTEN = 5  # "served most often" rows per AI app
 
 
+def _blocks(item, d, why: dict | None) -> list[dict]:
+    """`d`'s {block: ids} as items (`item(id)`), each with its `why` in words when the row's
+    stored `why` (page id: reason codes, keepfold.why) has one."""
+    why = why if isinstance(why, dict) else {}
+    return [
+        {
+            "block": b,
+            "items": [
+                {**item(i), **({"why": w} if (w := spoken(str(why.get(i) or ""))) else {})}
+                for i in ids
+                if isinstance(i, str)
+            ],
+        }
+        for b, ids in (d if isinstance(d, dict) else {}).items()
+        if isinstance(ids, list) and ids
+    ]
+
+
 def _items(vault: Vault, index=None):
     """(item(id), blocks({block: ids}), settings) as the app shows ids: resolved to titles
     now. A private or hidden page (planner.hidden) or a line of a private me/ page shows as
@@ -332,20 +352,17 @@ def _items(vault: Vault, index=None):
         seen[id] = out
         return out
 
-    def blocks(d) -> list[dict]:
-        return [
-            {"block": b, "items": [item(i) for i in ids if isinstance(i, str)]}
-            for b, ids in (d if isinstance(d, dict) else {}).items()
-            if isinstance(ids, list) and ids
-        ]
+    def blocks(d, why: dict | None = None) -> list[dict]:
+        return _blocks(item, d, why)
 
     return item, blocks, s
 
 
-def present(vault: Vault, served: dict, trimmed: dict, chars: int) -> dict:
-    """One call (the app's dry run) as `view` shows a call: titles, never text."""
+def present(vault: Vault, served: dict, trimmed: dict, chars: int, why: dict | None = None) -> dict:
+    """One call (the app's dry run) as `view` shows a call: titles, never text; `why`, the call's
+    reason codes by page id (keepfold.why), is said in words on each item."""
     _, blocks, _ = _items(vault)
-    return {"served": blocks(served), "trimmed": blocks(trimmed), "chars": chars}
+    return {"served": blocks(served, why), "trimmed": blocks(trimmed), "chars": chars}
 
 
 def recent_reads(vault: Vault, now: datetime, window: int = 90, cap: int = 50) -> list[dict]:
@@ -462,7 +479,7 @@ def view(vault: Vault) -> dict:
                         "ts": r.get("ts"),
                         "tool": r.get("tool"),
                         "chars": r.get("chars"),
-                        "served": blocks(r.get("served")),
+                        "served": blocks(r.get("served"), r.get("why")),
                         "trimmed": blocks(r.get("trimmed")),
                     }
                     for r in rs[:PER_CLIENT]

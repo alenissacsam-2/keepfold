@@ -16,6 +16,7 @@ from itertools import zip_longest
 from typing import Any
 
 from keepfold import (
+    away,
     lesson_health,
     loops,
     origin,
@@ -26,6 +27,7 @@ from keepfold import (
     profiles,
     render,
     since_last,
+    why,
     xray,
 )
 from keepfold.events import local_day
@@ -57,15 +59,16 @@ ASK_PHRASES = re.compile(
 REVIEW_STATUSES = ("proposed", "accepted")  # a decision in these has a review that can be missed
 
 
-def page_line(p: Pick, i: str, text: str) -> str:
-    """`- [[id]] <origin tag> <day> — <text>`: the text neutralised and framed by who wrote the
-    page (`p.og(i)`, from stored provenance), as an AI app's page reads as quoted AI text; then
-    a decision's status and, when its review day has passed, that it was missed."""
+def page_line(p: Pick, i: str, text: str, reason: str = "") -> str:
+    """`- [[id]] <origin tag> <day><reason> — <text>`: the text neutralised and framed by who wrote
+    the page (`p.og(i)`, from stored provenance), as an AI app's page reads as quoted AI text;
+    then a decision's status and, when its review day has passed, that it was missed. `reason`:
+    the ` [why: ...]` tag (`why_tag`), before the text so the text stays last."""
     from keepfold.topics import page_date
 
     n, who = p.notes[i], p.og(i)
     day = page_date(i, n["fields"], n["body"])
-    line = f"- [[{i}]] {origin.tag(who)}" + (f" {day}" if day else "") + " — "
+    line = f"- [[{i}]] {origin.tag(who)}" + (f" {day}" if day else "") + reason + " — "
     return line + poison.frame(origin.neutral(text), who) + _decision_state(n, p.today)
 
 
@@ -155,6 +158,7 @@ class Pick:
     shown: set[str] | None = None  # ids a block above served: out of Related and Lately
     q: Any = None  # what a date, an order or a service in the prompt asks for
     today: str = ""  # the local day, for a decision's missed review
+    arms: dict | None = None  # page id -> how the search found it (a hit's `match`)
     view: Any = None  # the one read of the log `start` made (its events are `evs`)
     toolkit_room: int = 0  # kept from the start for the toolkit block; `put_toolkit` returns it
 
@@ -357,6 +361,7 @@ def related_ids(core, p: Pick) -> list[str]:
     # the user's own statement above an outside page (not a me/ page: its lines are the blocks
     # above); the displayed tags stay `og`'s
     ranked = core._anchored(ranked, p.prompt, keep, p.evs, me=False, quiet=p.quiet)
+    p.arms = {h["id"]: h.get("match") for h in ranked}
     ids = list(
         dict.fromkeys(  # X-ray pins first, then the ranked hits
             [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
@@ -374,11 +379,27 @@ def related_ids(core, p: Pick) -> list[str]:
     return [i for i in ids if i not in p.shown and notes[i]["kind"] != "me"]  # pins too
 
 
-def related_line(p: Pick, i: str) -> str:
-    """One Related line; a project page also lists its open Done when items (`notes` holds no
-    private, hidden or withheld page)."""
+def why_codes(core, p: Pick, i: str, arm: str | None) -> list[str]:
+    """The reasons page `i` is served (keepfold.why): its X-ray pin, a due review, open mistakes
+    and the way the search found it (`arm`)."""
+    return why.codes(arm, pinned=i in p.xs["pin"], state=core.index.states.get(i), today=p.today)
+
+
+def why_tag(p: Pick, i: str, cs: list[str]) -> str:
+    """The ` [why: ...]` tag of page `i`'s line, the question's words its title or summary holds
+    named."""
     n = p.notes[i]
-    line = page_line(p, i, p.said.get(i) or n["fields"].get("summary") or n["title"])
+    words = why.shared(prime.terms(p.prompt), f"{n['title']} {n['fields'].get('summary') or ''}")
+    return why.tag(cs, words)
+
+
+def related_line(p: Pick, i: str, cs: list[str]) -> str:
+    """One Related line, its reasons `cs` (`why_codes`) tagged; a project page also lists its open
+    Done when items (`notes` holds no private, hidden or withheld page)."""
+    n = p.notes[i]
+    line = page_line(
+        p, i, p.said.get(i) or n["fields"].get("summary") or n["title"], why_tag(p, i, cs)
+    )
     if n["kind"] == "project" and (t := prime.done_when(n["body"])):
         line += "\n" + poison.frame(t, p.og(i))
     return line
@@ -388,8 +409,9 @@ def put_related_and_lately(core, p: Pick, ids: list[str]) -> list[str]:
     """Related first, in the room `start` kept for it (PRIME_RELATED_MIN), then Lately; returns
     the Related lines that fit."""
     p.left[0] += PRIME_RELATED_MIN  # the room kept from the start is Related's now
+    cs = {i: why_codes(core, p, i, (p.arms or {}).get(i)) for i in ids}
     rel = prime.fit_tails(
-        [related_line(p, i) for i in ids],  # fit_tails drops a tail before it drops a page
+        [related_line(p, i, cs[i]) for i in ids],  # fit_tails drops a tail before it drops a page
         "related",
         PRIME_RELATED_MIN,
         p.left[0],
@@ -404,6 +426,7 @@ def put_related_and_lately(core, p: Pick, ids: list[str]) -> list[str]:
             prime.more(len(ids) - len(rel), "related"),
         )
     p.xr["served"]["related"], p.xr["trimmed"]["related"] = ids[: len(rel)], ids[len(rel) :]
+    p.xr["why"] = {i: why.join(cs[i]) for i in ids[: len(rel)] if cs[i]}  # codes, never words
     put_lately(core, p, ids)
     return rel
 
@@ -427,7 +450,10 @@ def put_lately(core, p: Pick, related: list[str]) -> None:
         and any(w in notes[i]["title"].lower() for w in words)
     ][:PRIME_LATELY]
     lat = prime.fit(
-        [page_line(p, i, notes[i]["title"]) for i in recent],
+        [
+            page_line(p, i, notes[i]["title"], why_tag(p, i, why_codes(core, p, i, "lately")))
+            for i in recent
+        ],
         "lately",
         PRIME_CAPS["related"] // 2,
         p.left[0],
@@ -435,6 +461,7 @@ def put_lately(core, p: Pick, related: list[str]) -> None:
     if lat:
         p.put(LATELY_HEAD, "\n".join(lat), "lately", PRIME_CAPS["related"] // 2)
     p.xr["served"]["lately"] = recent[: len(lat)]
+    p.xr["why"].update({i: why.join(why_codes(core, p, i, "lately")) for i in recent[: len(lat)]})
 
 
 def put_visits(core, p: Pick, served_ids: list[str]) -> None:
@@ -494,6 +521,39 @@ def put_capture(core, p: Pick, related_only: bool, take: bool | None) -> None:
             p.parts.append(line)
             p.left[0] -= len(line) + 2
             core._prime_capture = True
+
+
+def put_away(core, p: Pick, related_only: bool) -> None:
+    """The "Back after a break" block (keepfold.away): after AWAY_DAYS with no activity of the
+    user's own, the first full prime of the day offers at most MAX_PROPOSALS things that changed
+    (the new decisions, reviews piled up, a clash that waits), never acting on them. The owner's
+    own server only; before `put_since`, whose lines skip the decision this one names."""
+    if related_only or core.role != "owner":
+        return
+    last = away.last_active(p.evs, p.today)
+    if last is None or away.days_away(p.today, last[0]) < away.AWAY_DAYS:
+        return
+    if away.shown_today(core.vault, p.today):
+        return
+    mute = p.xs["mute"]
+    news = away.new_decisions(p.evs, last[1], p.notes, mute)
+    pile = away.piled(core.index.states, p.notes, p.today, mute)
+    offers: list[tuple[str, list[str]]] = []  # (line, the page ids it names)
+    if news:
+        n = f"{len(news)} new decision{'s' * (len(news) != 1)}"
+        latest = page_line(p, news[0], p.notes[news[0]]["title"])[2:]
+        offers.append((f"- {n} since {last[0]}, the latest: {latest}", news[:1]))
+    if pile >= away.PILED:
+        offers.append((f"- {pile} reviews are due. Offer a short review.", []))
+    if away.clash_waits(p.evs, p.today):
+        offers.append((away.CLASH, []))
+    offers = offers[: away.MAX_PROPOSALS]
+    lines = prime.fit([ln for ln, _ in offers], away.ID, away.CAP, p.left[0] - len(away.SAYS) - 1)
+    if lines:
+        p.put(away.HEAD, "\n".join(lines), away.ID, away.CAP, away.SAYS)
+        p.xr["served"][away.ID] = [i for _, ids in offers[: len(lines)] for i in ids]
+        if p.save:
+            p.xr["away"] = p.today  # the X-ray row: it shows once a day
 
 
 def put_since(core, p: Pick, related_only: bool) -> None:

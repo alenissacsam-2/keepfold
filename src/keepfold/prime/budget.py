@@ -28,7 +28,9 @@ __all__ = [
 CONTEXT_MAX = 2400  # characters, about 600 tokens
 # keepfold_prime: one cheap first call per chat, about 500 tokens
 PRIME_MAX, PRIME_PROMPT = 2000, 2000
-PRIME_RELATED_MIN = 500  # characters kept for Related from the start, and its cap
+PRIME_RELATED_MIN = (
+    560  # characters kept for Related from the start, and its cap (500 + 60 for the why tags)
+)
 PRIME_COVERAGE_KEEP = 200  # kept for the Coverage block until its size is known
 PRIME_CAPS = {
     "profile": 300,

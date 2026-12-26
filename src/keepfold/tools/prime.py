@@ -128,12 +128,15 @@ def _touched_ids(e: dict) -> list:
 
 def _xray_extra(settle: tuple, chat: str | None, xr: dict) -> dict:
     """The X-ray row's own keys: `asked` (the ids the AI app is asked about; `_asked_lately` reads
-    them back), `chat` (what ack_rate counts primes by), `toolkit` (the skills shown) and `upto`
-    (the newest event it saw: since_last's cursor)."""
+    them back), `chat` (what ack_rate counts primes by), `toolkit` (the skills shown), `why` (the
+    reason codes of the pages shown, no text) and `upto` (the newest event it saw: since_last's
+    cursor)."""
     return {
         "asked": [*(r["id"] for r in settle[0]), *(i for i, _ in settle[1])],
         **({"chat": chat} if chat else {}),
         **({"toolkit": xr["toolkit"]} if xr.get("toolkit") else {}),
+        **({"why": xr["why"]} if xr.get("why") else {}),  # codes by page id (keepfold.why)
+        **({"away": xr["away"]} if xr.get("away") else {}),  # the day the break block showed
         **({"upto": xr["upto"]} if "upto" in xr else {}),
     }
 
@@ -465,6 +468,7 @@ class PrimeTools:
             served.get("handoff")
             or served.get("letter")
             or served.get("since")
+            or result[1].get("away")
             or self._prime_capture
         ):
             _cache_put(self, cache, k, mark, result)
@@ -495,6 +499,7 @@ class PrimeTools:
         prime_blocks.put_toolkit(self, p)
         prime_teacher.put_teacher(self, p)
         prime_teacher.put_energy_offer(self, p)
+        prime_blocks.put_away(self, p, related_only)  # before Since: its decision shows once
         prime_blocks.put_since(self, p, related_only)  # before Related, which skips its pages
         ids = _gated_ids(self, p, prime_blocks.related_ids(self, p), semantic)
         rel = prime_blocks.put_related_and_lately(self, p, ids)
