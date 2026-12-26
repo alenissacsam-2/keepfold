@@ -211,12 +211,16 @@ def _item_safe(vault, raw: str, hidden: set[str]) -> dict | None:
 def propose(core, ids: list[str] | None, text: str | None) -> dict:
     """keepfold_write(op="forget"): the candidates stored as a proposal and a card; nothing is
     removed. `core` is the MCP server's Keepfold."""
+    from keepfold.forget import scope
     from keepfold.index.untrusted import _wrap
     from keepfold.vault import invalid
 
     if not (ids or (text or "").strip()):
         raise invalid("forget needs ids (page ids or me/<page>^c-xxxxx) or text.")
-    hidden = core._withheld()
+    hidden = core._withheld() | core._space_held()
+    for i in ids or []:
+        if not scope.CLAIM_RE.match(i.strip()):  # a claim line is a me/ page: in no space
+            core._refuse_unseen(i)
     items = [_item(core.vault, i, hidden) for i in ids or []]
     if (text or "").strip():
         items += _by_text(core, text.strip(), hidden)

@@ -10,6 +10,7 @@ from test_app import call as http
 
 from keepfold import spaces
 from keepfold.mcp_server import Keepfold
+from keepfold.tools.write import route
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -39,6 +40,13 @@ def app(v, client, owner=False):
 
 def run(c, tool, **args):
     return c._call(tool, getattr(c, tool), args)
+
+
+def write(c, **args):
+    """A keepfold_write call as the server's middleware runs it: routed to keepfold_add or
+    keepfold_patch (a forget stays keepfold_write's own)."""
+    tool, args = route("keepfold_write", args, lambda: True)
+    return run(c, tool if args.get("op") != "forget" else "keepfold_write", **args)
 
 
 def title_of(slug):
@@ -296,3 +304,237 @@ def test_the_app_lists_and_saves_the_spaces(v):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---- writes by id: a page outside the spaces reads as a missing one -------------------------
+
+PATCH_OPS = {
+    "append_to_section": {"target": "Notes", "text": "hello"},
+    "set_field": {"target": "summary", "text": "hello"},
+    "check_item": {"target": "Notes", "text": "hello"},
+    "revise": {"target": "Notes", "text": "hello"},
+    "retire": {"text": "hello"},
+    "reject": {"text": "hello"},
+    "set_topics": {"text": "hello"},
+}
+HIDDEN = (
+    "quokka-loose-scribble",  # a note in no space
+    "quokka-family-trip",  # a note in another space
+    "notes/quokka-family-trip",  # the folder form
+    "resources/quokka-school-essay",  # a page the folder rule puts in School
+    "quokka-school-essay",
+)
+
+
+def alike(c, tool, hidden, **args):
+    """What `tool` says for the page `hidden`, with that ref blanked, must equal what it says for
+    a page that is not there: the same text and shape, and neither names the page."""
+    missing = hidden.replace("quokka-", "nothing-")
+    got = {}
+    for ref in (hidden, missing):
+        out = run(c, tool, id=ref, **args)
+        got[ref] = (
+            json.dumps(out, sort_keys=True)
+            .replace(ref.rpartition("/")[2], "REF")
+            .replace(ref, "REF")
+        )
+    assert got[hidden] == got[missing], got
+    assert '"error": "unknown_id"' in got[hidden]
+    return got[hidden]
+
+
+def disk(v):
+    return {p: p.read_bytes() for p in v.root.rglob("*.md")}
+
+
+@pytest.mark.parametrize("op", PATCH_OPS)
+@pytest.mark.parametrize("ref", HIDDEN)
+def test_keepfold_patch_refuses_a_page_outside_the_spaces_like_a_missing_one(v, op, ref):
+    before = disk(v)
+    out = alike(app(v, CLAUDE), "keepfold_patch", ref, op=op, **PATCH_OPS[op])
+    assert "glockenspiel" not in out and "Quokka" not in out  # no text or title of the page
+    assert disk(v) == before  # nothing written anywhere
+
+
+def test_keepfold_patch_still_writes_a_page_in_the_spaces_and_the_owner_writes_any(v):
+    c = app(v, CLAUDE)
+    assert run(c, "keepfold_patch", id=WORK[0], op="append_to_section", target="Notes", text="a")[
+        "changed"
+    ]
+    assert "a" in (v.root / "notes" / f"{WORK[0]}.md").read_text(encoding="utf-8")
+    owner = app(v, CLAUDE, owner=True)
+    assert run(
+        owner, "keepfold_patch", id=LOOSE[0], op="append_to_section", target="Notes", text="b"
+    )["changed"]
+    assert run(
+        app(v, FREE),
+        "keepfold_patch",
+        id=LOOSE[0],
+        op="append_to_section",
+        target="Notes",
+        text="c",
+    )["changed"]
+
+
+@pytest.mark.parametrize("ref", HIDDEN)
+def test_keepfold_write_patch_and_forget_refuse_a_page_outside_the_spaces_like_a_missing_one(
+    v, ref
+):
+    c = app(v, CLAUDE)
+    missing = ref.replace("quokka-", "nothing-")
+    got = [
+        json.dumps(write(c, op="append_to_section", id=r, target="Notes", text="hi")).replace(
+            r, "REF"
+        )
+        for r in (ref, missing)
+    ]
+    assert got[0] == got[1] and "unknown_id" in got[0]
+    out = write(c, op="forget", ids=[ref])
+    gone = write(c, op="forget", ids=[missing])
+    assert out["error"] == "unknown_id" and out["error"] == gone["error"]
+    assert out["message"].replace(ref, "REF") == gone["message"].replace(missing, "REF")
+    assert not (v.root / ".keepfold" / "forget.json").exists()  # nothing proposed
+
+
+def test_a_forget_by_a_narrowed_app_still_proposes_its_own_page(v):
+    out = write(app(v, CLAUDE), op="forget", ids=[WORK[0]])
+    assert out["queued"] is True and out["candidates"][0]["id"] == WORK[0]
+
+
+def test_keepfold_log_touch_names_no_page_outside_the_spaces(v):
+    c = app(v, CLAUDE)
+    out = run(c, "keepfold_log", kind="touch", payload={"ids": [LOOSE[0]]})
+    gone = run(c, "keepfold_log", kind="touch", payload={"ids": ["quokka-nothing"]})
+    assert out["error"] == gone["error"] == "unknown_id"
+    assert run(c, "keepfold_log", kind="touch", payload={"ids": [WORK[0]]})["recorded"] == 1
+
+
+def test_keepfold_log_resurfaced_capture_problem_and_assessment_refuse_the_same_way(v):
+    c = app(v, CLAUDE)
+    for kind, payload in (
+        ("resurfaced", {"ids": [LOOSE[0]]}),
+        ("capture", {"pages": [WORK[0]], "resource": SCHOOL[0]}),
+        ("capture", {"pages": [FAMILY[0]], "resource": SCHOOL[0]}),
+        ("problem_status", {"problem": "lc-1", "status": "solved"}),
+        ("assessment_result", {"assessment": "acme-oa-2026", "outcome": "pass"}),
+    ):
+        hidden = run(c, "keepfold_log", kind=kind, payload=payload)
+        assert hidden["error"] == "unknown_id", (kind, hidden)
+        assert "Quokka" not in json.dumps(hidden) and "glockenspiel" not in json.dumps(hidden)
+    for kind, payload in (
+        ("resurfaced", {"ids": ["nothing-here"]}),
+        ("problem_status", {"problem": "no-such-problem", "status": "solved"}),
+        ("assessment_result", {"assessment": "no-such-test", "outcome": "pass"}),
+    ):
+        assert run(c, "keepfold_log", kind=kind, payload=payload)["error"] == "unknown_id"
+    assert (
+        run(
+            app(v, FREE),
+            "keepfold_log",
+            kind="problem_status",
+            payload={"problem": "lc-1", "status": "solved"},
+        )["recorded"]
+        == 1
+    )
+    assert run(c, "keepfold_log", kind="resurfaced", payload={"ids": [WORK[0]]})["recorded"] == 1
+
+
+def test_keepfold_add_does_not_suggest_a_page_outside_the_spaces(v):
+    out = run(app(v, CLAUDE), "keepfold_add", kind="note", title=title_of(LOOSE[0]))
+    assert "did_you_mean" not in out and LOOSE[0] not in json.dumps(out).replace(
+        f"{LOOSE[0]}-2", ""
+    )
+
+
+def test_a_hidden_concept_is_graded_and_asked_like_an_unknown_one(v):
+    c = app(v, CLAUDE)
+    for tool, args in (
+        ("keepfold_ask", {"concept": "two-pointers", "question": "q?", "item_type": "recall"}),
+        (
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "q?",
+                "verdict": "correct",
+                "item_type": "recall",
+            },
+        ),
+    ):
+        hidden = json.dumps(run(c, tool, **args), sort_keys=True)
+        missing = json.dumps(run(c, tool, **{**args, "concept": "no-such-concept"}), sort_keys=True)
+        assert hidden.replace("two-pointers", "X") == missing.replace("no-such-concept", "X"), (
+            tool,
+            hidden,
+            missing,
+        )
+
+
+# ---- a page an app creates is in its space ---------------------------------------------------
+
+
+def stamped(v, slug, kind="notes"):
+    text = (v.root / kind / f"{slug}.md").read_text(encoding="utf-8")
+    got = next(
+        (ln.split(":", 1)[1].strip() for ln in text.splitlines() if ln.startswith("space:")), None
+    )
+    return got and got.strip("\"'")
+
+
+def test_a_narrowed_app_reads_back_a_note_it_made_and_another_narrowed_app_does_not(v):
+    spaces.save(
+        v, {**RULES, "apps": [*RULES["apps"], {"match": "claude-school", "spaces": ["School"]}]}
+    )
+    c = app(v, CLAUDE)
+    nid = run(c, "keepfold_add", kind="note", title="Quokka fresh idea")["id"]
+    assert stamped(v, nid) == "Work"  # the server stamped it
+    assert run(c, "keepfold_read", id=nid)["id"] == nid
+    assert nid in [h["id"] for h in run(c, "keepfold_find", query="fresh idea")["hits"]]
+    other = app(v, "claude-school")
+    assert run(other, "keepfold_read", id=nid)["error"] == "unknown_id"
+    assert nid not in json.dumps(run(other, "keepfold_find", query="fresh idea"))
+    assert nid in json.dumps(
+        run(app(v, FREE), "keepfold_find", query="fresh idea")
+    )  # nobody else is narrowed
+
+
+def test_with_several_spaces_the_page_goes_to_the_first_in_the_list(v):
+    spaces.save(v, {**RULES, "apps": [{"match": "claude-work", "spaces": ["Family", "Work"]}]})
+    c = app(v, CLAUDE)
+    nid = run(c, "keepfold_add", kind="note", title="Quokka second idea")["id"]
+    assert stamped(v, nid) == "Family" and run(c, "keepfold_read", id=nid)["id"] == nid
+
+
+def test_keepfold_write_create_stamps_too_and_other_kinds_follow(v):
+    c = app(v, CLAUDE)
+    nid = write(c, op="create", kind="note", title="Quokka third idea")["id"]
+    assert stamped(v, nid) == "Work"
+    pid = run(
+        c,
+        "keepfold_add",
+        kind="person",
+        title="Aunt Mira",
+        fields={"relation": "family", "private": False},
+    )["id"]
+    assert (
+        stamped(v, pid.removeprefix("people/"), "people") == "Work"
+        and run(c, "keepfold_read", id=pid)["title"] == "Aunt Mira"
+    )
+
+
+def test_a_page_made_by_an_app_no_rule_names_or_the_owner_gets_no_space(v):
+    for c in (app(v, FREE), app(v, CLAUDE, owner=True)):
+        nid = run(
+            c, "keepfold_add", kind="note", title=f"Quokka plain {c.sessions.client} {c.app_clicks}"
+        )["id"]
+        assert stamped(v, nid) is None
+
+
+def test_no_tool_input_sets_a_space(v):
+    c = app(v, FREE)
+    out = run(c, "keepfold_add", kind="note", title="Quokka sneaky", fields={"space": "Work"})
+    assert "error" in out or stamped(v, out["id"]) is None
+    assert (
+        run(c, "keepfold_patch", id=LOOSE[0], op="set_field", target="space", text="Work")["error"]
+        == "invalid_argument"
+    )
+    assert stamped(v, LOOSE[0]) is None

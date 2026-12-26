@@ -361,6 +361,8 @@ class LogTools:
         ids = payload.get("ids")
         if not _is_id_list(ids, 20, 1):
             raise invalid("resurfaced needs payload.ids: 1 to 20 page ids.")
+        for page in ids:
+            self._refuse_unseen(page)
         self._append("log", {"payload": {"kind": "resurfaced", "ids": ids}}, key)
         return f"Recorded {len(ids)} resurfaced"
 
@@ -583,6 +585,8 @@ class LogTools:
             raise invalid(
                 "capture needs payload.resource: the id of the resource page the pages came from."
             )
+        for page in (*pages, rid):
+            self._refuse_unseen(page)
         title = str(self.vault.read("resource", rid).fields.get("title") or rid)
         self.vault.append_log(
             local_day(self._now()), "capture", f"{render.plain(title, 80)} ({len(pages)} pages)"
@@ -948,6 +952,7 @@ class LogTools:
             n
             for n in self.vault.iter_notes("assessment")
             if not is_private(n)
+            and n.id not in self._space_held()
             and _same_company(me, n.fields)
             and (akind is None or kind(n.fields) in ("", akind))
             and n.fields.get("outcome", "pending") in ("pending", "taken")
@@ -1020,6 +1025,10 @@ class LogTools:
         )
         if not aid or not ID_RE.fullmatch(str(aid)):
             raise invalid("Pass payload.assessment (an id), or company, assessment_kind and date.")
+        if payload.get("assessment"):  # an app limited to some spaces: one of its own pages
+            self._refuse_unseen(aid, "assessment")
+        elif aid in self._space_held():
+            raise self._no_page(aid)
         return aid
 
     def _felt_weak_ids(self, felt: Any) -> list[str]:
@@ -1063,7 +1072,11 @@ class LogTools:
             existing_id(name, lambda s: self.vault.path_for("problem", s).is_file()),
         ):
             if i and ID_RE.fullmatch(i) and self.vault.path_for("problem", i).is_file():
+                if i in self._space_held():  # outside the app's spaces: as if it were missing
+                    raise self._no_page(name)
                 return i
+        if self._narrowed():  # it may not make one here: a missing and a hidden page read alike
+            raise self._no_page(name)
         if not page_slug(name) or self.session.mode == "review":
             return self._problem(name).partition(":")[2]  # unknown_id with a hint
         return self._create_problem(payload, name, status)

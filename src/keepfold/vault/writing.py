@@ -163,6 +163,11 @@ class WriteMixin:
         scan_secrets(str(value))
         self._edit_fields(kind, id, {field: value})
 
+    def set_space(self, kind: str, id: str, space: str) -> None:
+        """Put a page in `space` (keepfold.spaces). The server stamps it on the pages an app
+        limited to some spaces creates; `set_field` refuses `space`, so no tool input sets it."""
+        self._edit_fields(kind, id, {"space": space})
+
     def set_tool_props(self, kind: str, id: str, status: str, next_date: str | None) -> None:
         """Write keepfold_status and keepfold_next; a None next_date removes keepfold_next."""
         self._edit_fields(kind, id, {"keepfold_status": status, "keepfold_next": next_date})

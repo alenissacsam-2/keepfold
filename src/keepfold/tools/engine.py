@@ -9,6 +9,7 @@ import itertools
 import threading
 import time
 from datetime import date, datetime
+from pathlib import Path
 
 from keepfold import (
     access,
@@ -237,6 +238,19 @@ class Engine:
             out |= set(idx._ids.values())
         return out
 
+    def _stamp_space(self, name: str, kwargs: dict, out: dict) -> None:
+        """A page an app limited to some spaces creates is put in the first of its spaces
+        (keepfold.spaces.first), so the app can read back what it wrote. Server-side, as
+        `source` is: no tool input sets a `space`. A page adopted as it was is left alone."""
+        kind, path = kwargs.get("kind"), out.get("path")
+        if not (name == "keepfold_add" and path and kind in self.vault.KIND_DIRS):
+            return
+        if out.get("adopted"):
+            return
+        if self._narrowed():
+            space = spaces.first(self.vault, self.sessions.client)
+            self.vault.set_space(kind, Path(path).stem, space)
+
     def _narrowed(self) -> bool:
         """Is this MCP client narrowed to some spaces (keepfold.spaces)? Never the owner's own
         clicks, and never an app no rule names."""
@@ -328,6 +342,7 @@ class Engine:
         try:
             with callgate.running(), retrieval.as_role(self.role):  # the background loops rest
                 out = self._call_in(name, fn, kwargs)
+                self._stamp_space(name, kwargs, out)
         finally:
             MCP_CALL.reset(token)
         self._calls += 1

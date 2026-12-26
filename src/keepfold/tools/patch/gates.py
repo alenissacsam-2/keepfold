@@ -193,6 +193,30 @@ class PatchGates:
         id = self.catalog.resolve(ref, CATALOG_KINDS)  # unknown -> did_you_mean
         return self.catalog.entries[id].kind, id
 
+    def _seen_page(self, ref: str) -> bool:
+        """Is the page `ref` names there, and (for an app limited to some spaces) in them?"""
+        try:
+            kind, nid = self._note_ref(ref)
+        except VaultError:
+            return False
+        return nid not in self._space_held() and self.vault.path_for(kind, nid).is_file()
+
+    @staticmethod
+    def _no_page(ref: str) -> VaultError:
+        """The one answer for a page that is missing or outside an app's spaces."""
+        return VaultError("unknown_id", f"{ref} does not exist; check the id with find.")
+
+    def _refuse_unseen(self, ref: str, kind: str | None = None) -> None:
+        """An app limited to some spaces gets one answer for a page outside them and for a page
+        that is not there (`_no_page`, naming only the ref it sent), so nothing tells the two
+        apart and no text of the page is echoed. `kind`: `ref` is a bare id of that kind. Never
+        raises for the owner's clicks or an app no rule names."""
+        if not self._narrowed():
+            return
+        path = f"{self.vault.KIND_DIRS[kind]}/{ref}" if kind else ref
+        if not self._seen_page(path):
+            raise self._no_page(ref)
+
     def _supersedes(self, ids, kind: str, nid: str, op: str, text: str) -> list[dict]:
         """Keepfold_patch's `supersedes` -> [{page, claim}], each id one live line of a
         non-private claim page; refused unless one line is added to a claim page."""

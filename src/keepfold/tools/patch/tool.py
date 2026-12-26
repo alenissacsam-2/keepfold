@@ -189,6 +189,7 @@ class PatchTool:
         """Change one page by an operation. The call passes each step of `_steps` in order: a
         step may refuse it, queue it as a line that waits for the user's Approve, or finish it
         (a decline, a revise or retire); a call that gets through is written and described."""
+        self._refuse_unseen(id)  # a page outside the app's spaces reads as a missing one
         kind, nid = self._note_ref(id)
         call = _Patch(
             id=id,

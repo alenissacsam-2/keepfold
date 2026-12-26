@@ -137,6 +137,14 @@ def allowed(data: dict, client: str | None) -> frozenset[str] | None:
     return None if i is None else frozenset(key(s) for s in data["apps"][i]["spaces"])
 
 
+def first(vault: Vault, client: str | None) -> str | None:
+    """The first space of the list the app named `client` is narrowed to (a page it creates is
+    put there); None when no rule names it."""
+    data = load(vault)
+    i = profiles.match({"profiles": data["apps"]}, client or "")
+    return None if i is None else data["apps"][i]["spaces"][0]
+
+
 def _rule_keys(data: dict) -> list[tuple[str, str]]:
     return [(key(r["folder"]), key(r["space"])) for r in data["folders"]]
 
