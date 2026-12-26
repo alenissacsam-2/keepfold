@@ -188,9 +188,16 @@ export function openWelcome(at = 1, d?: D) {
   if (d) { wgSet(d); return null; }
   return wgLoad();
 }
-// Finish, Skip for now, Esc, the corner button, or a page opened from the guide: never by itself again
+// the two boxes, only as the user left them (D-11: nothing starts at login without a close or Finish with the box ticked)
+function wgSwitches() {
+  const s = S(), sw = s.d && s.d.switches;
+  if (sw && sw.autostart.supported && (s.autostart !== sw.autostart.enabled || !sw.autostart.asked)) void post('/api/app/autostart', { enabled: s.autostart });
+  if (sw && s.updates !== sw.update_check) void post('/api/app/update-check', { enabled: s.updates });
+}
+// Finish, Skip for now, Esc, the corner button, or a page opened from the guide: never by itself again, and the boxes as they stand
 function wgClosed(record = true) {
   if (!S().open) return;
+  if (record) wgSwitches();
   wg.set({ open: false });
   clearTimeout(timer);
   gen++; // a poll in flight stops there
@@ -203,11 +210,8 @@ function wgGo(s: string) { // a page from the guide: close it, then open the pag
   if (s === 'home') location.hash = '#home';
   else show(s, true);
 }
-// Finish: the two boxes, only now and only as the user left them (D-11: nothing starts at login without this click)
+// Finish: the sheet folds shut; closing applies the two boxes
 function wgFinish() {
-  const s = S(), sw = s.d && s.d.switches;
-  if (sw && sw.autostart.supported && (s.autostart !== sw.autostart.enabled || !sw.autostart.asked)) void post('/api/app/autostart', { enabled: s.autostart });
-  if (sw && s.updates !== sw.update_check) void post('/api/app/update-check', { enabled: s.updates });
   if (reduced()) { wgClose(); return; }
   saving(); // the mascot saves, then the sheet folds shut
   window.setTimeout(wgClose, 350);
@@ -257,11 +261,13 @@ function StepYou({ d }: { d: D }) {
   return (
     <>
       <div className="wg-sec">
-        <EditionCards value={now ?? ''} onChange={(v) => wg.set({ edition: v })} />
+        <EditionCards value={now ?? 'student'} onChange={(v) => wg.set({ edition: v })} />
       </div>
       <div className="wg-sec wg-keep">
         {sw && sw.autostart.supported && <Tick sw id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
           label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows') : t('Keep Keepfold running when you sign in')} />}
+        {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
+          label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
         {d.vault.done ? (
           <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
         ) : !d.vault.moved && (
@@ -297,8 +303,6 @@ function StepYou({ d }: { d: D }) {
             <div className="wg-sec">
               {sw && <Tick sw id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
             </div>
-            {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
-              label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
           </div>
         </Collapsible.Panel>
       </Collapsible.Root>
@@ -507,7 +511,7 @@ export default function WelcomeDialog() {
   // a transient pose (wake, saving) wins; at rest each step has its own: curious (scanning eyes) on 1, listening on 2, happy once step 3 saved or the call landed
   const mascot: MascotState = s.pose !== 'idle' ? s.pose : (['recall', 'idle', 'saving', s.ticks.b ? 'saving' : 'idle'] as const)[step - 1];
   return (
-    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={<><Mascot state={mascot} size={79} force={step === 2 ? { listen: true } : undefined} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
+    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide keepOnBackdrop title={<><Mascot state={mascot} size={79} force={step === 2 ? { listen: true } : undefined} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-title')}
       head={
         <div className="wg-head">
           <div className="wg-top">

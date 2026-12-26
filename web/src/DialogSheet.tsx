@@ -18,6 +18,7 @@
      wide          640 px instead of 560 px
      head          above the title, not scrolling (the welcome guide's top row and its StepBar)
      footer        below the body, pinned, not scrolling (Close; Skip, Back and Next)
+     keepOnBackdrop  a click on the backdrop does not close it (the welcome guide: a stray click would end it); Esc and the X still do
      initialFocus  () => element to focus on open; default: the first tabbable element
      bodyId        DOM id of the scrolling body (#egress-body)
      children      the body: it scrolls; give it no padding of its own if it holds settings rows (they bring theirs)
@@ -28,17 +29,17 @@ import { Announcer, ConfirmHost, setToastSlot } from './feedback';
 
 type Props = {
   open: boolean; onClose: () => void; title: ReactNode; id?: string; titleId?: string; wide?: boolean;
-  head?: ReactNode; footer?: ReactNode; initialFocus?: () => HTMLElement | null; bodyId?: string; children: ReactNode;
+  head?: ReactNode; footer?: ReactNode; keepOnBackdrop?: boolean; initialFocus?: () => HTMLElement | null; bodyId?: string; children: ReactNode;
 };
 
-export default function DialogSheet({ open, onClose, title, id, titleId, wide, head, footer, initialFocus, bodyId, children }: Props) {
+export default function DialogSheet({ open, onClose, title, id, titleId, wide, head, footer, keepOnBackdrop, initialFocus, bodyId, children }: Props) {
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(o, ev) => { if (o) return; if (keepOnBackdrop && ev.reason === 'outside-press') ev.cancel(); else onClose(); }}>
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim sheet-scrim" />
         <Dialog.Popup id={id} className="dsheet" data-wide={wide ? '' : undefined} initialFocus={initialFocus ? () => initialFocus() : undefined}>
           {head}
-          <Dialog.Title render={<h2 />} id={titleId} className="dsheet-title">{title}</Dialog.Title>
+          <Dialog.Title render={<h2 tabIndex={-1} />} id={titleId} className="dsheet-title">{title}</Dialog.Title>
           <div className="dsheet-mid">
             <div className="dsheet-body" id={bodyId}>{children}</div>
             <div ref={setToastSlot} className="dsheet-toasts" />

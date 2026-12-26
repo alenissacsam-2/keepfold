@@ -114,7 +114,7 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
         v[1][0] == "dialog"
         and v[1][1] is True
         and v[1][2]
-        and v[1][3] == "wg-next"
+        and v[1][3] == "wg-title"
         and v[1][4] == "34px"
         and v[1][5] == "800"
         and v[1][6] == "Close the welcome guide"
@@ -127,7 +127,7 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
     )  # the corner button closes it; no second record
 
 
-# "More choices" holds the picks, the notes folder, the two switches and the search-model tick; it is closed until opened
+# "More choices" holds the picks, the notes folder and the updates switch; it is closed until opened (the search-model tick and Start with Windows stay in view)
 MORE = (
     act(
         "const b = document.querySelector('.wg-more-t'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); 0"
@@ -164,7 +164,7 @@ def test_screen_one_keeps_its_choices_under_a_closed_more_choices_that_opens_by_
     clean(out)
     v = out["v"]
     # closed: the sign-in switch and the line saying where notes are stay in view
-    assert v[0][:5] == ["false", False, False, True, 3] and v[0][5].strip().startswith(
+    assert v[0][:5] == ["false", False, True, True, 3] and v[0][5].strip().startswith(
         "Your notes are in "
     )
     assert v[1][:5] == ["true", True, True, True, 3]
@@ -264,7 +264,9 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
         "I have goals to reach",
         "I want my AI apps to remember me",
     ]
-    assert v[0] == [[x, "false"] for x in picks] and v[1] == [[x, "false"] for x in editions]
+    assert v[0] == [[x, "false"] for x in picks] and v[1] == [
+        [x, "true" if x == "Studying" else "false"] for x in editions
+    ]  # no pick yet: Studying shows selected, as an unset edition behaves
     assert (
         v[2]
         == [
@@ -780,3 +782,36 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     )
     clean(out)
     assert out["v"] == ["false", [], []]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_first_run_shows_studying_selected_a_backdrop_click_keeps_the_guide_and_closing_applies_the_boxes(
+    tmp_path, url, base
+):
+    """A first run shows Studying chosen (an unset edition behaves as Studying); a click on the backdrop does not end the guide, Esc does,
+    and closing (not only Finish) applies Start with Windows as the box stood (ticked until chosen)."""
+    p = wg_variant(base, vault=1)
+    out = wg_page(
+        tmp_path,
+        url,
+        p,
+        [
+            ev(
+                "[...document.querySelectorAll('#wg-ed [role=radio]')].map((r) => r.getAttribute('aria-checked'))"
+            ),
+            {"op": "clickxy", "x": 4, "y": 4},
+            wait(500),
+            ev("!!document.querySelector('#welcome')"),
+            ev(posted("/api/app/welcome")),
+            key("Escape", "Escape", 27),
+            uw("!document.querySelector('#welcome')", 4000),
+            ev(posted("/api/app/autostart")),
+            ev(posted("/api/app/welcome")),
+        ],
+    )
+    clean(out)
+    v = out["v"]
+    assert v[0] == ["true", "false", "false"]
+    assert v[1] is True and v[2] == []  # the stray click closed nothing and recorded nothing
+    assert v[3] == [{"enabled": True}] and v[4] == [{"welcome_done": True}]

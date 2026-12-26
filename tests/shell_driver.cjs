@@ -4,7 +4,7 @@
 // cfg: browser, profile, url, width, height, dpr (device scale, default 1), launch (true: play the cold launch, else the window counts as launched), reduced, scheme, timezone, useragent, platform, init[] (scripts run in every new
 // document), steps[]. A step is {op, ...}; every op adds one entry to results.
 //   eval js | until js ms | wait ms | goto url | reload | viewport w h | media [{name,value}]
-//   click sel | move sel | down sel | up | key key code vk | keydown ... | keyup ... | shot path
+//   click sel | clickxy x y | move sel | down sel | up | key key code vk | keydown ... | keyup ... | shot path
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -194,6 +194,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
         try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!['screen', 'fold'].includes(h.dataset.vt) || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
         break;
       }
+      case 'clickxy': await mouse('mouseMoved', s.x, s.y, { button: 'none', clickCount: 0 }); await mouse('mousePressed', s.x, s.y); await mouse('mouseReleased', s.x, s.y); break; // a click at a point (the backdrop: its centre is under the sheet)
       case 'move': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 }); break; }
       case 'moveaway': await mouse('mouseMoved', 5, 5, { button: 'none', clickCount: 0 }); break;
       case 'down': { const [x, y] = await centre(s.sel); pressed = [x, y]; await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); break; }
