@@ -7,7 +7,7 @@ import Tip from './Tip';
 import { post } from './actions';
 import { answerQueue } from './answerQueue';
 import { api } from './api';
-import { confirmDialog, savePulse, toast } from './feedback';
+import { confirmDialog, savePulse, toast, undoable } from './feedback';
 import { reduced } from './hooks';
 import { t, tr } from './i18n';
 import { createStore } from './store';
@@ -26,6 +26,7 @@ const redraw = () => bump.set({ v: bump.get().v + 1 });
 
 /* ---- answers: the click hands the work to a queue and the card goes at once (the queue itself: answerQueue.ts) ---- */
 const q = answerQueue<Cx>({
+  ...undoable,
   post,
   view: () => api('/api/review'),
   saved: t('{n} answers saved.'),
@@ -90,11 +91,11 @@ async function leave(el: HTMLElement | null, kind: Leave) {
   return () => a.cancel();
 }
 
-/** An answer: the card leaves at once and the next one is ready; the POST goes in the queue (see `enqueue`). `many`: the toast's words when two or more of its kind finish together. */
-export async function act(cx: Cx, card: HTMLElement | null, kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string) {
+/** An answer: the card leaves at once and the next one is ready; the POST goes in the queue (see `enqueue`). `many`: the toast's words when two or more of its kind finish together. `hold`: the POST waits for Undo. */
+export async function act(cx: Cx, card: HTMLElement | null, kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string, hold = true) {
   const id = card?.dataset.key;
   if (!id || leaving.has(id) || answered.has(id)) return;
-  enqueue({ cx, ids: [id], path, body, said, many });
+  enqueue({ cx, ids: [id], path, body, said, many, hold }); // held for Undo (answerQueue.ts); a forget goes at once, its toast says it is done
   if (kind === 'keep') savePulse(card); // saved: the slip flies to the rail eyes
   const fade = (async () => {
     const done = await leave(card, kind === 'dismiss' ? 'drop' : 'keep');

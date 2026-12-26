@@ -14,16 +14,21 @@ export function needsQueue(view: any, later: string[] = [], answered: ReadonlySe
   const make: Record<string, (x: any, id: string) => Need> = {
     pending: (x, id) => ({ id, kind: t('Waiting for your approval'), text: plainLine(x.text),
       yes: { path: '/api/review/approve', body: { key: x.key }, said: t('Approved.') },
-      no: { path: '/api/review/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') } }),
+      no: { path: '/api/review/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') },
+      change: t('Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.') }),
     rule: (x, id) => ({ id, kind: t('Corrections you repeat'), text: t('You told {count} chats: {text}', { count: String(x.chats), text: plainLine(x.text) }),
       yes: { path: '/api/review/rule/approve', body: { key: x.key }, said: x.page === 'core' ? t('Added to your core lines.') : t('Added to your preferences.') },
-      no: { path: '/api/review/rule/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') } }),
+      no: { path: '/api/review/rule/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') },
+      change: t('Yes adds it to your lines, so AI apps follow it from now on.') }),
     goal: (x, id) => ({ id, kind: t('Still your goal?'), text: plainLine(x.text),
       yes: { path: '/api/review/still', body: { id: x.id }, said: t('Kept.') },
-      no: { path: '/api/review/retire', body: { id: x.id }, said: t('Retired.') } }),
+      no: { path: '/api/review/retire', body: { id: x.id }, said: t('Retired.') },
+      // a goal is not a guess: "Not right" would read as "wrong" and quietly retire it
+      yesText: t('Still true'), noText: t('Retire goal'), change: t('Still true confirms it again. Retire moves it to Past.') }),
     outside: (x, id) => ({ id, kind: t('Changed outside Keepfold: keep? me/{page}', { page: x.page }), text: plainLine(x.text),
       yes: { path: '/api/review/outside/keep', body: { key: x.key }, said: t('Kept. AI apps get the line from now on.') },
-      no: { path: '/api/review/outside/remove', body: { key: x.key }, said: t('Removed. AI apps do not get it.') } }),
+      no: { path: '/api/review/outside/remove', body: { key: x.key }, said: t('Removed. AI apps do not get it.') },
+      yesText: t('Keep'), noText: t('Remove'), change: t('Keep lets AI apps have it. Remove takes it off the page.') }),
   };
   const rows: Record<string, any[] | undefined> = { pending: view?.pending, rule: view?.rules, goal: view?.stale, outside: view?.outside };
   const all = ((view?.today as any[]) || []).flatMap((c) => {

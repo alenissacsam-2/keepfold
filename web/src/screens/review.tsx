@@ -7,6 +7,7 @@ import { putSection } from '../lifecycle';
 import { ChatCard, chatTitle, makers, todayCards } from '../makers';
 import { t, tn, tr } from '../i18n';
 import { useStore } from '../store';
+import { waitingCount } from '../dash/home/needsQueue';
 import { show } from '../route';
 import type { Screen } from '../screens';
 import { item, QueueView, type QItem } from './queue';
@@ -61,7 +62,6 @@ function FileAll({ n, ids, cx }: { n: number; ids: string[]; cx: Cx }) {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function Needs({ d }: { d: any }) {
   useStore(bump); // an answered card leaves the lists at once
-  useEffect(() => setReview(d.count), [d.count]);
   const cx = useMemo(() => ({ commit: (r: unknown) => putSection('review', r) }), []);
   const m = makers(cx);
   // a card Today's 5 shows is not asked again further down
@@ -70,7 +70,7 @@ function Needs({ d }: { d: any }) {
   const pairs = rest('conflict', d.conflicts), rules = rest('rule', d.rules), stale = rest('goal', d.stale);
   const allRules = rules.length > 1 ? (
     <Btn sm aria-label={t('Approve all {n} repeated corrections', { n: rules.length })} data-sound="keep"
-      onClick={() => enqueue({ cx, ids: rules.map((x) => `rule:${x.key}`), path: '/api/review/rule/approve-all', body: { keys: rules.map((x) => x.key) }, said: 'Added to your lines.' }, true)}>
+      onClick={() => enqueue({ cx, ids: rules.map((x) => `rule:${x.key}`), path: '/api/review/rule/approve-all', body: { keys: rules.map((x) => x.key) }, said: 'Added to your lines.', hold: true }, true)}>
       {t('Approve all')}
     </Btn>
   ) : undefined;
@@ -104,6 +104,9 @@ function Needs({ d }: { d: any }) {
   // two queues over one API: what is about you (the badge and the box count these), and the chat-filing suggestions
   const chats: QItem[] = open((d.chats || []).map((c: any) => ({ id: `chats:${c.pid}`, kind: t('Unsorted chats'), title: chatTitle(c), later: `chats:${c.pid}`, keys: c.type === 'choose' ? ['y'] : ['y', 'n'], node: <ChatCard c={c} cx={cx} /> })));
   const about = open([...specs.map(item), ...later.map(item)]);
+  // the one count: Today's 5 not yet answered, the sidebar badge's and Home's too (waitingCount); every other open card is "can wait"
+  const waiting = waitingCount(d, about.length, answered);
+  useEffect(() => setReview(waiting), [waiting]);
   const batched = (d.chats || []).filter((c: any) => BATCHED.includes(c.type) && !answered.has(`chats:${c.pid}`));
   const batch = batched.reduce((k: number, c: any) => k + c.n, 0);
   const [pick, setPick] = useState<'about' | 'tidy'>('about');
@@ -113,7 +116,7 @@ function Needs({ d }: { d: any }) {
   const chips = [...specs, ...later].some((c) => vocabOf(c));
   return (
     <div>
-      {about.length > 0 && <p className="rq-lead t-raw">{about.length === 1 ? tr('{n} needs you.', { n: <b>{about.length}</b> }) : tr('{n} need you.', { n: <b>{about.length}</b> })}{Number(d.guesses) > 0 && ` ${tn(Number(d.guesses), '{n} is a guess', '{n} are guesses')}.`}</p>}
+      {about.length > 0 && <p className="rq-lead t-raw">{waiting > 0 && (waiting === 1 ? tr('{n} needs you.', { n: <b>{waiting}</b> }) : tr('{n} need you.', { n: <b>{waiting}</b> }))}{about.length > waiting && ` ${t('{n} can wait.', { n: about.length - waiting })}`}{Number(d.guesses) > 0 && ` ${tn(Number(d.guesses), '{n} is a guess', '{n} are guesses')}.`}</p>}
       {lines.length > 0 && (
         <Tile as="section" id="forget-receipt" className="rq-receipt" aria-labelledby="forget-receipt-h">
           <h2 id="forget-receipt-h" className="t-label">{t('Forgotten')}</h2>

@@ -94,6 +94,8 @@
     "other": "{total} में से {done} काम चले, {n} को देखना है"
   },
   "{n} need you.": "आपको {n} पर ध्यान देना है।",
+  "{n} can wait.": "{n} इंतज़ार कर सकते हैं।",
+  "{n} more in Needs you.": "{n} और ‘आपके लिए’ में हैं।",
   "{n} needs you.": "आपको {n} पर ध्यान देना है।",
   "+{n}": "+{n}",
   "+{n} more": "+{n} और",
@@ -1215,6 +1217,7 @@
   "Resume: {value}": "फिर शुरू करें: {value}",
   "Resumed: Needs you offers these cards again.": "फिर शुरू हुआ: आपके लिए ये कार्ड दोबारा दिखाएगा।",
   "Retire": "रिटायर करें",
+  "Retire goal": "लक्ष्य रिटायर करें",
   "Retire the line you meant": "जिस लाइन की बात थी, उसे रिटायर करें",
   "Retire: {text}": "रिटायर करें: {text}",
   "Retire: {title}": "रिटायर करें: {title}",

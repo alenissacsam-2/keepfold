@@ -25,7 +25,7 @@ const openPage = (path: string) => post('/api/open', { what: 'page', path });
 export function makers(cx: Cx) {
   // Y approves / keeps (the slip flies), N dismisses (drops), R retires (folds): see cards.act
   // many: the words when two or more such answers finish together ({n})
-  const go = (kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string) => (el: HTMLElement | null) => act(cx, el, kind, path, body, said, many);
+  const go = (kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string, hold?: boolean) => (el: HTMLElement | null) => act(cx, el, kind, path, body, said, many, hold);
   const a = (text: string, aria: string, key: Act['key'], run: Act['run']): Act => ({ text, aria, key, run });
   const open = (title: string, path: string): Act => ({ text: t('Open'), aria: t('Open in Obsidian: {text}', { text: title }), run: () => openPage(path) });
   const retire = (x: X): Act => a(t('Retire'), t('Retire: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Retired.')));
@@ -155,7 +155,7 @@ export function makers(cx: Cx) {
     ...x.candidates.map((c: X): CardSpec => ({
       id: `forgetc:${c.id}`, where: where(c), title: c.text, guess: !!c.guess,
       why: t('This line matched what you asked to forget.'), change: t('Hold to forget removes the line everywhere Keepfold keeps it.'),
-      acts: [{ ...a(t('Hold to forget'), t('Hold to forget: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'))), hold: true }],
+      acts: [{ ...a(t('Hold to forget'), t('Hold to forget: {text}', { text: c.text }), 'r', go('retire', '/api/review/retire', { id: c.id }, t('Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.'), undefined, false)), hold: true }],
     })),
   ];
   // a //forget's retire is at once; its sweep from every store waits a day, and Undo cancels it
@@ -179,7 +179,7 @@ export function makers(cx: Cx) {
       id: `forgeta:${x.key}`, kind: t('An AI app asked to forget these'), where: tn(x.items.length, '{n} item', '{n} items'), title: text,
       why: t('An AI app proposed this. Nothing is removed until you say yes.'),
       change: t('Forget them removes the pages everywhere Keepfold keeps them (a removed line can be undone). Keep them removes nothing.'),
-      acts: [a(t('Forget them'), t('Forget them: {text}', { text }), 'r', go('retire', '/api/review/forget-ask/approve', { key: x.key }, t('Forgotten. The receipt is at the top of Needs you.'))),
+      acts: [a(t('Forget them'), t('Forget them: {text}', { text }), 'r', go('retire', '/api/review/forget-ask/approve', { key: x.key }, t('Forgotten. The receipt is at the top of Needs you.'), undefined, false)),
         a(t('Keep them'), t('Keep them: {text}', { text }), 'n', go('dismiss', '/api/review/forget-ask/dismiss', { key: x.key }, t('Kept. Nothing was removed.')))],
     };
   };

@@ -348,8 +348,8 @@ html[data-input="key"] .hm-answer[data-open] { animation: none; } /* Enter asked
 @media (pointer: coarse), (max-width: 767.98px) {
   .hm-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hm-acts .k-btn.k-btn { --btn-h: 44px; }
-  .hm-no { grid-column: 1; grid-row: 1; }
-  .hm-yes { grid-column: 2; grid-row: 1; }
+  .hm-yes { grid-column: 1; grid-row: 1; }
+  .hm-no { grid-column: 2; grid-row: 1; }
   .hm-later { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-inline-start: calc(-1 * var(--btn-px)); }
 }
 

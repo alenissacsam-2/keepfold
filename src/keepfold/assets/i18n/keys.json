@@ -7248,6 +7248,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx",
       "src/screens/appearance.tsx",
       "src/shell/QuickCapture.tsx"
@@ -7421,9 +7422,11 @@
   },
   "Keep lets AI apps have it. Remove takes it off the page.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx"
     ],
     "plural": false
@@ -13527,6 +13530,7 @@
     ],
     "files": [
       "src/chat/Composer.tsx",
+      "src/dash/home/needsView.ts",
       "src/dash/remove.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx",
@@ -13922,6 +13926,16 @@
       "src/makers.tsx",
       "src/screens/about.tsx",
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Retire goal": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/needsView.ts"
     ],
     "plural": false
   },
@@ -16365,18 +16379,22 @@
   },
   "Still true": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx"
     ],
     "plural": false
   },
   "Still true confirms it again. Retire moves it to Past.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx"
     ],
     "plural": false
@@ -18260,6 +18278,7 @@
       "src/chat/Message.tsx",
       "src/dash/home/People.tsx",
       "src/dash/reader/Reader.tsx",
+      "src/feedback.tsx",
       "src/makers.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
@@ -20044,18 +20063,22 @@
   },
   "Yes adds it to your lines, so AI apps follow it from now on.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx"
     ],
     "plural": false
   },
   "Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/needsView.ts",
       "src/makers.tsx"
     ],
     "plural": false
@@ -23105,6 +23128,15 @@
     ],
     "plural": true
   },
+  "{n} can wait.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "{n} card, about {min} min | {n} cards, about {min} min": {
     "where": [
       "app",
@@ -23512,6 +23544,16 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "{n} more in Needs you.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Needs.tsx"
     ],
     "plural": false
   },

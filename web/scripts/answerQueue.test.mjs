@@ -6,8 +6,8 @@ import { answerQueue } from '../src/answerQueue.ts';
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-function rig({ fail = [], delay = 50 } = {}) {
-  const log = { saving: [], started: [], ended: [], views: 0, drawn: 0, shown: [], restored: [], said: [] };
+function rig({ fail = [], delay = 50, hold = 0 } = {}) {
+  const log = { saving: [], started: [], ended: [], views: 0, drawn: 0, shown: [], restored: [], said: [], undos: [] };
   const q = answerQueue({
     post: async (path) => {
       log.started.push(path);
@@ -23,6 +23,8 @@ function rig({ fail = [], delay = 50 } = {}) {
     restored: (ids) => log.restored.push(ids),
     drawn: () => { log.drawn += 1; },
     saving: (on) => log.saving.push(on),
+    holdMs: () => hold,
+    undo: (said, undo) => log.undos.push({ said, undo }),
   });
   return { q, log };
 }
@@ -62,4 +64,48 @@ test('saving is on from the first answer until the last POST has answered, and o
   await tick(300);
   assert.equal(log.saving.at(-1), false);
   assert.equal(log.saving.lastIndexOf(true) < log.saving.lastIndexOf(false), true);
+});
+
+test('a held answer sends nothing, and Undo puts its card back', async () => {
+  const { q, log } = rig({ hold: 200 });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, said: 'A done.', hold: true }, true);
+  assert.deepEqual([...q.answered], ['a']); // the card is gone at once
+  assert.equal(log.undos.length, 1);
+  assert.equal(log.undos[0].said, 'A done.');
+  log.undos[0].undo();
+  assert.equal(q.answered.size, 0); // back in its place
+  assert.deepEqual(log.restored, [['a']]);
+  await tick(400);
+  assert.deepEqual(log.started, []); // nothing was ever sent
+  assert.equal(log.views, 0);
+  assert.deepEqual(log.said, []);
+});
+
+test('a held answer is sent when its time is up, said once (by the Undo toast), and Undo after that does nothing', async () => {
+  const { q, log } = rig({ hold: 50 });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, said: 'A done.', hold: true }, true);
+  await tick(300);
+  assert.deepEqual(log.ended, ['/a']);
+  assert.deepEqual(log.said, []);
+  log.undos[0].undo();
+  assert.deepEqual(log.restored, []);
+});
+
+test('a new answer sends the held one at once, and a held card stays gone while another answer refreshes the list', async () => {
+  const { q, log } = rig({ hold: 5000 });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, hold: true }, true);
+  q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {}, hold: true }, true);
+  await tick(300);
+  assert.deepEqual(log.ended, ['/a']); // b is still held
+  assert.deepEqual([...q.answered], ['b']); // the refresh after a did not give b's card back
+  log.undos[1].undo();
+  assert.deepEqual(log.restored, [['b']]);
+});
+
+test('a screen without Undo posts a hold answer at once', async () => {
+  const { q, log } = rig({ hold: 0 });
+  q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, said: 'A done.', hold: true }, true);
+  await tick(200);
+  assert.deepEqual(log.ended, ['/a']);
+  assert.deepEqual(log.said, ['A done.']);
 });

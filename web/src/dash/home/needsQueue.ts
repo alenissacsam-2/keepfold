@@ -2,7 +2,8 @@
 
 /** The call a button makes (the same calls Needs you makes), and the toast it says. */
 export type Answer = { path: string; body: object; said: string };
-export type Need = { id: string; kind: string; text: string; yes: Answer; no: Answer };
+/** `change`: what a Yes does (the line Needs you shows under a card); `yesText` and `noText`: the buttons' words when they are not Yes, right and Not right. */
+export type Need = { id: string; kind: string; text: string; yes: Answer; no: Answer; change?: string; yesText?: string; noText?: string };
 
 /** At most this many questions are asked on Home; the rest wait in Needs you. */
 export const SHOWN = 3;

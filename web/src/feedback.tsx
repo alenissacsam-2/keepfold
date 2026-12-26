@@ -54,6 +54,14 @@ export function toast(msg: string, o: ToastOpts = {}) {
 toast.error = (msg: string) => toast(msg, { kind: 'error' });
 toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
 
+/** What a screen gives answerQueue so an answer can be taken back: it waits UNDO_MS (the toast's own 6 s) for its POST while the toast offers Undo.
+ *  `window.__kfUndoMs` is the tests' dial (0: no hold, the POST goes at once). */
+const UNDO_MS = 6000;
+export const undoable = {
+  holdMs: () => (window as { __kfUndoMs?: number }).__kfUndoMs ?? UNDO_MS,
+  undo: (said: string, undo: () => void) => toast(said, { long: true, action: [t('Undo'), undo] }),
+};
+
 /** A toast that shows progress and then turns into its result in place: `const p = toast.progress('Downloading…'); p.set(0.4, 'Downloading 40%'); p.done('Ready')` (or `p.fail('Failed')`).
  *  Its bar fills left to right; it stays until `done` or `fail`. Said to assistive tech at 25, 50, 75 and 100 % only. */
 toast.progress = (msg: string) => {
