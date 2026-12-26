@@ -723,10 +723,10 @@ def test_the_first_paint_comes_inside_one_frame_of_load(tmp_path, url):
     )
     # the paint needs only the HTML and the stylesheet (the markup is static), so it lands with the load
     # event: at best before it, never more than a frame or two after, and far inside the 400 ms threshold
-    assert after_load[0] <= frame, (
+    assert after_load[0] <= 2 * frame, (
         after_load,
         frame,
-    )  # at least one of the five painted inside a frame of load
+    )  # one of the five painted within two frames of load: the load task ends mid-frame, then comes the next vsync and its draw
     assert after_load[len(runs) // 2] <= 3 * frame, (
         after_load,
         frame,

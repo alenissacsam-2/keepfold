@@ -714,7 +714,11 @@ def test_the_palette_under_reduced_motion_only_fades_and_the_scrim_and_popup_hol
             E("w", "Math.round(document.querySelector('.palette').getBoundingClientRect().width)"),
             key("Escape", "Escape", 27),
             U("gone", "!document.querySelector('.palette')"),
-            E("after_close", "document.getAnimations().length"),
+            # nothing loops once it is closed: a finished fade (the home tile arriving late on a slow runner) stays listed, so only an endless one counts
+            E(
+                "after_close",
+                "document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations === Infinity).length",
+            ),
             {"op": "viewport", "w": 500, "h": 700},
             *OPEN_PAL[:1],
             U("again", OPEN),

@@ -321,6 +321,8 @@
     --color-eye: Canvas;
     --ember: Highlight;
     --em: CanvasText;
+    --star: CanvasText; /* the night ink: the brain tile and the Brain stage set --tx from it, and a scope left on its own ink leaves Chrome's -webkit-text-fill-color there, which axe reads on a light Canvas */
+    --star-soft: CanvasText;
     --color-rail: Canvas;
     --color-rail-line: ButtonText;
     --color-rail-text: CanvasText;

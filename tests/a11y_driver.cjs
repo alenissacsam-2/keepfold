@@ -114,7 +114,8 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   out.axeVersion = await ev('axe.version');
   await axePass('default');
   out.cspAfterAxe = await ev('window.__csp');
-  await emulate([{ name: 'forced-colors', value: 'active' }]);
+  // a light palette: Chrome takes the forced Canvas from the OS scheme, and a dark desktop hid inks that fail on a light one (Linux CI)
+  await emulate([{ name: 'forced-colors', value: 'active' }, { name: 'prefers-color-scheme', value: 'light' }]);
   await axePass('forced-colors'); await emulate([]);
   await emulate([{ name: 'prefers-contrast', value: 'more' }]);
   await axePass('prefers-contrast'); await emulate([]);
