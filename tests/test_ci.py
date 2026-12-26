@@ -174,3 +174,28 @@ def test_smoke_install_stops_what_still_runs_from_the_install_folder(smoke_insta
         for p in (inside, outside):
             p.kill()
             p.wait()
+
+
+def _load(name):
+    return YAML(typ="safe").load(
+        (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    )
+
+
+def test_publish_is_gated_on_a_green_full_suite():
+    doc = _load("publish.yml")
+    on = doc.get("on", doc.get(True))
+    assert on["workflow_dispatch"]["inputs"]["skip_suite_check"]["default"] is False
+    gate = doc["jobs"]["gate"]
+    assert gate["permissions"] == {"actions": "read"}
+    run = "\n".join(s.get("run", "") for s in gate["steps"])
+    assert "--workflow slow.yml" in run and '--commit "$GITHUB_SHA"' in run
+    assert "--status success" in run and "::warning::" in run  # the override is logged
+    assert doc["jobs"]["build"]["needs"] == "gate"  # attest and pypi need build
+
+
+def test_ci_runs_the_typescript_sdk_tests():
+    steps = _load("ci.yml")["jobs"]["web"]["steps"]
+    assert any(
+        s.get("run") == "npm test" and s.get("working-directory") == "sdk/typescript" for s in steps
+    )

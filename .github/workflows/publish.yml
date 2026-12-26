@@ -5,7 +5,8 @@ name: Publish to PyPI and the MCP Registry
 # on a push or a tag. No token is stored: PyPI trusts this workflow through a "trusted
 # publisher" (owner alenissacsam-2, repo keepfold, workflow publish.yml, environment pypi),
 # and the MCP Registry trusts GitHub's OIDC login for the io.github.alenissacsam-2 namespace.
-# Release gate: run this only after a green "Full suite" run (slow.yml, all 3 OSes) on the same commit.
+# Release gate: the `gate` job fails unless slow.yml ("Full suite", all 3 OSes) has a successful
+# run on this exact commit. `skip_suite_check` is the logged emergency override.
 on:
   workflow_dispatch:
     inputs:
@@ -13,12 +14,40 @@ on:
         description: Also publish server.json to the MCP Registry
         type: boolean
         default: true
+      skip_suite_check:
+        description: Emergency only - publish without a green Full suite run on this commit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: A successful Full suite run exists for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP: ${{ inputs.skip_suite_check }}
+        run: |
+          set -euo pipefail
+          if [ "$SKIP" = "true" ]; then
+            echo "::warning::skip_suite_check is on: publishing $GITHUB_SHA without a green Full suite run (run by $GITHUB_ACTOR)"
+            exit 0
+          fi
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow slow.yml --commit "$GITHUB_SHA" \
+            --status success --json databaseId --jq length)
+          if [ "$n" -lt 1 ]; then
+            echo "::error::no successful slow.yml run for $GITHUB_SHA; run the Full suite on this commit first"
+            exit 1
+          fi
+          echo "Full suite is green for $GITHUB_SHA"
+
   build:
+    needs: gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

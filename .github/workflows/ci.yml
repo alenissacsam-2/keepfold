@@ -65,6 +65,9 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
+      # the TypeScript client has no dependencies to install: node strips the types itself
+      - run: npm test
+        working-directory: sdk/typescript
       - name: The committed build is the fresh build
         run: |
           git diff --exit-code -- src/keepfold/assets/web
