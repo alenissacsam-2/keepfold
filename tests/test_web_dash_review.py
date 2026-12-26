@@ -21,7 +21,7 @@ from _web_dash_helpers import (  # noqa: F401  (url is a fixture)
 )
 from _web_dash_home_tiles_helpers import HOME, NEEDS, student
 from _web_dash_study_helpers import SKY, STUDY, TODAY, app, study
-from _web_shell_helpers import click, until, wait
+from _web_shell_helpers import ANIMS_DONE, click, until, wait
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_dash_home import app as home_app
@@ -83,7 +83,7 @@ def test_a_card_shows_its_question_then_the_answer_and_the_keys_rate_it_and_move
             *OPEN,
             E("button", "document.querySelector('.st4-review button').innerText"),
             E("cap", TXT(".st4-review .k-cap")),
-            wait(300),  # the dialog scales in for 200 ms; measure the X once it has settled
+            until(ANIMS_DONE),  # the dialog scales in for 200 ms (longer on a slow runner); measure the X once it has settled
             E("x0", X_LEFT),
             E("n", TXT(".st4-rv-n")),
             E("title", TXT(".st4-rv-c")),
