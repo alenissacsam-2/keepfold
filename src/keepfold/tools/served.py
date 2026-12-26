@@ -326,6 +326,7 @@ class Served:
                 )
                 cid, made = linker.link(clean, matched, text, parent)
             if made:
+                self._put_in_space("concept", cid)  # a concept a log made is in the app's space
                 self.sessions.note(
                     "added",
                     cid,

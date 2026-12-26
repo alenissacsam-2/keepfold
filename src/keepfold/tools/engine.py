@@ -245,11 +245,14 @@ class Engine:
         kind, path = kwargs.get("kind"), out.get("path")
         if not (name == "keepfold_add" and path and kind in self.vault.KIND_DIRS):
             return
-        if out.get("adopted"):
-            return
+        if not out.get("adopted"):
+            self._put_in_space(kind, Path(path).stem)
+
+    def _put_in_space(self, kind: str, nid: str) -> None:
+        """Put the page just created in the first space of the app limited to some spaces that
+        made it; nothing for the owner's clicks or an app no rule names."""
         if self._narrowed():
-            space = spaces.first(self.vault, self.sessions.client)
-            self.vault.set_space(kind, Path(path).stem, space)
+            self.vault.set_space(kind, nid, spaces.first(self.vault, self.sessions.client))
 
     def _narrowed(self) -> bool:
         """Is this MCP client narrowed to some spaces (keepfold.spaces)? Never the owner's own

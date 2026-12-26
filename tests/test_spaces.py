@@ -538,3 +538,93 @@ def test_no_tool_input_sets_a_space(v):
         == "invalid_argument"
     )
     assert stamped(v, LOOSE[0]) is None
+
+
+# ---- the catalog and a log that makes a concept ----------------------------------------------
+
+
+def with_visible_area(v):
+    """The area dsa.arrays is in Work, so a Work app may add a concept under it; the concept
+    two-pointers (and the rest of the fixture's study pages) are in no space, so hidden."""
+    v._edit_fields("area", "dsa.arrays", {"space": "Work"})
+
+
+def test_a_concept_add_never_suggests_a_hidden_concept_but_still_suggests_a_visible_one(v):
+    with_visible_area(v)
+    c, free = app(v, CLAUDE), app(v, FREE)
+    asked = {"kind": "concept", "title": "Two pointers", "parent": "dsa.arrays"}
+    known = run(free, "keepfold_add", **asked)  # an app no rule names sees the whole catalog
+    assert known["error"] == "duplicate_suggested" and "two-pointers" in known["did_you_mean"]
+    mine = run(c, "keepfold_add", **asked)
+    assert "did_you_mean" not in mine and "duplicate" not in json.dumps(mine)
+    assert "two-pointers" not in json.dumps(mine).replace(
+        mine["id"], ""
+    )  # the title never comes back
+    first = run(c, "keepfold_add", kind="concept", title="Sliding window", parent="dsa.arrays")
+    again = run(c, "keepfold_add", kind="concept", title="Sliding windows", parent="dsa.arrays")
+    assert again["error"] == "duplicate_suggested" and first["id"] in again["did_you_mean"]
+
+
+def test_a_concept_add_does_not_resolve_a_hidden_parent_or_area(v):
+    c = app(v, CLAUDE)  # dsa.arrays and arrays-basics are in no space here
+    for args in ({"parent": "dsa.arrays"}, {"parent": "dsa.arrays", "areas": ["dsa.arrays"]}):
+        out = run(c, "keepfold_add", kind="concept", title="Fresh concept", **args)
+        gone = run(
+            c,
+            "keepfold_add",
+            kind="concept",
+            title="Fresh concept",
+            parent="no.such-area",
+            **{k: v for k, v in args.items() if k != "parent"},
+        )
+        assert out["error"] == gone["error"] and out["message"].replace("dsa.arrays", "X") == gone[
+            "message"
+        ].replace("no.such-area", "X")
+
+
+def test_a_concept_a_log_makes_is_in_the_apps_space(v):
+    with_visible_area(v)
+    spaces.save(
+        v, {**RULES, "apps": [*RULES["apps"], {"match": "claude-school", "spaces": ["School"]}]}
+    )
+    c = app(v, CLAUDE)
+    out = run(
+        c,
+        "keepfold_log",
+        kind="taught",
+        payload={"concept": "Brand new idea", "parent": "dsa.arrays", "summary": "s"},
+    )
+    assert "error" not in out, out
+    nid = "brand-new-idea"
+    assert (v.root / "concepts" / f"{nid}.md").is_file() and stamped(v, nid, "concepts") == "Work"
+    assert nid in json.dumps(run(c, "keepfold_find", query="brand new idea"))
+    assert nid not in json.dumps(
+        run(app(v, "claude-school"), "keepfold_find", query="brand new idea")
+    )
+    for client, owner in ((FREE, False), (CLAUDE, True)):
+        other = app(v, client, owner)
+        run(
+            other,
+            "keepfold_log",
+            kind="taught",
+            payload={"concept": f"Another idea {client}{owner}", "parent": "dsa.arrays"},
+        )
+    assert not [
+        p
+        for p in (v.root / "concepts").glob("another-idea-*.md")
+        if "space:" in p.read_text(encoding="utf-8")
+    ]
+
+
+def test_a_narrowed_app_cannot_make_a_problem_through_a_log_and_a_missing_one_reads_the_same(v):
+    c = app(v, CLAUDE)
+    out = run(
+        c,
+        "keepfold_log",
+        kind="problem_status",
+        payload={"problem": "A brand new problem", "status": "todo"},
+    )
+    assert (
+        out["error"] == "unknown_id"
+        and not (v.root / "problems" / "a-brand-new-problem.md").exists()
+    )

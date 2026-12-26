@@ -423,6 +423,7 @@ class AddTools(SyllabusTools):
             fields.get("requires") or [],
             force,
             (areas if kind == "concept" else None) or [],
+            skip=self._space_held(),
         )
 
     def _added(self, kind: str, nid: str, title: str, fields: dict, left: str) -> dict[str, Any]:
