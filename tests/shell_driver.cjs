@@ -188,9 +188,10 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
         let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
         [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
         await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y);
-        // a click on a place runs inside a view transition (a cross-fade, Shell.tsx): the page changes in its callback, a frame after the click. The click is over
-        // when the change has happened, so a step that reads the page next sees the new one (a page that is leaving, a new document, answers nothing: ignored).
-        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (h.dataset.vt !== 'screen' || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
+        // a click on a place (a cross-fade, Shell.tsx) or on the sidebar's fold (swap.ts) runs inside a view transition: the page changes in its callback, a frame after
+        // the click (a slow runner: well after it), and no document animation shows a transition that has not started. The click is over when the transition is, so
+        // a step that reads the page next sees the new one (a page that is leaving, a new document, answers nothing: ignored).
+        try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!['screen', 'fold'].includes(h.dataset.vt) || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* navigating */ }
         break;
       }
       case 'move': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 }); break; }
