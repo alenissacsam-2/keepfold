@@ -40,6 +40,7 @@ __all__ = (
     "_rule_files",
     "_refresh_rules",
     "_rules_left",
+    "_sweep_rule_backups",
     "_mentions",
     "lines",
 )
@@ -65,6 +66,7 @@ REMOVED = (
     ("compacted", "databases compacted"),
     ("damaged", "files of damaged database copies deleted"),
     ("rules", "AI apps' rules files rewritten (the Keepfold block)"),
+    ("rule_backups", "older backups of those rules files deleted (they held it)"),
     ("flagged", "derived items that rested on it flagged for your review"),
 )
 
@@ -193,9 +195,9 @@ def _rules_files_left(pat) -> list[str]:
     if not (held := _rules_left(pat)):
         return []
     return [
-        "AI apps' rules files, or the backups Keepfold keeps beside each one it "
-        "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
-        f"check the rules files) yourself: {', '.join(held)}."
+        "AI apps' rules files, or backups Keepfold made beside them "
+        "(*.keepfold-<date>.bak) that it could not delete, that still hold it; delete "
+        f"the backups (and check the rules files) yourself: {', '.join(held)}."
     ]
 
 
@@ -260,6 +262,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     removed = {**removed, "rules": len(rules)}
     own, chat = matching._texts(target.texts, target.names, target.more, target.known)
     pat = matching._pattern(own, target.refs)
+    removed["rule_backups"] = _sweep_rule_backups(pat)
     notes = _redaction_notes(target, held)
     if target.flagged:
         notes.append(
@@ -345,19 +348,34 @@ def _refresh_rules(vault: Vault) -> list[str]:
     return [r["file"] for r in rows]
 
 
-def _rules_left(pat) -> list[str]:
-    """The AI apps' rules files, and older backups Keepfold made beside them, still holding a
-    match of `pat`."""
+def _holds(f: Path, pat) -> bool:
+    try:
+        return f.is_file() and bool(pat.search(f.read_text(encoding="utf-8", errors="replace")))
+    except OSError:
+        return False
+
+
+def _sweep_rule_backups(pat) -> int:
+    """Delete the older backups Keepfold made beside the AI apps' rules files
+    (`*.keepfold-<date>.bak`) that still hold a match of `pat`; how many. One that cannot be
+    deleted stays, and `_rules_left` still names it."""
     if pat is None:
-        return []
-    out = []
+        return 0
+    gone = 0
     for f in _rule_files():
-        try:
-            if f.is_file() and pat.search(f.read_text(encoding="utf-8", errors="replace")):
-                out.append(str(f))
-        except OSError:
-            continue
-    return out
+        if f.suffix == ".bak" and ".keepfold-" in f.name and _holds(f, pat):
+            try:
+                f.unlink()
+                gone += 1
+            except OSError:
+                continue
+    return gone
+
+
+def _rules_left(pat) -> list[str]:
+    """The AI apps' rules files, and backups Keepfold made beside them that `_sweep_rule_backups`
+    could not delete, still holding a match of `pat`."""
+    return [str(f) for f in _rule_files() if pat is not None and _holds(f, pat)]
 
 
 def _mentions(vault: Vault, pat, store, texts, refs) -> list[str]:

@@ -56,6 +56,37 @@ def test_forget_yes_skips_prompt_and_prints_receipt(root):
     assert not page.exists()
 
 
+def test_a_forget_deletes_older_rules_backups_that_hold_the_text(tmp_path, monkeypatch):
+    """B58: `<rules>.keepfold-<date>.bak` files are Keepfold's own; the ones holding the forgotten
+    text are deleted, the others stay, and a file that cannot be deleted is still named."""
+    import re
+
+    from keepfold.forget import receipt
+
+    rules = tmp_path / "AGENTS.md"
+    rules.write_text(f"core: {CANARY}", encoding="utf-8")  # the rules file itself: never deleted
+    held = tmp_path / "AGENTS.md.keepfold-20260101.bak"
+    held.write_text(f"core: {CANARY}", encoding="utf-8")
+    clean = tmp_path / "AGENTS.md.keepfold-20260102.bak"
+    clean.write_text("core: nothing", encoding="utf-8")
+    stuck = tmp_path / "AGENTS.md.keepfold-20260103.bak"
+    stuck.write_text(f"core: {CANARY}", encoding="utf-8")
+    monkeypatch.setattr(receipt, "_rule_files", lambda: [rules, held, clean, stuck])
+    real_unlink = type(stuck).unlink
+
+    def unlink(self, *a, **k):
+        if self == stuck:
+            raise PermissionError("in use")
+        return real_unlink(self, *a, **k)
+
+    monkeypatch.setattr(type(stuck), "unlink", unlink)
+    pat = re.compile(CANARY)
+    assert receipt._sweep_rule_backups(pat) == 1
+    assert not held.exists() and clean.exists() and rules.exists() and stuck.exists()
+    (line,) = receipt._rules_files_left(pat)
+    assert str(stuck) in line and str(rules) in line and str(held) not in line
+
+
 def _data(p):
     """`p`'s bytes, lowercased; b"" for a lock or temp file that goes between the walk and the
     read, or one Windows will not open while another process replaces it."""
