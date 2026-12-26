@@ -39,6 +39,14 @@ function overlays(box: HTMLElement): number[][] {
   return out;
 }
 
+/** How far the open chrome reaches into the stage from each side, in px: the open rails' right edge, and the card's or the key's tile (the widest, with the gap it stands at). The brain is framed beside it. */
+function edges(box: HTMLElement): { left: number; right: number } {
+  const r = box.getBoundingClientRect(), rails = document.querySelector<HTMLElement>('.bk-rails:not([data-folded])');
+  let right = 0;
+  for (const e of document.querySelectorAll<HTMLElement>('#bk-drawer:not([data-leaving]), .bk-key-body:not([hidden])')) right = Math.max(right, (parseFloat(getComputedStyle(e).right) || 0) + e.offsetWidth); // offsetWidth: the card's enter animation moves its box
+  return { left: rails && rails.offsetWidth > 0 ? Math.max(0, rails.getBoundingClientRect().right - r.left) : 0, right };
+}
+
 // every engine on the stage and its box: one, or two while a new one is built under the old one
 const layers = new Map<any, HTMLElement>();
 const FADE_MS = 180;
@@ -198,7 +206,7 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     const el = box.current!, tell = () => {
       if (el.clientWidth <= 0) return;
       ctl.current?.setKeepOut(overlays(el));
-      ctl.current?.setSafe(stageSafe(el.clientWidth, bk.get().full));
+      ctl.current?.setSafe(stageSafe(el.clientWidth, bk.get().full, edges(el)));
     };
     const ro = new ResizeObserver(tell);
     ro.observe(el);

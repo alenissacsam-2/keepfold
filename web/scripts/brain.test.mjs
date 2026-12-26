@@ -190,3 +190,10 @@ test('the stage safe margins: 112 above, 88 at the right, 92 for the ask bar; a 
   assert.deepEqual(stageSafe(430, false), { top: 0, right: 0, bottom: 0, left: 0 });
   assert.deepEqual(stageSafe(1440, true), { top: 24, right: 88, bottom: 24, left: 0 });
 });
+
+test('the stage safe margins follow the open chrome: the rails on the left, the card or key on the right, 16 clear, never less than the dock; a phone ignores them', () => {
+  assert.deepEqual(stageSafe(1152, false, { left: 336, right: 0 }), { top: 112, right: 88, bottom: 92, left: 352 });
+  assert.deepEqual(stageSafe(1152, false, { left: 0, right: 376 }), { top: 112, right: 392, bottom: 92, left: 0 });
+  assert.equal(stageSafe(1152, false, { left: 0, right: 40 }).right, 88);
+  assert.deepEqual(stageSafe(430, false, { left: 300, right: 300 }), { top: 0, right: 0, bottom: 0, left: 0 });
+});

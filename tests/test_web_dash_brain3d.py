@@ -54,7 +54,7 @@ def test_the_brain_opens_on_the_3d_stage_and_the_switch_the_chips_and_the_zoom_b
             {
                 "op": "eval",
                 "as": "due",
-                "js": "[document.querySelector('.bk-due').getAttribute('aria-pressed'), document.querySelector('.bk-legend .bk-key:nth-child(2)').getAttribute('aria-pressed')]",
+                "js": "[document.querySelector('.bk-due').getAttribute('aria-pressed'), document.querySelector('.bk-legend .bk-key:nth-child(3)').getAttribute('aria-pressed')]",
             },
             {
                 "op": "eval",
@@ -465,6 +465,8 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
                 "js": "!!document.querySelector('.brain-host [role=application]')",
                 "ms": 20000,
             },
+            {"op": "click", "sel": ".bk-key-head"},
+            {"op": "wait", "ms": 800},
             {"op": "wait", "ms": 3000},
             *sample,
         ],
@@ -489,6 +491,10 @@ def test_the_default_zoom_keeps_every_label_clear_of_the_others_and_the_ask_bar_
 ):
     steps = [
         BRAIN_UP,
+        {
+            "op": "click",
+            "sel": ".bk-key-head",
+        },  # the first visit's open key is folded: the brain has the room
         {"op": "wait", "ms": 1500},
         {"op": "eval", "as": "brain", "js": LABEL_RULES},
         {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
@@ -501,7 +507,8 @@ def test_the_default_zoom_keeps_every_label_clear_of_the_others_and_the_ask_bar_
     for name in ("brain", "galaxy"):
         v = out["by"][name]
         assert v["view"] == name
-        assert v["safe"] == {"top": 112, "right": 88, "bottom": 92, "left": 0}, v["safe"]
+        # the open rails (336 px from the stage's edge, at 1280) and 16 px of air on the left; the dock's 88 px on the right
+        assert v["safe"] == {"top": 112, "right": 88, "bottom": 92, "left": 352}, v["safe"]
         labels = v["L"]
         assert [k for k, *_ in labels if k == "tier1"], labels  # the topic names show, as pills
         assert not [k for k, *_ in labels if k == "tier2"], (

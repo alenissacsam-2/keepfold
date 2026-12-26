@@ -151,6 +151,10 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-key-body[hidden] { display: none; }
 .bk-key-toggle { min-height: 36px; padding: 0 11px; font-size: 12px; }
 .bk-key-toggle svg { margin-left: 6px; }
+.bk-key-toggle[hidden] { display: none; }
+.bk-key-head { flex: 0 0 100%; justify-content: space-between; }
+/* the opened key has no pill (its first chip, "Key", folds it): the legend is only the tile's anchor then, with no glass of its own */
+.bk .bk-legend:not([data-folded]) { padding: 0; background: none; box-shadow: none; border: 0; }
 .bk-legend b { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .bk-key-coral { background: var(--bk-coral); box-shadow: 0 0 10px var(--bk-coral); }
 .bk-key-ring { box-sizing: border-box; border: 1.5px solid var(--bk-ring); }
@@ -411,7 +415,8 @@ html[data-input="key"] .bk-more-pop[data-starting-style] { scale: 1; }
 .bk .bk-look-btn[data-on] { box-shadow: inset 0 0 0 1.5px var(--star); }
 /* the pull tab: the edge of the inspector, quiet until pointed at */
 .bk-pull {
-  position: absolute; z-index: 5; right: 0; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 56px; padding: 0;
+  /* half way up the edge, but never so low that it reaches the zoom rail (it stands on the key: its bottom, plus its height --bk-rail-h and a 12 px gap) */
+  position: absolute; z-index: 5; right: 0; top: min(50%, calc(100% - var(--bk-leg-b) - var(--bk-leg-h, 0px) - 10px - var(--bk-rail-h, 208px) - 12px - 28px)); translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 56px; padding: 0;
   border: 1px solid rgb(255 255 255 / 0.12); border-right: 0; border-radius: 8px 0 0 8px; background: rgb(20 25 38 / 0.85); color: #f3f4f6; cursor: pointer;
   transition: background-color 120ms var(--ease-fold), border-color 120ms var(--ease-fold);  /* no width: layout never animates */
 }

@@ -46,8 +46,11 @@ export function labelBudget(labels: Label[], max = 50): Label[] {
 
 /** What the 3D engine frames the brain and the galaxy inside, and where its labels stop: below the title and tools (112 px), above the ask bar (92 px: the bar and its
  *  20 px lift, plus air; labels also keep out of the bar's strip of that height), clear of the dock (88 px). The full view has no header or bar: a margin all round.
- *  A phone's stage is already cut to the free part of the screen (brain.css), so it keeps no margin of its own. */
-export function stageSafe(width: number, full: boolean): Safe {
-  if (full) return { top: 24, right: 88, bottom: 24, left: 0 };
-  return width < 768 ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: 112, right: 88, bottom: 92, left: 0 };
+ *  A phone's stage is already cut to the free part of the screen (brain.css), so it keeps no margin of its own.
+ *  `edge` is how far the open chrome reaches into the stage from its left and right sides, in px (the rails' right edge, the card's or the key's width; Stage3D.tsx): the brain is
+ *  framed beside it with GAP to spare, never under it. The dock's 88 px is the least the right side keeps. */
+export function stageSafe(width: number, full: boolean, edge = { left: 0, right: 0 }): Safe {
+  if (!full && width < 768) return { top: 0, right: 0, bottom: 0, left: 0 };
+  const beside = (px: number) => (px > 0 ? px + GAP : 0);
+  return { top: full ? 24 : 112, right: Math.max(88, beside(edge.right)), bottom: full ? 24 : 92, left: beside(edge.left) };
 }

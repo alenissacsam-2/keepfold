@@ -260,3 +260,65 @@ def test_a_pick_moves_no_header_control_and_the_card_keeps_clear_of_the_key_and_
     ]  # the card ends above the key, and starts below the one-line tools
     assert v["leaving"] == [True, True, 1] and v["gone"] is True, v["leaving"]
     assert out["errors"] == []
+
+
+# ---- the brain frame and the HUD (Stage3D.tsx edges(), camera.ts stageSafe, Legend.tsx, brain.css .bk-pull) ----
+HUD = """(() => {
+  const q = (s) => document.querySelector(s), box = (s) => { const e = q(s); return e && e.getBoundingClientRect(); }, vis = (s) => { const e = q(s); return !!e && e.getClientRects().length > 0; };
+  const st = box('.bk-stage3d'), rails = box('.bk-rails'), pull = box('.bk-pull'), zoom = box('.bk-rail'), body = box('.bk-key-body'), b = q('.brain-host').kfBrain;
+  const apart = (a, c) => a && c && (a.right + 8 <= c.left || c.right + 8 <= a.left || a.bottom + 8 <= c.top || c.bottom + 8 <= a.top); // 8 px of air: touching is not apart
+  return { safe: b.safe, ext: b.extent, stageLeft: st.left, railsRight: rails.right, railsOpen: !q('.bk-rails').hasAttribute('data-folded'),
+    pillShown: vis('.bk-legend > .bk-key-toggle'), cardShown: vis('.bk-key-body'), pullApart: apart(pull, zoom), pull: pull && [pull.left, pull.top, pull.right, pull.bottom], zoom: [zoom.left, zoom.top, zoom.right, zoom.bottom],
+    focus: document.activeElement.className }; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_brain_is_framed_beside_the_open_rails_and_the_key_has_one_control_at_a_time(
+    tmp_path, big
+):
+    out = run(
+        tmp_path,
+        snap(tmp_path, big),
+        [
+            *READY,
+            {"op": "eval", "as": "open", "js": HUD},  # a first visit: the key opens on its own
+            {"op": "click", "sel": ".bk-key-head"},
+            {"op": "wait", "ms": 700},
+            {"op": "eval", "as": "folded", "js": HUD},
+            {
+                "op": "click",
+                "sel": ".bk-rails-toggle",
+            },  # the rails fold: the brain may use their room
+            {"op": "wait", "ms": 700},
+            {"op": "eval", "as": "railFolded", "js": HUD},
+            {"op": "click", "sel": ".bk-legend > .bk-key-toggle"},
+            {"op": "wait", "ms": 700},
+            {"op": "eval", "as": "reopened", "js": HUD},
+        ],
+        width=1440,
+        height=900,
+    )
+    v = out["by"]
+    for name in ("open", "folded"):
+        s = v[name]
+        assert s["railsOpen"], name
+        # the framed stage starts at or right of the rails' right edge, and the picture the engine frames stays out from under them
+        assert s["safe"]["left"] >= s["railsRight"] - s["stageLeft"], s
+        assert s["ext"][0] >= s["safe"]["left"] - 6, s
+        assert s["pullApart"], (
+            name,
+            s["pull"],
+            s["zoom"],
+        )  # the pull tab and the zoom rail do not touch
+    assert (
+        v["open"]["cardShown"] and not v["open"]["pillShown"]
+    )  # the pill is gone while its card is open
+    assert v["open"]["safe"]["right"] >= 352 + 24  # and the brain is framed beside the card
+    assert v["folded"]["pillShown"] and not v["folded"]["cardShown"]
+    assert v["folded"]["safe"]["right"] == 88
+    assert "bk-key-toggle" in v["folded"]["focus"]  # focus followed the control that was pressed
+    assert v["railFolded"]["safe"]["left"] == 0  # a folded rails chip is not a wall
+    assert v["reopened"]["cardShown"] and not v["reopened"]["pillShown"]
+    assert "bk-key-head" in v["reopened"]["focus"]
+    assert out["errors"] == []
