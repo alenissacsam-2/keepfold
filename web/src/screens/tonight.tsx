@@ -305,7 +305,6 @@ function Tonight({ d }: { d: any }) {
     <div className="wu">
       <Activity dep={d} />
       <Today d={d} />
-      <div className="wu-cols">
       <Tile as="section" className="wu-wait" aria-labelledby="wu-five-h">
         <div className="wu-head"><h2 id="wu-five-h" className="t-title">{t('Today’s 5')}</h2></div>
         <QueueView items={items} compact heading={t('Waiting for you')} empty={about > 0
@@ -328,7 +327,6 @@ function Tonight({ d }: { d: any }) {
           {d.tomorrow.length > 0 && <Quiet>{tr('A 2-minute cold check tomorrow: ask any AI app {cmd}.', { cmd: <code>/keepfold review</code> })}</Quiet>}
         </Panel>
       )}
-      </div>
     </div>
   );
 }

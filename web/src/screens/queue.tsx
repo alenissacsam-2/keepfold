@@ -32,7 +32,8 @@ const upNext = (n: number, at: number): number[] => Array.from({ length: n - 1 }
 const LIST_MAX = 8;
 const typing = (el: HTMLElement) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || el.getAttribute('role') === 'radio';
 
-export function QueueView({ items: all, heading, compact, empty }: { items: QItem[]; heading: string; compact?: boolean; empty?: ReactNode }) {
+/** `waiting`: when the page's lead counts fewer cards than the queue holds (the rest "can wait"), the counter counts the same set. */
+export function QueueView({ items: all, heading, compact, empty, waiting }: { items: QItem[]; heading: string; compact?: boolean; empty?: ReactNode; waiting?: number }) {
   useStore(bump);
   const items = inOrder(open(all)); // a card sent to Later draws the line again; an answered one is gone at once
   const root = useRef<HTMLDivElement>(null);
@@ -88,7 +89,7 @@ export function QueueView({ items: all, heading, compact, empty }: { items: QIte
   return (
     <div ref={root} className="rq" data-compact={compact || undefined}>
       <div className="rq-main">
-        <p className="rq-pos t-label t-raw"><span>{heading}</span><span className="t-data">{t('{at} of {of}', { at: String(at + 1), of: String(n) })}</span></p>
+        <p className="rq-pos t-label t-raw"><span>{heading}</span><span className="t-data">{waiting == null ? t('{at} of {of}', { at: String(at + 1), of: String(n) }) : at < waiting ? t('{at} of {of}', { at: String(at + 1), of: String(waiting) }) : t('Can wait')}</span></p>
         <QueueCtx.Provider value={n > 1}>
           <div key={items[at].id} className="rq-stage">{items[at].node}</div>
         </QueueCtx.Provider>

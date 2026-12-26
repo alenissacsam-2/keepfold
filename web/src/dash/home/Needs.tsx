@@ -117,7 +117,7 @@ export default function Needs() {
     <div className="hm-needs-fold" data-closing={!now || undefined} inert={!now}>
       <div className="hm-needs-in">
         <Tile as="section" className="hm-needs" aria-labelledby="needs-h" saving={saves} onKeyDown={onKey}>
-          <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
+          <h2 id="needs-h" className="t-title hm-needs-h">{waiting > 0 ? t('Needs you · {at} of {of}', { at: '1', of: String(Math.min(queue.length, waiting)) }) : t('Needs you')}</h2>
           <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
             <div ref={question} tabIndex={-1} className="hm-q">
               <p className="hm-qtext" data-user-content>{shown.text}</p>

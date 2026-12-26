@@ -130,7 +130,7 @@ function Needs({ d }: { d: any }) {
         </div>
       )}
       {tab === 'tidy' && batch > 0 && <FileAll n={batch} ids={batched.map((c: any) => `chats:${c.pid}`)} cx={cx} />}
-      <QueueView key={tab} items={items} heading={tab === 'tidy' ? t('Tidy chats') : t('Needs you')} empty={<Clear />} />
+      <QueueView key={tab} items={items} waiting={tab === 'about' ? waiting : undefined} heading={tab === 'tidy' ? t('Tidy chats') : t('Needs you')} empty={<Clear />} />
       {chips && tab === 'about' && items.length > 0 && <VocabLegend />}
     </div>
   );

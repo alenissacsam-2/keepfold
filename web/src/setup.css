@@ -167,7 +167,7 @@ table.counts { border-collapse: collapse; font-size: 15px; }
 
 /* ---- premium pass: the welcome guide holds one height, fades its scroll edges, keeps its prompts inside the padding ---- */
 /* the sheet no longer jumps between steps: one height, the body scrolls (a phone is already a full screen) */
-@media (min-width: 600px) { #welcome.dsheet { height: min(680px, calc(100dvh - 32px)); } }
+@media (min-width: 600px) { #welcome.dsheet { height: min(800px, calc(100dvh - 32px)); } } /* 800: step 1 (title, three cards, two switches, More choices) fits a 900 px window without a scroll */
 /* scroll fades: 24 px at an edge that has more to scroll (welcome.tsx sets data-fade-t and data-fade-b from the scroll position) */
 #welcome .dsheet-body { --wg-fade-t: 0px; --wg-fade-b: 0px; mask-image: linear-gradient(to bottom, transparent, #000 var(--wg-fade-t), #000 calc(100% - var(--wg-fade-b)), transparent); }
 #welcome .dsheet-body[data-fade-t] { --wg-fade-t: 24px; }

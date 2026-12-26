@@ -203,7 +203,7 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 /* ---- under 768 px: no sidebar, a 20 px gutter, the tab bar, a bento of two columns ---- */
 @media (max-width: 767.98px) {
   .ks, .ks[data-folded] { --ks-left: 0px; --ks-pad: 20px; }
-  :root { --ks-bottom: calc(70px + 26px + 16px + env(safe-area-inset-bottom, 0px)); --ks-clear: calc(70px + 26px + 48px + env(safe-area-inset-bottom, 0px)); } /* the tab bar's height and lift, the home-bar inset: the job line clears the bar by 16 px, the last tile by 48 */
+  :root, html[data-docked] { --ks-bottom: calc(70px + 26px + 16px + env(safe-area-inset-bottom, 0px)); --ks-clear: calc(70px + 26px + 48px + env(safe-area-inset-bottom, 0px)); } /* html[data-docked] (Home, Study, Chat) must win over its desktop values above; the tab bar's height and lift, the home-bar inset: the job line clears the bar by 16 px, the last tile by 48 */
   .ks::after { display: block; }
   .ks-side, .ks-dock { display: none; }
   .ks-tabs { display: grid; }
