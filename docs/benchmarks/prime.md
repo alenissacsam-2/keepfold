@@ -104,3 +104,87 @@ pass that turns its rows into the scaled score dict (about 70 ms on the worst qu
 `prime.core` (about 25 ms). Candidates, none built: a cached or incremental BM25 for the common
 words; a GC pause around the FTS read (needs a quiet box to measure); skipping the scaled dict
 for the keyword-only path (the walk needs only the raw scores in order).
+
+## E-LAT, 27 Dec 2026: hot postings warm, lowered `hot_df`, a lazy keyword arm
+
+Pre-registered in [prereg/E-LAT.md](prereg/E-LAT.md) before any measurement (13f901da). The
+numbers above (328-345 ms) predate `keepfold.hot` and the G-1 rounds (e7af7def, 10936606), so the
+first step was a fresh baseline on origin/main with the hot entries built: 50,000 synthetic pages
+(`scale_vault`, the vault of scale.md), keyword arm (no embedder), name keys filled, 50
+validation queries (the second half of `_queries(100)`, the first half profiled), `keepfold_prime`
+warm, `scripts/bench_elat.py`.
+
+Baseline (A = origin/main, `hot_df` 5,000, 59 entries, 4.0 MB), per stage, ms over the 50
+validation queries (stage wrappers on):
+
+| stage | p50 | p95 | max |
+|---|---|---|---|
+| `Hot.scores` (numpy BM25 of the hot words) | 1.8 | 15.7 | 21.8 |
+| `Index.fts_scores` (hot or FTS5, with the rowid to id join) | 26.7 | 39.6 | 232.7 |
+| `keyword_arm._scaled` (the above plus the scaled dict) | 33.5 | 57.8 | 243.2 |
+| `_start_scoring` | 40.5 | 72.4 | 250.6 |
+| `_score_candidates` | 13.3 | 47.0 | 73.0 |
+| `_rank` | 58.3 | 134.6 | 274.1 |
+
+What the profile showed: hot.py already scores in 2-22 ms. The cost was the Python that turns
+every hit (up to 39,000) into an id and a scaled dict entry (25-30 ms), and the worst queries
+(300+ ms) were the ones where every word has 500-4,999 pages, so no word is hot and FTS5 reads
+all postings. Not what the brief assumed: the 328-345 ms baseline is stale, and the BM25 scoring
+is not the tail. An exact MaxScore was therefore not built: it would save part of a 2-22 ms step
+and add a bound to keep exact, while the walk's per-hit Python cost is what it removes anyway.
+
+What changed (arm B):
+
+- `hot.HOT_DF_MIN` 5000 to 500 and `HOT_DF_SHARE` 0.02 to 0.01 (still overridden by
+  `index.hot_df`). At 50k pages: 160 entries, 5.8 MB in the store, against 59 and 4.0 MB; building
+  the vault's entries took 3 min 29 s against 3 min 14 s in all (100 primes, 53 scan-thread steps
+  against 60). The first query that meets a word in 500-4,999 pages queues it, as before.
+- `Index.scaled_hits` / `index.scaled_hits.ScaledHits`: the hot postings' exact FTS5 scores kept
+  as numpy arrays and read like the dict `_scaled` built. The keyword-only prune walk
+  (`semantic.rank._pruned_scores`) takes the best hits first in batches (a `numpy` partition) and
+  stops at its own bound; anything that wants every hit (the cosine arm's seeding, covers, explain,
+  `keys()`, `len`) gets the full dict, built once, the same one. A page looked up by id (linked
+  pages the walk dropped, `_match_kind`) is read from the arrays. No score is recomputed: the
+  values are FTS5's bits, so nothing needs a final rescoring.
+- `Index.fts_ids` reads a hot word's pages from its postings (the cover shares, minus words).
+
+Exactness (the kill bar's first half), 50 validation queries, A and B against each other and
+against `SELECT ... ORDER BY bm25(...), id` on the store: top 40 ids and scores of the OR query,
+the scaled arm's top 40, `recall`'s 8 hits and scores, the hit count: max |delta| 0.0, 0 rank
+swaps, 0 queries with any difference, and the sha256 of all 50 prime contexts is equal.
+`tests/test_scaled_hits.py` (10k pages, 200 queries, marked slow, and a small run in the quick loop)
+holds the same for the arm, for `fts_ids`, and for `recall` with and without an embedder.
+
+Latency, interleaved A/B, 5 rounds (a fresh process per arm per round, A then B), keyword arm,
+50 validation queries, ms:
+
+| | A p50 | A p95 | A max | B p50 | B p95 | B max |
+|---|---|---|---|---|---|---|
+| rounds (min to max) | 98 to 103 | 157 to 188 | 307 to 377 | 58 to 65 | 90 to 100 | 102 to 128 |
+| median of rounds | 99.3 | 177.7 | 332 | 60.6 | 93.6 | 109 |
+
+p95 is the 48th of 50. Paired per query (median of 5 rounds, A minus B): median drop 39 ms,
+mean 46 ms, from 20 ms to 246 ms. Stage: the keyword arm (`_scaled`) went from p50 33.5 / p95 57.8
+to 1.1 / 2.0 ms; `_start_scoring` from 40.5 / 72.4 to 7.3 / 11.2; the fresh-process B profile has
+`_rank` at p50 23.5 / p95 53.8.
+
+Kill bar: exactness passed. Latency: the 200 ms p95 bar is met by B (94 ms), and by A on this
+box today too (178 ms, rounds 157 to 188; worst queries 307 to 377 ms are beyond the 48th). The
+alternative bar, a paired median drop of at least 80 ms on the BM25 stage, is not met (the stage
+fell by 32 ms at p50 and 56 ms at p95; the whole prime by a median 39 ms a query), so the claim is: 200 ms met, and the tail
+(max) cut from about 330 ms to about 110 ms. The earlier baseline is stale, so no "from 328-345 ms"
+claim follows from this.
+
+Noise: this box was shared (other builders, about 4 GB free RAM). The rounds' p95 of A spread 157
+to 188 ms (31 ms), of B 90 to 100 ms (10 ms); both arms drift together over the rounds (round 1
+fastest in A, round 5 slowest in A), so the gap is larger than the noise and the sign never flipped.
+
+Fast on (the bench's `FastEmbed`, random 384-dim vectors, the vector store built once; the
+cosine arm then reads every keyword hit): A p50 / p95 = 222 / 544 ms, B 199 / 527 ms (medians of
+5 rounds, paired drop 16 ms). The goal of 300 ms p95 is not reached. Stage profile of B: `_rank`
+p50 181 / p95 569 ms, of which `_start_scoring` 99 / 305 (the cover shares for the query and its
+alias-expanded form, `_unread_ids`) and `_score_candidates` 69 / 255 (`_floored_arms`,
+`_fused_scores`, `_weighted`: dicts over every keyword hit). Random vectors put every cosine under
+the floor, so every hit passes through the cover test: a real model's mix may differ. What would
+cut it: numpy cover shares from the postings (a count per page across the query's terms) and a
+vectorised floor and fusion pass for the cosine arm, both with the same exactness bar.
