@@ -28,7 +28,9 @@ window.__stub['/api/receipts'] = {receipts: [], undo_for: 3600};
 const key = () => (document.querySelector('.rcard') || {dataset: {}}).dataset.key;
 const next = async () => { const k = key(); document.querySelector('.rq-row').click(); for (let i = 0; i < 100 && key() === k; i++) await new Promise((r) => setTimeout(r, 20)); };
 // the walk starts wherever the queue stands and comes back there; its answers are in queue order
-window.__walk = async (fn) => { const [at, n] = document.querySelector('.rq-pos .t-data').textContent.split(' of ').map(Number); const out = []; for (let i = 0; i < n; i++) { out[(at - 1 + i) % n] = fn(document.querySelector('.rcard')); if (n > 1) await next(); } return out; };
+// the counter counts only the lead's waiting set (then "Can wait"), so the line's length is the card plus its list rows plus "and N more"
+const where = () => { const at = Number(document.querySelector('.rq-pos .t-data').textContent.split(' of ')[0]) || 1; const more = document.querySelector('.rq-more'); return [at, 1 + document.querySelectorAll('.rq-row').length + (more ? Number(more.textContent.match(/\\d+/)[0]) : 0)]; };
+window.__walk = async (fn) => { const [at, n] = where(); const out = []; for (let i = 0; i < n; i++) { out[(at - 1 + i) % n] = fn(document.querySelector('.rcard')); if (n > 1) await next(); } return out; };
 window.__goto = async (sel) => { for (let i = 0; i < 40; i++) { if (document.querySelector(sel)) return true; if (!document.querySelector('.rq-row')) return false; await next(); } return false; };
 """
 

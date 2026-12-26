@@ -734,7 +734,7 @@ def test_the_queue_shows_one_card_with_the_rest_in_a_list_and_later_sends_a_card
         ],
     )
     n = out["n"]
-    assert n["pos"] == "1 of 6" and n["count"] == 1
+    assert n["pos"] == "1 of 2" and n["count"] == 1
     assert n["order"] == [
         "pending:p1",
         "pending:p2",
@@ -745,7 +745,7 @@ def test_the_queue_shows_one_card_with_the_rest_in_a_list_and_later_sends_a_card
     ]
     assert n["list"] == ["Line 2", "Line 3", "Line 4", "Line 5", "Old goal"]
     assert n["kinds"][0] == "Waiting for your approval" and n["kinds"][-1] == "Past their end date"
-    assert n["pos2"] == "5 of 6"
+    assert n["pos2"] == "Can wait"
     assert n["list2"] == [
         "Old goal",
         "Line 1",
@@ -755,7 +755,7 @@ def test_the_queue_shows_one_card_with_the_rest_in_a_list_and_later_sends_a_card
     ]  # after the focused card, wrapping round
     assert n["focus"] == "pending:p5"
     # Later: no call; the next card is in its place and Line 5 went to the back of the line
-    assert n["posts"] == [] and n["pos3"] == "5 of 6"
+    assert n["posts"] == [] and n["pos3"] == "Can wait"
     assert n["list3"][0] == "Line 5" and n["focus3"] == "expired:e1"
     assert n["again"] == "pending:p1"
     clean(out)
@@ -767,7 +767,7 @@ def test_a_long_queue_lists_eight_lines_and_says_how_many_more(tmp_path, url):
         tmp_path,
         url + "#review",
         [
-            stub("/api/review", view(pending=cards, count=0, more=12)),
+            stub("/api/review", view(pending=cards, count=12, more=12)),
             {"op": "reload"},
             READY_CARDS,
             N("rows", "document.querySelectorAll('.rq-row').length"),
