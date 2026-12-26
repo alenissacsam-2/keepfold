@@ -98,7 +98,8 @@ def test_an_old_vault_with_removed_kinds_still_loads(root):
         assert "letter" not in home
         assert "error" not in await call("keepfold_reflect")
         me = await call("keepfold_as_me", {"task": "ask for an extension", "audience": "professor"})
-        assert not {"boundaries", "fidelity"} & set(me) and "notes" not in me["self"]
+        # `fidelity` is the as_me trust line (1afc854a), not a removed key; boundaries still are
+        assert "boundaries" not in me and "notes" not in me["self"]
         await call("keepfold_end", {"summary": "done"})
 
     run(root, body)

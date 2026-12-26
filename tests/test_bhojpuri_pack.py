@@ -21,6 +21,8 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
+# The 34 Hindi `nli._core` readings were regenerated on 8f1eb7ec (P1-070 made Hindi है/हैं a
+# clash-rule slot word, so it leaves the content bag); every other reader is unchanged.
 GOLDEN = Path(__file__).parent / "fixtures" / "deva_base.json"
 
 

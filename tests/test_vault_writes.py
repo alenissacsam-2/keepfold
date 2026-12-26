@@ -26,6 +26,8 @@ ALLOWED = {
     "events.py": "the append-only event log: one O_APPEND line per event under the vault lock",
     "app/actions.py": "the Start-at-login file in the user's Startup folder, outside the vault",
     "app/desktop/settings.py": "~/.keepfold/desktop.json, the desktop app's window state",
+    "night/schedule.py": "a temp crontab file in a temp folder, handed to `crontab FILE`, deleted "
+    "at once: the OS scheduler entry lives outside the vault, never a vault file",
     "app/wizard.py": "the Ollama download and its unpacked app under ~/.keepfold (staging + "
     "os.replace), not the vault",
     "app/launch.py": "~/.keepfold/logs, the windowless app's stdout log",

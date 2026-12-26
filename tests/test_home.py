@@ -631,7 +631,13 @@ def test_the_routes_need_the_key_and_private_needs_the_switch(root, monkeypatch)
             assert call(app, "POST", path, {}, token=False)[0] == 401, path
         code, h, _, _ = call(app, "GET", "/api/home")  # the first lays the brain out
         code, v, _, _ = call(app, "GET", "/api/home/version")
-        assert code == 200 and v == {"v": h["v"], "private": False, "update": None, "reads": []}
+        assert code == 200 and v == {
+            "v": h["v"],
+            "private": False,
+            "update": None,
+            "reads": [],
+            "indexing": None,
+        }
         assert {"feed", "next_up", "exams", "brain", "pages"} <= set(h)
         code, d, _, _ = call(app, "GET", f"/api/home/delta?since={h['v']}")
         assert code == 200 and d == {"v": h["v"], "full": False, "sections": {}}
