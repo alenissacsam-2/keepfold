@@ -6,7 +6,7 @@ import Tip from '../Tip';
 type Props = {
   placeholder: string;
   /** show the typing hint at the right (KeyHint) */
-  hint?: boolean;
+  hint?: boolean | 'copies';
   /** Enter, or the send button. Return false to keep the text. */
   onAsk?: (text: string) => void | boolean | Promise<void | boolean>;
   /** Ctrl or Meta Enter, or the plus button. Return false to keep the text. */
@@ -18,11 +18,11 @@ type Props = {
 const mod = () => (typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘' : t('Ctrl'));
 
 /** The one typing hint of the composers: Enter and its second key as keycaps. The Home dock's words are the default; Chat passes shift. */
-export function KeyHint({ shift }: { shift?: boolean }) {
+export function KeyHint({ shift, copies }: { shift?: boolean; copies?: boolean }) {
   const key = (k: string) => <Kbd>{k}</Kbd>;
   return (
     <span className="ks-hint">
-      {shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key(t('Enter')), shift: key(t('Shift')) }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mod()) })}
+      {copies ? tr('{enter} copies a prompt, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mod()) }) : shift ? tr('{enter} sends, {shift}+{enter} for a new line', { enter: key(t('Enter')), shift: key(t('Shift')) }) : tr('{enter} asks, {ctrl}+{enter} keeps', { enter: key(t('Enter')), ctrl: key(mod()) })}
     </span>
   );
 }
@@ -57,7 +57,7 @@ export default function Dock({ placeholder, hint, onAsk, onKeep, inputRef }: Pro
           void run(e.ctrlKey || e.metaKey ? onKeep : onAsk);
         }}
       />
-      {hint && <KeyHint />}
+      {hint && <KeyHint copies={hint === 'copies'} />}
       <button type="button" className="ks-send" aria-label={t('Ask')} disabled={!onAsk} onClick={() => void run(onAsk)}><Icon icon={UpGlyph} size={20} /></button>
     </div>
   );

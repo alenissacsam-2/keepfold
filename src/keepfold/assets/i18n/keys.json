@@ -8636,7 +8636,7 @@
     ],
     "plural": false
   },
-  "Light, dark, or the same as this computer.": {
+  "Light, dark, or System, which follows the sun where you are.": {
     "where": [
       "app"
     ],
@@ -10297,6 +10297,15 @@
     ],
     "plural": false
   },
+  "No model ran; your notes stay here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
     "where": [
       "app"
@@ -11093,7 +11102,7 @@
     ],
     "plural": false
   },
-  "Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.": {
+  "Nothing has come in yet. Import browsing history under Browsing, or chat and note exports under Setup, and each import shows here from queued to done.": {
     "where": [
       "app"
     ],
@@ -14625,15 +14634,6 @@
     ],
     "plural": false
   },
-  "Saved. Home changes the next time you open it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
   "Saved. Your AI apps can use it from now on.": {
     "where": [
       "app",
@@ -14641,6 +14641,15 @@
     ],
     "files": [
       "src/dash/home/ExportOffer.tsx"
+    ],
+    "plural": false
+  },
+  "Saved. Your screens and tools now match.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -22528,6 +22537,16 @@
     "plural": true
   },
   "{enter} asks, {ctrl}+{enter} keeps": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
+    ],
+    "plural": false
+  },
+  "{enter} copies a prompt, {ctrl}+{enter} keeps": {
     "where": [
       "app",
       "dash"

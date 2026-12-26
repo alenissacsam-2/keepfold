@@ -47,8 +47,8 @@ STEPS = """(() => { const bar = document.querySelector('#s-setup .setup-top [rol
 def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_and_a_done_mark(
     tmp_path, url, base
 ):
-    """test_app_js.py :814 and :495 (boot): N of 6 done, a number or the filled glyph per step, Optional beside the optional ones, Done on a finished step,
-    only the first undone step unfolded, the band's Open, Edit, Skip and Hide, a bar cut into 6 segments."""
+    """test_app_js.py :814 and :495 (boot): N of 5 done, a number or the filled glyph per step, Optional beside the optional ones, Done on a finished step,
+    only the first undone step unfolded, the band's Open, Edit, Skip and Hide, a bar cut into 5 segments."""
     assert base["order"] == ["vault", "connect", "embed", "history", "llm"]
     got = {}
     for name, done in {
@@ -69,10 +69,10 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
         "Try it",
     ]  # the "(optional)" is its own chip
     assert (zero["text"], zero["now"], zero["max"], zero["vt"], zero["segs"]) == (
-        "0 of 6 done",
+        "0 of 5 done",
         "0",
-        "6",
-        "0 of 6 done",
+        "5",
+        "0 of 5 done",
         0,
     )
     assert [s["mark"] for s in zero["steps"]] == ["1", "2", "3", "4", "5", "6"] and [
@@ -84,7 +84,7 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
     ][1]["btns"] == [
         ["Open", "Open: Connect AI apps", False]
     ]  # Skip is quiet, Open is an outline button
-    assert (two["text"], two["now"], two["segs"]) == ("2 of 6 done", "2", 2)
+    assert (two["text"], two["now"], two["segs"]) == ("2 of 5 done", "2", 2)
     assert [s["mark"] for s in two["steps"]] == ["", "", "3", "4", "5", "6"] and [
         s["done"] for s in two["steps"]
     ][:2] == [True, True]  # the filled glyph, not a number
@@ -96,9 +96,9 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
         "desc"
     ].startswith("Find notes by meaning. A download of ")
     assert two["steps"][5]["desc"] == "Ask a first question and see what Keepfold knows."
-    # Try it never gets a check (Keepfold cannot see the AI app's chats): all five real steps done reads "5 of 6"
+    # Try it never gets a check (Keepfold cannot see the AI app's chats): all five real steps done reads "5 of 5"
     assert (
-        five["text"] == "5 of 6 done"
+        five["text"] == "5 of 5 done"
         and five["steps"][5]["mark"] == "6"
         and five["steps"][5]["open"] is True
         and five["steps"][5]["btns"] == []

@@ -118,7 +118,7 @@ def test_status_nudge_after_14_days(root):
     _zip(root, days=15)
     row = status.backup_row(root)
     assert row["state"] == "warn" and row["value"] == "last backup 15 days ago"
-    assert row["detail"] == "Run `keepfold backup setup` first, then `keepfold backup`."
+    assert row["detail"] == "Run keepfold backup setup first, then keepfold backup."
     # the row links to the Vault page's Backups row; the command above stays as its help line
     assert row["action"] == {"go": "vault", "label": "Open Backups", "at": "backups-row"}
 

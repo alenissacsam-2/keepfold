@@ -299,7 +299,7 @@ function Setup({ d }: { d: D }) {
   const skipped = (id: string) => (id === 'connect' ? !!d.connect_skipped : st.skipped.has(id));
   const first: string = d.order.find((k: string) => !done[k] && !skipped(k)) || 'finish';
   const ids: string[] = [...d.order, 'finish'];
-  const n = d.order.filter((k: string) => done[k]).length, total = ids.length;
+  const n = d.order.filter((k: string) => done[k]).length, total = d.order.length;
   // a step that goes done on a redraw is said through the live region ("Notes folder done")
   const was = useRef<Record<string, boolean> | null>(null);
   useEffect(() => {

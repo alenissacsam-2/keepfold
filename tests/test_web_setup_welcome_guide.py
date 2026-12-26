@@ -814,7 +814,7 @@ def test_an_empty_setup_answer_throws_nothing_setup_and_the_guide_still_draw_a_r
     clean(out)  # no page error, no CSP report
     v = out["v"]
     assert v[0] == [True, "What will you use Keepfold for?"]
-    assert v[1][0] == "0 of 6 done"
+    assert v[1][0] == "0 of 5 done"
     assert v[1][1] == [
         "Notes folder",
         "Connect AI apps",

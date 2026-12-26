@@ -58,9 +58,9 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
     # the doctor keeps backup.stale()'s English; the row words the same lines through t()
     what = t("never backed up") if age is None else t("last backup {n} days ago", n=age)
     fix = (
-        t("Run `keepfold backup`.")
+        t("Run keepfold backup.")
         if backup.encrypted()
-        else t("Run `keepfold backup setup` first, then `keepfold backup`.")
+        else t("Run keepfold backup setup first, then keepfold backup.")
     )
     # the Vault page has the Back up button; the command stays as the help line
     return make_row(

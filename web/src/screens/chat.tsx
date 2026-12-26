@@ -211,7 +211,7 @@ function Chat({ d }: { d: ChatData }) {
         {lastBot?.quiet && !s.busy && (
           <Tile className="chat-priv" id="chat-quiet">
             <p><Icon icon={Lock} size={18} />{t('Nothing left this computer')}</p>
-            <span className="soft">{t('The model runs here; your notes stay here.')}</span>
+            <span className="soft">{lastBot.off ? t('No model ran; your notes stay here.') : t('The model runs here; your notes stay here.')}</span>
           </Tile>
         )}
         <PastChats chats={chats} id={s.id} />

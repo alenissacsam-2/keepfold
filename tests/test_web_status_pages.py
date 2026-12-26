@@ -105,7 +105,7 @@ def test_the_imports_card_has_a_first_use_line_whose_action_opens_browsing(tmp_p
     assert (
         out["v"][1][0] == "first"
         and out["v"][1][2] == "Open Browsing"
-        and "Import your past history under Browsing" in out["v"][1][1]
+        and "Import browsing history under Browsing" in out["v"][1][1]
     )
 
 

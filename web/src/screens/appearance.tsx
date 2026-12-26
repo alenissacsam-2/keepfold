@@ -44,7 +44,7 @@ function changeBrain(part: Partial<BrainLook>) {
 function Theme() {
   const { mode, set } = useTheme();
   return (
-    <SettingsRow id="row-theme" label={t('Theme')} detail={t('Light, dark, or the same as this computer.')}
+    <SettingsRow id="row-theme" label={t('Theme')} detail={t('Light, dark, or System, which follows the sun where you are.')}
       actions={<Seg label={t('Theme')} value={mode} items={THEMES.map((m) => ({ id: m, label: themeName(m) }))} onChange={(m) => set(m as ThemeMode)} />} />
   );
 }

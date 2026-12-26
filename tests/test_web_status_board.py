@@ -816,7 +816,7 @@ def test_the_backup_row_links_to_the_vault_backups_row_and_keeps_the_command_as_
         "label": "Backup",
         "state": "warn",
         "value": "never backed up",
-        "detail": "Run `keepfold backup setup` first, then `keepfold backup`.",
+        "detail": "Run keepfold backup setup first, then keepfold backup.",
         "action": {"label": "Open Backups", "go": "vault", "at": "backups-row"},
     }
     out = page(
@@ -836,5 +836,5 @@ def test_the_backup_row_links_to_the_vault_backups_row_and_keeps_the_command_as_
     clean(out)
     link, help_line, hash_ = out["v"]
     assert link == [["A", "Open Backups", "#vault"]]
-    assert help_line == "Run `keepfold backup setup` first, then `keepfold backup`."
+    assert help_line == "Run keepfold backup setup first, then keepfold backup."
     assert hash_ == "#settings/vault"

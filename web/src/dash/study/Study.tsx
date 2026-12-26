@@ -119,7 +119,7 @@ export function StudyDock({ onKeep }: { onKeep: (text: string) => Promise<void> 
   useHtmlFlag('docked'); // shell.css: the page leaves room for the dock
   return (
     <Dock
-      placeholder={t('Ask for a quiz, or explain a topic back')} hint onKeep={onKeep}
+      placeholder={t('Ask for a quiz, or explain a topic back')} hint="copies" onKeep={onKeep}
       onAsk={(typed) => {
         const text = typed.startsWith('/') ? typed : '/keepfold ' + typed; // the person's own words, after the command that starts the skill
         return copyText(text);

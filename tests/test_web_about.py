@@ -243,7 +243,7 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
         [
             ev(RAIL),
             chip("My team or company"),
-            wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
+            wt("(" + TOASTS + ").includes('Saved. Your screens and tools now match.')"),
             wait(500),
             ev(LIT),
             ev(RAIL),
@@ -810,7 +810,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             chip("My team or company"),
             wait(400),
             none,
-            wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
+            wt("(" + TOASTS + ").includes('Saved. Your screens and tools now match.')"),
             wait(500),
             none,
             *OPEN_PICKS,

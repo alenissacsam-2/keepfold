@@ -141,7 +141,7 @@ function Work({ rows }: { rows: Row[] }) {
     <Panel title={t('Imports, clips and chats')} id="work" note={items.length ? String(items.length) : undefined}>
       {items.length === 0 && (
         <Empty kind="first" action={<Button onClick={() => show('browse', true)}>{t('Open Browsing')}</Button>}>
-          {t('Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.')}
+          {t('Nothing has come in yet. Import browsing history under Browsing, or chat and note exports under Setup, and each import shows here from queued to done.')}
         </Empty>
       )}
       {items.map((x) => (
