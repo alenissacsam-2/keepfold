@@ -545,6 +545,15 @@
     ],
     "plural": false
   },
+  "Add folder rule": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Add goal": {
     "where": [
       "app"
@@ -5402,6 +5411,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/screens/vault.tsx"
     ],
     "plural": false
@@ -10411,6 +10421,15 @@
     ],
     "files": [
       "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
+  "No space yet. Add a folder rule below to make one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -15933,7 +15952,8 @@
       "app"
     ],
     "files": [
-      "src/SpaceSlot.tsx"
+      "src/SpaceSlot.tsx",
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -15952,7 +15972,17 @@
       "app"
     ],
     "files": [
-      "src/screens/business.tsx"
+      "src/screens/business.tsx",
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -22155,6 +22185,15 @@
     ],
     "plural": false
   },
+  "which pages each AI app may read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "wrong": {
     "where": [
       "app",
@@ -22197,6 +22236,15 @@
       "src/actions.tsx"
     ],
     "plural": true
+  },
+  "{app} may read {space}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
   },
   "{app} memories": {
     "where": [
@@ -22500,6 +22548,15 @@
     ],
     "files": [
       "src/shell/Dock.tsx"
+    ],
+    "plural": false
+  },
+  "{folder} holds {space}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },

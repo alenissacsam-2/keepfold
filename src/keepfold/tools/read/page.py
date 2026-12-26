@@ -158,7 +158,7 @@ class PageTools:
     def _read_person(self, id: str) -> dict[str, Any]:
         """A people page: refused when private and this chat read outside text."""
         p = people.get(self.vault, id)
-        if p is None:
+        if p is None or not self._may_read_person(id):  # one answer for gone and not in its space
             raise VaultError("unknown_id", f"No people page '{id}'.")
         private = is_private(self.vault.read("person", p["id"][len(people.PREFIX) :]))
         # outside text is in this chat (a read may run with no session open)
@@ -235,8 +235,12 @@ class PageTools:
     def _read_raw(self, rel: str) -> dict[str, Any]:
         """A raw source (`raw/...`) a resource page names: its text if it is .md or .txt, else
         only its size. The text is outside text, so the session is exposed."""
+        self._refresh_index()  # `_raw_owner` looks among the pages this client may see
         p = self._raw_path(rel)
-        private = any(
+        owner = self._raw_owner(p)
+        # a page it may not see names no owner here: the file's own folder decides (its spaces)
+        unseen = owner is None and not self._may_read_page(rel)
+        private = unseen or any(
             is_private(n)
             and n.fields.get("source")
             and _same_file(self.vault.root / str(n.fields["source"]), p)
@@ -247,7 +251,6 @@ class PageTools:
                 "unknown_id", f"{rel} does not exist; check the resource's source field."
             )
         og = self._origin()  # the page whose `source` is this file says whose text it is
-        owner = self._raw_owner(p)
         out = {
             "id": rel,
             "kind": "raw",

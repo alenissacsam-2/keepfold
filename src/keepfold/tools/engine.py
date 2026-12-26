@@ -23,6 +23,7 @@ from keepfold import (
     retrieval,
     seams,
     share,
+    spaces,
     taint,
     trust,
     vault_format,
@@ -226,6 +227,7 @@ class Engine:
         if self.over_mcp and not self.app_clicks and idx is not None:
             out |= self._withheld_lessons(idx)
             out |= trust.pages(self.vault, self.log.view())  # pages an untrusted app wrote
+            out |= self._space_held(idx)
         if (scopes := self._scopes()) is not None:
             out |= {p.stem for p in self.vault.note_paths("me")}
             books = getattr(idx, "playbook_scopes", {})
@@ -234,6 +236,33 @@ class Engine:
             idx.save = False  # its empty view must not replace the vault's shared snapshot
             out |= set(idx._ids.values())
         return out
+
+    def _narrowed(self) -> bool:
+        """Is this MCP client narrowed to some spaces (keepfold.spaces)? Never the owner's own
+        clicks, and never an app no rule names."""
+        return (
+            self.over_mcp
+            and not self.app_clicks
+            and spaces.narrowed(self.vault, self.sessions.client)
+        )
+
+    def _space_held(self, idx: Index | None = None) -> frozenset[str]:
+        """The pages outside the spaces this client is narrowed to. `idx`: the index asking,
+        else this server's (waited for)."""
+        if not self._narrowed():
+            return frozenset()
+        return spaces.withheld(self.vault, (idx or self.index).space_marks, self.sessions.client)
+
+    def _may_read_page(self, rel: str, own=None) -> bool:
+        """May this MCP client get the page at `rel` (`own`: its `space:` field) in its spaces?
+        For the readers that do not go through the index: a people page, a raw source."""
+        return not self._narrowed() or spaces.may_read(self.vault, self.sessions.client, rel, own)
+
+    def _may_read_person(self, pid: str) -> bool:
+        """`_may_read_page` for the people page `people/<slug>`."""
+        slug = pid[len(people.PREFIX) :]
+        rel = self.vault.path_for("person", slug).relative_to(self.vault.root).as_posix()
+        return self._may_read_page(rel, self.vault.read("person", slug).fields.get("space"))
 
     def _withheld_lessons(self, idx: Index) -> frozenset[str]:
         """The playbooks lesson_health.withheld names (hurt outweighs helped, evidence
@@ -636,8 +665,8 @@ class Engine:
     def _hidden(self) -> set[str]:
         """This client's scoped view (the access gate, viewer "mcp"): the ids it may not see.
         Private subjects and what sits under them, private mistakes and mistakes about them
-        (planner.hidden), and the me/ pages this role withholds."""
-        return planner.hidden(self.vault, self.catalog) | self._withheld()
+        (planner.hidden), the me/ pages this role withholds and the pages outside its spaces."""
+        return planner.hidden(self.vault, self.catalog) | self._withheld() | self._space_held()
 
     def _sees(self, id: str, hide: set[str] | None = None) -> bool:
         """May this MCP client see the study item `id` (a concept, area, domain or mistake)?

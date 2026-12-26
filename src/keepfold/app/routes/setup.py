@@ -429,6 +429,7 @@ class SetupRoutes:
                 "packs": self.kept("packs", lambda: self._packs(v), idmask.active()),
                 "profiles": profiles.load(v),
                 "untrusted": sorted(trust.load(v)),
+                "spaces": self._spaces(v),
                 "scopes": list(access.SCOPES),
             }
         return {
@@ -509,6 +510,27 @@ class SetupRoutes:
         try:
             return {"untrusted": trust.set_trusted(self._vault(), app, on)}
         except VaultError as e:  # the app's own name, a blank name, too many: the owner's input
+            raise ValueError(str(e)) from e
+
+    @staticmethod
+    def _spaces(v, data: dict | None = None) -> dict:
+        """The owner's spaces (keepfold.spaces) and every space name they have made."""
+        from keepfold import index_ro, spaces
+
+        data = spaces.load(v) if data is None else data
+        return {**data, "names": spaces.names(data, index_ro.space_marks(v.root))}
+
+    def spaces_set(self, body: dict) -> dict:
+        """Which spaces each AI app may read and which folders hold a space, saved from the
+        app only (never from MCP input); undone by saving fewer rules."""
+        from keepfold import spaces
+        from keepfold.vault import VaultError
+
+        if not isinstance(body, dict) or set(body) != {"folders", "apps"}:
+            raise ValueError("send folders and apps only.")
+        try:
+            return {"spaces": self._spaces(self._vault(), spaces.save(self._vault(), body))}
+        except VaultError as e:  # the owner's input: a plain message
             raise ValueError(str(e)) from e
 
     def connect_plan(self, body: dict) -> dict:

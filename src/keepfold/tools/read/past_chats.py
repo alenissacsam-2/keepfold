@@ -18,6 +18,16 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
 
+# keepfold.spaces: past chats are in no space, so an app limited to some spaces gets none
+NOT_IN_SPACE = {
+    "error": "not_in_space",
+    "message": "Past chats belong to no space, so this app, which the user limited to some "
+    "spaces, does not get them.",
+    "next": "Do not retry; the user can change this in the Keepfold app under Connect AI apps, "
+    "Advanced.",
+}
+
+
 def _serve_bundle_titles(bundle: dict) -> None:
     """Hub and concept titles and the path are note text: serve them wrapped, cut short."""
     for h in bundle["hubs"]:
@@ -45,6 +55,8 @@ class ChatTools:
     ) -> dict[str, Any]:
         """The user's chats with other AI apps: `list` the ones not yet saved, `read` one part
         of one, or `harvest` the next bundle of imported chats."""
+        if self._narrowed():
+            return dict(NOT_IN_SPACE)
         if action == "harvest":
             return self._harvest(id)
         if action == "list":

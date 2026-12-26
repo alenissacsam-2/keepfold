@@ -154,11 +154,14 @@
   "src/screens/connect.tsx": [
     "cn-need",
     "keepfold-skill.zip",
+    "notes",
     "pack-{}",
     "pf-{}-{}",
     "primary",
     "secondary",
-    "tr-{}"
+    "sp-{}-{}",
+    "tr-{}",
+    "Work"
   ],
   "src/screens/llm.tsx": [
     "llm-need",

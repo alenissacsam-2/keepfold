@@ -3411,5 +3411,11 @@
     "one": "{n} लाइन",
     "other": "{n} लाइनें"
   },
-  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day} को 5 में से {n}, पिछले 2 हफ़्तों की आख़िरी रीडिंग।"
+  "{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.": "{what}: {day} को 5 में से {n}, पिछले 2 हफ़्तों की आख़िरी रीडिंग।",
+  "Add folder rule": "फ़ोल्डर नियम जोड़ें",
+  "No space yet. Add a folder rule below to make one.": "अभी कोई स्पेस नहीं है। नीचे फ़ोल्डर नियम जोड़कर एक बनाएँ।",
+  "Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.": "स्पेस आपके पेज को अलग रखते हैं: स्कूल, काम, परिवार या आपके अपने नाम। जिन स्पेस को कोई ऐप पढ़ सकता है, उन पर टिक करें। कुछ भी टिक न हो तो वह आज की तरह सब कुछ पढ़ता है; कुछ टिक हों तो वह सिर्फ़ वही पढ़ता है और उसे पुरानी चैट नहीं मिलतीं। कोई पेज नीचे के फ़ोल्डर नियम से या पेज के ऊपर की space: पंक्ति से किसी स्पेस में होता है।",
+  "which pages each AI app may read": "हर AI ऐप कौन से पेज पढ़ सकता है",
+  "{app} may read {space}": "{app} {space} पढ़ सकता है",
+  "{folder} holds {space}": "{folder} में {space} है"
 }
