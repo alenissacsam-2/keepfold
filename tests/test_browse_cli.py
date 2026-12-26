@@ -585,3 +585,32 @@ def test_idle_missing_tool(monkeypatch, platform):
     monkeypatch.setattr(titles, "_query", lambda args: None)
     assert titles.idle_seconds() is None
     assert titles.idle() is False
+
+
+def test_parse_pmset():
+    from keepfold.browse import titles
+
+    assert titles.parse_pmset("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1) 80%") is True
+    assert titles.parse_pmset("Now drawing from 'Battery Power'\n") is False
+    assert titles.parse_pmset("nothing") is None and titles.parse_pmset(None) is None
+
+
+def test_parse_power_supplies():
+    from keepfold.browse import titles
+
+    f = titles.parse_power_supplies
+    assert f([("Mains", "1"), ("Battery", "")]) is True
+    assert f([("Mains", "0"), ("Battery", "")]) is False
+    assert f([("Battery", "")]) is False
+    assert f([("Mains", "0")]) is True  # no battery: a desktop
+    assert f([]) is True
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_plugged_in_never_raises(monkeypatch, platform):
+    from keepfold.browse import titles
+
+    monkeypatch.setattr(titles.sys, "platform", platform)
+    monkeypatch.setattr(titles, "_query", lambda args: None)  # never a real pmset
+    monkeypatch.setattr(titles, "_read_supplies", lambda: [("Mains", "1")])
+    assert titles.plugged_in() is (platform == "linux")

@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, deque
+from pathlib import Path
 
 BATCH = 25
 CAP = 300  # texts per background pass
@@ -128,12 +129,53 @@ def idle(min_s: float = IDLE_S) -> bool:
     return s is not None and s >= min_s and not full_screen()
 
 
+def parse_pmset(text: str | None) -> bool | None:
+    """`pmset -g ps`: "Now drawing from 'AC Power'" is True, 'Battery Power' False, else None."""
+    m = re.search(r"Now drawing from '([^']*)'", text or "")
+    return None if m is None else m.group(1) == "AC Power"
+
+
+def parse_power_supplies(supplies: list[tuple[str, str]]) -> bool:
+    """Linux /sys/class/power_supply as (type, online) pairs: a Mains supply online means plugged;
+    otherwise a Battery means unplugged; no battery (or no supply at all) counts as plugged, like
+    a Windows PC with no battery."""
+    if any(kind == "Mains" and online == "1" for kind, online in supplies):
+        return True
+    return not any(kind == "Battery" for kind, _ in supplies)
+
+
+def _read_supplies() -> list[tuple[str, str]]:
+    out = []
+    for d in sorted(Path("/sys/class/power_supply").glob("*")):
+        try:
+            kind = (d / "type").read_text().strip()
+        except OSError:
+            continue
+        try:
+            online = (d / "online").read_text().strip()
+        except OSError:
+            online = ""  # a battery has no `online` file
+        out.append((kind, online))
+    return out
+
+
+def _plugged_in_unix() -> bool:
+    try:
+        if sys.platform == "darwin":
+            return bool(parse_pmset(_query(["pmset", "-g", "ps"])))
+        if sys.platform.startswith("linux"):
+            return parse_power_supplies(_read_supplies())
+    except OSError, ValueError:
+        pass
+    return False
+
+
 def plugged_in() -> bool:
     """On mains power (a PC with no battery counts); False where it cannot tell, as `idle`.
-    shortcut: Windows only (GetSystemPowerStatus); Mac and Linux say False, so their night file
-    pass waits for a loaded model; add pmset / sysfs when someone runs it there."""
+    Windows: GetSystemPowerStatus; macOS: `pmset -g ps`; Linux: /sys/class/power_supply.
+    shortcut: a Linux machine on a sysfs-less kernel counts as plugged; add upower if reported."""
     if sys.platform != "win32":
-        return False
+        return _plugged_in_unix()
 
     class STATUS(ctypes.Structure):
         _fields_ = [
