@@ -68,7 +68,7 @@ function Edition({ d }: { d: Data }) {
   const pick = async (v: string) => {
     const old = ed;
     setEd(v);
-    if (!(await aboutDo('/api/about/edition', { edition: v }, t('Saved. Your screens and tools now match.')))) setEd(old);
+    if (!(await aboutDo('/api/about/edition', { edition: v }, t('Saved. Your screens now match.')))) setEd(old);
   };
   return (
     <Panel title={t('What you use Keepfold for')} id="about-edition">
