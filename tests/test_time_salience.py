@@ -8,6 +8,7 @@ import json
 
 import pytest
 from conftest import events, run
+from test_patch_relay_guards import serve
 from test_review import ago, app, changes, today  # noqa: F401  (app is a fixture)
 from test_review_auto import commit, live, page, past, tidy
 from test_review_conflicts import cid
@@ -90,6 +91,7 @@ def test_a_line_that_replaces_another_says_since_and_no_served_text_does(root):
     }
 
     async def body(call):
+        await call("keepfold_prime", {"prompt": "I write code in Helix now, not Vim"})  # the yes
         await call(
             "keepfold_patch", {**p, "text": "- Writes code in Helix", "supersedes": [f"^{old}"]}
         )
@@ -99,7 +101,7 @@ def test_a_line_that_replaces_another_says_since_and_no_served_text_does(root):
         got = json.dumps(await call("keepfold_prime", {"prompt": "which editor writes code"}))
         assert "Helix" in got and "(since" not in got
 
-    run(root, body)
+    serve(root, body)  # a Claude app: its prime logs the user turn that evidences the yes
     rows = live(root, "preferences")
     assert [claims.since(t) for t in rows if t.startswith("Writes code")] == [today()]
     assert [claims.since(t) for t in rows if t.startswith("Reads papers")] == [None]  # new

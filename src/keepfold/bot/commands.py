@@ -117,7 +117,7 @@ COMMANDS = {
     "/review": _review,
     "/stop": _stop,
     "/ask": _ask,
-    "/find": _ask,  # the name CHANGELOG 0.22.0 promised; same search
+    "/find": _ask,  # the name the changelog promised; same search
     "/start": lambda app, st, arg: HELP,
     "/help": lambda app, st, arg: HELP,
 }
