@@ -128,7 +128,9 @@ def test_the_tail_rows_are_twelve_columns_and_stretch(tmp_path, url):
     )
     b = out["by"]["b"]
     people, asked, pair, back = b["hm-people"], b["hm-asked"], b["hm-pair"], b["hm-back"]
-    tasks = b["hm-tasks"]  # the Tasks tile (xb2) takes the 5 beside the pair; Back, alone, fills its row
+    tasks = b[
+        "hm-tasks"
+    ]  # the Tasks tile (xb2) takes the 5 beside the pair; Back, alone, fills its row
     assert _near(people[1], asked[1]), "one row, one top"
     assert (
         people[3] <= asked[3]

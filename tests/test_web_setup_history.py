@@ -257,7 +257,10 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
     assert (
         up["h"]["Content-Type"] == "application/octet-stream"
         and up["h"]["X-Keepfold-Name"] == "my%20export.zip"
-        and "X-Keepfold-Token" in up["h"]  # still sent; the page opened by the ?t= link now holds no key (939c748d: the HttpOnly cookie carries it), so it is empty
+        and "X-Keepfold-Token"
+        in up[
+            "h"
+        ]  # still sent; the page opened by the ?t= link now holds no key (939c748d: the HttpOnly cookie carries it), so it is empty
     )
     assert v[0][1:] == [
         "Adding my export.zip…",
