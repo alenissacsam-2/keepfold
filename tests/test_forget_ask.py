@@ -292,3 +292,25 @@ def test_doctor_says_whether_a_yes_in_chat_can_confirm(root):
         (root / ".keepfold").mkdir(exist_ok=True)
         (root / forget_ask.LINK).write_text(json.dumps({"how": how, "ts": 1}), encoding="utf-8")
         assert doctor.check_forget_by_chat(root)[:2] == (status, "Forget by chat")
+
+
+def test_the_all_profile_proposes_through_keepfold_patch(root, monkeypatch):
+    """`all` has no keepfold_write; keepfold_patch(op=forget) holds the same proposal."""
+    line = _setup(root)
+    box = {}
+
+    async def body(call):
+        box["many"] = await call("keepfold_patch", {"op": "forget", "ids": ["lc-1", line]})
+        box["one"] = await call("keepfold_patch", {"op": "forget", "id": "lc-167"})
+        box["bad"] = await call("keepfold_patch", {"op": "retire"})
+
+    run(root, body)
+    assert box["many"]["queued"] and box["many"]["changed"] is False
+    assert [c["id"] for c in box["one"]["candidates"]] == ["lc-167"]
+    assert box["bad"]["error"]
+    assert (root / "problems/lc-1.md").exists() and "tabs for indentation" in _live_prefs(root)
+    assert box["many"]["proposal"] in forget_ask.read(Vault(root))
+    _hook(root, monkeypatch, "yes " + "and so on " * 5)  # not an answer: nothing is removed
+    assert (root / "problems/lc-1.md").exists()
+    _hook(root, monkeypatch, "yes")
+    assert not (root / "problems/lc-1.md").exists()  # only the user's own yes releases it

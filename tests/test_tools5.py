@@ -282,9 +282,9 @@ def test_route():
 def test_write_takes_add_and_patch_arguments(root):
     schemas = input_schemas(build_server(Vault(root)))
     write, add, patch = (schemas[f"keepfold_{n}"]["properties"] for n in ("write", "add", "patch"))
-    assert set(write) == set(add) | set(patch) | {"ids"}  # ids: op="forget"'s own
+    assert set(write) == set(add) | set(patch)  # ids and forget are shared now
     assert write["kind"]["enum"] == add["kind"]["enum"]
-    assert write["op"]["enum"] == ["create", *patch["op"]["enum"], "forget"]
+    assert write["op"]["enum"] == ["create", *patch["op"]["enum"]]
 
 
 def test_write_from_python_dispatches(root):

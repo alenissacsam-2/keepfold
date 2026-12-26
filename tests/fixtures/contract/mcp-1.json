@@ -1325,12 +1325,20 @@
     "inputSchema": {
      "properties": {
       "id": {
+       "default": "",
        "type": "string"
+      },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "key": {
        "type": "string"
       },
       "op": {
+       "default": "append_to_section",
        "enum": [
         "append_to_section",
         "set_field",
@@ -1338,7 +1346,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },
@@ -1364,10 +1373,6 @@
        "type": "boolean"
       }
      },
-     "required": [
-      "id",
-      "op"
-     ],
      "type": "object"
     }
    },
@@ -2007,12 +2012,20 @@
     "inputSchema": {
      "properties": {
       "id": {
+       "default": "",
        "type": "string"
+      },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "key": {
        "type": "string"
       },
       "op": {
+       "default": "append_to_section",
        "enum": [
         "append_to_section",
         "set_field",
@@ -2020,7 +2033,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },
@@ -2046,10 +2060,6 @@
        "type": "boolean"
       }
      },
-     "required": [
-      "id",
-      "op"
-     ],
      "type": "object"
     }
    },
@@ -2668,12 +2678,20 @@
     "inputSchema": {
      "properties": {
       "id": {
+       "default": "",
        "type": "string"
+      },
+      "ids": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "key": {
        "type": "string"
       },
       "op": {
+       "default": "append_to_section",
        "enum": [
         "append_to_section",
         "set_field",
@@ -2681,7 +2699,8 @@
         "revise",
         "retire",
         "reject",
-        "set_topics"
+        "set_topics",
+        "forget"
        ],
        "type": "string"
       },
@@ -2707,10 +2726,6 @@
        "type": "boolean"
       }
      },
-     "required": [
-      "id",
-      "op"
-     ],
      "type": "object"
     }
    },

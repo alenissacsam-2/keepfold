@@ -12,6 +12,7 @@ from keepfold import (
     access,
     chats,
     claims,
+    forget_ask,
     loops,
     notme,
     planner,
@@ -167,7 +168,7 @@ class PatchTool:
 
     def keepfold_patch(
         self,
-        id: str,
+        id: str = "",
         op: Literal[
             "append_to_section",
             "set_field",
@@ -176,7 +177,8 @@ class PatchTool:
             "retire",
             "reject",
             "set_topics",
-        ],
+            "forget",
+        ] = "append_to_section",
         target: str = "",
         text: str = "",
         key: str | None = None,
@@ -185,10 +187,15 @@ class PatchTool:
         supersedes: list[str] | None = None,
         ctx: Context | None = None,
         click: Annotated[ElicitationResult[_Yes], Resolve(_ask_click)] = None,
+        ids: list[str] | None = None,
     ) -> dict[str, Any]:
         """Change one page by an operation. The call passes each step of `_steps` in order: a
         step may refuse it, queue it as a line that waits for the user's Approve, or finish it
         (a decline, a revise or retire); a call that gets through is written and described."""
+        if op == "forget":  # the "all" profile's way to propose one, as keepfold_write(op=forget)
+            return forget_ask.propose(self, ids or ([id] if id else None), text)
+        if not id:
+            raise invalid(f"{op} needs id.")
         self._refuse_unseen(id)  # a page outside the app's spaces reads as a missing one
         kind, nid = self._note_ref(id)
         call = _Patch(
