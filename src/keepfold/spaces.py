@@ -23,6 +23,7 @@ from collections.abc import Mapping
 
 from keepfold import profiles
 from keepfold.vault import Vault, invalid
+from keepfold.vault.handle import logical
 
 PATH = ".keepfold/spaces.json"
 MAX_FOLDERS, MAX_APPS, MAX_SPACES = 50, 30, 20  # rules, apps, spaces one app may read
@@ -124,9 +125,13 @@ def space_of(rel: str, own: str | None, rules: list[tuple[str, str]]) -> str | N
     else the longest folder rule of `rules` ((folder, space) pairs, as `key`s) holding it."""
     if own is not None:
         return key(own)
-    low = rel.casefold()
+    # a rule names a folder as the user sees it: the legacy name (`notes`) also holds the rooms
+    # layout's `4-knowledge/notes/`, so both forms of the page's path are tried
+    paths = {rel.casefold(), logical(rel).casefold()}
     best = max(
-        (r for r in rules if low.startswith(r[0] + "/")), key=lambda r: len(r[0]), default=None
+        (r for r in rules if any(p.startswith(r[0] + "/") for p in paths)),
+        key=lambda r: len(r[0]),
+        default=None,
     )
     return best[1] if best else None
 
@@ -151,7 +156,7 @@ def _rule_keys(data: dict) -> list[tuple[str, str]]:
 
 def _hidden(rel: str, own: str | None, rules: list[tuple[str, str]], ok: frozenset[str]) -> bool:
     """Is the page at `rel` outside the spaces `ok`? A me/ page is never (see the module)."""
-    return not rel.startswith("me/") and space_of(rel, own, rules) not in ok
+    return not logical(rel).startswith("me/") and space_of(rel, own, rules) not in ok
 
 
 def narrowed(vault: Vault, client: str | None) -> bool:

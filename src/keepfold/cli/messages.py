@@ -198,7 +198,7 @@ I18N_KEYS = (
     "git has no user.email here, so session commits fail and `keepfold undo` does nothing",
     "A git command may still be running. If none is, Keepfold removes a lock older than 10 minutes by itself, or delete .git/index.lock in the vault.",
     "A damaged file is deleted and refolded at the next use.",
-    "A sync tool can copy the file apart from its -wal and corrupt it: move the vault out of the synced folder, or set KEEPFOLD_INDEX=memory.",
+    "A sync tool can copy the file apart from its -wal and corrupt it: move the vault out of the synced folder, set `index: {local_cache: on}` in config.yaml to keep the caches on this computer, or set KEEPFOLD_INDEX=memory.",
     "They hold note text and are deleted at the next start; `keepfold index rebuild` deletes them now.",
     "Search still works and is exact; only a very large vault is slower.",
     "older than this Keepfold",

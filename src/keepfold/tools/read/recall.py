@@ -260,10 +260,10 @@ class RecallTools:
         lines = "\n".join(
             f"- [[{h['id']}]] {origin.neutral(str(h['title']))}{copies.note(h)} "
             + origin.tag(og(h["id"]))
-            + tags[h["id"]]
             + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
             + (" (from outside text)" if h["id"] in call.outside else "")
             + (" (outside the dates asked)" if h.get("outside") else "")
+            + tags[h["id"]]  # after the origin's own labels, before the text
             + cascade.line(call.asks.get(h["id"]))
             + (f" — {origin.neutral(str(h['summary']))}" if h["summary"] else "")
             + ("" if call.check else self._excerpt(h, og))

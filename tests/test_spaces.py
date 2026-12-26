@@ -628,3 +628,18 @@ def test_a_narrowed_app_cannot_make_a_problem_through_a_log_and_a_missing_one_re
         out["error"] == "unknown_id"
         and not (v.root / "problems" / "a-brand-new-problem.md").exists()
     )
+
+
+def test_rooms_layout_paths_read_as_their_legacy_folders():
+    """A rooms vault keeps me/ and notes in room folders (`1-me/`, `8-episodes/notes/`): the me/
+    exemption and a rule written as `notes` must hold for those paths too."""
+    from keepfold import spaces
+    from keepfold.vault import Vault
+
+    note, me, concept = (Vault.ROOM_DIRS[k] for k in ("note", "me", "concept"))
+    rules = [(spaces.key("notes"), spaces.key("School"))]
+    school = frozenset({spaces.key("School")})
+    assert spaces.space_of(f"{note}/a.md", None, rules) == spaces.key("School")
+    assert not spaces._hidden(f"{note}/a.md", None, rules, school)
+    assert not spaces._hidden(f"{me}/core.md", None, rules, school)  # me/ is never in a space
+    assert spaces._hidden(f"{concept}/x.md", None, rules, school)

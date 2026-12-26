@@ -206,7 +206,7 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     # (Claude Desktop, Claude Code: "not installed" here), import shapes ("no imported
     # pages"), sync conflict copies, the search index store's mode ("not built yet"), File guard
     # ("off")
-    assert r.output.count("PASS") == 39
+    assert r.output.count("PASS") == 40  # + "Cache location" (xb4)
     assert "PASS  Sync conflict copies: none" in r.output
     assert "WARN  Search model" in r.output  # the tmp home has no model
     subprocess.run(["git", "-C", str(vault), "remote", "add", "origin", "x"], check=True)

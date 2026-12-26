@@ -32,6 +32,7 @@ ALLOWED = {
     "study.py",
     "engine.py",
     "xray.py",  # `me/<page>` ids
+    "spaces.py",  # `me/` and folder rules over logical() paths
 }
 
 

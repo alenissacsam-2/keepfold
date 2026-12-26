@@ -411,12 +411,12 @@ html[data-input="key"] .bk-more-pop[data-starting-style] { scale: 1; }
 .bk .bk-look-btn[data-on] { box-shadow: inset 0 0 0 1.5px var(--star); }
 /* the pull tab: the edge of the inspector, quiet until pointed at */
 .bk-pull {
-  position: absolute; z-index: 5; right: 0; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 56px; padding: 0;
+  position: absolute; z-index: 5; right: 0; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 56px; padding: 0;
   border: 1px solid rgb(255 255 255 / 0.12); border-right: 0; border-radius: 8px 0 0 8px; background: rgb(20 25 38 / 0.85); color: #f3f4f6; cursor: pointer;
-  transition: width 160ms var(--ease-fold), background-color 120ms var(--ease-fold), border-color 120ms var(--ease-fold);
+  transition: background-color 120ms var(--ease-fold), border-color 120ms var(--ease-fold);  /* no width: layout never animates */
 }
-@media (hover: hover) and (pointer: fine) { .bk-pull:hover { width: 28px; border-color: rgb(255 255 255 / 0.28); background: rgb(28 34 50 / 0.95); } }
-.bk-pull:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; width: 28px; }
+@media (hover: hover) and (pointer: fine) { .bk-pull:hover { border-color: rgb(255 255 255 / 0.28); background: rgb(28 34 50 / 0.95); } }
+.bk-pull:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (max-width: 767.98px) { .bk-pull { display: none; } }
 @media (forced-colors: active) { .bk-pull { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border-color: ButtonText; } }
 /* the bottom fade: the brain and the galaxy end in the page's own night above the ask bar, so nothing shows through under the bar */
