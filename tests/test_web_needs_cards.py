@@ -492,7 +492,9 @@ def test_guess_chip_on_inferred_lines_and_the_lead_counts_them(tmp_path, url):
         ["//forget: tabs", []],
         ["Uses tabs", chip],
     ]
-    assert n["lead"] == "6 need you. 4 are guesses."
+    assert (
+        n["lead"] == "1 needs you. 5 can wait. 4 are guesses."
+    )  # the badge's count, the other five wait
     assert n["round"] == ["0px", True]  # plain text beside the title, not a bordered capsule (T6)
     clean(out)
 

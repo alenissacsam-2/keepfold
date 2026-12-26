@@ -456,13 +456,13 @@ def test_the_needs_card_has_one_meta_line(tmp_path, url):
             until("!!document.querySelector('.hm-needs')"),
             E(
                 "first",
-                "[...document.querySelectorAll('.hm-needs .hm-qkind')].map((e) => e.textContent)",
+                "[...document.querySelectorAll('.hm-needs .hm-qkind:not(.hm-qchange):not(.hm-qmore)')].map((e) => e.textContent)",
             ),
             click(".hm-later"),
             U("next", "document.querySelector('.hm-qtext').textContent.startsWith('You prefer')"),
             E(
                 "second",
-                "[...document.querySelectorAll('.hm-needs .hm-qkind')].map((e) => e.textContent)",
+                "[...document.querySelectorAll('.hm-needs .hm-qkind:not(.hm-qchange):not(.hm-qmore)')].map((e) => e.textContent)",
             ),
         ],
         init=app(student(), NEEDS),
@@ -521,7 +521,7 @@ def test_y_n_and_s_act_only_while_focus_is_inside_the_needs_card(tmp_path, url):
     assert v["outside"][0] == 0 and v["outside"][1] == "Needs you · 1 of 3"
     assert "hm-later" in v["into"] and v["snoozed"] is True
     assert v["typed"] == 0 and v["posted"] == ["/api/review/still"]
-    assert v["shortcuts"] == ["S", "N", "Y"]
+    assert v["shortcuts"] == ["Y", "N", "S"]
     assert out["errors"] == [] and out["csp"] == []
 
 
@@ -541,7 +541,7 @@ def test_on_a_phone_the_needs_buttons_are_two_up_at_44_px_and_later_sits_on_the_
     p = out["by"]["p"]
     assert p["yes"][0] >= 44 and p["no"][0] >= 44 and p["yes"][1] == p["no"][1]  # two up, one row
     assert (
-        p["noLeft"] < p["yesLeft"] and p["later"][0] > p["yes"][1] + 40
+        p["yesLeft"] < p["noLeft"] and p["later"][0] > p["yes"][1] + 40
     )  # Later on its own line under them
     assert abs(p["later"][1] - p["later"][2]) <= 1  # its text starts on the question's edge
 

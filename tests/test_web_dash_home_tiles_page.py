@@ -111,8 +111,17 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
                 "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => [b.textContent, b.dataset.sound, b.dataset.variant, b.getBoundingClientRect().height >= 32])",
             ),
             E("badge", "document.querySelector('.ks-side .k-badge').textContent"),
+            E(
+                "change",
+                "[...document.querySelectorAll('.hm-qchange, .hm-qmore')].map((p) => p.textContent)",
+            ),
             click(".hm-later"),
             U("second", f"{TEXT} === 'You prefer morning study. Still true?'"),
+            E(
+                "goal_btns",
+                "[...document.querySelectorAll('.hm-acts .k-btn')].map((b) => b.textContent)",
+            ),
+            E("goal_change", "document.querySelector('.hm-qchange').textContent"),
             E("head2", "document.querySelector('#needs-h').textContent"),
             E("slid", "document.querySelector('.hm-need').dataset.slid"),
             E("focus2", "document.activeElement.className"),
@@ -139,9 +148,17 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
         0,
     ]  # the link keeps its words, the image is gone, the markup stays text
     assert v["btns"] == [
-        ["Later S", None, "ghost", True],  # no sound: only a keep, a skip and an error play one
+        ["Yes, right Y", "keep", "secondary", True],  # the Needs you page's order: yes, no, later
         ["Not right N", "skip", "ghost", True],
-        ["Yes, right Y", "keep", "secondary", True],
+        ["Later S", None, "ghost", True],  # no sound: only a keep, a skip and an error play one
+    ]
+    # a goal says what the buttons do: "Not right" would read as wrong, and quietly retire it
+    assert v["goal_btns"] == ["Still true Y", "Retire goal N", "Later S"]
+    assert v["goal_change"] == "Still true confirms it again. Retire moves it to Past."
+    # the consequence line of the page is on Home too, and the line that counts the question Home does not ask
+    assert v["change"] == [
+        "Yes adds it to your page, and AI apps start getting it. Not right keeps it out for good.",
+        "1 more in Needs you.",
     ]
     assert v["badge"] == "4"  # the sidebar counts every line, the card asks three
     assert v["head2"] == "Needs you · 1 of 3" and v["toast"] == "Retired."

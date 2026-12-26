@@ -82,7 +82,7 @@ def home_data(**over) -> dict:
 
 # window.__stub[path] = value, a function (url, options) or 'fail'; window.__calls lists every call
 STUB = r"""
-window.__stub = {}; window.__calls = [];
+window.__stub = {}; window.__calls = []; window.__kfUndoMs = 0; // no hold: an answer is posted at once (the Undo hold has its own tests)
 const real = window.fetch.bind(window);
 window.fetch = (u, o) => {
   const url = new URL(u, location.href), p = url.pathname;

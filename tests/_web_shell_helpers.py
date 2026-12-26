@@ -172,7 +172,7 @@ def _web_sections() -> list[str]:
 # ---- the page stub: answers for chosen /api paths (everything else reaches the real app) ----
 
 STUB = r"""
-window.__stub = {}; window.__calls = [];
+window.__stub = {}; window.__calls = []; window.__kfUndoMs = 0; // no hold: an answer is posted at once (the Undo hold has its own tests)
 const real = window.fetch.bind(window);
 window.fetch = (u, o) => {
   const p = new URL(u, location.href).pathname;
