@@ -4,6 +4,7 @@ copies, the private pages, and the free-space check."""
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from dataclasses import dataclass
@@ -26,6 +27,7 @@ __all__ = (
     "_exclusions",
     "_plan",
     "_check_space",
+    "public_events",
 )
 
 
@@ -74,6 +76,33 @@ def private_files(root: Path) -> set[Path]:
     return {(root / path).resolve() for path, _ in pages} | {
         (root / str(n["fields"]["source"])).resolve() for _, n in pages if n["fields"].get("source")
     }
+
+
+# the event fields that hold the learner's words (events.TEXT_LIMITS and payload)
+EVENT_TEXT = ("question", "answer_key", "learner_answer", "summary", "payload")
+
+
+def public_events(data: bytes, hide: set[str]) -> bytes:
+    """An event log with the words of every event about a hidden subject (`planner.hidden`) taken
+    out; the events stay, as levels fold over them. A line that is not JSON is dropped (reads skip
+    it anyway, and it could hold anything)."""
+    out = []
+    for line in data.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        about = [ev.get("object"), ev.get("problem"), *(ev.get("also") or [])]
+        ids = [str(a).partition(":")[2] for a in about if a]
+        if hide.intersection(
+            [*ids, *(ev.get("mistakes") or []), *(ev.get("targets_mistakes") or [])]
+        ):
+            payload = ev.get("payload")
+            ev = {k: v for k, v in ev.items() if k not in EVENT_TEXT}
+            if isinstance(payload, dict) and "kind" in payload:
+                ev["payload"] = {"kind": payload["kind"]}
+        out.append(json.dumps(ev, ensure_ascii=False, separators=(",", ":")))
+    return "".join(f"{line}\n" for line in out).encode()
 
 
 def _walk(top: Path, skip_dirs, skip_files):

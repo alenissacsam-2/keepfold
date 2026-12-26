@@ -44,11 +44,25 @@ KEEP = {
 }  # auto (the app's backups, only once encrypted) keeps by `paths.auto_keep`, not a count
 
 
-def _add(z: zipfile.ZipFile, p: Path, root: Path) -> bool:
+def _hidden(root: Path) -> set[str]:
+    """The ids of the private subjects of the vault at `root`, for a backup without private data."""
+    from keepfold import planner
+    from keepfold.catalog import Catalog
+
+    v = Vault(root)
+    return planner.hidden(v, Catalog.load(v))
+
+
+def _add(z: zipfile.ZipFile, p: Path, root: Path, hide: set[str] = frozenset()) -> bool:
     """Zip `p`; False when it vanished since the walk (a lock, a -journal, a sync tool's temp
-    file). Any other error, a file that exists but cannot be read, still fails the backup."""
+    file). Any other error, a file that exists but cannot be read, still fails the backup. An
+    event log (`hide` non-empty) goes in without the words about the hidden subjects."""
+    rel = p.relative_to(root)
     try:
-        z.write(p, p.relative_to(root).as_posix())  # stat and open come before any zip entry
+        if hide and rel.parts[0] == "events" and p.suffix == ".jsonl":
+            z.writestr(rel.as_posix(), planning.public_events(p.read_bytes(), hide))
+        else:
+            z.write(p, rel.as_posix())  # stat and open come before any zip entry
     except FileNotFoundError:
         return False
     return True
@@ -85,7 +99,8 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
     """Put everything of `plan` into the open zip `z`; `.git` and `.gitignore` go in under `lock`,
     which commits take too, so a ref never precedes its objects."""
     root = plan.root
-    gone = sum(not _add(z, p, root) for p in plan.files)
+    hide = set() if plan.private else _hidden(root)
+    gone = sum(not _add(z, p, root, hide) for p in plan.files)
     for db in plan.dbs:
         if (src := planning.db_source(root, db)).is_file():
             _add_db_snapshot(z, src, db.relative_to(root).as_posix())

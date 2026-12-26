@@ -32,7 +32,9 @@ file stops it. SQLite snapshots go to ~/.keepfold/tmp/backup-snap-*.db, never be
 `private=False` (`keepfold backup --no-private`) also leaves out what Claude and cloud apps may
 never see: private pages and pages under a private subject (`ask.private_pages`, the access
 gate's LOCAL audience), the raw sources of private resources, browse/private/, the browse
-store in .keepfold/browse (its visits mix private browsing in), the chat import's state
+store in .keepfold/browse (its visits mix private browsing in), the words (question, answers,
+summary, payload) of every event about a private subject (`planning.public_events`: the events
+stay, the levels fold over them), the chat import's state
 (.keepfold/chat-import.sqlite: the raw turns of private chats too), and .git, whose history
 holds every private page.
 

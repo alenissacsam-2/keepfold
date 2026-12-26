@@ -305,6 +305,38 @@ def test_no_private_leaves_out_private_pages_and_stores(tmp_path, home):
     assert not [n for n in names if n.startswith((".git/", ".keepfold/browse/", "browse/private/"))]
 
 
+def test_no_private_strips_the_text_of_events_about_private_subjects(tmp_path, home):
+    """--no-private keeps every event (levels fold over them) but a question, answer or summary on a
+    private concept is dropped; public events keep their text, and the zip restores."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    log = EventLog(Vault(root))
+    now = datetime(2026, 11, 13, 12, tzinfo=UTC)
+    for obj, text in (
+        ("concept:secret-diary", "DIARYWORD"),
+        ("concept:two-pointers", "PUBLICWORD"),
+    ):
+        log.append(
+            session="cli",
+            kind="grade",
+            source="external",
+            now=now,
+            fields={
+                "object": obj,
+                "verdict": "correct",
+                "question": f"q {text}",
+                "learner_answer": f"a {text}",
+            },
+        )
+    zp = backup.backup(root, tmp_path / "np", private=False)
+    with zipfile.ZipFile(zp) as z:
+        logs = b"".join(z.read(n) for n in z.namelist() if n.startswith("events/"))
+    assert b"PUBLICWORD" in logs and b"DIARYWORD" not in logs
+    assert logs.count(b'"verdict":"correct"') == 2  # the fold still sees both grades
+    out = backup.restore(zp, tmp_path / "back")
+    assert len(list(EventLog(Vault(out)).iter_events())) >= 2
+
+
 # ---- outside the vault, kept per reason (A8) -------------------------------------------
 
 
