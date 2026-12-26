@@ -90,6 +90,7 @@ QUERY_GETS = {
     "/api/chat/pages",
     "/api/page/from",
     "/api/receipts/asks",
+    "/api/then",
 }
 CSP = (
     "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "

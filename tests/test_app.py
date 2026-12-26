@@ -158,6 +158,8 @@ def test_get_never_changes_anything(app, vault, home, fakes):
         assert code in (
             (404,)
             if path in ("/api/home/site", "/api/chat/passage", "/api/home/mesh")
+            else (400,)  # Then and now with no day: the sentence, never a 500
+            if path == "/api/then"
             else (200, 405)
         ), path
     after = snapshot(home, vault)

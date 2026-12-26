@@ -304,8 +304,10 @@ def safety_net_cmd(
     out = safety_net.run(v, runner, embed, dry_run=dry_run)
     if runner is None:
         typer.echo(
-            "No local model is loaded: only topic touches (load the small model to "
-            "also record taught concepts)."
+            i18n.t(
+                "No local model is loaded: only topic touches (load the small model to "
+                "also record taught concepts)."
+            )
         )
     said = ", ".join(
         f"{n} {k.replace('_', ' ')}" for k, n in sorted(out.items()) if isinstance(n, int)

@@ -12,7 +12,7 @@ import json
 import re
 
 from keepfold import relink
-from keepfold.catalog import page_slug
+from keepfold.catalog import existing_id
 from keepfold.vault import Vault, VaultError, invalid
 
 PREFIX = "people/"
@@ -61,7 +61,7 @@ def add(vault: Vault, title: str, fields: dict) -> str:
     tier = fields.get("tier", "work")
     if tier not in TIERS:
         raise invalid(f"tier must be one of {', '.join(TIERS)}.")
-    slug = page_slug(title)[:81].rstrip("-.")
+    slug = existing_id(title, lambda s: vault.path_for("person", s).is_file())[:81].rstrip("-.")
     if not slug:
         raise invalid("The title needs at least one letter or digit.")
     vault.create_note(

@@ -99,7 +99,7 @@ class _RestoreAnswers:
         if not changes:
             return
         if not self.apply_settings:
-            typer.echo("This backup carries settings that differ from this computer's:")
+            typer.echo(i18n.t("This backup carries settings that differ from this computer's:"))
             for k, old, new in changes[:40]:
                 typer.echo(f"  {k}: {_short(old)} -> {_short(new)}")
             if len(changes) > 40:

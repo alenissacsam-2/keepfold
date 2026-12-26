@@ -1,9 +1,11 @@
 """`keepfold app`: a stdlib HTTP server on 127.0.0.1 and one page.
 
 Security, because the app changes other apps' config files:
-- a per-launch random token on every API request: the page's own address holds it as `?t=` (the
-  page then cleans the URL) and every call sends it as the `X-Keepfold-Token` header; the page's
-  scripts and styles are named by the build (`?v=`), never by the token;
+- a per-launch random token on every API request: the page's own address holds it as `?t=`.
+  A browser navigation is answered 302 to the address without it and an HttpOnly, SameSite=Strict
+  cookie (per port) carries the key from then on, for a page's own same-origin fetches only; any
+  other client keeps `?t=` (the page cleans the URL) and sends the `X-Keepfold-Token` header.
+  The page's scripts and styles are named by the build (`?v=`), never by the token;
 - the Host must be the app's own loopback address (DNS rebinding), and any Origin its own;
 - GET never changes anything; changes are POST with `Content-Type: application/json`;
 - CSP `default-src 'self'`, no inline script; the page builds its DOM without innerHTML;

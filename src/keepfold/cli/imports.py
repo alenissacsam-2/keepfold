@@ -167,8 +167,10 @@ def syllabus_cmd(
         typer.echo(f"{seen} more were proposed before (or refused as unsafe) and are not repeated.")
     if new_t or new_i:
         typer.echo(
-            "To answer: open Keepfold's Review, find them under From your chats, and "
-            "press Create on each you want (Not now drops it)."
+            i18n.t(
+                "To answer: open Keepfold's Review, find them under From your chats, and "
+                "press Create on each you want (Not now drops it)."
+            )
         )
 
 

@@ -369,6 +369,11 @@ def _sync_detail(svc, off: int) -> str:
     )
     in_service = (
         t("Your notes folder is in {svc}. Keepfold works best outside synced folders.", svc=svc)
+        + " "
+        + t(
+            "Sync can break Keepfold's lock and safe writes, leave a second copy of a page two "
+            "computers changed, and copy private pages to the cloud."
+        )
         if svc
         else ""
     )

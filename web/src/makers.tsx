@@ -188,6 +188,17 @@ export function makers(cx: Cx) {
     why: t('A page you edited changed at its source, so the re-import came in beside yours.'), change: t('Dismiss keeps both pages as they are.'),
     acts: [dismiss(x.title, '/api/review/import/dismiss', { key: x.key }, t('Dismissed. Both pages stay as they are.'))],
   });
+  // B2-053: copies a sync tool left beside pages two computers changed (review.sync_card); Settle runs sync_resolve
+  const syncCopies = (x: X): CardSpec => ({
+    id: `sync:${x.key}`, kind: t('Sync copies'), where: t('Your notes folder'),
+    title: tn(x.n, '{n} page has a copy your sync tool made', '{n} pages have a copy your sync tool made'),
+    lines: [...x.rows.map((r: X) => t('{copy} is a copy of {original}', { copy: r.copy, original: r.original })),
+      ...(x.more > 0 ? [t('and {n} more', { n: String(x.more) })] : []),
+      ...(x.private > 0 ? [tn(x.private, '{n} copy of a private page is not named', '{n} copies of private pages are not named')] : [])],
+    why: t('Two computers changed a page, and your sync tool kept both. Keepfold reads only the original.'),
+    change: t('Settle adds the new lines of a copy to its page and removes the copy, or only removes a copy with the same text. A copy with other changes stays: open both, keep what you want in the original, and delete the copy.'),
+    acts: [a(t('Settle'), t('Settle the sync copies'), 'y', go('keep', '/api/review/sync-copies', { answer: 'settle' }, t('Settled.')))],
+  });
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
   const NIGHT_ASK: Record<string, string> = { decision: t('Save this decision from your chats?'), project: t('Start this project from your chats?'),
     syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?'),
@@ -230,7 +241,7 @@ export function makers(cx: Cx) {
       ],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, forgetAsk, imported, night, interview, cx };
+  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, forgetAsk, imported, syncCopies, night, interview, cx };
 }
 type Makers = ReturnType<typeof makers>;
 

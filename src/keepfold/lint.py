@@ -15,9 +15,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from keepfold import cascade, decay
-from keepfold.catalog import page_slug
+from keepfold.catalog import inbox_key
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
+from keepfold.lint_facts import KINDS, series_gaps, undated_fact
 from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
 from keepfold.render import plain
@@ -45,9 +46,13 @@ SEVERITY = (
     "old_seedling",
     "long_note",
     "old_fleeting",
+    "series_gap",
+    "undated_fact",
     "unlinked_mention",
 )
-KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10, "stale_lesson": 10}
+KIND_CAP = dict.fromkeys(
+    ("unlinked_mention", "weak_summary", "too_specific", "stale_lesson", "undated_fact"), 10
+)
 STALE_LESSON_DAYS = 90  # a playbook unused this long, whose cue or evidence page moved on
 # a summary is what search and prime show; one that only restates the title, or is a
 # few words, adds no words to be found by
@@ -184,6 +189,8 @@ def lint_report(
     _check_recorded_contradictions(found, vault, pages)
     _check_pending_contradictions(found, vault, pages, today)
     _check_old_fleeting(found, vault, now)
+    for page, detail in series_gaps(n for n in notes if not is_private(n)):
+        found.add("series_gap", page, detail)
     return found.report()
 
 
@@ -301,6 +308,7 @@ def _check_page(found: _Findings, pages: _Pages, n) -> None:
     _check_old_seedling(found, pages.now, n)
     _check_permanent_note(found, n)
     _check_summary_and_related(found, pages, n)
+    _check_undated_fact(found, n)
     _check_unlinked_mentions(found, pages, n)
 
 
@@ -323,6 +331,12 @@ def _check_links(found: _Findings, pages: _Pages, n) -> None:
 def _is_imported(n) -> bool:
     """Whether `n` is an imported resource page (a chat, YouTube, NotebookLM)."""
     return n.kind == "resource" and bool(_IMPORTED_RE.search(n.body[:600]))
+
+
+def _check_undated_fact(found: _Findings, n) -> None:
+    """A price, version or "currently" line with no date, on a page the user wrote."""
+    if n.kind in KINDS and not _is_imported(n) and (line := undated_fact(n.body)):
+        found.add("undated_fact", n.id, f"'{line}' has no date, so it cannot be told stale")
 
 
 def _check_resource_covers(found: _Findings, n) -> None:
@@ -496,7 +510,7 @@ def _check_old_fleeting(found: _Findings, vault: Vault, now: dt.datetime) -> Non
     for text, since in old_fleeting(vault, now):
         found.add(
             "old_fleeting",
-            f"inbox:{page_slug(text)}",
+            f"inbox:{inbox_key(text)}",
             f"fleeting since {since}; process it into a note or drop it",
         )
 

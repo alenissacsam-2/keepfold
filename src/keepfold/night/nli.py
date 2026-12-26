@@ -94,9 +94,17 @@ Model = Callable[[list[tuple[str, str]]], list[bool]]
 
 _INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല illa alla".split())
 _INDIC_NEG |= langpack.merged("negators")  # Bengali, Urdu, Marathi, Telugu, Tamil, Nepali
-# the word a Malayalam illa/alla answers: it replaces the verb, so the pair is one slot
-_INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu".split())
+# Draft for a native reader (P1-070): more Hindi and Malayalam "no" words (without, don't want,
+# shall not), with the word each answers. A negator replaces the verb or sits beside it, so a pair
+# is one slot: the Hindi am/is/are (है हैं हूँ हूं) and the Malayalam yes words (ഉണ്ട് ആണ് വേണം) are
+# dropped from both lines, as the negators are.
+_INDIC_NEG |= frozenset("बिना बगैर बिन വേണ്ട അരുത് ഇല്ലാതെ venda aruthu illathe".split())
+_INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu है हैं हूँ हूं വേണം venam".split())
 _INDIC_SLOT = _INDIC_NEG | _INDIC_POS
+# Draft for a native reader (P1-070): the frequency words a "no" answers, which `review._POLE`
+# does for English always/never: "कभी चाय नहीं पीता" / "हमेशा चाय पीता हूँ" are opposites. They go
+# out of the bags `_core` compares, as _POLE does.
+_INDIC_POLE = frozenset("कभी हमेशा अक्सर बहुत ഒരിക്കലും എപ്പോഴും kabhi hamesha aksar bahut".split())
 # Malayalam also negates the last word by a suffix (വിൽക്കുന്നു / വിൽക്കുന്നില്ല)
 _ML_NEG = re.compile(r"(?:ില്ല|ല്ല|[ia]lla)$")
 # English words ending like a Manglish "illa" (shortcut: fixed list, add words as found)
@@ -194,7 +202,7 @@ def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bo
         lambda m: "有" if m[0] == "没有" else "",  # 没有 is the negated 有
         " ".join(w for w in words if w and w not in slot),
     )
-    return (review._bag(rest) - review._POLE - _AUX) | classes, neg
+    return (review._bag(rest) - review._POLE - _INDIC_POLE - _AUX) | classes, neg
 
 
 def _tense(text: str) -> tuple:
@@ -560,6 +568,7 @@ class _Reader:
     def __init__(self, vault: Vault, idx, events: list, *, hidden: bool):
         self.idx = idx
         self.ai, self.held = origin.ai_for(vault), _ai_lines(vault, events)
+        self.apps = origin.ai_apps(events)
         notes = idx._notes
         if hidden:  # a private page is a marker row in the index
             from keepfold import ask
@@ -620,6 +629,7 @@ class _Reader:
             "title": n.get("title") or x["page"],
             "own": own,
             "origin": tag,
+            "app": self.apps.get(x["page"], "") if tag == origin.AI else "",
             "private": x["page"] in self.idx._private,
             "date": topics.page_date(x["page"], n.get("fields") or {}, n["body"]),
         }
@@ -664,8 +674,8 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
     only for the app's own Review; every other caller leaves it False and never sees
     one. Each: `pid`, `id` (the event's), `day`, `by`,
     `a` (the owner's own side) and `b`, each {page, line, text (plain, at most 160 characters),
-    title, date, origin, own, private}; `private` on the flag too. Text is note text: the
-    caller escapes or wraps it."""
+    title, date, origin, app (the AI app that wrote an AI page, or ""), own, private}; `private`
+    on the flag too. Text is note text: the caller escapes or wraps it."""
     events = list(events if events is not None else EventLog(vault).iter_events())
     flags = [(e, p, False) for e, p in live(events, today)]
     if private:

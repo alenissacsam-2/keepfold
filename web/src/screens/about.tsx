@@ -3,7 +3,7 @@ import { Panel, Empty, Button, Choices, Details } from '../settings/ui';
 import { Input, Row as SettingsRow } from '../kit';
 import { post, setEdition } from '../actions';
 import { confirmDialog, toast } from '../feedback';
-import { t, tn } from '../i18n';
+import { fmt, t, tn } from '../i18n';
 import { peekSection, putSection } from '../lifecycle';
 import { HowIWork, type How } from './how';
 import { ThenAndNow } from './then';
@@ -33,7 +33,14 @@ const PLAYBOOK: Record<string, [string, string]> = {
 };
 type StarterPage = { id: string; kind: string; title: string; summary: string; outline: string[] };
 type Starter = { id: string; title: string; summary: string; added: boolean; pages: StarterPage[] };
-type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[]; starters?: Starter[] };
+type Gap = { area: string; live: number; last: string | null };
+type Mood = { day: string; mood: number | null; energy: number | null };
+type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[]; how?: How[]; starters?: Starter[]; gaps?: Gap[]; mood?: Mood[]; today?: string };
+// the gap map's areas (gaps.py AREAS): the label per area id, in the user's language
+const AREA: Record<string, string> = {
+  study_work: t('Study and work'), goals: t('Goals'), learning: t('How you learn'), communication: t('How you like answers'), coding: t('Coding and tools'),
+  career: t('Career'), personal: t('Personal'), strengths: t('Strengths and values'), setup: t('Your computer and software'),
+};
 // the starter packs' title and one line, per pack id (assets/starters/*/pack.md, in English); the pages a pack adds keep their English names
 const STARTER: Record<string, [string, string]> = {
   'college-semester': [t('College semester'), t('Set up a semester: subjects, deadlines, a weekly rhythm and exam preparation.')],
@@ -207,12 +214,58 @@ function StarterPacks({ rows }: { rows: Starter[] }) {
   );
 }
 
+// What Keepfold knows, per area: the live lines it holds and the day the newest was written, thinnest first (a fold of your pages, nothing stored). Counts and days, never a line.
+function Gaps({ rows }: { rows: Gap[] }) {
+  return (
+    <Panel title={t('What Keepfold knows about you')} id="about-gaps">
+      <p className="abt-help">{t('Lines held per area, the thinnest first. Only counts and days are shown.')}</p>
+      {rows.map((g) => (
+        <SettingsRow key={g.area} label={AREA[g.area] ?? g.area}
+          detail={g.live ? [tn(g.live, '{n} line', '{n} lines'), g.last ? t('Last updated {day}', { day: fmt.date(g.last + 'T12:00', { day: 'numeric', month: 'short' }) || g.last }) : ''].filter(Boolean).join(', ') : t('Nothing yet.')} />
+      ))}
+    </Panel>
+  );
+}
+
+const W = 280, H = 48, PAD = 6, DAYS = 14;
+const MOOD_LABEL: [keyof Omit<Mood, 'day'>, string][] = [['mood', t('Mood')], ['energy', t('Energy')]];
+
+// One line of 1 to 5 readings over the last 14 days; the drawing is for the eye, the words under it say the latest reading.
+function Spark({ rows, name, label, today }: { rows: Mood[]; name: 'mood' | 'energy'; label: string; today: string }) {
+  const at = (day: string) => DAYS - 1 - Math.round((Date.parse(today) - Date.parse(day)) / 864e5);
+  const pts = rows.filter((r) => r[name] !== null).map((r) => [PAD + (at(r.day) / (DAYS - 1)) * (W - 2 * PAD), H - PAD - (((r[name] as number) - 1) / 4) * (H - 2 * PAD)]);
+  const last = rows.filter((r) => r[name] !== null).at(-1);
+  if (!last) return null;
+  return (
+    <div className="abt-spark">
+      <span className="abt-spark-l">{label}</span>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('{what}: {n} of 5 on {day}, the latest reading in the last 2 weeks.', { what: label, n: last[name] as number, day: fmt.date(last.day + 'T12:00', { day: 'numeric', month: 'short' }) || last.day })}>
+        <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+        {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="2.5" fill="currentColor" />)}
+      </svg>
+    </div>
+  );
+}
+
+// Mood and energy from your journal lines (1 to 5), the last two weeks. Only the numbers are read, never the words.
+function MoodLine({ rows, today }: { rows: Mood[]; today: string }) {
+  return (
+    <Panel title={t('Mood and energy, last 2 weeks')} id="about-mood">
+      {rows.length
+        ? <div className="abt-sparks">{MOOD_LABEL.map(([k, l]) => <Spark key={k} rows={rows} name={k} label={l} today={today} />)}</div>
+        : <Empty kind="first">{t('Nothing yet. Tell an AI app how your day felt, and Keepfold keeps the numbers.')}</Empty>}
+    </Panel>
+  );
+}
+
 function About({ d }: { d: Data }) {
   useEffect(() => setEdition(d.edition), [d.edition]);
   return (
     <>
       <Edition d={d} />
       <Goals d={d} />
+      {!!d.gaps?.length && <Gaps rows={d.gaps} />}
+      {!!d.today && <MoodLine rows={d.mood ?? []} today={d.today} />}
       <ThenAndNow />
       <HowIWork rows={d.how ?? []} edit={(body, said) => aboutDo('/api/playbooks/how', body, said)} />
       {!!d.starters?.length && <StarterPacks rows={d.starters} />}

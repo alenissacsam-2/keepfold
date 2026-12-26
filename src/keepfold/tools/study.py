@@ -23,7 +23,7 @@ from keepfold import (
     render,
     unlock,
 )
-from keepfold.catalog import page_slug
+from keepfold.catalog import existing_id, page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
 from keepfold.index import TRUNCATED, _wrap
@@ -704,11 +704,14 @@ class StudyTools:
         title, why = str(spec.get("title") or "").strip(), str(spec.get("why") or "").strip()
         if len(why) > WHY_MAX:
             raise invalid(f"new_mistake.why is {len(why)} characters; keep it to {WHY_MAX}.")
-        slug = page_slug(title)
-        if not slug:
+        if not page_slug(title):
             raise invalid("new_mistake.title needs at least one letter or digit.")
         domain = self.catalog.entries[cid].domain if cid in self.catalog.entries else ""
-        mid = (f"{domain}.{slug}" if domain else slug)[:81].rstrip("-.")
+
+        def full(s: str) -> str:
+            return (f"{domain}.{s}" if domain else s)[:81].rstrip("-.")
+
+        mid = full(existing_id(title, lambda s: self.vault.path_for("mistake", full(s)).is_file()))
         self.index.refresh()
         similar = [h["id"] for h in self.index.find(title, "mistake", 4) if h["id"] != mid][:3]
         if self.vault.path_for("mistake", mid).is_file():

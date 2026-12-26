@@ -14,9 +14,10 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import access, claims, loops, people, planner, prime, render
 from keepfold.catalog import KINDS as CATALOG_KINDS
-from keepfold.catalog import inbox_add, page_slug
+from keepfold.catalog import existing_id, inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
 from keepfold.index import _edge_targets, _target, _wrap
+from keepfold.lint_facts import series_parts
 from keepfold.prime import PLAYBOOK_TAG
 from keepfold.tools.framing import _pin_day, _same_company, _unprivate
 from keepfold.tools.hints import MORE_NEXT
@@ -271,6 +272,12 @@ def _check_options(fields: dict) -> None:
         raise invalid("options must be a list of 2 to 6 strings of 80 characters or fewer.")
     if chosen is not None and (opts is None or chosen not in opts):
         raise invalid("chosen must be one of options (and needs options).")
+
+
+def _check_series(fields: dict) -> None:
+    """A note's or resource's `series` reads `<name>, N of M` (lecture 3 of 12), 1 <= N <= M."""
+    if "series" in fields and series_parts(fields["series"]) is None:
+        raise invalid('series must read like "Operating systems, 3 of 12".')
 
 
 def _link_forms(fields: dict) -> None:
@@ -572,12 +579,16 @@ class AddTools(SyllabusTools):
         fields = self._checked_fields(kind, fields, raw_text)
         if kind == "note":  # an AI app's note starts a seedling; only the user moves it on
             fields = {"maturity": "seedling", **fields}
-        slug = page_slug(title)
-        if not slug:
+        if not page_slug(title):
             raise invalid("The title needs at least one letter or digit.")
-        if kind == "mistake" and parent:
-            slug = self._mistake_slug(slug, parent, fields)
-        base = slug[:81].rstrip("-.")
+        domain = self._mistake_domain(parent, fields) if kind == "mistake" and parent else ""
+
+        def exists(s: str) -> bool:
+            return self.vault.path_for(
+                kind, self._with_domain(domain, s)[:81].rstrip("-.")
+            ).is_file()
+
+        base = self._with_domain(domain, existing_id(title, exists))[:81].rstrip("-.")
         self._refuse_duplicates(kind, title, base, force)
         nid = self._free_id(kind, base, raw_text)
         if kind == "assessment":  # after the duplicate check: these may create concepts
@@ -620,11 +631,14 @@ class AddTools(SyllabusTools):
             }
         return fields
 
-    def _mistake_slug(self, slug: str, parent: str, fields: dict) -> str:
-        """A mistake's slug under its concept's domain; it links that concept (in place)."""
+    def _mistake_domain(self, parent: str, fields: dict) -> str:
+        """The domain a mistake's slug sits under; it links its concept (in place)."""
         cid = self._concept(parent)
-        domain = self.catalog.entries[cid].domain
         fields.setdefault("concepts", [f"[[{cid}]]"])
+        return self.catalog.entries[cid].domain
+
+    @staticmethod
+    def _with_domain(domain: str, slug: str) -> str:
         return f"{domain}.{slug}" if domain else slug
 
     def _refuse_duplicates(self, kind: str, title: str, base: str, force: bool) -> None:
@@ -740,7 +754,10 @@ class AddTools(SyllabusTools):
         found = {n.id: n for n in self.vault.iter_notes("assessment") if not is_private(n)}
         me = {**fields, "title": title}
         links = [
-            f"[[{t}]]" if (t := _target(n) or page_slug(str(n))) in found else str(n) for n in names
+            f"[[{t}]]"
+            if (t := _target(n) or existing_id(str(n), found.__contains__)) in found
+            else str(n)
+            for n in names
         ]
         links += [f"[[{i}]]" for i, n in found.items() if _same_company(me, n.fields)]
         if links:
@@ -810,6 +827,7 @@ class AddTools(SyllabusTools):
             _check_options(fields)
             review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)
             fields.setdefault("review_on", review_day.isoformat())
+        _check_series(fields)
         _link_forms(fields)
         if fields.get("source") is not None:
             if raw_text is not None:

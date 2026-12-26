@@ -37,8 +37,8 @@ def source_strings() -> set[str]:
     return out
 
 
-def test_the_catalog_has_about_a_hundred_and_fifty_texts():
-    assert 120 <= len(TEXTS) == len(set(TEXTS)) <= 180
+def test_the_catalog_has_about_three_hundred_texts():
+    assert 250 <= len(TEXTS) == len(set(TEXTS)) <= 320
 
 
 def test_every_catalog_text_is_in_the_source_exactly():
@@ -139,3 +139,20 @@ def test_the_error_an_ai_app_reads_stays_english(monkeypatch):
     assert str(VaultError("busy", "No open Keepfold session to close.")) == (
         "No open Keepfold session to close."
     )
+
+
+def test_the_second_hundred_and_fifty_lines_follow_the_language(root, monkeypatch):
+    """P3-084: another fixed line and a VaultError text the command line words (the error an AI
+    app reads stays English, as above)."""
+
+    def said(*args) -> str:
+        return CliRunner().invoke(app, [*args, "--vault", str(root)]).output.strip()
+
+    for code in ("hi", "ml"):
+        monkeypatch.setenv("KEEPFOLD_LANG", code)
+        assert said("trust", "list") == table(code)["No AI app has called Keepfold yet."]
+        # `--dry-run` with no `--auto`: the VaultError's text, worded by cli_command
+        out = said("import-chats", "--dry-run")
+        assert table(code)["--dry-run goes with --auto."] in out, out
+    monkeypatch.setenv("KEEPFOLD_LANG", "en")
+    assert said("trust", "list") == "No AI app has called Keepfold yet."

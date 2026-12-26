@@ -295,8 +295,8 @@ def test_a_refusal_stays_with_the_torn_glyph_and_the_text_kept(tmp_path, url):
         by["ink"] == by["ink0"] and by["ink"] == "rgb(68, 63, 77)"
     )  # errors are not red: the hint keeps its ink-soft
     assert (
-        by["posts"] == [["/api/capture", {"text": "//fact: BAD line"}, by["posts"][0][2]]]
-        and by["posts"][0][2]
+        by["posts"]
+        == [["/api/capture", {"text": "//fact: BAD line"}, ""]]  # no script holds the key
     )
     assert by["reopened"] == [
         "Enter saves it about you (//fact). Esc closes.",
@@ -362,8 +362,8 @@ def test_a_save_shows_the_result_with_happy_eyes_then_clears_and_hides(tmp_path,
     posts = by["posts"]
     assert [p[0] for p in posts] == ["/api/capture", "/api/capture/hide"]
     assert (
-        posts[0][1] == {"text": "call mom"} and posts[0][2] and posts[0][2] == posts[1][2]
-    )  # the page's key
+        posts[0][1] == {"text": "call mom"} and posts[0][2] == posts[1][2] == ""
+    )  # the key is the HttpOnly cookie's: the header is empty
 
 
 @pytest.mark.slow
@@ -544,11 +544,7 @@ def test_a_question_mark_line_lists_what_was_saved_and_enter_opens_one(tmp_path,
     assert [p[0] for p in by["sized"]] == ["/api/capture/recall", "/api/capture/size"] and by[
         "sized"
     ][0][1] == {"q": "zebra"}
-    assert (
-        by["sized"][1][1]["h"] >= 120
-        and by["sized"][0][2]
-        and by["sized"][0][2] == by["sized"][1][2]
-    )
+    assert by["sized"][1][1]["h"] >= 120 and by["sized"][0][2] == by["sized"][1][2] == ""
     assert by["one"][3] == "cap-o1" and by["clamped"][3] == "cap-o2" and by["up"][3] == "cap-o1"
     assert [r[1] for r in by["sel"]] == ["false", "true", "false"]
     assert [p[0] for p in by["posts"]] == [

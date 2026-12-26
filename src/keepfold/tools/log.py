@@ -33,7 +33,7 @@ from keepfold import (
     xray,
 )
 from keepfold.catalog import KINDS as CATALOG_KINDS
-from keepfold.catalog import inbox_add, page_slug, slugify
+from keepfold.catalog import existing_id, inbox_add, page_slug, slugify
 from keepfold.events import (
     check_assessment_result,
     lesson_outcome_payload,
@@ -1058,7 +1058,10 @@ class LogTools:
         with that title, linked to payload.concepts (names, through _link_names); never in review
         mode, which keeps the unknown_id error."""
         name = " ".join(str(payload.get("problem") or "").split())
-        for i in (name, page_slug(name)):
+        for i in (
+            name,
+            existing_id(name, lambda s: self.vault.path_for("problem", s).is_file()),
+        ):
             if i and ID_RE.fullmatch(i) and self.vault.path_for("problem", i).is_file():
                 return i
         if not page_slug(name) or self.session.mode == "review":
