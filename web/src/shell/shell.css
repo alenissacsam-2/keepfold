@@ -161,8 +161,6 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 .ks-tabs-lens[data-snap], html[data-input="key"] .ks-tabs-lens { transition: none; }
 .ks-tab-n { position: absolute; top: 4px; left: calc(50% + 6px); }
 .ks-keep { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
-/* one ember a view: a page with its own primary button (Start review) turns the + into neutral glass with an ember glyph; a hidden panel's button does not count */
-.ks:has(.ks-main .k-btn[data-variant="primary"]:not(.dpanel[hidden] *)) .ks-keep { background: var(--fill); color: var(--em); box-shadow: 0 0 0 1px var(--hair2); }
 .ks-keep:active { transform: scale(0.97); transition-duration: 80ms; }
 .ks-keep svg { stroke-width: 2; }
 @media (forced-colors: active) { .ks-keep { border: 1px solid ButtonText; } }

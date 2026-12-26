@@ -317,7 +317,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-sort { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .bk-sort svg { flex: none; opacity: 0.6; }
 .bk-table th[aria-sort] .bk-sort svg { opacity: 1; }
-.bk-table td.t-data { white-space: nowrap; }
+.bk-table td.t-data { white-space: nowrap; font-weight: inherit; } /* the List's dates read as quietly as its names */
 .bk-fold { min-height: 36px; padding: 0 11px; font-size: 12px; white-space: nowrap; }
 .bk-fold svg { margin-left: 6px; }
 .bk-top-clusters { display: grid; grid-template-columns: 1fr 1fr; flex-basis: 100%; gap: 4px 6px; margin: 4px 0 0; padding: 0; list-style: none; }

@@ -121,31 +121,6 @@ def test_the_phone_tabs_are_home_brain_plus_chat_more_and_study_leads_the_more_s
     clean(out)
 
 
-def test_the_phone_plus_is_neutral_glass_while_the_page_has_its_own_primary_button(tmp_path, url):
-    out = run(
-        tmp_path,
-        url,
-        [
-            READY,
-            wait(500),
-            E("alone", "getComputedStyle(document.querySelector('.ks-keep')).backgroundColor"),
-            E(
-                "add",
-                "(() => { const b = document.createElement('button'); b.className = 'k-btn'; b.dataset.variant = 'primary'; b.textContent = 'Go'; document.querySelector('#view-home').append(b); return 1; })()",
-            ),
-            wait(200),
-            E("with", "getComputedStyle(document.querySelector('.ks-keep')).backgroundColor"),
-            E("glyph", "getComputedStyle(document.querySelector('.ks-keep')).color"),
-        ],
-        init=page(),
-        **PHONE,
-    )
-    by = out["by"]
-    assert by["alone"] != by["with"] and by["glyph"] != by["with"], (
-        by
-    )  # ember alone; neutral glass once the page has a primary
-
-
 def test_the_dock_plus_names_its_key_and_shows_it_in_a_tip(tmp_path, url):
     out = run(
         tmp_path,

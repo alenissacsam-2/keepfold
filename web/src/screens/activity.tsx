@@ -83,7 +83,7 @@ export default function Activity({ dep }: { dep: unknown }) {
   }, [dep]);
   if (g === null) return null;
   return (
-    <Tile as="section" id="activity" className="wu-panel wa" data-wide aria-labelledby="activity-h">
+    <Tile as="section" id="activity" className="wu-panel wa" aria-labelledby="activity-h">
       <div className="wu-head">
         <h2 id="activity-h" className="t-title">{t('Last 12 weeks')}</h2>
         <span className="wu-note">{t('Memories kept, reviews and lessons each day')}</span>

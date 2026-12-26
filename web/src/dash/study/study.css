@@ -334,13 +334,15 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 /* ---- premium pass ---- */
 /* the ring carries its number, as Home's does */
 .st4-ringbox { position: relative; display: grid; flex: none; place-items: center; }
-.st4-ringbox > .st4-pct { position: absolute; font-size: 10px; font-weight: 650; }
+.st4-ringbox > .st4-pct { position: absolute; font-size: 12px; font-weight: 650; }
 /* one path: its card runs the full width, the title on the left and where you are on the right; the tiles below align to the top */
 @media (min-width: 720px) {
   .st4-path-list:has(> li:only-child) { grid-template-columns: minmax(0, 1fr); }
   .st4-path-list > li:only-child .st4-path-a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; column-gap: 32px; }
   .st4-path-list > li:only-child .st4-steps { grid-column: 1; }
-  .st4-path-list > li:only-child .st4-path-d { grid-column: 2; grid-row: 1 / span 2; }
+  .st4-path-list > li:only-child .st4-path-d { grid-column: 2; grid-row: 1 / span 2; padding-inline-end: 40px; }
+  .st4-path-list > li:only-child .st4-path-a { position: relative; }
+  .st4-path-list > li:only-child .st4-path-chev { position: absolute; inset-inline-end: 22px; top: 50%; translate: 0 -50%; } /* at the card's end, not stranded at the title column's */
 }
 /* a disclosure opens and closes by height (220 ms); a browser without ::details-content opens it at once */
 :is(.st4-fold, .st4-past, .st4-group, .st4-endph) { interpolate-size: allow-keywords; }
@@ -358,3 +360,14 @@ html[data-input="key"] .st4-rv-card { animation: none; }
 .st4-spot-l dt { font-size: 13px; color: var(--tx2); }
 .st4-spot-l dd { padding: 10px 14px; border-radius: 12px; background: var(--fill); white-space: pre-line; overflow-wrap: anywhere; }
 .st4-spot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* the phone switcher scrolls inside itself: its edges fade as there is more to scroll to (parts.css's edge-t / edge-b, along the inline axis; left to right) */
+@media (max-width: 639.98px) {
+  @supports (animation-timeline: scroll()) {
+    .st4-d > .k-seg {
+      animation: edge-t linear both, edge-b linear both; animation-timeline: scroll(self inline), scroll(self inline); animation-range: 0 24px, calc(100% - 24px) 100%;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+    }
+  }
+}

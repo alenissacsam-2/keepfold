@@ -31,9 +31,9 @@ const hhmm = (s: number) => {
 const dayWords = (day: string) => fmt.date(day + 'T12:00', { weekday: 'short', day: 'numeric', month: 'short' }) || day;
 
 /** A tile with a heading line: the title, then a quiet note (a day, a count). */
-function Panel({ title, note, id, wide, children }: { title: string; note?: ReactNode; id: string; wide?: boolean; children: ReactNode }) {
+function Panel({ title, note, id, children }: { title: string; note?: ReactNode; id: string; children: ReactNode }) {
   return (
-    <Tile as="section" id={id} className="wu-panel" data-wide={wide || undefined} aria-labelledby={`${id}-h`}>
+    <Tile as="section" id={id} className="wu-panel" aria-labelledby={`${id}-h`}>
       <div className="wu-head">
         <h2 id={`${id}-h`} className="t-title">{title}</h2>
         {note != null && <span className="wu-note">{note}</span>}
@@ -67,7 +67,7 @@ function Today({ d }: { d: any }) {
   const empty = !d.pulse.some((x: any) => x.n);
   if (empty) {
     return (
-      <Panel id="today" title={t('Today')} note={dayWords(d.day)} wide>
+      <Panel id="today" title={t('Today')} note={dayWords(d.day)}>
         <Quiet><span className="wu-em">{t('Nothing recorded today yet.')}</span> {t('What an AI app saves shows here.')}</Quiet>
         <Btn sm onClick={() => show('connect', true)}>{t('Connect an AI app')}</Btn>
       </Panel>
@@ -86,7 +86,7 @@ function Today({ d }: { d: any }) {
   ];
   const shown = figs.filter(([n]) => n > 0); // a count of zero is no news
   return (
-    <Panel id="today" title={t('Today')} note={dayWords(d.day)} wide>
+    <Panel id="today" title={t('Today')} note={dayWords(d.day)}>
       <div className="wu-pulse k-bars-row" style={cols}>
         {hours.map((x: any, k: number) => {
           const i = first + k;
