@@ -816,11 +816,11 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # code 1,195,3xx, snapshot 1,371,751, Hindi 1,764,516 measured, caps +2 KB.
 # w22d (25 Dec: cold launch, tooltip warm-up, tile edge sweep): code 1,206,801 measured,
 # snapshot 1,383,337, Hindi 1,777,604 (+2,944 B in each, no new strings), caps +2 KB.
-CODE_CAP = 1_216_400  # XB2: 1,214,263 measured, cap +2 KB
+CODE_CAP = 1_224_600  # brainui: 1,222,470 measured (the label pills, the safe frame, the Slice section), cap +2 KB
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_390_800  # XA1: 1,388,657 measured, cap +2 KB
+SNAPSHOT_CAP = 1_401_100  # brainui: 1,399,006 measured, cap +2 KB
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -860,7 +860,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P1-04 (24 Dec, Reality check tile): 1,729,039 measured, cap +2 KB.
 # Wave Z (25 Dec): 1,732,560 measured, cap +2 KB.
 # P1-14 (25 Dec, rails and the slice menu, their Hindi strings): 1,745,781 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_789_400  # XB2: 1,787,288 measured, cap +2 KB
+HI_SNAPSHOT_CAP = 1_797_500  # brainui: 1,795,408 measured, cap +2 KB
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

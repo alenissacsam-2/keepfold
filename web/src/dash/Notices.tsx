@@ -13,10 +13,10 @@ const fmtDay = (s: string) => (/^\d{4}-\d\d-\d\d$/.test(s) ? `${+s.slice(8, 10)}
 
 /** The dashboard's private switch (live): private items show or hide. An icon chip beside the privacy pill; `compact` is the
  *  toolbar size (the Brain's toolbar can place it). */
-export function PrivateToggle({ compact }: { compact?: boolean }) {
+export function PrivateToggle({ compact, eye }: { compact?: boolean; eye?: boolean }) {
   const { priv, switching } = useStore(dash);
   if (!LIVE) return null;
-  return <PrivateLock on={priv} busy={switching} compact={compact} onToggle={() => void setPrivate(!priv)} />;
+  return <PrivateLock on={priv} busy={switching} compact={compact} eye={eye} onToggle={() => void setPrivate(!priv)} />;
 }
 
 /** Installer mode: a button that restarts into the prepared update; any other mode: "How to update", a link to Status, where Updates shows the command.

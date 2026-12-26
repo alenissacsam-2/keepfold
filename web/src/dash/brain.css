@@ -40,7 +40,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
 
 /* ---- the top: title and counts at the left, the filter and the Map and List switch at the right ---- */
-.bk-top { position: absolute; z-index: 4; top: 0; left: var(--ks-left); right: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 30px 24px 0 40px; pointer-events: none; }
+.bk-top { position: absolute; z-index: 4; top: 0; left: var(--ks-left); right: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 40px 24px 0 40px; pointer-events: none; }
 .bk-top > * { pointer-events: auto; }
 .bk-h1 { margin: 0; font-size: 40px; color: var(--tx); } /* the page title style (t-display: Mona Sans, 120% wide, 760); the one typeface of the page */
 .bk-h1:focus { outline: none; }
@@ -49,7 +49,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-title { flex: none; }
 /* one line of 46 px at the right (it ends at 76 px, above the card's 96): the filter is a round button at its left end that opens over the row, then the lock, the due chip and the view switch.
    Nothing here dodges the card, so a pick moves none of it. */
-.bk-tools { position: relative; display: flex; flex: 0 1 auto; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+.bk-tools { position: relative; display: flex; flex: 0 1 auto; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 14px; min-width: 0; } /* 14 px between the two groups, 6 inside one */
 .bk-filter { display: block; height: 46px; color: var(--tx2); } /* the wrapper: it carries the hairline ring (a drop shadow follows the clipped shape; a box shadow on the clipped box would be cut) */
 .bk-fbox { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-radius: 23px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .bk-ficon { display: flex; flex: none; }
@@ -58,7 +58,11 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-filter input::placeholder { color: var(--tx2); opacity: 1; }
 .bk-filter input:focus-visible { outline: none; }
 .bk-filter input::-webkit-search-cancel-button { display: none; }
-.bk-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+.bk-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.bk-sep { flex: none; width: 1px; height: 28px; background: rgb(255 255 255 / 0.08); }
+.bk[data-vellum] .bk-sep { background: var(--hair); }
+.bk-due { gap: 8px; }
+.bk-due-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #E87842; } /* the warm ember: something is waiting */
 /* wide: the filter shuts to a round button, and opens leftwards from it into the free room beside the title, over nothing: a clip reveals the field from its right end while the funnel
    glides across it (translate, so no layout moves), and the field's text fades in behind. Under reduced motion the clip and the glide snap and the fades stay (tokens.css).
    The phone keeps the filter open on its own line. */
@@ -101,7 +105,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-pill :focus-visible, .bk-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* the control rail: a slim vertical glass strip at the right edge, standing on the key (so it clears the ask bar at any width) and stepping left of the picked card.
    It keeps the class .bk-bar too: tokens.css gives the stage's glass its denser tint and no blur by that name. */
-.bk-rail { position: absolute; right: 24px; bottom: calc(var(--bk-leg-b) + var(--bk-leg-h, 0px) + 12px); z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 28px; transition: translate 300ms var(--bk-spring); }
+.bk-rail { position: absolute; right: 24px; bottom: calc(var(--bk-leg-b) + var(--bk-leg-h, 0px) + 10px); z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 28px; transition: translate 300ms var(--bk-spring); }
 .bk[data-picked] .bk-rail { translate: -364px 0; } /* the card is 352 wide at right 24 */
 .bk-rail-sep { width: 24px; height: 1px; margin: 3px 0; border: 0; background: var(--hair2); }
 .bk-zoom { display: flex; flex-direction: column; align-items: center; }
@@ -140,10 +144,10 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-note { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
 /* what the person opens (the card, a menu) settles like a spring (bounce .08, so no visible overshoot), the kit's SPRING.sheet as a CSS curve; what closes uses --ease-exit */
 .bk { --bk-spring: linear(0, 0.035, 0.116, 0.221, 0.332, 0.44, 0.54, 0.627, 0.703, 0.766, 0.819, 0.861, 0.895, 0.921, 0.942, 0.958, 0.97, 0.979, 0.986, 0.991, 0.994, 0.996, 1); }
-.bk { --bk-leg-b: 26px; } /* where the key stands above the bottom edge; the wide layouts raise it above the ask bar (below) */
-.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: var(--bk-leg-b); box-sizing: border-box; width: 352px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
-.bk .bk-legend[data-folded] { width: auto; padding: 4px; }
-.bk-key-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+.bk { --bk-leg-b: 20px; --bk-body-b: calc(var(--bk-leg-b) + 52px); } /* where the key's pill stands above the bottom edge: the line of the sidebar and the ask bar; where its tile opens (the wide layouts, below, lift it clear of the bar) */
+/* the key is a pill on the page's bottom line; its tile opens above it, over the stage and clear of the ask bar (--bk-body-b) */
+.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: var(--bk-leg-b); box-sizing: border-box; display: flex; align-items: center; padding: 4px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; color: var(--tx2); }
+.bk-key-body { position: fixed; z-index: 5; right: 24px; bottom: var(--bk-body-b); box-sizing: border-box; width: 352px; padding: 10px; border-radius: calc(20px * var(--brm)); background: var(--cardbg); box-shadow: var(--cardsh); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
 .bk-key-body[hidden] { display: none; }
 .bk-key-toggle { min-height: 36px; padding: 0 11px; font-size: 12px; }
 .bk-key-toggle svg { margin-left: 6px; }
@@ -178,8 +182,15 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-rail-list .k-btn { flex: none; min-height: 32px; }
 /* the stage's second menu: the slab and the topics kept off the stage */
 .bk-more[data-on] { box-shadow: 0 0 0 1.5px var(--star); }
+.bk-hide-det > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; cursor: pointer; list-style: none; }
+.bk-hide-det > summary::-webkit-details-marker { display: none; }
+.bk-hide-det > summary::before { content: "+"; flex: none; width: 14px; color: var(--tx2); font-weight: 560; }
+.bk-hide-det[open] > summary::before { content: "\2212"; }
+.bk-hide-det > summary em { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.bk-hide-det > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+.bk-slice { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hair); }
 .bk-slab { display: block; box-sizing: border-box; width: 100%; min-width: 200px; margin: 8px 0 6px; accent-color: var(--star); }
-.bk-hide-lab { margin-top: 12px; }
+.bk-hide-lab { margin-top: 0; }
 .bk-hide { max-height: 184px; min-width: 220px; margin: 0; padding: 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
 .bk-hide label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; font-size: 13px; cursor: pointer; }
 .bk-hide input { flex: none; width: 18px; height: 18px; accent-color: var(--star); }
@@ -218,8 +229,9 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   .bk-row { display: contents; }
   .bk-filter { flex: 1 1 180px; width: auto; }
   .bk-row > * { flex: none; order: 1; }
-  .bk-row > .bk-seg { order: 2; }
+  .bk-tools > .bk-seg { order: 2; }
   .bk-row > .bk-due { order: 3; }
+  .bk-sep { display: none; }
   .bk-zoom, .bk .bk-legend, .bk .bk-rails { display: none; }
   .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
   .bk-list { top: 190px; padding: 0 16px 130px; }
@@ -342,23 +354,21 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-lrow-l { margin: 0; white-space: nowrap; }
 .bk-lrow .k-seg { height: 36px; padding: 3px; }
 .bk-lrow .k-seg > button { min-width: 36px; min-height: 30px; padding: 0 11px; font-size: 13px; border-radius: 15px; }
-.bk .bk-look-full { display: none; width: 100%; margin-top: 8px; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .bk-look-pop { background: var(--cardbg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-/* the header's two round toggles need room: below 1400 px they live in the Look menu, and the Look button is its icon alone */
+/* the header's round toggles need room: below 1400 px the Look button is its icon alone */
 @media (max-width: 1399.98px) { .bk-look-btn span { display: none; } .bk .bk-look-btn { width: 44px; padding: 0; justify-content: center; } }
-@media (max-width: 1399.98px) { .bk .bk-hbtn { display: none; } .bk .bk-look-full { display: block; } }
 /* the ask bar (62 px, 26 px up) is centred in the main column as on Home, so the band under 104 px is the bar's alone: the stage's bar
    and its key stand above it at either side (the full view covers the bar, so they stay low there), and the shell's blur skirt is left off
    the map views, where it only blurred the key's last line */
 @media (min-width: 768px) {
-  .bk { --bk-leg-b: 112px; } /* the key's bottom edge: above the ask bar; the card above it ends --bk-leg-h (the key's height, Legend.tsx) and 12 px higher */
-  .bk[data-full] { --bk-leg-b: 26px; }
+  .bk { --bk-body-b: 94px; } /* the key's tile opens 12 px above the ask bar (62 px high on the 20 px line); the dock and the card end above it (--bk-leg-h, Legend.tsx) */
+  .bk[data-full] { --bk-body-b: calc(var(--bk-leg-b) + 52px); }
   :root[data-stage-dark] .ks::after { display: none; }
 }
 /* a tablet: the bar and the key do not fit side by side, so the key stands above the bar and the bar takes the whole width */
 @media (min-width: 768px) and (max-width: 1099.98px) {
-  .bk { --bk-leg-b: 176px; }
-  .bk[data-full] { --bk-leg-b: 26px; }
+  .bk { --bk-leg-b: 176px; --bk-body-b: calc(var(--bk-leg-b) + 52px); }
+  .bk[data-full] { --bk-leg-b: 20px; }
 }
 /* a phone: the rail (the full view and the slice menu; no zoom, a phone pinches) stands at the right, above the card's sheet when one is open */
 @media (max-width: 767.98px) {
@@ -394,3 +404,20 @@ html[data-input="key"] :is(.bk-list, .bk-map, .bk-stage3d) { animation: none; }
 /* a key opens things without moving them: the card, the key's rise and the menu only fade */
 html[data-input="key"] .bk .bk-card:not([data-leaving]), html[data-input="key"] :is(.bk-key-body:not([hidden]), .bk-top-clusters, .bk-rails-body:not([hidden]) .bk-rail-list) { animation-name: bk-fade; }
 html[data-input="key"] .bk-more-pop[data-starting-style] { scale: 1; }
+
+/* ---- the refactor: the bar's active states, the pull tab on the right edge, the bottom fade ---- */
+/* a toggle in the bar is lit by its ring and a small lift of its fill (not the inverted ink of a chip that is selected elsewhere) */
+.bk .bk-row :is(.bk-due, .bk-hbtn, .k-chip-icon)[aria-pressed="true"] { background: color-mix(in srgb, var(--tx) 16%, transparent); color: var(--tx); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 55%, transparent); }
+.bk .bk-look-btn[data-on] { box-shadow: inset 0 0 0 1.5px var(--star); }
+/* the pull tab: the edge of the inspector, quiet until pointed at */
+.bk-pull {
+  position: absolute; z-index: 5; right: 0; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 56px; padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.12); border-right: 0; border-radius: 8px 0 0 8px; background: rgb(20 25 38 / 0.85); color: #f3f4f6; cursor: pointer;
+  transition: width 160ms var(--ease-fold), background-color 120ms var(--ease-fold), border-color 120ms var(--ease-fold);
+}
+@media (hover: hover) and (pointer: fine) { .bk-pull:hover { width: 28px; border-color: rgb(255 255 255 / 0.28); background: rgb(28 34 50 / 0.95); } }
+.bk-pull:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; width: 28px; }
+@media (max-width: 767.98px) { .bk-pull { display: none; } }
+@media (forced-colors: active) { .bk-pull { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border-color: ButtonText; } }
+/* the bottom fade: the brain and the galaxy end in the page's own night above the ask bar, so nothing shows through under the bar */
+.bk:is([data-view="brain"], [data-view="galaxy"]):not([data-full])::after { content: ""; position: absolute; inset: auto 0 0; z-index: 3; height: 96px; background: linear-gradient(to top, #070B14 0%, transparent 100%); pointer-events: none; }

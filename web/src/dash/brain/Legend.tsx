@@ -9,7 +9,7 @@ import type { BrainData } from './data';
 import { MODE_LINES } from './model';
 import { bk, pick, toggleLayer, type Layer, type View } from './store';
 
-// The key to the stage, in a matte tile under the card, and its chips are switches: each one lights only that layer and dims the rest
+// The key to the stage: a pill that stands on the page's bottom line (the ask bar's and the sidebar's), and its matte tile opens above it, clear of the ask bar. Its chips are switches: each one lights only that layer and dims the rest
 // (the same layer as the "N due in all" chip in the top bar). The map has its coral dot and hollow ring; the 3D views add the websites, and say how to move.
 // Beside them a folded list of the eight biggest clusters, each a button that picks it (the names are on the stage only as far as they fit).
 const TOP = 8;
@@ -27,20 +27,24 @@ export default function Legend({ D, view }: { D: BrainData; view: View }) {
   const here = useStore(where).g === 'dash', onBrain = useStore(route).current === 'brain' && here; // the page is mounted while Home shows: the first visit is the first time it is on screen
   useEffect(() => { if (onBrain) try { localStorage.setItem(SEEN, '1'); } catch { /* storage blocked: it opens each time */ } }, [onBrain]);
   const top = D.L.clusters.filter((c) => !hide.includes(c.id)).sort((a, b) => b.n - a.n).slice(0, TOP); // a topic hidden for a shared screen is not named
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { // the card above the key ends where the key begins: the stage learns the key's height
+  const box = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
+  useEffect(() => { // the dock and the card above the key end where the key begins (the pill, or the opened tile): the stage learns how high that is above the key's own line
     const el = box.current, stage = el?.closest<HTMLElement>('.bk');
     if (!el || !stage) return;
-    const tell = () => stage.style.setProperty('--bk-leg-h', el.offsetHeight + 'px');
+    const tell = () => {
+      const b = body.current, up = b && !b.hidden ? stage.getBoundingClientRect().bottom - b.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).getPropertyValue('--bk-leg-b')) || 0) : el.offsetHeight;
+      stage.style.setProperty('--bk-leg-h', Math.max(el.offsetHeight, up) + 'px');
+    };
     const ro = new ResizeObserver(tell);
     ro.observe(el);
+    if (body.current) ro.observe(body.current);
     tell();
     return () => { ro.disconnect(); stage.style.removeProperty('--bk-leg-h'); };
-  }, []);
+  }, [shown, open]);
   return (
     <div ref={box} className="bk-legend k-tile" role="group" aria-label={t('Key')} data-folded={shown ? undefined : ''}>
       <Chip className="bk-key-toggle" aria-expanded={shown} aria-controls="bk-key-body" onClick={() => setShown(!shown)}>{t('Key')}<Icon icon={shown ? ChevronDown : ChevronUp} size={14} /></Chip>
-      <div id="bk-key-body" className="bk-key-body" hidden={!shown}>
+      <div id="bk-key-body" ref={body} className="bk-key-body" hidden={!shown}>
         {CHIPS.filter((c) => !c.three || three).map((c) => (
           <Chip key={c.id} className="bk-key" selected={layer === c.id} onClick={() => toggleLayer(c.id)}><b className={c.key} aria-hidden="true" />{c.word()}</Chip>
         ))}

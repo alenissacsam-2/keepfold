@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""The Brain's rails and stage options (web/src/dash/brain/Rails.tsx, ViewMenu.tsx, Stage3D.tsx, the engine's slab): the five rails list what to look at as text (a hostile
+"""The Brain's rails and stage options (web/src/dash/brain/Rails.tsx, Slice.tsx, Stage3D.tsx, the engine's slab): the five rails list what to look at as text (a hostile
 title is never an element), a row picks its page, "Link it" writes after exactly one click and only in the live app, a topic hidden for a shared screen is off the stage and out of every
 rail, the slicing slab keeps one band bright, an AI app's read rings the pages it was given (and under reduced motion nothing turns), and the stage's names keep off the rails
 and off each other on the 6,000-page fixture at 1280 and 1024 wide. Skipped without node 22+ or a Chromium browser."""
@@ -22,7 +22,14 @@ READY = [
     {"op": "wait", "ms": 900},
 ]
 BRAIN = "document.querySelector('.brain-host').kfBrain"
-OPEN_MENU = {"op": "click", "sel": "[aria-label='Slice and hide topics']"}
+OPEN_MENU = {
+    "op": "click",
+    "sel": ".bk-look-btn",
+}  # the slice and the hidden topics are the Look menu's last section
+FOLD_OPEN = {
+    "op": "click",
+    "sel": ".bk-hide-det > summary",
+}  # the topics list is folded until it is asked for or a topic is hidden
 
 
 def _shot(name: str) -> list:
@@ -210,6 +217,7 @@ def test_hidden_topics_leave_the_stage_and_every_rail_and_the_slab_keeps_one_ban
             E("shown", f"[{BRAIN}.shows({first['c0']!r}), {BRAIN}.shows({first['c1']!r})]"),
             OPEN_MENU,
             {"op": "wait", "ms": 400},
+            FOLD_OPEN,
             E(
                 "topics",
                 "[...document.querySelectorAll('.bk-hide label')].map((e) => e.textContent)",
@@ -218,7 +226,7 @@ def test_hidden_topics_leave_the_stage_and_every_rail_and_the_slab_keeps_one_ban
             {"op": "wait", "ms": 300},
             E(
                 "hidden",
-                f"[{BRAIN}.shows({first['c0']!r}), {BRAIN}.shows({first['c1']!r}), document.querySelector('.bk-more[data-on]') !== null, [...document.querySelectorAll('.bk-top-clusters button')].length]",
+                f"[{BRAIN}.shows({first['c0']!r}), {BRAIN}.shows({first['c1']!r}), document.querySelector('.bk-look-btn[data-on]') !== null, [...document.querySelectorAll('.bk-top-clusters button')].length]",
             ),
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
             {"op": "wait", "ms": 300},
@@ -229,7 +237,7 @@ def test_hidden_topics_leave_the_stage_and_every_rail_and_the_slab_keeps_one_ban
             OPEN_MENU,
             {"op": "wait", "ms": 400},
             {"op": "click", "sel": ".bk-hide li:first-child input"},
-            {"op": "click", "sel": ".bk-view-pop [data-id=front]"},
+            {"op": "click", "sel": ".bk-look-pop [data-id=front]"},
             {"op": "wait", "ms": 400},
             E("slab", f"[{BRAIN}.slab, !!document.querySelector('.bk-slab')]"),
             E(
@@ -238,7 +246,7 @@ def test_hidden_topics_leave_the_stage_and_every_rail_and_the_slab_keeps_one_ban
             ),
             {"op": "wait", "ms": 300},
             E("moved", f"{BRAIN}.slab"),
-            {"op": "click", "sel": ".bk-view-pop [data-id=off]"},
+            {"op": "click", "sel": ".bk-look-pop [data-id=off]"},
             {"op": "wait", "ms": 300},
             E("off", f"[{BRAIN}.slab, !!document.querySelector('.bk-slab')]"),
         ],

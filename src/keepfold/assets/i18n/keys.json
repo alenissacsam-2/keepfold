@@ -5680,7 +5680,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },
@@ -5708,8 +5708,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Bar.tsx",
-      "src/dash/brain/LookMenu.tsx",
       "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
@@ -5720,7 +5718,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Bar.tsx",
       "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
@@ -6326,7 +6323,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },
@@ -9259,7 +9256,6 @@
     ],
     "files": [
       "src/dash/brain/Bar.tsx",
-      "src/dash/brain/LookMenu.tsx",
       "src/dash/brain/StageRail.tsx"
     ],
     "plural": false
@@ -11446,7 +11442,7 @@
     "files": [
       "src/EgressDialog.tsx",
       "src/SettingsIndex.tsx",
-      "src/dash/brain/ViewMenu.tsx",
+      "src/dash/brain/Slice.tsx",
       "src/kit/State.tsx",
       "src/screens/appearance.tsx",
       "src/screens/browse.tsx",
@@ -11944,6 +11940,16 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Open inspector": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Pull.tsx"
     ],
     "plural": false
   },
@@ -15653,7 +15659,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },
@@ -15780,17 +15786,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
-    ],
-    "plural": false
-  },
-  "Slice and hide topics": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },
@@ -15800,7 +15796,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },
@@ -17918,7 +17914,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/ViewMenu.tsx"
+      "src/dash/brain/Slice.tsx"
     ],
     "plural": false
   },

@@ -165,8 +165,8 @@ def test_the_shape_the_labels_and_the_websites_are_kept_and_obeyed(tmp_path, dem
     dots = _run(tmp_path, demo, shape="dot")
     assert dots["style"][0] == "dot"
     names = _run(tmp_path, demo, labels="clusters")
-    assert not any(t.endswith(".com") for t in names["texts"])  # no website names, topic names stay
+    assert not any(".com" in t for t in names["texts"])  # no website names, topic names stay
     full = _run(tmp_path, demo)
-    assert any(t.endswith(".com") for t in full["texts"])
+    assert any(".com" in t for t in full["texts"])
     hidden = _run(tmp_path, demo, sites=False)
-    assert hidden["style"][3] is False and not any(t.endswith(".com") for t in hidden["texts"])
+    assert hidden["style"][3] is False and not any(".com" in t for t in hidden["texts"])

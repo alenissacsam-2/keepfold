@@ -6,6 +6,7 @@ import { dapi } from '../api';
 import { asksOf } from '../home/Asked';
 import { LIVE } from '../mode';
 import type { BrainData } from './data';
+import { stageSafe } from './camera';
 import { COLORS, engine, h3 } from './host';
 import HoverCard, { SiteTip } from './HoverCard';
 import { useHits } from './hits';
@@ -26,10 +27,12 @@ const galaxyOf = (v: View) => v === 'galaxy';
 /** The pages with a `fresh` flag for the engine: kept in the last hour, the only ones that get a streak in the galaxy. */
 const freshOf = (D: BrainData, pages: ReturnType<typeof enginePages>) => { const now = Date.now(); return pages.map((p) => ({ ...p, fresh: keptLastHour(D.L.kept[D.at.get(p.id) ?? -1], now) })); };
 const KEY = { in: '+', out: '-', fit: '0' };
-/** The boxes the stage's labels keep off: the title, the tools, the card, the key and the bottom bar, in the stage's own pixels. */
+/** The things on the stage the labels keep off, and whose size is told to the engine: the title, the tools, the card, the key, the rails, the dock, the pull tab and the ask bar. */
+const CHROME = '.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-key-body:not([hidden]), .bk-rails, .bk-rail, .bk-pull, .ks-dock';
+/** The boxes the stage's labels keep off, in the stage's own pixels. */
 function overlays(box: HTMLElement): number[][] {
   const r = box.getBoundingClientRect(), out: number[][] = [];
-  for (const e of document.querySelectorAll<HTMLElement>('.bk-title, .bk-tools, #bk-drawer:not([data-leaving]), .bk-legend, .bk-rails, .bk-rail')) {
+  for (const e of document.querySelectorAll<HTMLElement>(CHROME)) {
     const b = e.getBoundingClientRect();
     if (b.width > 0) out.push([b.left - r.left, b.top - r.top, b.right - r.left, b.bottom - r.top]);
   }
@@ -189,14 +192,23 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     framed.current ||= frame;
   }, [hits, s.layer, s.q, s.state, D]);
 
-  // labels keep off the chrome: told again when the card opens, the window changes size or the stage shows
+  // labels keep off the chrome, and the overview frames the brain inside the safe margins: told again when the card opens, the window or any piece of chrome changes size
+  // (the key opening, the rails folding) or the stage shows
   useEffect(() => {
-    const el = box.current!, tell = () => { if (el.clientWidth > 0) ctl.current?.setKeepOut(overlays(el)); };
+    const el = box.current!, tell = () => {
+      if (el.clientWidth <= 0) return;
+      ctl.current?.setKeepOut(overlays(el));
+      ctl.current?.setSafe(stageSafe(el.clientWidth, bk.get().full));
+    };
     const ro = new ResizeObserver(tell);
     ro.observe(el);
+    for (const c of document.querySelectorAll(CHROME)) ro.observe(c);
+    // the key opening or folding (it sets --bk-leg-h on the stage, Legend.tsx) moves the dock and the key's tile
+    const mo = new MutationObserver(tell);
+    mo.observe(el.closest('.bk') ?? el, { attributes: true, attributeFilter: ['style'] });
     tell();
-    return () => ro.disconnect();
-  }, [D, s.sel, hidden]);
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [D, s.sel, s.full, s.view, hidden, mesh]); // mesh: the engine may be made after the first run
 
   // one line for a screen reader when something is picked
   useEffect(() => {

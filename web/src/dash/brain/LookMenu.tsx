@@ -6,10 +6,12 @@ import Tip from '../../Tip';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { brainLook, GROUNDS, LABEL_MODES, LOOK_DEFAULT, setBrainLook, SHAPES, STEPS, TONES, type BrainLook, type Step } from './look';
-import { bk, LOOKS, setLook, toggleFull, toggleLens, viewOf, type Look } from './store';
+import type { BrainData } from './data';
+import Slice from './Slice';
+import { bk, LOOKS, setLook, viewOf, type Look } from './store';
 
 // The Brain's Look menu: a glass popover that opens from its own button (the header's "Look", or the rail's icon in the full view) with every look
-// choice of the stage, applied live. The look is kept by look.ts and the quality by store.ts, the same place Settings > Appearance writes, so the two
+// choice of the stage, applied live, and the slice and the hidden topics at its foot (3D only). The Memory lens and the full view are not here: each has its one button (the header, the dock). The look is kept by look.ts and the quality by store.ts, the same place Settings > Appearance writes, so the two
 // always agree. Nothing here is the engine's: host.ts sends the look on to it.
 const GROUND = { night: () => t('Night'), vellum: () => t('Vellum') };
 const SHAPE = { dot: () => t('Dots'), square: () => t('Squares') };
@@ -31,7 +33,7 @@ function Row({ id, label, children }: { id: string; label: string; children: (la
 
 const steps = (words: Record<Step, () => string>) => STEPS.map((id) => ({ id, label: words[id]() }));
 
-export default function LookMenu({ side = 'bottom', rail = false }: { side?: 'bottom' | 'left'; rail?: boolean }) {
+export default function LookMenu({ D, side = 'bottom', rail = false }: { D?: BrainData; side?: 'bottom' | 'left'; rail?: boolean }) {
   const l = useStore(brainLook), s = useStore(bk);
   const [stage, setStage] = useState<HTMLElement | null>(null); // the popover opens inside the stage, so it wears the stage's night
   const set = (part: Partial<BrainLook>) => setBrainLook(part);
@@ -40,7 +42,7 @@ export default function LookMenu({ side = 'bottom', rail = false }: { side?: 'bo
   const trigger = (
     <Popover.Trigger
       ref={(el: HTMLElement | null) => setStage(el?.closest<HTMLElement>('.bk') ?? null)}
-      className={rail ? 'k-chip bk-more bk-rail-btn' : 'k-chip bk-look-btn'} aria-label={t('Look')}
+      className={rail ? 'k-chip bk-more bk-rail-btn' : 'k-chip bk-look-btn'} aria-label={t('Look')} data-on={s.slab || s.hide.length ? '' : undefined}
     >
       <Icon icon={Palette} size={18} />{!rail && <span>{t('Look')}</span>}
     </Popover.Trigger>
@@ -64,8 +66,7 @@ export default function LookMenu({ side = 'bottom', rail = false }: { side?: 'bo
             {!map && <Row id="size" label={t('Point size')}>{() => <Seg label={t('Point size')} value={l.size} items={steps(SIZE)} onChange={(v) => set({ size: v as Step })} />}</Row>}
             {!map && !galaxy && <Row id="spread" label={t('Spread topics')}>{() => <Seg label={t('Spread topics')} value={l.spread} items={steps(SPREAD)} onChange={(v) => set({ spread: v as Step })} />}</Row>}
             {!map && <Row id="spin" label={t('Auto-rotate')}>{(id) => <Switch aria-labelledby={id} checked={l.spin} onChange={(on) => set({ spin: on })} />}</Row>}
-            {!map && <Row id="lens" label={t('Memory lens')}>{(id) => <Switch aria-labelledby={id} checked={s.lens} onChange={toggleLens} />}</Row>}
-            {!map && <button type="button" className="k-btn bk-look-full" data-variant="secondary" data-sm="" aria-pressed={s.full} onClick={toggleFull}>{t('Full view')}</button>}
+            {!map && D && <Slice D={D} />}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

@@ -1,4 +1,4 @@
-import { HardDrive, LockOpen } from 'lucide-react';
+import { Eye, EyeOff, HardDrive, LockOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Icon, LockGlyph } from '../kit';
 import Tip from '../Tip';
@@ -50,16 +50,18 @@ type LockProps = {
   onToggle: () => void;
   /** 32 px for a toolbar (the Brain's), not the 40 px chip of the page head */
   compact?: boolean;
+  /** an eye (showing) or a crossed eye (hidden) in place of the lock: the Brain's toolbar, where a lock reads as a security setting */
+  eye?: boolean;
 };
 
 /** The Private lock: one icon button that shows or hides private items. Presentational: the dashboard (dash/Notices.tsx) and the
  *  app (AppPrivateLock.tsx) each own the state behind it. `compact` is the toolbar size. */
-export function PrivateLock({ on, busy, onToggle, compact }: LockProps) {
+export function PrivateLock({ on, busy, onToggle, compact, eye }: LockProps) {
   const label = on ? t('Hide private items') : t('Show private items');
   return (
-    <Tip label={label} side="bottom">
+    <Tip label={label} side="bottom" delay={eye ? 200 : undefined}>
       <button type="button" className="k-chip k-chip-icon" data-compact={compact || undefined} aria-label={label} aria-pressed={on} aria-busy={busy || undefined} onClick={onToggle}>
-        <Icon icon={on ? LockOpen : LockGlyph} size={16} />
+        <Icon icon={eye ? (on ? Eye : EyeOff) : on ? LockOpen : LockGlyph} size={16} />
       </button>
     </Tip>
   );

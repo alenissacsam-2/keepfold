@@ -2,7 +2,7 @@
 // the filter, the List's order and the particle layout. Imported straight from the source (no DOM, no i18n).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitBounds, labelBudget, safeArea, zoomAbout, zoomLevel } from '../src/dash/brain/camera.ts';
+import { fitBounds, labelBudget, safeArea, stageSafe, zoomAbout, zoomLevel } from '../src/dash/brain/camera.ts';
 import { clusterAt, layoutOf, nearest, SLOTS, BUCKETS } from '../src/dash/brain/layout.ts';
 import { countOf, firstRail, hasRails, slugWords, visibleRails } from '../src/dash/brain/railRows.ts';
 import { agoOf, filterMask, fold, HOUR, inPreset, isDue, keptAt, keptLastHour, sortRows, wordsOf } from '../src/dash/brain/rules.ts';
@@ -183,4 +183,10 @@ test('rails: the first rail with something in it opens, and a snapshot with no r
   assert.equal(hasRails(RAILS_FULL), true);
   assert.equal(countOf(RAILS_FULL, 'wanted'), 3);
   assert.equal(slugWords('binary-search_tree'), 'binary search tree');
+});
+
+test('the stage safe margins: 112 above, 88 at the right, 92 for the ask bar; a phone keeps none, the full view a margin all round', () => {
+  assert.deepEqual(stageSafe(1152, false), { top: 112, right: 88, bottom: 92, left: 0 });
+  assert.deepEqual(stageSafe(430, false), { top: 0, right: 0, bottom: 0, left: 0 });
+  assert.deepEqual(stageSafe(1440, true), { top: 24, right: 88, bottom: 24, left: 0 });
 });
