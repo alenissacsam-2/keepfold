@@ -757,9 +757,9 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         and d["bodyScroll"]
         and d["bodyOverflow"] == "auto"
     )
-    # a 12 % ink scrim with no frost (the layer on top does the blurring); the sheet holds reading content, so it is matte: the card, no blur, no tint
+    # a 28 % ink scrim (day --scrim, raised in 6056cfbf) with no frost (the layer on top does the blurring); the sheet holds reading content, so it is matte: the card, no blur, no tint
     assert (
-        d["scrim"] == "rgba(23, 21, 28, 0.12)"
+        d["scrim"] == "rgba(23, 21, 28, 0.28)"
         and d["frost"] == "none"
         and d["glass"] == ["none", "rgb(255, 253, 251)"]
     )
