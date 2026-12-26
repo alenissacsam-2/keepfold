@@ -9,6 +9,7 @@ import os
 import threading
 import time
 from contextlib import suppress
+from pathlib import Path
 
 import pytest
 from gate_kit import page, plant
@@ -44,22 +45,32 @@ def exercise(w, who, rounds=3):
                     federate.read(v, w.ix, ref)
 
 
-def spy(monkeypatch):
-    """Record (thread name, what) for the calls that scan the disk or write a store."""
+def spy(monkeypatch, root):
+    """Record (thread name, what) for the calls that scan a space's page folders or write a store.
+    A listing of the event log (EventLog reads it on every recall, by design) and of folders
+    outside the team root (the language packs) is not an index scan."""
     seen: list[tuple[str, str]] = []
 
-    def wrap(owner, name, label):
+    def pages_scanned(path) -> bool:
+        with suppress(TypeError, ValueError):
+            rel = Path(os.fspath(path)).resolve().relative_to(root.resolve())
+            return not {"events", ".keepfold"} & set(rel.parts)
+        return False
+
+    def wrap(owner, name, label, only_pages=False):
         real = getattr(owner, name)
 
         def inner(*a, **k):
-            if threading.current_thread().name != CHECK:
+            if threading.current_thread().name != CHECK and (
+                not only_pages or pages_scanned(a[0] if a else ".")
+            ):
                 seen.append((threading.current_thread().name, label))
             return real(*a, **k)
 
         monkeypatch.setattr(owner, name, inner)
 
-    wrap(os, "scandir", "scandir")
-    wrap(os, "listdir", "scandir")
+    wrap(os, "scandir", "scandir", only_pages=True)
+    wrap(os, "listdir", "scandir", only_pages=True)
     wrap(index_store.IndexStore, "sync", "sync")
     wrap(index_store.IndexStore, "_tx", "write")
     return seen
@@ -68,7 +79,7 @@ def spy(monkeypatch):
 def test_request_path_never_scans_or_writes(w, quiet, monkeypatch):
     for who in ("ann", "bob", "cy"):  # the first request of each space waits for its build
         exercise(w, who, rounds=1)
-    seen = spy(monkeypatch)
+    seen = spy(monkeypatch, w.root)
     for who in ("ann", "bob", "cy"):
         exercise(w, who)
     mine = [s for s in seen if s[0] != REFRESHER]

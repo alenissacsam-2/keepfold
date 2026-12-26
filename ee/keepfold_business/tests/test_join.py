@@ -212,7 +212,10 @@ def test_leaving_puts_every_app_back_and_deletes_team_json(live, member, apps):
     for rel, data in before.items():
         assert after[rel] == data, rel  # the personal setup, byte for byte
     assert ".codex/hooks.json" not in after
-    assert all(rel.endswith(".bak") or rel in before for rel in after)  # only backups are new
+    # only Undo's files are new: a backup, and the empty `.new` marker beside a file the join
+    # created (ai_apps.files: Undo deletes such a file, so Disconnect leaves the marker as it leaves
+    # a backup)
+    assert all(rel.endswith((".bak", ".new")) or rel in before for rel in after)
     with pytest.raises(bridge.BridgeError):
         bridge.settings()  # not joined any more
 

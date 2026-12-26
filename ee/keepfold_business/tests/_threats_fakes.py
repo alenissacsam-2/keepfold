@@ -152,6 +152,8 @@ CORE_HOME_CALLERS = {
     "keepfold.chats:path_for",
     "keepfold.chats:root",
     "keepfold.chats:source_of",
+    "keepfold.chats:user_data",  # editor chat folders: chat import only
+    "keepfold.chats:user_turns",  # `_chat_turns` reads it, past the home_reads gate
     "keepfold.egress:_runs_file",
     "keepfold.forget.applied:_applied",
     "keepfold.forget.chat_stores:_drop_chats",
@@ -167,6 +169,7 @@ CORE_HOME_CALLERS = {
     "keepfold.taint:_config_path",
     "keepfold.taint:_inside.norm",
     "keepfold.taint:_same_dir.norm",
+    "keepfold.taint:_related.norm",  # expanduser on a marker folder, like _inside
     "keepfold.taint:excluded",
     "keepfold.taint:joined_team",
 }  # the CLI's prime-hook goes quiet on a joined computer

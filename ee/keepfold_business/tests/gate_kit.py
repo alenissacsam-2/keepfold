@@ -269,6 +269,8 @@ def build_world(root: Path, cfg, https_app) -> World:
     from keepfold_business import server, spaces, tokens
     from keepfold_business import store as storemod
 
+    from keepfold.vault import Vault
+
     st = storemod.Store(root)
     ids = {
         "a": st.users_add("a@firm.test", "Alice", "member"),
@@ -290,9 +292,10 @@ def build_world(root: Path, cfg, https_app) -> World:
     )
     plant_event(hr, f"HR event {C['hr_event']}")
     plant(pa, A_PAGE, "Alice private idea", f"Quit and start a firm {C['a_personal']}", "idea")
-    (pa / "me").mkdir(exist_ok=True)
-    # the pinned-core page as `keepfold init` writes it (cli.ME_PAGES): one `- line` under "## Core"
-    (pa / "me" / "core.md").write_text(
+    # the pinned-core page as `keepfold init` writes it (cli.ME_PAGES): one `- line` under Core;
+    # it replaces init's own file, in whichever folder the vault's layout keeps me pages (two files
+    # with one id leave the second out of the index)
+    Vault(pa).path_for("me", "core").write_text(
         "---\nsummary: Always about me\n---\n\n# Always about me\n\nPinned.\n\n"
         f"## Core\n- Alice owes {C['a_core']}\n\n## Past\n\n## Not me\n",
         "utf-8",
