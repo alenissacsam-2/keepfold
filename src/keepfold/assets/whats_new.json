@@ -1,4 +1,12 @@
 {
+  "1.0.0": {
+    "items": [
+      "Keepfold 1.0: the vault format, the 15 AI app tools and the keepfold commands are now stable across 1.x.",
+      "Commands start a little sooner.",
+      "High contrast on a light theme: the Brain grew tile and Brain page names are readable again."
+    ],
+    "do": []
+  },
   "0.22.0": {
     "items": [
       "keepfold then <day> and an About you panel show the you of a past day against today.",

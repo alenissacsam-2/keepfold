@@ -14,6 +14,25 @@ spec.loader.exec_module(bump100)
 
 # history or prose the lead writes by hand: the script must not touch these
 BY_HAND = {"CHANGELOG.md", "src/keepfold/assets/whats_new.json"}
+# the version number here is another tool's, a test value or the release target
+NOT_OURS = {
+    "filemap.md",
+    "memlife/Dockerfile",
+    "memlife/README.md",
+    "memlife/adapters/basic_memory.py",
+    "memlife/adapters/rivals/SUPPLY.md",
+    "memlife/adapters/rivals/basic_memory_driver.py",
+    "memlife/results.md",
+    "memlife/tests/test_rivals.py",
+    "scripts/bump100.py",
+    "scripts/release_gate.py",
+    "src/keepfold/update.py",
+    "tests/fixtures/toolkit_home/dot-claude/plugins/installed_plugins.json",
+    "tests/test_first_run.py",
+    "tests/test_hermes_import.py",
+    "tests/test_release_gate.py",
+    "web/package-lock.json",
+}
 
 
 def current():
@@ -40,7 +59,11 @@ def tracked_with_version():
 def test_every_file_with_the_version_is_covered():
     covered = {rel for rel, _, _ in bump100.SITES}
     # docs/benchmarks and docs/design are dated records, not the shipping version
-    stray = {h for h in tracked_with_version() - covered - BY_HAND if not h.startswith("docs/")}
+    stray = {
+        h
+        for h in tracked_with_version() - covered - BY_HAND - NOT_OURS
+        if not h.startswith("docs/")
+    }
     assert not stray, f"bump100.py misses {sorted(stray)}"
     assert covered <= tracked_with_version(), "a SITES file no longer carries the version"
 

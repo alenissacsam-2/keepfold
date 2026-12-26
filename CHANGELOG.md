@@ -4,6 +4,20 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+Keepfold 1.0.0 is the first stable release. From here on, the vault format, the 15 MCP tools and the `keepfold` commands follow Semantic Versioning: a change that would break them waits for 2.0.
+
+### Changed
+
+- `keepfold --help` and every other command start about 70 ms sooner.
+
+### Fixed
+
+- With Windows High contrast (forced colours) on a light theme, the Home "Your brain grew" tile and the names on the Brain page kept their night ink and were hard to read. They now use the system text colour.
+- The job line at the bottom of the app no longer shows empty for one frame when a job ends, before it slides away.
+- Keepfold Business: a team server offers every tool unless a profile limits it, instead of reading the tool set of the computer's home edition. Spaces leave the `me` folder alone in both vault layouts.
+
 ## [0.22.0] - 2026-12-26
 
 ### Added

@@ -24,12 +24,12 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.22.0/keepfold-film.mp4">
+  <a href="https://github.com/alenissacsam-2/keepfold/releases/download/v1.0.0/keepfold-film.mp4">
     <img src="docs/images/hero-loop.webp" width="1000" alt="The Keepfold paper-box mascot on three legs: a paper slip flutters into the slot in its lid, and a folded card listing 2nd-year CS, prefers Python and exam 12 Jan slides out onto a short stack.">
   </a>
 </p>
 
-<p align="center"><sub><a href="https://github.com/alenissacsam-2/keepfold/releases/download/v0.22.0/keepfold-film.mp4">Watch the 48-second film</a></sub></p>
+<p align="center"><sub><a href="https://github.com/alenissacsam-2/keepfold/releases/download/v1.0.0/keepfold-film.mp4">Watch the 48-second film</a></sub></p>
 
 **Keepfold is a memory for your AI apps that lives on your own computer: the AI apps you connect, such as Claude, Cursor and Codex, read from it and add to it, so a new chat can start from what you already told them.**
 
@@ -50,7 +50,9 @@ Keepfold is in beta until 1.0: its maker uses it every day, but expect rough edg
 
 Windows may say it "protected your PC", because the installer is not code-signed yet. Click **More info**, then **Run anyway**. You can read the [source code](https://github.com/alenissacsam-2/keepfold) and check the file's SHA-256, which is on each [release page](https://github.com/alenissacsam-2/keepfold/releases/latest).
 
-> **New in 0.22.0, the current release.** `keepfold then <day>` and an About you panel set a past day beside today. Quick search finds Hindi, Malayalam and Urdu pages from a romanised word, and Spaces group your pages as School, Work or Family and limit each AI app to some of them. After a miss Keepfold names the earlier topic to go back to, and you can share a track's cards as one file. Prime says why it served each page, and offers a short catch-up after 3 days away. Home offers to import your ChatGPT history, and Starter packs add Placement prep, a JEE/NEET-style plan or a College semester.
+> **New in 1.0.0, the current release.** Keepfold is stable: the vault format, the 15 AI app tools and the `keepfold` commands keep working across 1.x. Commands start a little sooner, and High contrast on a light theme reads correctly on Home and the Brain.
+>
+> **0.22.0:** `keepfold then <day>` and an About you panel set a past day beside today. Quick search finds Hindi, Malayalam and Urdu pages from a romanised word, and Spaces group your pages as School, Work or Family and limit each AI app to some of them. After a miss Keepfold names the earlier topic to go back to, and you can share a track's cards as one file. Prime says why it served each page, Home offers to import your ChatGPT history, and Starter packs add Placement prep, a JEE/NEET-style plan or a College semester.
 >
 > **0.21.0:** Home shows your goals of the last two weeks and what you did on them. Chat takes `//pref`, `//fact` and `//forget` lines, and in Claude Code you can say "forget that" in plain words; a forget runs only after you say yes. The Brain has a Look menu and a calmer Galaxy, Appearance adds skies by the time of day, and Wrap-up has an activity grid and a local year card. You can stop trusting an AI app, check your history with `keepfold verify log`, export a proof of what you know and add previous-year papers to Review. A crash in the middle of a save is now rolled back.
 >
