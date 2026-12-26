@@ -272,6 +272,7 @@ def test_the_student_home_names_what_is_due_and_what_waits_and_the_memory_home_w
         "People",
         "AI activity",
         "Kept this week",
+        "Tasks",  # xb2's Tasks tile (the open loops) sits before Back on your mind
         "Back on your mind",
     ]  # the tail follows the bento; a tile with nothing to say is not drawn
     m = run(
@@ -640,8 +641,10 @@ def test_the_home_sources_have_no_html_sink_no_fetch_and_one_markdown_path():
     assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == [
         "Asked.tsx",
         "Due.tsx",  # the Copy prep prompt button
+        "ExportOffer.tsx",  # the export offer's pickup calls (XA1)
         "HomeDock.tsx",
         "Needs.tsx",
+        "Tasks.tsx",  # the Tasks tile's tick (xb2)
     ]
 
 

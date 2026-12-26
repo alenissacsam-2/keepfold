@@ -950,9 +950,9 @@ def test_the_first_panels_keep_room_under_their_last_line_and_the_back_link_sits
     )
     clean(out)
     rooms, head = out["v"]
-    assert all(pad >= 16 and gap == 0 for pad, gap in rooms), (
+    assert all(pad >= 16 and abs(gap) < 0.5 for pad, gap in rooms), (
         rooms
-    )  # the room is the last line's own padding, inside the panel
+    )  # the room is the last line's own padding, inside the panel (a gap under 0.5 px is float noise)
     assert head == [True, True, None]  # inside the row, no taller than it
 
 

@@ -89,7 +89,7 @@ def test_a_taught_row_reads_what_is_missing_then_when_in_one_short_line(tmp_path
     assert out["by"]["s"][1] == "Not checked yet. Taught yesterday."
 
 
-RING = """(() => [...document.querySelectorAll('.hm-subj li')].map((li) => { const p = li.querySelector('.hm-pct').getBoundingClientRect(), d = li.querySelector('.hm-open').getBoundingClientRect(); return [Math.round(p.width), Math.round(d.left - li.getBoundingClientRect().left)]; }))()"""
+RING = """(() => [...document.querySelectorAll('.hm-studying .hm-subj li')].map((li) => { const p = li.querySelector('.hm-pct').getBoundingClientRect(), d = li.querySelector('.hm-open').getBoundingClientRect(); return [Math.round(p.width), Math.round(d.left - li.getBoundingClientRect().left)]; }))()"""
 
 
 def test_every_plan_row_holds_a_36_px_ring_slot_so_the_titles_start_on_one_edge(tmp_path, url):

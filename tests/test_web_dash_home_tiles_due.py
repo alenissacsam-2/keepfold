@@ -105,8 +105,8 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
     out = run(tmp_path, url, [until(HOME), wait(300), E("boxes", BOXES)], init=app(bare, NEEDS))
     names = [n for n, _ in out["by"]["boxes"]]
     assert (
-        names == ["hm-due", "hm-kept", "hm-grew"] and "hm-studying" not in names
-    )  # no plan, no person, no idea, no week: no box for them
+        names == ["hm-due", "hm-kept", "hm-grew", "hm-tasks"] and "hm-studying" not in names
+    )  # no plan, no person, no idea, no week: no box for them; the fixture's open loop is a task (xb2)
 
 
 def test_start_review_is_the_first_thing_in_the_due_tile_a_44_px_filled_button_in_view_on_a_phone_and_a_desk(

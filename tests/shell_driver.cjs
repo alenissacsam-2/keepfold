@@ -1,7 +1,7 @@
 // Scripted browser driver for tests/test_web_shell.py: one headless Chrome/Edge session runs the
 // steps in cfg.steps and prints one JSON line {errors, csp, styles, results}.
 // usage: node shell_driver.cjs cfg.json
-// cfg: browser, profile, url, width, height, dpr (device scale, default 1), reduced, scheme, timezone, useragent, platform, init[] (scripts run in every new
+// cfg: browser, profile, url, width, height, dpr (device scale, default 1), launch (true: play the cold launch, else the window counts as launched), reduced, scheme, timezone, useragent, platform, init[] (scripts run in every new
 // document), steps[]. A step is {op, ...}; every op adds one entry to results.
 //   eval js | until js ms | wait ms | goto url | reload | viewport w h | media [{name,value}]
 //   click sel | move sel | down sel | up | key key code vk | keydown ... | keyup ... | shot path
@@ -76,6 +76,9 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   };
   for (const d of ['Runtime', 'Log', 'Page']) await send(d + '.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: BUILTIN });
+  // the cold launch (P2-053) unfolds the surface for 260 ms, which scales every rect a test reads at once: a fresh
+  // profile would play it in every test, so the window counts as launched already unless cfg.launch asks for it
+  if (!cfg.launch) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { sessionStorage.setItem('keepfold-launched', '1'); } catch (e) { /* storage off */ }" });
   for (const s of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source: s });
   // a headless page is not focused: focus() and :focus-visible need this
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });

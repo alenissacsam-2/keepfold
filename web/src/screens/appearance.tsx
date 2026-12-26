@@ -63,7 +63,7 @@ function Language() {
     return () => { live = false; };
   }, []);
   const auto = (navigator.platform || '').startsWith('Win') ? t('Same as Windows') : t('Same as this computer');
-  const label = (l: Lang) => (l.english !== l.name ? `${l.name} \u00b7 ${l.english}` : l.name); // "हिन्दी · Hindi": the draft status is the line under the row, not in the name
+  const label = (l: Lang) => (l.english !== l.name ? `${l.name} \u00b7 ${l.english}` : l.name); // the name pair "हिन्दी" + Hindi: the draft status is the line under the row, not in the name
   const opts = d ? [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))] : [];
   return (
     <SettingsRow id="language-field" label={t('Language')}

@@ -17,11 +17,20 @@ def _app_sources():
     ]
 
 
+# The language picker's "name \u00b7 English" pair (the owner's request, 26 Dec) is a name pair, not
+# a meta string: only its exact template `${l.name} \u00b7 ${l.english}` is let through.
+_NAME_PAIR = re.compile(r"\$\{l\.name\} (?:·|\\u00b7) \$\{l\.english\}")
+
+
 def test_c4_no_middle_dot_meta_string_on_any_app_screen():
     bad = [
         p.name
         for p in _app_sources()
-        if re.search(r"·|\\u00b7|&middot;", p.read_text(encoding="utf-8"), re.IGNORECASE)
+        if re.search(
+            r"·|\\u00b7|&middot;",
+            _NAME_PAIR.sub("", p.read_text(encoding="utf-8")),
+            re.IGNORECASE,
+        )
     ]
     assert bad == []
 

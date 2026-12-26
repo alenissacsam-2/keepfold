@@ -128,13 +128,14 @@ def test_the_tail_rows_are_twelve_columns_and_stretch(tmp_path, url):
     )
     b = out["by"]["b"]
     people, asked, pair, back = b["hm-people"], b["hm-asked"], b["hm-pair"], b["hm-back"]
+    tasks = b["hm-tasks"]  # the Tasks tile (xb2) takes the 5 beside the pair; Back, alone, fills its row
     assert _near(people[1], asked[1]), "one row, one top"
     assert (
         people[3] <= asked[3]
     )  # a short People tile (one person) is as tall as it is, not as the tile beside it
-    assert _near(pair[1], back[1]) and _near(pair[3], back[3])
+    assert _near(pair[1], tasks[1]) and _near(pair[3], tasks[3])
     assert 0.45 < people[2] / asked[2] < 0.55  # 4 and 8 of 12
-    assert 1.2 < pair[2] / back[2] < 1.6  # 7 and 5 of 12
+    assert 1.2 < pair[2] / tasks[2] < 1.6  # 7 and 5 of 12
     assert _near(asked[0] + asked[2], back[0] + back[2])  # both rows end on the same edge
 
 

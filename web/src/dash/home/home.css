@@ -139,6 +139,8 @@ html[data-input="key"] .hm-need[data-slid] { animation: none; } /* Y, N and S an
   .hm-tail > .hm-asked { --s: 8; }
   .hm-tail > .hm-pair { --s: 7; }
   .hm-tail > .hm-back { --s: 5; }
+  .hm-tail > .hm-tasks { --s: 5; } /* beside the ideas pair (7 + 5), so a tile added to the tail has its slot and is not left at its content width */
+  .hm-tail > .hm-goals { --s: 7; } /* and Goals beside Back (7 + 5) */
   .hm-bento[data-edition="memory"] > .hm-pickup { --s: 12; }
   .hm-bento[data-edition="memory"] > .hm-kept { --s: 7; }
   .hm-bento[data-edition="memory"] > .hm-grew { --s: 5; align-self: flex-start; }

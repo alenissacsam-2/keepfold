@@ -7,12 +7,19 @@ in _web_dash_home_tiles_helpers.py."""
 import json
 
 import pytest
-from _web_dash_helpers import OPEN, E, run, url  # noqa: F401  (a fixture)
+from _web_dash_helpers import OPEN, E, url  # noqa: F401  (a fixture)
+from _web_dash_helpers import run as _run
 from _web_dash_home_tiles_helpers import ASKED, HOME, NEEDS, _ago, student
 from _web_shell_helpers import click, until, wait
 from test_app import fakes  # noqa: F401  (a fixture)
 from test_web_dash_home import app
 from test_web_skeleton import live  # noqa: F401  (a fixture)
+
+
+def run(tmp_path, url, steps, **cfg):
+    """The shared driver treats the window as launched already; these tests are the ones that want the launch."""
+    return _run(tmp_path, url, steps, launch=True, **cfg)
+
 
 pytestmark = [
     pytest.mark.usefixtures("home", "fakes"),

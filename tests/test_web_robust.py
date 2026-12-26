@@ -83,10 +83,12 @@ def test_the_touch_text_and_figure_rules_are_in_the_base_sheet():
     assert "font-variant-numeric: tabular-nums" in css
 
 
-# The built files, measured 25 Dec at the end of P1-12, plus 5 percent: a change that grows one of
+# The built files, measured 25 Dec at the end of P1-12, plus 5 percent; the two css caps were
+# re-measured 26 Dec on the 0.22 train (next.css 273,539, dash.css 193,910, plus 2 KB; the bundle has
+# no duplicated rules, only new screens). A change that grows one of
 # them by more has to say so here. The live bundle is over 1 MB; splitting it was cut (it would
 # need shared chunks the dashboard snapshot cannot inline), so this budget stops it growing.
-BUDGET = {"next.js": 1_516_000, "dash.js": 1_048_000, "next.css": 270_500, "dash.css": 191_000}
+BUDGET = {"next.js": 1_516_000, "dash.js": 1_048_000, "next.css": 275_600, "dash.css": 196_000}
 
 
 @pytest.mark.parametrize("name", sorted(BUDGET))
