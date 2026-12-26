@@ -16,6 +16,7 @@ ENTRY = "server/README.txt"  # `binary` needs an entry_point file; the command i
 README = (
     "This extension runs the Keepfold you already installed: `keepfold mcp --vault <folder>`.\n"
     "Install Keepfold first (docs/INSTALL.md), then open this file in Claude Desktop.\n"
+    "`keepfold` must be on the PATH that Claude Desktop starts with.\n"
 )
 
 
@@ -36,6 +37,8 @@ def manifest(project: dict) -> dict:
             "type": "binary",
             "entry_point": ENTRY,
             "mcp_config": {
+                # Bare on purpose: MCPB has no fallback chain, and an absolute path would break
+                # other installs or embed a build-machine path (INSTALL.md: PATH need).
                 "command": "keepfold",
                 "args": ["mcp", "--vault", "${user_config.vault}"],
             },

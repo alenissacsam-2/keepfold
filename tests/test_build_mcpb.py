@@ -41,6 +41,14 @@ def test_launches_installed_keepfold_with_the_vault_field(tmp_path):
     assert m["server"]["entry_point"] in names  # the bundle holds its entry file
 
 
+def test_command_is_bare_so_no_build_machine_path_is_embedded(tmp_path):
+    m, _ = read(tmp_path)
+    cfg = m["server"]["mcp_config"]
+    assert cfg["command"] == "keepfold" and "platform_overrides" not in cfg
+    assert str(ROOT) not in json.dumps(m)
+    assert "PATH" in (ROOT / "docs" / "INSTALL.md").read_text(encoding="utf-8").split(".mcpb")[1]
+
+
 def test_every_user_config_reference_is_declared(tmp_path):
     m, _ = read(tmp_path)
     used = set(re.findall(r"\$\{user_config\.(\w+)\}", json.dumps(m["server"])))
