@@ -2,8 +2,6 @@
 `pocket` group (a file of due cards to answer on a phone, and its import).
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Annotated
 

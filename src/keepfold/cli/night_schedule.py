@@ -1,8 +1,6 @@
 """`keepfold night schedule on|off|status`: the night pass run by the operating system's
 scheduler (keepfold.night.schedule), so it runs with the app closed. Opt-in; `off` removes it."""
 
-from __future__ import annotations
-
 from typing import Annotated
 
 import typer

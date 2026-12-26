@@ -4,8 +4,6 @@ Every record is an event with `source` external, appended through `keepfold.even
 event id, time, day and source are stamped by the server, never taken from the command line.
 """
 
-from __future__ import annotations
-
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated
 

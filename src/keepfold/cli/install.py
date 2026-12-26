@@ -5,8 +5,6 @@ and the hidden `_parse-child`.
 `~/.keepfold` only with `--remove-app-data` after a confirm.
 """
 
-from __future__ import annotations
-
 import contextlib
 import subprocess
 import sys

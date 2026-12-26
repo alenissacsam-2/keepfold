@@ -4,8 +4,6 @@
 writes nothing, and `run` does one rule's action now. Only the owner sets a rule: no AI app can.
 """
 
-from __future__ import annotations
-
 from datetime import datetime
 from typing import Annotated
 

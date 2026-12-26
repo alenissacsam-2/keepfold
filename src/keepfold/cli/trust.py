@@ -1,7 +1,5 @@
 """The `trust` group: stop trusting an AI app, or trust it again (keepfold.trust)."""
 
-from __future__ import annotations
-
 from typing import Annotated
 
 import typer

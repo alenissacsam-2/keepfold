@@ -5,8 +5,6 @@ its name and description, never a config value) into the vault, `list` shows wha
 told, `tag` and `decline` are yours to set, `taste` lists or saves the questions to ask you.
 """
 
-from __future__ import annotations
-
 import os
 from datetime import UTC, datetime
 from pathlib import Path

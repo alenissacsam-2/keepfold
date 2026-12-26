@@ -4,8 +4,6 @@
 `status` shows each pass, and `run` does one pass (or every pass, `--all`) now in the foreground.
 """
 
-from __future__ import annotations
-
 import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated

@@ -4,8 +4,6 @@ Loopback only: a non-loopback address or a cloud model in the config is refused.
 read-only; only `start` starts a runner. Nothing here downloads a model.
 """
 
-from __future__ import annotations
-
 import time
 from typing import Annotated, NamedTuple
 

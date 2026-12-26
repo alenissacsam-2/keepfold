@@ -4,8 +4,6 @@ Every command module attaches its commands to `app`, directly or through a sub-a
 `keepfold.cli` adds in order. This module imports no command module.
 """
 
-from __future__ import annotations
-
 import typer
 import typer.core
 import typer.main

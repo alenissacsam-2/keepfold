@@ -4,8 +4,6 @@
 Claude Code), a dry run until `--apply`; `lessons` puts the lessons you confirmed into every
 connected app's block (`rules.lessons` in the config)."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Annotated
 

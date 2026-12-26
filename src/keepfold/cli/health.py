@@ -5,8 +5,6 @@ The doctor lists every check as PASS, WARN or FAIL with a fix, and exits 1 on an
 Cortex name left behind and brings each vault to this version's format, after a backup.
 """
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 from typing import Annotated

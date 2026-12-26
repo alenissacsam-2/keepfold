@@ -5,8 +5,6 @@ They run on made-up or logged data and never write to the vault. `keepfold eval`
 `all`.
 """
 
-from __future__ import annotations
-
 import json
 import re
 from datetime import UTC, datetime

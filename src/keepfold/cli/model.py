@@ -5,8 +5,6 @@ the fast-index package or the GPU pack); a recall never downloads. Everything el
 files already on disk.
 """
 
-from __future__ import annotations
-
 import os
 import shutil
 import time

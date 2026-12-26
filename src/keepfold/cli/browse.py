@@ -5,8 +5,6 @@ leaves the machine. Private pages stay out of the index and out of git. The buil
 `keepfold.browse`; this module is its command line.
 """
 
-from __future__ import annotations
-
 import contextlib
 import re
 import time

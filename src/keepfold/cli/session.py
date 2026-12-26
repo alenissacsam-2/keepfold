@@ -2,8 +2,6 @@
 server has exited or that idled 2 hours (the AI apps' hooks call it); `close` closes every one.
 """
 
-from __future__ import annotations
-
 import typer
 
 from keepfold import i18n

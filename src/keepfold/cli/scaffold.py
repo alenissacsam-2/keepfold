@@ -5,8 +5,6 @@
 `~/.keepfold/config.yaml` at the vault only when that names none, or with `--default`.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import sys

@@ -5,8 +5,6 @@ They print claim text from your pages, so each one refuses inside an excluded fo
 (`refuse_if_excluded`): an AI agent there could read the lines through the terminal.
 """
 
-from __future__ import annotations
-
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path

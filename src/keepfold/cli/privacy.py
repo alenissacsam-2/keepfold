@@ -6,8 +6,6 @@ A forget redacts every copy in the vault and records a ledger that other devices
 line. Excluded folders keep the commands that print note text out of an AI agent's reach.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

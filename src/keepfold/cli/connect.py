@@ -6,8 +6,6 @@ the first step of `uninstall`. Config files of other apps change only through `k
 and `keepfold.ai_apps`, with a backup beside each file.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

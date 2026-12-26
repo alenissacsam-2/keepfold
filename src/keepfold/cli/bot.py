@@ -2,8 +2,6 @@
 on your phone (keepfold.bot). Off until you run `setup` and `on`. The app polls Telegram while it
 runs and the bot is on; the token goes to the credential store, never into your notes."""
 
-from __future__ import annotations
-
 from typing import Annotated
 
 import typer

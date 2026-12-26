@@ -5,8 +5,6 @@ Imported chats are read-only history. The harvest turns them into pages and abou
 and every run is one session that `keepfold undo` can take back.
 """
 
-from __future__ import annotations
-
 import json
 import re
 from datetime import UTC, datetime

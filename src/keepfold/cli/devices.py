@@ -6,8 +6,6 @@ the flow. Pairing needs a person on both computers: the code shown on the new on
 first one. No command prints a key.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Annotated
 

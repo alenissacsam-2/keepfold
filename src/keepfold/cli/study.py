@@ -4,8 +4,6 @@ Levels are folded from events, so `replay` only restamps `keepfold_status` and `
 on the concept notes where they differ. Note text printed here is escaped.
 """
 
-from __future__ import annotations
-
 import webbrowser
 from datetime import UTC, datetime
 from pathlib import Path

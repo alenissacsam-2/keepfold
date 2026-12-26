@@ -3,8 +3,6 @@
 The server listens on 127.0.0.1 only and stops after 30 minutes idle.
 """
 
-from __future__ import annotations
-
 import sys
 from typing import Annotated
 

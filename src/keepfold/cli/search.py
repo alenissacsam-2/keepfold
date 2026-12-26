@@ -5,8 +5,6 @@ notes with the local model only. Private notes and browsing come only with `--pr
 real terminal, after the owner's check.
 """
 
-from __future__ import annotations
-
 from datetime import UTC, datetime
 from typing import Annotated
 

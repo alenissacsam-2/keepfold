@@ -1,7 +1,5 @@
 """The `sheet` group: problem lists as tracks. Reads the file you give it and fetches nothing."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Annotated
 

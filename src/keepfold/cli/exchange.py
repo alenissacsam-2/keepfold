@@ -6,8 +6,6 @@ terminal after the owner's check. It can also write one encrypted file. Both com
 note text, so they refuse inside an excluded folder.
 """
 
-from __future__ import annotations
-
 import json
 from datetime import UTC, datetime
 from pathlib import Path

@@ -4,8 +4,6 @@ The checkpoints and the rules are in `keepfold.logchain`; this module only print
 sets the exit code (0: nothing was changed behind Keepfold's back, 1: something was).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Annotated
 
 import typer

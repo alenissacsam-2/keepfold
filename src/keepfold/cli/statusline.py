@@ -2,8 +2,6 @@
 2 saved, 3 due"), and `--setup`, which offers to put it in `~/.claude/settings.json` when the
 owner has no status line there yet."""
 
-from __future__ import annotations
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated

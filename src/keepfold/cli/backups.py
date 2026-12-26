@@ -6,8 +6,6 @@ only reads the passphrase (hidden prompt or stdin) and prints the result. A pass
 recovery key is never taken from an argument, so a shell cannot keep it.
 """
 
-from __future__ import annotations
-
 import sys
 from datetime import datetime
 from pathlib import Path

@@ -1,7 +1,5 @@
 """The `lessons` group: list the playbooks, log how one worked (outcome) and retire one."""
 
-from __future__ import annotations
-
 import json
 from typing import Annotated
 

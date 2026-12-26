@@ -5,8 +5,6 @@ session's commit) and `history` (one page's git history, show and restore).
 browse pages. `restore` never writes over a vault.
 """
 
-from __future__ import annotations
-
 import functools
 import json
 import re

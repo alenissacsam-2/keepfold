@@ -3,8 +3,6 @@
 Splits and attaches are proposals written to a file first; applying one needs its hash.
 """
 
-from __future__ import annotations
-
 from collections import Counter
 from pathlib import Path
 from typing import Annotated

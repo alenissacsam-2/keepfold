@@ -6,8 +6,6 @@ terminal and remember the answer. Before a command that imports, a forget anothe
 synced in is applied to this vault. Web pages are fetched only through `keepfold.webfetch`.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Annotated
 

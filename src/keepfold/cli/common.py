@@ -7,8 +7,6 @@ it runs the vault format upgrade first. Command modules import from here; this m
 no command module.
 """
 
-from __future__ import annotations
-
 import functools
 import json
 import os

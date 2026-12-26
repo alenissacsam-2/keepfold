@@ -5,8 +5,6 @@ and `index rebuild`.
 step. Notes are changed only through `keepfold.vault`.
 """
 
-from __future__ import annotations
-
 from typing import Annotated
 
 import typer

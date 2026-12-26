@@ -1,8 +1,6 @@
 """`keepfold paths`: the learning paths, one line each, or one path in detail. Read only; the
 same fold as the dashboard's Study page (planner.paths). Note text goes through render.plain."""
 
-from __future__ import annotations
-
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Annotated
 

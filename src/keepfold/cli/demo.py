@@ -5,8 +5,6 @@ app's own settings (`~/.keepfold`) are written there too: the learner's config, 
 settings are never read or changed. The environment is not touched.
 Nothing is fetched and no model is used."""
 
-from __future__ import annotations
-
 import contextlib
 import tempfile
 from collections.abc import Iterator

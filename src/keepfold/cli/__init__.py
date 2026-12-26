@@ -6,8 +6,6 @@ reaches as `keepfold.cli.X`. `keepfold --help` lists the commands in the panels 
 `root.PANELS`, not in import order; plugins (`keepfold business`) mount when first needed.
 """
 
-from __future__ import annotations
-
 import importlib
 import sys
 import types

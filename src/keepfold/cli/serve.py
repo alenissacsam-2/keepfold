@@ -3,8 +3,6 @@
 Neither commits on its own: their sessions commit.
 """
 
-from __future__ import annotations
-
 from typing import Annotated
 
 import typer
