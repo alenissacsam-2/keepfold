@@ -76,11 +76,19 @@ _LESS = "less than the page already has"  # an `updates` source's skip reason (`
 FORGOTTEN = "you forgot it (tombstone)"  # any source's skip reason for a forgotten item
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
-# "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once
-_ATTRIBUTION = re.compile(r"^On [^\n]{1,200}(?:\n[^\n]{0,200})?wrote:[ \t]*\r?$", re.MULTILINE)
+# "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once; the
+# same line in German (Am .. schrieb Name:), French (Le .. a écrit :), Spanish (El .. escribió:), Hindi
+# (.. ने लिखा:) and Malayalam (.. എഴുതി:, Gmail's form, not checked against a real export)
+_ATTRIBUTION = re.compile(
+    r"^(?:(?:On|Am|Le|El) [^\n]{1,200}(?:\n[^\n]{0,200})?(?:wrote|a écrit|escribió|schrieb(?: [^\n]{1,200})?)"
+    r"|[^\n]{1,200}(?:ने लिखा|എഴുതി))[ \t]*:[ \t]*\r?$",
+    re.MULTILINE,
+)
 _QUOTED = re.compile(r"^[ \t]*>[^\n]*(?:\n|\Z)", re.MULTILINE)
 _FORWARDED = re.compile(
-    r"^[ \t]*-{2,}[ \t]*(?:Original Message|Forwarded message)[ \t]*-{2,}",
+    r"^[ \t]*-{2,}[ \t]*(?:Original Message|Forwarded message|Ursprüngliche Nachricht"
+    r"|Weitergeleitete Nachricht|Message d'origine|Message transféré|Mensaje original"
+    r"|Mensaje reenviado|अग्रेषित संदेश)[ \t]*-{2,}",
     re.MULTILINE | re.IGNORECASE,
 )
 # shortcut: only "lat, lon" pairs with 4+ decimals (about 10 m); a source that reads a location

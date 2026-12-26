@@ -3,6 +3,8 @@ dates and Spotify years. Every fixture is synthetic and built in tmp_path."""
 
 import re
 
+import pytest
+
 from typer.testing import CliRunner
 
 from keepfold import importers, life_sources, sources
@@ -638,3 +640,24 @@ def test_a_partial_export_never_shrinks_a_year_or_month(tmp_path, root_plain):
     assert "2 messages" in before["mail-sent-mail-2026-04"]
     sources.run(v, life_sources.mail_source(part / "Sent.mbox"), C)
     assert _pages(v, "mail") == before
+
+
+@pytest.mark.parametrize(
+    "cut",
+    [
+        "Am 3. Nov 2026 um 09:30 schrieb Asha <a@b.test>:",
+        "Le mar. 3 nov. 2026 à 09:30, Asha a écrit :",
+        "El mar, 3 nov 2026 a las 09:30, Asha escribió:",
+        "3 नव॰ 2026 को 9:30 am, Asha ने लिखा:",
+        "2026, നവംബർ 3, 9:30 AM, Asha എഴുതി:",
+        "Von: Asha\nGesendet: Montag",
+        "De : Asha\nEnvoyé : lundi",
+        "De: Asha\nEnviado el: lunes",
+        "---------- Weitergeleitete Nachricht ---------",
+        "---------- अग्रेषित संदेश ---------",
+    ],
+)
+def test_own_text_cuts_other_languages(cut):
+    assert life_sources.own_text(f"Mine.\n{cut}\nolder words") == "Mine."
+    if "Gesendet" not in cut and "Envoy" not in cut and "Enviado" not in cut:  # not Outlook
+        assert "older" not in sources._drop_quoted_mail(f"Mine.\n{cut}\n> older words\nmine")

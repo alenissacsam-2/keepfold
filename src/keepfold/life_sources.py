@@ -52,8 +52,9 @@ MAIL_SKIPS = (
 )
 _SIG = re.compile(r"^-- ?$", re.MULTILINE)  # the "-- " signature line (some clients drop the space)
 _OUTLOOK = re.compile(
-    r"^[ \t]*From: [^\n]*\n[ \t]*(?:Sent|Date): ", re.MULTILINE
-)  # Outlook's quote
+    r"^[ \t]*(?:From|Von|De) ?: [^\n]*\n[ \t]*(?:Sent|Date|Gesendet|Envoyé|Enviado)(?: el)? ?: ",
+    re.MULTILINE,
+)  # Outlook's quote, in English, German, French and Spanish
 _VOID = {"br", "img", "hr", "meta", "input", "wbr", "link", "area", "col", "source"}
 _BLOCK = {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "table", "ul", "ol"}
 _HIDE = ("gmail_quote", "gmail_signature", "moz-cite-prefix", "moz-signature")
