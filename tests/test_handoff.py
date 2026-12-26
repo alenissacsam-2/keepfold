@@ -264,3 +264,11 @@ def test_a_note_left_before_a_forget_is_served_without_the_words(v):
     tombstone.add(v, tombstone.phrases({"Quokka-7h3k"}, {"Quokka-7h3k"}))
     text = ctx(app(v, "claude-ai"))
     assert "Quokka-7h3k" not in text and "[forgotten]" in text and "study group plan" in text
+
+
+def test_a_note_with_a_target_goes_only_to_that_app(v):
+    save(app(v, "chatgpt"), to="Claude-AI")
+    assert "Left by another app" not in ctx(app(v, "gemini"))
+    assert len(files(v)) == 1  # skipped, not used up
+    assert TEXT in ctx(app(v, "claude-ai"))
+    assert files(v) == []

@@ -485,11 +485,12 @@ class AddTools(SyllabusTools):
 
     def _add_handoff(self, text: str, parent, raw_text, fields: dict) -> dict[str, Any]:
         """HANDOFF: a short note for the user's next AI app (title is its text; fields.scope,
-        default all, limits it to apps whose profile has that scope). Not a page: one file
+        default all, limits it to apps whose profile has that scope; fields.to names the one app
+        that gets it). Not a page: one file
         under .keepfold/handoff/ (prime.handoff_save), served once, gone after 7 days. The
         sender is the session's client, stamped here; the text is never logged."""
-        if parent or raw_text is not None or set(fields) - {"scope"}:
-            raise invalid("A handoff takes only title (its text) and fields.scope.")
+        if parent or raw_text is not None or set(fields) - {"scope", "to"}:
+            raise invalid("A handoff takes only title (its text), fields.scope and fields.to.")
         # fail closed: another app would read the note, so outside text or private browsing
         # must not be able to write one
         if self.session.exposed:
@@ -507,7 +508,12 @@ class AddTools(SyllabusTools):
                 "user to leave the note themselves.",
             )
         hid = prime.handoff_save(
-            self.vault, text, fields.get("scope", "all"), self.sessions.client, self._now()
+            self.vault,
+            text,
+            fields.get("scope", "all"),
+            self.sessions.client,
+            self._now(),
+            to=fields.get("to"),
         )
         hint = self.sessions.note("added")
         return {

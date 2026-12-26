@@ -74,10 +74,13 @@ def _handoff_rows(vault: Vault, now: datetime) -> list[tuple[str, dict]]:
     return sorted(out, key=lambda x: x[1]["at"], reverse=True)
 
 
-def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: datetime) -> str:
+def handoff_save(
+    vault: Vault, text: str, scope: str, client: str | None, now: datetime, *, to: str | None = None
+) -> str:
     """Write one handoff note and return its id. `text` is checked here: one plain line of at
     most HANDOFF_TEXT characters, no injection phrase (claims.unsafe), no secret; at most
-    HANDOFF_WAITING wait at once. `scope` is one of access.SCOPES."""
+    HANDOFF_WAITING wait at once. `scope` is one of access.SCOPES. `to` names the one app that
+    may take it (the others skip it); without it the first other app does."""
     text = " ".join(str(text).split())
     if not text:
         raise invalid("The handoff note needs its text in title.")
@@ -85,6 +88,9 @@ def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: d
         raise invalid(f"A handoff note is at most {HANDOFF_TEXT} characters; say it shorter.")
     if scope not in access.SCOPES:
         raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")
+    to = " ".join(str(to or "").split())[:100]
+    if to and (why := claims.unsafe(to)):
+        raise invalid(f"A handoff target cannot hold {why}.")
     if why := claims.unsafe(text):
         raise invalid(f"A handoff note cannot hold {why}.")
     if len(_handoff_rows(vault, now)) >= HANDOFF_WAITING:
@@ -101,11 +107,20 @@ def handoff_save(vault: Vault, text: str, scope: str, client: str | None, now: d
             "from": (client or "")[:100],
             "scope": scope,
             "text": text,
+            **({"to": to} if to else {}),
         }
     )
     scan_secrets(row)  # write_text skips the scan under .keepfold/
     vault.write_text(vault.root / HANDOFF_DIR / f"{hid}.json", row)
     return hid
+
+
+def _is_for(row: dict, scopes, client: str | None) -> bool:
+    """May this app take the note: not its own, a scope it holds, and, when the note names one
+    app (`to`), only that app."""
+    if (client and row.get("from") == client) or not _handoff_ok(scopes, row["scope"]):
+        return False
+    return not row.get("to") or row["to"].casefold() == (client or "").casefold()
 
 
 def _handoff_ok(scopes, scope: str) -> bool:
@@ -128,7 +143,7 @@ def handoff_block(
     for name, row in _handoff_rows(vault, now):
         if len(lines) == HANDOFF_SERVE:
             break
-        if (client and row.get("from") == client) or not _handoff_ok(scopes, row["scope"]):
+        if not _is_for(row, scopes, client):
             continue
         if take and not vault.remove(vault.root / HANDOFF_DIR / name):
             continue
