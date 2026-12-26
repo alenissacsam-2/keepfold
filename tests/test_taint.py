@@ -787,6 +787,10 @@ def test_a_payload_with_no_folder_marks_every_server(two_projects, root):
     payload = json.dumps({**HOOK, "tool_name": "WebFetch"})  # a session id, no folder
     assert taint.run(payload)
     assert (root / taint.MARKER).is_file() and not (root / taint.MARKER_DIR).exists()
+    # Windows file times can trail time.time() by a timer tick: a marker written in the same tick as
+    # server b's start would look older than b, so move it clearly after both starts
+    soon = time.time() + 60
+    os.utime(root / taint.MARKER, (soon, soon))
     assert in_a.require("patch").exposed and in_b.require("patch").exposed
 
 
