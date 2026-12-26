@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import atomic, seams, vault_format
+from keepfold import atomic, cachedir, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 
 from . import frontmatter, reading
@@ -380,6 +380,7 @@ class WriteMixin:
         return [
             self.root,
             self.root / ".keepfold",
+            cachedir.where(self.root)[1],  # where the caches live now: a crash left a temp file
             *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
         ]
 
@@ -436,7 +437,9 @@ class WriteMixin:
         `.keepfold/` are git-ignored local caches and views, never committed, so they skip the
         secret scan (scanning an 18.8 MB dashboard took ~10 s at 5k pages)."""
         p = self._contained(path)
-        if not p.is_relative_to(self.root / ".keepfold"):
+        if not p.is_relative_to(self.root / ".keepfold") and not p.is_relative_to(
+            self.cache_folder()
+        ):
             scan_secrets(text)
         with self.lock():
             p.parent.mkdir(parents=True, exist_ok=True)

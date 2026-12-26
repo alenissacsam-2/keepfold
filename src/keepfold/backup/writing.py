@@ -54,19 +54,19 @@ def _add(z: zipfile.ZipFile, p: Path, root: Path) -> bool:
     return True
 
 
-def _add_db_snapshot(z: zipfile.ZipFile, db: Path, root: Path) -> None:
-    """Zip a consistent SQLite snapshot of `db` (SQLite's own backup, through a temp file in
-    ~/.keepfold/tmp), never the live file and its WAL."""
-    fd, name = tempfile.mkstemp(dir=paths.tmp_dir(), prefix=paths.SNAP_PREFIX, suffix=".db")
+def _add_db_snapshot(z: zipfile.ZipFile, db: Path, name: str) -> None:
+    """Zip a consistent SQLite snapshot of `db` as the member `name` (SQLite's own backup,
+    through a temp file in ~/.keepfold/tmp), never the live file and its WAL."""
+    fd, tmp = tempfile.mkstemp(dir=paths.tmp_dir(), prefix=paths.SNAP_PREFIX, suffix=".db")
     os.close(fd)
-    snap = Path(name)
+    snap = Path(tmp)
     try:
         with (
             closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src,
             closing(sqlite3.connect(snap)) as dst,
         ):
             src.backup(dst)
-        z.write(snap, db.relative_to(root).as_posix())
+        z.write(snap, name)
     finally:
         snap.unlink(missing_ok=True)
 
@@ -86,8 +86,9 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
     which commits take too, so a ref never precedes its objects."""
     root = plan.root
     gone = sum(not _add(z, p, root) for p in plan.files)
-    for db in [db for db in plan.dbs if db.is_file()]:
-        _add_db_snapshot(z, db, root)
+    for db in plan.dbs:
+        if (src := planning.db_source(root, db)).is_file():
+            _add_db_snapshot(z, src, db.relative_to(root).as_posix())
     with lock:
         later = [*plan.git_files()] if plan.private else []
         gitignore = [plan.gitignore] if plan.gitignore.is_file() else []

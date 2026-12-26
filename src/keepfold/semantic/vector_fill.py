@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import callgate, quarantine, seams, vecstore, work_order
+from keepfold import cachedir, callgate, quarantine, seams, vecstore, work_order
 from keepfold._lazynp import lazy_np
 from keepfold.events import EventLog, local_day
 from keepfold.index import Index
@@ -301,7 +301,9 @@ def _open_store(fill_pass: _Pass, root: Path, model: str) -> None:
         if fill_pass.save and quarantine.torn(
             e
         ):  # damaged past the first open: the next call starts over
-            vecstore.heal(root / presets.store_rel(presets.CACHE, model), e, fill_pass.index.vault)
+            vecstore.heal(
+                cachedir.at(root, presets.store_rel(presets.CACHE, model)), e, fill_pass.index.vault
+            )
 
 
 def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:

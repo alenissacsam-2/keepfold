@@ -11,7 +11,7 @@ from contextlib import closing
 
 import numpy as np
 
-from keepfold import seams, semantic, vecmap, vecstore
+from keepfold import cachedir, seams, semantic, vecmap, vecstore
 
 __all__ = ["_stamp", "_heads", "_vectors"]
 
@@ -31,7 +31,7 @@ def _heads(root, key) -> tuple[list[str], np.ndarray]:
     of stamp `key` (no float16 blob is read or widened), else the store's."""
     if key is not None and seams.allowed(root, "read"):
         try:
-            p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))
+            p = cachedir.at(root, semantic.store_rel(semantic.CACHE, semantic.active_model(root)))
             with closing(vecstore.connect(p, create=False)) as con:
                 dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
             got = vecmap.Matrix.open(p, dim).heads(key[1], key[2]) if dim else None

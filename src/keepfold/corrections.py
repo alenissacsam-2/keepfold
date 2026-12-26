@@ -17,7 +17,7 @@ import json
 import re
 from collections import Counter
 
-from keepfold import access, claims, harvest, review, topics
+from keepfold import access, cachedir, claims, harvest, review, topics
 from keepfold.vault import VaultError
 
 CACHE = ".keepfold/corrections.json"
@@ -71,7 +71,7 @@ def _lines(body: str) -> list[str]:
 def scan(vault) -> dict[str, list[str]]:
     """{chat page id: its correction lines} over the non-private imported chat pages; reads only
     pages whose (mtime, size) changed since the cached scan, and rewrites CACHE only then."""
-    path = vault.root / CACHE
+    path = cachedir.at(vault.root, CACHE)
     try:
         old = json.loads(path.read_bytes().decode("utf-8"))
         old = old["chats"] if old.get("version") == VERSION else {}

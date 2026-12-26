@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import i18n
+from keepfold import cachedir, i18n
 from keepfold.cli.common import (
     JsonOpt,
     VaultOpt,
@@ -483,7 +483,7 @@ def _build(v: Vault, embed) -> None:
     cache = semantic.store_rel(semantic.CACHE, semantic.model_of(embed, dim))
     typer.echo(
         f"indexed {len(ids)} pages, {len(start)} chunks in "
-        f"{time.perf_counter() - t:.1f}s -> {v.root / cache}"
+        f"{time.perf_counter() - t:.1f}s -> {cachedir.at(v.root, cache)}"
     )
 
 
@@ -537,7 +537,7 @@ def _model_state(v: Vault | None) -> dict:
         state["progress"] = {"downloaded": semantic.downloaded(chosen)} | (
             semantic.progress(v, chosen) if semantic.downloaded(chosen) else {}
         )
-    cache = v.root / semantic.store_rel(semantic.CACHE, used)
+    cache = cachedir.at(v.root, semantic.store_rel(semantic.CACHE, used))
     if cache.exists():
         state["vectors"] = {"path": cache, "size_bytes": cache.stat().st_size}
     return state
@@ -673,7 +673,9 @@ def _prune_candidates(v: Vault | None) -> tuple[list[Path], list[Path]]:
         for rel in (semantic.CACHE, browse_vectors.CACHE, items.CACHE):
             db = semantic.store_rel(rel, semantic.PRESETS[p]["model"])
             stores += [
-                f for s in ("", "-wal", "-shm") if v and (f := v.root / f"{db}{s}").is_file()
+                f
+                for s in ("", "-wal", "-shm")
+                if v and (f := cachedir.at(v.root, f"{db}{s}")).is_file()
             ]
     return models, stores
 

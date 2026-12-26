@@ -354,8 +354,7 @@
    "cognitive": 2
   },
   "src/keepfold/sync_copies.py": {
-   "cognitive": 2,
-   "returns": 1
+   "cognitive": 2
   },
   "src/keepfold/tags.py": {
    "cognitive": 1,

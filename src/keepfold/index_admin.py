@@ -13,6 +13,7 @@ import logging
 from contextlib import closing
 from pathlib import Path
 
+from keepfold import cachedir
 from keepfold.vault import Vault, VaultError
 
 log = logging.getLogger(__name__)
@@ -49,9 +50,11 @@ def rebuild(vault: Vault, vectors: bool = False) -> dict:
     brain_compact(root)
     semantic.release(root)
     store = IndexStore.open(vault)
-    for p in (root / ".keepfold").glob("index.db.bad-*"):
+    for p in cachedir.at(root, ".keepfold/index.db").parent.glob("index.db.bad-*"):
         _unlink(p)
-    _unlink(root / SNAPSHOT)  # a rebuild comes from the pages, never from an older cache
+    _unlink(
+        cachedir.at(root, SNAPSHOT)
+    )  # a rebuild comes from the pages, never from an older cache
     store.rebuild("full")  # the file deleted, an empty one made
     if store.count(open_only=False):  # on Windows another process holding the file keeps it
         raise VaultError(
@@ -72,7 +75,7 @@ def _rebuild_vectors(vault: Vault) -> int:
     from keepfold import semantic, vecmap, vecstore
 
     n = 0
-    d = vault.root / VECTOR_DIR
+    d = cachedir.at(vault.root, VECTOR_DIR)
     for p in semantic.stores(vault.root):
         with closing(vecstore.connect(p, create=False)) as con:
             row = (

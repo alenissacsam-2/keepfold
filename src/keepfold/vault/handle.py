@@ -8,7 +8,7 @@ import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from keepfold import prefetch, rooms, vault_format
+from keepfold import cachedir, prefetch, rooms, vault_format
 
 from . import paths
 from .errors import VaultError, invalid
@@ -43,7 +43,9 @@ def _bump(root: Path) -> None:
     8 bytes, so it never grows. A vault with no `.keepfold/` yet has no brain to tell."""
     try:
         fd = os.open(
-            root / prefetch.WRITES, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600
+            cachedir.at(root, prefetch.WRITES),
+            os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0),
+            0o600,
         )
     except OSError:
         return
@@ -137,6 +139,7 @@ class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
 
         if why := migrate.on_open(self.root):
             raise VaultError("vault_locked", why)
+        cachedir.on_open(self.root)  # caches kept outside the vault move out of it
         self._tlock = threading.RLock()
         self._depth = 0
         self._jobs: set[tuple[str, int]] = set()  # (job lock, thread) held, see job_lock
@@ -146,12 +149,12 @@ class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
         self.writes = 0
 
     def _track(self, path: Path) -> None:
-        self.writes += 1
-        self.written[Path(path)] = self.writes
         try:
             page = Path(path).relative_to(self.root).parts[:1] != (".keepfold",)
-        except ValueError:  # not in this vault
-            page = False
+        except ValueError:  # a cache kept outside the vault (keepfold.cachedir): nothing to commit
+            return
+        self.writes += 1
+        self.written[Path(path)] = self.writes
         if page:
             _CHANGES[self.root] = _CHANGES.get(self.root, 0) + 1
             _bump(self.root)
@@ -195,9 +198,14 @@ class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
         if listed and paths.plainly_inside(self.root, p):
             return p
         p = p.resolve()
-        if not p.is_relative_to(self.root):
+        if not (p.is_relative_to(self.root) or p.is_relative_to(self.cache_folder())):
             raise VaultError("invalid_id", "The path must stay inside the vault.")
         return p
+
+    def cache_folder(self) -> Path:
+        """This device's folder for the vault's caches (keepfold.cachedir), whether or not they
+        are kept there: the one place besides the vault that a write may go to."""
+        return cachedir.local_dir(self.root).resolve()
 
 
 # (room folder, legacy folder) pairs for `logical`, chats included

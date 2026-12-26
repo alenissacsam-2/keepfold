@@ -31,7 +31,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from keepfold import atomic, events, tombstone
+from keepfold import atomic, cachedir, events, tombstone
 
 log = logging.getLogger(__name__)
 
@@ -363,7 +363,7 @@ class _Snap:
 
 
 def _dir(vault) -> Path:
-    return Path(vault.root) / ".keepfold" / "folds"
+    return cachedir.at(vault.root, ".keepfold/folds")
 
 
 def _h8(b: bytes) -> str:

@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from keepfold import callgate, seams
+from keepfold import cachedir, callgate, seams
 from keepfold.vault import page_key, warm
 
 from . import consts, dbutil
@@ -199,7 +199,7 @@ class _SyncMixin:
             if snap is not None and self.mode == "disk":  # a memory store needs it next time
                 from keepfold.index import SNAPSHOT
 
-                _unlink(self.vault.root / SNAPSHOT)
+                _unlink(cachedir.at(self.vault.root, SNAPSHOT))
         if full:
             self._import_pending = False
         if self._lost_text:  # a page turned private: its old text must not stay
@@ -248,7 +248,7 @@ class _SyncMixin:
         from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA
 
         try:
-            data = json.loads((self.vault.root / SNAPSHOT).read_bytes())
+            data = json.loads((cachedir.at(self.vault.root, SNAPSHOT)).read_bytes())
             files = data["files"] if data.get("schema") == SNAPSHOT_SCHEMA else None
         except OSError, ValueError, AttributeError, KeyError:
             return None

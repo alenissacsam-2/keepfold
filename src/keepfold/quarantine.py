@@ -21,11 +21,12 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+from keepfold import cachedir
+
 log = logging.getLogger(__name__)
 
 SUFFIXES = ("", "-wal", "-shm")  # a store's file and its WAL sidecars
 STORE = re.compile(r".+\.damaged-\d{8}T\d{6}Z")  # a moved-aside store (its sidecars add -wal...)
-DIRS = (".keepfold", ".keepfold/browse")  # where the stores live
 _CHECKED: set[str] = set()  # stores that passed `check` in this process
 _STUCK: set[str] = set()  # stores `heal` could not move: not tried again in this process
 
@@ -65,7 +66,8 @@ def _vault(path: Path, vault=None):
 
     if vault is not None:
         return vault
-    return Vault(next((p.parent for p in path.parents if p.name == ".keepfold"), path.parent))
+    home = next((p.parent for p in path.parents if p.name == ".keepfold"), None)
+    return Vault(home or cachedir.vault_of(path) or path.parent)
 
 
 def move_aside(path: Path, vault=None) -> Path:
@@ -132,7 +134,8 @@ def found(root: Path) -> list[Path]:
     """Every moved-aside store under the vault at `root`, its sidecars included, sorted."""
     return sorted(
         p
-        for d in DIRS
-        for p in (Path(root) / d).glob("*.damaged-*")
+        for kf in cachedir.dirs(root)
+        for d in (kf, kf / "browse")
+        for p in d.glob("*.damaged-*")
         if p.is_file() and STORE.fullmatch(p.name.removesuffix("-wal").removesuffix("-shm"))
     )

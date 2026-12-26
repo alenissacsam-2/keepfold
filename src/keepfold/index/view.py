@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from keepfold import seams
+from keepfold import cachedir, seams
 from keepfold.vault import VaultError, logical, page_key
 
 from . import consts
@@ -198,7 +198,7 @@ class _ViewMixin:
     @property
     def snapshot_path(self) -> Path:
         """Where the legacy snapshot file lives."""
-        return self.vault.root / consts.SNAPSHOT
+        return cachedir.at(self.vault.root, consts.SNAPSHOT)
 
     @staticmethod
     def _rel(path) -> str:

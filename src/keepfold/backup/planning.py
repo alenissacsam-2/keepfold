@@ -9,7 +9,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from keepfold import quarantine
+from keepfold import cachedir, quarantine
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault
 
 from . import paths
@@ -48,11 +48,18 @@ def _dbs(root: Path) -> list[str]:
     return [
         *DBS,
         *(
-            p.relative_to(root).as_posix()
+            f"{d.rpartition('/')[0]}/{p.name}"
             for d in VECTOR_DBS
-            for p in sorted(root.glob(f"{d[:-3]}-*.db"))
+            for p in sorted(cachedir.at(root, d).parent.glob(f"{d[:-3].rpartition('/')[2]}-*.db"))
         ),
     ]
+
+
+def db_source(root: Path, db: Path) -> Path:
+    """Where the store `db` (a vault path from the plan) is now: in the vault, or in this
+    device's cache folder. The zip keeps the vault path, so a restore brings it back to the
+    vault, from where it moves out at the next open."""
+    return cachedir.at(root, db.relative_to(root).as_posix())
 
 
 def private_files(root: Path) -> set[Path]:
@@ -170,7 +177,8 @@ def _plan(root: Path, private: bool, with_chats: bool, dest: Path, tmp: Path) ->
 
 def _check_space(dest_dir: Path, plan: _Plan) -> None:
     """Refuse when `dest_dir` has less free space than twice the size of what is to be zipped."""
-    sizes = [*plan.files, plan.gitignore, *plan.dbs, *(plan.git_files() if plan.private else ())]
+    dbs = [db_source(plan.root, db) for db in plan.dbs]
+    sizes = [*plan.files, plan.gitignore, *dbs, *(plan.git_files() if plan.private else ())]
     need = 2 * sum(map(_size, sizes))
     if (free := shutil.disk_usage(dest_dir).free) < need:
         raise paths._refuse(

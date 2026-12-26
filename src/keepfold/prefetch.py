@@ -33,6 +33,8 @@ from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 
+from keepfold import cachedir
+
 WRITES = ".keepfold/writes"  # 8 random bytes `Vault._track` replaces at every page write
 
 MAX_ENTRIES = 64
@@ -144,7 +146,7 @@ def _written(root: Path) -> bytes:
     """`Vault._bump`'s token: it changes at every page or event write of any process (the CLI,
     the app, another server), whether or not the store has seen it yet."""
     try:
-        with open(root / WRITES, "rb") as f:
+        with open(cachedir.at(root, WRITES), "rb") as f:
             return f.read(8)
     except OSError:
         return b""
@@ -155,7 +157,7 @@ def _vectors(root: Path) -> tuple:
     name with (mtime, size): a save by any process changes one. Stats the listing, so it never
     opens a store or reads the config, as `semantic.stamp` does."""
     try:
-        with os.scandir(root / ".keepfold") as it:
+        with os.scandir(cachedir.at(root, ".keepfold/vectors.db").parent) as it:
             return tuple(
                 sorted(
                     (e.name, st.st_mtime_ns, st.st_size)

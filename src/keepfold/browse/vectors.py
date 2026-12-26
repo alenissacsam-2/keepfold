@@ -25,7 +25,7 @@ from contextlib import closing
 
 import numpy as np
 
-from keepfold import semantic, vecstore
+from keepfold import cachedir, semantic, vecstore
 from keepfold.vault import Vault, VaultError, _split
 
 log = logging.getLogger(__name__)
@@ -112,7 +112,7 @@ def _ours(con, dim: int | None = None, model: str = semantic.MODEL) -> int | Non
 
 
 def _path(vault: Vault, model: str):
-    return vault.root / semantic.store_rel(CACHE, model)
+    return cachedir.at(vault.root, semantic.store_rel(CACHE, model))
 
 
 def _npz(

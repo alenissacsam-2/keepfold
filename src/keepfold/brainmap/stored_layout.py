@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from keepfold import cachedir
 from keepfold.vault import VaultError
 
 from . import lobe_regions, store, vectors
@@ -161,7 +162,7 @@ def save_layout(
 
 def _write(vault, text: str, st: dict, memo: dict | None) -> None:
     """Write the layout file; a failure only costs the next build a layout from the pages."""
-    path = vault.root / store.LAYOUT
+    path = cachedir.at(vault.root, store.LAYOUT)
     try:
         vault.write_text(path, text)
         if memo is not None:  # what was just written is what the next build reads

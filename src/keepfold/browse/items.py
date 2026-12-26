@@ -40,7 +40,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import numpy as np
 
-from keepfold import access, query, render, semantic, textnorm, vecstore
+from keepfold import access, cachedir, query, render, semantic, textnorm, vecstore
 from keepfold.browse import lists, privacy, sites, store
 from keepfold.events import local_day
 from keepfold.index import STOPWORDS
@@ -356,7 +356,7 @@ def update_vectors(
     dim = semantic._embed(embed, ["keepfold"]).shape[1]
     model = semantic.model_of(embed, dim)
     texts = _texts(vault)
-    con = vecstore.connect(vault.root / semantic.store_rel(CACHE, model), vault=vault)
+    con = vecstore.connect(cachedir.at(vault.root, semantic.store_rel(CACHE, model)), vault=vault)
     with closing(con):
         vecstore.prepare(con, _want(dim, model))
         old = vecstore.manifests(con)
@@ -415,7 +415,7 @@ def _vectors(
     """({key: row}, float32 unit rows) as stored for `dim` by `model`; this process keeps
     them and reads only what other processes saved since."""
     none = ({}, np.zeros((0, dim), np.float32))
-    p = vault.root / semantic.store_rel(CACHE, model)
+    p = cachedir.at(vault.root, semantic.store_rel(CACHE, model))
     if not p.is_file():
         return none
     key = semantic._mem_key(vault.root, model)

@@ -15,7 +15,7 @@ import json
 import logging
 from contextlib import closing
 
-from keepfold import vecstore
+from keepfold import cachedir, vecstore
 from keepfold.browse import sites, store, vectors
 from keepfold.vault import Vault, VaultError
 
@@ -85,7 +85,7 @@ def _vectors(vault: Vault) -> None:
     old, sig, dim = vectors._npz(vault)
     if not old:
         return
-    with closing(vecstore.connect(vault.root / vectors.CACHE, vault=vault)) as con:
+    with closing(vecstore.connect(cachedir.at(vault.root, vectors.CACHE), vault=vault)) as con:
         if vecstore.prepare(con, vectors._want(dim)):
             with vecstore.tx(con):
                 vecstore.set_meta(con, "sig", None)

@@ -34,7 +34,7 @@ import weakref
 from pathlib import Path
 from typing import Any, Literal
 
-from keepfold import hot, pkgforward, vault_format
+from keepfold import cachedir, hot, pkgforward, vault_format
 from keepfold.vault import Vault
 
 from . import consts, dbutil, lazy, netcheck, parallel, prepare, registry, schema, writes
@@ -103,7 +103,7 @@ class IndexStore(
         self.gen = 0
         self.catalog: Any = None  # the last Index's: the exit flush needs one for planner.hidden
         self.mode, self.why_memory = self._pick_mode(vault, private)
-        self.path = vault.root / ".keepfold" / DB_FILE if self.mode == "disk" else None
+        self.path = cachedir.at(vault.root, ".keepfold/" + DB_FILE) if self.mode == "disk" else None
         self._db: sqlite3.Connection | None = None
         self._init_maps()
         self._init_scan_state()
@@ -129,7 +129,10 @@ class IndexStore(
             return "memory", "the vault refuses writes"
         if tuple(map(int, sqlite3.sqlite_version.split("."))) < SQLITE_MIN:
             return "memory", f"SQLite {sqlite3.sqlite_version} is too old"
-        if why := netcheck.network_reason(vault.root):
+        # a file on this device (keepfold.cachedir) is no network file: WAL is safe there
+        if cachedir.where(vault.root)[0] == "vault" and (
+            why := netcheck.network_reason(vault.root)
+        ):
             return "memory", f"the vault is on {why}"
         return "disk", None
 

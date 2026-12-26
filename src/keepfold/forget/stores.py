@@ -11,7 +11,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import prefetch, tombstone
+from keepfold import cachedir, prefetch, tombstone
 from keepfold.vault import Vault
 
 from . import applied, chat_stores
@@ -89,7 +89,9 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     # them instead of redacting a big log again
     EventLog(vault).settle()
     _brain_compact(vault.root)  # a brain of another process lets go of the store and the maps
-    if (vault.root / ".keepfold" / "vectors").is_dir():  # release collects garbage: not for nothing
+    if cachedir.at(
+        vault.root, ".keepfold/vectors"
+    ).is_dir():  # release collects garbage: not for nothing
         semantic.release(vault.root)  # this process's maps: a mapped file cannot be replaced
     store, left = _scrub_store(vault, full, build)
     if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
@@ -104,7 +106,8 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     except Exception as e:  # noqa: BLE001
         ann_error = ann_error or e
     for rel in (brainmap.BLOB, brainmap.MEMO):  # the same for the brain map's view caches: their
-        vault.remove(vault.root / rel)  # writes check the stamp, which only the prune changed
+        for d in cachedir.dirs(vault.root):  # writes check the stamp, which only the prune changed
+            vault.remove(d / Path(rel).name)
     out["compacted"] = sum(_compact(p) for p in _stores(vault.root, DBS))
     out["damaged"] = sum(vault.remove(p) for p in quarantine.found(vault.root))
     if ann_error is not None:
@@ -144,7 +147,6 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
     asked again while a reader pins it. A store with no file (nothing was ever written) is built
     first, so the receipt can name the pages that still mention the text. If the file cannot be
     scrubbed it is deleted whole and built again; if even that fails the caller says so."""
-    from keepfold import index_admin
     from keepfold.catalog import Catalog
     from keepfold.index_store import IndexStore, _unlink
 
@@ -153,10 +155,8 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
     # now; one left by an older Keepfold or a downgrade holds page text this forget cannot sweep)
     left = sum(
         not _unlink(p)
-        for p in (
-            *(vault.root / ".keepfold").glob("index.db.bad-*"),
-            vault.root / index_admin.SNAPSHOT,
-        )
+        for d in cachedir.dirs(vault.root)  # where the caches are, and what an old move left
+        for p in (*d.glob("index.db.bad-*"), d / "index-snapshot.json")
     )
     cat = Catalog.load(vault)
     store.catalog = cat
@@ -189,8 +189,9 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
 
 def cache_files(root: Path) -> list[Path]:
     """The files of the cache registry (`CACHES`) that exist under the vault at `root`."""
-    kf = Path(root) / ".keepfold"
-    return sorted(p for pat in CACHES for p in kf.glob(pat) if p.is_file())
+    return sorted(
+        p for d in cachedir.dirs(root) for pat in CACHES for p in d.glob(pat) if p.is_file()
+    )
 
 
 def _stores(root: Path, rels) -> list[Path]:
@@ -208,7 +209,9 @@ def _compact(path: Path) -> bool:
         return False
     try:
         with closing(chat_stores._db(path)) as con:
-            _truncate(con, path.parents[1] if path.parent.name == ".keepfold" else None)
+            _truncate(
+                con, path.parents[1] if path.parent.name == ".keepfold" else cachedir.vault_of(path)
+            )
             con.execute("VACUUM")
             return _truncate(con)
     except sqlite3.Error as e:
