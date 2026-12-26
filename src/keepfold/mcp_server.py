@@ -307,7 +307,8 @@ async def _run_core_call(core, name, fn, kwargs, *, extra, hooks):
 
 def _team_default(hooks: ServerHooks | None) -> str | None:
     """A team server lists "all" unless a profile says otherwise: the home config's `mcp.tools`
-    (the student edition's default) is one person's choice and a team server reads no home folder."""
+    (the student edition's default) is one person's choice, and a team server reads no home
+    folder."""
     return None if hooks is None else "all"
 
 

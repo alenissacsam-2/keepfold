@@ -89,7 +89,13 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   await sleep(300);
   if (cfg.setup) { await ev(cfg.setup, true); await sleep(300); } // the state under test
 
+  // wait until the page has the new width and two frames ran (media query listeners and their renders are done)
+  const settled = (width) => ev(`new Promise((done) => { const t0 = performance.now(); let n = 0;
+    const frame = () => { if (${width ? 'window.innerWidth === ' + width : 'true'}) n++; if (n >= 2 || performance.now() - t0 > 2000) return setTimeout(done, 0); requestAnimationFrame(frame); };
+    frame(); setTimeout(done, 2500); })`, true);
   const axePass = async (name) => {
+    // a media switch (forced colours, contrast, dark) restyles on the next frame: axe read the page half-switched on a slow runner (bg forced, text not)
+    await settled(0);
     // axe audits the settled page: an entrance caught at its first frame (a busy runner draws late) reads as hidden or keeps its unforced colours
     // and nothing starts a fade while axe reads it: a timed change (the Brain key folding to its chip) or a media switch on a slow runner
     // would be measured mid-way. A constructed sheet is CSSOM, so the page CSP allows it; it stays for the later passes.
@@ -115,10 +121,6 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   await emulate([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await axePass('dark'); await emulate([]);
 
-  // wait until the page has the new width and two frames ran (media query listeners and their renders are done)
-  const settled = (width) => ev(`new Promise((done) => { const t0 = performance.now(); let n = 0;
-    const frame = () => { if (${width ? 'window.innerWidth === ' + width : 'true'}) n++; if (n >= 2 || performance.now() - t0 > 2000) return setTimeout(done, 0); requestAnimationFrame(frame); };
-    frame(); setTimeout(done, 2500); })`, true);
   const reflow = async (name, width, scale) => {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: scale, mobile: false });
     await settled(width);
