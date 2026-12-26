@@ -16,7 +16,7 @@ let current: string | undefined;
 let endsAt = 0; // when the current toast would go (for the 1 s a held toast keeps on release)
 let heldAt = 0; // when the hold began (0: not held); Base UI's timer is paused meanwhile
 const live = createStore({ on: false }); // a visible toast is being read already
-type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void]; receipt?: boolean };
+type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void]; receipt?: boolean; ms?: number; onClose?: () => void };
 type ToastData = { p?: number; receipt?: true };
 
 function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): string {
@@ -31,8 +31,9 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): stri
     priority: 'low',
     timeout,
     data,
-    actionProps: o.action ? { children: o.action[0], onClick: () => { manager.close(id); o.action?.[1](); } } : undefined,
+    actionProps: o.action ? { children: o.action[0], onClick: () => { o.action?.[1](); manager.close(id); } } : undefined,
     onClose: () => {
+      o.onClose?.();
       if (current === id) {
         current = undefined;
         live.set({ on: false });
@@ -49,17 +50,20 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): stri
 /** kind: 'error' (role alert, 6 s) or 'ok'; long: 6 s; action: a button after the text; receipt: a memory receipt, one compact line that is easy to screenshot. */
 export function toast(msg: string, o: ToastOpts = {}) {
   // durations as app.js: errors and `long` 6 s, the rest min(4 s, 2.5 s + 25 ms per character)
-  add(msg, o, o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length), o.receipt ? { receipt: true } : undefined);
+  return add(msg, o, o.ms ?? (o.long || o.kind === 'error' ? 6000 : Math.min(4000, 2500 + 25 * msg.length)), o.receipt ? { receipt: true } : undefined);
 }
 toast.error = (msg: string) => toast(msg, { kind: 'error' });
 toast.ok = (msg: string) => toast(msg, { kind: 'ok' });
 
-/** What a screen gives answerQueue so an answer can be taken back: it waits UNDO_MS (the toast's own 6 s) for its POST while the toast offers Undo.
- *  `window.__kfUndoMs` is the tests' dial (0: no hold, the POST goes at once). */
-const UNDO_MS = 6000;
+/** What a screen gives answerQueue so an answer can be taken back. The answer's POST waits for its Undo toast: it goes when the toast closes (its 6 s, which
+ *  the toast pauses while it is hovered or focused, a click on x, another toast), so Undo is never shown for an answer already sent. `undo` returns a way to
+ *  close the toast at once (an early send). `window.__kfUndoMs` is the tests' dial (0: no hold, the POST goes at once; else the toast's length). */
 export const undoable = {
-  holdMs: () => (window as { __kfUndoMs?: number }).__kfUndoMs ?? UNDO_MS,
-  undo: (said: string, undo: () => void) => toast(said, { long: true, action: [t('Undo'), undo] }),
+  holdMs: () => (window as { __kfUndoMs?: number }).__kfUndoMs ?? 6000,
+  undo(said: string, undo: () => void, closed: () => void, ms: number) {
+    const id = toast(said, { ms, action: [t('Undo'), undo], onClose: closed });
+    return () => manager.close(id);
+  },
 };
 
 /** A toast that shows progress and then turns into its result in place: `const p = toast.progress('Downloading…'); p.set(0.4, 'Downloading 40%'); p.done('Ready')` (or `p.fail('Failed')`).

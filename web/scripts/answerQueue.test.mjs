@@ -24,7 +24,12 @@ function rig({ fail = [], delay = 50, hold = 0 } = {}) {
     drawn: () => { log.drawn += 1; },
     saving: (on) => log.saving.push(on),
     holdMs: () => hold,
-    undo: (said, undo) => log.undos.push({ said, undo }),
+    // the Undo toast: `close` is it going (its time, x, another toast, or the queue closing it); `click` is the Undo button, which closes it after
+    undo: (said, undo, closed, ms) => {
+      const u = { said, ms, open: true, close: () => { if (u.open) { u.open = false; closed(); } }, click: () => { undo(); u.close(); } };
+      log.undos.push(u);
+      return u.close;
+    },
   });
   return { q, log };
 }
@@ -72,33 +77,38 @@ test('a held answer sends nothing, and Undo puts its card back', async () => {
   assert.deepEqual([...q.answered], ['a']); // the card is gone at once
   assert.equal(log.undos.length, 1);
   assert.equal(log.undos[0].said, 'A done.');
-  log.undos[0].undo();
+  log.undos[0].click();
   assert.equal(q.answered.size, 0); // back in its place
   assert.deepEqual(log.restored, [['a']]);
-  await tick(400);
+  await tick(300);
   assert.deepEqual(log.started, []); // nothing was ever sent
   assert.equal(log.views, 0);
   assert.deepEqual(log.said, []);
 });
 
-test('a held answer is sent when its time is up, said once (by the Undo toast), and Undo after that does nothing', async () => {
-  const { q, log } = rig({ hold: 50 });
+test('a held answer waits for as long as its toast stays (hovered, say) and is sent when the toast closes', async () => {
+  const { q, log } = rig({ hold: 200 });
   q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, said: 'A done.', hold: true }, true);
+  await tick(400); // longer than the hold: the queue has no timer of its own
+  assert.deepEqual(log.started, []);
+  log.undos[0].click(); // so Undo still works
+  assert.deepEqual(log.restored, [['a']]);
+  q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {}, said: 'B done.', hold: true }, true);
+  log.undos[1].close(); // the toast goes on its own
   await tick(300);
-  assert.deepEqual(log.ended, ['/a']);
-  assert.deepEqual(log.said, []);
-  log.undos[0].undo();
-  assert.deepEqual(log.restored, []);
+  assert.deepEqual(log.ended, ['/b']);
+  assert.deepEqual(log.said, []); // said once, by the Undo toast
 });
 
-test('a new answer sends the held one at once, and a held card stays gone while another answer refreshes the list', async () => {
+test('a new answer sends the held one at once and closes its Undo toast; a held card stays gone while another answer refreshes the list', async () => {
   const { q, log } = rig({ hold: 5000 });
   q.enqueue({ cx: {}, ids: ['a'], path: '/a', body: {}, hold: true }, true);
   q.enqueue({ cx: {}, ids: ['b'], path: '/b', body: {}, hold: true }, true);
+  assert.equal(log.undos[0].open, false); // a is sent, so its Undo is gone
   await tick(300);
   assert.deepEqual(log.ended, ['/a']); // b is still held
   assert.deepEqual([...q.answered], ['b']); // the refresh after a did not give b's card back
-  log.undos[1].undo();
+  log.undos[1].click();
   assert.deepEqual(log.restored, [['b']]);
 });
 

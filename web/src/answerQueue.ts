@@ -3,8 +3,9 @@
    the owner has answered: the screen leaves them out until the list is asked again, after the last answer settled. The POSTs run one
    after another in the order of the clicks. Each answer ends in a toast; answers that finish together share one. A failed one puts its
    card back, with the server's words in the toast.
-   An answer with `hold` waits `holdMs()` before its POST while a toast offers Undo: the card stays gone, and Undo puts it back where it was
-   with nothing sent (a new answer sends the one still held at once). A screen that gives no `undo` posts at once as before.
+   An answer with `hold` waits for the toast that offers Undo: the card stays gone, and Undo puts it back where it was with nothing sent. The POST
+   goes when the toast closes (`closed`; the toast pauses its timer while hovered or focused), or at once on a new answer or a hidden window, which
+   close the toast too (the `close` that `undo` returned), so Undo is never on screen for an answer already sent. A screen that gives no `undo` posts at once as before.
    One queue for every screen that answers a card (Needs you, Today's wrap-up, Home): a screen passes how it posts, how it asks the list
    again and how it draws; nothing here knows React or a page. */
 
@@ -26,9 +27,10 @@ export type Io<C> = {
   saving?: (on: boolean) => void;
   /** The cards left at once: draw the list again. */
   drawn: () => void;
-  /** How long a held answer waits for Undo, in ms (0: none), and the toast that offers it: `said` with an Undo button that calls `undo`. */
+  /** The longest a held answer waits for Undo, in ms (0: it is not held). */
   holdMs?: () => number;
-  undo?: (said: string, undo: () => void) => void;
+  /** The toast that offers Undo: `said` with an Undo button that calls `undo`, open for `ms`. `closed` runs whenever it closes; returns a way to close it. */
+  undo?: (said: string, undo: () => void, closed: () => void, ms: number) => () => void;
 };
 
 export function answerQueue<C>(io: Io<C>) {
@@ -37,7 +39,7 @@ export function answerQueue<C>(io: Io<C>) {
   const fading = new Set<Promise<void>>(); // the cards still fading: the list is not asked again before they are gone
   const jobs: Job<C>[] = [];
   const finished: Job<C>[] = []; // answers done, not yet said
-  const held = new Map<Job<C>, ReturnType<typeof setTimeout>>(); // answers waiting for Undo
+  const held = new Map<Job<C>, () => void>(); // answers waiting for Undo, each with the call that closes its toast
   const told = new WeakSet<Job<C>>(); // held answers: the Undo toast said them when they were pressed
   let draining = false;
   let lastError = 0; // an error toast stays 6 s: no success toast may take its place
@@ -116,9 +118,8 @@ export function answerQueue<C>(io: Io<C>) {
     job.ids.forEach((id) => (now ? answered : leaving).add(id));
     if (ms > 0) {
       sendHeld();
-      held.set(job, setTimeout(() => sendHeld(job), ms));
+      held.set(job, io.undo!(job.said ?? '', () => undo(job), () => sendHeld(job), ms));
       told.add(job);
-      io.undo!(job.said ?? '', () => undo(job));
     } else {
       io.saving?.(true);
       jobs.push(job);
@@ -129,10 +130,10 @@ export function answerQueue<C>(io: Io<C>) {
 
   /** The held answers (or only `one`) go to the queue now. */
   function sendHeld(one?: Job<C>) {
-    for (const [j, timer] of [...held]) {
+    for (const [j, close] of [...held]) {
       if (one && j !== one) continue;
-      clearTimeout(timer);
-      held.delete(j);
+      held.delete(j); // before the close: the toast's `closed` finds nothing left to send
+      close();
       io.saving?.(true);
       jobs.push(j);
     }
@@ -147,10 +148,7 @@ export function answerQueue<C>(io: Io<C>) {
 
   /** Undo: the card comes back where it was, nothing was sent. Too late (the answer already went out) does nothing. */
   function undo(job: Job<C>) {
-    const timer = held.get(job);
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    held.delete(job);
+    if (!held.delete(job)) return;
     restore(job.ids);
   }
 

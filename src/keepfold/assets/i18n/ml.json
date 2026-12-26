@@ -1216,6 +1216,8 @@
   "Resume: {value}": "തുടരുക: {value}",
   "Resumed: Needs you offers these cards again.": "തുടർന്നു: നിങ്ങൾക്കായി ഈ കാർഡുകൾ വീണ്ടും നൽകും.",
   "Retire": "അവസാനിപ്പിക്കുക",
+  "Restart Keepfold to update?": "അപ്ഡേറ്റ് ചെയ്യാൻ Keepfold റീസ്റ്റാർട്ട് ചെയ്യണോ?",
+  "Keepfold closes, installs the update and reopens when it is done. AI apps connected to Keepfold may need a restart.": "Keepfold അടയ്ക്കും, അപ്ഡേറ്റ് ഇൻസ്റ്റാൾ ചെയ്യും, കഴിഞ്ഞാൽ വീണ്ടും തുറക്കും. Keepfold-മായി ബന്ധിപ്പിച്ച AI ആപ്പുകൾ റീസ്റ്റാർട്ട് ചെയ്യേണ്ടി വന്നേക്കാം.",
   "Retire goal": "ലക്ഷ്യം അവസാനിപ്പിക്കുക",
   "Retire the line you meant": "നിങ്ങൾ ഉദ്ദേശിച്ച വരി അവസാനിപ്പിക്കുക",
   "Retire: {text}": "അവസാനിപ്പിക്കുക: {text}",
