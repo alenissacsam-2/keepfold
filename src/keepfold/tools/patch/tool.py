@@ -85,7 +85,7 @@ class _Patch:
     replaced: list[dict] = field(default_factory=list)  # the live lines the new one retires
     claim: str | list[str] | None = None  # the claim id(s) written
     window: dict | None = None  # {chat, faded} when a revise reconsolidates a line this chat saw
-    held: str = ""  # why a revise was saved beside the old line instead: "outside" or "stable"
+    held: str = ""  # why a line was saved beside the old one: "outside", "stable", "unsaid"
 
     @property
     def clicked(self) -> bool:
@@ -234,6 +234,7 @@ class PatchTool:
             self._guard_contract,
             self._guard_harvest,
             self._reconsolidate,
+            self._hold_supersedes,
             self._hold_retire,
             self._guard_rewrite,
             self._claim_operation,

@@ -24,6 +24,12 @@ HELD_BESIDE = {
         "it as a guess (shown (ask)); the user settles the pair in the Keepfold app. If the "
         "user says it changed, patch revise again with user_confirmed=true. "
     ),
+    "unsaid": (
+        "No click, //tag or logged message of the user's says they replaced a line they wrote, so "
+        "Keepfold kept that line and saved yours beside it as a guess (shown (ask)); the user "
+        "settles the pair in the Keepfold app. If the user says it changed, patch it again after "
+        "logging their words (keepfold_log chat_turn). "
+    ),
 }
 
 
@@ -71,6 +77,25 @@ class Reconsolidation:
         if not opened:
             return "outside"
         return "stable" if review.owned(old) and claims.stable(old, events, day) else ""
+
+    def _hold_supersedes(self, call: Any) -> None:
+        """A relayed yes that retires a line the user wrote through `supersedes` needs the same
+        evidence as a revise (`_yes_evidenced`); without it the owner's line stays live, the
+        rest of `supersedes` stands, and the new line is saved beside it as a guess."""
+        if not (call.sup and call.user_confirmed) or self._yes_evidenced(call):
+            return
+        owned = [(s, row) for s in call.sup if (row := self._user_line(s["page"], s["claim"]))]
+        if not owned:
+            return
+        old = owned[0][1]
+        call.sup = [s for s in call.sup if s not in [o[0] for o in owned]] or None
+        call.held = "unsaid"
+        call.update = {
+            "page": old["page"],
+            "id": old["id"],
+            "text": old["text"],
+            "apart": facts.apart(old["text"], " ".join(call.text.split()).removeprefix("- ")),
+        }
 
     def _faded_by(self, old: str, new: str) -> list[str]:
         """The decisions that said the wording `old` and not `new`: a revise fades them."""

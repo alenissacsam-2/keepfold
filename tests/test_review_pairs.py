@@ -7,6 +7,7 @@ import datetime as dt
 
 import pytest
 from conftest import run
+from test_patch_relay_guards import serve
 from test_review import app, changes, live, today  # noqa: F401  (app is a fixture)
 from test_review_conflicts import cid, prefs
 
@@ -30,11 +31,12 @@ def test_supersedes_retires_the_old_line_at_once(root, app):  # noqa: F811
     old = cid(root, "preferences", "Uses Vim")
 
     async def body(call):
+        await call("keepfold_prime", {"prompt": "I write code in Helix now, not Vim"})  # the yes
         out = await call("keepfold_patch", {**NEW, "supersedes": [f"^{old}"]})
         assert out["supersedes"] == [old] and "possible_update_of" not in out
         assert [r["id"] for r in out["replaced"]] == [old] and "keepfold undo" in out["next"]
 
-    run(root, body)
+    serve(root, body)  # a Claude app: its prime logs the user turn that evidences the yes
     new = cid(root, "preferences", "Writes code in Helix")
     (c,) = [c for c in changes(root, "preferences") if c.get("supersedes")]
     assert (c["claim"], c["supersedes"]) == (new, [{"page": "preferences", "claim": old}])

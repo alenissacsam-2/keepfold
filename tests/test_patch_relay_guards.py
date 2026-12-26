@@ -149,3 +149,38 @@ def test_the_retire_cap_holds_across_sessions_for_24_hours(root, monkeypatch, ho
         assert out["changed"] is True, out
     else:
         assert out["error"] == "invalid_argument" and "at most half" in out["message"], out
+
+
+MOVED = "Pass the OA on the second try"
+SUPERSEDE = {**APPEND, "text": MOVED, "user_confirmed": True, "supersedes": ["c-goals"]}
+
+
+def test_a_relayed_append_that_supersedes_the_owners_line_with_no_log_is_saved_beside_it(root):
+    async def body(call):
+        return await call("keepfold_patch", SUPERSEDE)
+
+    out = serve(root, body)
+    assert out["held"] == "unsaid" and out["changed"] is True and "supersedes" not in out, out
+    assert live(root) == ["Pass the OA", MOVED]  # the owner's line is still live
+
+
+def test_a_relayed_append_that_supersedes_with_a_logged_turn_saying_it_retires(root):
+    async def body(call):
+        await call("keepfold_prime", {"prompt": f"My goal changed, it is now: {MOVED}"})
+        return await call("keepfold_patch", SUPERSEDE)
+
+    out = serve(root, body)
+    assert "held" not in out and out["supersedes"] == ["c-goals"], out
+    assert live(root) == [MOVED]
+
+
+def test_a_relayed_append_that_supersedes_an_ai_line_with_no_log_retires_it(root):
+    (root / "me" / "goals.md").write_bytes(b"# Goals\n\n## Now\n")
+
+    async def body(call):
+        first = await call("keepfold_patch", {**APPEND, "text": "Pass the OA"})
+        return await call("keepfold_patch", {**SUPERSEDE, "supersedes": [first["claim"]]})
+
+    out = serve(root, body)
+    assert "held" not in out and out["changed"] is True, out
+    assert live(root) == [MOVED]
