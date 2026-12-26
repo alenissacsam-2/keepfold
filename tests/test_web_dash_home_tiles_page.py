@@ -28,7 +28,7 @@ from _web_dash_home_tiles_helpers import (
     memory,
     student,
 )
-from _web_shell_helpers import click, key, until, wait
+from _web_shell_helpers import MOD, click, key, until, wait
 from test_app import (  # noqa: F401  (a fixture)
     fakes,
 )
@@ -522,7 +522,7 @@ def test_the_dock_asks_with_enter_keeps_with_ctrl_enter_and_closes_with_escape(t
         init=app(student(), NEEDS + CHAT),
     )
     v = out["by"]
-    assert v["dock"] == [True, "Enter asks, Ctrl+Enter keeps", "Ask or keep anything"]
+    assert v["dock"] == [True, f"Enter asks, {MOD}+Enter keeps", "Ask or keep anything"]
     assert (
         v["cleared"] == ""
         and v["cleared2"] == ""

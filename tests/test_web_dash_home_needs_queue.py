@@ -22,13 +22,13 @@ pytestmark = [
 
 TEXT = "(document.querySelector('.hm-qtext') || {}).textContent"
 
-# each of these two answers takes 1.2 s to come back; what each did is in window.__posts, and window.__ended says how many came back
+# each of these two answers is held until the test sets window.__go (a timer would lapse on a slow runner, where a click takes seconds); what each did is in window.__posts, and window.__ended says how many came back
 SLOW = """
-window.__ended = 0;
+window.__ended = 0; window.__go = false;
 for (const p of ['/api/review/dismiss', '/api/review/still'])
   window.__stub[p] = (u, o) => { const b = JSON.parse(o.body); window.__posts.push([p, b]);
-    return new Promise((r) => setTimeout(() => { window.__ended++;
-      window.__view = { ...window.__view, count: window.__view.count - 1, today: window.__view.today.filter((c) => c.key !== (b.key || b.id)) }; r(window.__view); }, 1200)); };
+    return new Promise((r) => { const t = setInterval(() => { if (!window.__go) return; clearInterval(t); window.__ended++;
+      window.__view = { ...window.__view, count: window.__view.count - 1, today: window.__view.today.filter((c) => c.key !== (b.key || b.id)) }; r(window.__view); }, 20); }); };
 1
 """
 
@@ -50,6 +50,7 @@ def test_two_quick_answers_on_home_both_apply_in_order_without_waiting(tmp_path,
             E(
                 "mid", "[window.__posts.length, window.__ended]"
             ),  # one POST started, none came back: nothing waited
+            E("go", "window.__go = true; 1"),
             U("both", "window.__ended === 2", 6000),
             E("posts", "window.__posts"),
             E("calls", "window.__calls.filter((c) => c === 'GET /api/review').length"),

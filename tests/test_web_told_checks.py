@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from _web_shell_helpers import (  # noqa: F401  (a fixture)
+    MOVING,
     click,
     ev,
     key,
@@ -97,7 +98,7 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
     assert (
         "grid-template-rows" in prop and transform == "none"
     )  # the result unfolds by a grid row and fades, with no movement (the live transition is a 220 ms blink: read the style)
-    none = ev(ANIMS)
+    none = ev(MOVING + ".map((a) => a.animationName || a.transitionProperty || a.constructor.name)")
     steps = [
         typ("#xray-dry-0", "car motor"),
         click("#xray-dry-0 + .k-btn"),
@@ -135,7 +136,7 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
     out = page(tmp_path, url, init, steps, reduced=True)
     clean(out)
     lists = [v for v in out["v"] if isinstance(v, list)]
-    assert lists and all(v == [] for v in lists), lists
+    assert lists and all(v == [] for v in lists), str(lists)
 
 
 # ---- accessibility: every state through the harness, then each open thing through axe in light and dark ----

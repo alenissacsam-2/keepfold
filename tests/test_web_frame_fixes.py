@@ -6,7 +6,7 @@ control's 44 px targets, the dock's named key, the toast's body, and small Indic
 
 import pytest
 from _web_dash_helpers import READY, STUB, E, U, clean, home_data, page, run, serve, url  # noqa: F401  (url: a fixture)
-from _web_shell_helpers import click, wait
+from _web_shell_helpers import MOD, click, wait
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
@@ -159,7 +159,7 @@ def test_the_dock_plus_names_its_key_and_shows_it_in_a_tip(tmp_path, url):
         ],
         init=page(),
     )
-    assert out["by"]["name"] == out["by"]["tip"] == "Keep this, Ctrl+Enter"
+    assert out["by"]["name"] == out["by"]["tip"] == f"Keep this, {MOD}+Enter"
 
 
 @pytest.fixture

@@ -25,7 +25,7 @@ from _web_dash_helpers import (  # noqa: F401  (fixtures)
     type_text,
     url,
 )
-from _web_shell_helpers import click, key, until, wait
+from _web_shell_helpers import ANIMS_DONE, click, key, until, until_skip, wait
 from test_app import (  # noqa: F401  (a fixture)
     fakes,
 )
@@ -543,6 +543,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             scheme("dark"),
             U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"),
             wait(300),
+            until_skip(ANIMS_DONE),
             E(
                 "sys_dark",
                 f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]",
@@ -550,8 +551,10 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             scheme("light"),
             U("light", "matchMedia('(prefers-color-scheme: light)').matches"),
             wait(300),
+            until_skip(ANIMS_DONE),
             pick("Dark"),
             wait(300),
+            until_skip(ANIMS_DONE),
             E(
                 "chosen",
                 f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]",
@@ -559,9 +562,11 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             scheme("dark"),
             U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"),
             wait(300),
+            until_skip(ANIMS_DONE),
             E("sticks", bg),
             pick("System"),
             wait(300),
+            until_skip(ANIMS_DONE),
             E(
                 "system",
                 f"[document.documentElement.dataset.theme || null, localStorage.getItem('keepfold-theme'), {label}]",
@@ -574,12 +579,14 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             {"op": "reload"},
             READY,
             wait(200),
+            until_skip(ANIMS_DONE),
             E(
                 "legacy_read",
                 f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]",
             ),
             pick("Dark"),
             wait(300),
+            until_skip(ANIMS_DONE),
             E(
                 "legacy_write",
                 "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]",

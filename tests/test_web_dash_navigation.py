@@ -888,6 +888,10 @@ def test_esc_closes_the_palette_first_then_the_newest_layer_and_a_third_is_left_
 DPILL = "(() => { const p = document.querySelector('.pal-pill'), r = document.querySelector('.pal-row[data-selected=true]'); return [!!p, document.querySelectorAll('.pal-pill').length, Math.round(p.getBoundingClientRect().top - r.getBoundingClientRect().top)]; })()"
 
 
+# three frames on: a jump needs the frames to run, and a slow machine's come late
+FRAMES_LATER = f"new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => d({DPILL})))))"
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("reduced", [False, True])
@@ -907,7 +911,7 @@ def test_the_dashboard_palette_pill_glides_for_a_pointer_and_jumps_when_reduced(
             wait(600),
             {"op": "move", "sel": ".pal-group:last-of-type .pal-row:last-of-type"},
             wait(40),
-            E("mid", DPILL),
+            E("mid", FRAMES_LATER if reduced else DPILL),
             wait(900),
             E("done", DPILL),
         ],

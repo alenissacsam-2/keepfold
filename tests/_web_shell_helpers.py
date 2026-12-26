@@ -3,6 +3,7 @@
 Nothing here is collected as a test."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,6 +17,13 @@ from test_app import (  # noqa: F401  (a fixture)
 )
 from test_web_skeleton import (  # noqa: F401  (a fixture)
     live,
+)
+
+# the key the dock and ask bar name for "keep": the page says Command on a Mac (navigator.platform), Ctrl elsewhere
+MOD = (
+    "⌘"
+    if (os.environ.get("KEEPFOLD_TEST_PLATFORM") or sys.platform).startswith(("Mac", "darwin"))
+    else "Ctrl"
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +94,13 @@ def wait(ms: int) -> dict:
 def until_skip(js: str, ms: int = 5000) -> dict:
     """A condition wait that adds no answer to out["vals"] (so a test's v[N] indices do not move)."""
     return {"op": "until", "js": js, "ms": ms, "skip": True}
+
+
+# no transition or animation of finite length is left running (a theme, a sidebar or a sheet that is still easing): a slow machine needs more time than a fixed wait
+ANIMS_DONE = "document.getAnimations().every((a) => a.playState !== 'running' || !a.effect || !isFinite(a.effect.getComputedTiming().endTime))"
+
+# the animations that run now and are not a fade: reduced motion keeps the fades (opacity and any colour, 120 ms), and drops every movement
+MOVING = "document.getAnimations().filter((a) => !a.effect || !a.effect.getKeyframes().every((k) => Object.keys(k).every((p) => /^(offset|easing|composite|computedOffset|opacity|fill|stroke|color|[a-zA-Z]*Color)$/.test(p))))"
 
 
 def click(sel: str) -> dict:

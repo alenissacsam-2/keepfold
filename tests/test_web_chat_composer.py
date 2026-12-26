@@ -156,6 +156,7 @@ def test_the_page_does_not_chase_a_stream_a_long_answer_offers_jump_to_latest_es
     r.js(
         "window.__ask('q2', [{t: 'start', model: 'm'}, {t: 'tok', s: 'A heap [1] is a tree [1, 2].'}, {t: 'src', sources: [{n: 1, path: 'a.md', title: 'A', kind: 'note'}]}, {t: 'done', seconds: 1}]); document.activeElement.blur()"
     )
+    r.until("document.getElementById('chat-log').textContent.includes('is a tree')", 8000)
     r.until("!!document.querySelector('.msg.bot:last-of-type .msg-acts button')", 8000)
     r.js("document.querySelector('.msg.bot:last-of-type .msg-acts button').click()")
     r.until("window.__clip.length === 2")
@@ -327,7 +328,12 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
         "label",
         "[...document.querySelectorAll('.pop .k-hold')].map((b) => b.textContent.trim())",
     )
-    r.do({"op": "down", "sel": ".pop .k-hold"}, wait(1500), {"op": "up"}, wait(600))
+    r.do(
+        {"op": "down", "sel": ".pop .k-hold"},
+        until(LOGCALLS % "/api/chat/delete" + ".length > 0", 8000),
+        {"op": "up"},
+        wait(600),
+    )
     r.ev(
         "after",
         "["

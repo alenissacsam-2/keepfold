@@ -55,7 +55,8 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
     if (msg.method === 'Runtime.exceptionThrown') {
       const d = p.exceptionDetails;
       out.errors.push((d.exception && d.exception.description) || d.text);
-    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
+    // ERR_NO_BUFFER_SPACE is skipped: the runner's sockets ran out under a parallel suite (Windows CI), nothing about the page
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && !/ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
       out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);
     }
   });

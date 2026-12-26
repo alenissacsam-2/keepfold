@@ -15,22 +15,16 @@ export default function JobLine() {
   const live = useStore(jobs).view;
   const gone = useStore(app).gone;
   const ref = useRef<HTMLDivElement>(null);
-  // the line leaves by sliding down (--dur-toast-out) before it goes idle: keep the last view on show until then
-  const last = useRef(live);
-  const [out, setOut] = useState<typeof live>(null);
+  // the line leaves by sliding down (--dur-toast-out) before it goes idle: `shown` keeps its last view on screen until then. It is set while rendering, so no
+  // frame sits between the job ending and the exit with the line idle (a collapsed line that then pops back in and slides in again)
+  const [shown, setShown] = useState(live);
+  if (live && live !== shown) setShown(live);
   useEffect(() => {
-    if (live) {
-      last.current = live;
-      setOut(null);
-      return;
-    }
-    if (!last.current) return;
-    setOut(last.current);
-    last.current = null;
-    const id = setTimeout(() => setOut(null), DUR.toastOut);
+    if (live || !shown) return;
+    const id = setTimeout(() => setShown(null), DUR.toastOut);
     return () => clearTimeout(id);
-  }, [live]);
-  const v = live ?? out;
+  }, [live, shown]);
+  const v = live ?? shown;
   // toasts sit above the line: tell the page its height (0 at once when it starts to leave, so they move down with it)
   useEffect(() => {
     const el = ref.current;

@@ -31,6 +31,9 @@ pytestmark = [
 # were told (--ed and the animation name when data-in was set) and the mascot's states with the time of each, from the moment the launch began.
 WATCH = """
 window.__l = { seen: [], tiles: [], eyes: [], at: 0 };
+// the launch's clock starts when its 120 ms wake timer is set: the observer below runs in a microtask that a busy first draw delays, so a slow machine would start the count late
+const setTimer = window.setTimeout;
+window.setTimeout = function (f, ms, ...a) { if (ms === 120 && !window.__l.at) window.__l.at = performance.now(); return setTimer.call(this, f, ms, ...a); };
 new MutationObserver((ms) => {
   for (const m of ms) {
     if (m.target === document.documentElement && m.attributeName === 'data-launch') {

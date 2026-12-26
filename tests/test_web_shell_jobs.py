@@ -13,6 +13,7 @@ from _web_shell_helpers import (  # noqa: F401  (fixtures)
     FIRST_POLL,
     FOCUSED,
     LAB,
+    MOVING,
     READY,
     ROOT,
     SECTION_IDS,
@@ -91,7 +92,14 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
             until("document.querySelector('#jobline').dataset.state === 'ok'", 3000),
             ev(JOBLINE),
             ev(TOASTS),
+            # from here the line's states are recorded (each state it left): leaving takes ok to idle once, never through an idle frame and back
+            {
+                "op": "eval",
+                "js": "window.__left = []; new MutationObserver((rs) => rs.forEach((r) => window.__left.push(r.oldValue))).observe(document.querySelector('#jobline'), { attributes: true, attributeFilter: ['data-state'], attributeOldValue: true }); 0",
+                "skip": True,
+            },
             until("document.querySelector('#jobline').dataset.state === 'idle'", 11000),
+            {"op": "eval", "js": "window.__left_end = window.__left.slice(); 0", "skip": True},
             ev(JOBLINE),
             # a running job fails: the error shows once as a toast, the line says only "failed" with a torn-edge glyph
             stub(_job(), look),
@@ -129,6 +137,7 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
                 TOASTS
                 + ".concat([...document.querySelectorAll('[role=alert]')].map((e) => e.textContent))"
             ),
+            ev("window.__left_end"),  # the line's states between the job ending and its exit
         ],
         init=[STUB],
         limit=150,
@@ -157,6 +166,9 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
     )
     assert v[7]["cancel"] is False and v[7]["bar"] is False and v[8] == []
     assert v[10]["state"] == "idle" and v[10]["name"] == "Nothing running."  # 8 s after it ended
+    assert v[-1] == ["ok"], v[
+        -1
+    ]  # ok to idle in one step: no idle frame between the job's end and the line's exit
     assert (
         v[13]["state"] == "bad"
         and v[13]["name"] == "Indexing your notes: failed"
@@ -464,7 +476,8 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
             ),
             wait(500),
             ev(
-                "document.getAnimations().map((a) => (a.animationName || a.transitionProperty) + ' on ' + (a.effect.target.className.baseVal || a.effect.target.className))"
+                MOVING
+                + ".map((a) => (a.animationName || a.transitionProperty) + ' on ' + (a.effect.target.className.baseVal || a.effect.target.className))"
             ),
             ev(
                 "[document.querySelector('#jobline').dataset.state, document.querySelector('#jobline').outerHTML.slice(0, 200)]"
@@ -479,7 +492,7 @@ def test_under_reduced_motion_a_save_pulses_nothing_flies_nothing_and_no_animati
             wait(800),
             click("#confirm-ok"),
             wait(900),
-            ev("document.getAnimations().length"),
+            ev(MOVING + ".length"),
             ev("matchMedia('(prefers-reduced-motion: reduce)').matches"),
         ],
         init=[STUB, job],

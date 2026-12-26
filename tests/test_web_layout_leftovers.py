@@ -10,7 +10,7 @@ from _web_connect_helpers import connect_payload, cpage
 from _web_dash_helpers import STUB, E, U, run, serve, url  # noqa: F401  (url: a fixture)
 from _web_dash_library_helpers import app, lib_home
 from _web_setup_helpers import act, base, wg_page, wg_variant  # noqa: F401  (base: a fixture)
-from _web_shell_helpers import UP, click, until, wait
+from _web_shell_helpers import ANIMS_DONE, UP, click, until, until_skip, wait
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
@@ -97,7 +97,11 @@ def test_no_row_of_welcome_step_one_overflows_its_box(tmp_path, manage, base, la
         tmp_path,
         manage,
         wg_variant(base, vault=1),
-        [wait(500), {"op": "eval", "js": ROWS}],
+        [
+            wait(500),
+            until_skip(ANIMS_DONE),
+            {"op": "eval", "js": ROWS},
+        ],  # the slide-in is a 12 px translate: it is over before a row is measured
         cfg={"width": width, "height": 800},
     )
     assert out["v"][0] == [], out["v"][0]

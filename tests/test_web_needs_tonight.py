@@ -521,8 +521,10 @@ def test_tonight_undo_refused_for_disk_space_asks_once_and_continue_anyway_posts
     undo = [
         click("button[aria-label^='Undo everything Claude']"),
         until(f"{title} === 'Undo Claude’s session?'"),
+        until(DIALOG_OPEN),  # opened and still: a click while it fades in lands on nothing
         click("#confirm-ok"),
         until(f"{title} === 'Not enough free space'"),
+        until(DIALOG_OPEN),  # opened and still: a click while it fades in lands on nothing
     ]
     out = play(
         tmp_path,

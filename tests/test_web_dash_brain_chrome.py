@@ -94,10 +94,17 @@ def test_the_filter_is_a_round_button_that_opens_leftwards_on_focus_and_folds_ba
         [
             *READY,
             {"op": "eval", "as": "shut", "js": SHAPE},
+            # the transitions the click starts are counted as they start: read a moment later, a slow machine's would be over
+            {
+                "op": "eval",
+                "js": "window.__ran = []; document.addEventListener('transitionrun', (e) => window.__ran.push(e.target.tagName + ' ' + e.propertyName), true); 0",
+                "skip": True,
+            },
             {"op": "click", "sel": ".bk-fslot"},
             {"op": "eval", "as": "opening", "js": SHAPE},
             {"op": "wait", "ms": 450},
             {"op": "eval", "as": "open", "js": SHAPE},
+            {"op": "eval", "as": "ran", "js": "window.__ran"},
             ESC,
             {"op": "wait", "ms": 450},
             {"op": "eval", "as": "folded", "js": SHAPE},
@@ -127,7 +134,7 @@ def test_the_filter_is_a_round_button_that_opens_leftwards_on_focus_and_folds_ba
         and not s["overDue"]
     ), s
     # the click started a clip transition and the funnel's glide (the reveal is animated, no layout moves), and it settled open: the field reaches left over the free room, never over the tools
-    assert v["opening"]["open"] and v["opening"]["moving"] >= 2, v["opening"]
+    assert v["opening"]["open"] and len(v["ran"]) >= 2, (v["opening"], v["ran"])
     assert o["open"] and o["reach"] and o["btn"] and not o["overDue"] and o["clip"] != s["clip"], o
     # Esc clears and folds: the same shut state again
     assert not f["open"] and f["clip"] == s["clip"] and not f["reach"], f

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from _web_shell_helpers import (  # noqa: F401  (a fixture)
+    ANIMS_DONE,
     READY,
     STUB,
     click,
@@ -15,6 +16,7 @@ from _web_shell_helpers import (  # noqa: F401  (a fixture)
     key,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -184,7 +186,7 @@ LIGHT = {
 def axe_both(open_steps, close_steps=()):
     steps = list(open_steps)
     for mode in (LIGHT, DARK):
-        steps += [mode, wait(200), ev(AXE_RUN)]
+        steps += [mode, wait(200), until_skip(ANIMS_DONE), ev(AXE_RUN)]
     return steps + [LIGHT, *close_steps]
 
 

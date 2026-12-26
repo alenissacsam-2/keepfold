@@ -453,10 +453,10 @@ def test_hook_context_names_the_five_calls(root, home, monkeypatch):
 
     monkeypatch.setattr(prime, "core", core)
     set_tools(home, "all")
-    out, _ = prime_hook._light(root, "anything")
+    out, _ = prime_hook._light(root, "anything", budget=30)
     assert "keepfold_context(scope='all')" in out
     set_tools(home, "five")
-    out, _ = prime_hook._light(root, "anything")
+    out, _ = prime_hook._light(root, "anything", budget=30)
     assert "keepfold_context" not in out and "keepfold_read(id='me/preferences')" in out
 
 

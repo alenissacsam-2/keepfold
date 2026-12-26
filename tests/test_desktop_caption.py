@@ -188,6 +188,13 @@ def test_a_fade_steps_the_caption_from_its_colour_to_the_new_phase(monkeypatch):
     fake_windll(monkeypatch, dwm)
     monkeypatch.setattr(caption, "_painted", None)
     caption.tint(window(), "day")
+    # a clock the fade's own sleeps advance: a loaded runner sleeps longer than a frame,
+    # so real time gives the fade too few steps
+    now = [0.0]
+    clock = types.SimpleNamespace(
+        monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
+    )
+    monkeypatch.setattr(caption, "time", clock)
     t = caption.fade(window(), "night", 0, 120)
     t.join(2)
     steps = captions(dwm)[1:]

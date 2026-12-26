@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 from _web_dash_helpers import STUB, E, U, _snap, serve, url  # noqa: F401  (a fixture)
 from _web_dash_helpers import run as _run
-from _web_shell_helpers import click, until, wait
+from _web_shell_helpers import MOD, click, until, wait
 from a11y_harness import check_a11y
 from browser_harness import _init
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
@@ -437,7 +437,7 @@ def test_the_ask_bar_names_the_picked_cluster_enter_answers_here_ctrl_enter_keep
         init=app(big, CHAT),
     )
     v = out["by"]
-    assert v["hint"] == ["Ask or keep anything…", "Enter asks, Ctrl+Enter keeps", True]
+    assert v["hint"] == ["Ask or keep anything…", f"Enter asks, {MOD}+Enter keeps", True]
     assert v["named"] == "Ask or keep in Data structures…"
     assert v["asked"] == [
         [{"id": None, "text": "In Data structures: what is a heap?"}],

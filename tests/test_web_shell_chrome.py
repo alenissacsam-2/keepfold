@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from _web_shell_helpers import (  # noqa: F401  (fixtures)
+    ANIMS_DONE,
     BUSINESS,
     FOCUSED,
     GOT,
@@ -284,6 +285,7 @@ def test_the_sidebar_width_is_remembered_across_reloads_and_defaults_by_width(tm
             ev("localStorage.getItem('keepfold-rail')"),
             click(".ks-fold[aria-label='Fold the sidebar']"),
             wait(100),
+            until_skip(ANIMS_DONE),
             ev(width),
             ev("localStorage.getItem('keepfold-rail')"),
             ev("document.querySelector('.ks-fold[aria-label=\"Unfold the sidebar\"]') !== null"),
@@ -292,6 +294,7 @@ def test_the_sidebar_width_is_remembered_across_reloads_and_defaults_by_width(tm
             ev(width),
             click(".ks-fold[aria-label='Unfold the sidebar']"),
             wait(100),
+            until_skip(ANIMS_DONE),
             ev(width),
             ev("localStorage.getItem('keepfold-rail')"),
             {"op": "eval", "js": "localStorage.removeItem('keepfold-rail')"},
@@ -301,6 +304,7 @@ def test_the_sidebar_width_is_remembered_across_reloads_and_defaults_by_width(tm
             ev(width),  # nothing chosen: the width decides
             {"op": "viewport", "w": 1200, "h": 800},
             wait(400),
+            until_skip(ANIMS_DONE),
             ev(width),
         ],
         init=[STUB],

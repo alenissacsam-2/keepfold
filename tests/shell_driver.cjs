@@ -58,7 +58,8 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       out.errors.push((d.exception && d.exception.description) || d.text);
     } else if (msg.method === 'Runtime.consoleAPICalled' && p.type === 'error') {
       out.errors.push('console.error ' + p.args.map((a) => a.value || a.description).join(' '));
-    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
+    // ERR_NO_BUFFER_SPACE is skipped: the runner's sockets ran out under a parallel suite (Windows CI), nothing about the page
+    } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error' && !/ERR_NO_BUFFER_SPACE/.test(p.entry.text)) {
       out.errors.push('log ' + p.entry.source + ': ' + p.entry.text + (p.entry.url ? ' (' + p.entry.url + ')' : ''));
     }
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
@@ -80,12 +81,20 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   // profile would play it in every test, so the window counts as launched already unless cfg.launch asks for it
   if (!cfg.launch) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { sessionStorage.setItem('keepfold-launched', '1'); } catch (e) { /* storage off */ }" });
   for (const s of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source: s });
+  // KEEPFOLD_TEST_PLATFORM=MacIntel: the page reads another navigator.platform (the keys it names: Command, not Ctrl); _web_shell_helpers.MOD follows
+  if (process.env.KEEPFOLD_TEST_PLATFORM) await send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'platform', { get: () => ${JSON.stringify(process.env.KEEPFOLD_TEST_PLATFORM)} })` });
   // a headless page is not focused: focus() and :focus-visible need this
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   // cfg.timezone: an IANA zone for every Date in the page (a day that is not the UTC one)
   if (cfg.timezone) await send('Emulation.setTimezoneOverride', { timezoneId: cfg.timezone });
   // cfg.useragent + cfg.platform: the user agent and navigator.platform of another computer (Linux, a Mac)
   if (cfg.useragent) await send('Emulation.setUserAgentOverride', { userAgent: cfg.useragent, platform: cfg.platform || '' });
+  // KEEPFOLD_TEST_CPU_SLOWDOWN=4: run the page on a CPU four times slower (a CI runner without a GPU), to reproduce a race that only a slow machine shows
+  const slow = Number(process.env.KEEPFOLD_TEST_CPU_SLOWDOWN || 0);
+  if (slow > 1) await send('Emulation.setCPUThrottlingRate', { rate: slow });
+  // a wait for a condition (`until`) gives a slow machine more time: CI runners (a Mac without a GPU) and a throttled CPU take several times as long; a soft wait is a check that
+  // something does not happen, so it keeps its own limit
+  const patience = Math.max(process.env.CI ? 3 : 1, slow || 1);
   const NEUTRAL = [{ name: 'prefers-contrast', value: 'no-preference' }, { name: 'prefers-reduced-transparency', value: 'no-preference' }];
   const media = async (features) => send('Emulation.setEmulatedMedia', { features });
   await media([{ name: 'prefers-color-scheme', value: cfg.scheme || 'light' },
@@ -113,15 +122,15 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       const frame = () => {
         const e = document.querySelector(sel);
         // a slow mount has no element yet: keep polling to the deadline, then give up
-        if (!e) return performance.now() - t0 > 2000 ? done(null) : requestAnimationFrame(frame);
+        if (!e) return performance.now() - t0 > ${2000 * patience} ? done(null) : requestAnimationFrame(frame);
         if (!scrolled) { e.scrollIntoView({ block: 'center' }); scrolled = true; }
         const b = e.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].join();
         same = !busy(e) && key === last ? same + 1 : 0; last = key;
-        if (same >= 2 || performance.now() - t0 > 2000) return done([b.left + b.width / 2, b.top + b.height / 2]);
+        if (same >= 2 || performance.now() - t0 > ${2000 * patience}) return done([b.left + b.width / 2, b.top + b.height / 2]);
         requestAnimationFrame(frame);
       };
       frame();
-      setTimeout(() => done((() => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()), 2500);
+      setTimeout(() => done((() => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()), ${2500 * patience});
     })`);
     if (!r) throw new Error('no element for ' + sel);
     return r;
@@ -151,8 +160,9 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'eval': v = await ev(s.js); break;
       case 'until': {
         v = false;
-        for (let i = 0; i < (s.ms || 5000) / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); }
-        if (!v && !s.soft) throw new Error('until timed out after ' + (s.ms || 5000) + ' ms at step ' + n + ': ' + s.js.slice(0, 200));
+        const ms = (s.ms || 5000) * (s.soft ? 1 : patience);
+        for (let i = 0; i < ms / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); }
+        if (!v && !s.soft) throw new Error('until timed out after ' + ms + ' ms at step ' + n + ': ' + s.js.slice(0, 200));
         if (!v) out.timeouts.push({ step: n, js: s.js.slice(0, 160) });
         break;
       }

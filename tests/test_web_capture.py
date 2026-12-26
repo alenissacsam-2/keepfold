@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 import pytest
-from _web_shell_helpers import ev, key, run_page, until, wait
+from _web_shell_helpers import ANIMS_DONE, MOVING, ev, key, run_page, until, until_skip, wait
 from a11y_harness import check_a11y
 from test_app import call, fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_skeleton import live  # noqa: F401  (a fixture)
@@ -377,7 +377,7 @@ def test_reduced_motion_keeps_the_eye_change_and_drops_the_slip(tmp_path, url):
             ENTER,
             OK,
             wait(100),
-            ("anims", ev("document.getAnimations().length")),
+            ("anims", ev(MOVING + ".length")),
             ("state", ev(STATE)),
             ("eyes", ev(f"[{shown('.cap-mascot .mk-arcs')}, {shown('.cap-mascot .mk-eyes')}]")),
             ("slip", ev(shown(".cap-slip"))),
@@ -385,10 +385,10 @@ def test_reduced_motion_keeps_the_eye_change_and_drops_the_slip(tmp_path, url):
             TYPE("BAD"),
             ENTER,
             BAD,
-            ("anims_bad", ev("document.getAnimations().length")),
+            ("anims_bad", ev(MOVING + ".length")),
             until("!document.getElementById('cap').value || true"),
             wait(1300),
-            ("anims_end", ev("document.getAnimations().length")),
+            ("anims_end", ev(MOVING + ".length")),
         ],
         reduced=True,
     )
@@ -827,6 +827,7 @@ def test_with_no_theme_chosen_a_dark_device_gets_the_dark_box_and_the_hint_names
         [
             scheme,
             until("document.documentElement.dataset.theme === 'dark'"),
+            until_skip(ANIMS_DONE),  # the box eases from the day card to the night one
             ("bg", ev("getComputedStyle(document.body).backgroundColor")),
             ("ph", ev("document.getElementById('cap').placeholder")),
             ("idle", ev("document.getElementById('cap-hint').textContent")),

@@ -154,7 +154,10 @@ def test_ranking_never_pushes_it_out_and_prime_stays_within_2000(tmp_path):
     _me(tmp_path, "preferences", PREFS + "## Coding more\n" + many)
     root = tmp_path
     (root / ".keepfold").mkdir(exist_ok=True)
-    text, _ = prime_hook._light(root, "Set up a Python project with type hints", None)
+    # ranking, not speed: a cold runner may take longer than the hook's BUDGET
+    text, _ = prime_hook._light(
+        root, "Set up a Python project with type hints", None, budget=30
+    )  # ranking, not speed: a cold runner may take longer than BUDGET
     assert "Allergic to peanuts" in text and len(text) <= prime.PRIME_MAX
 
 
