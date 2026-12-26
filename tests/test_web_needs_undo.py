@@ -43,6 +43,7 @@ SHOWN = "(document.querySelector('.rcard') || {dataset: {}}).dataset.key"
 # the rail draws no badge on the page you are on, but says the count to a screen reader
 BADGE = "(document.querySelector('.ks-side a.ks-item[href=\"#review\"] .visually-hidden') || {textContent: ''}).textContent.replace(/\\D/g, '')"
 UNDO = ".toast .k-btn"
+LIVE_UNDO = ".toast:not([data-ending-style]) .k-btn"  # a toast that is closing still sits in the page for its exit
 REFRESHES = "window.__calls.filter((c) => c === 'GET /api/review').length"
 TEXT = "(document.querySelector('.hm-qtext') || {}).textContent"
 
@@ -163,3 +164,64 @@ def test_undo_on_home_brings_the_question_back_and_a_later_survives_a_reload(tmp
     assert v["posts"] == []  # no answer went out
     assert v["r1"] == v["r0"]  # Undo did not ask the app for a new view: nothing had changed
     assert out["errors"] == [] and out["csp"] == []
+
+
+def test_a_hovered_toast_keeps_its_undo_and_the_answer_unsent_past_the_hold(tmp_path, url):
+    out = play(
+        tmp_path,
+        url + "#review",
+        [
+            stub("/api/review", three()),
+            {"op": "reload"},
+            READY_CARDS,
+            rec("/api/review/approve", "{ok: true}"),
+            ev("window.__kfUndoMs = 800; 1"),  # the toast's length here
+            click("button[aria-label^='Yes, right: Line 1']"),
+            until(f"!!document.querySelector('{UNDO}')", 3000),
+            {"op": "move", "sel": ".toast"},
+            {"op": "wait", "ms": 1800},  # more than twice the hold, pointer on the toast
+            N("posts_held", POSTS),
+            N("undo_shown", f"!!document.querySelector('{UNDO}')"),
+            click(UNDO),
+            until(f"{SHOWN} === 'pending:p1'", 3000),
+            {"op": "moveaway"},
+            {"op": "wait", "ms": 1500},
+            N("posts", POSTS),
+        ],
+    )
+    n = out["n"]
+    assert n["undo_shown"] is True and n["posts_held"] == []  # the answer waited with its toast
+    assert n["posts"] == []  # Undo after the hold: still nothing sent
+    clean(out)
+
+
+def test_an_answer_sent_early_takes_its_undo_away(tmp_path, url):
+    hide = "Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); 1"
+    out = play(
+        tmp_path,
+        url + "#review",
+        [
+            stub("/api/review", three()),
+            {"op": "reload"},
+            READY_CARDS,
+            rec("/api/review/approve", "{ok: true}"),
+            ev(HOLD),
+            click("button[aria-label^='Yes, right: Line 1']"),
+            until(f"{SHOWN} === 'pending:p2'", 3000),
+            click("button[aria-label^='Yes, right: Line 2']"),  # a second answer sends the first
+            until("window.__posts.length === 1", 3000),
+            N("first", POSTS),
+            # the first answer's toast closes with its send: one Undo is left, the second answer's
+            until(f"document.querySelectorAll('{LIVE_UNDO}').length === 1", 3000),
+            N("undos", f"document.querySelectorAll('{LIVE_UNDO}').length"),
+            ev(hide),  # a hidden window sends the second, and its toast goes
+            until("window.__posts.length === 2", 3000),
+            until(f"!document.querySelector('{LIVE_UNDO}')", 3000),
+            N("posts", POSTS),
+        ],
+    )
+    n = out["n"]
+    assert n["first"] == [["/api/review/approve", {"key": "p1"}]]
+    assert n["undos"] == 1
+    assert [p[1]["key"] for p in n["posts"]] == ["p1", "p2"]
+    clean(out)
