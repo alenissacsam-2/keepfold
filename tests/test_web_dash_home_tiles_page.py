@@ -118,6 +118,8 @@ def test_needs_you_asks_one_question_at_a_time_and_answers_through_the_review_ca
             E("focus2", "document.activeElement.className"),
             click(".hm-no"),
             U("third", f"{TEXT} === 'You told 3 chats: Use short sentences'"),
+            # the toast follows the answer's POST, which can land after the next card on a slow runner
+            U("toasted", f"({TOAST}) !== ''"),
             E("toast", TOAST),
             click(".hm-yes"),
             U("back", f"{TEXT}.startsWith('Paging exam is on 14 Jan.')"),
