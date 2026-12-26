@@ -134,7 +134,7 @@ def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str
     own = dt.date.fromtimestamp(n.path.stat().st_mtime)
     last = used.get(n.id)
     since = dt.date.fromisoformat(last.last_day) if last and last.last_day else own
-    if (now.date() - since).days <= STALE_LESSON_DAYS:
+    if ((now - DAY_ROLLOVER).date() - since).days <= STALE_LESSON_DAYS:
         return ""
     for part, missing in (("Cue", False), ("Evidence", True)):
         for ref in lesson_health.refs(sec.get(part, "")):

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from keepfold import cachedir, semantic
-from keepfold.events import EventLog
+from keepfold.events import EventLog, local_day
 from keepfold.vault import VaultError
 
 from . import (
@@ -549,5 +549,6 @@ def _stamp_born(vault, pages: list[dict], had: dict[str, int]) -> dict[str, int]
     seen = _first_seen(vault, {p["id"] for p in new}) if new else {}
     for p in new:
         days = [d for d in (_day(p.get("date")), seen.get(p["id"], 0), _day(p.get("updated"))) if d]
-        born[p["id"]] = max(1, min(65535, min(days, default=date.today().toordinal()) - BORN0))
+        today = date.fromisoformat(local_day(datetime.now(UTC))).toordinal()
+        born[p["id"]] = max(1, min(65535, min(days, default=today) - BORN0))
     return born

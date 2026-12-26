@@ -18,6 +18,7 @@ import time
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from keepfold.events import local_day
 from keepfold.secret_rules import log_exc
 
 # every wrapped step: name (a ledger token) -> its Status label
@@ -242,7 +243,8 @@ def gap(root: Path | None, today: date | None = None) -> tuple[str | None, int] 
         finally:
             led.close()
     day = rows[0]["day"] if rows else None
-    if day and ((today or date.today()) - date.fromisoformat(day)).days <= GAP_DAYS:
+    today = today or date.fromisoformat(local_day(datetime.now(UTC)))  # the day the ledger stamps
+    if day and (today - date.fromisoformat(day)).days <= GAP_DAYS:
         return None
     from keepfold.night import cards  # heavy imports: only past the cheap checks
 

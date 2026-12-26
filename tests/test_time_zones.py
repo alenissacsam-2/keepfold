@@ -5,7 +5,7 @@ import shutil
 import threading
 import types
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -161,3 +161,90 @@ def test_a_daily_rule_fires_once_a_day_in_every_zone(zone, tmp_path):
     assert routines.tick(app, day(24, "23:59")) == []
     assert routines.tick(app, day(25, "00:30")) == []
     assert routines.tick(app, day(25, "18:00")) == ["r"]
+
+
+def one_am(zone: str) -> datetime:
+    """01:00 on 2026-12-26 in `zone`, as an instant: the Keepfold day is still the 25th."""
+    hours = {"UTC": 0, "IST": 5.5, "PST": -8, "Auckland": 13}[zone]
+    return (datetime(2026, 12, 26, 1, 0) - timedelta(hours=hours)).replace(tzinfo=UTC)
+
+
+def freeze(monkeypatch, module, instant: datetime) -> None:
+    """`module.datetime.now()` returns `instant`, in the process zone when `tz` is None."""
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            got = instant.astimezone(tz)
+            return got if tz else got.replace(tzinfo=None)
+
+    monkeypatch.setattr(module, "datetime", Frozen)
+
+
+def test_the_night_gap_counts_from_the_learners_day(zone, monkeypatch, tmp_path):
+    from keepfold.night import health, passes
+
+    (tmp_path / ".keepfold").mkdir()
+    ran = types.SimpleNamespace(
+        runs=lambda: [{"pass": "file", "day": "2026-12-22", "counts": {}}], close=lambda: None
+    )
+    monkeypatch.setattr(health, "_ledger", lambda root, create: ran)
+    monkeypatch.setattr(passes, "_passes", {"file": None})
+    monkeypatch.setattr("keepfold.flags.night", lambda: True)
+    monkeypatch.setattr(health, "_unfiled_chats", lambda root: 10**6)
+    freeze(monkeypatch, health, one_am(zone))
+    # the 25th by the learner's clock: three days since the 22nd is no gap yet
+    assert health.gap(tmp_path) is None
+
+
+def test_a_page_born_at_one_am_is_born_the_day_before(zone, monkeypatch, log):
+    from keepfold.brainmap import store
+
+    freeze(monkeypatch, store, one_am(zone))
+    got = store._stamp_born(log.vault, [{"id": "no-date"}], {})
+    assert got == {"no-date": date(2026, 12, 25).toordinal() - store.BORN0}
+
+
+def test_a_relative_date_rule_reads_today_as_the_learners_day(zone, monkeypatch):
+    from keepfold.night import nli
+
+    seen = []
+    monkeypatch.setattr(nli, "_date_clash", lambda a, b, da, db, today: seen.append(today))
+    freeze(monkeypatch, nli, one_am(zone))
+    nli.clash("it is on 2026-03-01", "it is on 2026-03-02")
+    assert seen == [date(2026, 12, 25)]
+
+
+def test_a_playbook_is_stale_by_the_learners_day(zone, tmp_path):
+    from keepfold import lint
+
+    page = tmp_path / "p.md"
+    page.write_text("x", encoding="utf-8")
+    n = types.SimpleNamespace(
+        id="pb", path=page, body="## Evidence\n- [[gone-page]]\n", private=False
+    )
+    used = {"pb": types.SimpleNamespace(last_day="2026-09-26")}  # 90 days before the 25th
+    now = one_am(zone).astimezone().replace(tzinfo=None)  # lint's `now` is naive local time
+    assert lint.stale_lesson(n, {}, used, now) == ""  # day 90 is not past STALE_LESSON_DAYS
+    used["pb"].last_day = "2026-09-25"
+    assert "no longer exists" in lint.stale_lesson(n, {}, used, now)
+
+
+def test_the_receipts_day_start_is_read_in_that_days_offset(monkeypatch, tmp_path):
+    """03:30 PDT on 2026-03-08, half an hour after the clocks went forward: the day began at
+    04:00 PST on the 7th (12:00 UTC), not at 04:00 in the offset of 'now' (11:00 UTC)."""
+    from keepfold.app.routes import receipts as route
+
+    use_zone("PST")
+    try:
+        now = datetime(2026, 3, 8, 10, 30, tzinfo=UTC)
+        row_ok("PST", now, -7)
+        freeze(monkeypatch, route, now)
+        seen = []
+        monkeypatch.setattr("keepfold.receipts.fold", lambda v, since: seen.append(since) or [])
+        (tmp_path / ".keepfold").mkdir()
+        app = types.SimpleNamespace(_vault=lambda: Vault(tmp_path))
+        route.ReceiptsRoutes.receipts(app)
+        assert seen == [utc("2026-03-07T12:00:00Z")]
+    finally:
+        set_zone("UTC0")

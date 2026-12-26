@@ -27,8 +27,9 @@ class ReceiptsRoutes:
         raw = ((query or {}).get("since") or [None])[0]
         now = datetime.now(UTC)
         if raw is None:  # the Keepfold day's start (04:00 local)
-            local = now.astimezone() - DAY_ROLLOVER
-            since = local.replace(hour=0, minute=0, second=0, microsecond=0) + DAY_ROLLOVER
+            local = datetime.now() - DAY_ROLLOVER  # wall clock: 04:00 is read in that day's offset
+            start = local.replace(hour=0, minute=0, second=0, microsecond=0) + DAY_ROLLOVER
+            since = start.astimezone(UTC)
         else:
             try:
                 since = parse_ts(raw)

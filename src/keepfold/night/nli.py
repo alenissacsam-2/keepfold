@@ -307,7 +307,7 @@ def clash(
     `da`, `db`: the pages' dates, which a relative date resolves against."""
     if " ".join(a.casefold().split()) == " ".join(b.casefold().split()):
         return None
-    today = today or date.today()
+    today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     if _polarity(a, b):
         return "rule:polarity"
     if _date_clash(a, b, da, db, today):
