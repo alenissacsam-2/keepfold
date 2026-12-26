@@ -167,7 +167,7 @@ def test_an_approved_write_is_attributed_to_the_proposer_and_undoes(w):
     v = w.view(w.a)
     out = queue.approve(w.root, v, "ops", qid)
     assert out["ok"] is True and out["events"]
-    page = w.ops / "notes" / f"{out['result']['id']}.md"
+    page = kit.page_path(w.ops, "note", out["result"]["id"])
     assert TEXT in page.read_text("utf-8")
     assert not (w.ops / ".keepfold" / "queue" / f"{qid}.json").exists()
     assert queue.pending(w.root, v, "ops") == [] and queue.mine(w.root, w.view(w.b)) == []
@@ -176,7 +176,8 @@ def test_an_approved_write_is_attributed_to_the_proposer_and_undoes(w):
     with seams.acting_as(access.SYSTEM):
         rc = receipts.fold(w.vault(), datetime.now(UTC) - timedelta(hours=1))
     assert [r["client"] for r in rc] == [f"{w.b}/gate"]  # not the steward, not "Keepfold app"
-    assert rc[0]["pages"] == [f"notes/{out['result']['id']}.md"] and not rc[0]["undone"]
+    written = kit.page_path(w.ops, "note", out["result"]["id"]).relative_to(w.ops.resolve())
+    assert rc[0]["pages"] == [written.as_posix()] and not rc[0]["undone"]
     done = [
         e["payload"]
         for e in read_events(w)
@@ -195,7 +196,7 @@ def test_the_steward_may_edit_before_approving(w):
     qid = w.propose()["id"]
     out = queue.approve(w.root, w.view(w.a), "ops", qid, edits={"title": "Edited title"})
     assert out["ok"] and out["result"]["id"] == "edited-title"
-    assert not (w.ops / "notes" / "zebraquartz-proposal-text.md").exists()
+    assert not (kit.page_path(w.ops, "note", "zebraquartz-proposal-text")).exists()
     qid = w.propose(args={**ADD, "title": "Second"})["id"]
     for bad in ({"kind": "concept"}, {"title": "k sk-" + "a1" * 20}, {"nope": 1}):
         assert "error" in queue.approve(w.root, w.view(w.a), "ops", qid, edits=bad)
@@ -233,9 +234,9 @@ def test_a_queued_patch_runs_on_the_page_when_approved(w):
         w.vault().create_note("note", "plan", {"title": "Plan"}, "# Plan\n\n## Notes\n")
     args = {"id": "plan", "op": "append_to_section", "target": "Notes", "text": "added line"}
     got = w.propose(tool="keepfold_patch", args=args)
-    assert (w.ops / "notes" / "plan.md").read_text("utf-8").count("added line") == 0
+    assert (kit.page_path(w.ops, "note", "plan")).read_text("utf-8").count("added line") == 0
     assert queue.approve(w.root, w.view(w.a), "ops", got["id"])["ok"]
-    assert "added line" in (w.ops / "notes" / "plan.md").read_text("utf-8")
+    assert "added line" in (kit.page_path(w.ops, "note", "plan")).read_text("utf-8")
 
 
 def test_the_queue_closes_when_the_license_has_expired(w, monkeypatch):

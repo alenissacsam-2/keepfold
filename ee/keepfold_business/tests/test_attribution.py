@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 
+import kit
 import pytest
 from gate_kit import build_world, leaks, sign_in_both
 from keepfold_business import policy, queue
@@ -97,8 +98,8 @@ def test_a_direct_write_has_no_approver(w):
                 }
             },
         )
-    (w.ops / "notes" / "plan.md").write_text(
-        (w.ops / "notes" / "plan.md").read_text("utf-8") + "- direct line\n", "utf-8"
+    (kit.page_path(w.ops, "note", "plan")).write_text(
+        (kit.page_path(w.ops, "note", "plan")).read_text("utf-8") + "- direct line\n", "utf-8"
     )
     row = by_line(fold(w))["direct line"]
     assert (row["proposer"], row["approver"]) == (w.c, None)
@@ -115,7 +116,7 @@ def test_a_later_change_to_one_line_reattributes_only_that_line(w):
 
 def test_a_line_no_event_holds_is_unknown_and_frontmatter_is_skipped(w):
     make_plan(w)
-    p = w.ops / "notes" / "plan.md"
+    p = kit.page_path(w.ops, "note", "plan")
     p.write_text(p.read_text("utf-8") + "hand typed line\n", "utf-8")
     rows = fold(w)
     row = by_line(rows)["hand typed line"]

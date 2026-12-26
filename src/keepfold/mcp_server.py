@@ -160,7 +160,7 @@ def build_server(
         add_instructions(server, hooks.instructions)
     add_profile(
         server,
-        lambda client: profiles.tools(vault, client),
+        lambda client: profiles.tools(vault, client, _team_default(hooks)),
         _profile_shape(core, hooks),
         lambda pick, name, args: route(name, args, lambda: pick() in profiles.FIVE_LIKE),
     )
@@ -257,7 +257,9 @@ def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
         if left_out and isinstance(out, dict) and isinstance(out.get("next"), str):
             out = {**out, "next": f"{out['next']} {LEFT_OUT}"}
         study = _study_open(core)
-        out = await _five_profile_result(core, vault, ctx, client, out, was=was, study=study)
+        out = await _five_profile_result(
+            core, vault, ctx, client, out, was=was, study=study, default=_team_default(hooks)
+        )
         if not private and (hide := idmask.active()):  # --private: local models only
             out = idmask.mask_obj(out, hide)  # a copy: _call keeps `out` for retries
         return out
@@ -303,13 +305,19 @@ async def _run_core_call(core, name, fn, kwargs, *, extra, hooks):
     return await _serial(core, body)
 
 
-async def _five_profile_result(core, vault, ctx, client, out, *, was, study):
+def _team_default(hooks: ServerHooks | None) -> str | None:
+    """A team server lists "all" unless a profile says otherwise: the home config's `mcp.tools`
+    (the student edition's default) is one person's choice and a team server reads no home folder."""
+    return None if hooks is None else "all"
+
+
+async def _five_profile_result(core, vault, ctx, client, out, *, was, study, default):
     """Under "five" and "student", Keepfold's lines naming a tool it does not list name the five
     call (tools5.result). "five": a study session opened or closed (`was` != `study`) changes the
     list, announced with list_changed. "student": the study tools are always listed, so nothing
     is announced and the lines keep their ask and grade calls."""
     if was != study or isinstance(out, dict) and tools5.needs(str(out), study):
-        profile = profiles.tools(vault, client or core.sessions.client or "")
+        profile = profiles.tools(vault, client or core.sessions.client or "", default)
         if profile in profiles.FIVE_LIKE:
             student = profile == "student"
             if isinstance(out, dict):

@@ -41,8 +41,8 @@ def test_create_makes_a_marked_vault_without_me_pages(team):
     assert p == team.resolve() / "spaces" / "hr"
     assert marker(p) == {"team": "t-test", "kind": "space"}
     assert st.spaces_get("hr")["name"] == "HR"
-    assert (p / "notes").is_dir() and (p / ".keepfold" / "config.yaml").is_file()
-    assert not (p / "me").exists()  # a shared space has no me/ pages
+    assert (p / ".keepfold" / "config.yaml").is_file()
+    assert not any((p / d).exists() for d in Vault.dirs("me"))  # a shared space has no me/ pages
     assert seams.business_mode(p)
 
 
@@ -80,7 +80,7 @@ def test_ensure_personal_marks_once_and_keeps_the_owners_pointer(team, _no_real_
     p = spaces.ensure_personal(team, u)
     assert p == spaces.personal_root(team, u) == view(team, u).personal
     assert marker(p) == {"team": "t-test", "kind": "personal"}
-    assert (p / "me" / "profile.md").is_file()  # a personal space is a whole vault
+    assert kit.page_path(p, "me", "profile").is_file()  # a personal space is a whole vault
     stamp = (p / seams.MARKER).stat().st_mtime_ns
     assert spaces.ensure_personal(team, u) == p
     assert (p / seams.MARKER).stat().st_mtime_ns == stamp
@@ -256,7 +256,7 @@ def test_personal_index_is_the_owners_and_private_me_pages_stay_out(team):
     u = kit.user(kit.store(team))
     p = spaces.ensure_personal(team, u)
     plant(p, "mine", "Mine", "zebra quartz", "own")
-    (p / "me" / "secret.md").write_text(
+    kit.page_path(p, "me", "secret").write_text(
         '---\nid: "me/secret"\ntitle: "Secret"\nprivate: true\n---\nzebra private\n', "utf-8"
     )
     with seams.acting_as(kit.caller(team, u)):

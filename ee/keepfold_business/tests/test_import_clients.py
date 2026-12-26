@@ -75,7 +75,7 @@ def test_each_client_has_its_own_space_with_only_its_pages(w):
     for sid, own, other in ((SA, A_WORD, B_WORD), (SB, B_WORD, A_WORD)):
         text = "\n".join(
             p.read_text("utf-8")
-            for p in (spaces.space_root(w.root, sid) / "resources").glob("*.md")
+            for p in kit.kind_dir(spaces.space_root(w.root, sid), "resource").glob("*.md")
         )
         assert own in text and other not in text
     for uid in w.u.values():  # nothing in anyone's personal space
@@ -108,17 +108,20 @@ def test_gst_returns_land_in_their_own_client_space_too(w, tmp_path):
     assert set(got) == {ARORA} and got[ARORA]["imported"] == 2  # joins the Tally client's space
     assert any(
         "GSTR-3B" in p.read_text("utf-8")
-        for p in (spaces.space_root(w.root, SA) / "resources").glob("gst-*.md")
+        for p in kit.kind_dir(spaces.space_root(w.root, SA), "resource").glob("gst-*.md")
     )
-    assert not list((spaces.space_root(w.root, SB) / "resources").glob("gst-*.md"))
+    assert not list(kit.kind_dir(spaces.space_root(w.root, SB), "resource").glob("gst-*.md"))
 
 
 def test_reimport_is_idempotent_and_dry_run_writes_nothing(w):
-    before = sorted(p.name for p in (spaces.space_root(w.root, SA) / "resources").glob("*.md"))
+    before = sorted(
+        p.name for p in kit.kind_dir(spaces.space_root(w.root, SA), "resource").glob("*.md")
+    )
     again = spaces.import_clients(w.root, w.st, importers.tally_sources(FIX / "tally"), w.admin)
     assert again[ARORA]["imported"] == 0 and again[BHATIA]["imported"] == 0
     assert (
-        sorted(p.name for p in (spaces.space_root(w.root, SA) / "resources").glob("*.md")) == before
+        sorted(p.name for p in kit.kind_dir(spaces.space_root(w.root, SA), "resource").glob("*.md"))
+        == before
     )
     new = importers.gst_sources(FIX / "gst")  # clients that have no space yet
     dry = spaces.import_clients(w.root, w.st, new, w.admin, dry_run=True)

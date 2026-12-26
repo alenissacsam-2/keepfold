@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 
+import kit
 import pytest
 from keepfold_business import access, cascade, policy, queue, web_member
 from test_queue import World, read_events, tree_text
@@ -107,7 +108,7 @@ def test_approving_a_conflict_records_one_decision_with_stamped_fields(w):
     ev = next(e for e in read_events(w) if e["id"] == d["id"])
     assert ev["kind"] == "log" and ev["source"] == "self" and ev["ts"] and ev["day"]
     assert ev["grader"]["client"] == w.a  # stamped by the server, not taken from the call
-    page = (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8")
+    page = (kit.page_path(w.ops, "note", PAGE)).read_text("utf-8")
     assert "Decisions" not in page and "Lead confirmed" not in page  # the page is not touched
     assert "not moving" not in page and "not moving" not in json.dumps(d)
     assert rows(w)[b]["conflicts"][0]["with"] == "page"  # b now clashes with the page's new line
@@ -118,7 +119,7 @@ def test_an_approval_without_a_conflict_records_no_decision(w):
     q = w.propose(w.b, tool="keepfold_patch", args=patch("- Backups run nightly"))["id"]
     assert queue.approve(w.root, w.view(w.a), "ops", q)["ok"]
     assert decisions(w) == []
-    assert "## Decisions" not in (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8")
+    assert "## Decisions" not in (kit.page_path(w.ops, "note", PAGE)).read_text("utf-8")
 
 
 def test_a_rejected_loser_is_only_its_queue_id_in_the_record(w):
@@ -189,7 +190,7 @@ def test_a_conflicting_add_approval_still_undoes_and_keeps_its_decision(w):
     a = w.propose(w.b, args={"kind": "decision", "title": "We always ship on Fridays"})["id"]
     b = w.propose(w.c, args={"kind": "decision", "title": "We never ship on Fridays"})["id"]
     out = queue.approve(w.root, w.view(w.a), "ops", a, reason="Release lead's call")
-    page = w.ops / "decisions" / f"{out['result']['id']}.md"
+    page = kit.page_path(w.ops, "decision", out["result"]["id"])
     assert page.exists() and "Decisions" not in page.read_text("utf-8")
     got = queue.undo_approval(w.root, w.view(w.a), "ops", a)
     assert got["undone"] >= 1 and got["kept"] == 0 and not page.exists()
@@ -202,9 +203,11 @@ def test_undoing_a_conflicting_patch_does_what_undoing_a_plain_one_does(w):
     want = queue.undo_approval(w.root, w.view(w.a), "ops", plain)
     a, b = two_opposed(w)
     queue.approve(w.root, w.view(w.a), "ops", a, reason="ok")
-    page = (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8")
+    page = (kit.page_path(w.ops, "note", PAGE)).read_text("utf-8")
     assert queue.undo_approval(w.root, w.view(w.a), "ops", a) == want  # the core's own rule
-    assert (w.ops / "notes" / f"{PAGE}.md").read_text("utf-8") == page  # the decision wrote none
+    assert (kit.page_path(w.ops, "note", PAGE)).read_text(
+        "utf-8"
+    ) == page  # the decision wrote none
     assert [d["ref"] for d in decisions(w)] == [a]
 
 
@@ -224,10 +227,18 @@ def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
     monkeypatch.setattr(queue, "PER_PROPOSER", 10_000)
     parsed = []
     real_loads = queue.json.loads
-    monkeypatch.setattr(
-        queue.json, "loads", lambda *a, **k: parsed.append(1) or real_loads(*a, **k)
-    )
-    reads = []  # json parses per propose (the new record, the event, the audit row...)
+
+    def count_records(*a, **k):
+        # only a proposal record counts: the event clock also parses the tail of the newest
+        # event file on every append (bounded to its last 64 KB, eventclock.newest_ts), which is
+        # not the queue and grows until the log passes that size
+        got = real_loads(*a, **k)
+        if isinstance(got, dict) and {"tool", "args", "by"} <= got.keys():
+            parsed.append(1)
+        return got
+
+    monkeypatch.setattr(queue.json, "loads", count_records)
+    reads = []  # record parses per propose
     for i in range(200):
         parsed.clear()
         got = w.propose(

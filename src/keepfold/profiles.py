@@ -172,12 +172,13 @@ def prime_chars(vault: Vault, client: str) -> int:
     return PRIME_MAX if i is None else data["profiles"][i].get("prime_chars", PRIME_MAX)
 
 
-def tools(vault: Vault, client: str) -> str:
-    """Which MCP tools `client` gets (TOOLS): its profile's `tools`, else the `mcp.tools` config
-    (flags.mcp_tools); a value outside TOOLS reads as "all"."""
+def tools(vault: Vault, client: str, default: str | None = None) -> str:
+    """Which MCP tools `client` gets (TOOLS): its profile's `tools`, else `default`, else the
+    `mcp.tools` config (flags.mcp_tools); a value outside TOOLS reads as "all". A team server
+    passes `default` so no home config decides what a team sees."""
     from keepfold import flags
 
-    return tool_set(tools_of(load(vault), client) or flags.mcp_tools())
+    return tool_set(tools_of(load(vault), client) or default or flags.mcp_tools())
 
 
 def tool_set(value: str) -> str:

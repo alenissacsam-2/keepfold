@@ -53,3 +53,18 @@ def other_process(code: str, *args: str) -> str:
         [sys.executable, "-c", code, *args], capture_output=True, text=True, timeout=120, check=True
     )
     return out.stdout
+
+
+def page_path(root: Path, kind: str, page_id: str) -> Path:
+    """The file of page `page_id` of `kind` in a vault, in whichever layout the vault has."""
+    from keepfold.vault import Vault
+
+    return Vault(root).path_for(kind, page_id)
+
+
+def kind_dir(root: Path, kind: str) -> Path:
+    """The folder a vault keeps pages of `kind` in, in the vault's own layout."""
+    from keepfold.vault import Vault
+
+    v = Vault(root)
+    return v.root / v.home(kind)

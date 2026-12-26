@@ -72,7 +72,9 @@ def test_a_proposal_holds_no_id_number_before_or_after_approval(w):
     assert _clear(tree_text(w.ops), *SECRETS) and "removed: shared space" in tree_text(w.ops)
     out = queue.approve(w.root, w.view(w.a), "ops", got["id"])
     assert out["ok"] and "ids_masked" not in out  # nothing left to hide at approval
-    page = tree_text(w.ops / "resources") + tree_text(w.ops / "raw")  # the page and its raw text
+    page = tree_text(kit.kind_dir(w.ops, "resource")) + tree_text(
+        w.ops / "raw"
+    )  # the page and its raw text
     assert "[Aadhaar number removed: shared space]" in page
     assert "[PAN removed: shared space]" in page
     assert _clear(tree_text(w.ops), *SECRETS)
@@ -100,7 +102,7 @@ def test_a_steward_edit_that_adds_a_pan_is_masked(w):
     )
     assert out["ok"] and out["ids_masked"] == 1 and out["ids_masked_types"] == ["pan"]
     assert "[PAN removed: shared space]" in (
-        w.ops / "notes" / f"{out['result']['id']}.md"
+        kit.page_path(w.ops, "note", out["result"]["id"])
     ).read_text("utf-8")
     assert _clear(tree_text(w.ops), PAN2)
     assert _clear(json.dumps(audit.rows(w.root, {}, 0, 100)), PAN2)
@@ -114,8 +116,8 @@ def test_a_record_queued_before_the_rule_is_masked_at_approval(w, monkeypatch):
     assert PAN in tree_text(w.ops)  # the old record holds it
     out = queue.approve(w.root, w.view(w.a), "ops", qid)
     assert out["ok"] and out["ids_masked"] == 4
-    page = (w.ops / "resources" / f"{out['result']['id']}.md").read_text("utf-8")
-    assert _clear(page, *SECRETS) and _clear(tree_text(w.ops / "resources"), *SECRETS)
+    page = (kit.page_path(w.ops, "resource", out["result"]["id"])).read_text("utf-8")
+    assert _clear(page, *SECRETS) and _clear(tree_text(kit.kind_dir(w.ops, "resource")), *SECRETS)
 
 
 def test_a_steward_reason_is_masked(w):

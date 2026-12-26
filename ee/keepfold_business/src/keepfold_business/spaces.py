@@ -109,8 +109,9 @@ def _make(path: Path, root: Path, kind: str) -> Path:
             v = Vault(path)
             for p in v.note_paths("me"):
                 v.remove(p)
-            with suppress(OSError):
-                (path / "me").rmdir()
+            for folder in Vault.dirs("me"):  # the room folder and the legacy one
+                with suppress(OSError):
+                    (path / folder).rmdir()
         seams.mark(path, {"team": _team_id(root), "kind": kind})
     return path
 
