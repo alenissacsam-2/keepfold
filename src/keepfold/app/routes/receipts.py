@@ -28,8 +28,8 @@ class ReceiptsRoutes:
         now = datetime.now(UTC)
         if raw is None:  # the Keepfold day's start (04:00 local)
             local = datetime.now() - DAY_ROLLOVER  # wall clock: 04:00 is read in that day's offset
-            start = local.replace(hour=0, minute=0, second=0, microsecond=0) + DAY_ROLLOVER
-            since = start.astimezone(UTC)
+            day_start = local.replace(hour=0, minute=0, second=0, microsecond=0) + DAY_ROLLOVER
+            since = day_start.astimezone(UTC)
         else:
             try:
                 since = parse_ts(raw)
