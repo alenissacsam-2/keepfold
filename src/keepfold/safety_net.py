@@ -34,13 +34,17 @@ strict parse; junk, generic words and secrets refused, and a word of the name mu
 the chat). Each goes through `Linker` (shared with keepfold_log taught/self_report and the
 concepts of an assessment or problem): it resolves to an existing concept (catalog id, title,
 alias or slug; then an embedding cosine >= MATCH_COS to a concept page; then the catalog's
-near-duplicate "did you mean") or is created like keepfold_add (Catalog.add) under the area most
-of the matched concepts share, else the area most concepts filed under the name's hub share,
-else DOMAIN > AREA, and linked (`related`) to the hub `topics.attach` picks for its name. A
-name matching a hidden concept never resolves or creates. Each gets one `taught` event per
-chat, at most TAUGHT_PER_DAY a Keepfold day across chats (counted from the day's live events); a
-chat a pass reaches after the cap gets layer 1 only (no model call, no new concept; its
-touches are not capped by it).
+near-duplicate "did you mean"). A name none of those knows, with no embedder in memory to judge
+it, is a bare mention when it comes from a chat's layer 2 or a problem's concepts (`weak`): it
+waits as a Review card (night.proposals CONCEPT, counted `held`) and no page is made until the
+learner clicks Create. A `taught`, `self_report` or `stuck` log, an assessment's concepts,
+felt_weak and keepfold_add make it at once. Otherwise it is created like keepfold_add
+(Catalog.add) under the area most of the matched concepts share, else the area most concepts
+filed under the name's hub share, else DOMAIN > AREA, and linked (`related`) to the hub
+`topics.attach` picks for its name. A name matching a hidden concept never resolves or creates.
+Each gets one `taught` event per chat, at most TAUGHT_PER_DAY a Keepfold day across chats
+(counted from the day's live events); a chat a pass reaches after the cap gets layer 1 only (no
+model call, no new concept; its touches are not capped by it).
 
 Every event this writes has source SOURCE (server-stamped, never model output), session
 `import` and payload {"auto": SOURCE, "chat": <page id>}. Caps: MAX_CHATS chats and MAX_EVENTS
@@ -463,6 +467,18 @@ class Linker:
         self.index.refresh()
         return cid, True
 
+    def unjudged(self, name: str) -> bool:
+        """Is `name` near no concept (the catalog's near-duplicate test, which `create` turns
+        into a link) with no embedder in memory to judge it further?"""
+        return self.embed is None and not self.catalog._near_duplicates("concept", [name], None)
+
+    def hold(self, name: str, why: str, sources: list[str] | None = None) -> None:
+        """Keep `name` as a Review card (night.proposals CONCEPT) instead of a page: its Create
+        makes the concept as `create` does. `why`: where the name came from."""
+        from keepfold.night import proposals
+
+        proposals.make_concept(self.vault, name, why, sources or [])
+
     def link(
         self,
         name: str,
@@ -471,12 +487,18 @@ class Linker:
         parent: str | None = None,
         *,
         hours=None,
+        weak: str | None = None,
     ) -> tuple[str | None, bool]:
-        """(concept id, created), or (None, False) for a name refused or hidden."""
+        """(concept id, created), or (None, False) for a name refused, hidden or held. `weak`:
+        where a bare mention of the name came from (no taught or graded event, no word of the
+        learner's); a new name nothing can judge is then held for the learner's click."""
         what, cid = self.resolve(name)
-        if what == "new":
-            return self.create(name, matched, text, parent, hours=hours)
-        return cid, False
+        if what != "new":
+            return cid, False
+        if weak and self.unjudged(name):
+            self.hold(name, weak)
+            return None, False
+        return self.create(name, matched, text, parent, hours=hours)
 
 
 class _Pass:
@@ -595,6 +617,11 @@ class _Pass:
             return None
         made = False
         if what == "new":
+            if self.link.unjudged(name):  # a chat's passing mention: the learner's click decides
+                if not self.dry:
+                    self.link.hold(name, "a chat explained it", [chat.id])
+                self.counts["held"] += 1
+                return None
             if self.dry:
                 self.counts["new"] += 1
                 self.new_ids.append(page_slug(name))

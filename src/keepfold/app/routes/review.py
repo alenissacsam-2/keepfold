@@ -78,6 +78,7 @@ class ReviewRoutes:
             *(proposals.SYLLABUS if proposals.SYLLABUS_PRODUCER in off else ()),
             *(proposals.COMMITMENT if proposals.COMMITMENT_PRODUCER in off else ()),
             *(proposals.TIDY if proposals.TIDY_PRODUCER in off else ()),
+            *(proposals.CONCEPT if proposals.CONCEPT_PRODUCER in off else ()),
         )
 
         title = functools.partial(_page_title, v)

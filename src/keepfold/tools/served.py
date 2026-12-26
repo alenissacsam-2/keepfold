@@ -300,16 +300,20 @@ class Served:
         hide: set[str] | None = None,
         text: str = "",
         parent: str | None = None,
+        weak: str = "",
     ) -> list[tuple[str, str | None, bool]]:
         """(name, concept id or None, created) per concept name: a known concept, else one made
         under the area this session's concepts share and linked to a hub (safety_net.Linker).
         None for a junk, secret or hidden name, and for any unknown name in review mode. A new
-        concept goes under area `parent` when given. The embedder is used only when already
-        loaded; nothing is loaded or downloaded."""
+        concept goes under area `parent` when given. `weak`: what the names are only a mention
+        in (a problem's concepts ...); an unknown name nothing can judge then waits as a Review
+        card, and its id is None. The embedder is used only when already loaded; nothing is
+        loaded or downloaded."""
         from keepfold import safety_net, semantic
 
         hide = self._hidden() if hide is None else hide
         matched, linker, out = self._matched(), None, []
+        weak_why = f"{self.sessions.client or 'an AI app'} named it in {weak}" if weak else None
         for raw in names:
             name = " ".join(str(raw).split())
             try:
@@ -324,7 +328,7 @@ class Served:
                 linker = linker or safety_net.Linker(
                     self.vault, self.catalog, self.index, hide, semantic._embedder
                 )
-                cid, made = linker.link(clean, matched, text, parent)
+                cid, made = linker.link(clean, matched, text, parent, weak=weak_why)
             if made:
                 self._put_in_space("concept", cid)  # a concept a log made is in the app's space
                 self.sessions.note(

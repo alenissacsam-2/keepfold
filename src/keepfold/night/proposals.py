@@ -28,7 +28,13 @@ SYLLABUS_PRODUCER (its rejects never pause the night's, and its many cards never
 night's caps): a `syllabus_topic` (Create adds a concept under the course's domain and a
 "Topics" area, made when missing) or a `syllabus_assessment` (Create adds a pending assessment
 with the date only when the file's date was unambiguous). The quote is checked against the saved
-syllabus page, a resource whose id starts `syllabus-`, never against a chat."""
+syllabus page, a resource whose id starts `syllabus-`, never against a chat.
+
+A concept name (safety_net.Linker.hold) proposes through `make_concept` under CONCEPT_PRODUCER: a
+name an AI app or a chat only mentioned (no taught or graded event, no word of the learner's)
+that no concept matches and no embedder could judge. It has no quote; its `why` says where it
+came from and its sources are the chats. Create adds the concept as a taught log would; Not now
+keeps it out for good, its key stays like any card's."""
 
 from __future__ import annotations
 
@@ -52,6 +58,8 @@ COMMITMENT = ("commitment",)
 COMMITMENT_PRODUCER = "commitments"  # review.PRODUCERS
 TIDY = ("merge_notes", "hub_pages", "move_plan")  # night.consolidate, hubs, plans
 TIDY_PRODUCER = "night_tidy"  # review.PRODUCERS
+CONCEPT = ("concept_name",)  # a name an AI app or a chat only mentioned (safety_net.Linker.hold)
+CONCEPT_PRODUCER = "concept_names"  # review.PRODUCERS
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
@@ -272,6 +280,38 @@ def make_commitment(
     )
 
 
+def make_concept(
+    vault: Vault, name: str, why: str, sources=(), now: datetime | None = None
+) -> dict | None:
+    """Log one concept-name proposal (module docstring): `name` is already cleaned
+    (safety_net.clean_name), `why` says where it was mentioned, `sources` the chat pages when it
+    came from chats. The new `proposed` event, or None when the name is unsafe or was logged
+    before (a dismissed one never returns). No quote: a mention has no sentence to check."""
+    name = render.plain(name, TITLE_CHARS).strip()
+    if not name or claims.unsafe(name) or claims.command(name) or secret_pattern(name):
+        return None
+    p = pid("concept_name", [], name)
+    if EventLog(vault).has_key(record.event_key(PASS, [p])):
+        return None
+    return record.propose(
+        vault,
+        PASS,
+        {
+            "pid": p,
+            "type": "concept_name",
+            "title": name,
+            "before": None,
+            "after": name,
+            "sources": sorted(set(sources)),
+            "why": why,
+            "quotes": [],
+            "ext": EXT,
+            "producer": CONCEPT_PRODUCER,
+        },
+        now,
+    )
+
+
 def cited(vault: Vault, quote: str, sources) -> bool:
     """Is `quote` in the title or text of one of the pages `sources` (a note, a track or a
     concept, not private)? A tidy-up cites the pages it names, never a chat."""
@@ -370,7 +410,7 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
             and e.get("id") not in voided
             and p.get("pid") not in answered
             and (e.get("day") or "") > fresh
-            and p.get("type") in (*TYPES, *SYLLABUS, *COMMITMENT, *TIDY)
+            and p.get("type") in (*TYPES, *SYLLABUS, *COMMITMENT, *TIDY, *CONCEPT)
             and not _not_a_project(p["type"], p.get("title"))
             and all(_quote_holds(vault, p, q, cache) for q in p.get("quotes") or ())
         ):
@@ -384,7 +424,7 @@ def answer(core, item: dict, create: bool) -> dict:
     core.sessions.stamp = {"producer": item["producer"], "pid": item["pid"]}
     try:
         out: dict = {}
-        if create and item["type"] in (*SYLLABUS, *TIDY):
+        if create and item["type"] in (*SYLLABUS, *TIDY, *CONCEPT):
             out = _create_card(core, item)
             if "error" in out:
                 return out
@@ -413,6 +453,7 @@ def answer(core, item: dict, create: bool) -> dict:
                     "syllabus_topic": "concept",
                     "syllabus_assessment": "assessment",
                     "commitment": "loop",
+                    "concept_name": "concept",
                     "merge_notes": "note",
                     "hub_pages": "note",
                     "move_plan": "track",
@@ -427,10 +468,34 @@ def answer(core, item: dict, create: bool) -> dict:
     return out
 
 
+def _create_concept(core, item: dict) -> dict:
+    """Create's page for a concept-name proposal, made as a taught log would make it (the
+    existing concept when one matches by now); keepfold_add's shape, or an error."""
+    from keepfold import semantic
+
+    link = sn.Linker(core.vault, core.catalog, core.index, core._hidden(), semantic._embedder)
+    what, cid = link.resolve(item["title"])
+    made = False
+    if what == "new":
+        cid, made = link.create(item["title"], [])
+    if what == "drop" or cid is None:
+        return {"error": "refused", "message": "That name cannot be a concept page."}
+    if made:  # as served._link_names notes a concept a log made, so Undo can take it back
+        core.sessions.note(
+            "added",
+            cid,
+            change={"tool": "add", "id": cid, "kind": "concept", "op": "create", "target": None},
+        )
+    return {"id": cid, **({} if made else {"existing": True})}
+
+
 def _create_card(core, item: dict) -> dict:
-    """Create's page for a syllabus or tidy-up proposal (keepfold_add's result, or its error)."""
+    """Create's page for a syllabus, tidy-up or concept-name proposal (keepfold_add's result, or
+    its error)."""
     from keepfold.night import tidy
 
+    if item["type"] in CONCEPT:
+        return _create_concept(core, item)
     return tidy.create(core, item) if item["type"] in TIDY else _create_syllabus(core, item)
 
 

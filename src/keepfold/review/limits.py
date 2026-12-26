@@ -92,6 +92,7 @@ PRODUCERS = {
     "syllabus": "Topics and dates from your syllabus",  # night.proposals
     "commitments": "Deadlines and promises from your chats",  # night.commitments
     "night_tidy": "Tidy-ups for your notes and courses",  # night.tidy
+    "concept_names": "Concepts an AI app only mentioned",  # night.proposals
     "night_contra": "Lines that may disagree",
 }  # night.nli
 # The Keepfold words of a flag's `by` tag, and of a side's origin (night.nli.pending)

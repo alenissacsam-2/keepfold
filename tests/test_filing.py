@@ -34,20 +34,20 @@ def parent_of(root, id):
 
 def test_rest_api_design_lands_under_the_apis_area_not_from_chats(root, apis):
     chat(root, "c1", "How do I design a REST API?")
-    out = go(root, Runner({"concepts": ["REST API design"]}))
+    out = go(root, Runner({"concepts": ["REST API design"]}), Embed())
     assert out["new_ids"] == ["rest-api-design"]
     assert parent_of(root, "rest-api-design") == apis
 
 
 def test_a_matched_area_the_name_is_not_close_to_is_not_taken(root, apis):
     chat(root, "c1", "Two pointers first, then how to design a REST API")
-    go(root, Runner({"concepts": ["REST API design"]}))
+    go(root, Runner({"concepts": ["REST API design"]}), Embed())
     assert parent_of(root, "rest-api-design") == apis  # not dsa.arrays, where two-pointers is
 
 
 def test_a_name_with_no_close_area_and_no_domain_goes_to_from_chats_last(root):
     chat(root, "c1", "Two pointers first, then how a lighthouse lens works")
-    go(root, Runner({"concepts": ["Lighthouse lens"]}))
+    go(root, Runner({"concepts": ["Lighthouse lens"]}), Embed())
     assert parent_of(root, "lighthouse-lens") == "from-chats.unsorted"
 
 
@@ -109,7 +109,7 @@ def test_a_slug_shaped_name_becomes_title_case_words(raw, want):
 
 def test_a_slug_shaped_concept_is_created_with_a_words_title(root):
     chat(root, "c1", "grouped knapsack reachable sums, the tree-dp-height-from-children way")
-    go(root, Runner({"concepts": ["tree-dp-height-from-children"]}))
+    go(root, Runner({"concepts": ["tree-dp-height-from-children"]}), Embed())
     assert Catalog.load(Vault(root)).entries["tree-dp-height-from-children"].title == (
         "Tree Dp Height From Children"
     )

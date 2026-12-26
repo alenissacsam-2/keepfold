@@ -173,7 +173,9 @@ def test_assessment_concepts_are_tested_and_an_application_links_it(root):
     assert "help" in (root / "inbox.md").read_text(encoding="utf-8")
 
 
-def test_problem_status_creates_an_unknown_problem_with_its_concepts(root):
+def test_problem_status_creates_an_unknown_problem_with_its_concepts(root, monkeypatch):
+    monkeypatch.setattr(semantic, "_embedder", Embed())  # no embedder: a new concept name waits
+
     async def body(call):
         await call(
             "keepfold_log",

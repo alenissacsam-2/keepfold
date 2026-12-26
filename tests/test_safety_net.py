@@ -124,7 +124,7 @@ def test_a_chat_with_some_learning_logged_still_gets_the_rest(root):
         fields={"object": "concept:two-pointers"},
         now=AT + timedelta(minutes=10),
     )
-    out = go(root, Runner({"concepts": ["Two pointers", "Heap sort"]}))
+    out = go(root, Runner({"concepts": ["Two pointers", "Heap sort"]}), Embed())
     assert out["chats"] == 1 and out["taught"] == 1 and out["new_ids"] == ["heap-sort"]
     [touch] = [e for e in mine(root) if e["kind"] == "log"]
     assert touch["payload"]["ids"] == ["arrays-basics"]  # two-pointers was logged already
@@ -225,7 +225,7 @@ def test_layer2_matches_existing_and_creates_new_under_the_hub(root):
 
 def test_layer2_puts_a_concept_with_no_area_in_from_chats(root):
     chat(root, "c1", "What is heap sort and why is it in place?")
-    out = go(root, Runner('Sure! {"concepts": ["Heap sort"]}'))
+    out = go(root, Runner('Sure! {"concepts": ["Heap sort"]}'), Embed())
     assert out["new_ids"] == ["heap-sort"]
     cat = Catalog.load(Vault(root))
     assert cat.entries["heap-sort"].parent == "from-chats.unsorted"
@@ -254,7 +254,7 @@ def test_layer2_caps_per_chat_and_per_pass(root, monkeypatch):
     run = Runner(
         {"concepts": ["Heap sort", "Merge sort", "Quick sort", "Radix sort", "Two pointers"]}
     )
-    out = go(root, run)
+    out = go(root, run, Embed())
     assert len(mine(root)) <= sn.MAX_EVENTS and out["left"] > 0
     per_chat = {}
     for e in mine(root):
@@ -264,18 +264,18 @@ def test_layer2_caps_per_chat_and_per_pass(root, monkeypatch):
     for k in range(12, 24):
         chat(root, f"c{k:02}", f"two pointers {k}")
     monkeypatch.setattr(sn, "MAX_EVENTS", 1000)
-    out = go(root, run)
+    out = go(root, run, Embed())
     assert out["chats"] == sn.MAX_CHATS and out["left"] > 0  # the chat cap
 
 
 def test_layer2_taught_is_capped_per_keepfold_day_across_chats_and_passes(root):
     chat(root, "c1", "Explain heap sort and two pointers")
-    out = go(root, Runner({"concepts": ["Heap sort"]}))
+    out = go(root, Runner({"concepts": ["Heap sort"]}), Embed())
     assert out["taught"] == 1
     chat(root, "c2", "merge sort and quick sort and radix sort please")
     chat(root, "c3", "bubble sort and two pointers")
     run = Runner({"concepts": ["Merge sort", "Quick sort", "Radix sort", "Bubble sort"]})
-    out = go(root, run)  # the next pass: one taught left today, then no model call at all
+    out = go(root, run, Embed())  # the next pass: one taught left today, then no model call at all
     assert out["taught"] == 1 and len(run.calls) == 1 and out["touches"] >= 1
     taught = [e for e in mine(root) if e["kind"] == "taught"]
     assert len(taught) == sn.TAUGHT_PER_DAY and {e["day"] for e in taught} == {local_day(NOW)}
@@ -312,9 +312,9 @@ def test_no_model_skips_layer2_until_one_is_loaded(root):
     chat(root, "c1", "Explain heap sort and two pointers")
     assert go(root)["touches"] == 1
     assert go(root) == {}  # no model: the chat waits, stats only
-    out = go(root, Runner({"concepts": ["Heap sort"]}))
+    out = go(root, Runner({"concepts": ["Heap sort"]}), Embed())
     assert out["taught"] == 1 and out.get("touches", 0) == 0
-    assert go(root, Runner({"concepts": ["Heap sort"]})) == {}
+    assert go(root, Runner({"concepts": ["Heap sort"]}), Embed()) == {}
 
 
 # ---- undo, dry run, CLI -------------------------------------------------------------------
@@ -336,7 +336,7 @@ def test_dry_run_writes_nothing(root):
     chat(root, "c1", "Explain heap sort and two pointers")
     before = sorted(p.relative_to(root) for p in root.rglob("*") if ".git" not in p.parts)
     out = go(root, Runner({"concepts": ["Heap sort"]}), dry_run=True)
-    assert out["touches"] == 1 and out["new"] == 1
+    assert out["touches"] == 1 and out["held"] == 1  # no embedder: the name would wait as a card
     assert sorted(p.relative_to(root) for p in root.rglob("*") if ".git" not in p.parts) == before
 
 

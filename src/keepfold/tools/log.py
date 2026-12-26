@@ -1086,7 +1086,11 @@ class LogTools:
         the existing page when it has exactly this title."""
         cs = payload.get("concepts")
         names = [cs] if isinstance(cs, str) else cs if isinstance(cs, list) else []
-        linked = [f"[[{c}]]" for _, c, _ in self._link_names(names, text=name) if c]
+        linked = [
+            f"[[{c}]]"
+            for _, c, _ in self._link_names(names, text=name, weak="a problem's concepts")
+            if c
+        ]
         fields = {"status": status, **({"concepts": linked} if linked else {})}
         try:
             pid = self._add_note("problem", name, None, fields, False)
