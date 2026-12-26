@@ -367,6 +367,12 @@ def test_ask_never_returns_a_private_note_or_a_browse_record(bot):
     assert len(text.splitlines()) <= 5
 
 
+def test_find_is_an_alias_of_ask(bot):
+    paired(bot)
+    assert say(bot, "/find quokkaword") == say(bot, "/ask quokkaword")
+    assert say(bot, "/find") == ["Send /ask and a question."]
+
+
 def test_an_unknown_command_gets_the_help(bot):
     paired(bot)
     assert say(bot, "/frobnicate") == [poll.commands.HELP]
