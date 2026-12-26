@@ -43,7 +43,7 @@ class _AsOf:
     @classmethod
     def at(cls, today: str) -> _AsOf:
         day = date.fromisoformat(today)
-        return cls(day, datetime.combine(day, time(12)).astimezone(UTC))  # naive -> system zone
+        return cls(day, datetime.combine(day, time(12), UTC))  # as rating._review_at stamps a day
 
 
 def _seen(cell: _Cell, day: str | None) -> None:

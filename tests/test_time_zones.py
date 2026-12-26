@@ -4,6 +4,7 @@ fixture runs a test in UTC, IST (+5:30), the US Pacific (-8/-7) and Auckland (+1
 import shutil
 import threading
 import types
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from conftest import ZONES, set_zone, use_zone
 
 from keepfold import routines
 from keepfold.events import EventLog, local_day
+from keepfold.levels import fold
 from keepfold.vault import Vault
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -109,6 +111,30 @@ def test_a_review_at_one_in_the_morning_counts_for_yesterday_in_every_zone(zone,
         fields={"object": "concept:arrays-basics", "verdict": "correct"},
     )
     assert e["day"] == "2026-12-25"
+
+
+def folded(log_events, today):
+    concepts, mistakes = fold(log_events, today)
+    return {k: asdict(v) for k, v in concepts.items()}, {k: asdict(v) for k, v in mistakes.items()}
+
+
+def test_levels_do_not_depend_on_the_zone_they_are_read_in(zone, log):
+    """The same events, read on the same day, give the same levels, due dates and
+    retrievability wherever the learner is."""
+    set_zone("UTC0")
+    for day in (1, 2, 4, 9):
+        for n, verdict in enumerate(("correct", "correct", "wrong", "correct")):
+            log.append(
+                session="cli",
+                kind="grade",
+                source="tutor",
+                now=datetime(2026, 11, day, 12, n, tzinfo=UTC),
+                fields={"object": "concept:arrays-basics", "verdict": verdict},
+            )
+    events = list(log.iter_events())
+    want = folded(events, "2026-11-20")
+    use_zone(zone)
+    assert folded(events, "2026-11-20") == want
 
 
 def clock_app(vault, sent):
