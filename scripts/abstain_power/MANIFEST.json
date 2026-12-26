@@ -1,0 +1,29 @@
+{
+ "counts": {
+  "dated_noans.jsonl": 40,
+  "english_abs.jsonl": 200,
+  "homographs.jsonl": 20,
+  "indic_noans.jsonl": 150,
+  "name_traps.jsonl": 30,
+  "sound_alikes.jsonl": 40,
+  "variants.jsonl": 80
+ },
+ "files": {
+  "dated_noans.jsonl": "879341eef1ee791e82662bbfc9aa974fba2d4c4058ba304be7c77e0de36cdc55",
+  "english_abs.jsonl": "8310bfeed498a0ebb16ec735f1ceeb61020866aa690d3b0c982a9521b0dea474",
+  "homographs.jsonl": "68ee6b507c809833be359debe247df96e085f150cd9d64b5ec23f08f2aad96cb",
+  "indic_noans.jsonl": "0d54ee3bfe79d3123b7d5596c24bc9fc0357997c9c1fc60d2076fe9bf49ae235",
+  "name_traps.jsonl": "eed3e2e4ed494178c8319e72033d87681015126c2997cdd65ce510cde1ad707c",
+  "sound_alikes.jsonl": "800aea74c0684c74054af86a971019d18f7d0a79126c3081c169446f1e6a1948",
+  "variants.jsonl": "03717400a68b75a9f5c60921852a0d75bfcd3a20b2cd3f8d918b84b4a1e4b5f6"
+ },
+ "inputs": {
+  "bench/docs.jsonl": "9b1b5abc69a4bfb08e88c3077f91440184d863fa9448898bf0e5e2911d69f3ee",
+  "bench/heldout.jsonl": "6bfdb3969e472a06128b0f4933659cdab37fff4eb8574649ad388a4dc992eb80",
+  "bench/questions.jsonl": "52165fc1dcc33151c2071655468537396f060895f8d5ab21661dfe4a6f166dec",
+  "longmemeval-s": "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
+  "memlife-v5-dev": "bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588",
+  "sources.json": "05b2ef1711edeabc71a7a16a0511fad355e0eebebb239b60d809ff693ca57034"
+ },
+ "seed": "abstain-power-27dec"
+}
