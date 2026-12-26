@@ -15,6 +15,7 @@ import { dataOf, type BrainData } from './data';
 import Drawer from './Drawer';
 import { drawField } from './engine';
 import Legend from './Legend';
+import Pull from './Pull';
 import Rails from './Rails';
 import { can3d, h3 } from './host';
 import List from './List';
@@ -93,6 +94,7 @@ export default function Brain() {
         {view === 'list' && <List D={D} />}
         <Drawer D={D} />
         {view !== 'list' && <Legend D={D} view={view} />}
+        {three && !full && <Pull D={D} />}
         {view !== 'list' && <Rails D={D} />}
       </div>
       {LIVE && onBrain && !full && <BrainDock D={D} />}

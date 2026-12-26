@@ -1,6 +1,6 @@
 /* The shell: the glass sidebar, the main column, the page head, the dock and the phone tab bar. Token-only (tokens.css).
    Desktop values are from the approved mockup (sidebar 246 px, 16 px off three edges, radius 28; main column from 278 px;
-   dock 700 x 62, radius 31, 26 px from the bottom). Glass is floating chrome only; content is matte. Only transform and
+   dock 700 x 62, radius 31; the sidebar and the dock both stand on a line 20 px from the bottom). Glass is floating chrome only; content is matte. Only transform and
    opacity ever animate; reduced motion keeps the fades (tokens.css). */
 .ks { --ks-left: 278px; --ks-pad: 40px; min-height: 100dvh; color: var(--tx); }
 .ks[data-folded] { --ks-left: 104px; }
@@ -14,7 +14,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
 
 /* ---- the sidebar ---- */
 .ks-side {
-  position: fixed; left: 16px; top: 16px; bottom: 16px; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; width: 246px; padding: 16px 12px 12px;
+  position: fixed; left: 16px; top: 16px; bottom: 20px; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; width: 246px; padding: 16px 12px 12px;
   border-radius: calc(28px * var(--brm)); view-transition-name: ks-side;
 }
 @supports (corner-shape: squircle) { .ks-side, .ks-dock, .ks-tabs { corner-shape: squircle; } }
@@ -59,7 +59,7 @@ html { scroll-padding-bottom: var(--ks-clear); scroll-padding-top: 24px; }
 .ks-side[data-folded] .ks-item { width: 40px; justify-content: center; padding: 0; }
 .ks-side[data-folded] .ks-item-label { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
 /* the count (a badge, or a dot when folded) is ink, not ember: the one ember light of a view is memory moving, and a count is not */
-.ks-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); box-shadow: 0 0 0 2px var(--cardbg); }
+.ks-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--tx); box-shadow: 0 0 0 2px rgb(var(--gc)); } /* a 2 px ring in the sidebar's own surface colour cuts the dot out of the icon under it */
 :is(.ks-side, .ks-tabs, .ks-sheet) .k-badge { background: var(--tx); color: var(--color-eye); }
 .ks-foot { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--hair); }
 .ks-side[data-folded] .ks-foot { align-items: center; }
@@ -113,7 +113,7 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 
 /* ---- the dock: glass, centred in the main column ---- */
 .ks-dock {
-  position: fixed; bottom: 26px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  position: fixed; bottom: 20px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
   width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); height: 62px; padding: 0 9px 0 11px; border-radius: var(--radius-dock); translate: -50% 0; view-transition-name: ks-dock;
 }
 .ks-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
@@ -126,6 +126,9 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 .ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: var(--dock-focus); }
 @media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } }
 .ks-hint .k-kbd { vertical-align: middle; }
+/* the Brain keeps the bar calm: its Enter and Ctrl+Enter hint shows only while the bar is pointed at or has focus (the space stays, so nothing moves) */
+:root[data-on-brain] .ks-dock .ks-hint { opacity: 0; transition: opacity 160ms var(--ease-fold); }
+:root[data-on-brain] .ks-dock:is(:hover, :focus-within) .ks-hint { opacity: 1; }
 .ks-hint { flex: none; white-space: nowrap; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
 /* send is a neutral circle until the field holds text, then it is the view's one primary (the placeholder shows only while the field is empty); Stop stays neutral */
 .ks-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold), background-color 120ms var(--ease-fold); }

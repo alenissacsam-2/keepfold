@@ -119,7 +119,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
     tmp_path, big
 ):
     brain = "document.querySelector('.brain-host').kfBrain"
-    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-hbtn')];
+    state = f"""(() => {{ const r = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = [...document.querySelectorAll('.bk-hbtn, .bk-rail [aria-keyshortcuts=E]')];  // the lens (the bar) and the full view (the dock's one button)
       return {{ full: document.querySelector('#brain-stage').hasAttribute('data-full'), w: Math.round(r.width), left: Math.round(r.left), top: Math.round(r.top), win: innerWidth,
         chips: b.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-pressed')]), inert: document.querySelector('.ks-chrome').inert, mode: {brain}.mode, tier: {brain}.quality.tier,
         title: !!document.querySelector('.bk-top') && getComputedStyle(document.querySelector('.bk-top')).display }}; }})()"""
@@ -158,7 +158,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {"op": "wait", "ms": 300},
             {"op": "eval", "as": "left", "js": state},
             # the chip does the same, and E from the chip's own focus leaves it
-            {"op": "click", "sel": ".bk-hbtn[aria-keyshortcuts=E]"},
+            {"op": "click", "sel": ".bk-rail [aria-keyshortcuts=E]"},
             {"op": "wait", "ms": 300},
             {"op": "eval", "as": "chip_full", "js": state},
             _keydown("E"),
@@ -203,7 +203,7 @@ def test_e_fills_the_window_esc_leaves_r_lights_the_memories_and_the_look_qualit
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
             {"op": "wait", "ms": 300},
             # the List has no stage: the keys do nothing there, and a full view is left when the view changes
-            {"op": "click", "sel": ".bk-hbtn[aria-keyshortcuts=E]"},
+            {"op": "click", "sel": ".bk-rail [aria-keyshortcuts=E]"},
             {"op": "wait", "ms": 200},
             {"op": "click", "sel": ".bk-seg [data-id=list]"},
             {"op": "wait", "ms": 300},
@@ -458,7 +458,7 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
     ]
     out = run(
         tmp_path,
-        snap(tmp_path, big),
+        snap(tmp_path, named(big)),
         [
             {
                 "op": "until",
@@ -472,6 +472,52 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
     seen = [out["by"][f"s{i}"] for i in range(5)]
     assert max(s["n"] for s in seen) >= 3, seen  # labels did show
     assert [s["hits"] for s in seen] == [[]] * 5, seen
+
+
+# the label rules of the brain page (brain3d.js: LABELS, setSafe; Stage3D.tsx tells it the margins): at the default zoom every topic name is a pill, none touches another
+# (8 px), none sits in the strip above the ask bar, the hub callouts and group names (tier 2) are hidden, and the brain and the galaxy fit inside the safe rectangle
+LABEL_RULES = """(() => { const st = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = document.querySelector('.brain-host').kfBrain;
+  const L = [...document.querySelectorAll('.brain-host svg g[data-label]')].filter((g) => g.style.display !== 'none' && +g.getAttribute('opacity') > 0.05).map((g) => {
+    const r = g.querySelector(':scope > rect').getBoundingClientRect(); return [g.getAttribute('data-label'), r.left - st.left, r.top - st.top, r.right - st.left, r.bottom - st.top]; });
+  return { W: st.width, H: st.height, L, safe: b.safe, ext: b.extent, view: b.view() }; })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_default_zoom_keeps_every_label_clear_of_the_others_and_the_ask_bar_and_inside_the_safe_frame(
+    tmp_path, big
+):
+    steps = [
+        BRAIN_UP,
+        {"op": "wait", "ms": 1500},
+        {"op": "eval", "as": "brain", "js": LABEL_RULES},
+        {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
+        {"op": "wait", "ms": 2500},
+        {"op": "eval", "as": "galaxy", "js": LABEL_RULES},
+    ]
+    out = run(
+        tmp_path, snap(tmp_path, named(big)), steps, width=1280, height=800
+    )  # named(): the made-up brain has no topic centres, so no names
+    for name in ("brain", "galaxy"):
+        v = out["by"][name]
+        assert v["view"] == name
+        assert v["safe"] == {"top": 112, "right": 88, "bottom": 92, "left": 0}, v["safe"]
+        labels = v["L"]
+        assert [k for k, *_ in labels if k == "tier1"], labels  # the topic names show, as pills
+        assert not [k for k, *_ in labels if k == "tier2"], (
+            labels
+        )  # callouts and group names wait for a zoom
+        for k, *_, y1 in labels:
+            assert y1 <= v["H"] - 92 + 0.5, (k, y1)  # nothing in the strip above the ask bar
+        for i, a in enumerate(labels):
+            for b in labels[i + 1 :]:
+                gap = max(a[1] - b[3], b[1] - a[3], a[2] - b[4], b[2] - a[4])
+                assert gap >= 8 - 0.5, (a, b, gap)
+        x0, y0, x1, y1 = v[
+            "ext"
+        ]  # the whole picture: the brain with its stem, or the galaxy's outer ring
+        assert y0 >= 112 - 6 and y1 <= v["H"] - 92 + 6 and x1 <= v["W"] - 88 + 6, v["ext"]
+    assert out["errors"] == []
 
 
 # ---- the Look menu on the page (LookMenu.tsx): live, kept in the Settings key, reset; the galaxy's calm extras follow the quality tier ----

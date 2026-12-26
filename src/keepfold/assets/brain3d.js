@@ -90,6 +90,8 @@
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
   const GAL_PITCH = 0.48, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
+  const SAFE_FIT = 0.96;  // ...and never taller than this share of the safe rectangle
+  const SAFE_PULL = 0.88;  // with safe margins set, the overview pulls back this share of the plain frame (the camera stands 1 / 0.88 = 14 % farther)
   // GAL_WIDE: the most of the stage's width the galaxy's outer ring may span; GAL_PX: the ring's width in px under which the galaxy
   // counts as small on screen (a phone): the suns' glow shrinks with it, and the motes' alpha with its square (the same dots a
   // smaller area would add up to white)
@@ -122,6 +124,10 @@
       return g;
     } };
   const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
+  // The brain's calm (night look, Spectrum, Activity and Growth; the galaxy keeps its own light): BRAIN_SQ the share of a square's size the brain draws (a fifth
+  // smaller than the galaxy's base), a plain square's colour keeps its hue at BRAIN_SAT (HSV saturation, from 30 to 45 %), and its alpha falls from the front of the
+  // brain to the rear, from BRAIN_FRONT to BRAIN_FRONT - BRAIN_DEPTH. A hovered, chosen or lit square is left as it is.
+  const BRAIN_SQ = 0.8, BRAIN_SAT = [0.3, 0.45], BRAIN_FRONT = 0.92, BRAIN_DEPTH = 0.5;
   // A system cut to a disk smaller than its pages need (the nearest one: the rings round the centre leave it little room) packs its
   // squares into one white blob, so its pages draw smaller: below `keep` of the radius its pages' own count asks for, a page loses
   // 1 - R / (Rneeded x keep) of its size, at most `max` (the shader's share goes in the page's class float, as `code` times it, under
@@ -679,7 +685,7 @@ void main() {
 layout(location=0) in vec3 aPos; layout(location=1) in float aSize; layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aFx; layout(location=4) in vec2 aCorner; layout(location=5) in float aLobe; layout(location=6) in float aGal;
 uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uDof; uniform float uHubK;
-uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq; uniform vec2 uSqS;
+uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq, uCalm; uniform vec2 uSqS, uDepth;
 uniform vec4 uSlab; uniform vec2 uSlabR;  // the slicing slab: xyz the axis, w on; its two faces along the axis
 uniform int uPick, uSprite;
 ${ARR}
@@ -703,7 +709,7 @@ void main() {
     if (aSize < 0.0) b = max(b, uSize.x * uSize.y * (1.6 + 0.4 * q)) * uHubK;  // a hub: a cell body, scaled by importance
     s = clamp(b * zk, uMinS, uMaxS);
     // squares (uSq 1): uSqS.x to uSqS.y px by importance (SQ_CURVE), a hub uSqS.y; a recent page or a search match larger
-    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0) * mix(1.0, ${GAL_STAR.toFixed(2)}, uMorph), 1.0, uSqS.y * 2.0);
+    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0) * mix(mix(1.0, ${BRAIN_SQ.toFixed(2)}, uCalm), ${GAL_STAR.toFixed(2)}, uMorph), 1.0, uSqS.y * 2.0);
   }
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
   s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
@@ -729,6 +735,13 @@ void main() {
   vBig = clamp((s - 7.0) / 10.0, 0.0, 1.0);  // a big hub drops the moat and the halo ring: a filled dot
   // a page right at the eye fades rather than filling the view
   vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck) * galA * (uSprite == 1 ? 1.0 - uMorph : 1.0));  // glimmers and blinks are the brain's
+  if (uSprite == 0 && uSq > 0.5 && uCalm > 0.0 && aFx.w <= 0.0) {  // the brain's plain squares: a calmer hue, the rear dimmer
+    float k = uCalm * (1.0 - uMorph), dep = clamp((c.w - uDepth.x) / uDepth.y, 0.0, 1.0);
+    float mx = max(vCol.r, max(vCol.g, vCol.b)), mn = min(vCol.r, min(vCol.g, vCol.b)), s0 = mx > 0.001 ? (mx - mn) / mx : 0.0;
+    vec3 tint = s0 > 0.02 ? vec3(mx) - (vec3(mx) - vCol.rgb) * clamp(s0, ${BRAIN_SAT[0].toFixed(2)}, ${BRAIN_SAT[1].toFixed(2)}) / s0 : vCol.rgb;
+    vCol.rgb = mix(vCol.rgb, tint, k);
+    vCol.a *= mix(1.0, ${BRAIN_FRONT.toFixed(2)} - ${BRAIN_DEPTH.toFixed(2)} * dep, k);
+  }
   if (uSprite == 0 && uSlab.w > 0.5) { float d = dot(wp, uSlab.xyz); vCol.a *= d >= uSlabR.x && d <= uSlabR.y ? 1.0 : 0.07; }
   vFx = aFx; vId = gl_InstanceID;
   vPulse = uPulse > 0.5 ? 0.55 + 0.45 * sin(uTime * 2.4 + float(gl_InstanceID) * 2.399) : 1.0;
@@ -1181,6 +1194,8 @@ void main() {
       gl.uniform2f(u.uView, Wd, Hd);
       gl.uniform1f(u.uDpr, dpr);
       gl.uniform1f(u.uRefZ, F.refZ);
+      gl.uniform1f(u.uCalm, F.calm);
+      gl.uniform2f(u.uDepth, F.refZ - F.rb, 2 * F.rb);
       gl.uniform1f(u.uFogNear, F.fogNear);
       gl.uniform1f(u.uFogK, F.fogK);
       gl.uniform1f(u.uFlash, F.flash);
@@ -2095,6 +2110,46 @@ void main() {
     },
   };
 
+  /* ---- label placement (pure): the boxes placed so far sit in a grid of `cell` px squares, so a new box is tested against the few
+     near it, never all of them. A box fits when it lies inside the stage, touches no blocked zone (the host's chrome, the strip above the
+     ask bar) and keeps `margin` px clear of every box already placed; the caller places the most important first. ---- */
+  const LABEL_MARGIN = 8, LABEL_CELL = 96;
+  const LABELS_API = {
+    placer(w, h, blocked, margin = LABEL_MARGIN, cell = LABEL_CELL) {
+      const grid = new Map(), at = (v) => Math.floor(v / cell) + 64, key = (gx, gy) => gx * 4096 + gy;
+      const meets = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+      const cells = (r, m, f) => {
+        for (let gx = at(r[0] - m); gx <= at(r[2] + m); gx++) for (let gy = at(r[1] - m); gy <= at(r[3] + m); gy++) if (f(key(gx, gy))) return true;
+        return false;
+      };
+      const zones = blocked || [];
+      return {
+        fits(r) {
+          if (r[0] < 0 || r[1] < 0 || r[2] > w || r[3] > h || zones.some((z) => meets(r, z, 0))) return false;
+          return !cells(r, margin, (k) => { const g = grid.get(k); return !!g && g.some((b) => meets(r, b, margin)); });
+        },
+        add(r) { cells(r, 0, (k) => { const g = grid.get(k); if (g) g.push(r); else grid.set(k, [r]); return false; }); },
+      };
+    },
+    // `items`: {id, rect [x0, y0, x1, y1], pri}. The ids that stay, most important first (a higher `pri` wins; a tie goes to the earlier
+    // item), none within `margin` px of another, none outside the stage or inside a blocked zone, at most `cap`.
+    solve(items, w, h, blocked, cap = Infinity, margin = LABEL_MARGIN) {
+      const p = LABELS_API.placer(w, h, blocked, margin), out = [];
+      for (const it of items.map((v, n) => [v, n]).sort((a, b) => b[0].pri - a[0].pri || a[1] - b[1])) {
+        if (out.length >= cap) break;
+        if (!p.fits(it[0].rect)) continue;
+        p.add(it[0].rect);
+        out.push(it[0].id);
+      }
+      return out;
+    },
+    // The stage boxes labels keep out of: the host's chrome and the strip above the ask bar, full width ({top, right, bottom, left}
+    // are the camera's safe margins in px; only `bottom` is a label rule: no name sits where the ask bar's fade is).
+    zones(keep, w, h, safe) {
+      return safe && safe.bottom > 0 ? keep.concat([[0, h - safe.bottom, w, h]]) : keep;
+    },
+  };
+
   /* ---- the Memory lens (pure): a concept's brightness is its FSRS retrievability today, r in 0..1 ---- */
   const MEMORY = {
     // one hue, fading (dark) to fresh (light); a ramp of four steps the legend shows
@@ -2621,6 +2676,7 @@ void main() {
       return `rgb(${o.map(Math.round).join(',')})`;
     };
     let LC = LC0, LABC = LC.map(labOf);
+    const dotOf = (k) => `rgb(${LC[k].map((v) => Math.round(v + (255 - v) * 0.3)).join(',')})`;  // a pill's dot: the topic's own colour, a little lifted for the dark scrim
     const visCount = new Int32Array(L);
     const centreOf = (k) => V3 && v3(lobes[k].centre, null);
     const CENTRES = lobes.map((l, k) => centreOf(k));
@@ -2629,6 +2685,9 @@ void main() {
     for (let k = 0; k < L; k++) if (anchorOf(k)) labelOrder.push(k);
     const countOf = (k) => (Number.isFinite(lobes[k].count) && lobes[k].count > 0 ? lobes[k].count : lobePages[k].length);
     labelOrder.sort((a, b) => countOf(b) - countOf(a) || a - b);
+    // a topic's pill: its name (cut at a word, 34 characters), its count, and the whole of both for the hover title
+    const lobeName = lobes.map((l) => clip(String(l.title ?? l.id ?? ''), 34)), lobeCount = lobes.map((l, k) => countOf(k).toLocaleString('en'));
+    const lobeFull = lobes.map((l, k) => String(l.title ?? l.id ?? '') + ' · ' + lobeCount[k]);
     const lobeText = lobes.map((l, k) => {
       let t = String(l.title ?? l.id ?? '');
       t = clip(t, 30);
@@ -2853,6 +2912,10 @@ void main() {
       if (parent) parent.appendChild(e);
       return e;
     };
+    // the pills' frosted scrims: an SVG node cannot blur what is behind it, so each pill has a div here (under the svg) that does
+    const bgLayer = document.createElement('div');
+    Object.assign(bgLayer.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', overflow: 'hidden' });
+    box.appendChild(bgLayer);
     const svg = svgEl('svg', { 'aria-hidden': 'true' });
     Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', overflow: 'hidden' });
     box.appendChild(svg);
@@ -2890,7 +2953,7 @@ void main() {
       pl.g.style.display = '';
       return [x0 - 5, y - size * 0.75, x0 + w + 5, y + size * 0.75];
     }
-    const lobePl = [], leads = [], pagePl = [];
+    const lobePl = [], leads = [], pagePl = [];  // data-label (tier1, tier2, page, domain) names each plate's kind for tests and styles
     for (let j = 0; j < LABELS; j++) {
       const pl = plate(gLab, 13, true);
       pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -2900,9 +2963,63 @@ void main() {
       lobePl.push(pl);
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
-    // the night look names a topic at its middle on a soft scrim, in place of the margin columns
+    // The pill: tier 1's name (the night look's topics, in the brain at their middle and in the galaxy beside their sun) and the stem's website chips.
+    // A frosted dark scrim (the bg div), a dot in the topic's colour (a globe for a website), the name and its count muted. The pill is the click target.
+    const PILL = { h: 23, padX: 9, dot: 5, gap: 6, font: 12, glyph: 11 };
+    function pill(parent, interactive, site) {
+      const g = svgEl('g', { 'data-label': site ? 'domain' : 'tier1' }, parent), r = svgEl('rect', { rx: '7', ry: '7' }, g), ti = svgEl('title', {}, g);
+      const d = site ? svgEl('g', { fill: 'none', 'stroke-width': '1', 'stroke-linecap': 'round' }, g) : svgEl('circle', { r: String(PILL.dot / 2) }, g);
+      if (site) { svgEl('circle', { r: '4.2' }, d); svgEl('ellipse', { rx: '1.8', ry: '4.2' }, d); svgEl('path', { d: 'M-4.2 0H4.2' }, d); }
+      const t = svgEl('text', { 'font-size': String(PILL.font), 'font-weight': '600', 'dominant-baseline': 'central' }, g), tn = svgEl('tspan', {}, t), tc = svgEl('tspan', { 'font-weight': '400' }, t);
+      t.style.fontFamily = fontFamily;
+      const bg = document.createElement('div');
+      Object.assign(bg.style, { position: 'absolute', left: '0', top: '0', display: 'none', boxSizing: 'border-box', borderRadius: '7px', background: 'rgba(9,13,22,0.82)',
+        border: '1px solid rgba(255,255,255,0.10)', backdropFilter: 'blur(6px)', webkitBackdropFilter: 'blur(6px)', transition: 'border-color 120ms, scale 120ms', transformOrigin: 'left center' });
+      bgLayer.appendChild(bg);
+      if (interactive) {
+        g.style.pointerEvents = 'auto'; g.style.cursor = 'pointer';
+        g.addEventListener('pointerenter', () => { bg.style.scale = '1.03'; bg.style.borderColor = 'rgba(255,255,255,0.24)'; });
+        g.addEventListener('pointerleave', () => { bg.style.scale = ''; bg.style.borderColor = ''; });
+      }
+      g.style.display = 'none';
+      return { g, r, d, t, tn, tc, ti, bg, text: null, k: -1, site: !!site };
+    }
+    // The pill's size: padding, the dot, the name and the count. `site`: a website chip, muted, with no dot colour of its own.
+    function pillBox(name, count, site) {
+      const w = PILL.padX * 2 + (site ? PILL.glyph : PILL.dot) + PILL.gap + (textW(name, PILL.font) * 1.05 + (count ? textW(' · ' + count, PILL.font) : 0));
+      return [Math.ceil(w), PILL.h];
+    }
+    // Put a pill with its left edge at x, its middle at y; the name's own colour for the dot (null: the ink of a website chip). Returns its box.
+    function setPill(pl, name, count, x, y, opacity, dotFill, full) {
+      const w = pillBox(name, count, pl.site)[0], h = PILL.h, x0 = Math.round(x), y0 = Math.round(y - h / 2), glyph = pl.site ? PILL.glyph : PILL.dot;
+      const key = name + '|' + count + '|' + dotFill;
+      if (pl.text !== key) {
+        pl.text = key;
+        pl.tn.textContent = name; pl.tc.textContent = count ? ' · ' + count : '';
+        pl.ti.textContent = full || name + (count ? ' · ' + count : '');
+        pl.tn.setAttribute('fill', pl.site ? '#B8BEC8' : '#F3F4F6'); pl.tc.setAttribute('fill', '#9CA3AF');
+        if (pl.site) pl.d.setAttribute('stroke', '#9CA3AF'); else pl.d.setAttribute('fill', dotFill || '#9CA3AF');
+        pl.r.setAttribute('width', String(w)); pl.r.setAttribute('height', String(h)); pl.r.setAttribute('fill', '#090D16'); pl.r.setAttribute('fill-opacity', '0');
+        pl.bg.style.width = w + 'px'; pl.bg.style.height = h + 'px';
+        pl.at = null;
+      }
+      // a frame writes the DOM only for what moved or faded (a turning brain moves its pills, a still one writes nothing)
+      if (!pl.at || pl.at[0] !== x0 || pl.at[1] !== y0) {
+        const cx = PILL.padX + glyph / 2;
+        pl.at = [x0, y0];
+        pl.r.setAttribute('x', String(x0)); pl.r.setAttribute('y', String(y0));
+        if (pl.site) pl.d.setAttribute('transform', `translate(${x0 + cx} ${y})`); else { pl.d.setAttribute('cx', String(x0 + cx)); pl.d.setAttribute('cy', String(y)); }
+        pl.t.setAttribute('x', String(x0 + PILL.padX + glyph + PILL.gap)); pl.t.setAttribute('y', String(y));
+        pl.bg.style.transform = `translate(${x0}px,${y0}px)`;
+      }
+      const op = opacity.toFixed(2);
+      if (pl.op !== op) { pl.op = op; pl.g.setAttribute('opacity', op); pl.bg.style.opacity = op; }
+      if (pl.g.style.display) { pl.g.style.display = ''; pl.bg.style.display = ''; }
+      return [x0, y0, x0 + w, y0 + h];
+    }
+    const hidePill = (pl) => { if (pl.g.style.display !== 'none') { pl.g.style.display = 'none'; pl.bg.style.display = 'none'; } pl.k = -1; };
     const namePl = Array.from({ length: LABELS }, () => {
-      const pl = plate(gLab, 12, true);
+      const pl = pill(gLab, true);
       pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
       pl.g.addEventListener('click', () => { if (pl.k >= 0) pickLobe(pl.k); });
       pl.g.addEventListener('dblclick', (e) => { e.stopPropagation(); if (pl.k >= 0) { if (canPeel(pl.k)) peel(pl.k === peeled ? -1 : pl.k); else pickLobe(pl.k, true); } });
@@ -2914,7 +3031,7 @@ void main() {
     const topSites = [];
     for (let i = SF; i < N; i++) topSites.push(i);
     topSites.sort((a, b) => PG[b].visits - PG[a].visits || a - b).splice(SITE_LABELS);
-    const sitePl = topSites.map(() => plate(gPage, 11, false));
+    const sitePl = topSites.map(() => pill(gPage, false, true));
     const hoverPl = plate(gPage, 12.5, false);
     // the hub callouts' plates: each keeps its text and box, and a frame only moves it (one transform), so a turning
     // brain costs the page's SVG one write a callout (and none while it turns: see settled)
@@ -2964,6 +3081,8 @@ void main() {
       pl.g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`);
     }
     const growPl = [0, 1, 2].map(() => plate(gMark, 13, false));
+    for (const pl of groupPl.concat(calloutPl)) pl.g.setAttribute('data-label', 'tier2');
+    for (const pl of pagePl.concat(lobePl, [hoverPl, ...growPl])) pl.g.setAttribute('data-label', pl === hoverPl || pagePl.includes(pl) ? 'page' : 'tier1');
     const selRing = svgEl('circle', { r: '9', 'stroke-width': '1.2' }, gMark);
     const beaconRings = [0, 1, 2].map(() => svgEl('circle', { 'stroke-width': '1.5' }, gMark));
     const reticleG = svgEl('g', { 'stroke-width': '1.2' }, gMark);
@@ -2994,11 +3113,7 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of namePl) {  // a topic's name reads over the dense stars on a 6 px dark halo round the letters (no chip); the plate's empty rect stays the click target
-        pl.t.setAttribute('fill', colors.label); pl.fill = null;
-        for (const [k, v] of [['stroke', colors.stage], ['stroke-width', '6'], ['stroke-opacity', '0.7'], ['stroke-linejoin', 'round'], ['paint-order', 'stroke']]) pl.t.setAttribute(k, v);
-        pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', '0'); pl.r.setAttribute('rx', '6');
-      }
+      for (const pl of namePl.concat(sitePl)) pl.text = null;  // the pills are drawn from their own constants (a pill is dark in either theme); redrawn at the next frame
       for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
@@ -3395,6 +3510,9 @@ void main() {
     const HB = Object.assign({}, home), HG = Object.assign({}, home);
     const inGalaxy = () => viewName === 'galaxy' && R.kind === 'webgl2';  // the Canvas path draws only the brain
     let W = 0, H = 0, dpr = 1, focal = 1, camSet = false, maxDist = DIST_MAX, goal = null;
+    // The stage's safe margins in px ({top, right, bottom, left}: the host's header, its dock and the ask bar). The overview frames the brain and the galaxy inside what
+    // is left and pulls back SAFE_PULL, and no label sits in the strip `bottom` high. All zero (the default): the frame is the whole stage, as before.
+    let safe = { top: 0, right: 0, bottom: 0, left: 0 };
     const CAM = ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz'];
     // opts.camera (a remount): start where the old brain's camera was, not at the overview
     if (opts.camera && CAM.every((k) => Number.isFinite(opts.camera[k]))) {
@@ -3446,16 +3564,20 @@ void main() {
         }
         return x1 - x0;
       };
-      if (wide(d0) <= GAL_WIDE * W) return d0;
+      const room = GAL_WIDE * Math.max(1, W - safe.left - safe.right);
+      if (wide(d0) <= room) return d0;
       let a = d0, b = d0 * 2;
-      while (wide(b) > GAL_WIDE * W && b < 1e3) b *= 2;
-      for (let it = 0; it < 30; it++) { const m = (a + b) / 2; if (wide(m) > GAL_WIDE * W) a = m; else b = m; }
+      while (wide(b) > room && b < 1e3) b *= 2;
+      for (let it = 0; it < 30; it++) { const m = (a + b) / 2; if (wide(m) > room) a = m; else b = m; }
       return b;
     }
     function rehome() {
       if (!W || !H) return;
       const half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * W / H)), fit = Math.max(DIST_MIN, OR / Math.sin(half) * 1.02);
       const cs = camSpec;
+      // the safe rectangle: its size, the pull-back, and where its middle sits on the stage (px right of and below the stage's middle)
+      const framed = safe.top + safe.right + safe.bottom + safe.left > 0, pull = framed ? SAFE_PULL : 1;
+      const safeH = Math.max(1, H - safe.top - safe.bottom), safeW = Math.max(1, W - safe.left - safe.right), sx = (safe.left - safe.right) / 2, sy = (safe.top - safe.bottom) / 2;
       if (!V3 || !cs || !(cs.fill > 0)) Object.assign(home, { yaw: 0.9, pitch: 0.55, dist: fit, tx: OC[0], ty: OC[1], tz: OC[2] });
       else {
         const yaw = (cs.azimuth - 90) * Math.PI / 180, pitch = clampPitch(cs.elevation * Math.PI / 180);
@@ -3484,10 +3606,10 @@ void main() {
           let a = 0.3, b = 30;
           for (let it = 0; it < 40; it++) {
             const m = (a + b) / 2, bx = boxAt(m, t);
-            if (!bx || bx[3] - bx[2] > cs.fill * H || bx[1] - bx[0] > (cs.fillW || 0.92) * W) a = m; else b = m;
+            if (!bx || bx[3] - bx[2] > Math.min(cs.fill * H * pull, safeH * SAFE_FIT) || bx[1] - bx[0] > (cs.fillW || 0.92) * W * pull) a = m; else b = m;
           }
           d = b;
-          const bx = boxAt(d, t), k = d / focal, ox = (bx[0] + bx[1]) / 2 - (cs.nudge || 0) * W, oy = (bx[2] + bx[3]) / 2;
+          const bx = boxAt(d, t), k = d / focal, ox = (bx[0] + bx[1]) / 2 - (cs.nudge || 0) * W - sx, oy = (bx[2] + bx[3]) / 2 + sy;
           t[0] += (cy * ox - sy * sp * oy) * k; t[1] += cp * oy * k; t[2] += (-sy * ox - cy * sp * oy) * k;
         }
         Object.assign(home, { yaw, pitch, dist: d, tx: t[0], ty: t[1], tz: t[2] });
@@ -3495,7 +3617,31 @@ void main() {
       Object.assign(HB, home);
       const night = crisp(style);  // the night look sees the disk at a grazing angle, a little closer
       const gy = 0.9, gp = night ? GAL_PITCH : 0.75, gd = Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02));
-      Object.assign(HG, { yaw: gy, pitch: gp, dist: Math.max(gd, galaxyWidthFit(gy, gp, gd)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      // the galaxy: the outer ring (GAL_SPAN brain radii round the centre) seen from the grazing view; with safe margins it is centred in the safe rectangle (the near half of
+      // the ring is the bigger, so its middle is not the screen's) and made no taller than it
+      const gcy = Math.cos(gy), gsy = Math.sin(gy), gcp = Math.cos(gp), gsp = Math.sin(gp), rg = GAL_SPAN * Rb, gt = ctr.slice();
+      let gdist = Math.max(gd / pull, galaxyWidthFit(gy, gp, gd / pull));
+      const ringBox = (d) => {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (let k = 0; k < 32; k++) {
+          const vx = ctr[0] + Math.cos(k * TAU / 32) * rg - gt[0], vy = ctr[1] - gt[1], vz = ctr[2] + Math.sin(k * TAU / 32) * rg - gt[2];
+          const a = vx * gcy - vz * gsy, z1 = vx * gsy + vz * gcy, b = vy * gcp - z1 * gsp, zc = d - (vy * gsp + z1 * gcp);
+          if (zc < ZN) return null;
+          const X = a * focal / zc, Y = b * focal / zc;
+          if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+        }
+        return [x0, x1, y0, y1];
+      };
+      if (framed) {
+        for (let it = 0; it < 60; it++) { const bx = ringBox(gdist); if (bx && bx[3] - bx[2] <= safeH * SAFE_FIT) break; gdist *= 1.03; }
+        for (let pass = 0; pass < 3; pass++) {
+          const bx = ringBox(gdist), k = gdist / focal;
+          if (!bx) break;
+          const ox = (bx[0] + bx[1]) / 2 - sx, oy = (bx[2] + bx[3]) / 2 + sy;
+          gt[0] += (gcy * ox - gsy * gsp * oy) * k; gt[1] += gcp * oy * k; gt[2] += (-gsy * ox - gcy * gsp * oy) * k;
+        }
+      }
+      Object.assign(HG, { yaw: gy, pitch: gp, dist: gdist, tx: gt[0], ty: gt[1], tz: gt[2] });
       if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
@@ -3690,7 +3836,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, box: style.shape === 'square' ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, ctr, rb: Rb, neb: crisp(style) ? GAL_NEB[style.quality] : 0, sunGlow: 0.6 + 0.4 * SV.glow / 0.3, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        calm: crisp(style) && style.tone === 'spectrum' && (mode === 'activity' || mode === 'growth') ? 1 : 0, squares: crisp(style) ? 1 : 0, box: style.shape === 'square' ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, ctr, rb: Rb, neb: crisp(style) ? GAL_NEB[style.quality] : 0, sunGlow: 0.6 + 0.4 * SV.glow / 0.3, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -4040,13 +4186,36 @@ void main() {
         }
       });
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
-      const boxes = keepOut.slice(), at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
-      const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
-      // a topic or group name keeps 4 px clear of every label already placed (the hub callouts go first), so two never touch
-      const roomy = (r) => fits([r[0] - 4, r[1] - 4, r[2] + 4, r[3] + 4]);
-      // the galaxy: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
+      // every label keeps LABEL_MARGIN px clear of the ones placed before it, the host's chrome and the strip above the ask bar; the most important go first
+      const place = LABELS_API.placer(W, H, LABELS_API.zones(keepOut, W, H, safe)), at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
+      const fits = place.fits;
+      // Tier 1, the night look: every topic's name on a pill, the biggest first (a pointed-at or focused topic before all); a name that would touch another,
+      // the chrome or the ask bar's strip is left out, and shows when the view closes in or its topic is pointed at. In the galaxy the pill sits beside the topic's sun.
+      let nj = 0;
+      const sunNames = morph > 0 && GX;
+      if (crisp(style) && lm !== 'none' && (sunNames || (!morph && minX < maxX))) {
+        const pointed = hover >= 0 && LOBE[hover] < L ? LOBE[hover] : focus;
+        for (const k of pointed >= 0 ? [pointed].concat(labelOrder.filter((x) => x !== pointed)) : labelOrder) {
+          if (nj >= LABELS) break;
+          if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
+          if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
+          if (!sunNames && cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
+          let q, x;
+          if (sunNames) { const i = GX.sunOf.get(k); q = i === undefined ? null : at(i); x = q && q[0] + 10; }
+          else { const a = anchorT(k); q = a && proj(a[0], a[1], a[2]); x = q && q[0] - pillBox(lobeName[k], lobeCount[k])[0] / 2; }  // a topic with no place yet has no name
+          if (!q) continue;
+          const r = [x, q[1] - PILL.h / 2, x + pillBox(lobeName[k], lobeCount[k])[0], q[1] + PILL.h / 2];
+          if (q[1] < 12 || !fits(r)) continue;
+          place.add(r);
+          const pl = namePl[nj++];
+          setPill(pl, lobeName[k], lobeCount[k], x, q[1], sunNames ? morph * (pointed >= 0 && k !== pointed ? 0.55 : 1) : (focus >= 0 && k !== focus) || hover >= 0 ? 0.45 : 1, dotOf(k), lobeFull[k]);
+          pl.k = k;
+        }
+      }
+      for (; nj < LABELS; nj++) hidePill(namePl[nj]);
+      // the galaxy of the other looks: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
       // with the morph; the topic plates the brain's margin columns use are free while it shows
-      if (morph > 0 && GX && lm !== 'none') {
+      if (morph > 0 && GX && lm !== 'none' && !crisp(style)) {
         let sj = 0;
         const pointed = hover >= 0 && LOBE[hover] < L ? LOBE[hover] : focus;  // a pointed-at or focused topic is named first
         for (const k of pointed >= 0 ? [pointed].concat(labelOrder.filter((x) => x !== pointed)) : labelOrder) {
@@ -4056,8 +4225,8 @@ void main() {
           const q = at(i), text = lobeText[k];
           if (!q || q[0] < 0 || q[1] < 8 || q[1] > H - 8) continue;
           const r = [q[0] + 8, q[1] - 9, q[0] + textW(text, 13) + 24, q[1] + 9];
-          if (r[2] > W || !roomy(r)) continue;
-          boxes.push(r);
+          if (r[2] > W || !fits(r)) continue;
+          place.add(r);
           setPlate(lobePl[sj], text, q[0] + 14, q[1], false, 13, morph * (pointed >= 0 && k !== pointed ? 0.55 : 1), V3 ? LABC[k] : null);  // the others step back while one is pointed at
           lobePl[sj++].k = k;
         }
@@ -4072,7 +4241,7 @@ void main() {
           const text = trunc(PG[i].title, i === selected ? 48 : 24), w = textW(text, 12.5);
           const r = [q[0] + 3, q[1] - 10, q[0] + w + 18, q[1] + 10];
           if (!fits(r)) continue;
-          boxes.push(r);
+          place.add(r);
           setPlate(pagePl[pj++], text, q[0] + 9, q[1], false, 12.5, i === selected ? 1 : 0.85, pageFill(i));
         }
       } else if (!names && lm !== 'none' && hover < 0 && selected < 0 && todaySet) {
@@ -4086,7 +4255,7 @@ void main() {
           const text = trunc(PG[i].title, 28), w = textW(text, 12.5);
           const r = [q[0] + 3, q[1] - 10, q[0] + w + 18, q[1] + 10];
           if (r[2] > W || !fits(r)) continue;
-          boxes.push(r);
+          place.add(r);
           setPlate(pagePl[pj++], text, q[0] + 9, q[1], false, 12.5, 0.9, pageFill(i));
         }
       } else if (!names && lm === 'atlas' && cam.dist < zoomIn && hover < 0) {
@@ -4114,7 +4283,7 @@ void main() {
             const text = trunc(PG[i].title), w = textW(text, 12.5);
             const r = [q[0] + 3, q[1] - 10, q[0] + w + 18, q[1] + 10];
             if (!fits(r)) continue;
-            boxes.push(r);
+            place.add(r);
             setPlate(pagePl[pj++], text, q[0] + 9, q[1], false, 12.5, 0.9, pageFill(i));
           }
         }
@@ -4124,11 +4293,13 @@ void main() {
       calloutIds = [];
       // (not while the view turns or flies: twelve moving names would cost a turning brain a third more per frame)
       const settled = !drag && !anim && !vel[0] && !vel[1];
-      const calloutOn = V3 && !names && lm !== 'none' && !morph && settled && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet);
+      // Tier 2: the hub callouts show when the view has closed in (every topic) or for the topic in focus, chosen or pointed at; never at the whole-brain overview
+      const reveal = cam.dist < 0.8 * refZ() ? -2 : focus >= 0 ? focus : selected >= 0 && LOBE[selected] < L ? LOBE[selected] : hover >= 0 && LOBE[hover] < L ? LOBE[hover] : -1;
+      const calloutOn = V3 && !names && lm !== 'none' && !morph && settled && pj === 0 && reveal !== -1 && (narrow ? hover >= 0 : !todaySet);
       if (calloutOn) {
         const cand = [];
         for (const i of calloutPool) {
-          const q = COL[i * 4 + 3] ? at(i) : null;
+          const q = COL[i * 4 + 3] && (reveal === -2 || LOBE[i] === reveal) ? at(i) : null;
           if (q && q[2] <= cam.dist && q[0] >= 0 && q[1] >= 8 && q[0] <= W - 40 && q[1] <= H - 8) cand.push({ i, x: q[0], y: q[1] });
         }
         const hq0 = narrow ? at(hover) : null;
@@ -4139,32 +4310,13 @@ void main() {
           const ok = (r) => r[0] >= 0 && r[2] <= W && r[1] >= 4 && r[3] <= H - 4 && fits(r);
           if (!ok(c.rect)) c = calloutAt(h.i, h.x, h.y, mid[0], mid[1], true);
           if (!ok(c.rect)) continue;
-          const r = c.rect;
-          boxes.push(r);
+          place.add(c.rect);
           tagCallout(calloutPl[calloutIds.length], c, pageFill(h.i));
           calloutIds.push(PG[h.i].id);
         }
       }
       for (let k = calloutIds.length; k < calloutN; k++) { calloutPl[k].g.style.display = 'none'; calloutPl[k].on = false; }
       calloutN = calloutIds.length;
-      let nj = 0;
-      if (crisp(style) && !morph && lm !== 'none' && minX < maxX) {  // night: a topic's name, faint, at its middle
-        for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
-          if (nj >= nameCap) break;
-          if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
-          if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
-          if (cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
-          const a = anchorT(k), q = proj(a[0], a[1], a[2]);
-          if (!q) continue;
-          const text = lobeText[k], w = textW(text, 12), r = [q[0] - w / 2 - 4, q[1] - 9, q[0] + w / 2 + 4, q[1] + 9];
-          if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !roomy(r)) continue;
-          boxes.push(r);
-          const pl = namePl[nj++];
-          setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.35 : hover >= 0 ? 0.35 : 0.9, LABC[k]);
-          pl.k = k;
-        }
-      }
-      for (; nj < LABELS; nj++) { namePl[nj].g.style.display = 'none'; namePl[nj].k = -1; }
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
@@ -4181,8 +4333,8 @@ void main() {
           const a = spot(g), q = proj(a[0], a[1], a[2]);
           if (!q || q[0] < 0 || q[1] < 8 || q[0] > W || q[1] > H - 8) continue;
           const w = textW(g.text, 11.5), r = [q[0] - w / 2 - 5, q[1] - 9, q[0] + w / 2 + 5, q[1] + 9];
-          if (!roomy(r)) continue;
-          boxes.push(r);
+          if (!fits(r)) continue;
+          place.add(r);
           const op = focus >= 0 && g.k !== focus ? 0.35 : hover >= 0 ? 0.4 : 0.85;
           setPlate(groupPl[gj++], g.text, q[0] - w / 2, q[1], false, 11.5, op, V3 ? LABC[g.k] : null);
         }
@@ -4190,10 +4342,12 @@ void main() {
       for (; gj < GROUP_LABELS; gj++) groupPl[gj].g.style.display = 'none';
       topSites.forEach((i, n) => {
         const q = !names && lm !== 'none' && i !== hover && COL[i * 4 + 3] ? at(i) : null;
-        const text = q && trunc(PG[i].title, 28), r = q && [q[0] + 3, q[1] - 8, q[0] + textW(text, 11) + 16, q[1] + 8];
-        if (!q || q[0] < 0 || q[1] < 8 || r[2] > W || q[1] > H - 8 || !fits(r)) { sitePl[n].g.style.display = 'none'; return; }
-        boxes.push(r);
-        setPlate(sitePl[n], text, q[0] + 8, q[1], false, 11, 0.75, colors.label);
+        // a website: a muted chip with a globe and its visit count, after every topic (it never takes a topic's place)
+        const text = q && trunc(PG[i].title, 28), count = q && PG[i].visits > 0 ? String(PG[i].visits) : '';
+        const r = q && [q[0] + 8, q[1] - PILL.h / 2, q[0] + 8 + pillBox(text, count, true)[0], q[1] + PILL.h / 2];
+        if (!q || q[0] < 0 || q[1] < 8 || r[2] > W || q[1] > H - 8 || !fits(r)) { hidePill(sitePl[n]); return; }
+        place.add(r);
+        setPill(sitePl[n], text, count, q[0] + 8, q[1], 1, null, PG[i].title);
       });
       // Hover title and rings (v4: the chosen page's ring only in the Canvas fallback; WebGL has the glimmer).
       const hq = lm !== 'none' ? at(hover) : null;
@@ -4201,7 +4355,7 @@ void main() {
         // the title sits beside the page, above or below it, on the side with room; it moves off a name already placed
         const text = trunc(PG[hover].title), w = textW(text, 12.5), right = hq[0] + w + 24 > W;
         const side = (left, dy) => [left ? hq[0] - 12 - w - 5 : hq[0] + 7, hq[1] + dy - 9.4, left ? hq[0] - 7 : hq[0] + 12 + w + 5, hq[1] + dy + 9.4];
-        const spots = [[right, -12], [!right, -12], [right, 14], [!right, 14]], pick = spots[CALLOUT.free(spots.map(([l, dy]) => side(l, dy)), boxes)];
+        const spots = [[right, -12], [!right, -12], [right, 14], [!right, 14]], pick = spots[Math.max(0, spots.findIndex(([l, dy]) => fits(side(l, dy))))];
         setPlate(hoverPl, text, pick[0] ? hq[0] - 12 : hq[0] + 12, hq[1] + pick[1], pick[0], 12.5, 1, pageFill(hover));
       } else hoverPl.g.style.display = 'none';
       ring(selRing, R.kind === 'webgl2' && V3 ? null : at(selected), 9);
@@ -5245,6 +5399,30 @@ void main() {
         invalidate();
       },
       get keepOut() { return keepOut.map((r) => r.slice()); },  // for tests
+      // the host's safe margins in px (see `safe`); the overview re-frames at once, and a camera at the overview follows it. Anything but four finite numbers >= 0 is ignored.
+      setSafe(m) {
+        if (!m || !['top', 'right', 'bottom', 'left'].every((k) => Number.isFinite(m[k]) && m[k] >= 0)) return;
+        if (['top', 'right', 'bottom', 'left'].every((k) => m[k] === safe[k])) return;
+        const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3);
+        safe = { top: m.top, right: m.right, bottom: m.bottom, left: m.left };
+        if (W && H) { rehome(); if (atHome) Object.assign(cam, home); }
+        invalidate();
+      },
+      get safe() { return Object.assign({}, safe); },  // for tests
+      // the screen box [x0, y0, x1, y1] of the whole picture the overview frames: the brain's shell outline and the stem's sites, or the galaxy's outer ring; for tests
+      get extent() {
+        const box = [Infinity, Infinity, -Infinity, -Infinity], add = (x, y, z) => {
+          const q = proj(x, y, z);
+          if (!q) return;
+          box[0] = Math.min(box[0], q[0]); box[1] = Math.min(box[1], q[1]); box[2] = Math.max(box[2], q[0]); box[3] = Math.max(box[3], q[1]);
+        };
+        if (inGalaxy()) for (let k = 0; k < 64; k++) add(ctr[0] + Math.cos(k * TAU / 64) * GAL_SPAN * Rb, ctr[1], ctr[2] + Math.sin(k * TAU / 64) * GAL_SPAN * Rb);
+        else {
+          for (let k = 0; k < SIL.length; k += 3) add(SIL[k], SIL[k + 1], SIL[k + 2]);
+          for (let i = SF; i < N; i++) add(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+        }
+        return box;
+      },
       // the orbit motes built for the galaxy (night look), for tests
       get motes() { return R.motes || 0; },
       // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
@@ -5541,6 +5719,6 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, LABELS: LABELS_API, MEMORY,
     mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, GAL_CROWD, dustOf };
 })();

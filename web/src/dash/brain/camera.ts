@@ -43,3 +43,11 @@ export function labelBudget(labels: Label[], max = 50): Label[] {
   }
   return out;
 }
+
+/** What the 3D engine frames the brain and the galaxy inside, and where its labels stop: below the title and tools (112 px), above the ask bar (92 px: the bar and its
+ *  20 px lift, plus air; labels also keep out of the bar's strip of that height), clear of the dock (88 px). The full view has no header or bar: a margin all round.
+ *  A phone's stage is already cut to the free part of the screen (brain.css), so it keeps no margin of its own. */
+export function stageSafe(width: number, full: boolean): Safe {
+  if (full) return { top: 24, right: 88, bottom: 24, left: 0 };
+  return width < 768 ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: 112, right: 88, bottom: 92, left: 0 };
+}

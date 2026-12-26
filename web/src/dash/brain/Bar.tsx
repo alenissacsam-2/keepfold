@@ -1,4 +1,4 @@
-import { ListFilter, Maximize2, Sparkles, X } from 'lucide-react';
+import { ListFilter, Aperture, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Chip, Icon, Seg } from '../../kit';
 import Tip from '../../Tip';
@@ -10,11 +10,13 @@ import { useGlide } from './glide';
 import { useHits } from './hits';
 import LookMenu from './LookMenu';
 import { stateWord } from './model';
-import { bk, choicesOf, clearFilters, is3d, setFilter, setView, toggleFull, toggleLayer, toggleLens, viewOf, type View } from './store';
+import { bk, choicesOf, clearFilters, is3d, setFilter, setView, toggleLayer, toggleLens, viewOf, type View } from './store';
 
-// The top of the page: the title with real counts at the left, and one row of tools at the right: the filter, the lock, a quiet chip with how many concepts are due now
-// (in all clusters: "due now" is the one wording for every concept whose review has come, on Brain, its cards and the paths; Home's "Due today" counts the day's plan, a smaller thing),
-// the Memory lens and the full view as two round toggles and the Look menu beside the view switch (Brain, Galaxy, List; the Map and List where there is no 3D; below 1400 px the two toggles are in the Look menu). The row is one line of 46 px, so it ends above the card's top and nothing here ever dodges the card.
+// The top of the page: the title with real counts at the left, and one row of tools at the right in two groups with a hairline between (6 px inside a group, 14 between).
+// The first group is what you look at and its status: the filter, a chip with how many concepts are due now (an ember dot; in all clusters: "due now" is the one wording for every
+// concept whose review has come, on Brain, its cards and the paths; Home's "Due today" counts the day's plan, a smaller thing), the private eye, the Memory lens and the Look menu
+// (which also holds the slice and the topics kept off the stage). The second is the view switch alone, pinned right (Brain, Galaxy, List; the Map and List where there is no 3D).
+// The full view is not here: it is the stage dock's one button (StageRail.tsx). The row is one line of 46 px, so it ends above the card's top and nothing here ever dodges the card.
 // The filter ("/" focuses it, Esc clears it; a funnel, not a magnifier: the sidebar's search is the only one) is a round button until it is used: it opens leftwards from its own
 // place into the free space beside the title (a clip and the funnel gliding across it, bk-filter in brain.css; nothing re-lays out), and folds back when empty and left. With a filter on it stays a pressed button,
 // and a chip in the row says what it is.
@@ -37,38 +39,34 @@ export default function Bar({ D }: { D: BrainData }) {
         <p className="bk-sub">{t('{memories} in {clusters}', { memories: tn(memories, '{n} memory', '{n} memories'), clusters: tn(clusters, '{n} cluster', '{n} clusters') })}</p>
       </div>
       <div className="bk-tools">
-        <div className="bk-fslot">
-          <label
-            className="bk-filter" data-glide="filter" data-open={open ? '' : undefined} data-on={s.q.trim() ? '' : undefined}
-            onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-          >
-            <span className="bk-fbox k-glass">
-            <span className="bk-ficon" aria-hidden="true"><Icon icon={ListFilter} size={18} /></span>
-            <input
-              id="bk-filter" type="search" autoComplete="off" spellCheck={false} placeholder={list ? t('Filter memories…') : t('Filter the map…')} aria-label={list ? t('Filter memories') : t('Filter the map')} aria-keyshortcuts="/"
-              value={s.q} onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFilter(''); e.currentTarget.blur(); } }}
-            />
-            {matches >= 0 && !list && <span className="bk-matches t-data" role="status">{tn(matches, '{n} match', '{n} matches')}</span>}
-            </span>
-          </label>
-        </div>
         <div className="bk-row">
+          <div className="bk-fslot">
+            <label
+              className="bk-filter" data-glide="filter" data-open={open ? '' : undefined} data-on={s.q.trim() ? '' : undefined}
+              onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+            >
+              <span className="bk-fbox k-glass">
+                <span className="bk-ficon" aria-hidden="true"><Icon icon={ListFilter} size={18} /></span>
+                <input
+                  id="bk-filter" type="search" autoComplete="off" spellCheck={false} placeholder={list ? t('Filter memories…') : t('Filter the map…')} aria-label={list ? t('Filter memories') : t('Filter the map')} aria-keyshortcuts="/"
+                  value={s.q} onChange={(e) => setFilter(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFilter(''); e.currentTarget.blur(); } }}
+                />
+                {matches >= 0 && !list && <span className="bk-matches t-data" role="status">{tn(matches, '{n} match', '{n} matches')}</span>}
+              </span>
+            </label>
+          </div>
           {active.length > 0 && (
             <Chip selected icon={X} data-glide="active" aria-label={t('Clear the filter: {what}', { what: active.join(', ') })} onClick={clearFilters}>{active.join(' · ')}</Chip>
           )}
-          <PrivateToggle />
-          {due > 0 && <Tip label={t('Every concept due today or earlier, in all clusters')} side="bottom"><Chip className="bk-due" data-glide="due" selected={s.layer === 'due'} onClick={() => toggleLayer('due')}>{t('{n} due now', { n: due })}</Chip></Tip>}
-          {is3d(s) && (
-            <>
-              <Tip label={t('Memory lens (R)')} side="bottom"><button type="button" className="k-chip bk-hbtn" aria-pressed={s.lens} aria-label={t('Memory lens')} aria-keyshortcuts="R" onClick={toggleLens}><Icon icon={Sparkles} size={18} /></button></Tip>
-              <Tip label={t('Full view (E), Esc leaves')} side="bottom"><button type="button" className="k-chip bk-hbtn" aria-pressed={s.full} aria-label={t('Full view')} aria-keyshortcuts="E" onClick={toggleFull}><Icon icon={Maximize2} size={18} /></button></Tip>
-            </>
-          )}
-          {!list && <LookMenu />}
-          <div className="bk-seg k-glass" data-glide="view">
-            <Seg label={t('View')} value={viewOf(s)} onChange={(v) => setView(v as View)} items={choicesOf(s.can3d).map((id) => ({ id, label: WORD[id]() }))} />
-          </div>
+          {due > 0 && <Tip label={t('Every concept due today or earlier, in all clusters')} side="bottom" delay={200}><Chip className="bk-due" data-glide="due" selected={s.layer === 'due'} onClick={() => toggleLayer('due')}><i className="bk-due-dot" aria-hidden="true" />{t('{n} due now', { n: due })}</Chip></Tip>}
+          <PrivateToggle eye />
+          {is3d(s) && <Tip label={t('Memory lens (R)')} side="bottom" delay={200}><button type="button" className="k-chip bk-hbtn" aria-pressed={s.lens} aria-label={t('Memory lens')} aria-keyshortcuts="R" onClick={toggleLens}><Icon icon={Aperture} size={18} /></button></Tip>}
+          {!list && <LookMenu D={D} />}
+        </div>
+        <span className="bk-sep" aria-hidden="true" />
+        <div className="bk-seg k-glass" data-glide="view">
+          <Seg label={t('View')} value={viewOf(s)} onChange={(v) => setView(v as View)} items={choicesOf(s.can3d).map((id) => ({ id, label: WORD[id]() }))} />
         </div>
       </div>
     </div>

@@ -7,10 +7,10 @@ import type { ReactElement, ReactNode } from 'react';
 /** Tooltip warm-up: the first tip opens after 500 ms; once one has shown, its neighbours open at once and with no fade for 800 ms after it closes (parts.css .tip[data-instant]). */
 export const TIP_TIMING = { delay: 500, timeout: 800 } as const;
 
-export default function Tip({ label, children, side = 'right' }: { label: ReactNode; children: ReactElement; side?: 'top' | 'right' | 'bottom' | 'left' }) {
+export default function Tip({ label, children, side = 'right', delay }: { label: ReactNode; children: ReactElement; side?: 'top' | 'right' | 'bottom' | 'left'; /** ms before it opens, where the page's own (TIP_TIMING) is too slow for a toolbar */ delay?: number }) {
   return (
     <Tooltip.Root onOpenChange={(_, d) => d.allowPropagation()}>
-      <Tooltip.Trigger render={children} />
+      <Tooltip.Trigger render={children} {...(delay === undefined ? {} : { delay })} />
       <Tooltip.Portal>
         <Tooltip.Positioner className="tip-pos" side={side} sideOffset={8}>
           <Tooltip.Popup className="tip">{label}</Tooltip.Popup>
