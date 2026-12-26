@@ -50,6 +50,14 @@ def test_a_tag_line_is_saved_with_no_model_and_shown_as_saved(app, unlocked, emb
     assert [m["role"] for m in got] == ["user", "assistant"] and got[1]["saved"] == saved
 
 
+def test_a_slow_turn_keepalive_does_not_reorder_the_events(app, unlocked, embed, llm, monkeypatch):
+    from keepfold.app import server as srv
+
+    monkeypatch.setattr(srv, "KEEPALIVE_S", 0.001)  # a wait line lands in every quiet moment
+    ev = chat_stream(app, {"text": "//pref: answer in short tables"})[2]
+    assert [e["t"] for e in ev] == ["start", "saved", "text", "done"]
+
+
 def test_chat_refuses_a_tag_the_way_the_hook_does(app, unlocked, embed, llm, vault):
     text = "//pref: my token is sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
     hook = prime_hook._tags(vault, text)[1][0]  # the hook's own refusal is the reference

@@ -179,7 +179,7 @@ def llm(monkeypatch):
 
 
 def chat_stream(app, body, *, token=True, origin=None):
-    """POST /api/chat; (status, headers, [events])."""
+    """POST /api/chat; (status, headers, [events]) without the keepalive lines."""
     c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
     headers = {"Host": f"127.0.0.1:{app.port}", "Content-Type": "application/json"}
     if token:
@@ -192,7 +192,9 @@ def chat_stream(app, body, *, token=True, origin=None):
     c.close()
     if r.status != 200:
         return r.status, r, json.loads(raw)
-    return r.status, r, [json.loads(line) for line in raw.decode().splitlines() if line]
+    events = [json.loads(line) for line in raw.decode().splitlines() if line]
+    # the {"t": "wait"} keepalive lands wherever the turn was quiet for KEEPALIVE_S (a slow runner)
+    return r.status, r, [e for e in events if e.get("t") != "wait"]
 
 
 def _install(home) -> Path:
