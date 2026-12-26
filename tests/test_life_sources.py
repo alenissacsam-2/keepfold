@@ -4,7 +4,6 @@ dates and Spotify years. Every fixture is synthetic and built in tmp_path."""
 import re
 
 import pytest
-
 from typer.testing import CliRunner
 
 from keepfold import importers, life_sources, sources

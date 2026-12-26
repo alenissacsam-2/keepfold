@@ -4,8 +4,8 @@ sheet is the owner's own data (grades, a budget, a reading list), so the pages d
 private. Cells are another file's text: links, images and markup go (`_plain`), a cell is one
 short line. A row that does not fit its header (more cells than columns) is left out and counted,
 never guessed at. `.xlsx` is read with the standard library (zip and XML): hidden sheets are
-skipped, a formula is read as the value Excel saved, and a date is the serial number Excel keeps
-(shortcut: turning serials into dates needs the workbook's number formats).
+skipped, a formula is read as the value Excel saved, and a cell with a date or time number format
+(`xl/styles.xml`) is turned from Excel's serial number into an ISO date.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import io
 import re
 import zipfile
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
@@ -42,6 +43,10 @@ SHEET_SKIPS = ("not UTF-8 text", "unreadable", "empty", "over 50 MB", MISFIT)
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _COL = re.compile(r"[A-Z]+")
+_BUILTIN_DATE_FMTS = {*range(14, 23), 45, 46, 47}
+# a format's text outside quotes, escapes and [colour] / [locale] brackets (but not [h] [mm] [ss])
+_FMT_NOISE = re.compile(r'"[^"]*"|\\.|\[(?![hms]+\])[^\]]*\]|AM/PM|A/P', re.IGNORECASE)
+_FMT_DATE_TOKEN = re.compile(r"[dmyhs]", re.IGNORECASE)
 
 
 def is_sheet(name: str) -> bool:
@@ -73,17 +78,75 @@ def _col_index(ref: str) -> int:
     return n - 1
 
 
-def _cell(c, strings: list[str]) -> str:
+class _Dates:
+    """Which cell styles (`s=` indexes into cellXfs) are dates, and the workbook's date system."""
+
+    def __init__(self, styles: set[int], base: date):
+        self.styles, self.base = styles, base
+
+    def iso(self, style: str | None, text: str) -> str:
+        """`text` (a serial number) as an ISO date, date and time or time, if its style is a date
+        style; otherwise `text` as it is."""
+        if not (style and style.isdigit() and int(style) in self.styles):
+            return text
+        try:
+            serial = float(text)
+        except ValueError:
+            return text
+        days, frac = divmod(serial, 1)
+        secs = round(frac * 86400)
+        clock = f"{secs // 3600 % 24:02d}:{secs // 60 % 60:02d}"
+        if days == 0:
+            return clock
+        if self.base.year == 1899:  # the 1900 system
+            if days == 60:  # Excel's 29 Feb 1900, which never existed
+                return text
+            days += days < 60  # before that bug, serial 1 is 1 Jan 1900
+        try:
+            day = self.base + timedelta(days=days)
+        except OverflowError:
+            return text
+        return f"{day.isoformat()} {clock}" if frac else day.isoformat()
+
+
+def _is_date_format(code: str) -> bool:
+    return bool(_FMT_DATE_TOKEN.search(_FMT_NOISE.sub("", code)))
+
+
+def _dates(z: zipfile.ZipFile) -> _Dates:
+    book = ElementTree.fromstring(z.read("xl/workbook.xml"))
+    pr = book.find(_NS + "workbookPr")
+    base = date(1904, 1, 1) if pr is not None and pr.get("date1904") in ("1", "true") else None
+    styles: set[int] = set()
+    if "xl/styles.xml" in z.namelist():
+        root = ElementTree.fromstring(z.read("xl/styles.xml"))
+        custom = {
+            int(f.get("numFmtId", -1)): _is_date_format(f.get("formatCode", ""))
+            for f in root.iter(_NS + "numFmt")
+        }
+        xfs = root.find(_NS + "cellXfs")
+        for i, xf in enumerate(xfs if xfs is not None else []):
+            fmt = int(xf.get("numFmtId", 0))
+            if custom.get(fmt, fmt in _BUILTIN_DATE_FMTS):
+                styles.add(i)
+    return _Dates(styles, base or date(1899, 12, 30))
+
+
+def _cell(c, strings: list[str], dates: _Dates) -> str:
     kind, v = c.get("t"), c.find(_NS + "v")
     if kind == "inlineStr":
         return _xml_text(c)
     text = "" if v is None else v.text or ""
     if kind == "s":
         return strings[int(text)] if text.isdigit() and int(text) < len(strings) else ""
-    return ("TRUE" if text == "1" else "FALSE") if kind == "b" else text
+    if kind == "b":
+        return "TRUE" if text == "1" else "FALSE"
+    return dates.iso(c.get("s"), text) if kind in (None, "n") else text
 
 
-def _sheet_rows(z: zipfile.ZipFile, member: str, strings: list[str]) -> Iterator[list[str]]:
+def _sheet_rows(
+    z: zipfile.ZipFile, member: str, strings: list[str], dates: _Dates
+) -> Iterator[list[str]]:
     with z.open(member) as f:
         for _, row in ElementTree.iterparse(f):
             if row.tag != _NS + "row":
@@ -92,7 +155,7 @@ def _sheet_rows(z: zipfile.ZipFile, member: str, strings: list[str]) -> Iterator
             for c in row.iter(_NS + "c"):
                 at = _col_index(c.get("r", ""))
                 if at < COLS_MAX:
-                    cells[at] = _cell(c, strings)
+                    cells[at] = _cell(c, strings, dates)
             row.clear()
             yield [cells.get(i, "") for i in range(max(cells, default=-1) + 1)]
 
@@ -114,8 +177,8 @@ def _xlsx_sheets(data: bytes) -> list[tuple[str, Iterator[list[str]]]]:
     z = zipfile.ZipFile(io.BytesIO(data))
     if any(i.file_size > SHEET_BYTES for i in z.infolist()):
         raise OverflowError
-    strings = _shared(z)
-    return [(n, _sheet_rows(z, m, strings)) for n, m in _sheet_members(z)]
+    strings, dates = _shared(z), _dates(z)
+    return [(n, _sheet_rows(z, m, strings, dates)) for n, m in _sheet_members(z)]
 
 
 def _sheets(name: str, data: bytes) -> list[tuple[str, Iterator[list[str]]]] | str:

@@ -77,10 +77,11 @@ FORGOTTEN = "you forgot it (tombstone)"  # any source's skip reason for a forgot
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 # "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once; the
-# same line in German (Am .. schrieb Name:), French (Le .. a écrit :), Spanish (El .. escribió:), Hindi
-# (.. ने लिखा:) and Malayalam (.. എഴുതി:, Gmail's form, not checked against a real export)
+# same line in German (Am .. schrieb Name:), French (Le .. a écrit :), Spanish (El .. escribió:),
+# Hindi (.. ने लिखा:) and Malayalam (.. എഴുതി:, Gmail's form, not checked against a real export)
 _ATTRIBUTION = re.compile(
-    r"^(?:(?:On|Am|Le|El) [^\n]{1,200}(?:\n[^\n]{0,200})?(?:wrote|a écrit|escribió|schrieb(?: [^\n]{1,200})?)"
+    r"^(?:(?:On|Am|Le|El) [^\n]{1,200}(?:\n[^\n]{0,200})?"
+    r"(?:wrote|a écrit|escribió|schrieb(?: [^\n]{1,200})?)"
     r"|[^\n]{1,200}(?:ने लिखा|എഴുതി))[ \t]*:[ \t]*\r?$",
     re.MULTILINE,
 )

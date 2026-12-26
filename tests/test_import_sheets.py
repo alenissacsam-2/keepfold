@@ -200,3 +200,63 @@ def test_cli_imports_a_workbook_and_a_chat(root_plain, tmp_path):
     assert "WhatsApp: read" in out.output and "2 sentences about you wait in Review" in out.output
     bad = runner.invoke(app, ["import", str(chat), "--vault", str(root_plain), "--tier", "private"])
     assert "--me" in bad.output
+
+
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def _dated_book(date1904: bool = False) -> bytes:
+    """A workbook of serial numbers: style 1 is built-in date 14, 2 a custom d/m/y, 3 a text-only
+    custom format with a quoted "d", 4 General."""
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    pr = '<workbookPr date1904="1"/>' if date1904 else ""
+    styles = (
+        f'<styleSheet {ns}><numFmts><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>'
+        '<numFmt numFmtId="165" formatCode="&quot;day&quot;0"/></numFmts><cellXfs>'
+        '<xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/>'
+        '<xf numFmtId="0"/></cellXfs></styleSheet>'
+    )
+    cells = [
+        (1, "1"),
+        (1, "45000"),
+        (1, "60"),
+        (2, "45000.5"),
+        (3, "45000"),
+        (4, "45000"),
+        (0, "7"),
+    ]
+    row = "".join(f'<c r="{chr(65 + i)}1" s="{s}"><v>{v}</v></c>' for i, (s, v) in enumerate(cells))
+    sheet = f'<worksheet {ns}><sheetData><row r="1">{row}</row></sheetData></worksheet>'
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(
+            "xl/workbook.xml",
+            f'<workbook {ns} xmlns:r="{REL}">{pr}<sheets>'
+            '<sheet name="S" r:id="rId1"/></sheets></workbook>',
+        )
+        z.writestr(
+            "xl/_rels/workbook.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        )
+        z.writestr("xl/styles.xml", styles)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+    return out.getvalue()
+
+
+def test_date_formatted_serials_become_iso_dates():
+    ((_, rows),) = tabular._xlsx_sheets(_dated_book())
+    assert next(rows) == [
+        "1900-01-01",
+        "2023-03-15",
+        "60",
+        "2023-03-15 12:00",
+        "45000",
+        "45000",
+        "7",
+    ]
+
+
+def test_the_1904_date_system_is_read_from_the_workbook():
+    ((_, rows),) = tabular._xlsx_sheets(_dated_book(date1904=True))
+    assert next(rows)[1] == "2027-03-16"
