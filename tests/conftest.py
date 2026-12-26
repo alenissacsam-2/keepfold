@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import anyio
@@ -37,11 +38,51 @@ os.environ["GIT_CONFIG_COUNT"] = str(_n + 2)
 # the expected days assume a zone at or east of UTC (a day rolls over at 04:00 local): pin UTC,
 # as CI runs, so a machine in the Americas gets the same days (issue 2: a Mac in Los Angeles
 # failed 11 date tests). Subprocesses inherit TZ; this process reads it again here
-os.environ["TZ"] = "UTC0"
-if hasattr(time, "tzset"):
-    time.tzset()
-else:  # Windows: the C runtime read TZ at start-up
-    ctypes.cdll.ucrtbase._tzset()
+
+
+def set_zone(name: str) -> None:
+    """Make `name` (a POSIX TZ string) the zone of this process and of its subprocesses."""
+    os.environ["TZ"] = name
+    if hasattr(time, "tzset"):
+        time.tzset()
+    else:  # Windows: the C runtime reads TZ again here
+        ctypes.cdll.ucrtbase._tzset()
+
+
+set_zone("UTC0")
+
+
+# the time-zone matrix (tests/test_time_zones.py): a POSIX TZ string each. The C runtime on
+# Windows applies only a fixed offset or the US rules, so the Auckland rule is a Linux/Mac case
+ZONES = {
+    "UTC": "UTC0",
+    "IST": "IST-5:30",
+    "PST": "PST8PDT",
+    "Auckland": "NZST-12NZDT,M9.5.0/2,M4.1.0/3",
+}
+
+
+# the offset (hours) each zone has on 2026-12-26 12:00 UTC, to tell a zone that took from one
+# the OS ignored
+PROBE = {"UTC": 0, "IST": 5.5, "PST": -8, "Auckland": 13}
+
+
+def use_zone(name: str) -> None:
+    """Set the zone `name` of ZONES, or skip the test when this OS cannot apply it."""
+    set_zone(ZONES[name])
+    got = datetime(2026, 12, 26, 12, tzinfo=UTC).astimezone().utcoffset()
+    if got != timedelta(hours=PROBE[name]):
+        set_zone("UTC0")
+        pytest.skip(f"this OS cannot apply {ZONES[name]} (offset {got})")
+
+
+@pytest.fixture(params=ZONES)
+def zone(request):
+    """The suite's zone is UTC; this runs the test in each zone of ZONES and puts UTC back."""
+    use_zone(request.param)
+    yield request.param
+    set_zone("UTC0")
+
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short — ✓\n"
