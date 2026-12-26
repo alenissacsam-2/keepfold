@@ -348,6 +348,20 @@ def test_shred_by_date_keeps_newer_and_portable_files(root, tmp_path, monkeypatc
     assert (backup.restore(portable, tmp_path / "r1") / "notes" / "zebra.md").is_file()
 
 
+def test_shred_by_date_reaches_the_folder_the_vault_was_restored_from(root, tmp_path, monkeypatch):
+    """B37: a restored vault has a new vault_id, so its backup folder is a new one; the old
+    folder's shreddable files are still this vault's history and shred with it."""
+    _seed(root)
+    _setup(root)
+    _shreddable(monkeypatch)
+    old = backup.backup(root)
+    restored = backup.restore(old, tmp_path / "r0")
+    assert backup.folder(restored) != backup.folder(root)
+    got = backup.shred_before(restored, date(2999, 1, 1))
+    assert got["shredded"] == [backup._kid(old)] and got["files"] == [old.name]
+    assert _code(backup.restore, old, tmp_path / "r1").code == "sealed_shredded"
+
+
 def test_a_failed_shreddable_backup_leaves_no_usable_key(root, monkeypatch):
     _seed(root)
     _setup(root)

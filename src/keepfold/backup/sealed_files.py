@@ -247,8 +247,16 @@ def shred_before(root: Path, before: date) -> dict:
     (another disk, a sync service's history), and escrow copies in other folders, still hold the
     keys; core has no legal hold, so nothing blocks a shred."""
     root = Path(root).resolve()
-    d = paths.folder(root)
     out = {"shredded": [], "files": [], "portable": [], "plain": [], "skipped": []}
+    # a restored vault's earlier backups sit under the vault_id it was restored from
+    for d in (paths.folder(root), paths.restored_folder(root)):
+        if d is not None:
+            _shred_folder(root, d, before, out)
+    return out
+
+
+def _shred_folder(root: Path, d: Path, before: date, out: dict) -> None:
+    """`shred_before` for the backups in the folder `d`: adds what it found to `out`."""
     cand: list[Path] = []
     for zp in paths.zips(d):
         m = paths.ZIP_RE.fullmatch(zp.name)
@@ -268,8 +276,8 @@ def shred_before(root: Path, before: date) -> dict:
             )
         with _lock(Vault(root), root):
             ring = _ring(sealing[0], d)
-            kids, _gone, out["skipped"] = _authentic(cand, ring)
-            out["files"] = [p.name for p in cand if p.name not in out["skipped"]]
+            kids, _gone, skipped = _authentic(cand, ring)
+            out["skipped"] += skipped
+            out["files"] += [p.name for p in cand if p.name not in skipped]
             if kids:
-                out["shredded"] = _shred(ring, kids)
-    return out
+                out["shredded"] += _shred(ring, kids)

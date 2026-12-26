@@ -212,7 +212,14 @@ def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, *, sealing) -> Non
     """Delete all but the newest KEEP[reason] backups of `reason` (`auto`: all but what
     `paths.auto_keep` keeps; other reasons are never touched); the key of a deleted shreddable one
     is shredded too (only a key that opens the file under the keyring: `_authentic`), so a copy of
-    it that left the folder dies with it. A failed shred is logged, never fails the backup."""
+    it that left the folder dies with it. A failed shred is logged, never fails the backup. A
+    backup into the vault's own folder prunes the folder it was restored from the same way."""
+    own = dest_dir == paths.folder(root)
+    for d in (dest_dir, *([old] if own and (old := paths.restored_folder(root)) else [])):
+        _prune_folder(v, root, d, reason, sealing)
+
+
+def _prune_folder(v: Vault, root: Path, dest_dir: Path, reason: str, sealing) -> None:
     same = paths.zips(dest_dir, reason)
     keep = paths.auto_keep(same) if reason == "auto" else set(same[-KEEP[reason] :])
     old = [p for p in same if p not in keep]

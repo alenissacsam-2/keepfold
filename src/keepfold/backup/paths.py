@@ -31,6 +31,7 @@ __all__ = (
     "_vault_id",
     "base",
     "folder",
+    "restored_folder",
     "zips",
     "auto_keep",
     "folder_size",
@@ -104,6 +105,15 @@ def folder(root: Path) -> Path:
     where = base(root)
     vid = _vault_id(root)
     return where / vid if isinstance(vid, str) and ID_RE.fullmatch(vid) else where
+
+
+def restored_folder(root: Path) -> Path | None:
+    """After a restore, the backup folder of the vault `root` was restored from (its new vault_id
+    names a new folder, the old one still holds the same history); None for any other vault."""
+    old = (vault_format.state(Path(root).resolve()).stamp.get("restored_from") or {}).get(
+        "vault_id"
+    )
+    return folder(root).parent / old if isinstance(old, str) and ID_RE.fullmatch(old) else None
 
 
 def zips(d: Path, reason: str | None = None) -> list[Path]:

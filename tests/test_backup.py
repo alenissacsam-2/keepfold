@@ -127,6 +127,21 @@ def test_keeps_the_last_ten_zips(tmp_path):
     assert (dest / "notes.txt").exists()
 
 
+def test_a_restored_vault_also_prunes_the_folder_it_was_restored_from(tmp_path, home):
+    """B37: the old vault_id's folder is the restored vault's history; it is kept to the same
+    count, not left to grow."""
+    root = _vault(tmp_path, home)
+    first = backup.backup(root)
+    old_dir = first.parent
+    for n in range(12):
+        (old_dir / f"keepfold-20000101-0000{n:02}.zip").write_bytes(b"old")
+    restored = backup.restore(first, tmp_path / "restored")
+    backup.backup(restored)
+    assert backup.folder(restored) != old_dir
+    assert len(list(old_dir.glob("keepfold-*.zip"))) == 10
+    assert len(list(backup.folder(restored).glob("keepfold-*.zip"))) == 1
+
+
 def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)
