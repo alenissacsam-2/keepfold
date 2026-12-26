@@ -35,3 +35,9 @@ tests/.private_patterns
 
 # search benchmark models and results (scripts/bench_search.py)
 .bench/
+
+# abstention power sets (scripts/gen_abstain_power.py): generated data stays local; the hand-written
+# sources and the hash manifest are committed
+scripts/abstain_power/*
+!scripts/abstain_power/sources.json
+!scripts/abstain_power/MANIFEST.json

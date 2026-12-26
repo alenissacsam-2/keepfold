@@ -1,0 +1,87 @@
+{
+ "about": "Hand-written inputs of scripts/gen_abstain_power.py, committed before any item is generated (27 Dec 2026). Pairs and words come from common romanisations of the named languages (food, kinship, school and everyday words as people type them) and from English minimal pairs; no dataset text. Everything else (questions, haystacks) is derived from LongMemEval-S and memlife by the generator.",
+ "variant_pairs": [
+  ["biryani", "biriyani", "hi"], ["padhai", "padhayi", "hi"], ["shukriya", "shukria", "hi"], ["kitab", "kitaab", "hi"],
+  ["paneer", "panir", "hi"], ["chai", "chaay", "hi"], ["roti", "rotti", "hi"], ["sabzi", "sabji", "hi"],
+  ["dhanyavad", "dhanyawad", "hi"], ["mithai", "mitai", "hi"], ["zindagi", "zindagee", "hi"], ["pyaar", "pyar", "hi"],
+  ["khana", "khaana", "hi"], ["kahani", "kahaani", "hi"], ["vidyalay", "vidhyalay", "hi"], ["pariksha", "pareeksha", "hi"],
+  ["naukri", "naukari", "hi"], ["bhaiya", "bhaiyya", "hi"], ["tamatar", "tamaatar", "hi"], ["aaloo", "aloo", "hi"],
+  ["samay", "samai", "hi"], ["savera", "sawera", "hi"], ["rasta", "raasta", "hi"], ["bachche", "bacche", "hi"],
+  ["lekin", "lekhin", "hi"], ["mehnat", "mehanat", "hi"], ["zaroor", "zarur", "hi"], ["kapde", "kapre", "hi"],
+  ["kurippukal", "kurippugal", "ml"], ["sadya", "sadhya", "ml"], ["payasam", "paayasam", "ml"], ["puttu", "putu", "ml"],
+  ["appam", "appom", "ml"], ["pazham", "pazhom", "ml"], ["vellam", "vellom", "ml"], ["ammachi", "amachi", "ml"],
+  ["njan", "nyan", "ml"], ["thrissur", "trissur", "ml"], ["vidyarthi", "vidhyarthi", "ml"], ["pusthakam", "pustakam", "ml"],
+  ["ayyo", "aiyo", "ml"], ["kazhinju", "kazhinnu", "ml"], ["parippu", "paripp", "ml"], ["pachadi", "pachhadi", "ml"],
+  ["rosogolla", "roshogolla", "bn"], ["mishti", "misti", "bn"], ["bhalo", "valo", "bn"], ["ami", "aami", "bn"],
+  ["bhai", "vai", "bn"], ["khichuri", "khichudi", "bn"], ["shorshe", "sorshe", "bn"], ["ilish", "elish", "bn"],
+  ["idli", "idly", "ta"], ["dosa", "dosai", "ta"], ["vanakkam", "vanakam", "ta"], ["nandri", "nanri", "ta"],
+  ["sambar", "saambar", "ta"], ["thanni", "tanni", "ta"], ["pongal", "ponggal", "ta"], ["thambi", "tambi", "ta"],
+  ["garelu", "gaarelu", "te"], ["pappu", "pappoo", "te"], ["andhra", "andra", "te"], ["pesarattu", "pesarattoo", "te"],
+  ["thatha", "tata", "te"], ["chepa", "cheppa", "te"],
+  ["mohabbat", "muhabbat", "ur"], ["ishq", "ishk", "ur"], ["insaan", "insan", "ur"], ["khuda hafiz", "khuda hafez", "ur"],
+  ["namaskar", "namaskaar", "mr"], ["mazi", "maazi", "mr"], ["ladoo", "laddu", "mr"], ["bhaji", "bhajji", "mr"],
+  ["kudi", "kuri", "pa"], ["thepla", "theplaa", "gu"], ["dhokla", "dhokhla", "gu"], ["hajur", "hajoor", "ne"], ["dahi", "dahee", "hi"], ["achaar", "achar", "hi"]
+ ],
+ "variant_templates": [
+  "Today I wrote about {w} in my notes and want to come back to it.",
+  "Saved a short page on {w}: what I ate, who was there, and what to buy next week.",
+  "Reminder from the weekend: {w} again. Add it to the list before Friday.",
+  "{w} came up while I was studying, so I made a card for it.",
+  "Long chat with my cousin about {w}; she disagrees with me, as usual.",
+  "Plan for the month: {w}, then the exam revision, then the trip.",
+  "I keep a running page on {w}. Added two lines today.",
+  "Evening notes: {w}, the bus was late, finished the reading."
+ ],
+ "sound_alikes": [
+  ["card", "cart"], ["sleep", "slip"], ["man", "men"], ["ship", "sheep"], ["bit", "beat"], ["live", "leave"],
+  ["full", "fool"], ["pull", "pool"], ["cat", "cut"], ["bed", "bad"], ["pen", "pan"], ["hat", "hot"],
+  ["bat", "but"], ["lock", "luck"], ["rock", "rack"], ["sit", "seat"], ["fill", "feel"], ["will", "wheel"],
+  ["ban", "bun"], ["mat", "met"], ["pat", "pet"], ["hid", "had"], ["cap", "cup"], ["bag", "beg"],
+  ["wall", "well"], ["lack", "luck"], ["sock", "sack"], ["pick", "peak"], ["dock", "duck"], ["tack", "tuck"],
+  ["mop", "map"], ["bin", "bean"], ["chip", "cheap"], ["grin", "green"], ["lid", "lead"], ["fit", "feet"],
+  ["kit", "cat"], ["pin", "pen"], ["dull", "doll"], ["track", "truck"]
+ ],
+ "sound_alike_templates": [
+  "Notes about the {w}: bought one yesterday and checked it twice.",
+  "Page on the {w} for the project, with a list of what is left to do.",
+  "Wrote down what the {w} cost and where I left it."
+ ],
+ "homographs": [
+  {"word": "pani", "a": ["hi", "water"], "b": ["ml", "work or a job"], "query": "pani wala page dikhao", "page_b": "Aaj pani bahut thi, office se late aaya. Kal bhi pani baaki hai."},
+  {"word": "kal", "a": ["hi", "yesterday or tomorrow"], "b": ["ta", "stone"], "query": "kal ka plan kya tha", "page_b": "Kal vangi, the stone for the garden step, from the shop near the temple."},
+  {"word": "pet", "a": ["hi", "stomach"], "b": ["en", "an animal kept at home"], "query": "mera pet dard notes", "page_b": "Pet shop visit: bought food for the pet, asked about the vet."},
+  {"word": "pal", "a": ["hi", "a moment"], "b": ["en", "a friend"], "query": "ek pal ka note", "page_b": "Met my old pal from school today, we talked about the trip."},
+  {"word": "mat", "a": ["hi", "do not"], "b": ["en", "a floor or yoga mat"], "query": "mat bhoolna reminder", "page_b": "Yoga mat bought; the mat is blue and thick."},
+  {"word": "din", "a": ["hi", "day"], "b": ["en", "a loud noise"], "query": "aaj ka din kaisa tha", "page_b": "The din from the road outside made it hard to study last night."},
+  {"word": "kar", "a": ["hi", "do"], "b": ["en", "automobile, as typed"], "query": "kar lena before Monday", "page_b": "Kar service booked for Saturday, oil change and tyres."},
+  {"word": "bas", "a": ["hi", "enough"], "b": ["en", "bus, as typed"], "query": "bas itna hi note", "page_b": "Took the bas to college, it was crowded, stood the whole way."},
+  {"word": "tel", "a": ["hi", "oil"], "b": ["en", "to tell, as typed"], "query": "tel lagana yaad rakhna", "page_b": "Need to tel the landlord about the leak and tel mom the dates."},
+  {"word": "sir", "a": ["hi", "head"], "b": ["en", "a teacher, as an address"], "query": "sir dard ki dawa", "page_b": "Asked sir about the assignment; sir said the deadline moves to Friday."},
+  {"word": "dal", "a": ["hi", "lentils"], "b": ["en", "a party or group"], "query": "dal recipe page", "page_b": "The dal meeting is on Tuesday, agenda and names are on the sheet."},
+  {"word": "man", "a": ["mr", "mind"], "b": ["en", "an adult male"], "query": "man shant thevnyache", "page_b": "A man at the shop returned my wallet, wrote his name down to thank him."},
+  {"word": "bar", "a": ["hi", "time or turn"], "b": ["en", "a place that serves drinks"], "query": "ek bar phir try karna", "page_b": "The bar near campus closes at eleven, met friends there once."},
+  {"word": "hat", "a": ["hi", "move away"], "b": ["en", "headwear"], "query": "hat jao instructions", "page_b": "Bought a wool hat for the winter trip, grey with a small logo."},
+  {"word": "ban", "a": ["hi", "forest"], "b": ["en", "a prohibition"], "query": "ban ke bare mein notes", "page_b": "The ban on phones in the exam hall starts next month."},
+  {"word": "pan", "a": ["hi", "a betel leaf"], "b": ["en", "a cooking vessel"], "query": "pan khane ki aadat", "page_b": "Bought a non-stick pan, the pan heats evenly."},
+  {"word": "sab", "a": ["hi", "all"], "b": ["en", "short for substitute"], "query": "sab kuch likh diya", "page_b": "Sab teacher comes on Wednesday, the class is moved."},
+  {"word": "lag", "a": ["hi", "feel or attach"], "b": ["en", "a delay, as in lag"], "query": "mujhe lag raha hai", "page_b": "Video call had a lag again, the lag ruined the demo."},
+  {"word": "gal", "a": ["pa", "talk"], "b": ["en", "a girl, informally"], "query": "gal karni hai teacher naal", "page_b": "The gal at the library desk helped me find the old papers."},
+  {"word": "hum", "a": ["hi", "we"], "b": ["en", "a low steady sound"], "query": "hum sab ka plan", "page_b": "A hum from the fridge keeps me awake, need to get it checked."}
+ ],
+ "homograph_page_a_template": "{w}: a note in everyday {lang} about {gloss}; I use it often.",
+ "name_traps": [
+  "Ami", "Ani", "Lai", "Kati", "Leda", "Maza", "Kina", "Mala", "Tula", "Mara", "Kon", "Tara", "Mora", "Mote", "Kie",
+  "Kana", "Ela", "Oya", "Mama", "Tera", "Kay", "Kiti", "Mazi", "Nee", "Maa", "Tho", "Ota", "Koto", "Mage", "Mero"
+ ],
+ "name_trap_templates": [
+  ["{w} came to the study group today and explained the graph problem; we agreed to meet on Thursday.", "What did {w} explain at the study group?"],
+  ["Lunch with {w} near the station. {w} is moving to a new flat in the spring.", "Where is {w} moving in the spring?"],
+  ["{w} lent me a book on statistics and wants it back before the exam.", "What did {w} lend me?"]
+ ],
+ "name_trap_filler_pages": [
+  "Started the week with a long run and an early lecture.",
+  "Cooked rice and lentils for three days; the fridge is almost empty.",
+  "The library closes at nine, so I finish the reading before dinner.",
+  "Bought a train ticket for the weekend and packed one small bag."
+ ]
+}
