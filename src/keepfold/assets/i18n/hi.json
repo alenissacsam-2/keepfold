@@ -1232,8 +1232,8 @@
   "Rules files": "नियम फ़ाइलें",
   "Run a team server, join one, or stay on your own for now.": "टीम सर्वर चलाएँ, किसी में शामिल हों, या अभी अकेले रहें।",
   "Run Chat test": "चैट टेस्ट चलाएँ",
-  "Run keepfold backup setup first, then keepfold backup.": "पहले keepfold backup setup चलाकर बैकअप सेट करें, फिर keepfold backup चलाएँ।",
-  "Run keepfold backup.": "बैकअप लेने के लिए keepfold backup चलाएँ।",
+  "Run keepfold backup setup first, then keepfold backup.": "पहले `keepfold backup setup` चलाकर बैकअप सेट करें, फिर `keepfold backup` चलाएँ।",
+  "Run keepfold backup.": "बैकअप लेने के लिए `keepfold backup` चलाएँ।",
   "Run keepfold app again to reopen it.": "दोबारा खोलने के लिए keepfold app फिर से चलाएँ।",
   "Run self-test": "सेल्फ़-टेस्ट चलाएँ",
   "Run the team server here?": "टीम सर्वर यहाँ चलाएँ?",
@@ -3414,5 +3414,10 @@
   "Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.": "स्पेस आपके पेज को अलग रखते हैं: स्कूल, काम, परिवार या आपके अपने नाम। जिन स्पेस को कोई ऐप पढ़ सकता है, उन पर टिक करें। कुछ भी टिक न हो तो वह आज की तरह सब कुछ पढ़ता है; कुछ टिक हों तो वह सिर्फ़ वही पढ़ता है और उसे पुरानी चैट नहीं मिलतीं। कोई पेज नीचे के फ़ोल्डर नियम से या पेज के ऊपर की space: पंक्ति से किसी स्पेस में होता है।",
   "which pages each AI app may read": "हर AI ऐप कौन से पेज पढ़ सकता है",
   "{app} may read {space}": "{app} {space} पढ़ सकता है",
-  "{folder} holds {space}": "{folder} में {space} है"
+  "{folder} holds {space}": "{folder} में {space} है",
+  "Light, dark, or System: day or night follows the sky set below.": "हल्का, गहरा, या सिस्टम: दिन या रात नीचे चुने आसमान के हिसाब से बदलती है।",
+  "Saved. Your screens now match.": "सेव हो गया। आपकी स्क्रीन अब इसके हिसाब से हैं।",
+  "Nothing has come in yet. Import browsing history under Browsing, or chat and note exports under Setup, and each import shows here from queued to done.": "अभी कुछ नहीं आया। ब्राउज़िंग इतिहास ब्राउज़िंग में और चैट व नोट एक्सपोर्ट सेटअप में इम्पोर्ट करें; हर इम्पोर्ट कतार से पूरा होने तक यहाँ दिखेगा।",
+  "No model ran; your notes stay here.": "कोई मॉडल नहीं चला; आपके नोट यहीं रहते हैं।",
+  "{enter} copies a prompt, {ctrl}+{enter} keeps": "{enter} से प्रॉम्प्ट कॉपी होता है, {ctrl}+{enter} से रखें"
 }

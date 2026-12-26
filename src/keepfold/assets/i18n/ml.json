@@ -1231,8 +1231,8 @@
   "Rules files": "നിയമ ഫയലുകൾ",
   "Run a team server, join one, or stay on your own for now.": "ടീം സെർവർ നടത്തുക, ഒന്നിൽ ചേരുക, അല്ലെങ്കിൽ തൽക്കാലം ഒറ്റയ്ക്ക് തുടരുക.",
   "Run Chat test": "ചാറ്റ് ടെസ്റ്റ് റൺ ചെയ്യുക",
-  "Run keepfold backup setup first, then keepfold backup.": "ആദ്യം keepfold backup setup പ്രവർത്തിപ്പിച്ച് ബാക്കപ്പ് സജ്ജമാക്കൂ, പിന്നെ keepfold backup പ്രവർത്തിപ്പിക്കൂ.",
-  "Run keepfold backup.": "ബാക്കപ്പ് എടുക്കാൻ keepfold backup പ്രവർത്തിപ്പിക്കൂ.",
+  "Run keepfold backup setup first, then keepfold backup.": "ആദ്യം `keepfold backup setup` പ്രവർത്തിപ്പിച്ച് ബാക്കപ്പ് സജ്ജമാക്കൂ, പിന്നെ `keepfold backup` പ്രവർത്തിപ്പിക്കൂ.",
+  "Run keepfold backup.": "ബാക്കപ്പ് എടുക്കാൻ `keepfold backup` പ്രവർത്തിപ്പിക്കൂ.",
   "Run keepfold app again to reopen it.": "വീണ്ടും തുറക്കാൻ keepfold app വീണ്ടും പ്രവർത്തിപ്പിക്കൂ.",
   "Run self-test": "സെൽഫ്-ടെസ്റ്റ് റൺ ചെയ്യുക",
   "Run the team server here?": "ടീം സെർവർ ഇവിടെ റൺ ചെയ്യട്ടേ?",
@@ -3413,5 +3413,10 @@
   "Spaces keep your pages apart: School, Work, Family or names of your own. Tick the spaces an app may read. With none ticked it reads everything, as today; with some ticked it reads only those, and gets no past chats. A page is in a space by a folder rule below or by a space: line at the top of the page.": "സ്പേസുകൾ നിങ്ങളുടെ പേജുകളെ വേർതിരിച്ച് നിർത്തുന്നു: സ്കൂൾ, ജോലി, കുടുംബം, അല്ലെങ്കിൽ നിങ്ങളുടെ സ്വന്തം പേരുകൾ. ഒരു ആപ്പിന് വായിക്കാവുന്ന സ്പേസുകളിൽ ടിക്ക് ഇടുക. ഒന്നും ടിക്ക് ചെയ്തിട്ടില്ലെങ്കിൽ ഇന്നത്തെപ്പോലെ എല്ലാം വായിക്കും; ചിലത് ടിക്ക് ചെയ്താൽ അവ മാത്രം വായിക്കും, പഴയ ചാറ്റുകൾ കിട്ടില്ല. താഴത്തെ ഫോൾഡർ നിയമത്തിലൂടെയോ പേജിന്റെ മുകളിലെ space: വരിയിലൂടെയോ ഒരു പേജ് ഒരു സ്പേസിൽ വരുന്നു.",
   "which pages each AI app may read": "ഓരോ AI ആപ്പിനും ഏതൊക്കെ പേജുകൾ വായിക്കാം",
   "{app} may read {space}": "{app}-ന് {space} വായിക്കാം",
-  "{folder} holds {space}": "{folder}-ൽ {space} ഉണ്ട്"
+  "{folder} holds {space}": "{folder}-ൽ {space} ഉണ്ട്",
+  "Light, dark, or System: day or night follows the sky set below.": "ഇളം, ഇരുണ്ട, അല്ലെങ്കിൽ സിസ്റ്റം: പകലോ രാത്രിയോ താഴെ തിരഞ്ഞെടുത്ത ആകാശത്തെ പിന്തുടരും.",
+  "Saved. Your screens now match.": "സേവ് ചെയ്തു. നിങ്ങളുടെ സ്ക്രീനുകൾ ഇപ്പോൾ അതിനൊപ്പമാണ്.",
+  "Nothing has come in yet. Import browsing history under Browsing, or chat and note exports under Setup, and each import shows here from queued to done.": "ഇതുവരെ ഒന്നും വന്നിട്ടില്ല. ബ്രൗസിങ് ചരിത്രം ബ്രൗസിങ്ങിലും ചാറ്റ്, നോട്ട് എക്സ്പോർട്ടുകൾ സെറ്റപ്പിലും ഇംപോർട്ട് ചെയ്യൂ; ഓരോ ഇംപോർട്ടും ക്യൂവിൽ നിന്ന് പൂർത്തിയാകുംവരെ ഇവിടെ കാണിക്കും.",
+  "No model ran; your notes stay here.": "മോഡൽ ഒന്നും പ്രവർത്തിച്ചില്ല; നിങ്ങളുടെ നോട്ടുകൾ ഇവിടെത്തന്നെ നിൽക്കും.",
+  "{enter} copies a prompt, {ctrl}+{enter} keeps": "{enter} പ്രോംപ്റ്റ് കോപ്പി ചെയ്യും, {ctrl}+{enter} സൂക്ഷിക്കും"
 }
