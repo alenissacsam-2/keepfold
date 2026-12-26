@@ -181,6 +181,9 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'click': {
         // the browser hit-tests a running view transition (a theme wash, a fade between places), not the page under it: a click in that time hits nothing, so wait it out as a patient user would
         try { await ev(`new Promise((r) => { const t0 = performance.now(), h = document.documentElement; const f = () => (!h.dataset.vt || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
+        // a dialog or sheet that was just answered keeps its scrim over the page for its exit fade (it takes pointer events until it is gone): a person
+        // clicks the next control after it, so wait it out too (a slow runner reaches this click inside the fade)
+        try { await ev(`new Promise((r) => { const t0 = performance.now(); const f = () => (!document.querySelector('.scrim[data-ending-style]') || performance.now() - t0 > 4000 ? r(0) : setTimeout(f, 20)); f(); })`); } catch (e) { /* not up yet */ }
         // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
         let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
         [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
