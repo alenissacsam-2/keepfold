@@ -1,3 +1,4 @@
+import { confirmRestart } from '../restartConfirm';
 import { CircleAlert, Download } from 'lucide-react';
 import { Btn, Icon, Pill } from '../kit';
 import { PrivateLock } from '../shell/Privacy';
@@ -31,7 +32,7 @@ export function UpdateChip() {
   const body = <><Icon icon={Download} size={16} /><span className="ks-update-label">{label}</span></>;
   return (
     <Tip label={title} side="bottom">
-      {installer ? <Btn sm className="ks-update" onClick={() => void applyUpdate()}>{body}</Btn> : <Btn sm className="ks-update" href="#settings/status">{body}</Btn>}
+      {installer ? <Btn sm className="ks-update" onClick={() => confirmRestart(applyUpdate)}>{body}</Btn> : <Btn sm className="ks-update" href="#settings/status">{body}</Btn>}
     </Tip>
   );
 }

@@ -7574,6 +7574,16 @@
     ],
     "plural": false
   },
+  "Keepfold closes, installs the update and reopens when it is done. AI apps connected to Keepfold may need a restart.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/restartConfirm.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold did not know you yet on that day.": {
     "where": [
       "app"
@@ -13773,6 +13783,16 @@
     ],
     "plural": false
   },
+  "Restart Keepfold to update?": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/restartConfirm.tsx"
+    ],
+    "plural": false
+  },
   "Restart it after connecting it.": {
     "where": [
       "app"
@@ -13789,6 +13809,7 @@
     ],
     "files": [
       "src/dash/Notices.tsx",
+      "src/restartConfirm.tsx",
       "src/screens/updates.tsx"
     ],
     "plural": false

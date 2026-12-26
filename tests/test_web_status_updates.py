@@ -364,12 +364,21 @@ def test_a_prepared_update_offers_restart_and_programs_in_use_ask_first(tmp_path
         [
             ev(UPD_ROWS),
             click("#updates .k-btn[data-variant=primary]"),
+            until(DIALOG_OPEN),
+            ev("document.querySelector('.dialog-title').textContent"),
+            click("#confirm-no"),
+            wait(300),
+            ev(POSTS),
+            click("#updates .k-btn[data-variant=primary]"),
+            until(DIALOG_OPEN),
+            click("#confirm-ok"),
             wait(300),
             ev(POSTS),
         ],
     )
     clean(out)
-    rows, posts = out["v"]
+    rows, _, title, cancelled, _, posts = out["v"]
+    assert title == "Restart Keepfold to update?" and cancelled == []
     assert (
         rows[1][:4]
         == [

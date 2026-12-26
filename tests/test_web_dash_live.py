@@ -457,6 +457,14 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_sits
             ),
             E("post", "window.__stub['/api/update/apply'] = { ok: true }; 1"),
             click("#view-home .ks-update"),
+            U("ask", "!!document.querySelector('.dialog-title')"),
+            E("ask_text", "document.querySelector('.dialog-title').textContent"),
+            E("before", "window.__calls.filter((c) => c.includes('update')).length"),
+            click("#confirm-no"),
+            E("after_cancel", "window.__calls.filter((c) => c.includes('update')).length"),
+            click("#view-home .ks-update"),
+            U("ask2", "!!document.querySelector('#confirm-ok')"),
+            click("#confirm-ok"),
             U("toast", "!!document.querySelector('.toast')"),
             E("toast_text", "document.querySelector('.toast').textContent"),
             E("calls", "window.__calls.filter((c) => c.includes('update'))"),
@@ -472,6 +480,7 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_sits
         and v["chip"][3] is True
         and v["settings"] == "#settings"
     )
+    assert v["ask_text"] == "Restart Keepfold to update?" and v["before"] == v["after_cancel"] == 0
     assert "Keepfold is closing to install the update" in v["toast_text"] and v["calls"] == [
         "POST /api/update/apply"
     ]

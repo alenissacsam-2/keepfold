@@ -1,3 +1,4 @@
+import { confirmRestart } from '../restartConfirm';
 import { useEffect, useState } from 'react';
 import { Panel, Button, CopyButton, ExtLink } from '../settings/ui';
 import { HoldBtn, Row as SettingsRow } from '../kit';
@@ -75,7 +76,7 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
     const rd = u.ready;
     rows.push(
       <SettingsRow key="r" label={t('Keepfold {version} is ready', { version: rd.version })} detail={rd.command ? t('Run this in a terminal to update:') : t('Downloaded and checked. Keepfold closes, installs it and reopens.')}
-        actions={<>{notes(rd.notes_url)}{!rd.command && <Button variant="primary" onClick={() => job('/api/update/apply', {})}>{t('Restart to update')}</Button>}</>} />,
+        actions={<>{notes(rd.notes_url)}{!rd.command && <Button variant="primary" onClick={() => confirmRestart(() => job('/api/update/apply', {}))}>{t('Restart to update')}</Button>}</>} />,
     );
     if (rd.command) rows.push(<Cmd key="c" c={rd.command} />);
   }
