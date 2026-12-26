@@ -22,4 +22,4 @@ The plugin sends nothing to any server by itself. The only automatic network cal
 Your notes stay in a folder you pick. The apps you connect see what Keepfold hands them. See docs/PRIVACY.md in the repository.
 
 ## Limits
-Keepfold is in beta until 1.0. Please open an issue at https://github.com/alenissacsam-2/keepfold/issues.
+Please open an issue when something breaks: https://github.com/alenissacsam-2/keepfold/issues.

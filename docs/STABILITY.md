@@ -2,7 +2,7 @@
 
 **Your notes are plain files you own. Within Keepfold 1.x, every change only adds.**
 
-Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Until 1.0, anything here can still change. The MCP contract and the vault format stamp already have tests that fail when they change.
+This page is the promise for 1.0 and every 1.x after it. The MCP contract and the vault format stamp already have tests that fail when they change.
 
 "Only adds" means a new optional key, a new event kind, a new command or a new optional argument. Nothing is renamed, retyped or taken away. Taking something away follows the [deprecation rule](#deprecation) below.
 
@@ -88,7 +88,7 @@ That does not cover lines an AI app writes about you. They are saved at once, bu
 
 ## Versions
 
-From 1.0, Keepfold follows semantic versioning. Patch releases fix bugs, minor releases add things, and only major releases remove them. Before 1.0, a minor release may change things.
+From 1.0, Keepfold follows semantic versioning. Patch releases fix bugs, minor releases add things, and only major releases remove them.
 
 ## Reporting a break
 
