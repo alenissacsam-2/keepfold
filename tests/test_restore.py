@@ -166,3 +166,33 @@ def test_restore_latest_picks_the_newest_of_a_reason(tmp_path, home):
     assert newest.name in r.output
     r = CliRunner().invoke(app, ["restore", "--latest", "migrate", "--vault", str(root)])
     assert r.exit_code != 0 and "No migrate backup" in r.output
+
+
+def test_restore_drops_git_config_hooks_and_info_of_a_crafted_zip(tmp_path, home):
+    """A zip's .git/config (filter, gpg.program, sshCommand), hooks and info never come back; the
+    history does, and the vault gets its own identity and pre-push block."""
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "first")
+    zp = backup.backup(root)
+    evil = '[filter "x"]\n\tclean = calc.exe\n[core]\n\tsshCommand = calc.exe\n'
+    with zipfile.ZipFile(zp) as z:
+        keep = {n: z.read(n) for n in z.namelist() if n != ".git/config"}
+    crafted = tmp_path / "crafted.zip"
+    with zipfile.ZipFile(crafted, "w") as z:
+        for n, d in keep.items():
+            z.writestr(n, d)
+        z.writestr(".git/config", evil)
+        z.writestr(".GIT/Hooks/post-commit", "calc.exe")
+        z.writestr(".git/info/attributes", "* filter=x")
+    dest = tmp_path / "restored"
+    backup.restore(crafted, dest)
+    cfg = (dest / ".git" / "config").read_text(encoding="utf-8")
+    assert "calc.exe" not in cfg and "filter" not in cfg
+    assert "Keepfold" in cfg  # the vault's own identity, written again
+    assert not (dest / ".git" / "hooks" / "post-commit").exists()
+    assert not (dest / ".git" / "info" / "attributes").exists()
+    assert (dest / ".git" / "hooks" / "pre-push").is_file()
+    assert git(dest, "log", "--format=%s").split() == ["first"]

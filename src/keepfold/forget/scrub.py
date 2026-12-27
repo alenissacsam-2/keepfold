@@ -30,6 +30,13 @@ MARK = "[forgotten]"
 FOLD, KEEP = tombstone.FOLD, tombstone.KEEP
 
 
+UNREAD = [0]  # files a sweep could not read (not UTF-8, not JSON): `sweep._walk` counts and resets
+
+
+def unread() -> None:
+    UNREAD[0] += 1
+
+
 def _scrub(v, pat: re.Pattern | None, hashes=frozenset(), keep=frozenset()):
     """`v` with each match of `pat` in a string replaced by MARK, a string that is one of
     `hashes` replaced (in a list: dropped) and a dict entry keyed by a match dropped; the
@@ -54,6 +61,7 @@ def _lines(path: Path, fix, needles=None) -> tuple[str, int] | None:
     try:
         text = path.read_bytes().decode("utf-8")
     except OSError, UnicodeDecodeError:
+        unread()  # its words cannot be checked: the receipt says so
         return None
     if needles is not None and not any(n in text.casefold() for n in needles):
         return None

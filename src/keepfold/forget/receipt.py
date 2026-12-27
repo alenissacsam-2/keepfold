@@ -259,6 +259,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     stuck = removed.pop("index_left", 0)
     held = removed.pop("tombstone", 0)
     fresh = removed.pop("orphans_left", 0)
+    unread = removed.pop("unread", 0)
     removed = {**removed, "rules": len(rules)}
     own, chat = matching._texts(target.texts, target.names, target.more, target.known)
     pat = matching._pattern(own, target.refs)
@@ -284,6 +285,12 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
         left.append(
             f"{fresh} temp file{'s' * (fresh != 1)} of a write still running hold it; they are "
             "deleted by the next forget once they are over 10 minutes old."
+        )
+    if unread:
+        left.append(
+            f"{unread} file{'s' * (unread != 1)} in .keepfold or your Keepfold pages could not be "
+            "read (not UTF-8 text, or damaged JSON), so Keepfold could not check them; they may "
+            "still hold it. Open them yourself, or delete the damaged ones."
         )
     if stuck:
         left.append(STUCK_INDEX)

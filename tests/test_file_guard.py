@@ -371,3 +371,26 @@ def test_a_command_writing_the_guards_own_files_is_denied(vault, home, cmd):
 def test_a_command_reading_the_guards_own_files_passes(vault, home, cmd):
     on(vault)
     assert call("Bash", home, command=cmd) == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "keepfold guard off",
+        "uv run keepfold guard off",
+        "uv run keepfold.exe backup --to D:/x",
+        "python -m keepfold export context",
+        "KEEPFOLD restore a.zip b",
+        '"keepfold" restore a.zip b',
+    ],
+)
+def test_guard_blocks_the_cli_that_switches_it_off_or_copies_the_vault(vault, command):
+    on(vault)
+    assert denied(call("Bash", vault, command=command))
+    assert denied(call("PowerShell", vault, command=command))
+
+
+def test_guard_allows_other_keepfold_commands(vault):
+    on(vault)
+    for c in ("keepfold find notes", "uv run keepfold --help", "keepfold_backup x"):
+        assert call("Bash", vault, command=c) == ""

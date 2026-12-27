@@ -20,6 +20,9 @@ __all__ = (
     "VECTOR_DBS",
     "_dbs",
     "private_files",
+    "private_words",
+    "without_words",
+    "OWN_TEXT",
     "_walk",
     "_git_files",
     "_size",
@@ -80,6 +83,37 @@ def private_files(root: Path) -> set[Path]:
     return {(root / path).resolve() for path, _ in pages} | {
         (root / str(n["fields"]["source"])).resolve() for _, n in pages if n["fields"].get("source")
     }
+
+
+# Keepfold's own text files and folders: they quote the names of what the learner studied, so a
+# --no-private zip drops their lines that name a private subject (`without_words`)
+OWN_TEXT = ("log.md", "Today.md", "inbox.md", "index.md", RECALL_LOG)
+OWN_DIRS = (*Vault.dirs("session"), *Vault.dirs("rollup"))
+MIN_WORD = (
+    3  # shortcut: a shorter id or title would drop most lines; the event log still strips them
+)
+
+
+def private_words(root: Path, hide: set[str]) -> tuple[str, ...]:
+    """The ids of the hidden subjects and the ids and titles of the private pages of `root`,
+    lower-cased: what a line of Keepfold's own files must not carry into a --no-private zip."""
+    from keepfold import ask
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    v = Vault(root)
+    pages = ask.private_pages(v, Index(v, Catalog.load(v))).items()
+    words = {*hide, *(i for i, _ in pages), *(str(n["title"]) for _, (_, n) in pages)}
+    return tuple(sorted(w.casefold() for w in words if len(w) >= MIN_WORD))
+
+
+def without_words(data: bytes, words: tuple[str, ...]) -> bytes:
+    """`data` (a text file) without the lines that hold one of `words` (lower-case)."""
+    text = data.decode("utf-8", "replace")
+    keep = (
+        ln for ln in text.splitlines(keepends=True) if not any(w in ln.casefold() for w in words)
+    )
+    return "".join(keep).encode("utf-8")
 
 
 # the event fields that hold the learner's words (events.TEXT_LIMITS and payload)

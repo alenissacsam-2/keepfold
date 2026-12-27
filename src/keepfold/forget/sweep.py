@@ -135,6 +135,7 @@ def _sweep_own_pages(vault: Vault, targets: _Targets, ledger_pages: list[Path]) 
     mine = [
         *(root / f for f in OWN_FILES),
         *(p for d in OWN_DIRS for p in (root / d).rglob("*.md")),
+        *(root / ".keepfold" / "backups").glob("dashboard*.html"),  # the old dashboard's copies
     ]
     chat_pages = [*(p for d in CHAT_DIRS for p in (root / d).glob("*.md")), *ledger_pages]
     pairs = [(p, targets.pat) for p in mine]
@@ -242,6 +243,7 @@ def _walk(vault: Vault, event, targets: _Targets) -> dict:
     rest by `targets.pat` (`chat_pat` for chats) and `hashes`; `needles` skip files unread.
     Counts."""
     ledger = chat_stores._ledger_pages(vault)  # before the events are rewritten: a warm parse
+    scrub.UNREAD[0] = 0
     out = {"events": _sweep_events(vault, event, targets.needles)}
     out["pages"] = _sweep_own_pages(vault, targets, ledger)
     _sweep_queued_rows(vault, targets.pat, targets.hashes)
@@ -249,6 +251,7 @@ def _walk(vault: Vault, event, targets: _Targets) -> dict:
     out |= _sweep_orphans(vault, targets)
     if targets.chat_pat is not None:
         out.update(_sweep_chats(vault, targets.chat_pat, targets.chat_needles))
+    out["unread"] = scrub.UNREAD[0]
     return {k: n for k, n in out.items() if n}
 
 
@@ -263,6 +266,7 @@ def _sweep_page(vault: Vault, p: Path, pat: re.Pattern) -> bool:
     try:
         text = p.read_bytes().decode("utf-8")
     except OSError, UnicodeDecodeError:
+        scrub.unread()
         return False
     if change(text) == text:
         return False
@@ -282,7 +286,8 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles) -> bool:
             if needles is not None and not any(n in raw.casefold() for n in needles):
                 return None
             data = json.loads(raw)
-        except OSError, ValueError:
+        except OSError, ValueError:  # UnicodeDecodeError is one
+            scrub.unread()
             return None
         return None if (out := scrub._scrub(data, pat, hashes)) == data else out
 
