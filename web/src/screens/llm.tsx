@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { AppLogo } from '../logos';
 import { Progress } from '@base-ui/react/progress';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from '../kit';
 import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
@@ -161,7 +161,7 @@ function Model({ d }: { d: Data }) {
                     {c.size && <span className="callno" id={lm('s', i)}>{c.size}</span>}
                   </span>
                   <span className="lm-state" id={lm('t', i)}>
-                    <span className="lm-dl"><Check size={16} strokeWidth={2} aria-hidden="true" />{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
+                    <span className="lm-dl">{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
                     {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
                   </span>
                 </ChoiceCard>
