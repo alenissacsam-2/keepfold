@@ -259,6 +259,19 @@ class _RankingMixin:
             [i for _, i in self._win("fts MATCH ?", (match,), limit, "rank")] if limit > 0 else []
         )
 
+    def df_histogram(self) -> list[tuple[int, int]]:
+        """[(doc count, how many terms have it)] over the whole shared index, df ascending, from
+        fts5vocab (withheld pages are not taken off: E-RARE's decile rule is this rough)."""
+        self._fresh()
+        with self._store.lock:
+            db = self._store.db
+            db.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, fts, row)"
+            )
+            return db.execute(
+                "SELECT doc, count(*) FROM temp.vocab GROUP BY doc ORDER BY doc"
+            ).fetchall()
+
     def vocab(self, terms) -> tuple[int, dict[str, int]]:
         """(the pages this view shows, {term: how many of them hold it}) for the index terms in
         `terms`: X-ray's word counts. The shared index counts every page, so the withheld ones

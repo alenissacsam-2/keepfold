@@ -281,14 +281,10 @@ RARE_PER_TERM = 3  # pages one rare term pins
 
 
 def _decile_df(index: Index) -> int:
-    """The df under which the vault's rarest RARE_DECILE of terms fall, from fts5vocab (the
-    store's own count: pages a view withholds are not taken off, a rule this rough needs no
-    more). IDF falls as df rises, so the top-decile IDF is the df at the bottom decile."""
-    index.vocab(())  # makes temp.vocab
-    with index._store.lock:
-        rows = index._store.db.execute(
-            "SELECT doc, count(*) FROM temp.vocab GROUP BY doc ORDER BY doc"
-        ).fetchall()
+    """The df under which the vault's rarest RARE_DECILE of terms fall, from the index's term
+    counts (the store's own count: pages a view withholds are not taken off, a rule this rough
+    needs no more). IDF falls as df rises, so the top-decile IDF is the df at the bottom decile."""
+    rows = index.df_histogram()
     total, seen = sum(c for _, c in rows), 0
     for df, c in rows:
         seen += c
