@@ -11,7 +11,8 @@ import importlib
 # arm name -> {"module:CONSTANT": value}; "default" is today's behaviour (no change)
 RANK, FUSION = "keepfold.semantic.rank", "keepfold.semantic.fusion_table"
 ARMS: dict[str, dict[str, object]] = {
-    "default": {},
+    "default": {},  # what the code does now (E-S18: PAIR_ARM "entity")
+    "off": {f"{RANK}:PAIR_ARM": "off"},  # before E-S18
     # A: the cover rule's share, 0.5 today
     "cov34": {f"{FUSION}:MIN_KW_COVER": 0.34},
     "cov40": {f"{FUSION}:MIN_KW_COVER": 0.40},

@@ -213,8 +213,14 @@ def _cover(
 
 
 def term_sets(index: Index, query: str) -> list[set[str]]:
-    """The pages that hold each of the query's terms (`query_words._terms`), in term order."""
-    return [set(index.fts_ids(t)) if t else set() for t in query_words._terms(query)]
+    """The pages that hold each of the query's terms (`query_words._terms`), in term order. The
+    last query's sets are kept per index generation (the cover and the E-S18 pair read the same
+    ones); callers only read them."""
+    terms = query_words._terms(query)
+    slot = index.memo("term_sets_last", lambda: [None])
+    if slot[0] is None or slot[0][0] != terms:
+        slot[0] = (terms, [set(index.fts_ids(t)) if t else set() for t in terms])
+    return slot[0][1]
 
 
 def pair_pages(

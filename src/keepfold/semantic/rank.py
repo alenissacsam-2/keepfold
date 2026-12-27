@@ -124,10 +124,11 @@ RARE_ARM = "off"
 # E-S18 (docs/benchmarks/prereg/E-S18.md): the two facts of a multi-hop question each hold only
 # some of its terms, so under the cosine floor neither passes the cover rule. "off" (today); "top":
 # of the PAIR_TOP best keyword pages, two that jointly hold MIN_KW_COVER of the terms both pass the
-# rule; "entity": the same, the partner a page that shares a rare name with it
+# rule; "entity" (the default since E-S18): the same, the partner a page that shares a rare name
+# with it
 # (`hit_slots._entities`). With PAIR_LIFT such a page's cosine counts as the floor, so it ranks with
 # the pages that reach it. Only a query whose cosine counts is touched.
-PAIR_ARM = "off"
+PAIR_ARM = "entity"
 PAIR_TOP = 4
 PAIR_LIFT = False
 

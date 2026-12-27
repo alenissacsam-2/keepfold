@@ -64,8 +64,8 @@ def hits(idx, arm, q=Q, lift=False, top=4, emb=embed):
         rank.PAIR_ARM, rank.PAIR_LIFT, rank.PAIR_TOP = old
 
 
-def test_the_flags_default_to_today():
-    assert (rank.PAIR_ARM, rank.PAIR_LIFT) == ("off", False)
+def test_the_flags_default_to_the_entity_arm():
+    assert (rank.PAIR_ARM, rank.PAIR_TOP, rank.PAIR_LIFT) == ("entity", 4, False)
 
 
 def test_each_fact_alone_is_under_the_cover_rule(idx):
