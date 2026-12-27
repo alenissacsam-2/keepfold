@@ -3210,7 +3210,8 @@
   },
   "Copy crash report": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ErrorBoundary.tsx"
