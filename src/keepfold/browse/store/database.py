@@ -8,6 +8,7 @@ import json
 import sqlite3
 from contextlib import closing, contextmanager
 
+from keepfold import localstate
 from keepfold.vault import Vault, sqlite_ro_uri
 
 __all__ = [
@@ -75,21 +76,20 @@ _INDEXES = (("visits_day", "visits(day, ts)"), ("visits_tkey", "visits(tkey)"))
 
 def exists(vault: Vault) -> bool:
     """Whether the vault has a browsing store file."""
-    return (vault.root / PATH).is_file()
+    return localstate.at(vault.root, PATH).is_file()
 
 
 def connect(vault: Vault, *, memory: bool = False) -> sqlite3.Connection:
     """The store, its tables made when missing. `memory`: an in-memory copy (a dry run writes
     nothing to disk)."""
-    p = vault.root / PATH
+    p = localstate.at(vault.root, PATH)
     if memory:
         con = sqlite3.connect(":memory:")
         if p.is_file():
             with closing(sqlite3.connect(sqlite_ro_uri(p), uri=True)) as src:
                 src.backup(con)
     else:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(p, timeout=5)
+        con = localstate.connect(vault.root, PATH, timeout=5)
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("PRAGMA synchronous=NORMAL")
     con.execute("PRAGMA busy_timeout=5000")
@@ -134,7 +134,7 @@ def version(vault: Vault) -> tuple:
     out = []
     for suffix in ("", "-wal"):
         try:
-            st = (vault.root / (PATH + suffix)).stat()
+            st = localstate.at(vault.root, PATH + suffix).stat()
             out += [st.st_size, st.st_mtime_ns]
         except OSError:
             out += [0, 0]

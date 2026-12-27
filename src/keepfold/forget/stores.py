@@ -11,7 +11,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from keepfold import cachedir, prefetch, tombstone
+from keepfold import cachedir, localstate, prefetch, tombstone
 from keepfold.vault import Vault
 
 from . import applied, chat_stores
@@ -199,7 +199,11 @@ def _stores(root: Path, rels) -> list[Path]:
     (`semantic.stores`: the fast model's under its own name, another's with its tag)."""
     from keepfold import semantic
 
-    return [p for r in rels for p in (semantic.stores(root, r) if r in VECTOR_DBS else [root / r])]
+    return [
+        p
+        for r in rels
+        for p in (semantic.stores(root, r) if r in VECTOR_DBS else localstate.all_at(root, r))
+    ]
 
 
 def _compact(path: Path) -> bool:
@@ -210,7 +214,10 @@ def _compact(path: Path) -> bool:
     try:
         with closing(chat_stores._db(path)) as con:
             _truncate(
-                con, path.parents[1] if path.parent.name == ".keepfold" else cachedir.vault_of(path)
+                con,
+                path.parents[1]
+                if path.parent.name == ".keepfold"
+                else localstate.vault_of(path) or cachedir.vault_of(path),
             )
             con.execute("VACUUM")
             return _truncate(con)

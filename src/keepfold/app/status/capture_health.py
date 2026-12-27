@@ -97,9 +97,10 @@ def _count_texts(counts: tuple) -> list[str]:
 
 def _ledger_counts(root: Path, vault) -> tuple[int, int]:
     """(chats read, chats still waiting) from the night ledger's extract pass."""
+    from keepfold import localstate
     from keepfold.night import extract, ledger
 
-    if not (root / ledger.PATH).is_file():
+    if not localstate.at(root, ledger.PATH).is_file():
         return 0, 0
     led = ledger.Ledger(vault)
     try:

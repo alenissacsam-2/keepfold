@@ -6,14 +6,18 @@ chat-import lock."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from keepfold import localstate
 from keepfold.vault import ID_RE, Vault
 
 from . import scrub
+
+log = logging.getLogger(__name__)
 
 __all__ = (
     "STATE",
@@ -122,10 +126,21 @@ def _drop_night(vault: Vault, items: list[str]) -> int:
     from keepfold.night import ledger, nli
 
     nli.forget(vault, items)  # Its app-only store of flags with a private page
-    if not (vault.root / NIGHT).is_file():
-        return 0
-    with closing(ledger.Ledger(vault)) as led:
-        return led.forget(items)
+    n, now = 0, localstate.at(vault.root, NIGHT)
+    for p in localstate.all_at(vault.root, NIGHT):  # now, an old-path leftover, an orphan's
+        if p == now:
+            with closing(ledger.Ledger(vault)) as led:
+                n += led.forget(items)
+            continue
+        try:  # another copy: the SQL `Ledger.forget` runs
+            with closing(_db(p)) as con:
+                n += sum(
+                    con.execute("DELETE FROM items WHERE item = ?", (ledger.key(i),)).rowcount
+                    for i in dict.fromkeys(items)
+                )
+        except sqlite3.Error as e:
+            log.warning("forget: %s not cleaned: %s", p, e)
+    return n
 
 
 def _db(path: Path) -> sqlite3.Connection:
@@ -137,11 +152,17 @@ def _db(path: Path) -> sqlite3.Connection:
 def _drop_state(vault: Vault, keys: list[str], mark: bool) -> int:
     """chat_import's records of `keys`: deleted (the swept transcript is read again from the
     start), or with `mark` replaced by {"adopted": "forgotten"}. Rows changed."""
-    p = vault.root / STATE
-    if not keys or not p.is_file():
+    copies = localstate.all_at(vault.root, STATE)  # now, an old-path leftover, an orphan's
+    if not keys or not copies:
         return 0
+    with _chat_lock(vault):
+        return sum(_drop_state_in(p, keys, mark) for p in copies)
+
+
+def _drop_state_in(p: Path, keys: list[str], mark: bool) -> int:
+    """`_drop_state` in one copy of the store."""
     n = 0
-    with _chat_lock(vault), closing(_db(p)) as con:
+    with closing(_db(p)) as con:
         for k in keys:
             if mark:  # the sig stays: unchanged it is not read; changed, `adopted` skips it
                 n += con.execute(
@@ -159,11 +180,14 @@ def _drop_state(vault: Vault, keys: list[str], mark: bool) -> int:
 
 def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
     """Copies left in chat_import's records (a Claude Code chat's summary): replaced."""
-    p = vault.root / STATE
-    if not p.is_file():
-        return 0
+    with _chat_lock(vault):  # now, an old-path leftover, an orphan's
+        return sum(_scrub_state_in(p, pat) for p in localstate.all_at(vault.root, STATE))
+
+
+def _scrub_state_in(p: Path, pat: re.Pattern) -> int:
+    """`_scrub_state` in one copy of the store."""
     n = 0
-    with _chat_lock(vault), closing(_db(p)) as con:
+    with closing(_db(p)) as con:
         for key, data in con.execute("SELECT key, data FROM files").fetchall():
             try:
                 rec = json.loads(data)

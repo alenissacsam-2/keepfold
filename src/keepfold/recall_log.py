@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 from ulid import ULID
 
-from keepfold import atomic, logwriter, seams, semantic
+from keepfold import atomic, localstate, logwriter, seams, semantic
 from keepfold.vault import Vault
 
 FILE = ".keepfold/recall-log.jsonl"
@@ -59,7 +59,7 @@ def rows(vault: Vault) -> list[dict]:
     if not seams.allowed(vault.root, "read"):  # the rows hold queries and page ids
         return []
     logwriter.flush(vault)  # this process's queued rows first
-    path = vault.root / FILE
+    path = localstate.at(vault.root, FILE)
     out = []
     for line in atomic.read_text(path).splitlines():
         try:

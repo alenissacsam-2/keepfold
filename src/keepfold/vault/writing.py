@@ -386,6 +386,7 @@ class WriteMixin:
             self.root,
             self.root / ".keepfold",
             cachedir.where(self.root)[1],  # where the caches live now: a crash left a temp file
+            *([own] if (own := self.state_folder()) else []),  # and this device's state
             *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
         ]
 
@@ -442,8 +443,11 @@ class WriteMixin:
         `.keepfold/` are git-ignored local caches and views, never committed, so they skip the
         secret scan (scanning an 18.8 MB dashboard took ~10 s at 5k pages)."""
         p = self._contained(path)
-        if not p.is_relative_to(self.root / ".keepfold") and not p.is_relative_to(
-            self.cache_folder()
+        own = self.state_folder()
+        if not (
+            p.is_relative_to(self.root / ".keepfold")
+            or p.is_relative_to(self.cache_folder())
+            or (own and p.is_relative_to(own))
         ):
             scan_secrets(text)
         with self.lock():

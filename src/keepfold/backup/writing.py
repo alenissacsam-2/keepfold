@@ -14,7 +14,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from keepfold import seams, taint, vault_format
+from keepfold import localstate, seams, taint, vault_format
 from keepfold.seal import SealedWriter, X25519Recipient
 from keepfold.vault import Vault, VaultError, sqlite_ro_uri
 
@@ -86,10 +86,14 @@ def _add_db_snapshot(z: zipfile.ZipFile, db: Path, name: str) -> None:
 
 
 def _add_chats(z: zipfile.ZipFile, root: Path) -> None:
-    """Zip the local chat history under `.keepfold-extra/chats/`."""
-    for p in sorted((root / paths.CHAT_DIR).glob("*.jsonl")):
-        if not paths.CHAT_FILE.fullmatch(p.name):
+    """Zip the local chat history under `.keepfold-extra/chats/`: this device's state folder
+    first (keepfold.localstate), then the vault's own `.keepfold/browse/chat`, a name once."""
+    folders = [localstate.at(root, paths.CHAT_DIR), root / paths.CHAT_DIR]
+    seen: set[str] = set()
+    for p in (p for f in dict.fromkeys(folders) for p in sorted(f.glob("*.jsonl"))):
+        if not paths.CHAT_FILE.fullmatch(p.name) or p.name in seen:
             continue
+        seen.add(p.name)
         # deleted since the listing
         with suppress(FileNotFoundError):
             z.write(p, paths.CHATS_PREFIX + p.name)
@@ -112,6 +116,9 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
     # deny_domains name sites the user keeps private, so it carries no settings
     if plan.private and (text := settings_carry._settings_text(taint.config())):
         z.writestr(paths.SETTINGS_MEMBER, text)
+    for p, name in plan.extra:
+        with suppress(FileNotFoundError):  # deleted since the plan
+            z.write(p, name)
     if plan.with_chats:
         _add_chats(z, root)
     if gone:

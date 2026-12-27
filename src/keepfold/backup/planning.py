@@ -7,10 +7,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from keepfold import cachedir, quarantine
+from keepfold import cachedir, localstate, quarantine
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault
 
 from . import paths
@@ -42,6 +42,7 @@ DBS = (
 )
 
 VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
+RECALL_LOG = ".keepfold/recall-log.jsonl"  # recall_log.FILE
 
 
 def _dbs(root: Path) -> list[str]:
@@ -58,10 +59,13 @@ def _dbs(root: Path) -> list[str]:
 
 
 def db_source(root: Path, db: Path) -> Path:
-    """Where the store `db` (a vault path from the plan) is now: in the vault, or in this
-    device's cache folder. The zip keeps the vault path, so a restore brings it back to the
-    vault, from where it moves out at the next open."""
-    return cachedir.at(root, db.relative_to(root).as_posix())
+    """Where the store `db` (a vault path from the plan) is now: in the vault, in this
+    device's cache folder, or in its state folder (keepfold.localstate). The zip keeps the
+    vault path, so a restore brings it back to the vault, from where it moves out at the next
+    open."""
+    rel = db.relative_to(root).as_posix()
+    own = localstate.is_state(rel.removeprefix(localstate.PREFIX))
+    return localstate.at(root, rel) if own else cachedir.at(root, rel)
 
 
 def private_files(root: Path) -> set[Path]:
@@ -139,6 +143,8 @@ class _Plan:
     skip_files: set[Path]
     files: list[Path]
     dbs: list[Path]
+    # (file, zip member) of what lives outside the vault and is zipped as a plain file
+    extra: list[tuple[Path, str]] = field(default_factory=list)
 
     @property
     def git(self) -> Path:
@@ -193,6 +199,8 @@ def _exclusions(
         *(() if private else private_files(root)),
         *quarantine.found(root),
     }
+    if localstate.state_dir(root):  # a leftover at the old path is merged at the next start
+        skip_files.add(kf / "recall-log.jsonl")  # (the plan zips the one in the state folder)
     return skip_dirs, skip_files, dbs
 
 
@@ -201,13 +209,21 @@ def _plan(root: Path, private: bool, with_chats: bool, dest: Path, tmp: Path) ->
     skip_dirs, skip_files, dbs = _exclusions(root, private, dest, tmp)
     git, gitignore = root / ".git", root / ".gitignore"
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))
-    return _Plan(root, private, with_chats, dest, skip_dirs, skip_files, files, dbs)
+    mine = localstate.at(root, RECALL_LOG)
+    extra = [(mine, RECALL_LOG)] if mine != root / RECALL_LOG and mine.is_file() else []
+    return _Plan(root, private, with_chats, dest, skip_dirs, skip_files, files, dbs, extra)
 
 
 def _check_space(dest_dir: Path, plan: _Plan) -> None:
     """Refuse when `dest_dir` has less free space than twice the size of what is to be zipped."""
     dbs = [db_source(plan.root, db) for db in plan.dbs]
-    sizes = [*plan.files, plan.gitignore, *dbs, *(plan.git_files() if plan.private else ())]
+    sizes = [
+        *plan.files,
+        plan.gitignore,
+        *dbs,
+        *(p for p, _ in plan.extra),
+        *(plan.git_files() if plan.private else ()),
+    ]
     need = 2 * sum(map(_size, sizes))
     if (free := shutil.disk_usage(dest_dir).free) < need:
         raise paths._refuse(

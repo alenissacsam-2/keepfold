@@ -41,6 +41,7 @@ from keepfold import (
     flags,
     goal_board,
     intent,
+    localstate,
     planner,
     recall_log,
     said_did,
@@ -166,6 +167,12 @@ def _names(folder: str, dirs: bool) -> list[str]:
         return []
 
 
+def _at(root: Path, rel: str) -> Path:
+    """Where `rel` is now: this device's state folder or the cache folder, else the vault."""
+    own = localstate.is_state(rel.removeprefix(".keepfold/"))
+    return localstate.at(root, rel) if own else cachedir.at(root, rel)
+
+
 def _stat(path: str) -> tuple[int, int] | None:
     try:
         st = os.stat(path)
@@ -194,14 +201,14 @@ def _scan(root: Path, day: str, notes: dict | None = None) -> dict:
             kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
             for kind in Vault.KIND_DIRS
         }
-    db = os.path.join(r, *store.PATH.split("/"))
+    db = str(localstate.at(root, store.PATH))
     # the store of the model search uses (a switch moves to another file); saves
     # land in its -wal
     vec = str(cachedir.at(root, semantic.store_rel(semantic.CACHE, semantic.active_model(root))))
     return {
         "events": tuple(_events(r)),
         "notes": notes,
-        **{k: _stat(str(cachedir.at(root, f))) for k, f in FILES.items()},
+        **{k: _stat(str(_at(root, f))) for k, f in FILES.items()},
         "vectors": _stat(vec),
         "vectors_wal": _stat(vec + "-wal"),
         "browse": (_stat(db), _stat(db + "-wal")),

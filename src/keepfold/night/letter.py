@@ -28,7 +28,7 @@ import logging
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
-from keepfold import render, review, rollups, topics, undo
+from keepfold import localstate, render, review, rollups, topics, undo
 from keepfold.events import EventLog, local_day, parse_ts
 from keepfold.night import health, ledger, record
 from keepfold.night import lint as night_lint
@@ -114,7 +114,7 @@ def _filed(fold: undo.Fold, evs: list[dict]) -> dict[str, set]:
 def _rows(vault) -> list[dict] | None:
     """The extract pass's ledger rows; None before the night's first run (no ledger) or when
     it cannot be read. Never creates the ledger."""
-    if not (vault.root / ledger.PATH).is_file():
+    if not localstate.at(vault.root, ledger.PATH).is_file():
         return None
     try:
         led = ledger.Ledger(vault)
@@ -144,7 +144,7 @@ RATE_RUNS = 5  # the newest extract runs that read chats, which set the seconds 
 def _eta(vault, left: int) -> str:
     """ ", about 20 min left" from the extract pass's measured seconds per chat; "" until a run
     that read chats is on record (or when nothing is left)."""
-    if not left or not (vault.root / ledger.PATH).is_file():
+    if not left or not localstate.at(vault.root, ledger.PATH).is_file():
         return ""
     try:
         led = ledger.Ledger(vault)

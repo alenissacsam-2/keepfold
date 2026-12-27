@@ -7,7 +7,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from keepfold import cachedir
+from keepfold import cachedir, localstate
 from keepfold.events import EventLog
 from keepfold.vault import Vault
 
@@ -21,6 +21,13 @@ __all__ = (
 
 
 STORE_FIX = "Run `keepfold index rebuild` to build it again from your pages."
+# this device's own state at its old place in the vault (keepfold.localstate; literals)
+OLD_STATE = (
+    "browse/store.db",
+    "chat-import.sqlite",
+    "night.sqlite",
+    "recall-log.jsonl",
+)
 
 
 def _memory_row(name: str, store) -> tuple[str, str, str, str]:
@@ -75,6 +82,74 @@ def _where_row(root: Path) -> tuple[str, str, str, str]:
         return "PASS", "Cache location", f"in the vault's {folder.name} folder", ""
     detail = f"on this computer, in {folder} (not synced with the vault)"
     return "PASS", "Cache location", detail, ""
+
+
+def _state_rows(root: Path) -> list[tuple[str, str, str, str]]:
+    """Where this computer's own data (browsing store, local Chat history, chat-import state,
+    night ledger, recall log) lives (keepfold.localstate), and what is wrong with it: still in
+    a synced vault, a move that stopped, copies left at the old place, folders of no vault."""
+    from keepfold import pids, sync_copies
+
+    name = "Device data location"
+    place, folder = localstate.where(root)
+    ptr = localstate.read_ptr(root) or {}
+    why = f" ({ptr['why']})" if ptr.get("why") else ""
+    if place == "local":
+        rows = [("PASS", name, f"on this computer, in {folder} (not synced with the vault)", "")]
+        left = [
+            rel
+            for rel in (*OLD_STATE, "browse/chat")
+            if (root / ".keepfold" / rel).exists()
+            and (rel != "browse/chat" or any((root / ".keepfold" / rel).glob("*.jsonl")))
+        ]
+        if left:
+            rows.append(
+                (
+                    "WARN",
+                    name,
+                    "copies are left in the vault: " + ", ".join(left),
+                    "An older Keepfold wrote them; they are merged into this computer's data at "
+                    "the next start.",
+                )
+            )
+    elif place == "migrating":
+        pid = ptr.get("mover_pid")
+        if isinstance(pid, int) and pids.alive(pid):
+            rows = [("PASS", name, "being moved out of the vault right now", "")]
+        else:
+            rows = [
+                (
+                    "WARN",
+                    name,
+                    "a move out of the vault stopped part way",
+                    "Run `keepfold migrate`; the vault's own copies are untouched until it ends.",
+                )
+            ]
+    elif service := sync_copies.sync_service(root):
+        rows = [
+            (
+                "WARN",
+                name,
+                f"this computer's own data is in {service}'s folder, inside the vault{why}",
+                "It holds browsing and chat text and live SQLite files a sync tool can corrupt. "
+                "Run `keepfold migrate`, or move the vault out of the synced folder.",
+            )
+        ]
+    else:  # in the vault, as before: no row (a PASS here would be noise on every vault)
+        rows = []
+    orphans = [d for d in localstate.dirs(root) if d != folder]
+    if orphans:
+        rows.append(
+            (
+                "WARN",
+                name,
+                "folders of this vault's data that nothing points to: "
+                + ", ".join(d.name for d in orphans),
+                f"They are in {localstate.base()}; `keepfold forget` sweeps them too. Delete "
+                "one when you no longer need it.",
+            )
+        )
+    return rows
 
 
 def _leftover_rows(root: Path, file: Path) -> list[tuple[str, str, str, str]]:
@@ -141,7 +216,7 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
     store = IndexStore(Vault(root))  # decides the mode from the folder; opens no file
     file = cachedir.at(root, ".keepfold/" + index_ro.DB_FILE)
     rows = [_memory_row(name, store)] if store.mode == "memory" else _disk_rows(name, root, file)
-    rows += [_where_row(root), *_leftover_rows(root, file)]
+    rows += [_where_row(root), *_state_rows(root), *_leftover_rows(root, file)]
     if deep and store.mode == "disk" and file.is_file():
         rows.append(_integrity_row(store))
     return rows

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import cachedir, logwriter, tombstone
+from keepfold import cachedir, localstate, logwriter, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
 from keepfold.vault.writing import _stale_tmp
 
@@ -46,7 +46,12 @@ SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are name
 # watch-files.json keys each watched file by its path, and a dropped key would read the file as
 # new and bring a forgotten page back (`left` says so). The old index-snapshot.json is swept like
 # any cache now (no core code reads it; ee's team spaces still write one until brief H)
-UNSWEPT = ("watch-files.json", "log-checkpoints.jsonl")  # the checkpoints hold hashes, no text
+UNSWEPT = (  # the checkpoints hold hashes, no text; the local-state folder's two are bookkeeping
+    "watch-files.json",
+    "log-checkpoints.jsonl",
+    "owner.json",
+    "moved.json",
+)
 ORPHAN_AGE_S = 600  # a temp file younger than this may be a writer running now
 
 
@@ -152,9 +157,11 @@ def _sweep_queued_rows(vault: Vault, pat, hashes) -> None:
 
 
 def _sweep_caches(vault: Vault, targets: _Targets) -> int:
-    """The JSON and JSONL caches of `.keepfold/` and of this device's cache folder
-    (keepfold.cachedir). Caches changed."""
-    return sum(_sweep_cache_dir(vault, d, targets) for d in cachedir.dirs(vault.root))
+    """The JSON and JSONL caches of `.keepfold/`, of this device's cache folder (keepfold.cachedir)
+    and of its state folders (keepfold.localstate: the recall log, the local Chat history).
+    Caches changed."""
+    folders = [*cachedir.dirs(vault.root), *localstate.dirs(vault.root)]
+    return sum(_sweep_cache_dir(vault, d, targets) for d in folders)
 
 
 def _sweep_cache_dir(vault: Vault, cache: Path, targets: _Targets) -> int:
@@ -177,7 +184,12 @@ def _tmp_files(root: Path):
     folder, `.keepfold/`, this device's cache folder and `.keepfold/tmp`; old is over
     ORPHAN_AGE_S."""
     old_cut = time.time() - ORPHAN_AGE_S
-    for folder in (root, *cachedir.dirs(root), root / ".keepfold" / "tmp"):
+    for folder in (
+        root,
+        *cachedir.dirs(root),
+        *localstate.dirs(root),
+        root / ".keepfold" / "tmp",
+    ):
         old = set(_stale_tmp(folder, old_cut))
         for path in _stale_tmp(folder, math.inf):
             yield path, path in old

@@ -110,7 +110,8 @@ def _confirm_data_removal(home: Path, vault, *, yes: bool, yes_backups: bool) ->
     typer.echo(i18n.t("Keepfold's data folders:"))
     for p, n, is_vault in rows:
         typer.echo(
-            f"  {p.name:<12} {appdata.human(n):>9}" + ("  (your vault: kept)" if is_vault else "")
+            f"  {p.name:<12} {appdata.human(n):>9}"
+            + ("  (your vault: kept)" if is_vault else "  (kept)" if p.name in appdata.KEPT else "")
         )
     if not rows:
         typer.echo("  none")

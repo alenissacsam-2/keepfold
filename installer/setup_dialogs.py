@@ -50,7 +50,11 @@ def ask_app_data(root, title: str, opts: argparse.Namespace) -> None:
     from tkinter import ttk
 
     home = Path.home() / ".keepfold"
-    rows = [(p, n) for p, n, v in appdata.folders(home, appdata.config_vault(home)) if not v]
+    rows = [
+        (p, n)
+        for p, n, v in appdata.folders(home, appdata.config_vault(home))
+        if not v and p.name not in appdata.KEPT  # this computer's own data stays
+    ]
     data = sum(n for p, n in rows if p.name != appdata.BACKUPS)
     bak = sum(n for p, n in rows if p.name == appdata.BACKUPS)
     if not rows:

@@ -29,6 +29,7 @@ import logging
 import threading
 from collections.abc import Callable
 
+from keepfold import localstate
 from keepfold.vault import Vault, VaultError
 
 log = logging.getLogger(__name__)
@@ -152,7 +153,7 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
                 for rel, rows in files.items():
                     if not (rows := [r for r in rows if id(r) in live]):
                         continue
-                    path = vault.root / rel
+                    path = localstate.at(vault.root, rel)  # under the lock: a mover flips it there
                     old = path.read_text("utf-8").splitlines() if path.is_file() else []
                     vault.write_text(
                         path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)])) + "\n"

@@ -10,7 +10,7 @@ import re
 import threading
 from datetime import UTC, datetime
 
-from keepfold import chats, seams
+from keepfold import chats, localstate, seams
 from keepfold.vault import Vault
 
 __all__ = [
@@ -48,7 +48,7 @@ _LIVE_LOCK = threading.Lock()  # the stream thread writes _live while the page l
 def _path(vault: Vault, id: str):
     if not isinstance(id, str) or not ID_RE.fullmatch(id):
         raise ValueError("not a chat id")
-    return vault.root / DIR / f"{id}.jsonl"
+    return localstate.at(vault.root, f"{DIR}/{id}.jsonl")
 
 
 def _now() -> str:
@@ -99,19 +99,16 @@ def _save(vault: Vault, id: str, msgs: list, keep: bool) -> None:
             while len(_live) > 50:
                 _live.pop(next(iter(_live)))
             return
-    vault.write_text(
-        _path(vault, id),
-        "".join(  # a <private> span stays in memory only
-            json.dumps(
-                {**m, "text": chats.drop_private(m["text"])}
-                if isinstance(m.get("text"), str)
-                else m,
-                ensure_ascii=False,
-            )
-            + "\n"
-            for m in msgs
-        ),
+    text = "".join(  # a <private> span stays in memory only
+        json.dumps(
+            {**m, "text": chats.drop_private(m["text"])} if isinstance(m.get("text"), str) else m,
+            ensure_ascii=False,
+        )
+        + "\n"
+        for m in msgs
     )
+    with vault.lock():  # the path is resolved under the lock: a mover flips it there
+        vault.write_text(_path(vault, id), text)
 
 
 def _summary(id: str, msgs: list) -> dict | None:
@@ -148,7 +145,7 @@ def _file_summary(vault: Vault, id: str) -> dict | None:
 def list(vault: Vault) -> list:  # shadows the builtin on purpose: chat.list
     """[{id, title (the first question cut to TITLE characters), updated, count}], newest
     first."""
-    folder = vault.root / DIR
+    folder = localstate.at(vault.root, DIR)
     ids = (
         {p.stem for p in folder.glob("*.jsonl") if ID_RE.fullmatch(p.stem)}
         if folder.is_dir()
@@ -176,7 +173,7 @@ def delete(vault: Vault, id: str) -> bool:
 
 def delete_all(vault: Vault) -> int:
     """Delete every chat, memory-only ones too; how many went."""
-    folder = vault.root / DIR
+    folder = localstate.at(vault.root, DIR)
     with _LIVE_LOCK:
         n = len(_live)
         _live.clear()

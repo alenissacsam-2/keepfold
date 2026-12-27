@@ -33,7 +33,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 
-from keepfold import cachedir
+from keepfold import cachedir, localstate
 
 WRITES = ".keepfold/writes"  # 8 random bytes `Vault._track` replaces at every page write
 
@@ -208,8 +208,8 @@ def marker(core) -> tuple:
         _stat(v.root / catalog.CATALOG),
         _stat(v.root / toolkit.PATH),  # the skills and MCP servers the toolkit block lists
         _stat(v.root / prime.HANDOFF_DIR),
-        _stat(v.root / store.PATH),
-        _stat(v.root / f"{store.PATH}-wal"),
+        _stat(localstate.at(v.root, store.PATH)),
+        _stat(localstate.at(v.root, f"{store.PATH}-wal")),
         _stat(taint._config_path()),
         _stat(semantic.models_dir()),
         _vectors(v.root),

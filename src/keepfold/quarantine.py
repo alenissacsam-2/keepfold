@@ -21,7 +21,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import cachedir
+from keepfold import cachedir, localstate
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +66,8 @@ def _vault(path: Path, vault=None):
 
     if vault is not None:
         return vault
+    if own := localstate.vault_of(path):  # before the `.keepfold` parent: ~/.keepfold is one
+        return Vault(own)
     home = next((p.parent for p in path.parents if p.name == ".keepfold"), None)
     return Vault(home or cachedir.vault_of(path) or path.parent)
 
@@ -134,7 +136,7 @@ def found(root: Path) -> list[Path]:
     """Every moved-aside store under the vault at `root`, its sidecars included, sorted."""
     return sorted(
         p
-        for kf in cachedir.dirs(root)
+        for kf in dict.fromkeys([*cachedir.dirs(root), *localstate.dirs(root)])
         for d in (kf, kf / "browse")
         for p in d.glob("*.damaged-*")
         if p.is_file() and STORE.fullmatch(p.name.removesuffix("-wal").removesuffix("-shm"))

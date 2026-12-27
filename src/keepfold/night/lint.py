@@ -9,7 +9,7 @@ import time
 from collections import Counter
 from datetime import UTC, datetime
 
-from keepfold import lint
+from keepfold import lint, localstate
 from keepfold.events import local_day
 from keepfold.night import ledger
 from keepfold.vault import Vault, read_notes
@@ -21,7 +21,7 @@ REVISIT = 5  # pages a night marks "worth a look again" (lint.worth_a_look)
 
 def rows(vault: Vault) -> list[dict]:
     """The pass's ledger rows ({item, why}); [] before it has run."""
-    if not (vault.root / ledger.PATH).is_file():
+    if not localstate.at(vault.root, ledger.PATH).is_file():
         return []
     led = ledger.Ledger(vault)
     try:

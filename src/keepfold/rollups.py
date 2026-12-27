@@ -31,7 +31,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from keepfold import chat, chat_facts, chat_study, derived, planner, render
+from keepfold import chat, chat_facts, chat_study, derived, localstate, planner, render
 from keepfold.catalog import CATALOG, Catalog
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError
@@ -515,7 +515,7 @@ def _listing(vault: Vault, inputs: bool) -> list:
     r = str(vault.root)
     if not inputs:
         return sorted(x for d in Vault.dirs(KIND) for x in home._md(os.path.join(r, d)))
-    db = os.path.join(r, *store.PATH.split("/"))
+    db = str(localstate.at(vault.root, store.PATH))
     return [
         FORMAT,
         sorted(home._events(r)),

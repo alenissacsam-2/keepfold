@@ -53,9 +53,10 @@ def _ledger(root: Path | None, create: bool):
     """The vault's night ledger, or None (no vault; `create` false and no ledger file yet)."""
     if root is None or not (root / ".keepfold").is_dir():
         return None
+    from keepfold import localstate
     from keepfold.night import ledger
 
-    if not create and not (root / ledger.PATH).is_file():
+    if not create and not localstate.at(root, ledger.PATH).is_file():
         return None
     from keepfold.vault import Vault
 

@@ -11,6 +11,10 @@ import shutil
 from pathlib import Path
 
 BACKUPS = "backups"
+# this computer's own data that used to sit in the vault (keepfold.localstate: browsing store,
+# local Chat history, chat-import state, night ledger, recall log) and the pointers to it: owner
+# data, so an uninstall keeps them like the vault; delete the folders by hand to be rid of them
+KEPT = ("local-state", "state-ptr")
 
 
 def size(p: Path) -> int:
@@ -75,8 +79,8 @@ def folders(home: Path, vault: Path | None) -> list[tuple[Path, int, bool]]:
 
 
 def remove(home: Path, vault: Path | None, say, *, backups: bool) -> bool:
-    """Delete the folders `folders` lists, except vault-related ones, and `backups/` unless
-    `backups`. Locked files are reported and skipped; True when anything stayed."""
+    """Delete the folders `folders` lists, except vault-related ones, `KEPT` and `backups/`
+    unless `backups`. Locked files are reported and skipped; True when anything stayed."""
     stayed = False
 
     def on_err(func, path, exc):  # rmtree's onexc: report and go on
@@ -89,6 +93,8 @@ def remove(home: Path, vault: Path | None, say, *, backups: bool) -> bool:
             say(f"kept {p}: it holds or is your vault")
         elif p.name == BACKUPS and not backups:
             say(f"kept {p}")
+        elif p.name in KEPT:
+            say(f"kept {p}: it holds this computer's own Keepfold data, not a cache")
         else:
             shutil.rmtree(p, onexc=on_err)
             if p.exists():

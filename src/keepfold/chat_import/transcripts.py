@@ -19,6 +19,7 @@ from pathlib import Path
 
 from keepfold import (
     chats,
+    localstate,
     quarantine,
     taint,
 )
@@ -115,19 +116,18 @@ class State:
     "[forgotten]", which never makes a page; only the time to read them again is lost."""
 
     def __init__(self, vault: Vault):
-        p = vault.root / STATE
-        p.parent.mkdir(parents=True, exist_ok=True)
+        p = localstate.at(vault.root, STATE)
         try:
-            self._open(p)
+            self._open(vault, p)
         except sqlite3.DatabaseError as e:  # a damaged cache starts over; a locked one waits
             if not quarantine.torn(e) or not quarantine.heal(
                 p, e, "every chat is read again from its start", vault
             ):
                 raise
-            self._open(p)
+            self._open(vault, p)
 
-    def _open(self, p: Path) -> None:
-        self.db = sqlite3.connect(p, timeout=10, check_same_thread=False)
+    def _open(self, vault: Vault, p: Path) -> None:
+        self.db = localstate.connect(vault.root, STATE, timeout=10, check_same_thread=False)
         try:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("PRAGMA synchronous=NORMAL")

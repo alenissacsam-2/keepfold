@@ -8,7 +8,7 @@ import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from keepfold import cachedir, prefetch, rooms, vault_format
+from keepfold import cachedir, localstate, prefetch, rooms, vault_format
 
 from . import paths
 from .errors import VaultError, invalid
@@ -198,7 +198,11 @@ class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
         if listed and paths.plainly_inside(self.root, p):
             return p
         p = p.resolve()
-        if not (p.is_relative_to(self.root) or p.is_relative_to(self.cache_folder())):
+        if not (
+            p.is_relative_to(self.root)
+            or p.is_relative_to(self.cache_folder())
+            or ((own := self.state_folder()) and p.is_relative_to(own))
+        ):
             raise VaultError("invalid_id", "The path must stay inside the vault.")
         return p
 
@@ -206,6 +210,12 @@ class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
         """This device's folder for the vault's caches (keepfold.cachedir), whether or not they
         are kept there: the one place besides the vault that a write may go to."""
         return cachedir.local_dir(self.root).resolve()
+
+    def state_folder(self) -> Path | None:
+        """This device's folder for the vault's own state (keepfold.localstate) once the stores
+        were moved there, else None: the third place a write may go to."""
+        own = localstate.state_dir(self.root)
+        return own.resolve() if own else None
 
 
 # (room folder, legacy folder) pairs for `logical`, chats included

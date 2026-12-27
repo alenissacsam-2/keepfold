@@ -23,7 +23,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from keepfold import quarantine
+from keepfold import localstate, quarantine
 from keepfold.events import EventLog, parse_ts
 from keepfold.vault import ID_RE, Vault
 
@@ -117,21 +117,20 @@ class Ledger:
     """The night ledger of one vault (module docstring); `close` it when done."""
 
     def __init__(self, vault: Vault):
-        p = vault.root / PATH
-        p.parent.mkdir(parents=True, exist_ok=True)
+        p = localstate.at(vault.root, PATH)
         try:
-            self._open(p)
+            self._open(vault, p)
         except sqlite3.DatabaseError as e:  # a damaged ledger starts over; a locked one waits
             if not quarantine.torn(e) or not quarantine.heal(
                 p, e, "the night ledger is rebuilt from the event log", vault
             ):
                 raise
-            self._open(p)
+            self._open(vault, p)
         if self.meta("schema") is None:  # new, or healed: what the events know comes back
             self._rebuild(vault)
 
-    def _open(self, p: Path) -> None:
-        self.db = sqlite3.connect(p, timeout=10, check_same_thread=False)
+    def _open(self, vault: Vault, p: Path) -> None:
+        self.db = localstate.connect(vault.root, PATH, timeout=10, check_same_thread=False)
         try:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("PRAGMA synchronous=NORMAL")
@@ -317,7 +316,7 @@ def legacy(src) -> dict:
     `src`: a Ledger, or a Vault whose ledger is only read (never created)."""
     if isinstance(src, Ledger):
         v = src.meta("legacy_rr10")
-    elif not (src.root / PATH).is_file():
+    elif not localstate.at(src.root, PATH).is_file():
         return {}
     else:
         led = Ledger(src)
