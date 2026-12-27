@@ -1052,3 +1052,20 @@ def test_dropping_a_held_model_closes_it_when_it_can_be_closed(monkeypatch):
     with plain.use():
         pass
     assert plain.drop(float("inf")) is True
+
+
+def test_a_page_forgotten_while_it_was_embedding_leaves_no_vector_row(root):
+    """B2: the page file goes between the embed and the save (a forget in the meantime), so the
+    batch must not store its row, or the vector of a forgotten page would outlive it."""
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+
+    class Forgets(FakeEmbed):
+        def __call__(self, texts):
+            (root / "notes" / "pasta.md").unlink(missing_ok=True)  # the forget lands mid-embed
+            return super().__call__(texts)
+
+    semantic.vectors(idx, Forgets(), 4)
+    with closing(vecstore.connect(root / semantic.CACHE, create=False)) as con:
+        stored = {i for i, *_ in vecstore.rows(con, 4)}
+    assert "pasta" not in stored and "engines" in stored

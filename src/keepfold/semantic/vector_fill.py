@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import os
 import sqlite3
 import threading
 import time
@@ -373,6 +374,19 @@ def _missing_heads(fill_pass: _Pass) -> list[str]:
     return todo
 
 
+def _save(fill_pass: _Pass, changes: _Changes) -> None:
+    """Store the changed rows, but not those of a page whose file went while it was embedding
+    (a forget in the meantime): the stat is taken as the batch commits, no epoch kept."""
+    path_of = {i: p for p, i in fill_pass.index._ids.items() if i in changes.changed}
+    vector_cache._save(
+        fill_pass.conn,
+        fill_pass.cache,
+        changes.changed,
+        changes.gone,
+        lambda i: i not in path_of or os.path.exists(path_of[i]),
+    )
+
+
 def _due_for_save(fill_pass: _Pass, changes: _Changes) -> bool:
     """Whether this pass saves as it goes and `save_every` seconds have gone since it last did."""
     return (
@@ -384,7 +398,7 @@ def _due_for_save(fill_pass: _Pass, changes: _Changes) -> bool:
 
 def _save_now(fill_pass: _Pass, changes: _Changes) -> None:
     """One short transaction: a stopped pass resumes from the rows saved here."""
-    vector_cache._save(fill_pass.conn, fill_pass.cache, changes.changed, changes.gone)
+    _save(fill_pass, changes)
     changes.changed, changes.gone = set(), []
     changes.last_save = time.monotonic()
 
@@ -482,7 +496,7 @@ def _embed_page_tail(fill_pass: _Pass, changes: _Changes, run: _TailRun, page_id
 def _save_and_read_back(fill_pass: _Pass, changes: _Changes) -> None:
     """Save what is unsaved, then read back what this call and any other process saved."""
     if fill_pass.save and (changes.changed or changes.gone):
-        vector_cache._save(fill_pass.conn, fill_pass.cache, changes.changed, changes.gone)
+        _save(fill_pass, changes)
     if fill_pass.save and changes.dirty:
         try:
             fill_pass.store_stamp = vector_cache._sync(

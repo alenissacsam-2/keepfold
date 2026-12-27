@@ -226,9 +226,12 @@ def _sync(conn, dim: int, store_stamp, cache: dict) -> tuple[tuple, bool]:
     return vecstore.sync(conn, dim, store_stamp, cache, lambda m: tuple(json.loads(m)))
 
 
-def _save(conn, cache: dict, changed: set, gone) -> None:
+def _save(conn, cache: dict, changed: set, gone, alive=None) -> None:
     """Upsert the `changed` pages and delete the `gone` ones; a disposable cache, so a failure
-    is a warning (a later call embeds what is missing)."""
+    is a warning (a later call embeds what is missing). `alive(id)` says whether the page's file
+    is still there: a row whose page was forgotten while it was embedding is not stored."""
+    if alive is not None:
+        changed = {i for i in changed if alive(i)}
     try:
         vecstore.delete(conn, [i for i in gone if i not in cache])  # a changed page: upserted
         # id order, not the set's (PYTHONHASHSEED): rows land in the mapped file in this order,
