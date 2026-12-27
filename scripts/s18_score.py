@@ -72,12 +72,12 @@ def pct(rs: list[Row], stratum: str) -> tuple[float, int]:
 def gain(base: list[Row], arm: list[Row], stratum: str) -> tuple[float, float, float]:
     """Paired mean difference (arm minus base) over `stratum` questions, with the 2.5 and 97.5
     percentiles of a world-cluster bootstrap that resamples worlds within each form."""
-    b = {r[3]: r for r in base if r[2] == stratum}
+    b = {(r[0], r[3]): r for r in base if r[2] == stratum}
     per: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0])
     for r in arm:
-        if r[3] in b:
+        if (r[0], r[3]) in b:
             c = per[(r[1], r[0])]
-            c[0] += r[4] - b[r[3]][4]
+            c[0] += r[4] - b[(r[0], r[3])][4]
             c[1] += 1
     forms: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for k in sorted(per):
@@ -100,12 +100,12 @@ def drops(base: list[Row], arm: list[Row]) -> dict[str, float]:
     return {s: pct(arm, s)[0] - pct(base, s)[0] for s in STRATA_ALL if s != HOP and pct(base, s)[1]}
 
 
-def fit(d: Path, models: list[str]) -> None:
-    data = {m: {a: load(d, m, a, ("dev",)) for a in ARMS} for m in models}
+def fit(d: Path, models: list[str], arms: list[str]) -> None:
+    data = {m: {a: load(d, m, a, ("dev",)) for a in arms} for m in models}
     for m in models:
         print(f"## {m}: pass % per stratum, fit worlds (n S18 = {pct(data[m]['default'], HOP)[1]})")
         print("| arm | " + " | ".join(STRATA_ALL) + " | worst other |")
-        for a in ARMS:
+        for a in arms:
             cells = [
                 f"{pct(data[m][a], s)[0]:.1f}" if pct(data[m][a], s)[1] else "-" for s in STRATA_ALL
             ]
@@ -126,15 +126,15 @@ def fit(d: Path, models: list[str]) -> None:
         print(f"family {fam}: passing {ok}, S18 passes summed {score}, chosen {best}")
 
 
-def held(d: Path, models: list[str]) -> None:
+def held(d: Path, models: list[str], arms: list[str]) -> None:
     for m in models:
-        data = {a: load(d, m, a, ("dev", "heldout")) for a in ARMS}
+        data = {a: load(d, m, a, ("dev", "heldout")) for a in arms}
         base = data["default"]
         print(f"## {m}: held-out, 36 worlds (S18 n = {pct(base, HOP)[1]})")
         print(
             "| arm | S18 pass | gain vs default [95% interval] | worst other (point) | down > 1 |"
         )
-        for a in ARMS:
+        for a in arms:
             g = gain(base, data[a], HOP)
             dr = drops(base, data[a])
             worst = min(dr, key=dr.get)
@@ -142,9 +142,13 @@ def held(d: Path, models: list[str]) -> None:
             interval = f"{100 * g[0]:+.1f} [{100 * g[1]:+.1f}, {100 * g[2]:+.1f}]"
             top = f"{pct(data[a], HOP)[0]:.1f}"
             print(f"| {a} | {top} | {interval} | {worst} {dr[worst]:+.1f} | {bad} |")
+        print("\n| arm | " + " | ".join(STRATA_ALL) + " |")
+        for a in arms:
+            cells = [f"{pct(data[a], s)[0]:.1f}" if pct(data[a], s)[1] else "-" for s in STRATA_ALL]
+            print(f"| {a} | " + " | ".join(cells) + " |")
 
 
-def bench(path: Path, models: list[str]) -> None:
+def bench(path: Path, models: list[str], arms: list[str]) -> None:
     import json
 
     import bench_compare as bc
@@ -170,8 +174,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("mode", choices=("fit", "held", "bench"))
     ap.add_argument("dir", type=Path, help="the arm files' folder, or the bench result file")
     ap.add_argument("--models", default="bge-small,gemma2")
+    ap.add_argument("--arms", default=",".join(ARMS), help="the arm files present")
     a = ap.parse_args(argv)
-    {"fit": fit, "held": held, "bench": bench}[a.mode](a.dir, a.models.split(","))
+    {"fit": fit, "held": held, "bench": bench}[a.mode](
+        a.dir, a.models.split(","), a.arms.split(",")
+    )
     return 0
 
 
