@@ -119,9 +119,24 @@ def bootstrap(diffs: list[float]) -> tuple[float, float]:
     return statistics.fmean(diffs), means[int(0.025 * BOOT_DRAWS)]
 
 
+def run_worlds(files: list[Path], arms: list[str], pack, timings: dict, pack_ms: list[float]):
+    """Every arm over every world; {prompt key: {arm: record}} with the key folder-qualified."""
+    results: dict[str, dict[str, dict]] = {a: {} for a in arms}
+    for path in files:
+        world = json.loads(path.read_text(encoding="utf-8"))
+        tag = f"{path.parent.name}/{path.name}"
+        for spec in arms:
+            mode, lam = _arm(spec)
+            for qid, rec in run_arm(world, mode, lam, pack, timings).items():
+                results[spec][f"{tag}:{qid}"] = rec
+        print(f"{tag}: {len(next(iter(results.values())))} prompts so far", flush=True)
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--worlds", type=Path, required=True, help="a directory of world JSON files")
+    ap.add_argument("--worlds", type=Path, action="append", required=True, help="a world folder")
+    ap.add_argument("--only", default=r".*", help="regex on world file names (e.g. -[12]\\.json$)")
     ap.add_argument("--arms", default="caps,mmr:0.5,mmr:0.7,mmr:0.85,dpp")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit-worlds", type=int, default=0, help="smoke runs: the first N worlds")
@@ -140,42 +155,60 @@ def main(argv: list[str] | None = None) -> int:
         return out
 
     pack.order = timed_order
-    files = sorted(p for p in args.worlds.glob("*-*.json"))
+    pat = re.compile(args.only)
+    files = [p for d in args.worlds for p in sorted(d.glob("*-*.json")) if pat.search(p.name)]
     if args.limit_worlds:
         files = files[: args.limit_worlds]
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-    results: dict[str, dict[str, dict]] = {a: {} for a in arms}
-    for path in files:
-        world = json.loads(path.read_text(encoding="utf-8"))
-        for spec in arms:
-            mode, lam = _arm(spec)
-            for qid, rec in run_arm(world, mode, lam, pack, timings).items():
-                results[spec][qid] = rec
-        print(f"{path.name}: {len(results[arms[0]])} prompts so far", flush=True)
-
-    summary: dict[str, object] = {"worlds": len(files), "arms": {}}
-    base = results[arms[0]]
-    qids = sorted(base)
-    for spec in arms:
-        vals = [results[spec][q]["value"] for q in qids if q in results[spec]]
-        row: dict[str, object] = {"gold_recall_2k": statistics.fmean(vals) if vals else None}
-        if spec != arms[0]:
-            diffs = [results[spec][q]["value"] - base[q]["value"] for q in qids]
-            mean, lb = bootstrap(diffs)
-            row.update({"diff_vs_caps": mean, "lb_vs_caps": lb})
-        summary["arms"][spec] = row
-    summary["prompts"] = len(qids)
-    summary["unmapped_items"] = sum(base[q]["unmapped"] for q in qids)
-    summary["evidence_items"] = sum(base[q]["n"] for q in qids)
-    summary["prime_ms_p95"] = _p95(timings.get("prime_ms", []))
-    summary["pack_ms_p95"] = _p95(pack_ms)
-    summary["timing_note"] = "provisional, loaded box"
+    results = run_worlds(files, arms, pack, timings, pack_ms)
+    summary = {
+        "worlds": [f"{p.parent.name}/{p.name}" for p in files],
+        "arms": {a: _arm_mean(results[a]) for a in arms},
+        "prompts": len(next(iter(results.values()))),
+        "evidence_items": sum(r["n"] for r in results[arms[0]].values()),
+        "unmapped_items": sum(r["unmapped"] for r in results[arms[0]].values()),
+        "prime_ms_p95": _p95(timings.get("prime_ms", [])),
+        "pack_ms_p95": dict.fromkeys(arms) | {"all_arms": _p95(pack_ms)},
+        "timing_note": "provisional, loaded box",
+    }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
         json.dumps({"summary": summary, "per_prompt": results}, indent=1, ensure_ascii=False),
         encoding="utf-8",
     )
     print(json.dumps(summary, indent=1))
+    return 0
+
+
+def _arm_mean(per: dict[str, dict]) -> float | None:
+    vals = [r["value"] for r in per.values()]
+    return statistics.fmean(vals) if vals else None
+
+
+def analyse(fit_path: Path, held_path: Path) -> int:
+    """The prereg's decision: lambda from the fit worlds, then the held-out bars."""
+    fit = json.loads(fit_path.read_text(encoding="utf-8"))["per_prompt"]
+    held = json.loads(held_path.read_text(encoding="utf-8"))["per_prompt"]
+    lam_arms = [a for a in fit if a.startswith("mmr:")]
+    chosen = max(lam_arms, key=lambda a: _arm_mean(fit[a]))
+    fit_means = {a: _arm_mean(fit[a]) for a in fit}
+    keys = sorted(held["caps"])
+
+    def paired(a: str, b: str) -> dict:
+        d = [
+            held[a][k]["value"] - held[b][k]["value"] for k in keys if k in held[a] and k in held[b]
+        ]
+        mean, lb = bootstrap(d)
+        return {"n": len(d), "diff": mean, "lb": lb}
+
+    out = {
+        "fit_means": fit_means,
+        "chosen_lambda_arm": chosen,
+        "held_means": {a: _arm_mean(held[a]) for a in held},
+        "mmr_over_caps": paired(chosen, "caps"),
+        "dpp_over_mmr": paired("dpp", chosen) if "dpp" in held else None,
+    }
+    print(json.dumps(out, indent=1))
     return 0
 
 
@@ -187,4 +220,6 @@ def _p95(xs: list[float]) -> float | None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--analyse":
+        raise SystemExit(analyse(Path(sys.argv[2]), Path(sys.argv[3])))
     raise SystemExit(main())

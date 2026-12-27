@@ -80,3 +80,28 @@ Packing p95 = the wall time of `pack.order` per prompt (the step the arm adds). 
 MMR +0.06 to +0.10 over caps; DPP fails. If MMR ships, the prime golden snapshots
 (`tests/test_prime_golden.py`) are re-baselined in the same commit. If MMR does not clear its
 bar, the MODE switch and the pool code are removed, and the result goes to `prime.md`.
+
+## Amendment 1 (27 Dec, lead decision): fit and held-out split
+
+Written before any fit or held-out score was read (the only score read so far is the `en-1`
+smoke run above, a fit world; no parameter changed after it). This supersedes "Data" and
+"Fitting rule" above where they differ.
+
+- **Fit worlds:** the v5 dev folder files whose names end `-1.json` or `-2.json` (12 worlds:
+  en, hi-deva, hi-roman, ml-mlym, ml-roman, zh-hani, each `-1` and `-2`). Lambda is chosen here,
+  on the fit-world GoldRecall@2k mean, from {0.5, 0.7, 0.85}. Fit prompts are the scorable
+  S1/S4/S17/S20 prompts of these worlds.
+- **Held-out worlds:** the v5 dev folder files ending `-3.json` or `-4.json` (12 worlds) plus
+  the 24 worlds of `memlife/data/v5/heldout` (lead's cherry-pick of `lead/held` 26686313, seed
+  `memlife-sota-heldout-27dec`). Held-out prompts are the scorable S1/S4/S17/S20 prompts of
+  these 36 worlds.
+- **Pooling:** world ids repeat across the two folders, so each prompt key is folder-qualified
+  (`<folder>/<file>:<question id>`). Paired bootstrap over the pooled held-out prompts (10,000
+  draws, seed 0, LB = 2.5th percentile).
+- **Held-out tests:** the chosen lambda arm vs caps (kill bar: LB >= +0.05), and DPP vs the
+  chosen lambda arm (kill bar: LB >= +0.04). The kill bars and the timing bars are unchanged.
+- **Runs:** `scripts/bench_pack.py --worlds memlife/data/v5/dev --only '-[12]\.json$'` (fit,
+  all arms), then the held-out run with arms `caps`, the chosen `mmr:<lambda>` and `dpp` over the
+  two folders; `scripts/bench_pack.py --analyse fit.json held.json` makes the decision.
+- The prompt count is whatever the scorable filter gives on these worlds; the earlier "264"
+  is the all-24-worlds count and is not used for the decision.
