@@ -257,23 +257,22 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
         p,
         [
             ev("window.__stub['/api/job'] = {job: null}; 0"),
-            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
+            click("#llm-model .lm-card:nth-child(1) [role=radio]"),  # picking a model applies it at once
             wait(60),
-            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
-            ev(
-                "document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').getAttribute('aria-busy')"
-            ),
+            click("#llm-model .lm-card:nth-child(1) [role=radio]"),  # the picked one again: nothing new is sent
             ev("window.__posts.length"),
             ev(
                 "window.__hold = false; window.__resolve(); 0"
             ),  # the answer is held until both clicks are in
             wait(600),
             ev(
-                "[window.__posts, document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').getAttribute('aria-busy'), document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').disabled, "
+                "[window.__posts, document.querySelector('#llm-model .lm-card:nth-child(1) [role=radio]').getAttribute('aria-checked'), "
                 + TOASTS
                 + "]"
             ),
             ev("window.__posts.length = 0; 0"),
+            click("#llm-model .lm-card:nth-child(3) [role=radio]"),  # the LM Studio model: Load and Test come on
+            wait(600),
             ev(
                 "[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Load').click(); 0"
             ),
@@ -301,23 +300,22 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
     )
     clean(out)
     v = out["v"]
-    assert v[1] == "true"  # busy (aria-busy) while the answer is awaited, never disabled by it
-    assert v[2] == 1  # the double click sent once, while the answer was held
-    assert v[4] == [
-        [["/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"}]],
-        None,
-        False,
+    assert v[1] == 1  # the double click sent once, while the answer was held
+    assert v[3] == [
+        [["/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"}]],
+        "true",
         ["Saved."],
-    ]
-    assert v[9][0] == [
+    ]  # a picked model applies at once: one post, the radio checked, Saved
+    assert v[8][0] == [
+        ["/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"}],  # the LM Studio pick applies at once
         ["/api/llm/load", {"model": "qwen/qwen3.5-2b"}],
         ["/api/llm/test", {}],
         ["/api/llm/settings", {"enabled": True}],
     ]
-    assert "Local model on." in v[9][1]
+    assert "Local model on." in v[8][1]
     assert (
-        v[11][0] == [["/api/llm/settings", {"background_model": "qwen3.5:4b"}]]
-        and v[11][1][-1] == "Saved."
+        v[10][0] == [["/api/llm/settings", {"background_model": "qwen3.5:4b"}]]
+        and v[10][1][-1] == "Saved."
     )
 
 
@@ -330,7 +328,7 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
         url,
         llm_payload(model="qwen3.5:4b"),
         [
-            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
+            click("#llm-model .lm-card:nth-child(2) [role=radio]"),  # a refused pick goes back to the chosen model
             wait(400),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),
@@ -637,7 +635,7 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             click(".st-more"),
             wait(500),
             none,
-            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
+            click("#llm-model .lm-card:nth-child(2) [role=radio]"),
             wait(500),
             none,
             click("#llm-on [role=switch]"),
