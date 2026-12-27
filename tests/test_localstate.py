@@ -632,7 +632,7 @@ def test_no_handle_outlives_a_tool_call(vroot):
     move never waits on an idle Claude Desktop. (A cached connection would fail this.)"""
     from test_chat_log import serve
 
-    from keepfold import chat_facts, undo
+    from keepfold import chat_facts, logwriter, undo
 
     d = go_local(vroot)
     make_stores(vroot)
@@ -657,6 +657,8 @@ def test_no_handle_outlives_a_tool_call(vroot):
     v = Vault(vroot)
     chat_facts._visit_groups(v, "2026-01-01", "2026-01-02", [], lambda h: True, last=False)
     undo.undo_night(v)
+    # the recall row is written by logwriter's thread after the call answers; wait out its temp file
+    assert logwriter.flush(v)
     assert held() == []
     con = localstate.connect(vroot, ".keepfold/night.sqlite")  # the probe sees a real handle
     try:

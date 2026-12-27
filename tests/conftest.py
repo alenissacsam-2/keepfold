@@ -328,6 +328,17 @@ def _keep_model_settings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _release_index_stores(tmp_path):
+    """An index store a test opened starts a check thread that opens its file 60 s later, and
+    the store stays in the process registry: that open would land inside whichever test runs
+    then on this xdist worker (test_localstate's handle checks). Release this test's stores."""
+    yield
+    from keepfold.index_store import registry
+
+    registry.release_root(tmp_path)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_truststore(monkeypatch):
     """`keepfold model download` injects the OS certificate store into ssl for its process
     (cli._download_setup): in a test worker that would replace ssl.SSLContext for every later
