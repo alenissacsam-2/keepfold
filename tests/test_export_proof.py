@@ -82,3 +82,18 @@ def test_html_escapes_a_script_title_and_has_no_link(root, tmp_path):
 def test_it_refuses_a_path_inside_the_vault(root):
     r = runner.invoke(app, ["export", "proof", "--out", str(root / "p.md"), "--vault", str(root)])
     assert r.exit_code != 0 and not (root / "p.md").exists()
+
+
+def test_a_key_checked_topic_is_labelled_key_checked_not_checked(root, monkeypatch):
+    _grade(root, "arrays-basics", "correct", "imported")
+    real = planner.current_states
+
+    def keyed(*a, **k):
+        states, rest = real(*a, **k)
+        states["arrays-basics"].key_only = True  # as the fold sets it for key-only passes
+        return states, rest
+
+    monkeypatch.setattr(proof_export.planner, "current_states", keyed)
+    row = _rows(root)["Array basics"]
+    assert row.checked == 0 and row.wording == proof_export.WORDING["key"]
+    assert "no checked pass" in row.wording

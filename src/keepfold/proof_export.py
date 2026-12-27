@@ -4,7 +4,8 @@ then show a recruiter or a teacher.
 Per topic: its level (the fold's own label), the checked passes behind it, the last checked
 date and the imported practice counts. A pass is checked when the owner's own click, an
 external score or a kept spot_check settled it; an AI app's verdict and an imported
-submission are practice, not a check. So a topic with no checked pass is "Practiced" at best,
+submission are practice, not a check; a match with a key the AI app wrote is "key-checked",
+also not a check. So a topic with no checked pass is "Practiced" or "Solid (key-checked)" at best,
 never "Solid", and its wording is hedged. Private topics and topics with no evidence are left out.
 The text holds no link, image or script, and the file goes outside the vault.
 """
@@ -25,6 +26,7 @@ from keepfold.vault import Vault
 WORDING = {
     "supported": "Supported: a checked pass backs this level.",
     "hedged": "Hedged: practiced, but no checked pass yet.",
+    "key": "Key-checked: an answer key the AI app wrote matched; no checked pass yet.",
 }
 REVIEW_NOTE = "Review it before you share it."
 
@@ -46,6 +48,12 @@ def _is_checked(e: dict, spot_kept: set[str]) -> bool:
         or (e.get("grader") or {}).get("client") == levels.APP_CLIENT
         or e.get("id") in spot_kept
     )
+
+
+def _wording(supported: bool, st) -> str:
+    if supported:
+        return WORDING["supported"]
+    return WORDING["key" if getattr(st, "key_only", False) else "hedged"]
 
 
 def _evidence(events: list[dict]) -> dict[str, dict]:
@@ -92,7 +100,7 @@ def build_rows(vault: Vault, now: datetime) -> tuple[list[Row], int]:
             Row(
                 entry.title,
                 level,
-                WORDING["supported" if supported else "hedged"],
+                _wording(supported, st),
                 ev["checked"],
                 ev["last"],
                 ev["imported"],

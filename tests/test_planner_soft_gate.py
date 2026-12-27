@@ -69,3 +69,10 @@ def test_two_ai_only_prerequisites_give_one_lead_line(v):
     items = offer(v, cat, states)
     assert [i for i in items if i[2] == CHECK] == [("refresh", "arrays-basics", CHECK)]
     assert {("new", "succ", "Ready to learn"), ("new", "other", "Ready to learn")} <= set(items)
+
+
+def test_a_key_checked_prerequisite_still_gets_the_lead_line(v):
+    """Solid (key-checked): the AI app wrote the key, so one checked answer is still asked."""
+    cat = catalog(v, ("Succ", ["arrays-basics"]))
+    key_only = ConceptState("arrays-basics", "solid", pass_days=2, key_only=True)
+    assert ("refresh", "arrays-basics", CHECK) in offer(v, cat, {"arrays-basics": key_only})

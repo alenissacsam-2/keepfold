@@ -428,7 +428,8 @@ def _lead_check(plan: _Plan, new: list[dict], listed: set[str]) -> list[dict]:
 def _refresh_why(plan: _Plan, exam_clock: dict, concept: str) -> str:
     if concept in exam_clock:
         return exam_clock[concept][1]
-    if getattr(plan.states.get(concept), "ai_only", False):  # Solid, but no answer was checked
+    st = plan.states.get(concept)
+    if getattr(st, "ai_only", False) or getattr(st, "key_only", False):  # no answer was checked
         return "Needs one checked answer"
     if getattr(
         plan.states.get(concept), "solid_after", None
