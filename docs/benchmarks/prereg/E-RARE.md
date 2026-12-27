@@ -115,4 +115,4 @@ than one, since an entity-swapped no-answer question keeps its other content wor
 
 About 12 hours of machine time for LongMemEval (500 haystacks, arms share each import and
 embedding), 3 hours for LoCoMo, minutes for the bench; one heavy job at a time under
-`D:/tmp/pt/bench.lock`.
+a shared bench lock file.
