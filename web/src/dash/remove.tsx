@@ -18,11 +18,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The forget wording the Needs you cards use, for a whole page. */
 export function askRemove(id: string, title: string, done?: () => void) {
+  // the same four "cannot remove" lines as docs/PRIVACY.md ("What it cannot remove") and the receipt
+  const stays = [
+    t("The vault's git history: every old version of the page stays there."),
+    t('Backups: the zips in `.keepfold/backups/` and any made with `keepfold backup --to`.'),
+    t('Raw exports under `raw/` and the export files you imported, wherever you saved them.'),
+    t("What AI apps already received: their own chat histories, memories and Claude Code's transcripts in `~/.claude/projects`."),
+  ];
   confirmDialog({
     title: t('Remove “{title}” from Keepfold?', { title }),
     ok: t('Remove'),
     cancelFirst: true,
-    body: <p>{t('It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.')}</p>,
+    body: (
+      <>
+        <p>{t('It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.')}</p>
+        <p>{t('What Keepfold cannot remove:')}</p>
+        <ul>{stays.map((s) => <li key={s}>{s}</li>)}</ul>
+      </>
+    ),
     run: async () => {
       let receipt: { receipt_lines?: string[]; removed?: number };
       try {
@@ -35,7 +48,9 @@ export function askRemove(id: string, title: string, done?: () => void) {
       if (canMove()) await sleep(EXIT_MS);
       removed.set({ leaving: removed.get().leaving.filter((x) => x !== id), gone: [...removed.get().gone, id] });
       void pollNow(); // the page leaves the data, so every list drops it
-      toast(t('Removed “{title}”. Keepfold cleaned {n} places.', { title, n: String(receipt.removed ?? 0) }), { kind: 'ok', long: true });
+      // the receipt's own lines follow the one-line summary, so what stayed and what was swept is on screen
+      const lines = (receipt.receipt_lines ?? []).join(' ');
+      toast([t('Removed “{title}”. Keepfold cleaned {n} places.', { title, n: String(receipt.removed ?? 0) }), lines].filter(Boolean).join(' '), { kind: 'ok', long: true });
       done?.();
     },
   });
