@@ -159,18 +159,19 @@ def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) ->
     return {"title": NIGHT, "undo": UNDO_NIGHT, "day": last, "events": rows}
 
 
-def view(
-    vault, events: list[dict], now: datetime, tz: tzinfo | None = None, whole_log: bool = False
-) -> dict:
-    """Everything the Tonight tab shows for the Keepfold day of `now` (`tz`: the local zone,
-    the system's by default). `whole_log`: `events` is the vault's whole log, so tomorrow's due
-    list reads the cached fold of it, not a fold of `events` again."""
-    from keepfold import claims, dashboard
+def _count_import(p: dict, counts: Counter) -> None:
+    """Count one import write: a saved chat adds its pages and imports them, any other is one."""
+    # a saved chat is a page added and a chat imported; any other import write, a record
+    saved = p.get("kind") == "chat_saved"
+    n = sum(isinstance(i, str) for i in p.get("pages") or []) if saved else 1
+    counts["added"] += n if saved else 0
+    counts["imported"] += n
 
-    day = local_day(now, tz)
-    todays = [e for e in events if e.get("day") == day]
-    apps = clients(events)
-    turns = chat_turns(day, tz)
+
+def _day_tally(
+    todays: list[dict], turns: list[datetime], apps: dict, tz: tzinfo | None
+) -> tuple[Counter, list[int], Counter]:
+    """Today's counts, hourly activity (events and chat turns) and sources."""
     counts, hours, sources = Counter(), [0] * 24, Counter()
     for e in todays:
         if e.get("session") in apps and e.get("kind") in KINDS - {"open", "close", "resume"}:
@@ -180,11 +181,7 @@ def view(
         counts[w] += 1
         p = _payload(e)
         if w == "import":
-            # a saved chat is a page added and a chat imported; any other import write, a record
-            saved = p.get("kind") == "chat_saved"
-            n = sum(isinstance(i, str) for i in p.get("pages") or []) if saved else 1
-            counts["added"] += n if saved else 0
-            counts["imported"] += n
+            _count_import(p, counts)
         hours[hour_of(parse_ts(e["ts"]), tz)] += 1
         sources[_source(e, apps)] += 1
     for t in turns:
@@ -193,8 +190,13 @@ def view(
         from keepfold import chats
 
         sources[chats.LIVE] += len(turns)
+    return counts, hours, sources
+
+
+def _pulse(hours: list[int]) -> list[dict]:
+    """The 24 Keepfold hours from 04:00, each with its count and its level."""
     lv = levels(hours)
-    pulse = [
+    return [
         {
             "from": f"{(START + i) % 24:02d}:00",
             "to": f"{(START + i + 1) % 24:02d}:00",
@@ -204,8 +206,13 @@ def view(
         for i, n in enumerate(hours)
     ]
 
-    cat = Catalog.load(vault)
-    hide = planner.hidden(vault, cat)
+
+def _learned_rows(
+    vault, events: list[dict], todays: list[dict], apps: dict, hide: set[str], tz: tzinfo | None
+) -> list[dict]:
+    """Today's learned rows, newest first, grouped by the AI session that saved them."""
+    from keepfold import claims
+
     me_private = _private(vault)
     lines = {(r["page"], r["id"]): r["text"] for r in claims.rows(vault)}
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
@@ -234,7 +241,19 @@ def view(
             }
         )
         rows += 1
+    return list(groups.values())
 
+
+def _title(cat: Catalog, i: str | None) -> str:
+    """The plain display title of a catalog id (or the id itself when it is unknown)."""
+    e = cat.entries.get(i) if i else None
+    return plain(e.title if e else (i or ""))
+
+
+def _tomorrow_due(
+    vault, day: str, events: list[dict], cat: Catalog, hide: set[str], whole_log: bool
+) -> tuple[str, list[dict]]:
+    """The day after `day` and the visible concepts due on it, sorted by subject and title."""
     tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
     states, _ = planner.current_states(vault, day, cat, None if whole_log else events)
     due = [
@@ -242,19 +261,37 @@ def view(
         for c, st in states.items()
         if c in cat.entries and c not in hide and st.next_due and str(st.next_due)[:10] == tomorrow
     ]
-
-    def title(i: str | None) -> str:
-        e = cat.entries.get(i) if i else None
-        return plain(e.title if e else (i or ""))
-
     soon = sorted(
-        ({"id": c, "title": title(c), "subject": title(planner._subject(cat, c))} for c in due),
+        (
+            {"id": c, "title": _title(cat, c), "subject": _title(cat, planner._subject(cat, c))}
+            for c in due
+        ),
         key=lambda x: (x["subject"], x["title"]),
     )
+    return tomorrow, soon[:TOMORROW_MAX]
+
+
+def view(
+    vault, events: list[dict], now: datetime, tz: tzinfo | None = None, whole_log: bool = False
+) -> dict:
+    """Everything the Tonight tab shows for the Keepfold day of `now` (`tz`: the local zone,
+    the system's by default). `whole_log`: `events` is the vault's whole log, so tomorrow's due
+    list reads the cached fold of it, not a fold of `events` again."""
+    from keepfold import dashboard
+
+    day = local_day(now, tz)
+    todays = [e for e in events if e.get("day") == day]
+    apps = clients(events)
+    turns = chat_turns(day, tz)
+    counts, hours, sources = _day_tally(todays, turns, apps, tz)
+    cat = Catalog.load(vault)
+    hide = planner.hidden(vault, cat)
+    learned = _learned_rows(vault, events, todays, apps, hide, tz)
+    tomorrow, soon = _tomorrow_due(vault, day, events, cat, hide, whole_log)
     return {
         "day": day,
         "hour": hour_of(now, tz),
-        "pulse": pulse,
+        "pulse": _pulse(hours),
         "night": night(vault, events, now, tz),
         "counts": {
             "added": counts["added"],
@@ -264,8 +301,8 @@ def view(
             "imported": counts["imported"],  # chats and records the app's imports saved today
         },
         "sources": [{"source": s, "n": n} for s, n in sources.most_common(SOURCES_MAX)],
-        "learned": list(groups.values()),
-        "tomorrow": soon[:TOMORROW_MAX],
+        "learned": learned,
+        "tomorrow": soon,
         "tomorrow_day": tomorrow,
         "studies": dashboard.studies(vault, events),
     }

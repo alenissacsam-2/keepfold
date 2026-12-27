@@ -25,8 +25,7 @@
    "cognitive": 1
   },
   "src/keepfold/anki.py": {
-   "cognitive": 3,
-   "cyclomatic": 1
+   "cognitive": 2
   },
   "src/keepfold/ann.py": {
    "positional_args": 1
@@ -134,8 +133,7 @@
    "nested_blocks": 1
   },
   "src/keepfold/duplicates.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
+   "positional_args": 1
   },
   "src/keepfold/edge_history.py": {
    "cognitive": 1
@@ -217,10 +215,9 @@
    "long_functions": 1
   },
   "src/keepfold/loops.py": {
-   "cognitive": 2,
-   "cyclomatic": 3,
-   "long_functions": 2,
-   "positional_args": 1
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "positional_args": 5
   },
   "src/keepfold/mcp_adapter.py": {
    "cognitive": 1
@@ -303,10 +300,6 @@
    "long_functions": 2,
    "nested_blocks": 1
   },
-  "src/keepfold/reflect.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
-  },
   "src/keepfold/reldates.py": {
    "cognitive": 1
   },
@@ -354,9 +347,7 @@
    "cyclomatic": 1
   },
   "src/keepfold/tonight.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1
+   "positional_args": 2
   },
   "src/keepfold/tools/confirm.py": {
    "returns": 1
@@ -411,8 +402,7 @@
    "positional_args": 1
   },
   "src/keepfold/voice_memos.py": {
-   "cognitive": 1,
-   "cyclomatic": 2
+   "positional_args": 1
   },
   "src/keepfold/watch.py": {
    "cognitive": 2,

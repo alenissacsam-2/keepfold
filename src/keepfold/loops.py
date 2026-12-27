@@ -396,6 +396,114 @@ def _known(vault: Vault) -> dict:
     return out
 
 
+def _recent_day(day: dt.date) -> bool:
+    """Whether a note's day is within LOOP_DAYS of today (the local day)."""
+    from keepfold.events import local_day
+
+    return (dt.date.fromisoformat(local_day(dt.datetime.now(dt.UTC))) - day).days <= LOOP_DAYS
+
+
+def _skip_reason(t: dict, exam: bool, r: dict) -> str | None:
+    """The run counter a new to-do is skipped under (unsafe, or past MAX_LOOPS), else None."""
+    from keepfold import claims
+
+    if claims.unsafe(t["line"]):
+        return "loops_unsafe"
+    if not exam and r.get("loops", 0) >= MAX_LOOPS:
+        return "loops_over"
+    return None
+
+
+def _close_loop(vault: Vault, hit: dict) -> None:
+    """Set an open loop's status to done; a page that broke or went meanwhile is left alone."""
+    try:
+        vault.set_field("loop", hit["id"], "status", "done")
+        hit["status"] = "done"
+    except VaultError:  # the loop's page broke or went meanwhile
+        pass
+
+
+def _write_note(vault: Vault, kind: str, nid: str, fields: dict, body: str, r: dict) -> bool:
+    """Create a note a to-do made; False and a loops_unsafe count when the write is refused."""
+    try:
+        vault.create_note(kind, nid, fields, body)
+    except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
+        r["loops_unsafe"] = r.get("loops_unsafe", 0) + 1
+        return False
+    return True
+
+
+def _remember(known: dict, pid: str, origin: str, f: str, rec: dict) -> None:
+    """Index a new loop or assessment under its page and, when it has one, its origin."""
+    known[("p", pid, f)] = rec
+    if origin:
+        known[("o", origin, f)] = rec
+
+
+def _make_assessment(vault, known, taken, t, f, pid, origin, private, r) -> None:
+    """Write the pending assessment an exam-like to-do makes, and index it."""
+    from keepfold import sources
+    from keepfold.catalog import slugify
+
+    fields = {
+        "title": t["title"],
+        "outcome": "pending",
+        "related": [f"[[{pid}]]"],
+        **({"kind": k} if (k := _exam_kind(t["title"])) else {}),
+        **({"date": t["due"]} if t["due"] else {}),
+        **({"private": True} if private else {}),
+    }
+    aid = sources._free_id(vault, (slugify(t["title"]) or "test")[:81].rstrip("-."), taken)
+    body = f"# {t['title']}\n\nFrom [[{pid}]]: {t['line']}\n"
+    if not _write_note(vault, "assessment", aid, fields, body, r):
+        return
+    _remember(known, pid, origin, f, {"id": aid, "status": "pending"})
+    r["loops_exam"] = r.get("loops_exam", 0) + 1
+
+
+def _make_loop(vault, known, taken, t, f, it, pid, origin, private, r) -> None:
+    """Write the open commitment loop a new to-do makes, and index it."""
+    from keepfold import sources
+    from keepfold.catalog import slugify
+
+    fields = {
+        "title": t["title"],
+        "kind": "loop",
+        "loop_type": "commitment",
+        "status": "open",
+        "related": [f"[[{pid}]]"],
+        "date": it.date,
+        **({"due": t["due"]} if t["due"] else {}),
+        **({"private": True} if private else {}),
+    }
+    lid = sources._free_id(vault, (slugify(t["title"]) or "todo")[:81].rstrip("-."), taken)
+    # the loop is private whenever its page is, so the link never leaks it
+    if not _write_note(vault, "loop", lid, fields, f"From [[{pid}]]: {t['line']}\n", r):
+        return
+    _remember(known, pid, origin, f, {"id": lid, "status": "open"})
+    r["loops"] = r.get("loops", 0) + 1
+
+
+def _settle_todo(vault, known, taken, t, it, pid, origin, private, recent, r) -> None:
+    """Settle one to-do: close its loop when ticked, else make its new loop or assessment."""
+    f = _fold(t["title"])
+    hit = known.get(("p", pid, f)) or (origin and known.get(("o", origin, f)))
+    if hit:
+        if t["done"] and hit["status"] == "open":
+            _close_loop(vault, hit)
+        return
+    if t["done"] or not recent:
+        return
+    exam = exam_title(t["title"]) and not PREP_VERB.match(t["title"])
+    why = _skip_reason(t, exam, r)
+    if why:
+        r[why] = r.get(why, 0) + 1
+    elif exam:  # an exam or interview itself is a pending assessment, not a loop
+        _make_assessment(vault, known, taken, t, f, pid, origin, private, r)
+    else:
+        _make_loop(vault, known, taken, t, f, it, pid, origin, private, r)
+
+
 def from_notes():
     """The notes source's hook (sources.Source.made) for one import run or watch pass: each
     note page written or rewritten gives its to-do lines (`todos`) to open loops. A to-do that
@@ -418,85 +526,13 @@ def from_notes():
         found = todos(it.text, day) if day else []
         if not found:
             return
-        from keepfold import claims, sources
-        from keepfold.catalog import slugify
-        from keepfold.events import local_day
-        from keepfold.vault import VaultError
+        from keepfold import sources
 
         known = _known(vault) if known is None else known
-        recent = (dt.date.fromisoformat(local_day(dt.datetime.now(dt.UTC))) - day).days <= LOOP_DAYS
+        recent = _recent_day(day)
         origin = sources.scrub(it.origin) if it.origin else ""
         for t in found:
-            f = _fold(t["title"])
-            hit = known.get(("p", pid, f)) or (origin and known.get(("o", origin, f)))
-            if hit:
-                if t["done"] and hit["status"] == "open":
-                    try:
-                        vault.set_field("loop", hit["id"], "status", "done")
-                        hit["status"] = "done"
-                    except VaultError:  # the loop's page broke or went meanwhile
-                        pass
-                continue
-            if t["done"] or not recent:
-                continue
-            exam = exam_title(t["title"]) and not PREP_VERB.match(t["title"])
-            why = (
-                "loops_unsafe"
-                if claims.unsafe(t["line"])
-                else "loops_over"
-                if not exam and r.get("loops", 0) >= MAX_LOOPS
-                else None
-            )
-            if why:
-                r[why] = r.get(why, 0) + 1
-                continue
-            if exam:  # an exam or interview itself is a pending assessment, not a loop
-                fields = {
-                    "title": t["title"],
-                    "outcome": "pending",
-                    "related": [f"[[{pid}]]"],
-                    **({"kind": k} if (k := _exam_kind(t["title"])) else {}),
-                    **({"date": t["due"]} if t["due"] else {}),
-                    **({"private": True} if private else {}),
-                }
-                aid = sources._free_id(
-                    vault, (slugify(t["title"]) or "test")[:81].rstrip("-."), taken
-                )
-                try:
-                    vault.create_note(
-                        "assessment",
-                        aid,
-                        fields,
-                        f"# {t['title']}\n\nFrom [[{pid}]]: {t['line']}\n",
-                    )
-                except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
-                    r["loops_unsafe"] = r.get("loops_unsafe", 0) + 1
-                    continue
-                known[("p", pid, f)] = rec = {"id": aid, "status": "pending"}
-                if origin:
-                    known[("o", origin, f)] = rec
-                r["loops_exam"] = r.get("loops_exam", 0) + 1
-                continue
-            fields = {
-                "title": t["title"],
-                "kind": "loop",
-                "loop_type": "commitment",
-                "status": "open",
-                "related": [f"[[{pid}]]"],
-                "date": it.date,
-                **({"due": t["due"]} if t["due"] else {}),
-                **({"private": True} if private else {}),
-            }
-            lid = sources._free_id(vault, (slugify(t["title"]) or "todo")[:81].rstrip("-."), taken)
-            try:  # the loop is private whenever its page is, so the link never leaks it
-                vault.create_note("loop", lid, fields, f"From [[{pid}]]: {t['line']}\n")
-            except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
-                r["loops_unsafe"] = r.get("loops_unsafe", 0) + 1
-                continue
-            known[("p", pid, f)] = rec = {"id": lid, "status": "open"}
-            if origin:
-                known[("o", origin, f)] = rec
-            r["loops"] = r.get("loops", 0) + 1
+            _settle_todo(vault, known, taken, t, it, pid, origin, private, recent, r)
 
     return made
 

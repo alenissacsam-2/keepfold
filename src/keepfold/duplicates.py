@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from keepfold import planner, render
-from keepfold.catalog import Catalog, slugify
+from keepfold.catalog import Catalog, Entry, slugify
 from keepfold.index import _edge_targets
 from keepfold.vault import ID_RE, Vault, read_notes
 
@@ -75,71 +75,102 @@ def _best_ratio(
     return best
 
 
-def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int, int]:
-    """(the top `limit` candidate pairs by score, how many candidates in all, how many
-    concepts were compared). `embed` is semantic.load_embedder() or None; never a download."""
-    cat = Catalog.load(vault)
-    hidden = planner.hidden(vault, cat)
-    cons = [
+def _concepts(cat: Catalog, hidden: set[str]) -> list[Entry]:
+    """The visible concepts with well-formed ids."""
+    return [
         e
         for e in cat.entries.values()
         if e.kind == "concept" and e.id not in hidden and ID_RE.fullmatch(e.id)
     ]
-    names = {e.id: {n.casefold(): slugify(n) for n in (e.title, *e.aliases)} for e in cons}
-    toks = {e.id: {t for s in names[e.id].values() for t in s.split("-") if t} for e in cons}
-    mats = {e.id: _matchers(names[e.id]) for e in cons}
+
+
+def _problem_links(vault: Vault, cons: list[Entry]) -> dict[str, set[str]]:
+    """Concept id -> the ids of the problems that link to it."""
     problems: dict[str, set[str]] = {e.id: set() for e in cons}
     for p in read_notes(vault, "problem"):
         for c in _edge_targets(p.fields.get("concepts") or []):
             if c in problems:
                 problems[c].add(p.id)
-    sims = None
-    if embed is not None and len(cons) > 1:
-        v = np.asarray(embed(["; ".join((e.title, *e.aliases)) for e in cons]), np.float32)
-        v /= np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-        sims = v @ v.T
+    return problems
+
+
+def _cosine_matrix(embed, cons: list[Entry]) -> np.ndarray | None:
+    """Pairwise cosine of each concept's "title; aliases"; None without an embedder or a pair."""
+    if embed is None or len(cons) <= 1:
+        return None
+    v = np.asarray(embed(["; ".join((e.title, *e.aliases)) for e in cons]), np.float32)
+    v /= np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+    return v @ v.T
+
+
+def _name_evidence(ratio: float, na: str) -> list[str]:
+    """The name line of the evidence: a normalised match, a similarity, or nothing at all."""
+    if not ratio:
+        return []
+    if ratio == 1.0:
+        return [f"same name after normalising ('{safe(na, 40)}')"]
+    return [f"name similarity {ratio:.2f}"]
+
+
+def _candidate(
+    a: Entry,
+    b: Entry,
+    names: dict[str, dict[str, str]],
+    toks: dict[str, set[str]],
+    mats: dict[str, list[difflib.SequenceMatcher]],
+    problems: dict[str, set[str]],
+    cos: float | None,
+) -> Pair | None:
+    """The scored pair for two concepts, or None when names, tokens and embeddings all miss."""
+    ta, tb = toks[a.id], toks[b.id]
+    jac = len(ta & tb) / len(ta | tb) if ta | tb else 0.0
+    ratio, na = _best_ratio(names[a.id], names[b.id], mats[b.id])
+    if ratio < NAME_RATIO and jac < JACCARD and (cos is None or cos < COSINE):
+        return None
+    shared = problems[a.id] & problems[b.id]
+    ev = _name_evidence(ratio, na)
+    ev.append(f"token overlap {jac:.2f}")
+    score = W_NAME * ratio + W_JACCARD * jac
+    if cos is not None:
+        ev.append(f"embedding cosine {cos:.2f}")
+        score += W_COSINE * max(cos, 0.0)
+    if a.parent and a.parent == b.parent:
+        ev.append(f"same area {a.parent}")
+        score += W_PARENT
+    elif a.domain and a.domain == b.domain:
+        ev.append(f"same domain {a.domain}")
+        score += W_DOMAIN
+    if shared:
+        ev.append(f"{len(shared)} shared problem{'s' if len(shared) > 1 else ''}")
+        score += W_PROBLEMS * min(len(shared), 2) / 2
+    # keep the concept with more linked problems, then more aliases, then the shorter id
+    dst, src = sorted(
+        (a, b), key=lambda e: (-len(problems[e.id]), -len(e.aliases), len(e.id), e.id)
+    )
+    return Pair(src.id, dst.id, round(score, 3), ev, (src.title, dst.title))
+
+
+def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int, int]:
+    """(the top `limit` candidate pairs by score, how many candidates in all, how many
+    concepts were compared). `embed` is semantic.load_embedder() or None; never a download."""
+    cat = Catalog.load(vault)
+    hidden = planner.hidden(vault, cat)
+    cons = _concepts(cat, hidden)
+    names = {e.id: {n.casefold(): slugify(n) for n in (e.title, *e.aliases)} for e in cons}
+    toks = {e.id: {t for s in names[e.id].values() for t in s.split("-") if t} for e in cons}
+    mats = {e.id: _matchers(names[e.id]) for e in cons}
+    problems = _problem_links(vault, cons)
+    sims = _cosine_matrix(embed, cons)
 
     out = []
     # shortcut: every pair is compared (about 3 s for 1,000 concepts); block by token or
     # trigram if the catalog grows past a few thousand.
     for i, a in enumerate(cons):
         for j in range(i + 1, len(cons)):
-            b = cons[j]
-            ta, tb = toks[a.id], toks[b.id]
-            jac = len(ta & tb) / len(ta | tb) if ta | tb else 0.0
-            ratio, na = _best_ratio(names[a.id], names[b.id], mats[b.id])
             cos = float(sims[i, j]) if sims is not None else None
-            if ratio < NAME_RATIO and jac < JACCARD and (cos is None or cos < COSINE):
-                continue
-            shared = problems[a.id] & problems[b.id]
-            ev = (
-                [
-                    f"same name after normalising ('{safe(na, 40)}')"
-                    if ratio == 1.0
-                    else f"name similarity {ratio:.2f}"
-                ]
-                if ratio
-                else []
-            )
-            ev.append(f"token overlap {jac:.2f}")
-            score = W_NAME * ratio + W_JACCARD * jac
-            if cos is not None:
-                ev.append(f"embedding cosine {cos:.2f}")
-                score += W_COSINE * max(cos, 0.0)
-            if a.parent and a.parent == b.parent:
-                ev.append(f"same area {a.parent}")
-                score += W_PARENT
-            elif a.domain and a.domain == b.domain:
-                ev.append(f"same domain {a.domain}")
-                score += W_DOMAIN
-            if shared:
-                ev.append(f"{len(shared)} shared problem{'s' if len(shared) > 1 else ''}")
-                score += W_PROBLEMS * min(len(shared), 2) / 2
-            # keep the concept with more linked problems, then more aliases, then the shorter id
-            dst, src = sorted(
-                (a, b), key=lambda e: (-len(problems[e.id]), -len(e.aliases), len(e.id), e.id)
-            )
-            out.append(Pair(src.id, dst.id, round(score, 3), ev, (src.title, dst.title)))
+            pair = _candidate(a, cons[j], names, toks, mats, problems, cos)
+            if pair is not None:
+                out.append(pair)
     out.sort(key=lambda p: (-p.score, p.dst, p.src))
     return out[: max(limit, 0)], len(out), len(cons)
 
