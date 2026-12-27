@@ -7,6 +7,7 @@ takes plain values, never `rank`'s own types, because `rank` imports this module
 from __future__ import annotations
 
 import heapq
+import math
 from collections.abc import Callable
 
 from keepfold import graph
@@ -30,6 +31,7 @@ __all__ = [
 ]
 
 DECAY = 0.5  # score factor per graph hop
+HEAT_T: float | None = None  # E1.2: diffusion time of the heat-kernel weights (None: DECAY per hop)
 ENTITY_W = 0.5  # entity bridges: a bridge weighs DECAY x this x p, under a 1-hop explicit link
 # "compete" (the default): a bridge takes a free slot only above the spare page it would
 # displace. "reserved" is the alternative: bridges take a linked slot. Reserved displaced the
@@ -89,6 +91,11 @@ def _walk_from(
 ) -> None:
     """Breadth first from one seed: add each page reached to `linked` when its score (the seed's
     x DECAY per hop) beats the one it has."""
+    if HEAT_T is not None:
+        _heat_into(
+            linked, hits, seed_score, _heat_weights(index, seed, hops, quiet=quiet, keep=keep)
+        )
+        return
     decay = DECAY
     seen, frontier = {seed}, [seed]
     for h in range(1, hops + 1):
@@ -100,6 +107,56 @@ def _walk_from(
                 if n not in hits and sc > linked.get(n, (0.0, ""))[0]:
                     linked[n] = (sc, f"{f} ({typ})")
         frontier = nxt
+
+
+def _heat_weights(
+    index: Index,
+    seed: str,
+    hops: int,
+    *,
+    quiet: dict[str, float] | None,
+    keep: Callable[[str], bool] | None,
+) -> dict[str, tuple[float, str]]:
+    """E1.2: {page: (weight, "<parent> (<edge type>)")} for the pages walks of 1..hops steps from
+    `seed` reach: the sum over h of t^h / h! x the random walk's probability of reaching the page in
+    h steps (each edge of a page 1 / degree). That is the heat kernel exp(-t (I - P)) over its
+    seed-retention factor exp(-t). The degree counts every edge, whether or not its far end is
+    dropped (`quiet`, `keep`). Exact for the two hops `recall` allows."""
+    mass, total, via = {seed: 1.0}, {}, {}
+    for h in range(1, hops + 1):
+        nxt: dict[str, float] = {}
+        for f, m in mass.items():
+            edges = dict(links._neighbours(index, f))
+            for n, typ in edges.items():
+                if n != seed and _shown(index, n, quiet, keep):
+                    nxt[n] = nxt.get(n, 0.0) + m / len(edges)
+                    via.setdefault(n, f"{f} ({typ})")
+        for n, m in nxt.items():
+            total[n] = total.get(n, 0.0) + HEAT_T**h / math.factorial(h) * m
+        mass = nxt
+    return {n: (w, via[n]) for n, w in total.items()}
+
+
+def _heat_into(
+    linked: dict[str, _Reached],
+    hits: dict[str, _Hit],
+    seed_score: float,
+    weights: dict[str, tuple[float, str]],
+) -> None:
+    """Add each page of `weights` to `linked` when the seed's score x its weight beats the one it
+    has and it is not a hit."""
+    for n, (w, via) in weights.items():
+        if n not in hits and (sc := seed_score * w) > linked.get(n, (0.0, ""))[0]:
+            linked[n] = (sc, via)
+
+
+def _shown(index: Index, page_id: str, quiet, keep) -> bool:
+    """Whether a walk may reach the page: the index has it, it is not quiet, `keep` accepts it."""
+    return (
+        page_id in index._notes
+        and (quiet or {}).get(page_id) != 0
+        and (keep is None or keep(page_id))
+    )
 
 
 def _unseen_neighbours(
