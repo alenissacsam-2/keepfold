@@ -137,66 +137,107 @@ def safe_name(name) -> str:
     return re.sub(r"[\x00-\x1f\x7f]", "", name)[:120].strip() or "the file"
 
 
-def read(path: Path, name: str) -> File:
-    """Parse the uploaded file at `path` (the person's name for it: `name`); ValueError says
-    what went wrong, in one sentence for the page."""
-    from keepfold import more_sources, semantic
-
-    name = safe_name(name)
+def _checked_suffix(name: str) -> str:
+    """The lower-case suffix of `name`; ValueError unless Keepfold reads that kind of file."""
     suffix = PurePosixPath(name).suffix.lower()
     if suffix not in SUFFIXES:
         raise ValueError("Attach a .pdf, .docx, .txt or .md file.")
-    st = path.stat()
-    if st.st_size > LIMIT[suffix]:
+    return suffix
+
+
+def _check_size(size: int, suffix: str) -> None:
+    """ValueError when a file of `size` bytes is over the most Keepfold reads for `suffix`."""
+    if size > LIMIT[suffix]:
         raise ValueError(
             f"This file is over {LIMIT[suffix] // 2**20} MB, the most Keepfold reads "
             f"from one {suffix} file."
         )
+
+
+def _no_text_message(suffix: str, ocr: int | None) -> str:
+    """Why a PDF or .docx with no text in it has none: an unread scan, or an empty file."""
+    if suffix == ".pdf" and sys.platform != "win32":
+        return SCAN
+    if suffix == ".pdf" and ocr is None:
+        return NO_OCR
+    return WHY["empty"]
+
+
+def _parse_office(raw: bytes, suffix: str) -> tuple[tuple, list[str], int, int | None]:
+    """The child's parse of a PDF or .docx: (the parse, pages, page count, OCR result)."""
+    from keepfold import more_sources
+
+    parse = more_sources._Parser()
+    try:
+        got = parse("pdfpages" if suffix == ".pdf" else "docx", raw)
+    finally:
+        parse.close()
+    if isinstance(got, str):
+        raise ValueError(WHY.get(got, WHY["unreadable"]))
+    parsed = tuple(got)  # Save hands it to the import as the child's parse (more_sources._pdf)
+    if suffix == ".pdf":
+        _, _, pages, total, ocr = got
+    else:
+        pages, total, ocr = [got[2]], 0, 0
+    if not "".join(pages).strip():
+        # ocr None is a PDF with no text and no OCR in the child; a number
+        # means Windows OCR ran and read nothing
+        raise ValueError(_no_text_message(suffix, ocr))
+    return parsed, pages, total, ocr
+
+
+def _decode_text(raw: bytes) -> str:
+    """The text of a .txt or .md upload: UTF-8 with no NUL byte, and not empty."""
+    try:
+        text = raw.decode("utf-8-sig") if b"\0" not in raw else None
+    except UnicodeDecodeError:
+        text = None
+    if text is None:
+        raise ValueError(WHY["not UTF-8 text"])
+    if not text.strip():
+        raise ValueError(WHY["empty"])
+    return text
+
+
+def _cap_chunks(
+    chunks: list[tuple[int, str]], pages: list[str], total: int, suffix: str
+) -> tuple[list[tuple[int, str]], int]:
+    """The chunks to keep (at most MAX_CHUNKS) and `cut`: where the file stopped, or 0."""
+    if len(chunks) > MAX_CHUNKS:
+        chunks = chunks[:MAX_CHUNKS]
+        return chunks, chunks[-1][0]
+    if suffix == ".pdf" and len(pages) < total:  # the child stopped at PAGES_CHARS
+        return chunks, len(pages)
+    return chunks, 0
+
+
+def _embed(chunks: list[tuple[int, str]]) -> np.ndarray | None:
+    """The chunks' vectors from the search model, or None when no local model is running."""
+    from keepfold import semantic
+
+    if (embed := semantic.load_embedder()) is None:
+        return None
+    return semantic.embed_all(embed, [t for _, t in chunks])
+
+
+def read(path: Path, name: str) -> File:
+    """Parse the uploaded file at `path` (the person's name for it: `name`); ValueError says
+    what went wrong, in one sentence for the page."""
+    name = safe_name(name)
+    suffix = _checked_suffix(name)
+    st = path.stat()
+    _check_size(st.st_size, suffix)
     raw = path.read_bytes()
     data, parsed, total, ocr = b"", None, 0, 0
     if suffix in (".pdf", ".docx"):
-        parse = more_sources._Parser()
-        try:
-            got = parse("pdfpages" if suffix == ".pdf" else "docx", raw)
-        finally:
-            parse.close()
-        if isinstance(got, str):
-            raise ValueError(WHY.get(got, WHY["unreadable"]))
-        parsed = tuple(got)  # Save hands it to the import as the child's parse (more_sources._pdf)
-        if suffix == ".pdf":
-            _, _, pages, total, ocr = got
-        else:
-            pages = [got[2]]
-        if not "".join(pages).strip():
-            # ocr None is a PDF with no text and no OCR in the child; a number
-            # means Windows OCR ran and read nothing
-            raise ValueError(
-                SCAN
-                if suffix == ".pdf" and sys.platform != "win32"
-                else NO_OCR
-                if suffix == ".pdf" and ocr is None
-                else WHY["empty"]
-            )
+        parsed, pages, total, ocr = _parse_office(raw, suffix)
     else:
-        try:
-            text = raw.decode("utf-8-sig") if b"\0" not in raw else None
-        except UnicodeDecodeError:
-            text = None
-        if text is None:
-            raise ValueError(WHY["not UTF-8 text"])
-        if not text.strip():
-            raise ValueError(WHY["empty"])
-        data, pages = raw, [text]
+        data, pages = raw, [_decode_text(raw)]
     chunks = chunk(pages)
     if suffix != ".pdf":
         chunks = [(i, t) for i, (_, t) in enumerate(chunks, 1)]
         total = len(chunks)
-    cut = 0
-    if len(chunks) > MAX_CHUNKS:
-        chunks = chunks[:MAX_CHUNKS]
-        cut = chunks[-1][0]
-    elif suffix == ".pdf" and len(pages) < total:  # the child stopped at PAGES_CHARS
-        cut = len(pages)
+    chunks, cut = _cap_chunks(chunks, pages, total, suffix)
     f = File(
         name,
         "page" if suffix == ".pdf" else "part",
@@ -209,8 +250,7 @@ def read(path: Path, name: str) -> File:
         parsed,
         scan=bool(ocr),
     )
-    if (embed := semantic.load_embedder()) is not None:
-        f.vecs = semantic.embed_all(embed, [t for _, t in chunks])
+    f.vecs = _embed(chunks)
     return f
 
 
