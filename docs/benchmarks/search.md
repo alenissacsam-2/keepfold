@@ -275,6 +275,34 @@ The three are `nam-018` ("What did Oya lend me?", lost `oya`), `nam-019` ("What 
 
 **Verdict: harm found: build arms B/C.** No bench question loses a content word, so the effect on the 229 + held-out bench is 0 by this check. But the lists do hold Hindi and Bengali content words (मलाई, हामी, लाई; মই, তাত, সি), and three English name-trap questions lose their name to the Sinhala romanised list, which is the one list on main that still acts on every query. The spec's close condition (no loss and no Hindi / Bengali content word in the lists) is not met. Arms B (gate by the picker's `languages`) and C (intersection) are for the build step; the Sinhala romanised gate (as `ROMAN_MIN`) is the part with measured harm. Not shown: any bench loss for Hindi, Bengali or Assamese, so a build's kill bar on those slices will see no gain, only the name-trap fix and the removal of known content-word drops.
 
+## E-RARE: pinning the pages of a rare query word (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-RARE.md` at commit `f9be7cc1` (the rule, the tagged bench slice `E-RARE-slice.json`, the arms, the kill bar, written before any score was read). A word of the query is **rare** when it is no stopword, has 4 letters or a digit, and 1 to max(5, the df of the vault's top-decile IDF) pages hold it. Arm B: each rare word's top 3 pages (exact BM25, or the phonetic arm's) pass the cosine floor's cover rule, if the page holds one more query word or the query has at most 2 words. Arm C: B, and the best of those pages takes a place in the top `limit`. Both sit behind `semantic.rank.RARE_ARM` (default `"off"`); with no embedder there is no floor, so words-only search is bit-identical in all three (rank dump `bm25` and `fake` with the arm off are byte-equal to origin/main `8fa25e56`; `fake` moves only on queries holding a rare word: `docs/benchmarks/ranks/E-RARE-moved.txt`). The committed dumps in `docs/benchmarks/ranks/` are older than the fixture (211 of its 692 questions; 16 of 211 words-only lines reproduce even on main), so the check was main against this tree. Paired bootstrap, 10,000 draws, seed 0 (`scripts/bench_rare.py`, which calls `bench_compare.compare`). Run files: bench `search-20261227-070137`, `longmemeval-20261227-102808`, `locomo-20261227-105329`.
+
+**The bench fixture** (692 + 220 held-out + 170 no-answer questions as the tree has them now; the rare slice is 548, 179 and 131 of them, 79%, so the non-rare group is small). Kill bar read on the odd + held-out half (nDCG@10, shipped floor):
+
+| Model | Rare slice, A | Arm B | Change, 95% interval | Questions up / down |
+|---|---|---|---|---|
+| Fast (bge-small) | 0.766 | 0.765 | -0.001 [-0.002, +0.000] | 0 / 1 |
+| Fast, arm C | 0.766 | 0.765 | -0.001 [-0.002, +0.001] | 1 / 1 |
+| Best (EmbeddingGemma) | 0.887 | 0.887 | +0.000 | 0 / 0 |
+| fake embedder (harness check) | 0.754 | 0.777 | +0.023 [+0.000, +0.051] | 14 / 12 |
+
+On Fast arm B moved the top 10 of 11 questions and arm C of 41, almost all among pages that were not relevant; the non-rare group did not move. Lowering the floor alone (even-numbered questions, 0.15, 0.25 or 0.35) changes Fast rare / non-rare from 0.696 / 0.510 to 0.712 / 0.573 and Best from 0.822 / 0.747 to 0.770 / 0.693, with or without the arms; it is a rival that costs the no-answer questions, and was not shipped. Fast's no-hit share of answerable held-out questions is 1.84% (A) and 1.38% (B, C); its no-answer Empty is 11 and 10 of 170. Words only is 0.46% no-hit (1 of 217, upper bound 1.38% from 217 questions, which fails the absolute 1.0% bar for arm A itself; the arms change nothing there). Per language, one Punjabi question (17 in the half) moves -0.0217, over the 0.5-point guard, with Holm rejecting nothing.
+
+**LongMemEval-S, 470 + 30 `_abs`** (`chats=true`, limit 10; 467 of the 470 questions hold a rare word in their own vault):
+
+| Fast, surface | A: nDCG@10 / R_any@10 | B and C: nDCG@10 / R_any@10 | Change in nDCG@10, 95% interval | No-hit, answerable | Official-30 `_abs` Empty |
+|---|---|---|---|---|---|
+| search | 0.876 / 0.926 | 0.915 / 0.970 | +0.039 [+0.024, +0.057] (33 up, 5 down) | 31 (6.60%) to 7 (1.49%) | 6 to 1 |
+| recall | 0.875 / 0.951 | 0.902 / 0.981 | +0.027 [+0.014, +0.041] (27 up, 10 down) | 15 (3.19%) to 2 (0.43%) | 7 to 1 |
+
+Arms B and C give the same lists on LongMemEval. Words only does not move on either surface. The pooled non-rare bar cannot be read: 3 questions.
+
+**LoCoMo, 1,536 questions**, Fast: R@10 `search` 0.892 to 0.901 with B (+0.009 [+0.005, +0.014], 18 up, 1 down) and to 0.902 with C (+0.010); `keepfold_recall` 0.918 to 0.922 (B, +0.004 [+0.002, +0.007]) and 0.925 (C, +0.007 [+0.004, +0.011]); the 210 non-rare questions do not move.
+
+**Verdict: neither arm ships; `RARE_ARM` stays `"off"`.** The pre-registered bar fails on three lines: the bench rare-slice gain on Fast is -0.001 (bar +0.02, LB > 0), a one-question Punjabi loss breaks the per-language point guard, and on LongMemEval Fast's official-30 `_abs` Empty falls from 6 to 1 (the bar allows one). The same change that finds the answer session for 24 more LongMemEval questions (no-hit 31 to 7) makes 5 of the 6 unanswerable questions return something, so it needs an abstention gate (E-ABS) before it can ship. Fast's answerable no-hit on this run is 6.60% (31 of 470), not the 6.81% (32) of the spec; the bar line "not up" passes. The expected +0.025 to +0.05 on the bench did not appear: most fixture questions are natural sentences whose rare-word pages already pass the floor or the cover rule (a guess: not measured), and the effect is in long chat haystacks, where the answer page matches a name or a number and little else. Not run: Best on LongMemEval and LoCoMo (CPU cost).
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

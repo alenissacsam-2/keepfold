@@ -393,7 +393,8 @@ def _groups(rare: set[str]) -> list[tuple[str, Callable[[str], bool]]]:
 def locomo_section(path: Path, cfg: Cfg) -> list[str]:
     res = json.loads(path.read_text("utf-8"))
     out = [f"## LoCoMo ({path.name}): {res['questions']} questions", ""]
-    qs = [r for c in res["rows"] for r in c["questions"] if r["gold"]]
+    headline = (1, 2, 3, 4)  # the 1,536 questions competitors headline; 5 (adversarial) is left out
+    qs = [r for c in res["rows"] for r in c["questions"] if r["gold"] and r["cat"] in headline]
     for model in res["models"]:
         for surface in lme.SURFACES:
             out += [f"### {model}, {surface}", "", *HEAD]
