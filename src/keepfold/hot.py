@@ -648,57 +648,79 @@ class Hot:
         if all(k in self._never or self._small(k, limit) for k in keys):
             return None  # FTS5 answers: nothing here can be an entry, so no snapshot to find out
         with self._snapshot() as con:
-            if con is None:
-                return None
-            st = self.load_state(con)
-            if st is None or st.dl is None:  # nothing built yet: queue the big words for the thread
-                for k, (w, p) in zip(keys, parsed, strict=True):
-                    if k not in self._want and k not in self._never and k not in self._skip:
-                        est = self._est(con, k, w, p)
-                        if est is not None and est >= limit:
-                            self._want[k] = est
-                return None
-            plan: list[Any] = []
-            for k, (w, p) in zip(keys, parsed, strict=True):
-                if k in self._never:
-                    return None
-                e = self._entry(con, k)
-                if e is not None:
-                    plan.append(e)
-                    continue
-                est = self._est(con, k, w, p)
-                if est is None:
-                    return None
-                # a word a build found small stays small while its count cannot have grown past
-                # the threshold (every write adds one page at most)
-                if est >= limit and not (
-                    k in self._skip and self._skip[k][0] + st.gen - self._skip[k][1] < limit
-                ):
-                    self._want[k] = est
-                    return None
-                plan.append(None)
-            if all(e is None for e in plan):
-                return None
-            terms = []
-            for k, e in zip(keys, plan, strict=True):
-                if e is None:  # a small word: FTS5's postings of it, inverted
-                    rows = con.execute(
-                        f"SELECT rowid, {bm25_sql('fts')} FROM fts WHERE fts MATCH ?",
-                        (phrase_of(k),),
-                    ).fetchall()
-                    r = np.array([x[0] for x in rows], np.int64)
-                    o = np.argsort(r)
-                    r, sc = r[o], np.array([x[1] for x in rows], np.float64)[o]
-                    f = invert(r, sc, st.rows, st.avgdl, st.dl.get(r)) if len(r) else np.zeros(0)
-                    terms.append(
-                        Term(r.astype(np.int32), f, r[:0].astype(np.int32), np.zeros(0), st.rows)
-                    )
-                    continue
-                got = self._patched(con, st, k, e[0], e[1], e[2])
-                if got is None:
-                    return None
-                terms.append(Term(got[0], got[1], got[2], got[3], st.rows))
+            got = self._scored_terms(con, parsed, keys, limit) if con is not None else None
+        if got is None:
+            return None
+        st, terms = got
         return (score_and if mode == "and" else score_or)(terms, st.dl, st.avgdl)
+
+    def _scored_terms(self, con, parsed, keys, limit):
+        """(state, one Term per word) for the scoring, or None when FTS5 must answer."""
+        st = self.load_state(con)
+        if st is None or st.dl is None:  # nothing built yet: queue the big words for the thread
+            self._queue_big(con, parsed, keys, limit)
+            return None
+        plan = self._plan(con, st, parsed, keys, limit)
+        if plan is None or all(e is None for e in plan):
+            return None
+        terms = self._terms(con, st, keys, plan)
+        return None if terms is None else (st, terms)
+
+    def _queue_big(self, con, parsed, keys, limit) -> None:
+        for k, (w, p) in zip(keys, parsed, strict=True):
+            if k not in self._want and k not in self._never and k not in self._skip:
+                est = self._est(con, k, w, p)
+                if est is not None and est >= limit:
+                    self._want[k] = est
+
+    def _plan(self, con, st: _State, parsed, keys, limit):
+        """Per word: its entry, or None for a small word; None when FTS5 must answer."""
+        plan: list[Any] = []
+        for k, (w, p) in zip(keys, parsed, strict=True):
+            if k in self._never:
+                return None
+            e = self._entry(con, k)
+            if e is not None:
+                plan.append(e)
+                continue
+            est = self._est(con, k, w, p)
+            if est is None:
+                return None
+            # a word a build found small stays small while its count cannot have grown past
+            # the threshold (every write adds one page at most)
+            if est >= limit and not (
+                k in self._skip and self._skip[k][0] + st.gen - self._skip[k][1] < limit
+            ):
+                self._want[k] = est
+                return None
+            plan.append(None)
+        return plan
+
+    def _terms(self, con, st: _State, keys, plan):
+        """One Term per word (a small word inverted from FTS5's postings), or None."""
+        terms = []
+        for k, e in zip(keys, plan, strict=True):
+            if e is None:
+                terms.append(self._small_term(con, st, k))
+                continue
+            got = self._patched(con, st, k, e[0], e[1], e[2])
+            if got is None:
+                return None
+            terms.append(Term(got[0], got[1], got[2], got[3], st.rows))
+        return terms
+
+    @staticmethod
+    def _small_term(con, st: _State, k: str) -> Term:
+        """FTS5's postings of a small word, inverted to the same shape as an entry."""
+        rows = con.execute(
+            f"SELECT rowid, {bm25_sql('fts')} FROM fts WHERE fts MATCH ?",
+            (phrase_of(k),),
+        ).fetchall()
+        r = np.array([x[0] for x in rows], np.int64)
+        o = np.argsort(r)
+        r, sc = r[o], np.array([x[1] for x in rows], np.float64)[o]
+        f = invert(r, sc, st.rows, st.avgdl, st.dl.get(r)) if len(r) else np.zeros(0)
+        return Term(r.astype(np.int32), f, r[:0].astype(np.int32), np.zeros(0), st.rows)
 
     # ---- writes: arm, clear, build, fold the log in, purge --------------------------------------
 

@@ -190,11 +190,9 @@
    "positional_args": 1
   },
   "src/keepfold/hot.py": {
-   "cognitive": 5,
-   "cyclomatic": 1,
-   "nested_blocks": 1,
+   "cognitive": 4,
    "positional_args": 2,
-   "returns": 2
+   "returns": 1
   },
   "src/keepfold/implicit.py": {
    "cognitive": 1,
