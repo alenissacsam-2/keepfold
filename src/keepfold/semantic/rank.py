@@ -6,8 +6,9 @@ arms, applies `page_weights`, then fills the result slots through the graph."""
 from __future__ import annotations
 
 import heapq
+import math
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from operator import itemgetter
 from typing import NamedTuple
@@ -35,6 +36,7 @@ __all__ = [
     "recall",
     "RANK_K",
     "_PRUNE",
+    "RARE_ARM",
     "_top_ids",
     "_own_pages",
     "_rank",
@@ -111,6 +113,10 @@ def recall(
 
 RANK_K = 4  # `_rank` scores this many x limit pages by cosine first, and doubles on a doubt
 _PRUNE = True  # the keyword-only `_rank` weighs hits best raw score first and stops once none can
+# E-RARE (docs/benchmarks/prereg/E-RARE.md): "off"; "B": the top pages of a rare query term pass the
+# cosine floor's cover rule (`keyword_arm.rare_pages`); "C": B and the best of them takes a place in
+# the top `limit` (`_reserve_rare`). Only a query whose cosine counts is touched.
+RARE_ARM = "off"
 
 
 def _top_ids(best: np.ndarray, ids: list, k: int) -> set[str]:
@@ -197,6 +203,8 @@ class _Scoring:
     final_score: Callable[[str, float], float]
     needs_all_cosines: bool  # `explain` and "rrf" read every page's cosine
     can_prune: bool
+    rare_pins: dict[str, float] = field(default_factory=dict)  # E-RARE: pinned page -> score
+    rare_reserve: bool = False  # E-RARE arm C: the best pinned page keeps a place in the top
 
 
 class _Scored(NamedTuple):
@@ -247,6 +255,8 @@ def _rank(
     )
     scored = _score_candidates(scoring)
     score = scored.score
+    if scoring.rare_reserve:
+        _reserve_rare(scoring.rare_pins, score, limit)
     if explain is not None:
         _fill_explain(explain, scoring, scored)
     match_of = partial(_match_kind, scoring, scored.arms)
@@ -318,6 +328,11 @@ def _start_scoring(
         floor = _floor_for(model_fusion, arm, near)
         cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks, plain=plain)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
+    rare = (
+        keyword_arm.rare_pages(index, plain or query, marks, fusion_table.W_PHON)
+        if use_cos and RARE_ARM in ("B", "C")
+        else {}
+    )
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
     shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
@@ -348,6 +363,8 @@ def _start_scoring(
         final_score=_make_final_score(shown, keep, weight_of),
         needs_all_cosines=explain is not None or fuse == "rrf",
         can_prune=_PRUNE and not use_cos and explain is None and fuse != "rrf",
+        rare_pins=rare,
+        rare_reserve=RARE_ARM == "C",
     )
 
 
@@ -548,18 +565,34 @@ def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
     unread, cover, phonetic_cover = scoring.unread, scoring.cover, scoring.phonetic_cover
     # under the floor a page is only a hit through a keyword match of most query terms,
     # so one shared common word ("best") is no hit, while an exact id or title still is
+    pins = scoring.rare_pins  # E-RARE: a rare term's pages need no cover (empty unless RARE_ARM)
     cosine_kept = {i: c for i, c in cosine_raw.items() if c >= scoring.floor}
     keyword_kept = {
         i: v
         for i, v in scoring.keyword_raw.items()
-        if i in cosine_kept or i in unread or cover.get(i, 0.0) >= min_cover
+        if i in cosine_kept or i in unread or i in pins or cover.get(i, 0.0) >= min_cover
     }
     phonetic_kept = {
         i: v
         for i, v in scoring.phonetic_raw.items()
-        if i in cosine_kept or i in unread or phonetic_cover.get(i, 0.0) >= min_cover
+        if i in cosine_kept or i in unread or i in pins or phonetic_cover.get(i, 0.0) >= min_cover
     }
     return _Arms(cosine_kept, keyword_kept, phonetic_kept)
+
+
+def _reserve_rare(pins: dict[str, float], score: dict[str, float], limit: int) -> None:
+    """E-RARE arm C: the best pinned page that scored (`pins` is best first) but is not among the
+    best `limit` takes the last of those places, in `score`: its score goes between the `limit`-1th
+    and the `limit`th page's, and the `limit`th page drops out."""
+    if not (best := next((i for i in pins if score.get(i, 0.0) > 0), None)):
+        return
+    ranked = heapq.nsmallest(
+        limit, (i for i in score if score[i] > 0), key=lambda i: (-score[i], i)
+    )
+    if best in ranked or len(ranked) < limit:
+        return
+    low, high = score[ranked[-1]], score[ranked[-2]] if limit > 1 else score[ranked[-1]]
+    score[best] = low + (high - low) / 2 if high > low else math.nextafter(low, math.inf)
 
 
 def _unweighted_scores(scoring: _Scoring, arms: _Arms) -> Mapping[str, float]:
