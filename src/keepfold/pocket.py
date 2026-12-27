@@ -89,13 +89,8 @@ def export(
 
 def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> dict:
     path = path or v.root / FILE
-    if not path.is_file():
-        raise VaultError("not_found", f"{path} does not exist; run `keepfold pocket export`.")
-    text = path.read_bytes().decode("utf-8")
-    head = _HEAD.search(text)
-    if not head:
-        raise VaultError("invalid_argument", "This is not a pocket review file (no export line).")
-    eid, entries = head.group(1), Catalog.load(v).entries
+    text, eid = _read_export(path)
+    entries = Catalog.load(v).entries
     log = EventLog(v)
     seen = {e.get("key") for e in log.iter_events()}
     n = {"graded": 0, "blank": 0, "already": 0, "unknown": 0, "wrong_export": 0, "bad_grade": 0}
@@ -103,12 +98,7 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
     for m, nxt in zip(marks, [*marks[1:], None], strict=False):  # no cards: None pairs with nothing
         card, exp = m.groups()
         block = text[m.end() : nxt.start() if nxt else len(text)]
-        grade = (
-            re.search(_FIELD.format("Grade"), block, re.MULTILINE).group(1).strip().lower()
-            if re.search(_FIELD.format("Grade"), block, re.MULTILINE)
-            else ""
-        )
-        when = re.search(_FIELD.format("When"), block, re.MULTILINE)
+        grade, when = _card_field(block, "Grade").lower(), _card_field(block, "When")
         if exp != eid:
             n["wrong_export"] += 1
         elif card not in entries:
@@ -120,21 +110,17 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
         elif (key := f"pocket:{eid}:{card}") in seen:
             n["already"] += 1
         else:
-            payload = {"pocket_export": eid, "card": card}
-            if when and when.group(1).strip():
-                payload["claimed_at"] = when.group(1).strip()[:200]
+            fields = {
+                "object": f"concept:{card}",
+                **GRADES[grade],
+                "payload": _grade_payload(eid, card, when),
+            }
             log.append(
-                session="cli",
-                kind="grade",
-                source="external",
-                key=key,
-                now=now,
-                fields={"object": f"concept:{card}", **GRADES[grade], "payload": payload},
+                session="cli", kind="grade", source="external", key=key, now=now, fields=fields
             )
             n["graded"] += 1
     if n["graded"] and "\nImported:" not in text:
-        stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M")
-        _write(v, path, text.replace("\n", f"\nImported: {stamp}Z\n", 1))
+        _mark_imported(v, path, text, now)
     return n
 
 
@@ -157,3 +143,32 @@ def summary(n: dict) -> str:
         if refused
         else ""
     )
+
+
+def _read_export(path: Path) -> tuple[str, str]:
+    """The file's text and its export id; refuses a missing file or one that is not an export."""
+    if not path.is_file():
+        raise VaultError("not_found", f"{path} does not exist; run `keepfold pocket export`.")
+    text = path.read_bytes().decode("utf-8")
+    head = _HEAD.search(text)
+    if not head:
+        raise VaultError("invalid_argument", "This is not a pocket review file (no export line).")
+    return text, head.group(1)
+
+
+def _card_field(block: str, name: str) -> str:
+    """The stripped value of one card's `Name:` line, or '' when the line is missing."""
+    m = re.search(_FIELD.format(name), block, re.MULTILINE)
+    return m.group(1).strip() if m else ""
+
+
+def _grade_payload(eid: str, card: str, when: str) -> dict:
+    payload = {"pocket_export": eid, "card": card}
+    if when:
+        payload["claimed_at"] = when[:200]
+    return payload
+
+
+def _mark_imported(v: Vault, path: Path, text: str, now: datetime | None) -> None:
+    stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M")
+    _write(v, path, text.replace("\n", f"\nImported: {stamp}Z\n", 1))

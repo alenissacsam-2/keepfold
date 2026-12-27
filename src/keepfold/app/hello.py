@@ -139,6 +139,10 @@ def verify(message: str = MESSAGE) -> tuple[bool, str | None]:
         return _linux_verify(message)
     if sys.platform != "win32":
         return False, "The Private switch needs Windows Hello, which only Windows has."
+    return _win_verify(message)
+
+
+def _win_verify(message: str) -> tuple[bool, str | None]:
     try:
         from winrt.windows.security.credentials.ui import (
             UserConsentVerificationResult as Result,
@@ -155,29 +159,33 @@ def verify(message: str = MESSAGE) -> tuple[bool, str | None]:
         return False, "Windows Hello is already asking; answer that prompt first."
     stop = threading.Event()
     try:
-
-        async def ask():
-            if await Verifier.check_availability_async() != Availability.AVAILABLE:
-                return None
-            threading.Thread(
-                target=_front, args=(stop,), daemon=True, name="keepfold-hello-front"
-            ).start()
-            return await Verifier.request_verification_async(message)
-
-        r = asyncio.run(ask())
+        r = asyncio.run(_win_ask(Verifier, Availability, message, stop))
     except Exception as e:  # noqa: BLE001  (a winrt call failed: OSError with its HRESULT)
         return False, f"Windows Hello did not answer ({type(e).__name__})."
     finally:
         stop.set()
         _busy.release()
-    if r is None or r in (Result.NOT_CONFIGURED_FOR_USER, Result.DEVICE_NOT_PRESENT):
+    return _win_result(r, Result)
+
+
+async def _win_ask(verifier, availability, message: str, stop: threading.Event):
+    """None when Hello is unavailable (no prompt shown); else Windows' answer to the prompt."""
+    if await verifier.check_availability_async() != availability.AVAILABLE:
+        return None
+    threading.Thread(target=_front, args=(stop,), daemon=True, name="keepfold-hello-front").start()
+    return await verifier.request_verification_async(message)
+
+
+def _win_result(r, result) -> tuple[bool, str | None]:
+    """Windows' answer as (verified, why-not); `result` is the winrt result enum."""
+    if r is None or r in (result.NOT_CONFIGURED_FOR_USER, result.DEVICE_NOT_PRESENT):
         return False, SETUP
-    if r == Result.VERIFIED:
+    if r == result.VERIFIED:
         return True, None
     return False, {
-        Result.CANCELED: "Cancelled; private items stay hidden.",
-        Result.DISABLED_BY_POLICY: "Windows Hello is turned off on this computer by "
+        result.CANCELED: "Cancelled; private items stay hidden.",
+        result.DISABLED_BY_POLICY: "Windows Hello is turned off on this computer by "
         "its administrator.",
-        Result.DEVICE_BUSY: "Windows Hello is busy; try again in a moment.",
-        Result.RETRIES_EXHAUSTED: "Too many tries; try again later.",
+        result.DEVICE_BUSY: "Windows Hello is busy; try again in a moment.",
+        result.RETRIES_EXHAUSTED: "Too many tries; try again later.",
     }.get(r, "Windows did not verify you; private items stay hidden.")
