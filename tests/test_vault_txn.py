@@ -2,6 +2,7 @@
 after a crash, and the multi-page operations (relink, catalog merge and friends) use it."""
 
 import itertools
+import json
 import shutil
 from pathlib import Path
 
@@ -124,6 +125,28 @@ def test_a_torn_last_journal_line_is_skipped(vault, monkeypatch):
     with vault.lock():
         pass
     assert snapshot(vault.root) == before
+
+
+def test_a_journal_line_outside_the_vault_is_not_followed(vault, tmp_path, monkeypatch):
+    """The journal comes with a synced vault: a `..` or absolute path or a non-int number is
+    never opened; the sound lines are undone and the journal is set aside for doctor."""
+    before = snapshot(vault.root)
+    victim = tmp_path / "victim.txt"
+    victim.write_text("mine", encoding="utf-8")
+    monkeypatch.setattr(Vault, "_roll_back", lambda self: None)
+    with pytest.raises(RuntimeError):
+        three_changes(vault, fail=True)
+    monkeypatch.undo()
+    with open(vault.root / TXN_DIR / "journal.jsonl", "ab") as f:
+        for p in ("../victim.txt", str(victim), ["x"]):
+            f.write(json.dumps({"p": p, "b": None}).encode() + b"\n")
+        f.write(json.dumps({"p": "inbox.md", "b": "../../x", "m": 1}).encode() + b"\n")
+    with vault.lock():
+        pass
+    with vault.lock():
+        pass
+    assert snapshot(vault.root) == before and victim.read_text(encoding="utf-8") == "mine"
+    assert len(list((vault.root / ".keepfold").glob("journal.jsonl.damaged-*"))) == 1
 
 
 def test_a_failed_rollback_keeps_the_journal_for_the_next_lock(vault, monkeypatch):

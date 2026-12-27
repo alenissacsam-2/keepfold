@@ -27,7 +27,8 @@ from pathlib import Path
 from keepfold import atomic, vault_format
 
 from .errors import VaultError
-from .txn import TXN_DIR
+from .paths import relative_in
+from .txn import TXN_DIR, set_aside
 
 log = logging.getLogger(__package__)
 
@@ -53,6 +54,10 @@ class Pending:
     shas: dict[str, str] = field(default_factory=dict)
     sent: dict[str, str] | None = None  # `shas` as the event went out
     record: dict | None = None  # the change record `emit` sent, for the caller's `note`
+
+
+def _strs(v: object) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
 class PendingMixin:
@@ -101,24 +106,26 @@ class PendingMixin:
             self._marker.parent.rmdir()
 
     def _claim_marker(self) -> dict | None:
-        """The marker a crash left, or None; an unreadable one is dropped (its event, if any, is
-        inactive without a line on the page)."""
+        """The marker a crash left, or None. The marker travels with a synced vault, so it is
+        checked: strings only, and a page that is a plain path inside the vault. A bad one is set
+        aside (`<name>.damaged-<stamp>`, listed by doctor) and dropped, as is an unreadable one
+        (its event, if any, is inactive without a line on the page)."""
         try:
             m = json.loads(self._marker.read_bytes())
         except FileNotFoundError:
             return None
         except ValueError, OSError:
-            self._claim_done()
-            return None
+            m = None
         ok = (
             isinstance(m, dict)
-            and isinstance(m.get("page"), str)
+            and relative_in(self.root, m.get("page")) is not None
             and isinstance(m.get("event_id"), str)
-            and isinstance(m.get("claim_id"), list)
-            and isinstance(m.get("pending_sha"), list)
+            and _strs(m.get("claim_id"))
+            and _strs(m.get("pending_sha"))
             and len(m["claim_id"]) == len(m["pending_sha"])
         )
         if not ok:
+            set_aside(self.root, self._marker)
             self._claim_done()
         return m if ok else None
 

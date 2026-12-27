@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import tempfile
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 from .errors import invalid
 
@@ -13,6 +13,7 @@ __all__ = [
     "in_temp_folder",
     "inside",
     "plainly_inside",
+    "relative_in",
     "sqlite_ro_uri",
     "vault_dir",
 ]
@@ -61,6 +62,20 @@ def inside(root: Path, path: Path) -> bool:
     """Whether `path` resolves to somewhere under `root` (a resolved folder): `..` and links
     that lead out are outside."""
     return plainly_inside(root, path) or path.resolve().is_relative_to(root)
+
+
+def relative_in(root: Path, value: object) -> Path | None:
+    """`root / value` when `value` is a plain relative path in either flavour (a str, no drive,
+    root or `..`) that resolves under `root` (a resolved folder), else None. For a path that
+    comes out of a file a sync tool can bring in (a journal, a marker): it is data, not trusted."""
+    if not isinstance(value, str) or not value or "\0" in value:
+        return None
+    for flavour in (PurePosixPath, PureWindowsPath):
+        p = flavour(value)
+        if p.anchor or getattr(p, "drive", "") or ".." in p.parts:
+            return None
+    path = root / value
+    return path if inside(root, path) else None
 
 
 def sqlite_ro_uri(p: PurePath) -> str:

@@ -55,7 +55,9 @@ def _names(event: dict, wanted: set) -> bool:
     """Does change event `event` carry the `claim_id` of one of `wanted`?"""
     pl = event.get("payload")
     ids = pl.get("claim_id") if event.get("kind") == "change" and isinstance(pl, dict) else None
-    return bool(wanted & set(ids if isinstance(ids, list) else [ids]))
+    return bool(
+        wanted & {i for i in (ids if isinstance(ids, list) else [ids]) if isinstance(i, str)}
+    )
 
 
 def poll(root: Path, claim_ids: Iterable[str], now: datetime | None = None) -> list[dict]:
