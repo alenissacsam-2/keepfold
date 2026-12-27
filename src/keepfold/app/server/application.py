@@ -174,8 +174,16 @@ class App(
         single-use link (`?o=`) is made and opened here and is in no reply."""
         from . import lifecycle
 
-        opener._open(lifecycle.nonce_link(self, lifecycle.start_url(self)))
+        self.open_in_browser(lifecycle.start_url(self))
         return {"opened": True}
+
+    def open_in_browser(self, url: str) -> None:
+        """Open `url` (a link of this app, as start_url makes it) in the browser with its `?t=`
+        session key swapped for a single-use launch nonce: the key never reaches the browser's
+        history, session files or command line."""
+        from . import lifecycle
+
+        opener._open(lifecycle.nonce_link(self, url))
 
     def touch(self) -> None:
         """Note a request: the idle stop counts from the last one."""

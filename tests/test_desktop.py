@@ -187,9 +187,8 @@ def test_a_window_whose_page_never_loads_opens_the_browser(monkeypatch, loads, s
     the page in the browser, so the app is never a process with no window. A loaded window, or
     an app already stopping, opens nothing."""
     opened, lines = [], []
-    monkeypatch.setattr(desktop.server, "_open", opened.append)
     monkeypatch.setattr(desktop.server, "start_url", lambda app: "http://x/#home")
-    app = types.SimpleNamespace(stop=threading.Event())
+    app = types.SimpleNamespace(stop=threading.Event(), open_in_browser=opened.append)
     d = desktop.Desktop(app, "http://x")
     d.win = FakeWindow()
     if loads:
@@ -490,7 +489,9 @@ def test_a_window_that_fails_to_start_opens_the_browser(gui, vault, fakes, monke
     lines = []
     desktop.run(vault, echo=lines.append)
     opened = [c[1] for c in fakes if c[0] == "open"]
-    assert len(opened) == 2 and "?t=" in opened[0] and any("window failed" in s for s in lines)
+    # the browser gets a launch nonce, never the session key
+    assert len(opened) == 2 and all("?o=" in u and "t=" not in u for u in opened)
+    assert any("window failed" in s for s in lines)
     assert not server.state_file().exists()
 
 

@@ -57,7 +57,9 @@ class Desktop:
         on the first show after a hidden start; a window already seen keeps its page. `frag`
         ("#read=<id>", `open_page`): the window's hash is set to it (`_go`)."""
         if self.win is None:
-            server._open(server.start_url(self.app) if not frag else self._dash_url(frag))
+            self.app.open_in_browser(
+                server.start_url(self.app) if not frag else self._dash_url(frag)
+            )
             return True
         _hold(True)
         if frag:
@@ -79,7 +81,7 @@ class Desktop:
         if w is None or w.events.loaded.wait(wait) or self.app.stop.is_set():
             return
         echo("Keepfold app: the window did not open; using the browser")
-        server._open(server.start_url(self.app))
+        self.app.open_in_browser(server.start_url(self.app))
 
     def closing(self) -> bool:
         """The window's X (pywebview's closing event; False cancels the close): remember its
@@ -199,7 +201,7 @@ class Desktop:
         """The tray's Recent saves: the window on Tonight, whose Saves board lists
         what each app saved today, with Undo."""
         if self.win is None:
-            server._open(self._dash_url("#tonight", "/manage"))
+            self.app.open_in_browser(self._dash_url("#tonight", "/manage"))
             return True
         self._go("#tonight", "/manage")
         return self.show()
