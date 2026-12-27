@@ -38,7 +38,7 @@ from keepfold.tools.framing import (
     _hit_ids,
     served_title,
 )
-from keepfold.tools.hints import CHECK_NEXT, CHECK_UNCHECKED
+from keepfold.tools.hints import CHECK_NEXT, CHECK_UNBUILT, CHECK_UNCHECKED
 from keepfold.tools.limits import (
     CHECK_CHARS,
     CHECK_MIN,
@@ -388,7 +388,8 @@ class RecallTools:
         if call.check:
             out["checks"] = self._checks(call.sentences)
             out["next"] = CHECK_NEXT
-            if notice := self._check_notice(call.query):  # an empty checks list then proves nothing
+            # an empty checks list then proves nothing
+            if notice := self._check_notice(call.sentences):
                 out["notice"] = notice
             return
         held = (
@@ -541,16 +542,21 @@ class RecallTools:
             return []
         return needs.standing(self.index, local_day(self._now()))
 
-    def _check_notice(self, text: str) -> str | None:
-        """Why a check cannot flag `text`, or None when it can: no meaning model (the setup
-        guidance) or a model whose cosine does not count for `text` (a check's "similar" match
-        needs the cosine)."""
+    def _check_notice(self, sentences: list[str]) -> str | None:
+        """Why a check cannot flag the draft, or None when every sentence can be judged: no
+        meaning model (the setup guidance), its vectors not built yet, or a sentence whose
+        cosine does not count (a check's "similar" match needs the cosine)."""
         from keepfold import semantic
 
         embed = semantic.embedder_at(self.vault.root)
         if embed is None:
             return semantic.NOT_SET_UP
-        return None if semantic.cosine_counts(text, embed) else CHECK_UNCHECKED
+        active = semantic.presets.active(self.vault.root)
+        if not semantic.presets.complete(active, self.vault.root):
+            return CHECK_UNBUILT
+        if all(semantic.cosine_counts(s, embed) for s in sentences):
+            return None
+        return CHECK_UNCHECKED
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """Per sentence, the top concept hit (recall's scoring and floors; private pages

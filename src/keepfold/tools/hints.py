@@ -155,6 +155,10 @@ CHECK_UNCHECKED = (
     "Draft not checked: no meaning model can check this text, so an empty checks list "
     "does not mean it is fine."
 )
+CHECK_UNBUILT = (
+    "Draft not checked: the meaning model's vectors are not built yet, so an empty checks "
+    "list does not mean it is fine. Run `keepfold model build`."
+)
 
 LATELY_HEAD = "Lately (recent, use only if relevant)"
 TAGS_NEXT = (

@@ -28,6 +28,7 @@ def fake_embed(texts):
 @pytest.fixture(autouse=True)
 def embed(monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", fake_embed)
+    monkeypatch.setattr(semantic.presets, "complete", lambda *a, **k: True)  # vectors built
 
 
 TEXT = (
@@ -182,6 +183,32 @@ def test_a_check_the_model_cannot_judge_says_the_draft_was_not_checked(root, mon
     async def body(call):
         out = await call("keepfold_recall", {"query": TEXT, "check": True})
         assert out["checks"] == []
+        assert out["notice"] == CHECK_UNCHECKED
+
+    run(root, body)
+
+
+def test_a_check_with_vectors_not_built_yet_says_so(root, monkeypatch):
+    """A model set up but its stores not built: the notice says the draft is not checked."""
+    from keepfold.tools.hints import CHECK_UNBUILT
+
+    monkeypatch.setattr(semantic.presets, "complete", lambda *a, **k: False)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["notice"] == CHECK_UNBUILT
+
+    run(root, body)
+
+
+def test_a_mixed_draft_with_one_unjudgeable_sentence_gets_the_notice(root, monkeypatch):
+    """Judged per sentence: one sentence the cosine cannot judge is enough for the notice."""
+    from keepfold.tools.hints import CHECK_UNCHECKED
+
+    monkeypatch.setattr(semantic, "cosine_counts", lambda text, embed: "cooking" not in text)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
         assert out["notice"] == CHECK_UNCHECKED
 
     run(root, body)
