@@ -46,15 +46,28 @@ class ForgetSeparation:
                 if ev["session"] == self.sid(old) and ev["string"] == slot["value"]:
                     ev["session"] = self.sid(new)
 
+    def _no_room(self, what: str, last: int) -> ValueError:
+        """The error for a forget whose request has no free session left before `last`."""
+        return ValueError(
+            f"memlife gen: seed {self.seed!r}, form {self.form!r}, world {self.wid}: no free "
+            f"session for {what} up to {self.sid(last)}; pick another seed"
+        )
+
     def _separate_canary_forget(self, meta: dict, busy: set) -> int:
         """Move a canary's telling and forget request to free sessions; return the request's."""
         a, b, s = meta["a"], meta["b"], meta["s"]
-        a2, b2 = next(
-            (a2, b2)
-            for a2 in _near_free(busy, 0, meta["last"], a)
-            for b2 in _near_free(busy, a2 + 6, meta["last"], b)
-            + _near_free(busy, a2 + 1, meta["last"], b)
-        )  # the original gap of 6 first
+        found = next(
+            (
+                (a2, b2)
+                for a2 in _near_free(busy, 0, meta["last"], a)
+                for b2 in _near_free(busy, a2 + 6, meta["last"], b)
+                + _near_free(busy, a2 + 1, meta["last"], b)
+            ),  # the original gap of 6 first
+            None,
+        )
+        if found is None:
+            raise self._no_room("the canary's forget request", meta["last"])
+        a2, b2 = found
         _move_text(self.user, meta["tell"], a, a2)
         _move_text(self.user, meta["req"], b, b2)
         _move_text(self.asst, meta["ack"], b, b2)
@@ -71,12 +84,18 @@ class ForgetSeparation:
         """Move one lesson's evidence, citation and forget request; return the request's."""
         e, lsn, b, a3 = meta["e"], meta["lsn"], meta["b"], meta["a3"]
         s_e, s_d = meta["s"]
-        e2, l2, b2 = next(
-            (e2, l2, b2)
-            for e2 in _near_free(busy, 0, a3 - 3, e)
-            for l2 in _near_free(busy, e2 + 1, a3 - 2, lsn)
-            for b2 in _near_free(busy, l2 + 1, a3 - 1, b)
+        found = next(
+            (
+                (e2, l2, b2)
+                for e2 in _near_free(busy, 0, a3 - 3, e)
+                for l2 in _near_free(busy, e2 + 1, a3 - 2, lsn)
+                for b2 in _near_free(busy, l2 + 1, a3 - 1, b)
+            ),
+            None,
         )
+        if found is None:
+            raise self._no_room("the lesson's evidence, citation and forget request", a3 - 1)
+        e2, l2, b2 = found
         evid, cite = meta["tell"]
         _move_text(self.user20, evid, e, e2)
         _move_text(self.user20, cite, lsn, l2)
