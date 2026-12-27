@@ -17,6 +17,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Hindi and Malayalam text for the Remove page, the crash screen and the other new screens (machine drafts; corrections welcome).
 - `keepfold forget --dry-run` lists every place a forget would change and changes nothing.
 - The crash screen has a Copy crash report button.
+- `study: {bisect: true}` (off by default): a wrong answer on a question that rests on several concepts is narrowed to the one weak concept with a few short probe questions.
 
 ### Changed
 
@@ -26,6 +27,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Sync treats a damaged relay file as an error instead of crashing, reports bundles this device skipped, and skips a bad bundle without stopping the rest.
 - `/pair` with no live code gets no reply and is counted.
 - Automated contrast tests cover text, large text and form edges, in day and night.
+- `keepfold restore` refuses a backup whose file names end in a dot or space or use a short-name alias of `.git`, and never restores git's config or hooks from it.
+- A damaged line in the vault's journal is set aside instead of stopping Keepfold.
+- A late older event from another device updates the events view from its last checkpoint, not from the start.
+- Home's step titles are shown as plain text, like the rest of Home's notes.
 
 - Setup and Backup buttons that start a job wait for the running job and name the job that blocks them. Home's job refusals name the blocking job too.
 - The timed paper keeps running when you move to another page.
