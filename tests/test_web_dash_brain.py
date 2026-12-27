@@ -652,9 +652,7 @@ def test_coral_is_only_what_was_kept_in_the_last_hour_and_nothing_draws_while_th
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_list_holds_every_memory_sorts_with_aria_sort_and_shows_200_more(
-    tmp_path, url, big
-):
+def test_the_list_holds_every_memory_sorts_with_aria_sort_and_shows_200_more(tmp_path, url, big):
     out = run(
         tmp_path,
         go(url),

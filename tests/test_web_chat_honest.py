@@ -81,4 +81,7 @@ def test_the_privacy_card_says_no_model_ran_when_the_model_is_off(tmp_path, url)
     ask = "window.__ask('q', [{t: 'start', model: 'm'}, {t: 'tok', s: 'An answer.'}, {t: 'src', sources: [], certainty: 'exact', model_off: {say: 'The model is off.', act: 'on'}}, {t: 'done', seconds: 1}])"
     card = "(document.querySelector('#chat-quiet .soft') || {}).textContent"
     r = Run().ev("a", ask).do(wait(700)).ev("card", card)
-    assert r.go(tmp_path, url, init=[CHAT_STUB, egress(ran="2020-01-01T00:00:00Z")])["card"] == "No model ran; your notes stay here."
+    assert (
+        r.go(tmp_path, url, init=[CHAT_STUB, egress(ran="2020-01-01T00:00:00Z")])["card"]
+        == "No model ran; your notes stay here."
+    )

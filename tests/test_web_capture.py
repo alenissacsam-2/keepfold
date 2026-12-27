@@ -862,7 +862,9 @@ def test_keep_close_pin_counter_and_chips(tmp_path, url):
             ("chip", ev("document.getElementById('cap').value")),
             ("keep_typed", ev("document.getElementById('cap-keep').disabled")),
             ("count_short", ev("document.getElementById('cap-count').hidden")),
-            ev("(document.getElementById('cap').value = 'x'.repeat(850), document.getElementById('cap').dispatchEvent(new Event('input')), true)"),
+            ev(
+                "(document.getElementById('cap').value = 'x'.repeat(850), document.getElementById('cap').dispatchEvent(new Event('input')), true)"
+            ),
             ("count", ev("document.getElementById('cap-count').textContent")),
             ev("(document.getElementById('cap-pin').click(), true)"),
             ("pinned", ev("document.getElementById('cap-pin').getAttribute('aria-pressed')")),
@@ -878,5 +880,7 @@ def test_keep_close_pin_counter_and_chips(tmp_path, url):
     assert by["keep_empty"] is True and by["keep_typed"] is False
     assert by["chip"] == "//fact:" and by["count_short"] is True
     assert by["count"] == "850/1000" and by["pinned"] == "true"
-    assert all(p[0] != "/api/capture/hide" for p in by["after_blur"])  # a pinned box survives the blur
+    assert all(
+        p[0] != "/api/capture/hide" for p in by["after_blur"]
+    )  # a pinned box survives the blur
     assert by["after_close"][-1][0] == "/api/capture/hide"

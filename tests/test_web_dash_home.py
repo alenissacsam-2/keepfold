@@ -475,7 +475,11 @@ def test_screenshot_home_dock_with_a_web_address_typed(tmp_path, url):
             {"op": "viewport", "w": 1440, "h": 900},
             {"op": "eval", "js": SETDOCK, "as": "typed"},
             wait(400),
-            {"op": "eval", "js": "document.querySelector('.ks-hint')?.textContent || ''", "as": "hint"},
+            {
+                "op": "eval",
+                "js": "document.querySelector('.ks-hint')?.textContent || ''",
+                "as": "hint",
+            },
             {"op": "shot", "path": str(d / "home-dock-url-light-1440.png")},
         ],
         init=app(),

@@ -108,6 +108,7 @@ def at_top(width):
     lo, hi = (71, 73) if width >= 1000 else (0, 24)  # 71-73: Math.round of the 72 px anchor
     return f"(() => {{ const t = {MSG_TOP}; return t >= {lo} && t <= {hi}; }})()", lo, hi
 
+
 LONG = {
     "t": "tok",
     "s": "\n\n".join(f"Paragraph {i} of a long answer about heaps." for i in range(90)),
@@ -127,7 +128,10 @@ def test_the_page_does_not_chase_a_stream_a_long_answer_offers_jump_to_latest_es
     r.js("window.__type('q1'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Hello'})")
-    r.until("document.getElementById('chat-log').textContent.includes('Hello') && " + at_top(1440)[0], 8000)
+    r.until(
+        "document.getElementById('chat-log').textContent.includes('Hello') && " + at_top(1440)[0],
+        8000,
+    )
     r.ev("streaming", "[window.__send(), " + MSG_TOP + ", !!document.querySelector('.new-text')]")
     r.js("window.__stream.push(" + json.dumps(LONG) + ")")
     r.until("!!document.querySelector('.new-text')")

@@ -257,9 +257,13 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
         p,
         [
             ev("window.__stub['/api/job'] = {job: null}; 0"),
-            click("#llm-model .lm-card:nth-child(1) [role=radio]"),  # picking a model applies it at once
+            click(
+                "#llm-model .lm-card:nth-child(1) [role=radio]"
+            ),  # picking a model applies it at once
             wait(60),
-            click("#llm-model .lm-card:nth-child(1) [role=radio]"),  # the picked one again: nothing new is sent
+            click(
+                "#llm-model .lm-card:nth-child(1) [role=radio]"
+            ),  # the picked one again: nothing new is sent
             ev("window.__posts.length"),
             ev(
                 "window.__hold = false; window.__resolve(); 0"
@@ -271,7 +275,9 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
                 + "]"
             ),
             ev("window.__posts.length = 0; 0"),
-            click("#llm-model .lm-card:nth-child(3) [role=radio]"),  # the LM Studio model: Load and Test come on
+            click(
+                "#llm-model .lm-card:nth-child(3) [role=radio]"
+            ),  # the LM Studio model: Load and Test come on
             wait(600),
             ev(
                 "[...document.querySelectorAll('#llm-model .lm-on .lm-acts button')].find((b) => b.textContent === 'Load').click(); 0"
@@ -307,7 +313,10 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
         ["Saved."],
     ]  # a picked model applies at once: one post, the radio checked, Saved
     assert v[8][0] == [
-        ["/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"}],  # the LM Studio pick applies at once
+        [
+            "/api/llm/settings",
+            {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"},
+        ],  # the LM Studio pick applies at once
         ["/api/llm/load", {"model": "qwen/qwen3.5-2b"}],
         ["/api/llm/test", {}],
         ["/api/llm/settings", {"enabled": True}],
@@ -328,7 +337,9 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
         url,
         llm_payload(model="qwen3.5:4b"),
         [
-            click("#llm-model .lm-card:nth-child(2) [role=radio]"),  # a refused pick goes back to the chosen model
+            click(
+                "#llm-model .lm-card:nth-child(2) [role=radio]"
+            ),  # a refused pick goes back to the chosen model
             wait(400),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-ic')"),

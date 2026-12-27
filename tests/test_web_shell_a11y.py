@@ -163,10 +163,14 @@ def test_the_vellum_pressed_chip_takes_system_colours_under_forced_colours(live,
     # U112: the vellum's own ink left the pressed chip light on the light plate under forced colours
     chip = "document.getElementById('vellum-chip')"
     probe = (
-        add('<div class="bk" data-vellum><span class="k-chip" aria-pressed="true" id="vellum-chip">Day</span></div>')
+        add(
+            '<div class="bk" data-vellum><span class="k-chip" aria-pressed="true" id="vellum-chip">Day</span></div>'
+        )
         + f"[getComputedStyle({chip}).color, getComputedStyle({chip}).backgroundColor, {sys_color('Canvas')}, {sys_color('CanvasText', 'backgroundColor')}]"
     )
-    fg, bg, want_fg, want_bg = forced_page(tmp_path, live, "#brain", "!!document.querySelector('.bk-key')", probe)
+    fg, bg, want_fg, want_bg = forced_page(
+        tmp_path, live, "#brain", "!!document.querySelector('.bk-key')", probe
+    )
     assert (fg, bg) == (want_fg, want_bg), (fg, bg, want_fg, want_bg)
 
 

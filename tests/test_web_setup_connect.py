@@ -497,9 +497,7 @@ def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disa
         "result": None,
         "progress": None,
     }
-    waiting = (
-        "[...document.querySelectorAll('#s-setup button')].filter((b) => b.textContent.includes('Waiting for Downloading the search model'))"
-    )
+    waiting = "[...document.querySelectorAll('#s-setup button')].filter((b) => b.textContent.includes('Waiting for Downloading the search model'))"
     out = page(
         tmp_path,
         url,
@@ -507,9 +505,15 @@ def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disa
         [
             act(OPEN_ALL),
             uw(f"{waiting}.length > 0"),
-            ev(f"{waiting}.map((b) => [b.disabled || b.getAttribute('aria-disabled') === 'true', b.getAttribute('aria-label')])"),
+            ev(
+                f"{waiting}.map((b) => [b.disabled || b.getAttribute('aria-disabled') === 'true', b.getAttribute('aria-label')])"
+            ),
             # ROW20C: a waiting button stays focusable (aria-disabled, not disabled), so keyboard focus is not dropped
-            ev("(() => { const b = " + waiting + "[0]; b.focus(); return document.activeElement === b; })()"),
+            ev(
+                "(() => { const b = "
+                + waiting
+                + "[0]; b.focus(); return document.activeElement === b; })()"
+            ),
         ],
     )
     clean(out)
@@ -532,7 +536,9 @@ JOB_WAIT = {
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_welcome_next_waits_for_a_running_job_it_would_start_and_a_click_starts_nothing(tmp_path, url, base):
+def test_welcome_next_waits_for_a_running_job_it_would_start_and_a_click_starts_nothing(
+    tmp_path, url, base
+):
     """BTNLAST: on the welcome guide's screen 1 the notes folder is not set up yet, so Next starts a vault job. While another job runs,
     Next is aria-disabled (still focusable), reads 'Waiting for <job>', and a click starts nothing."""
     p = wg_variant(base)  # the vault is not done: Next would start the vault job
@@ -560,7 +566,9 @@ def test_welcome_next_waits_for_a_running_job_it_would_start_and_a_click_starts_
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_local_model_download_waits_for_another_running_job_and_a_click_starts_nothing(tmp_path, url):
+def test_local_model_download_waits_for_another_running_job_and_a_click_starts_nothing(
+    tmp_path, url
+):
     """BTNLAST: the Download button of Local model starts a pull. While another job runs it is aria-disabled (still focusable),
     reads 'Waiting for <job>', and a click neither posts nor asks for a name."""
     job = dict(JOB_WAIT, name="Downloading the search model")
