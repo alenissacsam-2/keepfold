@@ -141,7 +141,7 @@ def _drop_state(app: App) -> None:
     p = state_file()
     mine = p.with_name(f".{p.name}.{secrets.token_hex(4)}.drop")
     try:
-        os.replace(p, mine)
+        p.replace(mine)  # app.json is not a vault file
     except OSError:
         return
     try:
