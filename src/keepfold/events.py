@@ -499,6 +499,21 @@ def _index(events: list[dict], start: int, marks: list, head: bytes, pos: dict, 
     return head
 
 
+def _rewind(prev: View, lp: int) -> tuple[list, bytes, dict, dict, int]:
+    """`prev`'s index cut back to the digest block that holds position `lp`, where an older event
+    is inserted: (marks, head, pos, sums, start), for `_index` to continue from `start`. The
+    events before `start` are the same, so their marks and positions stay; the kind sums drop the
+    events from `start` on, which `_index` adds again."""
+    j = lp // _STEP
+    start = j * _STEP
+    pos = {k: v[: bisect.bisect_left(v, start)] for k, v in prev._pos.items()}
+    sums = dict(prev._sum)
+    for ev in prev.events[start:]:
+        k = kind_key(ev)
+        sums[k] = (sums[k] - int.from_bytes(_blake(ev["id"].encode()), "big")) & _MASK
+    return prev._marks[:j], prev._marks[j], pos, sums, start
+
+
 def _ledger_hex(tomb: tombstone.Tombstone) -> str:
     """Hex of the ledger and keys `tomb` holds (stable across processes); "" for no ledger."""
     if not tomb:
@@ -659,13 +674,14 @@ class EventLog:
                 marks, head, pos, sums = prev._marks, prev._head, prev._pos, prev._sum
                 if tail:
                     n = len(evs)
-                    evs = evs + tail
                     if n and _ev_key(tail[0]) <= _ev_key(evs[n - 1]):  # a late older event
-                        evs.sort(key=_ev_key)
                         lp = bisect.bisect_right(prev.events, _ev_key(tail[0]), key=_ev_key)
+                        # only what sorts after the first late event is sorted and indexed again
+                        evs = evs[:lp] + sorted(evs[lp:] + tail, key=_ev_key)
                         gen, hist = gen + 1, (*hist, (gen + 1, lp, _ev_key(tail[0])))[-_HIST:]
-                        marks, head, pos, sums, start = [], _H0, {}, {}, 0
+                        marks, head, pos, sums, start = _rewind(prev, lp)
                     else:
+                        evs = evs + tail
                         marks, pos, sums, start = list(marks), dict(pos), dict(sums), n
                     head = _index(evs, start, marks, head, pos, sums)
                 view = View(evs, gen, ledger, prev._uid, hist, marks, head, pos, sums, recs)

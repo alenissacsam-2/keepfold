@@ -559,3 +559,38 @@ Three things shaped the numbers:
 - A store that is new keeps a thread filling its name keys (`keepfold-graph-fill`) for a while,
   and that thread shares the GIL: before the bench waited for it, hit p75 was 100 to 190 ms, with
   the same code. A vault in use has no such thread running.
+
+## A late sync bundle (E1.7, 28 Dec 2026)
+
+`scripts/bench_late_sync.py`, pre-registered in `docs/benchmarks/prereg/E-LATE.md`. A synthetic vault
+of 50,000 pages and a 2-year event log (`bench_folds.build` mix); a warm process holds the view and
+the levels fold; a bundle of 2,000 events stamped 30 days before the log's end goes through
+`sync.apply.apply_bundle`; then the next `levels._folded` (the view it needs included) is timed, and
+its result and the view are compared byte for byte with a full replay (fold cache off, new process).
+Relative timings on a loaded box (other builders running).
+
+Before the fix, a late older event made `EventLog.view()` sort and re-index the whole log from
+position 0 (hashing every id twice, rebuilding every per-kind position list), however late it was.
+Now `events._rewind` keeps the index up to the digest block that holds the insert, so the work is
+proportional to the events after it.
+
+| log | concepts | next view, before / after | next fold, before / after | next total, before / after | equals full replay |
+|---|---|---|---|---|---|
+| 100,000 events (the plan's scale: this file's 50k-page row has 100k events) | 3,000 | 1.2 s (300 concepts, run 0) / 0.12 s | 0.9 s / 0.89 s | not run / 1.01 s | yes |
+| 1,000,000 events (stress) | 300 | 12.0 s / 1.35 s | 13.6 s / 9.6 s | 25.6 s / 10.9 s | yes |
+
+Bar (next fold over 1.5 s, or a difference from full replay): the 100k row passes after the fix (it
+failed on the view alone before: the 1M run, 25.6 s). The 1M stress row still fails the time bar
+(10.9 s): the late events touch every one of 300 concepts, and each concept's FSRS schedule is
+replayed from its first day (`levels.cells._record`: one card per concept, no per-day checkpoint),
+about 9 s of the 9.6. It is equal to the full replay. Left as it is: a log of 3,300 events a concept
+is denser than a real learner's; a day-level card checkpoint is the next step if one needs it.
+
+A new process after the late bundle (cold, the older slot on disk) takes 10.2 s at 100k and 76.6 s
+at 1M: `foldcache._tail` refuses a slot when an event sorts inside what it folded, so the process
+parses the whole log and folds it again, as a full replay does (6.7 s and 105 s). Not changed here:
+it happens once per late bundle, in the first process that starts after it.
+
+Equality is also a test at a few hundred events (`tests/test_late_bundle.py`: the index start, the
+digests, the per-kind positions and sums, and the levels fold after a late bundle equal a fresh
+replay).

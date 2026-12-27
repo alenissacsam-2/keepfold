@@ -29,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent / "tests"
 TODAY = "2026-12-08"
+CONCEPTS = 300  # concept ids c0.. in the synthetic log (bench_late_sync sets more)
 
 
 def _home(tmp: Path) -> None:
@@ -71,7 +72,7 @@ def build(root: Path, total: int) -> None:
             "source": "self",
             "schema": 1,
         }
-        obj = f"concept:c{rnd.randrange(300)}"
+        obj = f"concept:c{rnd.randrange(CONCEPTS)}"
         if kind == "ask":
             e |= {"object": obj, "question": f"question {i} about {obj}?", "item_type": "recall"}
             asks.append(eid)
