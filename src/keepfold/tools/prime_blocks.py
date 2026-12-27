@@ -39,7 +39,6 @@ from keepfold.prime import (
     PRIME_COVERAGE_KEEP,
     PRIME_PLAYBOOKS,
     PRIME_RELATED_MIN,
-    pack,
 )
 from keepfold.textnorm import WORD_RE
 from keepfold.toolkit import serve
@@ -363,22 +362,18 @@ def related_ids(core, p: Pick) -> list[str]:
     # above); the displayed tags stay `og`'s
     ranked = core._anchored(ranked, p.prompt, keep, p.evs, me=False, quiet=p.quiet)
     p.arms = {h["id"]: h.get("match") for h in ranked}
-    pool = [  # the ranked hits Related may keep, in rank order
-        h["id"]
-        for h in ranked
-        if (n := notes.get(h["id"]))
-        and not topics.is_hub(n)
-        and n["kind"] != "me"
-        and h["id"] not in xs["mute"]
-        and h["id"] not in p.shown
-    ]
-    if pack.MODE == "caps":
-        recall = pool[:PRIME_RECALLS]
-    else:  # the bench's arms: reorder the whole pool, keep the best that fit
-        recall = pack.order(pool[:PRIME_POOL], [pack.text_of(notes[i]) for i in pool[:PRIME_POOL]])
     ids = list(
         dict.fromkeys(  # X-ray pins first, then the ranked hits
-            [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])] + recall
+            [i for i in sorted(xs["pin"]) if i in notes and not topics.is_hub(notes[i])]
+            + [
+                h["id"]
+                for h in ranked
+                if (n := notes.get(h["id"]))
+                and not topics.is_hub(n)
+                and n["kind"] != "me"
+                and h["id"] not in xs["mute"]
+                and h["id"] not in p.shown
+            ][:PRIME_RECALLS]
         )
     )
     return [i for i in ids if i not in p.shown and notes[i]["kind"] != "me"]  # pins too
