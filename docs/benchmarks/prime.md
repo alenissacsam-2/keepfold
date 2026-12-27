@@ -188,3 +188,50 @@ alias-expanded form, `_unread_ids`) and `_score_candidates` 69 / 255 (`_floored_
 the floor, so every hit passes through the cover test: a real model's mix may differ. What would
 cut it: numpy cover shares from the postings (a count per page across the query's terms) and a
 vectorised floor and fusion pass for the cosine arm, both with the same exactness bar.
+
+## E-PACK, 27 Dec 2026: MMR and DPP packing of Related, verdict: fails, caps stays
+
+Pre-registered in [prereg/E-PACK.md](prereg/E-PACK.md) (amendment 1, 59dc4e2b, written before any
+fit or held-out score was read). Metric: GoldRecall@2k, the share of a prompt's required evidence
+whose page or playbook id lands in the first 2,000 characters of `keepfold_prime`. Paired bootstrap
+over prompts, 10,000 draws, seed 0, LB = 2.5th percentile of the mean difference.
+
+Fit (12 dev worlds, the `-1` and `-2` files; 132 prompts). Lambda is chosen here:
+
+| arm | fit mean |
+|---|---|
+| caps (shipped) | 0.523 |
+| mmr:0.5 | 0.481 |
+| mmr:0.7 | 0.508 |
+| mmr:0.85 | 0.519 |
+| dpp | 0.508 |
+
+Chosen lambda: 0.85.
+
+Held-out (396 prompts over 36 worlds: the 12 dev `-3` and `-4` files and the 24 held-out worlds;
+0 unmapped evidence items):
+
+| arm | held-out mean |
+|---|---|
+| caps | 0.552 |
+| mmr:0.85 | 0.545 |
+| dpp | 0.545 |
+
+| test | diff | LB | kill bar | result |
+|---|---|---|---|---|
+| mmr:0.85 over caps | -0.0063 | -0.0152 | LB >= +0.05 | fails |
+| dpp over mmr:0.85 | 0.0 | 0.0 | LB >= +0.04 | fails |
+
+Timing (provisional, loaded box): the pooled `pack.order` p95 over all arms was 3.7 ms on fit and
+3.8 ms on held-out, against a 2 ms bar for MMR and 3 ms for DPP. The per-arm p95 fields came out
+null, so the timing bar cannot be read per arm. The quality bar already decides the verdict, so
+timing does not change it.
+
+Verdict: E-PACK fails its bar. The spec expected MMR at +0.06 to +0.10 over caps; the held-out
+difference is -0.006, and MMR is below caps at every lambda on held-out too. DPP adds nothing over
+the chosen MMR arm. Related keeps today's rule (the first 3 ranked hits, `PRIME_RECALLS`).
+
+Kill rule applied: the MODE switch, the pool code and the bench arms are removed.
+`src/keepfold/prime/pack.py`, its test, `scripts/bench_pack.py` and the `prime_blocks.py` change
+are gone from the branch, so the shipped default is unchanged. They can be recovered from the
+build commit 43a17e1e and the bench commit 17d18463 if the packer is ever revisited.
