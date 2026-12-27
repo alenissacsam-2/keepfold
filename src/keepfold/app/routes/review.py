@@ -11,6 +11,7 @@ import sys
 from keepfold import ai_apps
 from keepfold.app import actions
 from keepfold.app.routes._common import NotFound
+from keepfold.app.routes.host import AppHost
 from keepfold.secret_rules import log_where
 
 
@@ -27,7 +28,7 @@ def _page_title(vault, page: str) -> str:
     return page
 
 
-class ReviewRoutes:
+class ReviewRoutes(AppHost):
     # ---- Review: what waits for the user's own click ----
     def tidy_about_me(self) -> dict:
         """Keepfold's own sweep of the about-me lines (Keepfold.tidy), at start

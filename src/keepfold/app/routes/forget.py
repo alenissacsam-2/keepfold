@@ -5,9 +5,10 @@ the page reader's header) and the Needs you card for what an AI app proposed to 
 from __future__ import annotations
 
 from keepfold.app.routes._common import NotFound
+from keepfold.app.routes.host import AppHost
 
 
-class ForgetRoutes:
+class ForgetRoutes(AppHost):
     def review_forget_ask_approve(self, body: dict) -> dict:
         """Approve on a card for what an AI app proposed to forget (keepfold.forget_ask): your
         click removes exactly the items the card lists; the answer carries the receipt lines."""

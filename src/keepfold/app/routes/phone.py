@@ -8,10 +8,11 @@ pairing. Off is the default, and while it is off nothing is sent to Telegram."""
 from __future__ import annotations
 
 from keepfold.app.routes._common import _bool
+from keepfold.app.routes.host import AppHost
 from keepfold.vault import VaultError
 
 
-class PhoneRoutes:
+class PhoneRoutes(AppHost):
     GET = {"/api/phone": "phone_view"}
     POST = {
         "/api/phone/token": "phone_token",

@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from keepfold import lesson_health, procedures, render, starters
+from keepfold.app.routes.host import AppHost
 from keepfold.catalog import page_slug
 from keepfold.events import EventLog
 from keepfold.prime import PLAYBOOK_TAG, withheld_playbooks
@@ -128,7 +129,7 @@ def _write_tools(core, pid: str, op: str, names: list[str]) -> None:
             raise ValueError(out.get("message") or out["error"])
 
 
-class PlaybooksRoutes:
+class PlaybooksRoutes(AppHost):
     GET = {"/api/playbooks/gallery": "playbooks_gallery", "/api/playbooks/how": "playbooks_how"}
     POST = {
         "/api/playbooks/copy": "playbooks_copy",

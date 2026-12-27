@@ -10,12 +10,13 @@ from pathlib import Path
 
 from keepfold.app import actions, exports, status
 from keepfold.app.routes._common import IMPORTS, Busy, _bool
+from keepfold.app.routes.host import AppHost
 
 LIST_MAX = 200_000  # characters of one pasted memory list
 MERGE_MAX = 100  # lines one click sends to Review
 
 
-class ImportsRoutes:
+class ImportsRoutes(AppHost):
     GET = {"/api/silo/dial": "silo_dial"}
     POST = {"/api/silo": "silo", "/api/silo/merge": "silo_merge"}
 

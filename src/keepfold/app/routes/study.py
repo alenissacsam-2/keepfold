@@ -27,12 +27,13 @@ from datetime import UTC, date, datetime
 
 from keepfold import learning_eval, planner, study_review
 from keepfold.app.routes._common import NotFound
+from keepfold.app.routes.host import AppHost
 from keepfold.catalog import existing_id
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError
 
 
-class StudyRoutes:
+class StudyRoutes(AppHost):
     GET = {
         "/api/study/review": "study_review",
         "/api/study/spotcheck": "study_spotcheck",

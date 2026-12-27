@@ -9,6 +9,7 @@ import time
 from contextlib import contextmanager
 
 from keepfold.app.routes._common import DRY_IDLE_S
+from keepfold.app.routes.host import AppHost
 
 RECALL_MAX = 500  # characters of a tested question
 RECALL_LIMIT = 8
@@ -26,7 +27,7 @@ def _why(h: dict, p: dict) -> str:
     return how + (f"; weight changed by {', '.join(moved)}" if moved else "") + "."
 
 
-class XrayRoutes:
+class XrayRoutes(AppHost):
     POST = {"/api/xray/recall": "xray_recall"}
 
     # ---- Agent X-ray (v9 item 6): what prime and context served each AI app ----

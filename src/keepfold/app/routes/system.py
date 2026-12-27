@@ -16,9 +16,10 @@ from pathlib import Path
 from keepfold import ai_apps, update
 from keepfold.app import actions, news, status
 from keepfold.app.routes._common import Busy, _bool, _connect_skipped
+from keepfold.app.routes.host import AppHost
 
 
-class SystemRoutes:
+class SystemRoutes(AppHost):
     POST = {"/api/crashlog": "crashlog_page"}
 
     def crashlog_page(self, body: dict) -> dict:

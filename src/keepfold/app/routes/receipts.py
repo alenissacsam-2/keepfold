@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 
+from keepfold.app.routes.host import AppHost
 from keepfold.events import DAY_ROLLOVER, EventLog, parse_ts
 
 EVENT_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
@@ -17,7 +18,7 @@ _ASKS: dict = {}  # the last first_asks, kept by (vault, ring size and time, sin
 _LAST: dict = {}  # the last fold, kept by (vault, event files, since minute)
 
 
-class ReceiptsRoutes:
+class ReceiptsRoutes(AppHost):
     GET = {"/api/receipts": "receipts", "/api/receipts/asks": "receipts_asks"}
     POST = {"/api/receipts/undo": "receipts_undo"}
 

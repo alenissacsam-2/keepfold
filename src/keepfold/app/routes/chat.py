@@ -10,6 +10,7 @@ import time
 
 from keepfold.app import actions, status
 from keepfold.app.routes._common import PAGE_ROWS, Busy, NotFound
+from keepfold.app.routes.host import AppHost
 
 
 def _llm_view() -> tuple:
@@ -35,7 +36,7 @@ def _llm_view() -> tuple:
     return runner, why, loads
 
 
-class ChatRoutes:
+class ChatRoutes(AppHost):
     def private_chats(self, query: dict) -> dict:
         """Imported chats made private for a sensitive category (chat_import.made_private),
         newest first, PAGE_ROWS from `offset`: titles, apps, dates and categories only, never

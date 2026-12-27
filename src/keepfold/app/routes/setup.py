@@ -24,6 +24,7 @@ from keepfold.app.routes._common import (
     _domains,
     skill_url,
 )
+from keepfold.app.routes.host import AppHost
 from keepfold.i18n import t
 from keepfold.secret_rules import log_where
 
@@ -253,7 +254,7 @@ def _merge_cloud(old: dict, got: dict, on: bool) -> dict:
     }
 
 
-class SetupRoutes:
+class SetupRoutes(AppHost):
     GET = {"/api/business": "business"}
     POST = {
         "/api/business/server": "business_server",
