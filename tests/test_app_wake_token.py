@@ -79,6 +79,24 @@ def test_drop_state_removes_only_our_file(app):
     server.state_file().write_text(json.dumps({"port": 1, "token": "x", "wake_token": "x"}))
     server._drop_state(app)  # another app's file stays
     assert server.state_file().exists()
+    assert json.loads(server.state_file().read_text())["wake_token"] == "x"
+    assert [p.name for p in server.state_file().parent.iterdir()] == ["app.json"]  # no leftover
+
+
+def test_drop_state_never_deletes_a_file_written_after_the_read(app, monkeypatch):
+    """Another app starts between our read and our delete: its app.json is not ours to remove."""
+    server._save_state(app)
+    real = Path.read_text
+
+    def late(self, *a, **k):
+        text = real(self, *a, **k)
+        server.state_file().write_text(json.dumps({"port": 2, "token": "y", "wake_token": "y"}))
+        return text
+
+    monkeypatch.setattr(Path, "read_text", late)
+    server._drop_state(app)
+    monkeypatch.setattr(Path, "read_text", real)
+    assert json.loads(server.state_file().read_text())["wake_token"] == "y"
 
 
 # ---- what each key opens ------------------------------------------------------------------
