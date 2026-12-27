@@ -882,8 +882,8 @@ def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen
         and four["size"] == "about 3 GB"
         and four["checked"] == "true"
         and four["state"] == "Downloaded in OllamaIn use"
-        and [a[0] for a in four["acts"]] == ["Save choice", "Load", "Test"]
-        and four["acts"][1][1] is True
+        and [a[0] for a in four["acts"]] == ["Load", "Test"]
+        and four["acts"][0][1] is True
     )
     assert two["size"] == "about 2 GB" and two["checked"] == "false" and two["acts"] == []
     assert (

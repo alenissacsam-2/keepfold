@@ -5,7 +5,7 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from '../kit';
-import { Button, Pick, type Opt, ExtLink, Alert, Panel, lead as leads } from '../settings/ui';
+import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
 import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
 import { cancelJob, jobs, type Job, type JobView } from '../job';
@@ -128,15 +128,21 @@ function Model({ d }: { d: Data }) {
   const pull = pulling(view), pullName = pull ? pull.name.slice('Downloading '.length) : '';
   const chosen = sel === '' ? null : choices[Number(sel)] ?? null;
   const none = !chosen;
-  const saved = (r: unknown) => { if (r) { toast.ok(t('Saved.')); void reload(); } };
+  // a picked model applies at once, with Undo in the toast (as the background model does); a refused pick puts the old one back
+  const pickModel = async (v: string) => {
+    const was = sel, next = choices[Number(v)];
+    setSel(v);
+    if (!next || !(await post('/api/llm/settings', { model: next.model, runner: next.runner }))) { setSel(was); return; }
+    const prev = choices[Number(was)];
+    toast(t('Saved.'), { kind: 'ok', ...(prev && { action: [t('Undo'), () => { setSel(was); void post('/api/llm/settings', { model: prev.model, runner: prev.runner }).then(reload); }] }) });
+    void reload();
+  };
   // an optional second model for imports and site descriptions, which run while you are away
   const names = [...new Set(choices.map((c) => c.model))];
   const bgOpts: Opt[] = [{ value: '', label: t('Same as the model above') }, ...names.map((n) => ({ value: n, label: n }))];
   if (d.background_model && !names.includes(d.background_model)) bgOpts.push({ value: d.background_model, label: t('{name} (not found now)', { name: d.background_model }), soft: true });
   const acts = (
     <>
-      <Button variant={leads(!none)} disabled={none} aria-describedby={none ? 'llm-need' : undefined}
-        onClick={async () => saved(await post('/api/llm/settings', { model: chosen!.model, runner: chosen!.runner }))}>{t('Save choice')}</Button>
       <Button disabled={none || chosen?.runner !== 'lmstudio'} aria-describedby={none ? 'llm-need' : undefined} onClick={() => job('/api/llm/load', { model: chosen!.model })}>{t('Load')}</Button>
       <Button disabled={none} aria-describedby={none ? 'llm-need' : undefined} onClick={() => job('/api/llm/test', {})}>{t('Test')}</Button>
     </>
@@ -144,7 +150,7 @@ function Model({ d }: { d: Data }) {
   return (
     <>
       {choices.length > 0 && (
-        <RadioGroup id="llm-model" className="lm-group" aria-label={t('Model')} value={sel} onValueChange={(v) => setSel(v as string)}>
+        <RadioGroup id="llm-model" className="lm-group" aria-label={t('Model')} value={sel} onValueChange={(v) => void pickModel(v as string)}>
           {choices.map((c, i) => {
             const on = sel === String(i), inUse = i === at;
             return (
@@ -177,7 +183,7 @@ function Model({ d }: { d: Data }) {
         {choices.length === 0 && <SettingsRow label={t('No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.')} />}
         <SettingsRow label={t('Installed models')}
           detail={<>
-            <span className="block">{tr('Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. {link}', { link: <ExtLink href="https://lmstudio.ai/models" name={t('Get models in LM Studio, opens a website')}>{t('Get models')}</ExtLink> })}</span>
+            <span className="block">{tr('Pick a model above; it is saved at once. Load starts an LM Studio model and Test checks that it answers. {link}', { link: <ExtLink href="https://lmstudio.ai/models" name={t('Get models in LM Studio, opens a website')}>{t('Get models')}</ExtLink> })}</span>
             {none && <span id="llm-need" className="block">{t('Choose a model first.')}</span>}
           </>}
           actions={none ? acts : undefined} />

@@ -108,7 +108,7 @@ def test_llm_model_name_is_a_card_title_size_on_a_phone_and_one_sentence_helps_t
     clean(out)
     assert out["v"][0] == ["15px", "anywhere"]
     assert out["v"][1].startswith(
-        "Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. Get models"
+        "Pick a model above; it is saved at once. Load starts an LM Studio model and Test checks that it answers. Get models"
     )
 
 
@@ -229,7 +229,6 @@ def test_llm_models_are_radio_cards_grouped_by_runner_and_nothing_chosen_disable
     clean(out)
     v = out["v"]
     assert v[0] == [
-        ["Save choice", True, "llm-need"],
         ["Load", True, "llm-need"],
         ["Test", True, "llm-need"],
     ]  # disabled as today, the reason tied to each
@@ -241,7 +240,7 @@ def test_llm_models_are_radio_cards_grouped_by_runner_and_nothing_chosen_disable
     ]  # one card per installed model, the runner on each
     assert (
         v[5] == []
-        and v[6] == [["Save choice", False, None], ["Load", True, None], ["Test", False, None]]
+        and v[6] == [["Load", True, None], ["Test", False, None]]
         and v[7] == [None, None]
         and v[8] == "qwen3.5:2b"
     )  # Ollama model: Load stays off; the buttons moved onto the chosen card

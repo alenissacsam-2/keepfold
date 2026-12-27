@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Input, Row as SettingsRow, State } from '../kit';
 import { Alert, Button, Empty, Panel, Pre, lead } from '../settings/ui';
 import { api } from '../api';
@@ -14,6 +14,7 @@ type Device = { kid: string; name: string; revoked_at?: string | null; this_devi
 type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: { kid: string; name: string }[] };
 
 const reload = () => loadSection('devices');
+const WATCH_MS = 4000; // the same interval as Phone's pairing watch (phone.tsx)
 
 /** The folder field and the code field are forms: Enter sends, a mistake shows under the field, and the server's own refusal (a wrong code, a folder with no list) shows there too. */
 function useForm(run: () => Promise<void>) {
@@ -119,6 +120,13 @@ function Row({ x, d }: { x: Device; d: Data }) {
 }
 
 function Devices({ d }: { d: Data }) {
+  // while a computer waits to be approved, ask again every few seconds, as Phone does for its pairing code
+  const waiting = d.waiting.length > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setInterval(() => void reload(), WATCH_MS);
+    return () => clearInterval(id);
+  }, [waiting]);
   const folder = d.folder && (
     <SettingsRow id="dv-folder-row" label={t('Sync folder')} value={<span data-user-content>{d.folder}</span>}
       state={d.folder_exists ? undefined : <State s="warn" word={t('Missing')} />}
