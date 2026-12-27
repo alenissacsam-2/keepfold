@@ -369,5 +369,10 @@ html[data-input="key"] .st4-rv-card { animation: none; }
       -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
       mask-image: linear-gradient(to right, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
     }
+    /* the inline start is the right edge in RTL, so the fade runs the other way */
+    html[dir="rtl"] .st4-d > .k-seg {
+      -webkit-mask-image: linear-gradient(to left, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+      mask-image: linear-gradient(to left, transparent 0, #000 var(--edge-t), #000 calc(100% - var(--edge-b)), transparent 100%);
+    }
   }
 }
