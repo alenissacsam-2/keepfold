@@ -416,13 +416,37 @@ def sleeper() -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
 
 
-def test_older_app_blocks(vroot):
+@pytest.fixture
+def fake_app():
+    """A server that answers `/api/job` 200 as a running app does; yields its port."""
+    import http.server
+    import threading
+
+    class Job(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Job)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield srv.server_address[1]
+    srv.shutdown()
+    srv.server_close()
+
+
+def test_older_app_blocks(vroot, fake_app):
     make_stores(vroot)
     p = sleeper()
     try:
         app_json = Path.home() / ".keepfold" / "app.json"
         app_json.parent.mkdir(parents=True, exist_ok=True)
-        app_json.write_text(json.dumps({"port": 1, "token": "x", "pid": p.pid}), encoding="utf-8")
+        app_json.write_text(
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid}), encoding="utf-8"
+        )
         got = localstate_move.ensure(vroot)
         assert (
             got["state"] == "refused"
@@ -431,9 +455,24 @@ def test_older_app_blocks(vroot):
         )
         assert ptr(vroot)["loc"] == "vault"
         app_json.write_text(
-            json.dumps({"port": 1, "token": "x", "pid": p.pid, "ls": 1}), encoding="utf-8"
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid, "ls": 1}), encoding="utf-8"
         )  # a new app reads the pointer
         assert localstate_move.ensure(vroot, force=True)["state"] == "migrated"
+    finally:
+        p.kill()
+        p.wait(10)
+
+
+def test_a_reused_pid_in_a_stale_app_json_does_not_block(vroot):
+    """app.json names a live pid that no app answers for (a crash, then a reused pid)."""
+    make_stores(vroot)
+    p = sleeper()
+    try:
+        app_json = Path.home() / ".keepfold" / "app.json"
+        app_json.parent.mkdir(parents=True, exist_ok=True)
+        app_json.write_text(json.dumps({"port": 1, "token": "x", "pid": p.pid}), encoding="utf-8")
+        assert localstate_move._older_app() is None
+        assert localstate_move.ensure(vroot)["state"] == "migrated"
     finally:
         p.kill()
         p.wait(10)

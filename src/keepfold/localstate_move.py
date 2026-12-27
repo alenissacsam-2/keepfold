@@ -268,14 +268,17 @@ def _write_entry(live: Path) -> None:
 
 def _older_app() -> int | None:
     """The pid of a running Keepfold app that does not read the pointer (app.json holds a live
-    pid and no `ls`), else None."""
+    pid and no `ls`, and the app answers with its token: a reused pid or a stale file is not
+    an app), else None."""
     try:
         a = json.loads((Path.home() / ".keepfold" / "app.json").read_text(encoding="utf-8"))
         pid = a["pid"]
     except OSError, ValueError, KeyError, TypeError, AttributeError:
         return None
     if isinstance(pid, int) and pid != os.getpid() and "ls" not in a and pids.alive(pid):
-        return pid
+        from keepfold.app.server import lifecycle
+
+        return pid if lifecycle.running_url() else None
     return None
 
 

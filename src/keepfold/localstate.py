@@ -47,6 +47,7 @@ __all__ = [
 PREFIX = ".keepfold/"
 PROTOCOL = 1  # the "ls" capability value in app.json, the announce registry and the compact answer
 WAIT_S = 20.0  # how long an opener waits while another process moves the stores (estimate)
+RECOVER_AFTER_S = 1.0  # after this long `migrating`, `recover` is tried whatever the pid says
 # what in `.keepfold/` is this device's own state, as paths below it: the three SQLite stores
 # (and their sidecars and moved-aside copies), the recall log, the local Chat history
 _RE = re.compile(
@@ -154,16 +155,21 @@ def _gen(ptr: dict | None):
 
 
 def _settle(root, deadline: float, recovered: bool) -> bool:
-    """Wait (bounded) while another process moves the stores; True once `recover` was tried.
-    A mover that died is rolled back by `recover` (lazy import: only a crash needs the mover)."""
+    """Wait (bounded) while another process moves the stores; True once `recover` was tried for
+    a dead mover. `recover` rolls a crashed move back (lazy import: only a crash needs the
+    mover); it takes the move lock without waiting, so it does nothing while the mover lives.
+    A pid can be reused, so it is also tried every RECOVER_AFTER_S whatever the pid says."""
     from keepfold.vault.errors import VaultError
 
+    again = time.monotonic() + RECOVER_AFTER_S
     while (ptr := read_ptr(root)) and ptr.get("loc") == "migrating":
         pid = ptr.get("mover_pid")
-        if not recovered and not (isinstance(pid, int) and pids.alive(pid)):
+        dead = not (isinstance(pid, int) and pids.alive(pid))
+        if (dead and not recovered) or time.monotonic() >= again:
             from keepfold import localstate_move
 
             recovered = True
+            again = time.monotonic() + RECOVER_AFTER_S
             localstate_move.recover(root)
             continue
         if time.monotonic() >= deadline:
