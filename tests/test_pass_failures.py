@@ -375,6 +375,8 @@ def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):
 SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 # (file under src/keepfold, the target's source) -> why it is its own thread
 THREADS = {
+    ("egress.py", "work"): "the DNS lookup under a 5 s cap (S21): a resolver that never answers "
+    "leaves one daemon thread, never a stuck request",
     ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
     ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
     ("app/desktop/caption.py", "run"): "the title bar's colour fade, timed to the theme wash",
