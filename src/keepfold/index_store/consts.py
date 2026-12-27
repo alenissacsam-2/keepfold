@@ -35,6 +35,7 @@ FOLDS_SAME = frozenset(
         "93decce98abb6c80",  # main before E-TIME arm D and the Meitei range fix (same rows)
         "99ed268f9bc377b8",  # E-TIME arm code alone (same rows)
         "ec1544afe5be39ee",  # the Meitei range fix alone (same rows)
+        "cf23b9d88780479c",  # before READ5 split textnorm.normalize_for_search (same rows)
     }
 )
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)

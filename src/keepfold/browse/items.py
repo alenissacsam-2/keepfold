@@ -563,7 +563,7 @@ def _cite(vault: Vault, day: str, hidden: bool, viewer: str, switches: dict) -> 
     return prv if hidden else pub
 
 
-def _score(rows, toks, want, at, cosines, doms, fu, on, between, today) -> list[tuple]:
+def _score(rows, *, toks, want, at, cosines, doms, fu, on, between, today) -> list[tuple]:
     """(-score, key, row index, cosine, keyword share) of every row the filters keep and a word
     or a cosine above the floor backs: the unsorted candidates of `search`."""
     scored = []
@@ -586,9 +586,18 @@ def _score(rows, toks, want, at, cosines, doms, fu, on, between, today) -> list[
 
 
 def _item(
-    vault: Vault, r, key: str, day: str, h: bool, cos: float, kw: float, viewer: str, switches: dict
+    vault: Vault,
+    r,
+    *,
+    key: str,
+    day: str,
+    h: bool,
+    cos: float,
+    kw: float,
+    viewer: str,
+    switches: dict,
 ) -> dict:
-    """One visit passage of `search`: the row's text with its visits and span, cited on `day`'s page."""
+    """One visit passage of `search`: the row's text, visits and span, cited on `day`'s page."""
     line = r["text"]
     visits = f"{r['n']} visit{'s' * (r['n'] != 1)}"
     span = r["first"] if r["first"] == r["last"] else f"{r['first']} to {r['last']}"
@@ -671,7 +680,18 @@ def search(
             at, m = _vectors(vault, len(q), model)
             cosines = m @ q
         doms, fu = set(domains) if domains else None, semantic.fusion(embed)
-        scored = _score(rows, toks, want, at, cosines, doms, fu, on, between, today)
+        scored = _score(
+            rows,
+            toks=toks,
+            want=want,
+            at=at,
+            cosines=cosines,
+            doms=doms,
+            fu=fu,
+            on=on,
+            between=between,
+            today=today,
+        )
         scored.sort()
         judge, out = None, []
         for _, key, i, cos, kw in scored:
@@ -690,7 +710,19 @@ def search(
             ):
                 continue
             day = on[key] if on is not None else r["last"]
-            out.append(_item(vault, r, key, day, h, cos, kw, viewer, switches))
+            out.append(
+                _item(
+                    vault,
+                    r,
+                    key=key,
+                    day=day,
+                    h=h,
+                    cos=cos,
+                    kw=kw,
+                    viewer=viewer,
+                    switches=switches,
+                )
+            )
     return out
 
 

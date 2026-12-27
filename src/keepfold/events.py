@@ -540,7 +540,7 @@ def _grow(prev: View, files, tomb: tombstone.Tombstone):
     return ([tomb.event(ev) for ev in tail] if tomb else tail), recs
 
 
-def _check_append(session, kind, source, fields, mode, key, predicted_p, grader) -> None:
+def _check_append(*, session, kind, source, fields, mode, key, predicted_p, grader) -> None:
     """Every argument check of `EventLog.append`, in the order a caller meets them: shape of the
     session, kind, source, mode, key, predicted_p, grader, fields, then secrets in the text."""
     if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
@@ -578,7 +578,7 @@ def _check_grader(grader) -> None:
             _check_text(f"grader.{name}", value, 300)
 
 
-def _new_event(eid, key, now, session, kind, source, mode, fields, predicted_p, grader) -> dict:
+def _new_event(eid, *, key, now, session, kind, source, mode, fields, predicted_p, grader) -> dict:
     """The event dict in its field order (id, key, ts, day, session, kind, mode, source, the
     caller's fields, predicted_p, grader, schema)."""
     event = {
@@ -829,7 +829,16 @@ class EventLog:
         event_id: str | None = None,  # from `new_id`: a claim write's marker names it first
     ) -> dict:
         seams.check(self.vault.root, "write")  # before the key map, which returns old events
-        _check_append(session, kind, source, fields, mode, key, predicted_p, grader)
+        _check_append(
+            session=session,
+            kind=kind,
+            source=source,
+            fields=fields,
+            mode=mode,
+            key=key,
+            predicted_p=predicted_p,
+            grader=grader,
+        )
 
         now = now or eventclock.server_now(self._dir())
         now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
@@ -845,7 +854,16 @@ class EventLog:
                 return _ledger(self._files(tombstone.SESSION)).event(old)
             eid = event_id or self.new_id(now)
             event = _new_event(
-                eid, key, now, session, kind, source, mode, fields, predicted_p, grader
+                eid,
+                key=key,
+                now=now,
+                session=session,
+                kind=kind,
+                source=source,
+                mode=mode,
+                fields=fields,
+                predicted_p=predicted_p,
+                grader=grader,
             )
             if kind != tombstone.KIND:  # what a forget took is not written again either
                 event = tombstone.of(tombstone.ledger(self.vault)).event(event)
