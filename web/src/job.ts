@@ -2,7 +2,7 @@ import { t } from './i18n';
 import { api, hooks } from './api';
 import { app } from './state';
 import { toast } from './feedback';
-import { createStore } from './store';
+import { createStore, useStore } from './store';
 
 // The job line's logic, ported from app.js (INVENTORY R18): one job at a time, polled every
 // 600 ms while one runs, paused while the tab is hidden, a 15 s look for jobs this page did not
@@ -15,6 +15,12 @@ export type Job = {
 };
 export type JobView = { j: Job; word: string; kind: 'running' | 'ok' | 'bad' | 'ended' };
 export const jobs = createStore({ view: null as JobView | null });
+
+/** The name of the job running now, or null: a job button waits for it (the server runs one job at a time). */
+export function useJobWait(): string | null {
+  const v = useStore(jobs).view;
+  return v?.j.running ? v.j.name : null;
+}
 
 export function jobWord(j: Job): string {
   const r = j.result || {};

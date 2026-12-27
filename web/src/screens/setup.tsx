@@ -4,6 +4,7 @@ import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChoiceCard, State, Row as SettingsRow } from '../kit';
 import { Button, ExtLink, Lit, Pre, Steps, lead as leads } from '../settings/ui';
+import { StartButton } from '../StartButton';
 import { job, post } from '../actions';
 import { announce, confirmDialog, savePulse, toast } from '../feedback';
 import { jobs } from '../job';
@@ -51,14 +52,14 @@ function VaultStep({ d, lead }: { d: D; lead: boolean }) {
       <div className="pad">
         <Field id="vault-path" label={t('The folder for your notes')} help={t('Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it too.')}>
           <TextInput id="vault-path" value={path} placeholder={moved ? t('The folder’s new location') : undefined} onChange={(e) => setPath(e.target.value)} />
-          <Button variant={leads(lead)} onClick={() => vaultJob(path)}>{t('Use this folder')}</Button>
+          <StartButton variant={leads(lead)} onClick={() => vaultJob(path)}>{t('Use this folder')}</StartButton>
         </Field>
       </div>
       {showGit && (
         <SettingsRow label={t('Git (history and undo)')} value={t('not installed')} detail={t('Without git, Keepfold keeps no history of your notes folder, so undo does nothing. Free.')}
           actions={gi.install.run ? (
             <>
-              <Button onClick={() => job('/api/setup/git', {})}>{t('Install Git ({size}, via {source})', { size: gi.install.size, source: gi.install.source })}</Button>
+              <StartButton onClick={() => job('/api/setup/git', {})}>{t('Install Git ({size}, via {source})', { size: gi.install.size, source: gi.install.source })}</StartButton>
               <ExtLink href={gi.install.license} name={t('License, opens a website')}>{t('License')}</ExtLink>
             </>
           ) : <ExtLink href={gi.install.page} name={t('Get Git, opens a website')}>{t('Get Git')}</ExtLink>} />
@@ -90,13 +91,13 @@ function EmbedStep({ d }: { d: D }) {
       {e.line && (
         <div className="pad status" role="status">
           <p>{e.line}</p>
-          {e.retry && <Button variant="quiet" onClick={() => job('/api/setup/embed', { preset: e.retry })}>{t('Try again')}</Button>}
+          {e.retry && <StartButton variant="quiet" onClick={() => job('/api/setup/embed', { preset: e.retry })}>{t('Try again')}</StartButton>}
         </div>
       )}
       {!e.busy && e.languages && <Languages e={e} />}
       {!e.busy && <>{e.presets.map(choice)}<p className="pad soft">{t('Writing in Hindi or Malayalam? Best for meaning finds those notes much better.')}</p></>}
       <SettingsRow label={t('Index my notes')} value={e.indexed ? t('indexed {n}', { n: String(e.indexed) }) : t('not yet')} detail={t('Reads every note once so search by meaning can find it. Safe to stop and run again.')}
-        actions={<Button disabled={!(e.done && d.vault.done)} onClick={() => job('/api/setup/index', {})}>{t('Index my notes')}</Button>} />
+        actions={<StartButton disabled={!(e.done && d.vault.done)} onClick={() => job('/api/setup/index', {})}>{t('Index my notes')}</StartButton>} />
     </>
   );
 }
@@ -110,8 +111,8 @@ function ConnectStep({ d, on, todo, lead }: { d: D; on: D[]; todo: D[]; lead: bo
     <>
       <SettingsRow label={todo.length ? t('Found: {names}', { names }) : t('No other AI app found')}
         detail={<>{t('This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.')}{todo.length > 0 && blocked && <span id="connect-need" className="block">{REASON}</span>}</>}
-        actions={todo.length ? <Button variant={leads(lead)} disabled={blocked} aria-describedby={blocked ? 'connect-need' : undefined}
-          onClick={() => planThenApply(want, () => job('/api/connect/apply', { want }))}>{t('Connect {names}', { names })}</Button>
+        actions={todo.length ? <StartButton variant={leads(lead)} disabled={blocked} aria-describedby={blocked ? 'connect-need' : undefined}
+          onClick={() => planThenApply(want, () => job('/api/connect/apply', { want }))}>{t('Connect {names}', { names })}</StartButton>
           : on.length ? undefined : <ExtLink href="https://claude.ai/download" name={t('Get Claude Desktop, opens a website')}>{t('Get Claude Desktop')}</ExtLink>} />
       <SettingsRow label={t('Choose apps one by one')} detail={t('Add or remove single apps, and see what each change does.')} actions={<NavLink to="connect" variant="quiet">{t('Open Connect AI apps')}</NavLink>} />
       <ClaudeSteps d={d} />
@@ -142,7 +143,7 @@ function LlmStep({ d, lead }: { d: D; lead: boolean }) {
   const runnerOk = runners.find((x) => x[0] === runner)![2];
   const haveIt = runner === 'ollama' ? m.have.ollama : m.have.lmstudio;
   const src = runner === 'ollama' ? 'ollama.com' : t('LM Studio’s catalogue');
-  const start = (id: string, name: string) => <Button aria-label={t('Start: {name}', { name })} onClick={() => job('/api/setup/start', { runner: id })}>{t('Start')}</Button>;
+  const start = (id: string, name: string) => <StartButton aria-label={t('Start: {name}', { name })} onClick={() => job('/api/setup/start', { runner: id })}>{t('Start')}</StartButton>;
   const have: D[] = md.installed || [];
   const inUse = (x: D) => x.model === d.test.model && x.runner === d.test.runner;
   return (
@@ -154,7 +155,7 @@ function LlmStep({ d, lead }: { d: D; lead: boolean }) {
             const name = [x.name, x.params, gb(x.size)].filter(Boolean).join(', ');
             return (
               <SettingsRow key={`${x.runner}/${x.model}`} label={name} value={inUse(x) ? t('{runner}, in use', { runner: RUNNER[x.runner] }) : RUNNER[x.runner]}
-                actions={inUse(x) ? <Button variant="quiet" aria-label={t('Test: {name}', { name })} onClick={() => job('/api/llm/test', {})}>{t('Test')}</Button>
+                actions={inUse(x) ? <StartButton variant="quiet" aria-label={t('Test: {name}', { name })} onClick={() => job('/api/llm/test', {})}>{t('Test')}</StartButton>
                   : <Button aria-label={t('Use this one: {name}', { name })} onClick={async () => {
                     if (!(await post('/api/llm/settings', { model: x.model, runner: x.runner, enabled: true }))) return;
                     setOpened('llm', true); // stays open for the Test
@@ -168,7 +169,7 @@ function LlmStep({ d, lead }: { d: D; lead: boolean }) {
       )}
       <SettingsRow label={<>Ollama<Tag>{t('Recommended')}</Tag></>} value={RSTATE[rn.ollama.state]} detail={t('Runs AI models on this computer. Free.')}
         actions={rn.ollama.state === 'stopped' ? start('ollama', 'Ollama') : rn.ollama.found || rn.done ? undefined // a runner works: no second one
-          : inst.run ? <><Button onClick={() => job('/api/setup/install', {})}>{t('Install Ollama ({size}, via {source})', { size: inst.size, source: inst.source })}</Button>
+          : inst.run ? <><StartButton onClick={() => job('/api/setup/install', {})}>{t('Install Ollama ({size}, via {source})', { size: inst.size, source: inst.source })}</StartButton>
             <ExtLink href={inst.license} name={t('License, opens a website')}>{t('License')}</ExtLink></>
             : <ExtLink href={inst.page} name={t('Get Ollama, opens a website')}>{t('Get Ollama')}</ExtLink>} />
       {!rn.ollama.found && !rn.done && <div className="pad"><span className="soft">{inst.run ? t('The button runs:') : t('Run this yourself:')}</span><Pre text={inst.run ? inst.run.join(' ') : inst.show || inst.page} /></div>}
@@ -195,8 +196,8 @@ function LlmStep({ d, lead }: { d: D; lead: boolean }) {
           </RadioGroup>
         </div>
         <div className="inline">
-          <Button variant={leads(lead)} disabled={!runnerOk} aria-describedby="m-help"
-            onClick={() => job('/api/setup/model', { model: m.id, runner })}>{haveIt ? t('Set up {model} (downloaded)', { model: m.label }) : t('Set up {model} ({size}, from {src})', { model: m.label, size: m.size, src })}</Button>
+          <StartButton variant={leads(lead)} disabled={!runnerOk} aria-describedby="m-help"
+            onClick={() => job('/api/setup/model', { model: m.id, runner })}>{haveIt ? t('Set up {model} (downloaded)', { model: m.label }) : t('Set up {model} ({size}, from {src})', { model: m.label, size: m.size, src })}</StartButton>
         </div>
         <p id="m-help" className="help">{runnerOk ? t('Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.') : t('Install or start a runner first (above).')}</p>
       </div>

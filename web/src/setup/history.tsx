@@ -3,6 +3,7 @@
    historyRows, watchedRows); the guide's state lives in state.ts. Everything a source or a file says is set as text. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button, ExtLink, Steps, Alert } from '../settings/ui';
+import { StartButton } from '../StartButton';
 import HistoryRows from '../HistoryRows';
 import { ProgressBtn, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
@@ -89,7 +90,7 @@ function JobResult({ j }: { j: D }) {
         <div className="pad"><table className="counts"><thead><tr><th scope="col">{t('What')}</th><th scope="col" className="n">{t('Count')}</th></tr></thead>
           <tbody>{Object.keys(r.counts).sort().map((k) => <tr key={k}><td>{k.replace(/_/g, ' ')}</td><td className="n">{String(r.counts[k])}</td></tr>)}</tbody></table></div>
       ) : <p className="pad soft">{t('Nothing to count.')}</p>)}
-      {r.need === 'embed' && <SettingsRow label={t('Search model needed')} detail={r.lines?.[0]} actions={<Button onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</Button>} />}
+      {r.need === 'embed' && <SettingsRow label={t('Search model needed')} detail={r.lines?.[0]} actions={<StartButton onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</StartButton>} />}
       {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="st-well">{r.lines.join('\n')}</pre>}
     </>
   );
@@ -125,9 +126,9 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
           <>
             <div className="gfound">{p.lines.map((x: string, i: number) => <p key={i}>{x}</p>)}{p.note && <p className="help">{p.note}</p>}</div>
             {p.need === 'embed' ? ( // said at Check, before any Import (R3-3)
-              <div className="inline"><Button onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</Button><Button onClick={() => check()}>{t('Check again')}</Button>{back(2)}</div>
+              <div className="inline"><StartButton onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</StartButton><Button onClick={() => check()}>{t('Check again')}</Button>{back(2)}</div>
             ) : p.need === 'voice' ? ( // installed only on this click (keepfold model download --voice)
-              <div className="inline"><Button onClick={() => job('/api/setup/voice', {})}>{t('Install')}</Button><Button onClick={() => check()}>{t('Check again')}</Button>{back(2)}</div>
+              <div className="inline"><StartButton onClick={() => job('/api/setup/voice', {})}>{t('Install')}</StartButton><Button onClick={() => check()}>{t('Check again')}</Button>{back(2)}</div>
             ) : (!done || again) && (
               <>
                 {p.tier && (

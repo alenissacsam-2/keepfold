@@ -19082,6 +19082,15 @@
     ],
     "plural": false
   },
+  "Waiting for {job}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/StartButton.tsx"
+    ],
+    "plural": false
+  },
   "Waiting for {names} to call Keepfold. Restart it so it loads Keepfold, then ask:": {
     "where": [
       "app"
