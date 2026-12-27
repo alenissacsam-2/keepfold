@@ -279,3 +279,227 @@ Probes by kind, chosen gate (share absent / share weak):
 - Tier 3 (local 2B model): `bench_abstain.py --llm` exists and was not run.
 - Guards (lifecycle absence, MemLife S5) and LoCoMo: LoCoMo is scored once with `abstain_fit.py --frozen`, after the thresholds are frozen. Slot: pending.
 
+## E-ABS and E-IND: feature groups against the tier-0 logistic (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-ABS.md` at commit `86449189` (the feature groups, the two hit-list conditions, the CV protocol, every kill bar and the expected results, written before any score was read; a later commit, `aad3bc81`, only took a drive path out of the file for the privacy scan). Collector: `scripts/bench_abstain.py` with `scripts/abstain_features.py`; fit and bars: `scripts/abstain_study.py` (5 x 20 grouped CV, 10,000 paired draws, as above). Rows: `lme.jsonl` and `lme-1of4.jsonl` (the LongMemEval questions with the English and dated power rows asked of their own vaults), `power.jsonl` (the 150 Indic no-answer questions) and `bench.jsonl` (the bench fixture, 692 + 220 answerable and 170 no-answer questions), SHA-256 `d87d7152...`, `934fde63...`, `f7375862...` and `75fc62d3...` (first 8 hex digits). Models: words only (bm25), Fast (bge-small) and Best (EmbeddingGemma 2), each hit list with the rare-word pin off and on (`/rareB`); Best only on the bench and the Indic power set, not on LongMemEval.
+
+**What differs from the pre-registration (all forced by machine time, none chosen after a score):**
+
+- **LongMemEval ran on 179 of the 500 questions, not 500.** One pass took 45 to 145 s per haystack on a box shared with other benches (about 100 s on average); the 470 would have taken 12 hours. I ran the 30 official `_abs` questions and the haystacks of the 200 English entity-swap items first (their source questions are the answerable rows), so the answerable denominator is **149 questions, not 470**. At 149, one false-absent is 0.67%: the held-out line "point <= 0.5%" can pass only at zero false-absents, and an interval bound is near 2.5% even for the best gate. Every false-absent figure below is a lower-power estimate than the 470 one in the tables above (tier 0 on words only read 0.46% on 470 and reads 0.94% here).
+- The 40 probes of the older tables were not run (`--no-probes`).
+- Best (`gemma2`) on LongMemEval and the English power set: not run, as pre-registered (CPU cost).
+- **T3 (a local 2B model over the top-3 passages): not run.** No Ollama or OpenAI-compatible endpoint was serving at the start or the end of the run (checked on ports 11434 and 1234, nothing started or installed).
+- **Timing was measured on a loaded machine** (two other benches and test suites ran), per question inside the collector.
+
+### Verdict: nothing clears E-ABS, nothing clears E-IND; no gate ships
+
+- **E-ABS fails on every group, on every hit list.** The paired gain over tier 0 on the 200 English power items has a lower bound far under +0.08: the best is QPP on words only at +0.027 [+0.018], and on Fast no group beats tier 0 (QPP +0.004, ERAS -0.004, familiarity -0.217, cross-encoder -0.200, P-ENT -0.366). The held-out false-absent point is over 0.5% for every group, tier 0 included (0.94% words only, 1.04% Fast). The official-30 point is over today's bar for tier 0 (0.108 words only against 0.053; 0.400 on Fast against 0.200), but on Fast the total false-absent (6.41%) is above today's (5.37%).
+- **Expected against measured.** QPP "fails" (expected): each of its numbers is a weak feature (AUC 0.51 to 0.60) and the group gains at most +0.027. P-ENT "passes" (expected) did **not**: `pent_cover` is the strongest single feature of the study (AUC 0.87 words only, 0.86 Fast and 0.86 with the pin) and `pent_missing_name` is next (0.83), but at the 0.5% false-absent budget a cut that clears the answerable questions fires on little (a guess at why, not measured: many answerable questions have their answer in a passage other than the top chunk, so their cover is low too); fitted, the P-ENT group is no better than tier 0 and on Fast far worse. ERAS ties tier 0 (expected). T3 has no number.
+- **P-ENT and ERAS cost.** P-ENT's own work (spans and windows, rare terms apart in `t_rare_ms`) read a median of 2.8 to 3.5 ms and a p95 of 13 to 34 ms in these rows, against the bar of p95 <= 2 ms on the prime path: not met here, on a loaded box (a quiet-box microbenchmark of the function alone, 60 LongMemEval questions, warm cache, read a median of 0.9 ms and a p95 of 1.3 ms; that is not a measurement of the bar, which asks for the prime path). ERAS read a median of 34 to 51 ms and a p95 of about 190 to 206 ms over the triggered questions (bar 40 ms): not met.
+- **E-IND fails.** On Best the best group (familiarity cuts, or the combined group) abstains on 0.724 of the 150 + 24 Indic no-answer questions against 0.534 for Empty alone: a paired gain of +0.189 with a lower bound of +0.133, under the +0.30 bar; **0 of the official 24** are abstained (bar: 8); the effective nDCG change is -0.0018 [-0.0053] pooled (bar: lower bound >= -0.005; missed by 0.0003) but the per-language point guard fails (worst: Gujarati -0.042, Sindhi -0.053 for tier 0), and the held-out false-absent is 0.58% [UB 1.20%] against 0.5% [1.0%]. Fast and words only read the same way: gains of +0.01 to +0.03 over Empty alone. The pre-registered doubt held: the Indic no-answer items have their evidence taken out, not swapped, so their content words sit in other sessions and a lexical gate sees a covered question.
+- **Joint (rare-word pin + gate): not cleared, reported for the owner.** The pin brings the answerable no-hit share from 5.37% down to 2.01% (the pin's gain, as E-RARE found), while the official-30 Empty falls from 6 to 1. A gate restores it: today's tier-0 logistic fitted on the pinned lists marks 7.4 of the 30 official questions absent (count line: pass, floor 5; today 6), with a total false-absent of 2.85% against 5.37% today and the English power set at 0.453 against 0.160. So on this sample the pin plus the tier-0 gate does more than today on both numbers. It fails the pre-registered reading only because the gate-added false-absent (0.84% [UB 2.28%]) cannot be resolved below the 0.5% / 1.0% lines with 149 answerable questions, and because the two E-RARE retrieval lines (bench rare-slice gain, the Punjabi guard) failed in E-RARE and no gate changes them. `RARE_ARM` stays `"off"`; nothing ships, and tier 0 is not product code today (`weak_word` is the shipped label), so the joint is a candidate for a full 470-question run, not a result.
+- **Not run, and what would change it:** the 321 LongMemEval answerable questions that were not run would tighten every false-absent figure (about 3 more hours of one shared bench lock for 125 haystacks per shard); a gate fitted on 470 may pass the false-absent lines the 149 cannot.
+
+### Tables
+
+#### English pool, bm25, scope `total`
+
+| group | gate | official-30 absent | English 200 absent | gain over tier 0 [LB, Bonf. LB] | held-out false-absent % [UB] | total false-absent % | FA pt / UB / gain / official / vs today |
+|---|---|---|---|---|---|---|---|
+| tier0 | logistic | 0.108 | 0.229 | +0.000 [+0.000, +0.000] | 0.94 [2.55] | 0.94 | FAIL / FAIL / FAIL / pass / FAIL |
+| ce | threshold | 0.022 | 0.164 | -0.065 [-0.130, -0.158] | 0.74 [2.15] | 0.74 | FAIL / FAIL / FAIL / FAIL / FAIL |
+| fam | logistic | 0.110 | 0.237 | +0.007 [+0.004, +0.003] | 0.94 [2.55] | 0.94 | FAIL / FAIL / FAIL / pass / FAIL |
+| qpp | logistic | 0.125 | 0.257 | +0.027 [+0.018, +0.015] | 0.97 [2.58] | 0.97 | FAIL / FAIL / FAIL / pass / FAIL |
+| pent | logistic | 0.085 | 0.223 | -0.006 [-0.059, -0.079] | 0.84 [2.35] | 0.84 | FAIL / FAIL / FAIL / pass / FAIL |
+| combo | logistic | 0.067 | 0.213 | -0.017 [-0.070, -0.088] | 0.87 [2.35] | 0.87 | FAIL / FAIL / FAIL / pass / FAIL |
+
+Today's lists (Empty alone): official-30 0.000, English 200 0.005, answerable no-hit 0.00%.
+
+Winner (every line): none.
+
+| group | dated no-answer (40) absent |
+|---|---|
+| tier0 | 0.175 |
+| ce | 0.075 |
+| fam | 0.175 |
+| qpp | 0.175 |
+| pent | 0.000 |
+| combo | 0.000 |
+
+- `t_pent_ms`: median 3.53 ms, p95 33.61 ms over 379 questions (bar 2.0 ms).
+
+| feature | AUC | `_abs` fires when | `_abs` rows | answerable rows |
+|---|---|---|---|---|
+| ce_max | 0.714 | below | 229 | 149 |
+| ce_drop | 0.768 | below | 184 | 53 |
+| fok_level | 0.521 | below | 229 | 149 |
+| nqc_10 | 0.598 | below | 221 | 141 |
+| wig_10 | 0.533 | above | 192 | 122 |
+| smv_10 | 0.595 | below | 221 | 141 |
+| pot_margin | 0.534 | below | 221 | 141 |
+| med_mad_z | 0.601 | below | 192 | 122 |
+| pent_cover | 0.869 | below | 229 | 149 |
+| pent_rare | 0.558 | below | 224 | 149 |
+| pent_missing_name | 0.834 | above | 229 | 149 |
+
+#### English pool, bge-small, scope `gate`
+
+| group | gate | official-30 absent | English 200 absent | gain over tier 0 [LB, Bonf. LB] | held-out false-absent % [UB] | total false-absent % | FA pt / UB / gain / official / vs today |
+|---|---|---|---|---|---|---|---|
+| tier0 | logistic | 0.400 | 0.563 | +0.000 [+0.000, +0.000] | 1.04 [2.58] | 6.41 | FAIL / FAIL / FAIL / pass / FAIL |
+| ce | threshold | 0.235 | 0.363 | -0.200 [-0.269, -0.293] | 0.77 [2.21] | 6.14 | FAIL / FAIL / FAIL / pass / FAIL |
+| fam | logistic | 0.290 | 0.346 | -0.217 [-0.264, -0.279] | 1.11 [2.82] | 6.48 | FAIL / FAIL / FAIL / pass / FAIL |
+| qpp | logistic | 0.400 | 0.567 | +0.004 [-0.001, -0.002] | 1.34 [2.99] | 6.71 | FAIL / FAIL / FAIL / pass / FAIL |
+| pent | threshold | 0.230 | 0.197 | -0.366 [-0.430, -0.453] | 0.74 [2.15] | 6.11 | FAIL / FAIL / FAIL / pass / FAIL |
+| eras | logistic | 0.393 | 0.559 | -0.004 [-0.007, -0.007] | 1.11 [2.65] | 6.48 | FAIL / FAIL / FAIL / pass / FAIL |
+| combo | logistic | 0.288 | 0.373 | -0.190 [-0.245, -0.264] | 1.21 [2.92] | 6.58 | FAIL / FAIL / FAIL / pass / FAIL |
+
+Today's lists (Empty alone): official-30 0.200, English 200 0.160, answerable no-hit 5.37%.
+
+Winner (every line): none.
+
+| group | dated no-answer (40) absent |
+|---|---|
+| tier0 | 0.700 |
+| ce | 0.350 |
+| fam | 0.275 |
+| qpp | 0.700 |
+| pent | 0.250 |
+| eras | 0.700 |
+| combo | 0.175 |
+
+- `t_pent_ms`: median 2.91 ms, p95 13.07 ms over 379 questions (bar 2.0 ms).
+- `t_eras_ms`: median 50.51 ms, p95 205.78 ms over 189 questions (bar 40.0 ms).
+
+| feature | AUC | `_abs` fires when | `_abs` rows | answerable rows |
+|---|---|---|---|---|
+| ce_max | 0.688 | below | 192 | 141 |
+| ce_drop | 0.780 | below | 152 | 47 |
+| fam_top_all | 0.662 | below | 192 | 141 |
+| fam_gap_all | 0.679 | below | 192 | 141 |
+| fok_level | 0.513 | below | 192 | 141 |
+| nqc_10 | 0.533 | above | 192 | 141 |
+| wig_10 | 0.568 | below | 192 | 141 |
+| smv_10 | 0.526 | above | 192 | 141 |
+| pot_margin | 0.511 | above | 192 | 141 |
+| med_mad_z | 0.510 | above | 192 | 141 |
+| pent_cover | 0.864 | below | 192 | 141 |
+| pent_rare | 0.547 | below | 189 | 141 |
+| pent_missing_name | 0.838 | above | 192 | 141 |
+| v_perp_e | 0.751 | above | 143 | 46 |
+
+#### English pool, bge-small/rareB, scope `gate`
+
+| group | gate | official-30 absent | English 200 absent | gain over tier 0 [LB, Bonf. LB] | held-out false-absent % [UB] | total false-absent % | FA pt / UB / gain / official / vs today |
+|---|---|---|---|---|---|---|---|
+| tier0 | logistic | 0.248 | 0.453 | +0.000 [+0.000, +0.000] | 0.84 [2.28] | 2.85 | FAIL / FAIL / FAIL / pass / pass |
+| ce | threshold | 0.068 | 0.253 | -0.200 [-0.271, -0.295] | 0.77 [2.21] | 2.79 | FAIL / FAIL / FAIL / FAIL / pass |
+| fam | logistic | 0.145 | 0.282 | -0.171 [-0.208, -0.222] | 1.07 [2.75] | 3.09 | FAIL / FAIL / FAIL / FAIL / pass |
+| qpp | logistic | 0.250 | 0.460 | +0.007 [-0.001, -0.004] | 0.91 [2.45] | 2.92 | FAIL / FAIL / FAIL / pass / pass |
+| pent | logistic | 0.152 | 0.311 | -0.142 [-0.198, -0.215] | 0.84 [2.32] | 2.85 | FAIL / FAIL / FAIL / FAIL / pass |
+| eras | logistic | 0.235 | 0.435 | -0.019 [-0.028, -0.032] | 1.01 [2.45] | 3.02 | FAIL / FAIL / FAIL / pass / pass |
+| combo | logistic | 0.150 | 0.359 | -0.093 [-0.145, -0.163] | 1.54 [3.49] | 3.56 | FAIL / FAIL / FAIL / FAIL / pass |
+
+Today's lists (Empty alone): official-30 0.033, English 200 0.045, answerable no-hit 2.01%.
+
+Winner (every line): none.
+
+Joint (pin on + gate): answerable no-hit 2.01% against 5.37% today (pass).
+
+| group | official-30 absent (count; today 6, floor 5) | count line | every English-pool line | joint |
+|---|---|---|---|---|
+| tier0 | 7.4 | pass | FAIL | FAIL |
+| ce | 2.0 | FAIL | FAIL | FAIL |
+| fam | 4.3 | FAIL | FAIL | FAIL |
+| qpp | 7.5 | pass | FAIL | FAIL |
+| pent | 4.6 | FAIL | FAIL | FAIL |
+| eras | 7.1 | pass | FAIL | FAIL |
+| combo | 4.5 | FAIL | FAIL | FAIL |
+
+| group | dated no-answer (40) absent |
+|---|---|
+| tier0 | 0.500 |
+| ce | 0.225 |
+| fam | 0.175 |
+| qpp | 0.500 |
+| pent | 0.050 |
+| eras | 0.500 |
+| combo | 0.375 |
+
+- `t_pent_ms`: median 2.76 ms, p95 15.99 ms over 379 questions (bar 2.0 ms).
+- `t_eras_ms`: median 33.89 ms, p95 191.21 ms over 217 questions (bar 40.0 ms).
+
+| feature | AUC | `_abs` fires when | `_abs` rows | answerable rows |
+|---|---|---|---|---|
+| ce_max | 0.701 | below | 220 | 146 |
+| ce_drop | 0.757 | below | 176 | 51 |
+| fam_top_all | 0.681 | below | 220 | 146 |
+| fam_gap_all | 0.689 | below | 220 | 146 |
+| fok_level | 0.512 | below | 220 | 146 |
+| nqc_10 | 0.515 | below | 220 | 146 |
+| wig_10 | 0.592 | below | 220 | 146 |
+| smv_10 | 0.520 | below | 220 | 146 |
+| pot_margin | 0.513 | above | 220 | 146 |
+| med_mad_z | 0.525 | below | 220 | 146 |
+| pent_cover | 0.855 | below | 220 | 146 |
+| pent_rare | 0.560 | below | 217 | 146 |
+| pent_missing_name | 0.822 | above | 220 | 146 |
+| v_perp_e | 0.751 | above | 167 | 50 |
+
+#### Indic pool, bm25
+
+| group | gate | 150+24 absent (today) | gain over today [LB] | official-24 (today) | nDCG change [LB] | worst language | Holm rejects | held-out FA % [UB] | gain / 8 of 24 / nDCG / guard / Holm / FA pt / FA UB |
+|---|---|---|---|---|---|---|---|---|---|
+| tier0 | threshold | 0.495 (0.483) | +0.013 [+0.007] | 0.0 (0) | -0.0020 [-0.0049] | kok -0.0375 | none | 0.39 [0.76] | FAIL / FAIL / pass / FAIL / pass / pass / pass |
+| fam | threshold | 0.496 (0.483) | +0.013 [+0.007] | 0.0 (0) | -0.0020 [-0.0051] | kok -0.0375 | none | 0.41 [0.78] | FAIL / FAIL / FAIL / FAIL / pass / pass / pass |
+| qpp | threshold | 0.495 (0.483) | +0.012 [+0.007] | 0.0 (0) | -0.0019 [-0.0049] | kok -0.0375 | none | 0.45 [0.82] | FAIL / FAIL / pass / FAIL / pass / pass / pass |
+| pent | threshold | 0.495 (0.483) | +0.013 [+0.007] | 0.0 (0) | -0.0020 [-0.0049] | kok -0.0375 | none | 0.39 [0.76] | FAIL / FAIL / pass / FAIL / pass / pass / pass |
+| combo | threshold | 0.495 (0.483) | +0.012 [+0.007] | 0.0 (0) | -0.0020 [-0.0050] | kok -0.0375 | none | 0.46 [0.83] | FAIL / FAIL / pass / FAIL / pass / pass / pass |
+
+#### Indic pool, bge-small
+
+| group | gate | 150+24 absent (today) | gain over today [LB] | official-24 (today) | nDCG change [LB] | worst language | Holm rejects | held-out FA % [UB] | gain / 8 of 24 / nDCG / guard / Holm / FA pt / FA UB |
+|---|---|---|---|---|---|---|---|---|---|
+| tier0 | threshold | 0.639 (0.609) | +0.029 [+0.015] | 3.0 (3) | -0.0040 [-0.0088] | kok -0.0425 | none | 0.72 [1.40] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| fam | threshold | 0.637 (0.609) | +0.028 [+0.014] | 3.0 (3) | -0.0046 [-0.0095] | kok -0.0425 | none | 0.88 [1.56] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| qpp | threshold | 0.637 (0.609) | +0.028 [+0.014] | 3.0 (3) | -0.0046 [-0.0095] | kok -0.0425 | none | 0.82 [1.51] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| pent | threshold | 0.639 (0.609) | +0.029 [+0.015] | 3.0 (3) | -0.0040 [-0.0088] | kok -0.0425 | none | 0.72 [1.40] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| eras | threshold | 0.630 (0.609) | +0.021 [+0.011] | 3.0 (3) | -0.0039 [-0.0081] | kok -0.0400 | none | 0.87 [1.51] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| combo | threshold | 0.631 (0.609) | +0.022 [+0.011] | 3.0 (3) | -0.0044 [-0.0091] | kok -0.0425 | none | 0.93 [1.60] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+
+#### Indic pool, bge-small/rareB
+
+| group | gate | 150+24 absent (today) | gain over today [LB] | official-24 (today) | nDCG change [LB] | worst language | Holm rejects | held-out FA % [UB] | gain / 8 of 24 / nDCG / guard / Holm / FA pt / FA UB |
+|---|---|---|---|---|---|---|---|---|---|
+| tier0 | threshold | 0.624 (0.592) | +0.032 [+0.017] | 3.0 (3) | -0.0040 [-0.0088] | kok -0.0425 | none | 0.71 [1.39] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| fam | threshold | 0.624 (0.592) | +0.032 [+0.018] | 3.0 (3) | -0.0055 [-0.0104] | kok -0.0350 | none | 0.96 [1.63] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| qpp | threshold | 0.623 (0.592) | +0.031 [+0.016] | 3.0 (3) | -0.0043 [-0.0092] | kok -0.0425 | none | 0.77 [1.44] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| pent | threshold | 0.624 (0.592) | +0.032 [+0.017] | 3.0 (3) | -0.0040 [-0.0088] | kok -0.0425 | none | 0.71 [1.39] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| eras | threshold | 0.618 (0.592) | +0.026 [+0.014] | 3.0 (3) | -0.0040 [-0.0084] | kok -0.0400 | none | 0.88 [1.52] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| combo | threshold | 0.620 (0.592) | +0.028 [+0.017] | 3.0 (3) | -0.0054 [-0.0100] | kok -0.0350 | none | 1.02 [1.68] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+
+#### Indic pool, gemma2
+
+| group | gate | 150+24 absent (today) | gain over today [LB] | official-24 (today) | nDCG change [LB] | worst language | Holm rejects | held-out FA % [UB] | gain / 8 of 24 / nDCG / guard / Holm / FA pt / FA UB |
+|---|---|---|---|---|---|---|---|---|---|
+| tier0 | threshold | 0.669 (0.534) | +0.134 [+0.087] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| fam | threshold | 0.724 (0.534) | +0.189 [+0.133] | 0.0 (0) | -0.0018 [-0.0053] | gu -0.0417 | none | 0.58 [1.20] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| qpp | threshold | 0.669 (0.534) | +0.134 [+0.087] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| pent | threshold | 0.669 (0.534) | +0.134 [+0.087] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| eras | threshold | 0.669 (0.534) | +0.134 [+0.087] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| combo | threshold | 0.724 (0.534) | +0.189 [+0.133] | 0.0 (0) | -0.0018 [-0.0053] | gu -0.0417 | none | 0.58 [1.20] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+
+#### Indic pool, gemma2/rareB
+
+| group | gate | 150+24 absent (today) | gain over today [LB] | official-24 (today) | nDCG change [LB] | worst language | Holm rejects | held-out FA % [UB] | gain / 8 of 24 / nDCG / guard / Holm / FA pt / FA UB |
+|---|---|---|---|---|---|---|---|---|---|
+| tier0 | threshold | 0.665 (0.534) | +0.130 [+0.083] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| fam | threshold | 0.724 (0.534) | +0.189 [+0.133] | 0.0 (0) | -0.0018 [-0.0053] | gu -0.0417 | none | 0.58 [1.20] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| qpp | threshold | 0.665 (0.534) | +0.130 [+0.083] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| pent | threshold | 0.665 (0.534) | +0.130 [+0.083] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| eras | threshold | 0.665 (0.534) | +0.130 [+0.083] | 0.0 (0) | -0.0036 [-0.0084] | sd -0.0531 | none | 0.60 [1.22] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+| combo | threshold | 0.724 (0.534) | +0.189 [+0.133] | 0.0 (0) | -0.0018 [-0.0053] | gu -0.0417 | none | 0.58 [1.20] | FAIL / FAIL / FAIL / FAIL / pass / FAIL / FAIL |
+
+T3 (local 2B model): not run (no endpoint serving).
+
+Frozen gates were written to a scratch file only (nothing ships); the coefficients of tier 0 on words only, for the record: `logistic +1.98*z(gap_is_name) -0.79*z(top_cover) -0.44*z(n_gaps) -0.34*z(n_content_words) +0.57 > 3.273`.
