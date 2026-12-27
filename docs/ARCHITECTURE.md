@@ -30,6 +30,7 @@ Storage:
 
 - `vault/`: the `Vault` handle, page reading and writing, the lock file, front matter, the secret scan.
 - `atomic.py`: `replace`, the temp file plus `os.replace` with retry that every page write ends in.
+- `vault_git.py`: the git setup a vault gets when it is made or restored (`git_defaults`). It lives in the core so `restore` never imports the CLI. `app_running.py` answers whether the Keepfold app runs now (`~/.keepfold/app.json`), so the state mover can ask it.
 - `events.py`: the event log (`EventLog`): validation (the field rules are in `event_checks.py`), server stamping, append, merge, forget redaction. `tombstone.py` holds the forget ledger.
 - `index_store/`: the SQLite store behind search: schema, `sync`, the background scanner, reads and writes.
 - `vecstore.py`, `vecmap.py`, `ann.py`: the vector stores and the nearest-neighbour search over them.
