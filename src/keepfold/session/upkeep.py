@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from keepfold._proc import NO_WINDOW
+from keepfold import pids
 from keepfold.vault import Vault
 
 __all__ = (
@@ -31,52 +31,11 @@ _swept_tmp: dict[Path, float] = {}
 
 
 def _process_names() -> list[str]:
-    """Image names of every process (Windows: a Toolhelp snapshot; elsewhere ps). Raises OSError
-    when the list cannot be read."""
-    if sys.platform != "win32":
-        r = subprocess.run(
-            ["ps", "-axo", "comm="],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            creationflags=NO_WINDOW,
-        )
-        if r.returncode:
-            raise OSError("ps failed")
-        return [Path(line.strip()).name for line in r.stdout.splitlines()]
-    import ctypes
-    from ctypes import wintypes as w
-
-    class Entry(ctypes.Structure):  # PROCESSENTRY32W
-        _fields_ = [
-            ("dwSize", w.DWORD),
-            ("cntUsage", w.DWORD),
-            ("th32ProcessID", w.DWORD),
-            ("th32DefaultHeapID", ctypes.c_size_t),
-            ("th32ModuleID", w.DWORD),
-            ("cntThreads", w.DWORD),
-            ("th32ParentProcessID", w.DWORD),
-            ("pcPriClassBase", w.LONG),
-            ("dwFlags", w.DWORD),
-            ("szExeFile", w.WCHAR * 260),
-        ]
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CreateToolhelp32Snapshot.restype = w.HANDLE
-    k.CreateToolhelp32Snapshot.argtypes = (w.DWORD, w.DWORD)
-    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = (w.HANDLE, ctypes.POINTER(Entry))
-    k.CloseHandle.argtypes = (w.HANDLE,)
-    snap = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
-    if not snap or snap == w.HANDLE(-1).value:
-        raise OSError("no process snapshot")
-    names, e = [], Entry()
-    e.dwSize = ctypes.sizeof(Entry)
-    ok = k.Process32FirstW(snap, ctypes.byref(e))
-    while ok:
-        names.append(e.szExeFile)
-        ok = k.Process32NextW(snap, ctypes.byref(e))
-    k.CloseHandle(snap)
-    return names
+    """Image names of every process (keepfold.pids.snapshot). Raises OSError when the list
+    cannot be read."""
+    if sys.platform == "win32":
+        return [text for _, _, text in pids.snapshot()]
+    return [Path(text.split(None, 1)[0]).name for _, _, text in pids.snapshot() if text.strip()]
 
 
 def _git_running() -> bool:
