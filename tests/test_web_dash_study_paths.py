@@ -601,6 +601,37 @@ def test_screenshots(tmp_path, url):
             wait(500),
             {"op": "eval", "js": "window.scrollTo(0, 0); 1"},
             {"op": "shot", "path": str(d / f"study-{name}.png")},
+            # scrolled to the end: the last row must clear the floating ask bar or the tab bar
+            {"op": "eval", "js": "window.scrollTo(0, document.documentElement.scrollHeight); 1"},
+            wait(300),
+            {"op": "shot", "path": str(d / f"study-{name}-end.png")},
         ]
         out = run(tmp_path, url + SKY, steps, init=app())
         assert out["errors"] == [], (name, out["errors"])
+
+
+# ---- the RTL switcher: a coursework path on a phone with the segment's inline start on the right (KEEPFOLD_SHOTS=<folder>) ----
+
+
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshot_rtl_study_switcher(tmp_path, url):
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *at("coursework"),
+            {"op": "eval", "js": "document.documentElement.dir = 'rtl'; 1"},
+            wait(500),
+            {"op": "shot", "path": str(d / "study-rtl-switcher-390.png")},
+        ],
+        init=app(study(paths=[courses_path()])),
+        width=390,
+        height=844,
+    )
+    assert out["errors"] == []

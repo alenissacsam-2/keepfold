@@ -90,6 +90,8 @@ def test_a_row_opens_its_page_and_remove_asks_first_then_removes_it(tmp_path, ur
             # Remove, then Cancel: the dialog names the page, says it cannot be undone; nothing is sent
             click(".hm-kept-item .hm-remove"),
             U("dialog", DIALOG),
+            wait(500),
+            {"op": "shot", "path": str(SHOTS / "kept-remove-dialog-light-1440.png")},
             E("dialog_text", "document.querySelector('.dialog').textContent"),
             E("focus_cancel", "document.activeElement.id"),
             click("#confirm-no"),
