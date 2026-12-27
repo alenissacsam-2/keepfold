@@ -38,6 +38,8 @@ Storage:
 
 **Device-local state.** Five stores belong to one computer, not to the vault: the browsing store, the chat import's state, the night ledger, the local Chat history and the recall log. Once moved, they live in `~/.keepfold/local-state/<vault_id>-<hash>/`, where the hash is 12 hex characters of the vault's resolved path, so a synced vault stops carrying them. `localstate.py` is the one resolver. A pointer file `~/.keepfold/state-ptr/<hash>.json` says `vault`, `migrating` or `local`, and every opener goes through `localstate.at` or `localstate.connect`. With no pointer, or with `vault`, the old in-vault path comes back and nothing changes. `localstate_move.py` does the move as a crash-safe state machine. `ensure` runs it at app start, at brain start, at `keepfold migrate` and at `keepfold init`, and never from a source checkout. The move refuses while an older Keepfold runs or another program holds one of the stores open, and names that program; the stores then stay in the vault until the next start. A crashed move is finished or rolled back at the next start, and data an older Keepfold writes to the old path is merged in then.
 
+**Owner-only key files.** The brain's key files and `app.json` are secrets that another account must not read. `ownerfile.secure` gives each one an owner-only mode when it is written: 0600 on POSIX, and on Windows a protected DACL of you, SYSTEM and Administrators, set in one call so there is never a moment without your access. It never raises; a file that could not be locked down still works, and `doctor` reports it. The Windows helpers it shares with `doctor/acl.py` live in `winacl.py`, so writing a key file does not import the doctor package.
+
 Core:
 
 - `index/`: the `Index` view over the store: `find` (FTS hits), `ranking`, `graph`, and `untrusted` (the note wrapper).
@@ -56,6 +58,8 @@ Interfaces:
 - `cli/`: one module per command group on the Typer app in `cli/root.py`. `entry.py` is the console script.
 - `app/`: the local web app: `app/server/` (HTTP), `app/routes/`, `app/status/`, `app/desktop/`, and `app/launch.py` for the windowed start.
 - `dashboard/` and `home.py`: the blob the app's home and the offline snapshot read. `dashboard/export.py` writes the snapshot.
+
+**Job-wait buttons and toast slots.** The server runs one job at a time. `web/src/StartButton.tsx` is the button that starts a job; while another runs it says what it waits for (`useJobWait`, `web/src/job.ts`), and it is `aria-disabled` rather than `disabled`, so keyboard focus survives its own click. Toasts follow the pure slot rules in `web/src/toastSlots.ts` that `feedback.tsx` uses: two slots, sticky errors, actions and progress toasts, and no timeout for a progress toast.
 
 Outside `keepfold`:
 
