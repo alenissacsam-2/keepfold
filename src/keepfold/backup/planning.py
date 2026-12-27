@@ -116,7 +116,7 @@ def without_words(data: bytes, words: tuple[str, ...]) -> bytes:
     return "".join(keep).encode("utf-8")
 
 
-# the event fields that hold the learner's words (events.TEXT_LIMITS and payload)
+# the event fields that hold the learner's words (event_checks.TEXT_LIMITS and payload)
 EVENT_TEXT = ("question", "answer_key", "learner_answer", "summary", "payload")
 
 
