@@ -54,7 +54,7 @@ function Routine({ r }: { r: Rule }) {
       state={r.error ? <State s="warn" word={t('Ignored')} /> : undefined}
       detail={r.error ? `${when(r.trigger)}. ${r.error}` : `${when(r.trigger)}. ${last(r)}.`}
       value={r.on && r.next ? t('Next {time}', { time: moment(r.next) }) : r.error ? undefined : t('Off')}
-      actions={r.error ? undefined : <Button onClick={test} aria-label={t('Test {name}', { name: label })}>{t('Test')}</Button>} />
+      actions={r.error ? undefined : <Button onClick={test} aria-label={t('Test: {name}', { name: label })}>{t('Test')}</Button>} />
   );
 }
 
