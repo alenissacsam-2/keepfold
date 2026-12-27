@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from keepfold import atomic, i18n, localstate, ownerfile, update, vault_format
 from keepfold.app import actions, news
+from keepfold.app_running import running_url, state_file
 from keepfold.secret_rules import log_exc as _log_exc
 
 from . import opener
@@ -108,11 +109,6 @@ def make_server(root: Path | None, port: int = 0) -> tuple[ThreadingHTTPServer, 
     return srv, app
 
 
-def state_file() -> Path:
-    """The file a running app leaves so a second launch can find it."""
-    return Path.home() / ".keepfold" / "app.json"
-
-
 def _save_state(app: App) -> None:
     """~/.keepfold/app.json {port, token, wake_token, ls, pid}, owner-only: a second launch finds
     this app. Both keys hold the WAKE token (`token` stays for an older MCP server's brain
@@ -152,34 +148,6 @@ def _drop_state(app: App) -> None:
         with contextlib.suppress(OSError):  # link fails when a newer app.json is there
             os.link(mine, p)
     mine.unlink(missing_ok=True)
-
-
-def running_url() -> str | None:
-    """The link of a Keepfold app that runs now (app.json names it, its pid is alive and it
-    answers with its wake token), else None: a stale or unreadable file is ignored. The pid
-    comes first: after a crash another user's program may hold the port, and the key goes to
-    it. The link's `?t=` is the wake token: it can show, wake and ask for a browser tab (see
-    show_window, show_capture, open_browser), never open the page's data."""
-    import http.client
-
-    from keepfold import pids
-
-    try:
-        s = json.loads(state_file().read_text(encoding="utf-8"))
-        port, token, pid = int(s["port"]), str(s.get("wake_token") or s["token"]), s["pid"]
-    except OSError, ValueError, KeyError, TypeError:
-        return None
-    if type(pid) is not int or not pids.alive(pid):
-        return None
-    c = http.client.HTTPConnection(HOST, port, timeout=2)
-    try:
-        c.request("GET", "/api/job", headers={"Host": f"{HOST}:{port}", "X-Keepfold-Token": token})
-        ok = c.getresponse().status == 200
-    except OSError:
-        return None
-    finally:
-        c.close()
-    return f"http://{HOST}:{port}/?t={token}" if ok else None
 
 
 def show_window(url: str) -> bool:

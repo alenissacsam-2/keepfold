@@ -48,7 +48,7 @@ from contextlib import closing, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from keepfold import atomic, localstate, pids
+from keepfold import app_running, atomic, localstate, pids
 
 __all__ = [
     "announce",
@@ -271,14 +271,12 @@ def _older_app() -> int | None:
     pid and no `ls`, and the app answers with its token: a reused pid or a stale file is not
     an app), else None."""
     try:
-        a = json.loads((Path.home() / ".keepfold" / "app.json").read_text(encoding="utf-8"))
+        a = json.loads(app_running.state_file().read_text(encoding="utf-8"))
         pid = a["pid"]
     except OSError, ValueError, KeyError, TypeError, AttributeError:
         return None
     if isinstance(pid, int) and pid != os.getpid() and "ls" not in a and pids.alive(pid):
-        from keepfold.app.server import lifecycle
-
-        return pid if lifecycle.running_url() else None
+        return pid if app_running.running_url() else None
     return None
 
 
