@@ -384,7 +384,7 @@ _METADATA = frozenset(
 
 class EgressDenied(OSError):
     """A refused outbound call. `reason` is a word (link_local, loopback, multicast, not_public,
-    host_not_allowed, unresolved, https_only); the text never holds the URL."""
+    host_not_allowed, unresolved, dns_timeout, https_only); the text never holds the URL."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -435,7 +435,30 @@ def resolve(host: str, port: int) -> list[str]:
     return list(dict.fromkeys(i[4][0] for i in socket.getaddrinfo(host, port)))
 
 
-def check(host: str, port: int, *, public_only: bool) -> list[str]:
+def _resolve_within(host: str, port: int, seconds: float) -> list[str]:
+    """`resolve` in a daemon worker thread, given up on after `seconds` (EgressDenied
+    "dns_timeout": the resolver call itself cannot be interrupted, the thread is left to end)."""
+    out: list = []
+
+    def work():
+        try:
+            out.append(resolve(host, port))
+        except BaseException as e:  # handed to the caller below
+            out.append(e)
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(seconds)
+    if not out:
+        raise EgressDenied("dns_timeout")
+    if isinstance(out[0], BaseException):
+        raise out[0]
+    return out[0]
+
+
+def check(
+    host: str, port: int, *, public_only: bool, lookup_seconds: float | None = None
+) -> list[str]:
     """Resolve `host` once and return its addresses when every one passes `denied`; raise
     EgressDenied for the first that does not, and for a name that gives none (fail closed)."""
     host = host.strip("[]")
@@ -444,7 +467,13 @@ def check(host: str, port: int, *, public_only: bool) -> list[str]:
         found = [host]
     except ValueError:
         try:
-            found = resolve(host, port)
+            found = (
+                _resolve_within(host, port, lookup_seconds)
+                if lookup_seconds
+                else resolve(host, port)
+            )
+        except EgressDenied:
+            raise
         except OSError:
             raise EgressDenied("unresolved") from None
     for a in found:
@@ -475,6 +504,7 @@ class Policy:
     allow_http: bool = False
     deadline: float | None = None
     track: list | None = None
+    lookup_seconds: float | None = None  # a longer name lookup is given up on (dns_timeout)
 
 
 def _pin(policy: Policy):
@@ -483,7 +513,9 @@ def _pin(policy: Policy):
         if policy.hosts is not None and not host_allowed(host, policy.hosts):
             raise EgressDenied("host_not_allowed")
         last: OSError | None = None
-        for a in check(host, port, public_only=policy.public_only):
+        for a in check(
+            host, port, public_only=policy.public_only, lookup_seconds=policy.lookup_seconds
+        ):
             if policy.deadline is not None:
                 left = policy.deadline - time.monotonic()
                 if left <= 0:

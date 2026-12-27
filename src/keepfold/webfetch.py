@@ -15,8 +15,7 @@ site's robots.txt is asked (webrobots; it is fetched through the same hops, with
 its own, and a refusal is a plain sentence). Only text/html, application/xhtml+xml, text/plain
 and text/markdown come back, and application/pdf (20 MB caps) when the caller asks (`pdf=True`).
 No proxy: pinning needs a direct connection (docs/NETWORK.md).
-shortcut: the system resolver call has no
-timeout of its own, so a DNS server that never answers is cut off only at the next hop or return.
+The name lookup runs in a worker thread and is given up on after 5 s (egress `dns_timeout`).
 Every error is a `WebFetchError` whose text is a plain sentence and never holds the URL.
 """
 
@@ -46,6 +45,7 @@ PDF_BYTES = 20 * 1024 * 1024  # the same two caps for a PDF (`pdf=True`)
 CONNECT_SECONDS = 10.0
 TOTAL_SECONDS = 30.0
 MAX_HOPS = 5  # redirects followed
+DNS_SECONDS = 5.0  # one name lookup
 PER_HOST_SECONDS = 1.0  # at least this long between two requests to one host
 MAX_URL = 2048  # characters
 PORTS = (None, 80, 443)  # None: no port written in the address
@@ -213,6 +213,8 @@ def _refusal(reason: str) -> str:
     """What egress's refusal `reason` means for the person."""
     if reason in _REFUSE:
         return "That site is on a private or internal address, so Keepfold will not fetch it."
+    if reason == "dns_timeout":
+        return "Keepfold could not look up that site in time."
     if reason == "unresolved":
         return "Keepfold could not find that site."
     return "Keepfold will not fetch that address."
@@ -398,7 +400,13 @@ def _request(
             "Accept-Encoding": "gzip, deflate",
         },
     )
-    req.policy = egress.Policy(public_only=True, allow_http=True, deadline=deadline, track=sockets)
+    req.policy = egress.Policy(
+        public_only=True,
+        allow_http=True,
+        deadline=deadline,
+        track=sockets,
+        lookup_seconds=DNS_SECONDS,
+    )
     try:
         with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
             page = _read(resp, url, deadline, robots, pdf)

@@ -799,3 +799,13 @@ def test_a_pdf_asks_robots_txt_first(net, monkeypatch):
     net.page("/private/a.pdf", b"%PDF", "application/pdf")
     assert "robots.txt" in refused_pdf("http://pub.example/private/a.pdf")
     assert "/private/a.pdf" not in net.paths()
+
+
+def test_a_name_lookup_that_never_answers_is_cut_off_without_the_url(net, monkeypatch):
+    monkeypatch.setattr(webfetch, "DNS_SECONDS", 0.2)
+    monkeypatch.setattr(egress, "resolve", lambda host, port: time.sleep(3) or [PUBLIC])
+    start = time.monotonic()
+    msg = refused("http://slow.example/secret-path")
+    assert time.monotonic() - start < 2
+    assert "look up" in msg and "slow.example" not in msg and "secret-path" not in msg
+    assert net.connected == []
