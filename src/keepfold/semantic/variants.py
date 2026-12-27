@@ -29,6 +29,7 @@ __all__ = [
     "hits",
     "homographs",
     "kept",
+    "surface_map",
 ]
 
 # which gate runs, so one process can bench all four (docs/benchmarks/prereg/E-PHON.md):
@@ -105,16 +106,21 @@ def kept(w: str, v: str, arm: str | None = None) -> bool:
     return not (arm == "C" and (w in homographs() or v in homographs()))
 
 
+def surface_map(index) -> SurfaceMap:
+    """The spelling map of `index`'s store, made by the first call."""
+    store = index._store
+    if store.variants is None:
+        store.variants = SurfaceMap(store)
+    return store.variants
+
+
 def alternatives(index, w: str) -> list[str]:
     """The spellings of `w` in the vault that arm `ARM` lets meet it: the words with `w`'s
     skeleton, minus `w`, minus the gate's pairs; the most-held `MAX_VARIANTS` first."""
     sk = translit.skeleton(w)
     if ARM == "A" or len(sk) < translit.VARIANT_MIN:
         return []
-    store = index._store
-    if store.variants is None:
-        store.variants = SurfaceMap(store)
-    got = store.variants.surfaces(sk)
+    got = surface_map(index).surfaces(sk)
     vs = sorted((v for v in got if kept(w, v)), key=lambda v: (-got[v], v))
     return vs[:MAX_VARIANTS]
 

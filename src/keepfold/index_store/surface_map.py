@@ -26,8 +26,9 @@ class SurfaceMap:
         self._skel: dict[str, str] = {}  # term -> skeleton ("" for a term with none that counts)
         self._by_skel: dict[str, dict[str, int]] = {}
         self._gen: int | None = None
+        self._want = False  # a query met a store with a scan thread and no map: build it there
         self._lock = threading.Lock()
-        self.stats = {"refreshes": 0, "folded": 0, "ms": 0.0}
+        self.stats = {"refreshes": 0, "folded": 0, "ms": 0.0, "terms": 0, "skeletons": 0}
 
     def clear(self) -> None:
         with self._lock:
@@ -35,14 +36,18 @@ class SurfaceMap:
 
     def surfaces(self, skeleton: str) -> dict[str, int]:
         """The words of `skeleton` and their page counts, from the last map (built now if there is
-        none yet, or if no scan thread keeps it level)."""
+        none yet, or if no scan thread keeps it level; a store with a scan thread has it built
+        there, and this query goes without)."""
+        if self._gen is None and self.store.scanning():
+            self._want = True
+            return {}
         if self._gen is None or (self._gen != self.store.gen and not self.store.scanning()):
             self.refresh()
         return self._by_skel.get(skeleton, {})
 
     def step(self, stop: threading.Event) -> bool:
         """The scan thread's turn: bring the map level with `store.gen`. False: nothing more."""
-        if stop.is_set() or self.store._db is None or self._gen is None:
+        if stop.is_set() or self.store._db is None or (self._gen is None and not self._want):
             return False  # never built: no query has asked for it, so nothing to keep level
         if self._gen != self.store.gen:
             self.refresh()
@@ -66,10 +71,11 @@ class SurfaceMap:
                 keep[term] = s
                 if s:
                     by.setdefault(s, {})[term] = doc
-            self._skel, self._by_skel, self._gen = keep, by, gen
+            self._skel, self._by_skel, self._gen, self._want = keep, by, gen, False
             self.stats["refreshes"] += 1
             self.stats["folded"] += new
             self.stats["ms"] = (time.perf_counter() - t0) * 1000
+            self.stats["terms"], self.stats["skeletons"] = len(keep), len(by)
 
     def _read(self) -> list[tuple[str, int]]:
         """(term, doc count) of the 4+ ASCII-letter terms of `fts` that some page holds. A file
