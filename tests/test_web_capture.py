@@ -845,3 +845,38 @@ def test_with_no_theme_chosen_a_dark_device_gets_the_dark_box_and_the_hint_names
     assert by["ph"] == "Write a thought or paste a link" and by["idle"] == JOURNAL
     assert by["typed"] == JOURNAL_TYPED
     assert by["mark"] == ["24", True]  # the 24 px box mark, not a bare black rectangle
+
+
+# ---- the row under the hint: Keep, Close, Pin, the counter from 800, the prefix chips ----
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_keep_close_pin_counter_and_chips(tmp_path, url):
+    out = go(
+        tmp_path,
+        url,
+        [
+            ("keep_empty", ev("document.getElementById('cap-keep').disabled")),
+            ev("(document.querySelector('[data-prefix=\"//fact:\"]').click(), true)"),
+            ("chip", ev("document.getElementById('cap').value")),
+            ("keep_typed", ev("document.getElementById('cap-keep').disabled")),
+            ("count_short", ev("document.getElementById('cap-count').hidden")),
+            ev("(document.getElementById('cap').value = 'x'.repeat(850), document.getElementById('cap').dispatchEvent(new Event('input')), true)"),
+            ("count", ev("document.getElementById('cap-count').textContent")),
+            ev("(document.getElementById('cap-pin').click(), true)"),
+            ("pinned", ev("document.getElementById('cap-pin').getAttribute('aria-pressed')")),
+            ev("window.dispatchEvent(new Event('blur'))"),
+            wait(100),
+            ("after_blur", ev(POSTS)),
+            ev("(document.getElementById('cap-close').click(), true)"),
+            wait(100),
+            ("after_close", ev(POSTS)),
+        ],
+    )
+    by = out["by"]
+    assert by["keep_empty"] is True and by["keep_typed"] is False
+    assert by["chip"] == "//fact:" and by["count_short"] is True
+    assert by["count"] == "850/1000" and by["pinned"] == "true"
+    assert all(p[0] != "/api/capture/hide" for p in by["after_blur"])  # a pinned box survives the blur
+    assert by["after_close"][-1][0] == "/api/capture/hide"

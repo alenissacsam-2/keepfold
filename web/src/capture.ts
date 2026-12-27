@@ -17,6 +17,12 @@ const msg = document.getElementById('cap-msg') as HTMLElement;
 const mascot = document.querySelector('.cap-mascot') as SVGElement;
 const list = document.getElementById('cap-list') as HTMLElement;
 const sheet = document.querySelector('.cap-sheet') as HTMLElement;
+const pin = document.getElementById('cap-pin') as HTMLButtonElement;
+const keep = document.getElementById('cap-keep') as HTMLButtonElement;
+const close = document.getElementById('cap-close') as HTMLButtonElement;
+const count = document.getElementById('cap-count') as HTMLElement;
+const chips = document.getElementById('cap-chips') as HTMLElement;
+let pinned = false; // a pinned box stays open when the window loses focus (Esc and Close still hide it)
 const SHOW_MS = 1200; // a saved line's result, then the box hides and clears
 const TAG = /(?<![\w:/])\/\/(pref|fact|forget):/i; // tags.TAG's start
 type Hit = { id: string; title: string; excerpt: string; day: string; origin: string };
@@ -56,8 +62,16 @@ function say(text: string, kind?: 'ok' | 'bad') {
   hint.className = 'cap-hint' + (kind ? ' ' + kind : '');
 }
 const update = () => {
+  controls();
   if (shown === null) say(what(input.value));
 };
+// Keep is off while the line is empty; the counter shows from 800 characters of the 1000 the server takes
+function controls() {
+  const n = input.value.length;
+  keep.disabled = !input.value.trim();
+  count.hidden = n < 800;
+  count.textContent = `${n}/${input.maxLength}`;
+}
 type Reply = { error?: string; said?: string; hits?: Hit[] };
 async function send(path: string, body: object): Promise<Reply> {
   const r = await fetch(path, {
@@ -215,6 +229,7 @@ input.addEventListener('input', () => {
     clearList();
     fit();
   }
+  controls();
   if (!busy) {
     shown = null;
     update();
@@ -236,7 +251,24 @@ input.addEventListener('keydown', (e) => {
     hide();
   }
 });
-window.addEventListener('blur', hide);
+window.addEventListener('blur', () => {
+  if (!pinned) hide();
+});
+pin.addEventListener('click', () => {
+  pinned = !pinned;
+  pin.setAttribute('aria-pressed', String(pinned));
+});
+keep.addEventListener('click', () => void save());
+close.addEventListener('click', hide);
+// a chip starts the line with its prefix (a line that already has one: the chip replaces it)
+for (const c of chips.querySelectorAll<HTMLButtonElement>('.cap-chip')) {
+  c.addEventListener('click', () => {
+    const p = c.dataset.prefix ?? '';
+    if (!input.value.startsWith(p)) input.value = p + input.value.replace(/^(\?|\/\/\w+:)/, '');
+    input.focus();
+    input.dispatchEvent(new Event('input'));
+  });
+}
 const opened = () => {
   if (document.hidden) return;
   theme();
@@ -253,6 +285,10 @@ document.title = t('Quick capture');
 input.placeholder = t('Write a thought or paste a link');
 input.setAttribute('aria-label', t('Quick capture'));
 list.setAttribute('aria-label', t('Pages you saved'));
+chips.setAttribute('aria-label', t('Start a line'));
+pin.textContent = t('Pin');
+keep.textContent = t('Keep');
+close.textContent = t('Close');
 theme();
 update();
 input.focus();

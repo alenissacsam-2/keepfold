@@ -81,6 +81,31 @@ body.capture {
 .cap-glyph { display: none; vertical-align: -2px; margin-inline-end: 6px; }
 .cap-hint.ok .cap-check, .cap-hint.bad .cap-torn { display: inline-block; }
 
+/* The row under the hint: prefix chips (click to start a line), the length counter from 800, Pin, Keep, Close. */
+.cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cap-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cap-chip, .cap-btn {
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--tx);
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.cap-btn[aria-pressed='true'] { background: var(--color-slip); box-shadow: inset 0 0 0 1px var(--tx); }
+.cap-btn:disabled { color: var(--tx-faint); border-color: var(--hair-solid); cursor: default; }
+.cap-count { margin-inline-start: auto; font-size: var(--text-xs); color: var(--tx-soft); font-variant-numeric: tabular-nums; }
+.cap-count[hidden] { display: none; }
+
 /* The eyes: idle circles, happy arcs while a save shows. */
 .cap-mascot .mk-arcs { display: none; }
 .cap-mascot[data-state='saving'] .mk-arcs { display: inline; }
@@ -100,6 +125,7 @@ body.capture {
 @media (forced-colors: active) {
   .cap-field:focus-within { outline: 2px solid Highlight; }
   .cap-opt[aria-selected='true'] { outline: 2px solid Highlight; }
+  .cap-btn[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
 
 /* the slim header: the only part that drags the window (the app turns easy_drag off so the text field selects) */
