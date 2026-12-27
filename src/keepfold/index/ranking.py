@@ -18,13 +18,14 @@ from .consts import (
     BM25,
     SNIP,
 )
+from .host import ViewHost
 from .scaled_hits import ScaledHits
 
 log = logging.getLogger(__name__)
 np: Any = lazy_np(globals())
 
 
-class _RankingMixin:
+class _RankingMixin(ViewHost):
     """The FTS5 reads that rank pages, with the withheld ones filtered out."""
 
     def fts_top(self, match: str, limit: int) -> list[str]:

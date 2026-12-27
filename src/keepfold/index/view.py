@@ -5,20 +5,52 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from keepfold import cachedir, seams
 from keepfold.vault import VaultError, logical, page_key
 
 from . import consts
 
+if TYPE_CHECKING:
+    import sqlite3
+    import threading
+
+    from keepfold.catalog import Catalog
+    from keepfold.index_store import IndexStore
+    from keepfold.vault import Vault
+
+    from .rows import _Rows
+
 log = logging.getLogger(__name__)
 
 
 class _ViewMixin:
     """A view over the shared store: refresh, withhold, page tables, snapshot."""
+
+    if TYPE_CHECKING:  # set by Index.__init__; declared here so every mixin sees the same types
+        vault: Vault
+        save: bool
+        withhold: Callable[[Any], Iterable[str]] | None
+        catalog: Catalog
+        states: Mapping[str, Any]
+        day: str | None
+        _store: IndexStore
+        _own_store: bool
+        _withheld: frozenset[str]
+        _withheld_version: int
+        _withheld_table: str
+        _withheld_built: int
+        _snippet_db: sqlite3.Connection | None
+        _snippet_lock: threading.Lock
+        _over: dict[str, Any]
+        _opened_gen: int
+        _view: _Rows
+        _saved_gen: int | None
+        _private_cache: tuple[tuple[int, int], frozenset[str]] | None
+        _memo: dict[str, tuple[int, Any]]
 
     @property
     def db(self):

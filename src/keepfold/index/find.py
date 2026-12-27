@@ -19,10 +19,11 @@ from .consts import (
     STATE_KINDS,
 )
 from .fts_match import fts_query
+from .host import FindHost
 from .reading import _one_line, _preview, _shown
 
 
-class _FindMixin:
+class _FindMixin(FindHost):
     """Searches that return hits."""
 
     # ---- states -----------------------------------------------------------
