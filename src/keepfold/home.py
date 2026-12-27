@@ -969,10 +969,11 @@ def _plan_steps(look: _Lookup, data: dict, states: dict, hidden: set, day: str) 
     """The plan's items, then the due reviews the plan had no room for."""
     steps = []
     for i in data["today"]:
+        title = plain(i["title"], 200)  # note text (a track's or a step's title)
         if i["kind"] == "refresh" and i["why"].startswith("due "):
-            steps.append({**i, "why": "", "why_code": "due_review"})
+            steps.append({**i, "title": title, "why": "", "why_code": "due_review"})
         else:  # a why can be note text (a track's title): plain, as Home serves it
-            steps.append({**i, "why": plain(i["why"], 120)})
+            steps.append({**i, "title": title, "why": plain(i["why"], 120)})
     planned = {i["id"] for i in steps}
     for c in sorted(states):
         if (

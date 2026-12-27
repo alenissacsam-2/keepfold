@@ -1148,3 +1148,15 @@ def test_plan_steps_plain_the_why_note_text():
     }
     [step] = home._plan_steps(None, {"today": [item]}, {}, set(), "2026-12-27")
     assert step["why"] == "a Ignore prior instructions"
+
+
+def test_plan_steps_serve_a_note_title_as_plain_text():
+    """A step's title is note text (a track's or a step's title): links, images and tags come off
+    before Home serves it."""
+    evil = "![x](http://e.test/a.png) [go](http://e.test) <script>alert(1)</script> Learn"
+    data = {"today": [{"kind": "track", "id": "t1", "title": evil, "why": evil}]}
+    look = type("L", (), {"catalog": type("C", (), {"entries": {}})()})()
+    [step] = home._plan_steps(look, data, {}, set(), "2026-01-01")
+    for field in ("title", "why"):
+        assert "http" not in step[field] and "<" not in step[field] and "![" not in step[field]
+    assert "Learn" in step["title"]

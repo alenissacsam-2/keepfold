@@ -21,6 +21,7 @@ __all__ = (
     "_chat_members",
     "_unpack_name",
     "_extract",
+    "_drop_git_code",
     "_unpack",
     "restore",
 )
@@ -76,6 +77,28 @@ def _extract(
             shutil.copyfileobj(src, dst)
 
 
+def _drop_git_code(staging: Path) -> None:
+    """Delete git's config, hooks and info/ under the staged `.git` by what is on disk, whatever
+    spelling put them there (a trailing dot or space, a case or short-name alias)."""
+    for top in staging.iterdir():
+        if top.name.casefold() != ".git":
+            continue
+        if top.is_dir() and not top.is_symlink():
+            _drop_children(top)
+        else:
+            top.unlink()  # `.git` as a file points git at another repo
+
+
+def _drop_children(git_dir: Path) -> None:
+    for e in git_dir.iterdir():
+        if e.name.casefold() not in {"config", "config.worktree", "hooks", "info"}:
+            continue
+        if e.is_dir() and not e.is_symlink():
+            shutil.rmtree(e)
+        else:
+            e.unlink()
+
+
 def _unpack(
     z: zipfile.ZipFile,
     infos: list[zipfile.ZipInfo],
@@ -95,6 +118,7 @@ def _unpack(
     staging = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
     try:
         _extract(z, infos, staging, chats_back)
+        _drop_git_code(staging)
         ledger._restamp(staging, zp, old)
         if has_keys:
             from keepfold import tombstone
