@@ -140,7 +140,7 @@ Provenance:
 
 ## E-S17: write-time trigger phrases (27 Dec 2026)
 
-Experiment E-S17 asks whether constraints can come back without a shared word if the writing AI adds a few task phrases (`applies_to`) when it saves a note. Pre-registration: commit `262bb0ce` (`docs/benchmarks/prereg/E-S17.md`), amended once in `b2cfd434` before any score of the changed design was read. Code: `62b9d04c` and `a3b43042` on branch `lead/s17`. Only `bm25` was run; Fast (`bge-small`) and Best (`gemma2`) were not.
+Experiment E-S17 asks whether constraints can come back without a shared word if the writing AI adds a few task phrases (`applies_to`) when it saves a note. Pre-registration: commit `262bb0ce` (`docs/benchmarks/prereg/E-S17.md`), amended once in `b2cfd434` before any score of the changed design was read. Code: `62b9d04c` and `a3b43042` on branch `lead/s17`. Only `bm25` was run; Fast (`bge-small`) and Best (`gemma2`) were not. The arm code was not merged to main: the `applies_to` field, `semantic/triggers.py`, and the `bench_s17 --agent-factor` flag named below exist only on `lead/s17`.
 
 The caller is simulated: a fixed phrase list per language and constraint kind, written by the experiment author, stands in for the AI that would pick phrases. It goes through the real `keepfold_add` guards. English phrases may be optimistic, because the list was written after the question templates were known.
 
