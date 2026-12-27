@@ -8,7 +8,7 @@ import shutil
 import threading
 import time
 import types
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,6 +18,7 @@ from typer.testing import CliRunner
 from keepfold import doctor, flags, mcp_server, taint
 from keepfold.app import status
 from keepfold.cli import app as cli_app
+from keepfold.events import local_day
 from keepfold.night import cards, health, ledger, passes, tick
 from keepfold.session import SessionManager
 from keepfold.vault import Vault
@@ -217,7 +218,8 @@ def test_night_run_all_runs_every_pass_once_with_the_cap_and_goes_on_after_a_fai
 
 def _ran(root, days_ago: int, name="lint", counts=None) -> str:
     """A ledger row for pass `name`, `days_ago` days back; its day."""
-    day = (date.today() - timedelta(days=days_ago)).isoformat()
+    # the ledger stamps the 04:00 day (local_day), which date.today() is not before 04:00
+    day = (date.fromisoformat(local_day(datetime.now(UTC))) - timedelta(days=days_ago)).isoformat()
     led = ledger.Ledger(Vault(root))
     try:
         led.run(name, day, 1.0, 2.0, "ok", counts or {})
@@ -289,3 +291,26 @@ def test_status_and_night_status_carry_the_same_line(root, unfiled):
     assert f"Night passes have not run since {day}; 150 chats unfiled" in out
     unfiled[0] = 0
     assert status.board.night_gap_row(root) is None
+
+
+def test_the_gap_counts_the_four_oclock_day(root, unfiled, monkeypatch):
+    """At 02:00 UTC it is still the day before: a run 4 calendar days back is 3 days ago."""
+    _ran(root, 0, counts={})  # make the ledger; then replace its row's day with a fixed one
+    led = ledger.Ledger(Vault(root))
+    try:
+        led.db.execute("UPDATE runs SET day = '2026-12-23'")
+        led.db.commit()
+    finally:
+        led.close()
+
+    class Clock(datetime):
+        now_at = datetime(2026, 12, 27, 2, 0, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.now_at
+
+    monkeypatch.setattr(health, "datetime", Clock)
+    assert health.gap(root) is None
+    Clock.now_at = datetime(2026, 12, 27, 4, 0, tzinfo=UTC)
+    assert health.gap(root) == ("2026-12-23", 150)
