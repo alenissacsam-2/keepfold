@@ -128,6 +128,17 @@ def unconfirmed(vault: Vault, today: str) -> tuple[list[dict], int]:
 
 def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
     """Recent notes that share >= 2 links or tags, grouped by connection (clusters of 3+)."""
+    keys, titles = _recent_keys(vault, now)
+    groups = _group(keys)
+    return [
+        _cluster_row(members, keys, titles)
+        for members in groups.values()
+        if len(members) >= MIN_CLUSTER
+    ]
+
+
+def _recent_keys(vault: Vault, now: dt.datetime) -> tuple[dict[str, set[str]], dict[str, str]]:
+    """Link and tag keys of the recent emerging-kind notes, plus every note's title."""
     keys: dict[str, set[str]] = {}
     titles: dict[str, str] = {}
     for n in read_notes(vault):
@@ -139,41 +150,50 @@ def emerging(vault: Vault, now: dt.datetime) -> list[dict]:
             > dt.timedelta(days=EMERGING_DAYS)
         ):
             continue
-        tags = n.fields.get("tags") or []
-        tags = tags if isinstance(tags, list) else str(tags).replace(",", " ").split()
-        keys[n.id] = {t for k in EDGE_KEYS if k in n.fields for t in _edge_targets(n.fields[k])} | {
-            "#" + str(t).lstrip("#") for t in tags if str(t).strip("#")
-        }
+        keys[n.id] = _note_keys(n)
+    return keys, titles
+
+
+def _note_keys(n) -> set[str]:
+    """The link targets and tags (as #tags) that connect a note to others."""
+    tags = n.fields.get("tags") or []
+    tags = tags if isinstance(tags, list) else str(tags).replace(",", " ").split()
+    return {t for k in EDGE_KEYS if k in n.fields for t in _edge_targets(n.fields[k])} | {
+        "#" + str(t).lstrip("#") for t in tags if str(t).strip("#")
+    }
+
+
+def _group(keys: dict[str, set[str]]) -> dict[str, list[str]]:
+    """Union-find over notes sharing >= MIN_SHARED keys: representative -> sorted members."""
     root = {i: i for i in keys}
-
-    def find(i: str) -> str:
-        while root[i] != i:
-            root[i] = i = root[root[i]]
-        return i
-
     ids = sorted(keys)
     for a, x in enumerate(ids):
         for y in ids[a + 1 :]:
             if len(keys[x] & keys[y]) >= MIN_SHARED:
-                root[find(x)] = find(y)
+                root[_find(root, x)] = _find(root, y)
     groups: dict[str, list[str]] = {}
     for i in ids:
-        groups.setdefault(find(i), []).append(i)
-    out = []
-    for members in groups.values():
-        if len(members) < MIN_CLUSTER:
-            continue
-        count = Counter(k for m in members for k in keys[m])
-        shared = [k for k, c in count.most_common() if c >= 2]
-        top = shared[0] if shared else members[0]
-        out.append(
-            {
-                "members": members,
-                "shared": [plain(titles.get(k, k), 60) for k in shared],
-                "suggested_title": plain(titles.get(top, top.lstrip("#")), 60),
-            }
-        )
-    return out
+        groups.setdefault(_find(root, i), []).append(i)
+    return groups
+
+
+def _find(root: dict[str, str], i: str) -> str:
+    """The representative of i's cluster, halving the path as it goes."""
+    while root[i] != i:
+        root[i] = i = root[root[i]]
+    return i
+
+
+def _cluster_row(members: list[str], keys: dict[str, set[str]], titles: dict[str, str]) -> dict:
+    """One emerging cluster: its members, the keys they share and a suggested title."""
+    count = Counter(k for m in members for k in keys[m])
+    shared = [k for k, c in count.most_common() if c >= 2]
+    top = shared[0] if shared else members[0]
+    return {
+        "members": members,
+        "shared": [plain(titles.get(k, k), 60) for k in shared],
+        "suggested_title": plain(titles.get(top, top.lstrip("#")), 60),
+    }
 
 
 def reflect(vault: Vault, catalog, now: dt.datetime) -> dict:
