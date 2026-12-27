@@ -136,7 +136,9 @@ def run_worlds(files: list[Path], arms: list[str], pack, timings: dict, pack_ms:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--worlds", type=Path, action="append", required=True, help="a world folder")
-    ap.add_argument("--only", default=r".*", help="regex on world file names (e.g. -[12]\\.json$)")
+    ap.add_argument(
+        "--only", default=r".*", help="regex on folder/file (e.g. ^dev/.*-[12]\\.json$)"
+    )
     ap.add_argument("--arms", default="caps,mmr:0.5,mmr:0.7,mmr:0.85,dpp")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit-worlds", type=int, default=0, help="smoke runs: the first N worlds")
@@ -156,7 +158,12 @@ def main(argv: list[str] | None = None) -> int:
 
     pack.order = timed_order
     pat = re.compile(args.only)
-    files = [p for d in args.worlds for p in sorted(d.glob("*-*.json")) if pat.search(p.name)]
+    files = [
+        p
+        for d in args.worlds
+        for p in sorted(d.glob("*-*.json"))
+        if pat.search(f"{p.parent.name}/{p.name}")
+    ]
     if args.limit_worlds:
         files = files[: args.limit_worlds]
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
