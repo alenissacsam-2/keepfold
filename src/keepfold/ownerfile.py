@@ -8,32 +8,21 @@ reports it."""
 
 from __future__ import annotations
 
-import logging
 import os
 import sys
 from pathlib import Path
 
+from keepfold import winacl
+
 __all__ = ("secure", "secret_files")
 
-log = logging.getLogger(__name__)
 _DACL, _PROTECTED = 0x4, 0x80000000  # DACL_ and PROTECTED_DACL_SECURITY_INFORMATION
-_sid: list[str] = []  # this account's SID, asked of whoami once a process (a child process a call)
-
-
-def _me() -> str | None:
-    from keepfold.doctor import acl
-
-    if not _sid and (sid := acl._my_sid()):
-        _sid.append(sid)
-    return _sid[0] if _sid else None
 
 
 def _set_dacl(path: Path, me: str) -> None:
     """Replace `path`'s DACL by exactly you, SYSTEM and Administrators, inheritance off."""
     import ctypes
     from ctypes import wintypes
-
-    from keepfold.doctor import acl
 
     adv, k32 = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")
     conv, get_dacl, put = (
@@ -56,7 +45,7 @@ def _set_dacl(path: Path, me: str) -> None:
     put.argtypes = [wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, *[ctypes.c_void_p] * 4]
     put.restype = wintypes.DWORD
     k32.LocalFree.argtypes = [ctypes.c_void_p]
-    sddl = "D:P" + "".join(f"(A;;FA;;;{s})" for s in (me, acl._SYSTEM, acl._ADMINS))
+    sddl = "D:P" + "".join(f"(A;;FA;;;{s})" for s in (me, winacl._SYSTEM, winacl._ADMINS))
     sd, dacl = ctypes.c_void_p(), ctypes.c_void_p()
     present, defaulted = wintypes.BOOL(), wintypes.BOOL()
     if not conv(sddl, 1, ctypes.byref(sd), None):  # SDDL_REVISION_1
@@ -79,15 +68,18 @@ def secure(path: Path) -> bool:
         if sys.platform != "win32":
             os.chmod(path, 0o600)
             return True
-        from keepfold.doctor import acl
 
-        if not (me := _me()):
+        if not (me := winacl._my_sid()):
             raise OSError("this Windows account's SID could not be read")
-        if not acl._owner_only(acl._sddl(path), me):
+        if not winacl._owner_only(winacl._sddl(path), me):
             _set_dacl(path, me)
         return True
     except Exception as e:  # noqa: BLE001  (a start-up convenience: the file works without it)
-        log.warning("could not make %s owner-only (%s: %s)", path, type(e).__name__, e)
+        import logging  # lazy: it is 50 ms of an import this path rarely needs
+
+        logging.getLogger(__name__).warning(
+            "could not make %s owner-only (%s: %s)", path, type(e).__name__, e
+        )
         return False
 
 

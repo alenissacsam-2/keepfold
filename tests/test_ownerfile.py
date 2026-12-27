@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from keepfold import brain_host, doctor, ownerfile
+from keepfold import brain_host, doctor, ownerfile, winacl
 from keepfold.app.server import lifecycle
 from keepfold.doctor import acl
 
@@ -31,9 +31,9 @@ def win(home, monkeypatch):
     sddl: dict[Path, str] = {}
     applied: list[Path] = []
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(acl, "_my_sid", lambda: ME)
-    monkeypatch.setattr(acl, "_sddl", lambda p: sddl.get(Path(p), SHARED))
-    monkeypatch.setattr(ownerfile, "_sid", [])
+    for mod in (acl, winacl):  # the doctor row and the helper each hold their own name
+        monkeypatch.setattr(mod, "_my_sid", lambda: ME)
+        monkeypatch.setattr(mod, "_sddl", lambda p: sddl.get(Path(p), SHARED))
 
     def set_dacl(p, me):
         applied.append(p)
@@ -86,17 +86,10 @@ def test_a_failure_is_one_log_line_and_never_raises(home, win, monkeypatch, capl
 
 
 def test_no_sid_is_a_failure_not_a_crash(home, win, monkeypatch):
-    monkeypatch.setattr(acl, "_my_sid", lambda: None)
+    for mod in (acl, winacl):
+        monkeypatch.setattr(mod, "_my_sid", lambda: None)
     assert ownerfile.secure(_secret(home)) is False
     assert doctor.check_secret_files()[0] == "WARN"
-
-
-def test_the_sid_is_asked_once_a_process(home, win, monkeypatch):
-    calls = []
-    monkeypatch.setattr(acl, "_my_sid", lambda: calls.append(1) or ME)
-    ownerfile.secure(_secret(home))
-    ownerfile.secure(_secret(home, "x.key"))
-    assert calls == [1]
 
 
 @pytest.mark.skipif(WINDOWS, reason="POSIX modes")
@@ -208,3 +201,56 @@ def test_real_a_widened_file_is_narrowed_and_doctor_warns_before(home):
     assert ownerfile.secure(p) is True
     assert "AU" not in acl._sddl(p) and "S-1-5-11" not in acl._sddl(p)
     assert acl._owner_only(acl._sddl(p), me) and doctor.check_secret_files()[0] == "PASS"
+
+
+# ---- the light import and the SID ----------------------------------------------------------
+
+
+def test_importing_ownerfile_does_not_import_the_doctor_package():
+    """The brain host and the app import it at start: the doctor package costs about 0.6 s."""
+    import subprocess
+
+    code = (
+        "import sys, keepfold.ownerfile; "
+        "print(any(m.startswith('keepfold.doctor') for m in sys.modules))"
+    )
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "False", r.stderr
+
+
+def test_the_doctor_names_are_the_light_module_names():
+    for name in (
+        "_my_sid",
+        "_sddl",
+        "_owner_only",
+        "_others",
+        "_as_me",
+        "_SYSTEM",
+        "_ADMINS",
+        "_ACE",
+    ):
+        assert getattr(acl, name) is getattr(winacl, name)
+
+
+@pytest.mark.skipif(not WINDOWS, reason="Windows access tokens")
+def test_real_sid_comes_from_the_token_and_matches_whoami(monkeypatch):
+    sid = winacl._token_sid()
+    assert sid and winacl._SID.fullmatch(sid)
+    monkeypatch.setattr(winacl, "_token_sid", lambda: None)  # the fallback: whoami
+    assert winacl._my_sid() == sid
+
+
+def test_the_sid_falls_back_to_whoami_when_the_token_fails(monkeypatch):
+    def boom():
+        raise OSError("no token")
+
+    monkeypatch.setattr(winacl, "_token_sid", boom)
+    monkeypatch.setattr(winacl, "_system32", lambda exe: exe)
+    ran = []
+
+    def run(cmd, **kw):
+        ran.append(cmd)
+        return SimpleNamespace(stdout=f'"pc\\\\me","{ME}"\n')
+
+    monkeypatch.setattr(winacl.subprocess, "run", run)
+    assert winacl._my_sid() == ME and len(ran) == 1
