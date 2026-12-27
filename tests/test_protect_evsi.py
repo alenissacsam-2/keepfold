@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import prep_prompt
+from keepfold import prep_prompt, taint
 from keepfold.catalog import Catalog
 from keepfold.levels import ConceptState
 from keepfold.planner import evsi, protect
@@ -107,7 +107,9 @@ def test_the_prep_prompt_carries_the_line_under_its_own_heading(root, monkeypatc
         'tests: {"concept:two-pointers": 1.0}\n---\n# Quiz\n'.encode()
     )
     monkeypatch.setattr(protect, "line", lambda *a, **k: "4 minutes now protects it.")
-    assert "## Protect\n4 minutes now protects it." in prep_prompt.build(Vault(root), NOW)
+    assert "## Protect" not in prep_prompt.build(Vault(root), NOW)  # off by default
+    with taint.pinned({"prime": {"protect": True}}):
+        assert "## Protect\n4 minutes now protects it." in prep_prompt.build(Vault(root), NOW)
 
 
 def test_value_is_what_a_perfect_answer_wins_back():

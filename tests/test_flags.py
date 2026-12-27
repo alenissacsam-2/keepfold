@@ -11,6 +11,7 @@ DEFAULTS = {
     flags.warm_hook: True,
     flags.prime_rank: "words",
     flags.ask_gate: False,
+    flags.protect_line: False,
     flags.mcp_tools: "student",  # the student default
 }
 

@@ -29,22 +29,25 @@ BUDGET = 4  # minutes: the morning prompt's "4 minutes now"
 
 
 @lru_cache(maxsize=8)
-def _draws(n: int) -> list[list[float]]:
+def _draws(n: int, seed: int = SEED) -> list[list[float]]:
     """`DRAWS` rows of `n` uniform numbers: a concept is right in a sitting when its draw is below
     its recall, so two recall maps compared on these rows differ only by their recalls."""
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     return [[rng.random() for _ in range(n)] for _ in range(DRAWS)]
 
 
-def tail(recalls: list[float], weights: list[float], alpha: float = ALPHA) -> float:
+def tail(
+    recalls: list[float], weights: list[float], alpha: float = ALPHA, seed: int = SEED
+) -> float:
     """CVaR of the weighted score (0..1) over simulated sittings: the mean of the worst `alpha`
-    share. `recalls` and `weights` run in step; no weight (or none positive) scores 0."""
+    share. `recalls` and `weights` run in step; no weight (or none positive) scores 0. `seed`:
+    another set of sittings, for scoring a plan on draws it was not chosen on."""
     total = sum(weights)
     if not total:
         return 0.0
     scores = sorted(
         sum(w for u, r, w in zip(row, recalls, weights, strict=True) if u < r) / total
-        for row in _draws(len(recalls))
+        for row in _draws(len(recalls), seed)
     )
     worst = scores[: max(1, int(len(scores) * alpha))]
     return sum(worst) / len(worst)

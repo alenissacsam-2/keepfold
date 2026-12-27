@@ -2,17 +2,17 @@
 
 Four parts: today's plan (the planner's items, hidden concepts already left out), a 90-second
 card (three questions on the nearest dated test, weakest concepts first), a line saying which few
-minutes protect that test's worst case (planner.protect; left out when no refresh would) and the
-act-grade profile snapshot of `export_context`, so no guessed line or private page goes out. Note
-text is untrusted: every title passes `render.plain`. Reads only; the app counts nothing about a
-copy.
+minutes protect that test's worst case (planner.protect; only with `prime.protect` on, and left
+out when no refresh would) and the act-grade profile snapshot of `export_context`, so no guessed
+line or private page goes out. Note text is untrusted: every title passes `render.plain`. Reads
+only; the app counts nothing about a copy.
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
 
-from keepfold import export_context, levels, planner, render
+from keepfold import export_context, flags, levels, planner, render
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.planner import protect
@@ -73,7 +73,7 @@ def build(vault, now: datetime) -> str:
     card = _card(vault, catalog, states, planner.hidden(vault, catalog), date.fromisoformat(day))
     if card:
         parts.append("## 90-second card\n" + card)
-    if protect_line := _protect(vault, catalog, states, now):
+    if flags.protect_line() and (protect_line := _protect(vault, catalog, states, now)):
         parts.append("## Protect\n" + protect_line)
     parts.append(export_context.build(vault, events, now)[0].rstrip())
     return "\n\n".join(parts) + "\n"
