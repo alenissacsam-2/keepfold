@@ -246,6 +246,9 @@ input.addEventListener('keydown', (e) => {
     e.preventDefault();
     mark(Math.min(hits.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1))));
   }
+});
+// Esc closes from any focused control (the chips, Pin, Keep), not only the line
+document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     e.preventDefault();
     hide();
@@ -264,7 +267,7 @@ close.addEventListener('click', hide);
 for (const c of chips.querySelectorAll<HTMLButtonElement>('.cap-chip')) {
   c.addEventListener('click', () => {
     const p = c.dataset.prefix ?? '';
-    if (!input.value.startsWith(p)) input.value = p + input.value.replace(/^(\?|\/\/\w+:)/, '');
+    if (!input.value.startsWith(p)) input.value = (p + input.value.replace(/^(\?|\/\/\w+:)/, '')).slice(0, input.maxLength);
     input.focus();
     input.dispatchEvent(new Event('input'));
   });
@@ -286,6 +289,7 @@ input.placeholder = t('Write a thought or paste a link');
 input.setAttribute('aria-label', t('Quick capture'));
 list.setAttribute('aria-label', t('Pages you saved'));
 chips.setAttribute('aria-label', t('Start a line'));
+chips.querySelector('[data-prefix="?"]')?.setAttribute('aria-label', t('Search saved pages'));
 pin.textContent = t('Pin');
 keep.textContent = t('Keep');
 close.textContent = t('Close');
