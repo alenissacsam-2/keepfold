@@ -563,6 +563,55 @@ def _cite(vault: Vault, day: str, hidden: bool, viewer: str, switches: dict) -> 
     return prv if hidden else pub
 
 
+def _score(rows, toks, want, at, cosines, doms, fu, on, between, today) -> list[tuple]:
+    """(-score, key, row index, cosine, keyword share) of every row the filters keep and a word
+    or a cosine above the floor backs: the unsorted candidates of `search`."""
+    scored = []
+    for i, r in enumerate(rows):
+        if on is not None and r["key"] not in on or doms is not None and r["site"] not in doms:
+            continue
+        kw = len(want & toks[i]) / len(want) if want else 0.0
+        j = at.get(r["key"])
+        cos = float(cosines[j]) if j is not None else 0.0
+        if kw <= 0 and cos < fu.floor:
+            continue
+        rel = fu.w_cos * cos + fu.w_kw * kw
+        score = (
+            rel
+            if between is not None
+            else (1 - RECENCY) * rel + RECENCY * recency(r["last"], today)
+        )
+        scored.append((-score, r["key"], i, cos, kw))
+    return scored
+
+
+def _item(
+    vault: Vault, r, key: str, day: str, h: bool, cos: float, kw: float, viewer: str, switches: dict
+) -> dict:
+    """One visit passage of `search`: the row's text with its visits and span, cited on `day`'s page."""
+    line = r["text"]
+    visits = f"{r['n']} visit{'s' * (r['n'] != 1)}"
+    span = r["first"] if r["first"] == r["last"] else f"{r['first']} to {r['last']}"
+    return {
+        "path": _cite(vault, day, h, viewer, switches),
+        "title": clean_title(r["title"], r["site"]) or name_of(r["site"]),
+        "text": f"{line}\n{visits} · {span}",
+        "kind": "visit",
+        "day": day,
+        "at": 0,
+        "origin": "imported from your browsing",
+        "key": f"visit:{key}",
+        "site": name_of(r["site"]),
+        "channel": render.plain(r["channel"], 80),
+        "visits": r["n"],
+        "first": r["first"],
+        "last": r["last"],
+        "_cos": cos,
+        "_cover": kw,
+        **({"private": True} if h else {}),
+    }
+
+
 def search(
     vault: Vault,
     text: str,
@@ -622,22 +671,7 @@ def search(
             at, m = _vectors(vault, len(q), model)
             cosines = m @ q
         doms, fu = set(domains) if domains else None, semantic.fusion(embed)
-        scored = []
-        for i, r in enumerate(rows):
-            if on is not None and r["key"] not in on or doms is not None and r["site"] not in doms:
-                continue
-            kw = len(want & toks[i]) / len(want) if want else 0.0
-            j = at.get(r["key"])
-            cos = float(cosines[j]) if j is not None else 0.0
-            if kw <= 0 and cos < fu.floor:
-                continue
-            rel = fu.w_cos * cos + fu.w_kw * kw
-            score = (
-                rel
-                if between is not None
-                else (1 - RECENCY) * rel + RECENCY * recency(r["last"], today)
-            )
-            scored.append((-score, r["key"], i, cos, kw))
+        scored = _score(rows, toks, want, at, cosines, doms, fu, on, between, today)
         scored.sort()
         judge, out = None, []
         for _, key, i, cos, kw in scored:
@@ -656,29 +690,7 @@ def search(
             ):
                 continue
             day = on[key] if on is not None else r["last"]
-            line = r["text"]
-            visits = f"{r['n']} visit{'s' * (r['n'] != 1)}"
-            span = r["first"] if r["first"] == r["last"] else f"{r['first']} to {r['last']}"
-            out.append(
-                {
-                    "path": _cite(vault, day, h, viewer, switches),
-                    "title": clean_title(r["title"], r["site"]) or name_of(r["site"]),
-                    "text": f"{line}\n{visits} · {span}",
-                    "kind": "visit",
-                    "day": day,
-                    "at": 0,
-                    "origin": "imported from your browsing",
-                    "key": f"visit:{key}",
-                    "site": name_of(r["site"]),
-                    "channel": render.plain(r["channel"], 80),
-                    "visits": r["n"],
-                    "first": r["first"],
-                    "last": r["last"],
-                    "_cos": cos,
-                    "_cover": kw,
-                    **({"private": True} if h else {}),
-                }
-            )
+            out.append(_item(vault, r, key, day, h, cos, kw, viewer, switches))
     return out
 
 

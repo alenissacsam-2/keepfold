@@ -844,7 +844,9 @@ class EventLog:
                 # a copy (the cached event is shared), redacted as every read is
                 return _ledger(self._files(tombstone.SESSION)).event(old)
             eid = event_id or self.new_id(now)
-            event = _new_event(eid, key, now, session, kind, source, mode, fields, predicted_p, grader)
+            event = _new_event(
+                eid, key, now, session, kind, source, mode, fields, predicted_p, grader
+            )
             if kind != tombstone.KIND:  # what a forget took is not written again either
                 event = tombstone.of(tombstone.ledger(self.vault)).event(event)
             self._write(event)

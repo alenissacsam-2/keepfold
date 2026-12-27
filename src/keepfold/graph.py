@@ -298,9 +298,7 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
     return out
 
 
-def _rarest_keys(
-    held: list, df: dict[str, int], n: int
-) -> dict[str, list[tuple[int, str]]]:
+def _rarest_keys(held: list, df: dict[str, int], n: int) -> dict[str, list[tuple[int, str]]]:
     """Per seed the (df, key) pairs that count (2 <= df <= DF_CAP, df < n), rarest first, until
     their pages add up to SEED_ROWS: a rare key weighs most and joins fewest rows, so a page
     that names hundreds of things costs no more than one that names few."""
