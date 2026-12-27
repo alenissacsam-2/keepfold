@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../store';
 import { needsAnswered } from '../needs';
+import { dapi } from '../api';
+import { LIVE } from '../mode';
 import { t } from '../../i18n';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import { MTile, SettledProvider, useArrive, useSettled } from './arrive';
@@ -123,7 +125,25 @@ function Body() {
 }
 
 /** Home: the page body. The greeting and the line under it are the page head (Lead.tsx, with App.tsx's PageHead); the dock is HomeDock.tsx. */
+/** The quick capture key is held by another app (desktop app only): Home says so once, with the fix one link away. */
+function HotkeyTaken() {
+  const [hk, setHk] = useState<{ key: string; taken?: boolean; choices: { key: string; label: string }[] } | null>(null);
+  useEffect(() => {
+    if (!LIVE) return;
+    let live = true;
+    dapi<{ key: string; taken?: boolean; choices: { key: string; label: string }[] }>('/api/app/hotkey').then((d) => live && setHk(d), () => {});
+    return () => { live = false; };
+  }, []);
+  if (!hk?.taken) return null;
+  const label = hk.choices.find((c) => c.key === hk.key)?.label ?? hk.key;
+  return (
+    <p className="hm-quiet" role="status">
+      {t('{key} is taken by another app. Pick another.', { key: label })} <a href="#settings/appearance">{t('Change it')}</a>
+    </p>
+  );
+}
+
 export default function Home() {
   const home = useHome();
-  return home ? <CtxProvider home={home}><Body /></CtxProvider> : null;
+  return home ? <><HotkeyTaken /><CtxProvider home={home}><Body /></CtxProvider></> : null;
 }
