@@ -19136,7 +19136,8 @@
       "app"
     ],
     "files": [
-      "src/StartButton.tsx"
+      "src/StartButton.tsx",
+      "src/setup/history.tsx"
     ],
     "plural": false
   },

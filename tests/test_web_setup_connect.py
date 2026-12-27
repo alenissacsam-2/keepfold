@@ -478,7 +478,7 @@ def test_a_stepped_job_reads_its_step_and_the_search_model_job_makes_setup_read_
 def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disabled_and_say_what_they_wait_for(
     tmp_path, url, base
 ):
-    """ROW20B (TRIAGE-UI row 20, U89): while 'Downloading the search model' runs, a Setup button that starts a job is disabled and reads 'Waiting for <job>'; it is enabled again once the job ends."""
+    """ROW20B (TRIAGE-UI row 20, U89): while 'Downloading the search model' runs, a Setup button that starts a job is aria-disabled (still focusable) and reads 'Waiting for <job>'; it is enabled again once the job ends."""
     p = variant(base, vault=1, embed=1)
     job = {
         "name": "Downloading the search model",
@@ -501,8 +501,11 @@ def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disa
         [
             act(OPEN_ALL),
             uw(f"{waiting}.length > 0"),
-            ev(f"{waiting}.map((b) => [b.disabled, b.getAttribute('aria-label')])"),
+            ev(f"{waiting}.map((b) => [b.disabled || b.getAttribute('aria-disabled') === 'true', b.getAttribute('aria-label')])"),
+            # ROW20C: a waiting button stays focusable (aria-disabled, not disabled), so keyboard focus is not dropped
+            ev("(() => { const b = " + waiting + "[0]; b.focus(); return document.activeElement === b; })()"),
         ],
     )
     clean(out)
     assert out["v"][0] and all(disabled and label is None for disabled, label in out["v"][0])
+    assert out["v"][1] is True

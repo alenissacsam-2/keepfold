@@ -11,7 +11,7 @@ import { api } from '../api';
 import { toast } from '../feedback';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
-import { jobs } from '../job';
+import { jobs, useJobWait } from '../job';
 import { useStore } from '../store';
 import { AUDIENCE, Field, Filled, Pick, TextInput } from './common';
 import Silo from './silo';
@@ -101,6 +101,7 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
   const g = d.guides[id], s = guide.step;
   const [tier, setTier] = useState<string | null>(null);
   const view = useStore(jobs).view, running = view?.j.running ? view.j : null; // the Import button shows this job's percent
+  const waitFor = useJobWait(), held = !!waitFor && guide.wait !== 'import'; // another job runs: Import waits for it (its own run does not hold it)
   const back = (to: 1 | 2 | 3) => <Button onClick={() => setGuide({ step: to, error: null })}>{t('Back')}</Button>;
   const p = guide.preview, done = guide.done, again = !!(done && done.result && done.result.need);
   let host = '';
@@ -138,8 +139,9 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
                 )}
                 <div className="inline">
                   <ProgressBtn sm variant="primary" disabled={!p.found} busy={guide.wait === 'import'} value={running?.progress?.overall ?? null} ok={view?.kind === 'ok'}
+                    aria-disabled={held || undefined} // focus stays on it while it waits (a disabled button would drop focus)
                     busyLabel={(pct) => (pct == null ? t('Importing…') : t('Importing {pct}%', { pct: String(pct) }))} doneLabel={t('Done')}
-                    onClick={() => guided('/api/import/run', 'import', p.tier ? { tier: cur } : {})}>{t('Import')}</ProgressBtn>
+                    onClick={() => { if (!held) guided('/api/import/run', 'import', p.tier ? { tier: cur } : {}); }}>{waitFor && held ? t('Waiting for {job}', { job: waitFor }) : t('Import')}</ProgressBtn>
                   {guide.wait ? <span className="soft">{t('Importing; the progress shows at the top.')}</span> : back(2)}
                 </div>
               </>
