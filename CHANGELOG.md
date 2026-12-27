@@ -4,9 +4,47 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Quick capture has Keep, Close and Pin buttons, a character counter from 800 characters, and prefix chips.
+- Picking a local model applies at once with an Undo button; the Save choice button is gone.
+- The Remove dialog says what stays (the four lines of the privacy page) and shows the receipt lines.
+- The exit check gives one gentle nudge, two of your turns after a taught log, if that concept has not been graded since.
+- The recall check says when a draft was not checked, and says when no meaning model is set up (`keepfold model download`).
+- Toasts keep two slots: an error or Undo toast is never pushed out by an info toast, Undo lasts 6 seconds, and a progress toast stays until its job ends.
+- Stopwords for Bengali, Marathi and Urdu, so common function words no longer match pages.
+- The browse privacy filter covers 53 more adult sites.
+- Hindi and Malayalam text for the Remove page, the crash screen and the other new screens (machine drafts; corrections welcome).
+
+### Changed
+
+- Setup and Backup buttons that start a job wait for the running job and name the job that blocks them. Home's job refusals name the blocking job too.
+- The timed paper keeps running when you move to another page.
+- Keepfold's data on each computer (its own state folder and pointer) stays on that computer; `uninstall` keeps it.
+- `keepfold_recall(check=true)` hedges a key-checked Solid concept instead of marking it fully checked; the planner's lead line and the proof export follow the same rule.
+- A pass settled only by an AI-written answer key reads Solid (key-checked); a click, an external score or a kept spot check still reads checked.
+- `keepfold devices approve` refuses early when the joining computer runs an older Keepfold format than this vault, and says why.
+- Sync accepts a far-ahead device clock once and names the device, how far ahead it is and the command to fix it.
+- The Bot ends an idle review after 15 minutes; `//fact`, `//pref`, `//forget` lines and bare web addresses are notes, never answers.
+- A single line sent to the brain's MCP socket can be at most 8 MiB (the largest legal call still fits).
+- The meaning-search library (fastembed) is pinned to its 0.x line.
+- A name lookup in web fetch stops after 5 seconds and says so in plain words.
+
 ### Fixed
 
 - A crash while an AI app saved a line about you can no longer leave that line looking like you typed it. Keepfold now records the change first and the line second, and finishes or cancels a half-done save the next time it opens the vault.
+- A progress toast no longer times out, and a failed result stays on screen.
+- The Needs you Undo is never shown for an answer already sent.
+- The List's All tab leaves out clusters (their own tab lists them), and its caption counts every memory.
+- A topic dimmed by a filter keeps its dot at full colour, and its name fades instead.
+- Web page clean-up hides text that a simple rule in the page's own style blocks hides.
+- A vector batch skips rows whose page file was removed while it was being embedded.
+
+### Security
+
+- Secret files under the Keepfold folder (the brain key and the app settings file) get an owner-only permission list on Windows when written; `keepfold doctor` checks them.
+- The app's key is split: a wake token stored in the app settings file, and a session token kept only in memory.
+- Claim lines of the `me/` pages are written event first with a line-hash check, so a crash between the two cannot leave a line that looks typed.
 
 ## [0.22.0] - 2026-12-26
 
