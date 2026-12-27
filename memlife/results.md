@@ -1,11 +1,11 @@
 # MemLife result file contract
 
-What an adapter (S02, S05, S06) writes and `memlife.score` and `memlife.report` read. Version 1.
+What an adapter (S02, S05, S06) writes and `memlife.score` and `memlife.report` read. Contract version 1; it holds for every dataset version (v1 to v5), and each adapter's version is in its lines.
 
 One file is JSONL, UTF-8, LF newlines, one JSON object per line. Every line has a `type`:
 `"support"` (one per system) or `"result"` (the default when `type` is missing).
 Every line carries `system`, `system_version`, `adapter_version` and `dataset_hash`. The dataset
-hash is the one in `data/v1/<split>/MANIFEST.json`; the report refuses a file that disagrees.
+hash is the one in `data/v<N>/<split>/MANIFEST.json` for the dataset version `N` the run used; the report refuses a file that disagrees.
 
 ## Result line: one per (system, world, question, run)
 

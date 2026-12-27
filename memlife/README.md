@@ -1,9 +1,11 @@
 # MemLife
 
 A public, rerunnable memory benchmark. It feeds dated chat sessions to a memory system and scores
-retrieval over time by exact string matching. No LLM judge. This folder is S01: the dataset
-generator and the frozen dataset v1, plus the scorer and report (S03: `score.py`, `report.py`,
-result file contract in `results.md`). Adapters (S02, S05, S06) come later.
+retrieval over time by exact string matching. No LLM judge. This folder holds the dataset
+generator and the frozen datasets v1 to v5 (`data/`), the scorer and report (`score.py`,
+`report.py`, result file contract in `results.md`), the adapters (`adapters/`: Keepfold, and
+pinned open-source rivals run in their own venvs, see Rival adapters below) and the rival runs
+whose rows are in `results.md`.
 
 Conflict of interest, first line: Keepfold's authors wrote this benchmark.
 

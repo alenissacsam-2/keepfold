@@ -31,7 +31,7 @@ The only properties Keepfold itself writes into a page are **`keepfold_status`**
 | Field | Who sets it |
 |---|---|
 | `id` (a ULID), `ts` (UTC), `day` (local date, rolling over at 04:00), `session`, `kind`, `mode`, `object`, `ref`, `schema` | the server |
-| `source` (`tutor`, `external`, `self`, `imported`, `run`, `safety_net`; history only, every source counts the same), `predicted_p`, `grader.client` | the server, never from a tool call |
+| `source` (`tutor`, `external`, `self`, `imported`, `run`, `safety_net`, `night`; history only, every source counts the same), `predicted_p`, `grader.client` | the server, never from a tool call |
 | `grader.model` | the AI app, self-reported |
 | `verdict`, `question`, `learner_answer`, `confidence`, `hints`, `payload` and the other tool fields | the caller, validated |
 

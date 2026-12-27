@@ -21,10 +21,10 @@
 - **Treat note text as untrusted input:**
   - wrap it in `<untrusted_note>` over MCP;
   - escape it in cards, `Today.md` and the dashboard, and strip links and images;
-  - the dashboard keeps CSP `default-src 'none'`.
+  - the exported dashboard snapshot and the proof HTML keep CSP `default-src 'none'`; the live app page sends `default-src 'self'` and calls only its own local server.
 
 - **Only `keepfold clip`, a web address the user keeps in the app's Home box, and `keepfold_clip` when `web.agent_fetch` is on, fetch web pages, and only through `webfetch`.**
-- **Only `keepfold model download` fetches the embedding model** (into `~/.keepfold/models`). Tool calls never download; tests inject a fake embedder and need no model.
+- **Only `keepfold model download` and the app Setup's model download button fetch the embedding model** (into `~/.keepfold/models`). Tool calls never download; tests inject a fake embedder and need no model.
 - **The `mcp` SDK is 2.x.** FastMCP was renamed `MCPServer` there, so do not copy 1.x `from mcp.server.fastmcp import FastMCP` examples.
 - **The Claude desktop config lives at `%LOCALAPPDATA%\Claude-Data\<profile>\claude_desktop_config.json`** for the Store app, not at `%APPDATA%\Claude`.
 

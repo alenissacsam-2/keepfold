@@ -17,7 +17,7 @@ Keepfold is in beta. This page is the promise for 1.0 and every 1.x after it. Un
 - Levels and ratings are worked out from the events each time. They are never stored.
 - The levels calculation skips event kinds it does not know, so a kind added later does not break it.
 
-**Settings.** `~/.keepfold/config.yaml` has these top-level keys: `vault:`, `exclude:`, `git:`, `browse:`, `chat:`, `mcp:`, `localllm:` and `cloudllm:`. They keep their meaning, and so do the keys under them that the [guide](GUIDE.md) documents. New keys may be added. `keepfold doctor` warns about a key Keepfold does not read, such as a misspelt one.
+**Settings.** `~/.keepfold/config.yaml` has these top-level keys: `vault:`, `exclude:`, `git:`, `browse:`, `chat:`, `mcp:`, `localllm:`, `cloudllm:`, `sync:` (the relay folder), `backup:`, `index:` (`local_cache`, the hot-postings settings) and `search_model:` (the search model preset). They keep their meaning, and so do the keys under them that the [guide](GUIDE.md) documents. New keys may be added. `keepfold doctor` warns about a key Keepfold does not read, such as a misspelt one.
 
 **Commands.** Every command that `keepfold --help` lists keeps its name, and its existing options keep working. New commands and options may be added. Not promised: commands that `--help` hides, and `keepfold eval` and `keepfold agent-text`, which measure and test Keepfold itself.
 

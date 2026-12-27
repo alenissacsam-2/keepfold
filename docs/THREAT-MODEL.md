@@ -5,7 +5,7 @@ What Keepfold protects, from whom, and what it does not protect. [PRIVACY.md](PR
 ## What is worth protecting
 
 - **Your vault**: Markdown pages and JSONL events in a folder you choose, plus the private pages and browsing inside it.
-- **The secrets in `~/.keepfold`**: the app token (`app.json`), device and backup keys (`keys/`), the sync folder state (`sync/`), `team.json`, and the Telegram bot token and forget key, which live in your system's credential store.
+- **The secrets in `~/.keepfold`**: the app token (`app.json`), the file fallback for device and backup keys (`keys/`, with `backup-keyring.age`; the device keys live in your system's credential store when it works), the sync folder state (`sync/`), `team.json`, and the Telegram bot token and forget key, which live in your system's credential store.
 - **Your settings** (`config.yaml`): they decide who may read what.
 
 ## Trust boundaries
@@ -17,7 +17,7 @@ What Keepfold protects, from whom, and what it does not protect. [PRIVACY.md](PR
 | **The app's page** (`keepfold app`, 127.0.0.1, port 47615 or any free port) | HTTP from the browser or window | A key that changes each launch, sent on every request as `X-Keepfold-Token` or, for the page, as an HttpOnly, SameSite=Strict cookie that the first visit sets (the `?t=` link is redirected away), a Host that must be the app's own loopback address (DNS rebinding) and an Origin that must be its own. A change is a POST with a JSON body, never a GET. The page's content security policy blocks outside scripts. The brain port that hooks use needs a mutual HMAC check. |
 | **A coding agent with file access** (Claude Code, Codex, Cursor) | Reads and writes of the vault's files | Keepfold's tools follow the privacy rules; the files are plain, so an agent that opens them is outside those rules. `keepfold guard on` adds a Claude Code hook (the **file guard**) that denies reads of private pages, `browse/private/`, `.keepfold/`, the vault's `.git/` and the secrets in `~/.keepfold`, and writes to its own switch. |
 | **The network** | Every outbound call | One registry (`src/keepfold/egress.py`) lists each place the code can reach the network, and a test fails when code and registry disagree. Calls follow one set of rules: https only, no redirects, one lookup then a pinned address, no private or link-local targets for an address someone else chose. A page fetch (`keepfold clip`) obeys robots.txt. |
-| **Your other computers** (`keepfold sync`) | Encrypted, signed bundles in a folder | Only your own devices can open them; a revoked device's later bundles are refused. The folder shows devices as `device-` and a hash, never the name you gave. |
+| **Your other computers** (`keepfold sync`) | Encrypted, signed bundles in a folder | Only your own devices can open them; a revoked device's later bundles are refused. Keepfold refuses a sync folder that is inside the vault or that contains it. The folder shows devices as `device-` and a hash, never the name you gave. |
 
 ## What Keepfold defends
 

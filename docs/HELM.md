@@ -17,8 +17,8 @@ This chart runs one Keepfold Business team server. Read [TEAM.md](TEAM.md) first
 There is no public image. Build it from the repository root:
 
 ```
-docker build -f deploy/docker/Dockerfile -t registry.example.com/keepfold-business:0.9.0 .
-docker push registry.example.com/keepfold-business:0.9.0
+docker build -f deploy/docker/Dockerfile -t registry.example.com/keepfold-business:0.22.0 .
+docker push registry.example.com/keepfold-business:0.22.0
 ```
 
 The base images in the Dockerfile are named by tag, with a TODO to pin each by digest. Fill the digests before a production build. The command is in the Dockerfile.

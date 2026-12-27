@@ -183,7 +183,7 @@ def _chat_pass(app, echo) -> None:
         "keepfold app: rules block refresh failed: {why}",
         lambda: _refresh_rules_block(app),
     )
-    passes.run_new(app)  # the night passes, while app.night is on (none yet)
+    passes.run_new(app)  # the night passes, while app.night is on
 
 
 def chats(app, echo) -> None:

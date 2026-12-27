@@ -141,7 +141,7 @@ def build_server(
     )
     server.keepfold = core  # serve() closes its open session when the client goes
     _add_core_tools(server, core, vault, hooks=hooks, private=private, excluded=excluded)
-    if private and not excluded:  # `keepfold mcp --private`: the CLI checked browse.private_mcp
+    if private and not excluded:  # `--private`; the switch is checked per call (mcp_web_tools)
         _add_browse_search_tool(server, vault)
     if _clip_allowed(vault, role, excluded, hooks):
         _add_clip_tool(server, core)

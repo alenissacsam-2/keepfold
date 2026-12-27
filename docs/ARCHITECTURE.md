@@ -33,6 +33,8 @@ Storage:
 - `events.py`: the event log (`EventLog`): validation, server stamping, append, merge, forget redaction. `tombstone.py` holds the forget ledger.
 - `index_store/`: the SQLite store behind search: schema, `sync`, the background scanner, reads and writes.
 - `vecstore.py`, `vecmap.py`, `ann.py`: the vector stores and the nearest-neighbour search over them.
+- `sync/`: sync between the person's own devices through a relay folder (encrypted, signed bundles; no server). `devicekeys.py` holds the device keys and the signed device list, and `eventclock.py` the clock a new event is stamped with, so merged logs keep their order.
+- `logchain.py`: tamper evidence for the event log (checkpoints). `foldcache.py`: the fold caches over the event view, memory and `.keepfold/folds/`, never a source of truth. `cachedir.py`: where the rebuildable caches live (`index.local_cache`).
 
 Core:
 

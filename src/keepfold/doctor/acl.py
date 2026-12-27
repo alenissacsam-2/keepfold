@@ -1,6 +1,6 @@
 """Who can open the vault folder and `~/.keepfold`: the Windows security-descriptor reading,
-the plan for owner-only permissions and `lock_down`, which applies it only when `doctor
---fix-permissions` asks."""
+the plan for owner-only permissions and `lock_down`, which applies it when `doctor
+--fix-permissions` asks and to a vault `keepfold init` has just created."""
 
 from __future__ import annotations
 
