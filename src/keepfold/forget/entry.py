@@ -10,10 +10,10 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import derived, index_store, prefetch, seams, tombstone
+from keepfold import cachedir, derived, index_store, prefetch, seams, tombstone
 from keepfold.vault import Vault, VaultError, invalid
 
-from . import chat_stores, matching, receipt, resweep, scope, stores, sweep
+from . import chat_stores, matching, receipt, resweep, scope, scrub, stores, sweep
 
 __all__ = (
     "_flow",
@@ -27,6 +27,7 @@ __all__ = (
     "retire_of",
     "run_due",
     "browse",
+    "dry_run",
 )
 
 
@@ -128,17 +129,29 @@ def _link_notes(vault: Vault, found: dict[Path, str]) -> list[str]:
     ]
 
 
-def _flag_derived(vault: Vault, gone: set[str]) -> list[str]:
+def _flag_derived(vault: Vault, gone: set[str], plan: list | None = None) -> list[str]:
     """The derived items (about-me lines from a chat, rollups) that rest on a source in `gone`,
-    flagged for the owner's review (`keepfold.derived`); their ids."""
+    flagged for the owner's review (`keepfold.derived`); their ids. A dry run only lists them."""
+    if plan is not None:
+        found = derived.orphans(vault, gone)
+        scrub._would(plan, "derived items flagged", None, len(found))
+        return [o["item"] for o in found]
     return derived.flag(vault, derived.orphans(vault, gone))
 
 
-def _remove_pages(vault: Vault, found: dict[Path, str], notes: dict) -> dict:
+def _remove_pages(
+    vault: Vault, found: dict[Path, str], notes: dict, plan: list | None = None
+) -> dict:
     """The pages deleted, a person's voice samples and drafts with them, and a person's links
-    dropped from the hub. Counts."""
+    dropped from the hub. Counts. A dry run lists them and deletes nothing."""
     from keepfold import people, relink
 
+    if plan is not None:
+        for path, kind in found.items():
+            if kind == "person":  # its voice samples and drafts: not named one by one
+                scrub._would(plan, "voice samples and drafts", None)
+            scrub._would(plan, "page", path, 1)
+        return {"page": len(found)}
     removed: dict = {}
     for path, kind in found.items():
         if kind == "person":
@@ -151,7 +164,9 @@ def _remove_pages(vault: Vault, found: dict[Path, str], notes: dict) -> dict:
     return removed
 
 
-def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
+def _pages(vault: Vault, ids: list[str], also: tuple[str, ...], plan: list | None = None) -> dict:
+    """The forget of `ids`; with `plan` (a list) the dry run of it: the same walk, every write
+    recorded in `plan` and none made (see `dry_run`)."""
     seams.check(vault.root, "write")
     found: dict[Path, str] = {}  # two ids of one page are one page
     for id in ids:
@@ -165,30 +180,83 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
     # forgotten ids in the links on read. Then the phrases, then the pages' entries (what lets
     # the periodic pass delete them): a forget that stops after the entries is finished by
     # `resweep.reapply_due`; one that stops before them has removed nothing
-    target.flagged = _flag_derived(vault, {n.id for n in notes.values()})
-    sweep._phrases_first(vault, target.texts, names=target.names, more=target.more, known=known)
-    held = tombstone.add(vault, target.hashes, "page")
-    removed = _remove_pages(vault, found, notes)
+    target.flagged = _flag_derived(vault, {n.id for n in notes.values()}, plan)
+    if plan is None:
+        sweep._phrases_first(vault, target.texts, names=target.names, more=target.more, known=known)
+        held = tombstone.add(vault, target.hashes, "page")
+    removed = _remove_pages(vault, found, notes, plan)
     if target.chats:
-        removed["chats"] = chat_stores._drop_chats(vault, list(target.chats.values()))
+        removed["chats"] = chat_stores._drop_chats(vault, list(target.chats.values()), plan)
     chat_stores._drop_night(
         vault,
         [
             *(n.id for n in notes.values()),
             *(f"{c.get('source')}:{c.get('chat_id')}" for c in target.chats.values()),
         ],
+        plan,
     )
     removed.update(
         sweep._sweep(
-            vault, target.texts, refs=target.refs, names=target.names, more=target.more, known=known
+            vault,
+            target.texts,
+            refs=target.refs,
+            names=target.names,
+            more=target.more,
+            known=known,
+            plan=plan,
         )
     )
+    n = len(target.paths)
+    target.what = f"{next(iter(found.values()))} page {target.paths[0]}" if n == 1 else f"{n} pages"
+    if plan is not None:
+        return _dry_finish(vault, plan, found, target, removed)
     removed["tombstone"] = removed.get("tombstone", 0) + held
     removed["flagged"] = len(target.flagged)
     removed.update(stores._finish(vault))
-    n = len(target.paths)
-    target.what = f"{next(iter(found.values()))} page {target.paths[0]}" if n == 1 else f"{n} pages"
     return receipt._receipt(removed, vault, target, rules=receipt._refresh_rules(vault))
+
+
+def _dry_finish(vault: Vault, plan: list, found: dict, target, removed: dict) -> dict:
+    """A dry run's end: the removed pages are not swept as pages (the forget takes them whole),
+    the index and vector stores are listed as may change (their rows are counted only by a
+    forget), and the backups that keep a copy are named as the receipt names them."""
+    gone = {str(p) for p in found}
+    plan[:] = [r for r in plan if not (r["store"] == "pages" and str(r["path"]) in gone)]
+    for store, rel in (("index", ".keepfold/index.db"), ("vectors", ".keepfold/vectors.db")):
+        if (p := cachedir.at(vault.root, rel)).exists():
+            scrub._would(plan, store, p)  # may change: not counted
+    return {
+        "what": target.what,
+        "rows": plan,
+        "removed": removed,
+        "left": receipt._backup_left(vault.root),
+    }
+
+
+def dry_run(vault: Vault, id: str) -> dict:
+    """`forget --dry-run` for a page: what `forget(vault, id)` would remove and change, written
+    nowhere. The same walk as the forget (`_pages` with a plan), so the places it lists are the
+    places the forget touches. A claim line is not covered (its forget writes first)."""
+    if scope.CLAIM_RE.match(id.strip()):
+        raise invalid(
+            "The dry run covers pages; a claim line is forgotten with forget, not listed."
+        )
+    out = _pages(vault, [id], (), plan=[])
+    rows = [
+        {"store": r["store"], "where": _rel(vault.root, r["path"]), "n": r["n"]}
+        for r in out.pop("rows")
+    ]
+    return {**out, "rows": rows}
+
+
+def _rel(root: Path, p: Path | None) -> str:
+    """A dry run's place as the vault names it; a file outside the vault by its name only."""
+    if p is None:
+        return ""
+    try:
+        return p.relative_to(root).as_posix()
+    except ValueError:
+        return p.name
 
 
 @_flow

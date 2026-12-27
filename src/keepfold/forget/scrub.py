@@ -21,6 +21,7 @@ __all__ = (
     "_write",
     "_rewrite",
     "_cache_fix",
+    "_would",
 )
 
 
@@ -85,12 +86,22 @@ def _write(vault: Vault, path: Path, text: str) -> None:
     vault._atomic_write(path, text)  # a vault file or a chat transcript: temp file, os.replace
 
 
-def _rewrite(vault: Vault, p: Path, fix, needles) -> int:
+def _would(plan: list | None, store: str, path: Path, n: int | None = None) -> None:
+    """A dry run's record of a place a sweep would change (`plan`, a list; None: a real run, which
+    records nothing). `n`: the lines or entries that would change, None when not counted."""
+    if plan is not None:
+        plan.append({"store": store, "path": path, "n": n})
+
+
+def _rewrite(vault: Vault, p: Path, fix, needles, *, plan: list | None = None, store="file") -> int:
     """A JSONL file of the vault through `_lines`: checked outside the vault lock (most files
     hold nothing), then read again and replaced under it, so AI apps' writes wait for one
-    file at most, never the whole sweep. Lines changed."""
+    file at most, never the whole sweep. Lines changed. A dry run (`plan`) only records it."""
     if not ((got := _lines(p, fix, needles)) and got[1]):
         return 0
+    if plan is not None:
+        _would(plan, store, p, got[1])
+        return got[1]
     with vault.lock():
         if (got := _lines(p, fix)) and got[1]:  # again: it may have grown meanwhile
             _write(vault, p, got[0])

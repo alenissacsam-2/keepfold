@@ -17,6 +17,7 @@ from . import matching, scope, sweep
 log = logging.getLogger(__package__)  # keepfold.forget, whichever submodule logs
 
 __all__ = (
+    "dry_lines",
     "TOMBSTONED",
     "REMOVED",
     "RAW_EXPORTS",
@@ -413,6 +414,21 @@ def _mentions(vault: Vault, pat, store, texts, refs) -> list[str]:
         )
         if not rel.startswith(skip)
         and (holds(body) or holds(json.dumps(json.loads(fields), default=str, ensure_ascii=False)))
+    )
+
+
+def dry_lines(plan: dict) -> list[str]:
+    """A dry run (`entry.dry_run`) as the CLI prints it: what the forget would change, and what
+    it cannot remove. Nothing was changed."""
+    out = [f"Dry run, nothing changed: forgetting {plan['what']} would change:"]
+    for r in plan["rows"]:
+        tag = "may change" if r["n"] is None else f"{r['n']} to change"
+        where = f": {r['where']}" if r["where"] else ""
+        out.append(f"- {r['store']}{where} ({tag})")
+    if not plan["rows"]:
+        out.append("- nothing")
+    return out + (
+        ["Keepfold cannot remove:"] + [f"- {x}" for x in plan["left"]] if plan["left"] else []
     )
 
 
