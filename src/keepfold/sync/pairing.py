@@ -199,7 +199,7 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
         raise invalid("That device asked another computer to approve it; run this there.")
     newest = pending["format"]  # None for a request from a Keepfold that did not send it
     vault_n = vault_format.state(vault.root).vault_format
-    if isinstance(newest, int) and vault_n is not None and vault_n > newest:
+    if type(newest) is int and vault_n is not None and vault_n > newest:
         raise invalid(
             f"The new computer's Keepfold reads vault format {newest} at most, and this vault is "
             f"format {vault_n}. Update Keepfold on the new computer, then pair again."
