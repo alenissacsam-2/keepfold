@@ -220,6 +220,27 @@ The romanised questions gained the most: words only went from 0.121 to 0.281 (+0
 
 **What these numbers do not show.** The caveats above still hold: an AI agent wrote these questions and no native speaker checked them, and one question moves a language by about 0.07. Both code changes were built while these questions were known. The packs were not tuned on them, but this is no longer a held-out test of the six languages, so expect smaller gains on real notes. The words-only interval for those 141 just excludes 0, and each of the 10 drops is 0.05 or less. The likely cause is that the pack stopwords and frames apply to every text today, whatever its language, so a short word in a pack can also drop out of an English or romanised Hindi question; this run does not test that. The four builds running on the laptop made the times per question noisy, so this run says nothing about speed.
 
+## E-PHON: per-page romanised spelling variants (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-PHON.md` (commit `22ac76cf`, before any score was read). Code on the branch `exp/e-phon` (commits after `22ac76cf`; not merged); `scripts/bench_phon.py run --models bm25,bge-small` (raw rows: `D:\tmp\pt\phon\results-main.json`, SHA-256 `4a1fe90d0726a391b75d49a56c547270d8ba19f8ee558176384d221cb9edd324`, not committed). Arms A (today), B (symmetric English-pair gate), C (B plus homograph gate), D (query-side only) ran in one process behind `variants.ARM`. Fast is the bench's `bge-small` (fastembed's BAAI/bge-small-en-v1.5, read from the shared model folder, nothing downloaded). Bench: the 692 + 220 questions and 170 no-answer (the fixture on 8fa25e56, larger than the "229 + 70 + 56" of the older text above); power sets: 80 variant pairs (40 dev, 40 held-out; two queries each), 40 sound-alike traps, 20 homograph probes. Paired bootstrap 10,000 draws, seed 0, each arm against A.
+
+**Fit (dev pairs only).** Arm B's mean dev R@5: A 0.600; `w_var` 0.5, 0.7 and 1.0 all 0.850. A three-way tie, so the rule picks the smallest, `w_var` = 0.5.
+
+| Model | Arm | Held-out variant R@5 gain | Trap false-hit change | Pooled bench nDCG@10 | No-answer Empty (A -> arm) | Kill bar |
+|---|---|---|---|---|---|---|
+| bm25 | B = C = D | +0.210 [+0.140, +0.290] | -0.075 [-0.175, 0.000] | -0.000 [-0.001, +0.000] | 0.012 -> 0.012 | fails: variant R@5 LB +0.140 < +0.15 |
+| Fast | B = C = D | +0.083 [+0.035, +0.135] | -0.050 [-0.125, 0.000] | -0.000 [-0.000, +0.000] | 0.065 -> 0.065 | fails: variant R@5 LB +0.035 < +0.15 |
+
+- B, C and D are identical on every set: nothing in the variant, trap or homograph sets or the bench is decided by the homograph gate or by the symmetric-versus-query-side difference. (C's trap UB is not lower than B's by 0.02, so C is not kept over B either.)
+- The gain is all in the a-queries (the one-page spelling's queries: bm25 +0.420 [+0.300, +0.540], Fast +0.165); the b-queries start at R@5 1.0 and stay there. Arm A's held-out variant R@5 is 0.630 on bm25 and 0.855 on Fast (Fast's embedding already links most spellings), against the 0.2 the pre-registration's expected figure assumed, so there was less headroom than written. Diagnostic read after the fact, used for no choice: 18 of the 40 held-out pairs (15 of the 40 dev pairs) have two spellings whose skeletons differ (naukri/naukari, njan/nyan, bhai/vai), so no skeleton arm can reach them; the arm reaches the 22 held-out pairs that share a skeleton.
+- Traps: the false-hit rate falls (-0.075 on bm25), since today's df == 0 path lets "cart" meet "card" and the variant path does not. No trap becomes a hit.
+- English and the rest: pooled nDCG@10 change -0.000 on both models. Largest language moves: Urdu -0.004 [-0.012, 0.000] (bm25), Hindi -0.004 [-0.011, 0.000] (Fast), Malayalam +0.001. The per-language point guard (no language down more than 0.005) and the Holm tests (no language significantly worse) hold. 35 bm25 questions change their top ten under B; none moves nDCG by more than noise.
+- Homograph probes: R@5 unchanged (bm25 1.000, Fast 0.450).
+
+**Map cost (the pre-registered rival thresholds).** `bench_phon.py timing --pages 10000` on a synthetic vault of seeded random words (184,448 word types, 121,356 indexed terms, on D:): the first build of the skeleton map from `fts5vocab` took 1,166 ms and a one-page refresh 418-472 ms (median 422 ms). The pre-registered lines are a refresh over 50 ms or a first build over 2 s at 50,000 pages. At 10,000 pages the refresh is already 8 times the line (`fts5vocab` reads the whole index to count documents; folding the one new term costs microseconds), so the vocab-derived map breaches at 50,000. The 50k vault was not built (the 10k breach is decisive and the machine was shared). The `phw_vocab` rival was not built, because the arm does not clear the bar.
+
+**Verdict.** Not shipped: the held-out variant R@5 lower bound is +0.140 on bm25 (bar +0.15) and +0.035 on Fast; every other line of the bar holds. `variants.ARM` stays "A", so the rank dumps are unchanged. The code, tests and bench are kept on the branch `exp/e-phon` and not merged: an off-by-default arm would still carry a 250 KB word list and the map refresh cost above.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
