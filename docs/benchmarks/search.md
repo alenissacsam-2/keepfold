@@ -312,6 +312,48 @@ Pre-registered in `docs/benchmarks/prereg/E-NOSTOP.md` (commit `4643c557` on the
 - For information: Marathi and Nepali questions searched under a Hindi-only picker move -0.001 [-0.011, +0.008] (one win, one loss of 54), and 33 no-answer hit lists change across the six pickers under B; whether those make an empty answer more or less likely was not measured.
 - **Shipped:** the Sinhala gate and arm B (C adds nothing over B here). The gain is the removal of known word drops the bench does not contain: with a Hindi-only picker "मलाई कोफ्ता की रेसिपी" keeps मलाई, and with a Bengali-only picker "মই" stays; the overlap judgements are an AI's, not a native speaker's.
 
+## E-S18: closing the multi-hop gap (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-S18.md` (commit `811d4fa7`: the Fast diagnosis, three arm families, the fit rule and the kill bar; `26be21b8`: the Best diagnosis, before any Best arm score was read). MemLife S18: two facts share a bridge name, in sessions at least 5 apart, and a hit needs both pages in the top 10. On the 36 held-out worlds Fast scored 72.9 and Best 72.2, bm25 94.4.
+
+**Why they miss (the 12 fit worlds, 48 questions).** Fast: 11 misses at page level, Best: 14. In 8 of 11 and 10 of 14 the page is found by the keyword arm (score 0.3 to 1.0) and then dropped by the cover rule: under the cosine floor a keyword hit must hold half of the query's terms (`MIN_KW_COVER` 0.5), and each of the two facts holds only part of them (cover 0.09 to 0.55). 5 (Fast) and 6 (Best) questions get an empty list. Three misses per model are pages scored 0.003 to 0.031 under the 10th hit. The top 10 of Fast's misses held no cosine-only pages (Best's: 10 of 71), so no fusion weight was changed. bm25 has no floor and no cover rule, which is why it scores 94.
+
+**Arms** (each behind a module constant in `semantic/rank.py`, default off before this experiment; bm25 is identical in all by construction, and the bench's bm25 row confirms it). A: `MIN_KW_COVER` 0.34 or 0.40. B (`PAIR_ARM="top"`): of the `PAIR_TOP` best keyword pages, two that jointly hold half of the query's terms, each with a term the other lacks, both pass the cover rule; `PAIR_LIFT` counts such a page's cosine as the floor. C (`PAIR_ARM="entity"`): the same, the partner a page that shares a rare name with it (the graph's entity bridge). Fit on the 12 dev worlds `-1`, `-2`, S18 pass % and the worst change of any other stratum (point):
+
+| arm | Fast S18 | Fast worst other | Best S18 | Best worst other |
+|---|---|---|---|---|
+| default | 72.9 | | 64.6 | |
+| A cov34 / cov40 | 77.1 / 75.0 | 0 / 0 | 68.8 / 66.7 | 0 / 0 |
+| B pair2 / pair4 | 81.2 / 83.3 | 0 / 0 | 75.0 / 72.9 | 0 / 0 |
+| B pair2l / pair4l (lift) | 81.2 / 83.3 | 0 / 0 | 77.1 / 72.9 | 0 / 0 |
+| C ent4 | 89.6 | 0 | 77.1 | 0 |
+| C ent4l (lift) | 87.5 | -4.2 | 81.2 | -2.1 |
+
+`ent4l` breaks the guard (no other stratum down more than 1 point). The pre-registered choice per family (most S18 passes summed over both models, guard held): A `cov34`, B `pair2l`, C `ent4`.
+
+**Held-out (36 worlds: dev `-3`, `-4` and the 24 generated; 144 S18 questions).** One ingest per world, each question asked once (the 5 runs of a question gave the same items in the 27 Dec files). The `default` arm reproduces the 27 Dec rows of Fast and Best in every stratum. Paired world-cluster bootstrap within form, 10,000 draws, seed 0:
+
+| config | arm | S18 pass | gain vs default [95% interval] | other strata |
+|---|---|---|---|---|
+| Fast | default | 72.9 | | |
+| Fast | A cov34 | 81.2 | +8.3 [+5.6, +11.1] | none down; S1 +2.1 |
+| Fast | B pair2l | 84.7 | +11.8 [+8.3, +15.3] | none down; S1 +2.8, S3 +1.4 |
+| Fast | **C ent4** | **88.2** | **+15.3 [+11.8, +18.1]** | none down; S1 +2.1 |
+| Best | default | 72.2 | | |
+| Best | **C ent4** | **86.1** | **+13.9 [+10.4, +17.4]** | none down; S1 +0.7, S3 +2.5 |
+
+On Best, cov34 and pair2l were run on the 12 dev held-out worlds only (S18 gain +6.2 [+2.1, +10.4] and +12.5 [+6.2, +18.8], 48 questions): they fail the Fast bar, so the 24 generated worlds were not run for them. Bar line 1 needs a lower bound of +10 points on both models: **C ent4 passes (+11.8 Fast, +10.4 Best); A and B fail on Fast.**
+
+**Bench** (`scripts/bench_search.py`, all 692 + 220 questions, nDCG@10, words only and Fast): bm25 unchanged for every arm. Fast: cov34 +0.0009 [+0.0000, +0.0028], pair2l -0.0010 [-0.0028, -0.0000] (5 down), **ent4 +0.0000 (no question moves)**. The bar (lower bound >= -0.005) holds for all.
+
+**LongMemEval-S** (Fast, a stratified sample of 150 questions, seed 0, 143 answerable, the other 7 `_abs`; the sample, not the 500, because the box was shared and a question took 70 to 120 s): R_any@10 of `search` 0.916 to 0.937 with ent4, **+0.021 [+0.000, +0.049]** (3 up, 0 down); `keepfold_recall` 0.937 to 0.944, +0.007 [+0.000, +0.021] (1 up, 0 down). None of the 7 `_abs` questions returns an empty list in either arm, so this sample says nothing about the E-RARE abstention cost: the cover rule is relaxed only for two pages that jointly cover the question, which E-RARE's pins did not require. Paired bootstrap, 10,000 draws, seed 0.
+
+**Not measured:** the rivals; the sealed split; timing (the box was shared, and in each question the `default` arm is asked first, so its latencies carry the cold caches); Best on the bench and LongMemEval; the effect on a real vault. S18's bridge is a rare capitalised name that both facts hold, which is what the entity partner reads; a multi-hop question whose facts share no rare name is not helped by C. 11 to 14 fit questions miss for other reasons (a fact B with no query word in it, a page 0.01 under the 10th hit) and stay missed.
+
+**Verdict: C ent4 clears all four lines of the bar and is the default** (`PAIR_ARM = "entity"`, `PAIR_TOP = 4`, `PAIR_LIFT` off); A and B are rejected (their S18 lower bounds on Fast are +5.6 and +8.3 points, under +10) and stay behind the flags. What the bar did not read: Best on the bench and LongMemEval; the 150-question LongMemEval sample has 0 `_abs` empties to lose, so the abstention side of the cover rule is untested here (the 30 official `_abs` questions and E-ABS are the place); the `bench/none` rank golden (`tests/fixtures/index_parity/bench-none.json`, the fake embedder) was recorded again because 3 of its recall lists change. The pair arm reads the terms' page sets once per query (`keyword_arm.term_sets` keeps the last query's), shared with the cover; no timing was taken.
+
+Provenance: code on branch `lead/s18`; driver `scripts/s18_arms.py`, arms `scripts/s18_consts.py`, scoring `scripts/s18_score.py`. Models read from the local bench cache, nothing downloaded; 0 failed calls. Held-out dataset hashes: dev `bc60dc47...`, generated `ee18e1c7...` (the `memlife/data/v5` manifests).
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

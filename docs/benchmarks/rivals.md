@@ -174,6 +174,8 @@ The 12 held-out dev worlds alone:
 
 What this shows: S2, S4 and S17 stay near the dev numbers. S2 is 98.3 to 100.0 and S17 is 100.0 for all three configs on the 36 worlds. S4 is 97.2 to 97.9; the dev-split values were 95.8 to 100.0. S18 is again low with the embedding models (Fast 72.9, Best 72.2, against bm25 94.4), as on dev. The weakest cells on the new worlds are S10 (bm25 90.6, Fast 88.5, Best 90.6) and S18 with Fast or Best (74.0), and S3 with Best (95.0). With 6 worlds per form and 36 worlds the intervals are still a few points wide, so differences of 1 to 2 points between configs are not resolved.
 
+**E-S18 (28 Dec 2026), the multi-hop gap.** With the pair arm on (`PAIR_ARM = "entity"`, `docs/benchmarks/search.md`), S18 on these 36 held-out worlds goes from 72.9 to 88.2 with Fast (+15.3 points, 95% interval [+11.8, +18.1]) and from 72.2 to 86.1 with Best (+13.9 [+10.4, +17.4]); bm25 stays 94.4 (it has no cosine floor). No other stratum goes down. The 36 worlds were the held-out set of that experiment, with the arm chosen on dev worlds `-1` and `-2`.
+
 Provenance:
 
 - Code: Keepfold branch `lead/held` (from `origin/main` at `78f910bf`) at commit `26686313`, which adds `--split heldout` and the generated data. Commands: `memlife run --system keepfold --split dev|heldout --data-version 5 --runs 5 --ingests 1 --model <key>`, the dev part with `--worlds <form>-3,<form>-4,...`. `memlife verify` accepted all six output files and the `v5/heldout` manifest.
