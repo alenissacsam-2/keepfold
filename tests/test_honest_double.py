@@ -160,11 +160,24 @@ def test_a_solid_concept_only_an_ai_graded_is_hedged(root, source, verdict):
     run(root, body)
 
 
-def test_a_check_with_no_meaning_model_says_the_draft_was_not_checked(root, monkeypatch):
-    """B40: no model means an empty checks list; the notice says so, not a silent all-clear."""
+def test_a_check_with_no_meaning_model_gives_the_setup_guidance(root, monkeypatch):
+    """B40: no model means an empty checks list; the notice gives the old setup sentence."""
+    monkeypatch.setattr(semantic, "_embedder", None)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["checks"] == []
+        assert out["notice"] == semantic.NOT_SET_UP
+        assert "keepfold model download" in out["notice"]
+
+    run(root, body)
+
+
+def test_a_check_the_model_cannot_judge_says_the_draft_was_not_checked(root, monkeypatch):
+    """B40: a model is set up but its cosine does not count for the text: the new notice."""
     from keepfold.tools.hints import CHECK_UNCHECKED
 
-    monkeypatch.setattr(semantic, "_embedder", None)
+    monkeypatch.setattr(semantic, "cosine_counts", lambda text, embed: False)
 
     async def body(call):
         out = await call("keepfold_recall", {"query": TEXT, "check": True})

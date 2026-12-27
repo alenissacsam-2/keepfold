@@ -388,8 +388,8 @@ class RecallTools:
         if call.check:
             out["checks"] = self._checks(call.sentences)
             out["next"] = CHECK_NEXT
-            if not self._can_check(call.query):  # an empty checks list then proves nothing
-                out["notice"] = CHECK_UNCHECKED
+            if notice := self._check_notice(call.query):  # an empty checks list then proves nothing
+                out["notice"] = notice
             return
         held = (
             ""
@@ -541,13 +541,16 @@ class RecallTools:
             return []
         return needs.standing(self.index, local_day(self._now()))
 
-    def _can_check(self, text: str) -> bool:
-        """Whether a meaning model is set up and its cosine counts for `text`, so a check can
-        flag a sentence (a check's "similar" match needs the cosine)."""
+    def _check_notice(self, text: str) -> str | None:
+        """Why a check cannot flag `text`, or None when it can: no meaning model (the setup
+        guidance) or a model whose cosine does not count for `text` (a check's "similar" match
+        needs the cosine)."""
         from keepfold import semantic
 
         embed = semantic.embedder_at(self.vault.root)
-        return embed is not None and semantic.cosine_counts(text, embed)
+        if embed is None:
+            return semantic.NOT_SET_UP
+        return None if semantic.cosine_counts(text, embed) else CHECK_UNCHECKED
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """Per sentence, the top concept hit (recall's scoring and floors; private pages
