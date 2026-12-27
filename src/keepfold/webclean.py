@@ -2,7 +2,8 @@
 
 The page is untrusted. What a reader cannot see (hidden nodes, text the colour of its inline
 background, comments, scripts, zero-width and bidi characters) is removed before any Markdown is
-written. A stylesheet rule that hides a class is not read, only inline styles. Images
+written. Inline styles and the page's own <style> blocks (simple selectors only, see
+`_style_hidden`) hide text. Images
 are dropped and links become their text, so no URL reaches the output. Text is
 escaped so it can never become a tag or a link. The walk is iterative: a page
 nested 10,000 deep cannot overflow the stack.
@@ -84,6 +85,14 @@ _HID = re.compile(
     re.IGNORECASE,
 )
 _CSSC = re.compile(r"/\*.*?\*/", re.DOTALL)
+_STYLE_CAP = 200_000  # characters of <style> text read; the rest of a longer block is ignored
+_RULE_CAP = 2000  # hiding rules kept
+_SIMPLE_SEL = re.compile(r"(?P<tag>[a-z][a-z0-9]*)?(?:\.(?P<cls>[\w-]+)|#(?P<id>[\w-]+))?")
+_OFFSCREEN = re.compile(r"-\s*\d{4,}(?:\.\d+)?\s*(?:px)?\s*$")
+_CLIP_HIDES = re.compile(
+    r"rect\(\s*0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?\s*\)"
+    r"|inset\(\s*(?:50|100)%|circle\(\s*0(?:px|%)?\s*[)a]"
+)
 _COLOUR = re.compile(r"#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b", re.IGNORECASE)
 _WHITE = re.compile(
     r"white|#f{3}|#f{6}|#f{4}|#f{8}|rgba?\(255,255,255(?:,1(?:\.0+)?)?\)|"
@@ -193,6 +202,52 @@ def plain(text: str) -> str:
 def _line(text: str, cap: int) -> str:
     """`text` as one clean line of at most `cap` characters."""
     return _neutral(" ".join(_clean(text).split()))[:cap]
+
+
+def _css_hides(decls: str) -> bool:
+    """Whether the declarations of one rule hide its element from a reader."""
+    css = {}
+    for declaration in decls.split(";"):
+        prop, _, value = declaration.partition(":")
+        css[prop.strip().lower()] = re.sub(r"\s*!\s*important", "", value.strip().lower())
+    if (
+        css.get("display") == "none"
+        or css.get("visibility") in ("hidden", "collapse")
+        or re.fullmatch(r"0(?:\.0+)?", css.get("opacity", "x"))
+        or re.fullmatch(r"0(?:\.0+)?[a-z%]*", css.get("font-size", "x"))
+        or any(_CLIP_HIDES.search(css.get(k, "")) for k in ("clip", "clip-path"))
+    ):
+        return True
+    return css.get("position") in ("absolute", "fixed") and any(
+        _OFFSCREEN.search(css.get(k, "")) for k in ("left", "top")
+    )
+
+
+def _style_hidden(sheets: str) -> set:
+    """The (tag, class, id) selectors that the page's own CSS hides: `.c`, `#i`, `tag`, `tag.c`,
+    `tag#i`, alone or in a comma list. shortcut: a descendant or other combinator, a pseudo-class,
+    an attribute selector and every at-rule block (media queries) is not applied, so text hidden
+    only that way stays visible, upgrade if real pages need a full selector engine."""
+    text, found, depth, start, prelude = _CSSC.sub("", sheets[:_STYLE_CAP]), set(), 0, 0, ""
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if depth == 0:
+                prelude, start = text[start:i].strip().lower(), i + 1
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0:
+                if (
+                    not prelude.startswith("@")
+                    and len(found) < _RULE_CAP
+                    and _css_hides(text[start:i])
+                ):
+                    for sel in prelude.split(","):
+                        m = _SIMPLE_SEL.fullmatch(sel.strip())
+                        if m and sel.strip():
+                            found.add((m["tag"], m["cls"], m["id"]))
+                start = i + 1
+    return found
 
 
 class _Node:
@@ -360,8 +415,31 @@ class _Parser(HTMLParser):
             if node.in_link:
                 node.link_len += length
 
+    def _apply_styles(self):
+        """Mark nodes hidden by simple <style> rules; parents come first in `nodes`, so a hidden
+        node hides its whole subtree."""
+        sheets = "\n".join(
+            k for n in self.nodes if n.tag == "style" for k in n.kids if isinstance(k, str)
+        )
+        rules = _style_hidden(sheets) if sheets else None
+        if not rules:
+            return
+        for node in self.nodes[1:]:
+            attrs = node.attrs or {}
+            classes = (attrs.get("class") or "").lower().split()
+            ident = (attrs.get("id") or "").strip().lower() or None
+            hit = any(
+                (tag or cls or i) and (tag, cls, i) in rules
+                for tag in (None, node.tag)
+                for cls in (None, *classes)
+                for i in (None, ident)
+            )
+            node.skip = node.skip or hit or node.parent.skip
+
     def finish(self):
-        """Fold counts upwards (reverse document order, so children come before parents)."""
+        """Hide what the page's <style> blocks hide, then fold counts upwards (reverse document
+        order, so children come before parents)."""
+        self._apply_styles()
         for node in reversed(self.nodes[1:]):
             parent = node.parent
             if node.tag in _HEADS:

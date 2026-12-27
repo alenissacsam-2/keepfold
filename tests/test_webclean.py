@@ -337,3 +337,65 @@ def test_scheme_defused_only_before_non_space():
     assert "Data: results" in md and "javascript: none" in md
     assert "data&#58;text/html,x" in md and "javascript&#58;alert(1)" in md
     assert "<script" not in clean(_page("&lt;script&gt;"), URL).markdown.lower()
+
+
+_BODY = "A readable sentence about spaced retrieval and sleep. " * 8
+
+
+def _styled(css: str, markup: str) -> str:
+    return clean(
+        f"<html><head><style>{css}</style></head><body><article><p>{_BODY}</p>{markup}"
+        "</article></body></html>",
+        URL,
+    ).markdown
+
+
+@pytest.mark.parametrize(
+    "css,markup",
+    [
+        (".x{display:none}", '<p class="x">SECRET</p>'),
+        (".a, .x {visibility:hidden}", '<p class="x">SECRET</p>'),
+        ("#x{opacity:0}", '<p id="x">SECRET</p>'),
+        ("p{font-size:0}", "<p>SECRET</p>"),
+        ("p.x{display:none !important}", '<p class="b x">SECRET</p>'),
+        (".x{position:absolute;left:-9999px}", '<p class="x">SECRET</p>'),
+        (".x{position:fixed;top:-2000px}", '<p class="x">SECRET</p>'),
+        (".x{clip:rect(0,0,0,0)}", '<p class="x">SECRET</p>'),
+        (".x{clip-path:inset(50%)}", '<p class="x">SECRET</p>'),
+        ("/* c */ .x{display:none}", '<div class="x"><p>SECRET <b>deep</b></p></div>'),
+    ],
+)
+def test_style_block_rule_hides_text(css, markup):
+    assert "SECRET" not in _styled(css, markup)
+
+
+@pytest.mark.parametrize(
+    "css,markup",
+    [
+        (".x{display:none}", '<p class="y">SECRET</p>'),
+        (".x{position:absolute;left:-10px}", '<p class="x">SECRET</p>'),
+        (".x{left:-9999px}", '<p class="x">SECRET</p>'),  # not positioned: not hidden
+        (".x{opacity:0.5}", '<p class="x">SECRET</p>'),
+        ("div .x{display:none}", '<p class="x">SECRET</p>'),  # combinators are not applied
+        (".x:hover{display:none}", '<p class="x">SECRET</p>'),
+        ("@media print{.x{display:none}}", '<p class="x">SECRET</p>'),
+        ("a.x{display:none}", '<p class="x">SECRET</p>'),  # other tag
+    ],
+)
+def test_style_block_unrelated_or_complex_rules_leave_text(css, markup):
+    assert "SECRET" in _styled(css, markup)
+
+
+@pytest.mark.parametrize("css", [".x{display:none", "}}{{ .x{", "@media{", "{}", ".x{;;:}", "a{b"])
+def test_malformed_css_does_not_crash(css):
+    assert "SECRET" in _styled(css, '<p class="x">SECRET</p>')
+
+
+def test_huge_style_block_stays_bounded():
+    css = "".join(f".c{i}{{display:none}}" for i in range(60_000))  # about 1 MB
+    start = time.perf_counter()
+    md = _styled(css + ".x{display:none}", '<p class="c5">GONE</p><p class="x">LATE</p>')
+    assert "GONE" not in md and time.perf_counter() - start < 5
+    assert len(webclean._style_hidden(css)) <= webclean._RULE_CAP
+    with pytest.raises(PageTooLarge):
+        clean("<style>" + "a" * (webclean.MAX_CHARS + 1), URL)
