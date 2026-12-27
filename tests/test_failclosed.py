@@ -205,11 +205,12 @@ def leaks(out: dict[str, str]) -> list[tuple[str, str]]:
 
 
 def files(root) -> dict[str, bytes]:
-    """Every page, event and generated view: what a marked vault must keep as it was."""
+    """Every page, event and generated view: what a marked vault must keep as it was. SQLite's -wal and -shm sidecars are left out:
+    merely opening index.db makes or checkpoints them, while index.db itself is still compared."""
     return {
         p.relative_to(root).as_posix(): p.read_bytes()
         for p in root.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.parts[-2:] != (".keepfold", "lock")
+        if p.is_file() and ".git" not in p.parts and p.parts[-2:] != (".keepfold", "lock") and p.name not in {"index.db-wal", "index.db-shm"}
     }
 
 
