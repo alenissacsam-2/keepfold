@@ -7,6 +7,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Lit, Panel, Button, Choices, ExtLink, Pre, Steps, StepText } from '../settings/ui';
+import { StartButton } from '../StartButton';
 import DialogSheet from '../DialogSheet';
 import Mascot, { type MascotState } from '../Mascot';
 import { Row as SettingsRow } from '../kit';
@@ -315,9 +316,9 @@ function StepYou({ d }: { d: D }) {
 /** "Connect and continue": it connects the ticked apps, then moves on unless one needs a restart. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
 function ConnectButton({ d, todo, pin }: { d: D; todo: D[]; pin?: boolean }) {
   return (
-    <Button variant={todo.length ? 'primary' : 'secondary'} id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id), true)}>
+    <StartButton variant={todo.length ? 'primary' : 'secondary'} id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id), true)}>
       {t('Connect and continue')}
-    </Button>
+    </StartButton>
   );
 }
 /** The apps still to connect: found here, not connected, and still ticked. */
@@ -334,7 +335,7 @@ function RestartRow({ x }: { x: D }) {
   });
   return (
     <SettingsRow label={<span className="cn-name"><AppLogo id={x.id} /><span data-user-content>{x.label}</span></span>} detail={line} actions={done ? <span className="wg-conn"><Filled />{t('Connected')}</span>
-      : <><Button onClick={go}>{t('Restart {name}', { name: x.label })}</Button><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, x.id] })}>{t('I’ll do it')}</Button></>} />
+      : <><StartButton onClick={go}>{t('Restart {name}', { name: x.label })}</StartButton><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, x.id] })}>{t('I’ll do it')}</Button></>} />
   );
 }
 function StepConnect({ d, pin }: { d: D; pin: boolean }) {
@@ -374,7 +375,7 @@ function StepHistory({ d }: { d: D }) {
   const { pickup } = useStore(wg);
   const f = pickup && pickup.found;
   if (f) {
-    return <><SettingsRow label={t('{name} export in Downloads', { name: f.name })} value={f.day} detail={f.file} actions={<Button variant="primary" aria-label={t('Add {file}', { file: f.file })} onClick={() => { void wgJob(() => job('/api/import/pickup/add', { path: f.path })); saving(); }}>{t('Add')}</Button>} /><WgJob step={3} /></>;
+    return <><SettingsRow label={t('{name} export in Downloads', { name: f.name })} value={f.day} detail={f.file} actions={<StartButton variant="primary" aria-label={t('Add {file}', { file: f.file })} onClick={() => { void wgJob(() => job('/api/import/pickup/add', { path: f.path })); saving(); }}>{t('Add')}</StartButton>} /><WgJob step={3} /></>;
   }
   const g = d.guides;
   return (
@@ -419,7 +420,7 @@ function StepTry({ d }: { d: D }) {
       {k.a && <div className="pad"><Button variant="quiet" onClick={() => wgGo('xray')}>{t('Show what {client} got', { client: k.a.client })}</Button></div>}
       {row(1)}{row(2)}
       {a && !b && d.connect.some((x: D) => x.detected && !x.connected) && (
-        <div className="pad inline">{d.connect.filter((x: D) => x.detected && !x.connected).map((x: D) => <Button key={x.id} disabled={!d.vault.done} onClick={() => wgApply([x.id])}>{t('Connect {name}', { name: x.label })}</Button>)}</div>
+        <div className="pad inline">{d.connect.filter((x: D) => x.detected && !x.connected).map((x: D) => <StartButton key={x.id} disabled={!d.vault.done} onClick={() => wgApply([x.id])}>{t('Connect {name}', { name: x.label })}</StartButton>)}</div>
       )}
       {!a && profile && <div className="pad"><p className="wg-q">{t('Using ChatGPT or Gemini in a browser?')}</p><p className="soft">{t('Paste this at the start of a ChatGPT chat or into its custom instructions.')}</p><Pre text={profile} fail={t('Copy failed; the same text is on Connect AI apps, under Context packs.')} /></div>}
       <p className="help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
