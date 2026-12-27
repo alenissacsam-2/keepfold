@@ -239,3 +239,59 @@ def test_tier3_reader_is_ollama_or_an_openai_server_and_never_the_9b(b):
     assert (r.kind, r.base, r.model) == ("openai", "http://127.0.0.1:1234", "qwen-2b")
     with pytest.raises(SystemExit):
         b.ollama("qwen3.5-9b", "http://127.0.0.1:1234")
+
+
+def test_rows_carry_the_added_features(b, tmp_path):
+    out = tmp_path / "lme.jsonl"
+    # the same embedder under two arms of the rare-word pin: each is a mode of its own
+    from bench_longmemeval import Cached
+
+    fast = Cached(FakeEmbed())
+    arms = [("bm25", None, None), ("bge-small", semantic.MODEL, fast)]
+    arms.append(("bge-small/rareB", semantic.MODEL, fast))
+    b.run_lme(QS, arms, None, None, out, tmp=tmp_path / "t", probes=set())
+    rows = {(r["id"], r["mode"]): r for r in map(json.loads, out.read_text("utf-8").splitlines())}
+    assert {m for _, m in rows} == {"bm25", "bge-small", "bge-small/rareB"}
+    gap = rows["q2_abs", "bge-small"]
+    for k in ("nqc_10", "wig_10", "smv_10", "pot_margin", "med_mad_z"):
+        assert k in gap  # a 2-page haystack: the pool numbers are missing, not the keys
+    assert gap["wig_10"] is None and gap["pent_cover"] is not None
+    assert gap["pent_missing_name"] in (0.0, 1.0) and gap["t_pent_ms"] >= 0
+    assert gap["fok_level"] in (0, 1, 2) and "fam_top_all" not in gap  # fewer than 5 pages
+    assert gap["v_perp_e"] is None  # 4 content words needed, "Which hamster vehicle did I buy"
+    assert (
+        rows["q2_abs", "bm25"]["fok_level"] in (0, 1, 2) and "fam_top" not in rows["q2_abs", "bm25"]
+    )
+
+
+def test_bench_rows_are_the_fixtures_questions(b):
+    items = b.bench_items()
+    by_set = {
+        s: sum(i["set"] == s for i in items) for s in ("bench_dev", "bench_held", "bench_neg")
+    }
+    assert by_set == {"bench_dev": 692, "bench_held": 220, "bench_neg": 170}
+    assert sum(i["official24"] for i in items) == 24 == len(b.OFFICIAL_24)
+    assert all(i["abs"] for i in items if i["set"] == "bench_neg")
+    assert all(i["group"] == i["id"] for i in items)  # one vault: a question is its own group
+    assert all(i["gold"] for i in items if not i["abs"])
+
+
+def test_power_rows_ride_on_their_haystack(b, tmp_path):
+    row = b.power_row(
+        {"id": "pen-1", "set": "english_abs", "type": "t", "q": "Which hamster?", "group": "q1"}
+    )
+    assert (row["dataset"], row["set"], row["abs"], row["gold"]) == (
+        "power",
+        "english_abs",
+        True,
+        [],
+    )
+    out = tmp_path / "lme.jsonl"
+    b.run_lme(
+        QS[:1], models(), fake_ce, None, out, tmp=tmp_path / "t", probes=set(), extra={"q1": [row]}
+    )
+    got = [json.loads(x) for x in out.read_text("utf-8").splitlines()]
+    assert sorted((r["id"], r["mode"]) for r in got) == sorted(
+        (i, m) for i in ("q1", "pen-1") for m in ("bm25", "bge-small")
+    )
+    assert {r["dataset"] for r in got if r["id"] == "pen-1"} == {"power"}

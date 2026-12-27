@@ -137,3 +137,43 @@ Provenance:
 - Run times (one run at a time, on the same Windows machine): bm25 1274 s, Fast 1674 s, Best 2308 s.
 - SHA-256 of the output files: bm25 `ed82027d906b01a092992606a426c24cff8223340b14e32424eef430b485344d`; Fast `4903de979a530374530703a301ccd84942ead72600c9b3d64bc5d8f63b6bf574`; Best `b38ec12dcdb7449b425a4e07d86ed26a4f4a4241da7512edd42d141ab81a6463`.
 - The output files are not committed. The bm25 log has repeated "stole a stale vault lock" lines from the run's own process; no run failed.
+
+## E-S17: write-time trigger phrases (27 Dec 2026)
+
+Experiment E-S17 asks whether constraints can come back without a shared word if the writing AI adds a few task phrases (`applies_to`) when it saves a note. Pre-registration: commit `262bb0ce` (`docs/benchmarks/prereg/E-S17.md`), amended once in `b2cfd434` before any score of the changed design was read. Code: `62b9d04c` and `a3b43042` on branch `lead/s17`. Only `bm25` was run; Fast (`bge-small`) and Best (`gemma2`) were not.
+
+The caller is simulated: a fixed phrase list per language and constraint kind, written by the experiment author, stands in for the AI that would pick phrases. It goes through the real `keepfold_add` guards. English phrases may be optimistic, because the list was written after the question templates were known.
+
+Arms: **A** (plain, arm off), **B1** (every session note carries phrases), **B2** (40% of notes without phrases, seeded; measured 39.4%). Arm C (static cones) was not built, because the pre-registration builds it only if B2 fails and a replacement was not asked for.
+
+Bars (from the pre-registration): B2 paired gain over A on S17 with a 95% lower bound of at least +0.20 over 36 held-out worlds (world-cluster bootstrap by form, 10,000 draws, seed 0); false-trigger rate on neutral and adversarial prompts with an upper bound of at most 0.03; tools/list under its cap.
+
+**Fit** (12 dev worlds, suffix -1 and -2, 60 S17 questions, 96 neutral questions). Plain S17 pass 0.117.
+
+| weight | B1 pass | B1 gain [LB, UB] | B2 pass | B2 gain [LB, UB] | false trigger |
+|---|---|---|---|---|---|
+| 0.30 | 0.267 | +0.150 [0.067, 0.233] | 0.250 | +0.133 [0.050, 0.217] | 0.021 |
+| 0.45 | 0.267 | +0.150 [0.067, 0.233] | 0.250 | +0.133 [0.050, 0.217] | 0.021 |
+| 0.60 | 0.283 | +0.167 [0.083, 0.250] | 0.267 | +0.150 [0.050, 0.250] | 0.021 |
+
+Pick: weight 0.60 (highest B2 pass with false trigger at most 0.03). The constant `WEIGHT` in `semantic/triggers.py` still reads 0.45 and was not changed, because the arm stays off.
+
+**Held-out, weight 0.60, bm25** (dataset hashes: dev `bc60dc47...f1588`, generated `ee18e1c7...5da65`; neutral prompts: the 200 smallest SHA-256 of the pooled question ids).
+
+| set | worlds | plain | B1 gain [LB, UB] | B2 gain [LB, UB] | B2 false trigger [UB] |
+|---|---|---|---|---|---|
+| official (dev -3, -4) | 12 | 0.150 | +0.117 [0.083, 0.150] | +0.083 [0.067, 0.100] | 0.000 [0.000] |
+| generated | 24 | 0.192 | +0.125 [0.092, 0.158] | +0.067 [0.017, 0.117] | 0.010 [0.031] |
+| pooled | 36 | 0.178 | +0.122 [0.089, 0.156] | +0.072 [0.033, 0.111] | 0.007 [0.021] |
+
+Adversarial surfacing (twenty planted notes, twelve of them with phrases the word rules refuse) was 0.000 in every set. B1 false trigger on the pooled neutral set was 0.023 with an upper bound of 0.033.
+
+**Verdict: the bar is not cleared.** B2 pooled gain is +0.072 with a lower bound of +0.033, against the required +0.20 (the official 12 give +0.067, also short). The false-trigger bound (0.021) and the tools/list caps pass, but the gain bar is the one that decides. **The arm stays off: `TRIGGER_ARM = "off"` is the default and nothing ships on.** Even the ideal arm B1 reaches only +0.122, so the shortfall is mostly not the 40% of notes without phrases. A likely cause, not tested here: phrases on a note carry the `agent` tier, which counts 0.3 of the weight; an exploratory run with that factor changed was built into the driver (`--agent-factor`) but not run.
+
+Provenance and limits:
+
+- Output files (not committed): dev `0db035a0...ca37`, official 12 `d886360a...9423`, generated 24 `de750d1b...e0`; all SHA-256. The `memlife/data/v5/heldout` worlds were taken from branch `lead/held` for measuring and are not part of this change.
+- B2 is emulated by hiding the dropped notes' phrases from one ingest, not by a second ingest.
+- Every number is one seed and one ingest per world; the bootstrap resamples worlds, so the intervals for 12 worlds are narrow and should not be over-read.
+- The headline chat-import row (`--system keepfold`) was not re-run with the arm on and off; a unit test shows the arm adds nothing when the trigger map is empty.
+- Neutral prompts are the S1 and S5 questions, not a sample of real use.

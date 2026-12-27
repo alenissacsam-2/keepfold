@@ -67,9 +67,11 @@ class Data:
     """Rows as arrays: `abs` (the `_abs` flag), `has_hits`, `weak0`, `weak_now`, `gold` (the gold
     session is in the top 10), the features (NaN for None), `groups` (a group number a row, rows of
     one source question and its haystack sharing one; None when no row names a group), and `sets`
-    (where an `_abs` row comes from: "official" for LongMemEval's 30, else its power set)."""
+    (where an `_abs` row comes from: "official" for LongMemEval's 30, else its power set or bench
+    set; "official24" for the bench's 24 no-answer questions of the six languages added on 17 Dec),
+    `lang` and `ndcg` (the bench rows' language and plain nDCG@10)."""
 
-    def __init__(self, rows: list[dict]):
+    def __init__(self, rows: list[dict], features: tuple[str, ...] = FEATURES):
         self.rows = rows
         self.id = [r["id"] for r in rows]
         self.abs = np.array([bool(r["abs"]) for r in rows], dtype=bool)
@@ -79,13 +81,17 @@ class Data:
         self.gold = np.array([r["gold_rank"] is not None for r in rows], dtype=bool)
         self.X = {
             f: np.array([np.nan if r.get(f) is None else float(r[f]) for r in rows])
-            for f in FEATURES
+            for f in features
         }
+        self.lang = np.array([r.get("lang", "") for r in rows])
+        self.ndcg = np.array([np.nan if r.get("ndcg") is None else r["ndcg"] for r in rows])
         named = [r.get("group", r["id"]) for r in rows]
         self.groups = (
             np.unique(named, return_inverse=True)[1] if any("group" in r for r in rows) else None
         )
-        self.sets = np.array([r.get("set", "official") for r in rows])
+        self.sets = np.array(
+            ["official24" if r.get("official24") else r.get("set", "official") for r in rows]
+        )
 
     def __len__(self) -> int:
         return len(self.id)
