@@ -9,7 +9,26 @@ the same questions. This module imports nothing from Keepfold.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
+
+
+def scan_tree(root: Path, needle: str) -> list[str]:
+    """Relative paths of every file under `root` holding `needle` as raw bytes (UTF-8 or
+    UTF-16LE): a stranger's recursive grep, WAL, indexes and logs included. The model cache
+    and the driver's own stderr log are not data and are skipped."""
+    pats = [needle.encode("utf-8"), needle.encode("utf-16-le")]
+    found = []
+    for f in sorted(root.rglob("*")):
+        if not f.is_file() or ".cache" in f.parts or "fastembed" in f.parts:
+            continue
+        try:
+            blob = f.read_bytes()
+        except OSError:
+            continue
+        if any(p in blob for p in pats):
+            found.append(f.relative_to(root).as_posix())
+    return found
 
 
 class Adapter(ABC):

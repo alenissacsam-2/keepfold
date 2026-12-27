@@ -45,7 +45,7 @@ from keepfold.index import STOPWORDS
 from keepfold.textnorm import WORD_RE, normalize_for_search
 from keepfold.vault import Vault
 
-from .base import Adapter
+from .base import Adapter, scan_tree
 
 _ROOT = Path(__file__).resolve().parents[2]
 _BENCH_LIFECYCLE = _ROOT / "scripts" / "bench_lifecycle.py"
@@ -281,7 +281,8 @@ class KeepfoldAdapter(Adapter):
             raise
         self._stack = stack
 
-    def close(self) -> None:
+    def stop(self) -> None:
+        """Flush and release the store but keep its data folder, for the closed-store byte scan."""
         if self._live is not None:
             with suppress(Exception):
                 logwriter.flush(Vault(self._live.root))
@@ -293,9 +294,21 @@ class KeepfoldAdapter(Adapter):
         if self._stack is not None:
             self._stack.close()
             self._stack = None
+
+    def close(self) -> None:
+        self.stop()
         if self._tmp is not None:
             shutil.rmtree(self._tmp, ignore_errors=True)
             self._tmp = None
+
+    def data_dir(self) -> Path:
+        if self._tmp is None:
+            raise RuntimeError("not initialised; call reset()")
+        return self._tmp
+
+    def scan(self, needle: str) -> list[str]:
+        """Relative paths under the data folder holding `needle` as raw bytes (see scan_tree)."""
+        return scan_tree(self.data_dir(), needle)
 
     def _ensure_open(self) -> None:
         if self._live is None or self._tmp is None:
@@ -333,6 +346,7 @@ class KeepfoldAdapter(Adapter):
         known = {p.stem for p in self._chat_pages()}
         chats.import_export(src, source="claude", vault=vault)
         chat_import.run(vault, now=time.time() + 10**5)
+        src.unlink()  # the adapter's staging copy, not Keepfold data; the byte scan would count it
         if new := [p.stem for p in self._chat_pages() if p.stem not in known]:
             self._pages[str(sid)] = new[0]
         self._lesson(session)

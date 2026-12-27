@@ -23,7 +23,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-from .base import Adapter
+from .base import Adapter, scan_tree
 
 RIVALS = Path(os.environ.get("MEMLIFE_RIVALS") or Path(tempfile.gettempdir()) / "memlife-rivals")
 TMP_BASE = Path(os.environ.get("MEMLIFE_RIVAL_TMP") or tempfile.gettempdir())
@@ -173,19 +173,7 @@ class RivalAdapter(Adapter):
         """Relative paths of every file under the system's data folder holding `needle` as raw
         bytes (UTF-8 or UTF-16LE): a stranger's recursive grep, WAL, indexes and logs included.
         The model cache and the driver's own stderr log are not data and are skipped."""
-        root = self.data_dir()
-        pats = [needle.encode("utf-8"), needle.encode("utf-16-le")]
-        found = []
-        for f in sorted(root.rglob("*")):
-            if not f.is_file() or ".cache" in f.parts or "fastembed" in f.parts:
-                continue
-            try:
-                blob = f.read_bytes()
-            except OSError:
-                continue
-            if any(p in blob for p in pats):
-                found.append(f.relative_to(root).as_posix())
-        return found
+        return scan_tree(self.data_dir(), needle)
 
     def stop(self) -> None:
         """Stop the child (flushing its files) but keep the data folder for a closed-store scan."""

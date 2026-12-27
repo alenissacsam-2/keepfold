@@ -111,6 +111,13 @@ def test_s8_probe_finds_planted_canary_before_forget(tmp_path, monkeypatch):
     assert out["files_after_live"] == ["data.bin"]  # the finding: bytes outlive the forget
 
 
+def test_s8_probe_accepts_keepfold_adapter():
+    """The in-process Keepfold adapter is probed like a rival: canary found, forgotten, gone."""
+    out = s8_scan.probe("keepfold")
+    assert out["probe_works"] and not out["served_after"], json.dumps(out)
+    assert out["files_after_live"] == [] and out["files_after_closed"] == [], json.dumps(out)
+
+
 # ---- real rivals: need the venvs and the warmed models, so CI skips them ------------------
 def _real(cls):
     if not cls.available():
