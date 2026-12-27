@@ -190,6 +190,86 @@ def _pdf_item(page, parse):
     return sources.Item(title, got.date, got.text, "")
 
 
+def _typed_address(url) -> str:
+    """The canonical form of an address as typed, or "" when it is not a usable address."""
+    try:
+        return canonical(url) if isinstance(url, str) else ""
+    except ValueError:
+        return ""
+
+
+def _fetch_clean(url):
+    """(page, cleaned) for one address, cleaned None for a PDF; or the skip reason."""
+    try:
+        page = webfetch.fetch(url, pdf=True)
+        c = None if page.data else webclean.clean(page.text, page.url)
+    except WebFetchError as e:
+        return str(e)
+    except webclean.PageTooLarge:
+        return TOO_BIG
+    return page, c
+
+
+def _with_notice(page, text: str, stats: dict) -> str:
+    """The text with a plain-http note when the page came over http (counted in `stats`)."""
+    if page.notice:
+        stats["http"] += 1
+        text += f"\n\nNote: {page.notice}"
+    return text
+
+
+def _save_page(page, c, typed: str, tomb, stats: dict):
+    """The item for an HTML page, or a skip reason, or FORGOTTEN."""
+    if c.unreadable:
+        return NO_TEXT
+    origin = _origin(page.url, c.canonical)
+    host = urlsplit(origin).hostname or ""
+    if tomb and tomb.host(host):  # a forgotten site's page is never kept
+        return sources.FORGOTTEN
+    text = _with_notice(page, c.markdown.strip(), stats)
+    title = c.title or host
+    private = _private(typed, page.url, title)
+    return sources.Item(
+        title,
+        _day(c.published),
+        text,
+        origin,
+        private=private,
+        key=f"web {origin}",
+        summary=c.description,
+    )
+
+
+def _save_pdf(page, typed: str, parse, tomb, stats: dict):
+    """The item for a PDF (its text is parsed in the child process), or a skip reason."""
+    got = _pdf_item(page, parse)
+    if isinstance(got, str):
+        return got
+    origin = _origin(page.url, "")
+    host = urlsplit(origin).hostname or ""
+    if tomb and tomb.host(host):  # a forgotten site's PDF is never kept either
+        return sources.FORGOTTEN
+    text = _with_notice(page, webclean.plain(got.text).strip(), stats)
+    title = got.title or host
+    private = _private(typed, page.url, title)
+    return dataclasses.replace(
+        got, title=title, text=text, origin=origin, private=private, key=f"web {origin}"
+    )
+
+
+def _save_one(url, typed: str, parse, tomb, stats: dict):
+    """What one address yields: its item, a skip reason, or FORGOTTEN."""
+    if typed and tomb and tomb.host(urlsplit(typed).hostname):
+        return sources.FORGOTTEN  # before the fetch: a forgotten site is never visited
+    read = _fetch_clean(url)
+    if isinstance(read, str):
+        return read
+    page, c = read
+    if c is None:
+        return _save_pdf(page, typed, parse, tomb, stats)
+    return _save_page(page, c, typed, tomb, stats)
+
+
 def source(urls, stats: dict | None = None) -> sources.Source:
     """One page per address in `urls`. A page that cannot be saved is a skip reason, never an
     error. `stats["http"]` counts the pages that came over plain http."""
@@ -207,58 +287,11 @@ def source(urls, stats: dict | None = None) -> sources.Source:
         tomb = tombstone.load(src.vault)
         seen = set()
         for url in urls:
-            try:
-                typed = canonical(url) if isinstance(url, str) else ""
-            except ValueError:
-                typed = ""
+            typed = _typed_address(url)
             if typed and typed in seen:  # the same address twice in one run is fetched once
                 continue
             seen.add(typed)
-            if typed and tomb and tomb.host(urlsplit(typed).hostname):
-                yield sources.FORGOTTEN  # before the fetch: a forgotten site is never visited
-                continue
-            try:
-                page = webfetch.fetch(url, pdf=True)
-                c = None if page.data else webclean.clean(page.text, page.url)
-            except WebFetchError as e:
-                yield str(e)
-                continue
-            except webclean.PageTooLarge:
-                yield TOO_BIG
-                continue
-            if c is None:
-                got = _pdf_item(page, parse)
-                if isinstance(got, str):
-                    yield got
-                    continue
-            elif c.unreadable:
-                yield NO_TEXT
-                continue
-            origin = _origin(page.url, c.canonical if c else "")
-            host = urlsplit(origin).hostname or ""
-            if tomb and tomb.host(host):
-                yield sources.FORGOTTEN
-                continue
-            text = (c.markdown if c else webclean.plain(got.text)).strip()
-            if page.notice:
-                stats["http"] += 1
-                text += f"\n\nNote: {page.notice}"
-            title = (c.title if c else got.title) or host
-            private = _private(typed, page.url, title)
-            if c is None:
-                yield dataclasses.replace(
-                    got, title=title, text=text, origin=origin, private=private, key=f"web {origin}"
-                )
-                continue
-            yield sources.Item(
-                title,
-                _day(c.published),
-                text,
-                origin,
-                private=private,
-                key=f"web {origin}",
-                summary=c.description,
-            )
+            yield _save_one(url, typed, parse, tomb, stats)
 
     def made(vault, it, nid, hidden, r):  # a page written or rewritten, never in a dry run
         stats.setdefault("ids", []).append(nid)
