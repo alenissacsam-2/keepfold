@@ -28,7 +28,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import atomic, backup, seal
+from keepfold import atomic, backup, seal, vault_format
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError, invalid
 
@@ -91,7 +91,13 @@ def request(folder: Path, name: str, approver: str | None = None, *, now: float 
     target = next((d for d in live if approver in (None, d["kid"])), None)
     if target is None:
         raise invalid("That device is not on the list, or it was revoked.")
-    doc = {"v": 1, "entry": entry, "to": target["kid"], "at": _now_iso(now or time.time())}
+    doc = {
+        "v": 1,
+        "entry": entry,
+        "to": target["kid"],
+        "at": _now_iso(now or time.time()),
+        "format": vault_format.CODE_FORMAT,  # the newest vault this computer can read
+    }
     relay.write_json(relay.pending_path(folder, entry["kid"]), doc)
     return {
         "code": dk.pairing_code(entry, target),
@@ -128,7 +134,7 @@ def _pending(folder: Path, kid: str, now: float) -> dict:
             "That pairing request is too old. Run `keepfold devices pair` on the new computer "
             "again.",
         )
-    return {"entry": entry, "to": doc.get("to")}
+    return {"entry": entry, "to": doc.get("to"), "format": doc.get("format")}
 
 
 def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
@@ -191,6 +197,13 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
     pending = _pending(folder, kid, now)
     if pending["to"] != me:
         raise invalid("That device asked another computer to approve it; run this there.")
+    newest = pending["format"]  # None for a request from a Keepfold that did not send it
+    vault_n = vault_format.state(vault.root).vault_format
+    if isinstance(newest, int) and vault_n is not None and vault_n > newest:
+        raise invalid(
+            f"The new computer's Keepfold reads vault format {newest} at most, and this vault is "
+            f"format {vault_n}. Update Keepfold on the new computer, then pair again."
+        )
     _require_unlocked(kid, now)
     try:
         record = dk.approve(vault, pending["entry"], code)

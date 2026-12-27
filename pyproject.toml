@@ -26,7 +26,7 @@ dependencies = [
     "ruamel.yaml",
     "python-ulid",
     "typer",
-    "fastembed>=0.9.1",
+    "fastembed>=0.9.1,<1",
     "numpy",
     "cryptography>=46",
     "truststore>=0.10.5",

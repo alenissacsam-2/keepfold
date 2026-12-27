@@ -198,6 +198,25 @@ def test_a_request_names_the_device_that_may_approve_it(world):
     assert code(e) == "invalid_argument" and "another computer" in str(e.value)
 
 
+def test_a_joiner_too_old_for_the_vault_format_is_refused_before_the_copy(world):
+    asked = start(world)
+    stamp = world["root"] / ".keepfold" / "format.json"
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(json.dumps({"format": 2, "applied": []}), "utf-8")  # a format-2 vault
+    path = relay.pending_path(world["relay"], asked["entry"]["kid"])
+    doc = json.loads(path.read_text("utf-8"))
+    doc["format"] = 1  # the joiner's Keepfold reads format 1 at most
+    path.write_text(json.dumps(doc), "utf-8")
+    with pytest.raises(VaultError) as e:
+        approve(world, asked)
+    assert code(e) == "invalid_argument" and "format 1 at most" in str(e.value)
+    sent = relay.device_dir(world["relay"], asked["entry"]["kid"]) / relay.SNAPSHOT
+    assert not sent.exists()  # nothing was sealed for the joiner
+    doc["format"] = 2  # a joiner that reads format 2 pairs as before
+    path.write_text(json.dumps(doc), "utf-8")
+    approve(world, asked)
+
+
 def test_a_swapped_seal_key_in_the_pending_file_fails_the_code(world):
     asked = start(world)
     path = relay.pending_path(world["relay"], asked["entry"]["kid"])

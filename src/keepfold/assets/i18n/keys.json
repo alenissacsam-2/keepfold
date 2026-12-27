@@ -22469,6 +22469,16 @@
     ],
     "plural": false
   },
+  "{ctrl}+{enter} fetches this page": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/shell/Dock.tsx"
+    ],
+    "plural": false
+  },
   "{day} {time}": {
     "where": [
       "app"
