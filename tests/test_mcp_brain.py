@@ -527,7 +527,12 @@ def test_the_cap_fits_two_full_pages_in_one_call():
         "method": "tools/call",
         "params": {
             "name": "keepfold_add",
-            "arguments": {"kind": "resource", "title": "x", "raw_text": full, "fields": {"summary": full}},
+            "arguments": {
+                "kind": "resource",
+                "title": "x",
+                "raw_text": full,
+                "fields": {"summary": full},
+            },
         },
     }
     assert len(json.dumps(call).encode("utf-8")) + 1 <= brain_mcp.LINE_MAX
