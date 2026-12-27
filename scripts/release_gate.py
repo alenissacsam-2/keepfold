@@ -78,7 +78,8 @@ def check_changelog(root, version):
     path = root / "CHANGELOG.md"
     if not path.is_file():
         return FAIL, "changelog", "There is no CHANGELOG.md."
-    pat = re.compile(rf"^#+\s*\[?v?{re.escape(version)}\b", re.MULTILINE)
+    # a heading that runs on (1.0.0-rc.1) is another release, not this one
+    pat = re.compile(rf"^#+\s*\[?v?{re.escape(version)}(?![\w.-])", re.MULTILINE)
     if not pat.search(path.read_text(encoding="utf-8")):
         return FAIL, "changelog", f"CHANGELOG.md has no section for {version}."
     return PASS, "changelog", f"CHANGELOG.md has a section for {version}."
@@ -202,7 +203,11 @@ def gate(root, ci=False):
     status, name, msg, version = check_version(root)
     results.append((status, name, msg))
     if version:
-        results.append(check_changelog(root, version))
+        # the changelog must hold the TARGET section; before the bump it is only "not yet"
+        status, name, msg = check_changelog(root, TARGET)
+        if status == FAIL and version != TARGET:
+            status = WAIT
+        results.append((status, name, msg))
     for fn in (check_lock, check_web, check_skills) + ((check_ci,) if ci else ()):
         results.append(fn(root))
     return results
