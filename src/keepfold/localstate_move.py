@@ -838,11 +838,12 @@ def _ts(line: str) -> str:
 
 
 def _merge_recall(vault, src: Path, dest: Path) -> None:
-    """Old and local lines by `ts` (stable), the newest `recall_log.CAP` kept."""
+    """Old and local lines by `ts` (stable, a line both have once), the newest `recall_log.CAP`
+    kept: merging the same file again changes nothing."""
     from keepfold import recall_log
 
     with vault.lock():
-        lines = sorted([*_lines(src), *_lines(dest)], key=_ts)
+        lines = sorted(dict.fromkeys([*_lines(src), *_lines(dest)]), key=_ts)
         atomic.replace(dest, "".join(f"{line}\n" for line in recall_log._cap(lines)))
 
 
@@ -904,7 +905,13 @@ def _merge_night(vault, src: Path) -> None:
 
     plan = [
         ("items", "INSERT OR IGNORE INTO main.items({cols}) SELECT {cols} FROM old.items"),
-        ("runs", "INSERT INTO main.runs({cols}) SELECT {cols} FROM old.runs ORDER BY id"),
+        (  # a run has no unique key: one this device already has, field for field, is not added
+            "runs",
+            "INSERT INTO main.runs({cols}) SELECT {cols} FROM old.runs o WHERE NOT EXISTS "
+            "(SELECT 1 FROM main.runs m WHERE m.pass IS o.pass AND m.day IS o.day "
+            "AND m.started IS o.started AND m.ended IS o.ended AND m.counts IS o.counts) "
+            "ORDER BY o.id",
+        ),
         ("meta", "INSERT OR IGNORE INTO main.meta({cols}) SELECT {cols} FROM old.meta"),
     ]
     with closing(ledger.Ledger(vault)) as led:

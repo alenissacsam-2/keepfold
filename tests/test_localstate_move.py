@@ -851,6 +851,33 @@ def test_merge_night(local, monkeypatch):
     assert not (local / ".keepfold" / "night.sqlite").exists()
 
 
+def test_merging_the_same_old_stores_twice_adds_nothing(local):
+    """A merge that crashed before its delete, or whose delete was held, runs again."""
+    from keepfold.night import ledger
+
+    v = Vault(local)
+    with closing(ledger.Ledger(v)) as led:
+        led.run("extract", "2026-01-02", 1.0, 2.0, "ok", {"n": 2})
+    old = old_db(local, "night.sqlite", night_ddl(), [(RUN, ("2026-01-03",))])
+    for _ in range(2):
+        localstate_move._merge_night(v, old)
+    with closing(ledger.Ledger(v)) as led:
+        assert [r[0] for r in led.db.execute("SELECT day FROM runs ORDER BY id")] == [
+            "2026-01-02",
+            "2026-01-03",
+        ]
+    d = dirp(local) / "recall-log.jsonl"
+    d.write_text('{"ts":"2","q":"a"}\n', encoding="utf-8")
+    src = local / ".keepfold" / "recall-log.jsonl"
+    src.write_text('{"ts":"1","q":"b"}\n{"ts":"2","q":"a"}\n', encoding="utf-8")
+    for _ in range(2):
+        localstate_move._merge_recall(v, src, d)
+    assert d.read_text(encoding="utf-8").splitlines() == [
+        '{"ts":"1","q":"b"}',
+        '{"ts":"2","q":"a"}',
+    ]
+
+
 def test_merge_chat_import(local):
     from keepfold.chat_import.transcripts import State
 
