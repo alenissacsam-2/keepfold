@@ -970,3 +970,61 @@ def test_one_wording_for_a_count_of_everything_due_now():
     for f in ("brain/Bar.tsx", "brain/Drawer.tsx", "study/PathDetail.tsx", "study/pathwords.ts"):
         text = (src / f).read_text(encoding="utf-8")
         assert "{n} due in all" not in text and "{n} due today" not in text, f
+
+
+# ---- S11 leftovers: RS-07 phone chips in the browser, AUD-01 the composer over the tools at 1920x1080 ----
+
+BOX = "(s) => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_at_390_the_brain_tools_wrap_into_at_most_three_rows_inside_the_screen(tmp_path, url, big):
+    """RS-07, as N4 settled it: the tools wrap (filter and lock, then the view switch and due chip) rather than scroll sideways."""
+    out = run(
+        tmp_path,
+        go(url),
+        [
+            {"op": "viewport", "w": 390, "h": 844},
+            READY,
+            wait(500),
+            E(
+                "row",
+                "(() => { const k = [...document.querySelectorAll('.bk-tools .k-chip, .bk-tools .bk-seg, .bk-tools .bk-filter')].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0); return [k.length, new Set(k.map((r) => Math.round(r.top / 8))).size, Math.min(...k.map((r) => r.left)), Math.max(...k.map((r) => r.right)), document.documentElement.scrollWidth <= innerWidth]; })()",
+            ),
+        ],
+        init=app(big),
+    )
+    n, rows, left, right, no_scroll = out["by"]["row"]
+    assert n >= 3 and rows <= 3 and left >= 0 and right <= 390 and no_scroll, out["by"]["row"]
+    assert out["errors"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("w, h", [(1920, 1080), (1280, 720)])
+def test_the_composer_never_covers_the_brain_tools_on_a_big_screen(tmp_path, url, big, w, h):
+    out = run(
+        tmp_path,
+        go(url),
+        [
+            {"op": "viewport", "w": w, "h": h},
+            READY,
+            wait(500),
+            E("dock", f"({BOX})('.ks-dock')"),
+            E(
+                "tools",
+                f"['.bk-tools', '.bk-row', '.bk-filter', '.bk-zoom', '.bk-legend'].map(({BOX}))",
+            ),
+        ],
+        init=app(big),
+    )
+    dock, tools = out["by"]["dock"], out["by"]["tools"]
+    assert dock and dock[3] <= h and dock[2] <= w, dock
+    for t in tools:
+        if t:
+            assert t[2] <= dock[0] or t[0] >= dock[2] or t[3] <= dock[1] or t[1] >= dock[3], (
+                t,
+                dock,
+            )
+    assert out["errors"] == []
