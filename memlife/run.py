@@ -1,6 +1,6 @@
 """MemLife benchmark runner.
 
-uv run python -m memlife.run --system keepfold --split dev [--worlds ...] [--runs 5] --out FILE
+uv run python -m memlife.run --system keepfold --split dev|heldout [--worlds ...] --out FILE
 """
 
 from __future__ import annotations
@@ -281,7 +281,8 @@ def run_benchmark(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="memlife.run", description="Run a MemLife adapter.")
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
-    ap.add_argument("--split", default="dev", choices=("dev",))
+    # heldout: generated worlds in the dev layout (data/v5/heldout); never the sealed test split
+    ap.add_argument("--split", default="dev", choices=("dev", "heldout"))
     ap.add_argument(
         "--data-version",
         type=int,
