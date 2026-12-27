@@ -339,8 +339,20 @@ def link(vault: Vault) -> int:
     """After an import: each Anki page's `related` gets its parent deck's page and its `covers`
     a concept whose title or alias is the deck's last name part (case-insensitive). A public
     page never links a private one. Links are only added, never removed; the pages changed."""
-    from keepfold.index import _edge_targets, aliases
+    pages = _deck_pages(vault)
+    concepts = _concept_names(vault)
+    head, made = f"{LABEL.casefold()}: ", 0
+    for title, n in pages.items():
+        name, hidden = title.removeprefix(head), is_private(n)
+        values = _missing_links(n, _wanted_links(pages, concepts, head, name), hidden)
+        if values:
+            vault._edit_fields("resource", n.id, values)
+            made += 1
+    return made
 
+
+def _deck_pages(vault: Vault) -> dict[str, object]:
+    """The Anki pages of the vault by lowercased title; a page that cannot be read is skipped."""
     pages = {}
     for p in sources.source_pages(vault, _STUB):
         try:
@@ -348,27 +360,39 @@ def link(vault: Vault) -> int:
         except VaultError:
             continue
         pages[str(n.fields.get("title") or "").casefold()] = n
+    return pages
+
+
+def _concept_names(vault: Vault) -> dict[str, object]:
+    """Each concept's title and aliases, lowercased, mapped to the first concept that has them."""
+    from keepfold.index import aliases
+
     concepts: dict[str, object] = {}
     for c in vault.iter_notes("concept"):
         for name in (str(c.fields.get("title") or ""), *aliases(c.fields)):
             if name.strip():
                 concepts.setdefault(name.strip().casefold(), c)
-    head, made = f"{LABEL.casefold()}: ", 0
-    for title, n in pages.items():
-        name, hidden = title.removeprefix(head), is_private(n)
-        want = {
-            "related": pages.get(head + name.rsplit("::", 1)[0]) if "::" in name else None,
-            "covers": concepts.get(name.rsplit("::", 1)[-1].strip()),
-        }
-        values = {}
-        for key, to in want.items():
-            if to is None or (is_private(to) and not hidden):
-                continue
-            have = n.fields.get(key) or []
-            have = [have] if isinstance(have, str) else list(have)
-            if to.id not in _edge_targets(have):
-                values[key] = [*have, f"[[{to.id}]]"]
-        if values:
-            vault._edit_fields("resource", n.id, values)
-            made += 1
-    return made
+    return concepts
+
+
+def _wanted_links(pages: dict, concepts: dict, head: str, name: str) -> dict[str, object]:
+    """The note each link key should point at for the Anki page `name` (None if there is none)."""
+    return {
+        "related": pages.get(head + name.rsplit("::", 1)[0]) if "::" in name else None,
+        "covers": concepts.get(name.rsplit("::", 1)[-1].strip()),
+    }
+
+
+def _missing_links(n, want: dict, hidden: bool) -> dict[str, list]:
+    """The link fields of page `n` missing their wanted note, each with the new link appended."""
+    from keepfold.index import _edge_targets
+
+    values = {}
+    for key, to in want.items():
+        if to is None or (is_private(to) and not hidden):
+            continue
+        have = n.fields.get(key) or []
+        have = [have] if isinstance(have, str) else list(have)
+        if to.id not in _edge_targets(have):
+            values[key] = [*have, f"[[{to.id}]]"]
+    return values
