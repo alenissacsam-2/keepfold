@@ -52,12 +52,6 @@ def ask_gate() -> bool:
     return _get(taint.config().get("prime"), "ask_gate") is True
 
 
-def protect_line() -> bool:
-    """`prime.protect`: the morning prep prompt's "## Protect" line (planner.protect). Off unless
-    set to true: its replay (tests/test_cvar_replay.py) has to pass before it is the default."""
-    return _get(taint.config().get("prime"), "protect") is True
-
-
 def mcp_tools() -> str:
     """`mcp.tools`: which MCP tools are offered. Unset: "student" for the student edition (ten
     tools, all listed from the first tools/list, a short list leaves less room for misuse),
