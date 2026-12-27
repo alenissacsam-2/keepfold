@@ -1020,10 +1020,18 @@ def _reapply(vault) -> None:
 # ---- ensure -------------------------------------------------------------------------------------
 
 
-def _holds_vault(root: str, vid: str) -> bool:
-    """Whether the folder `root` is a vault stamped with `vid` (so a folder named in an owner.json
-    still exists: the vault was copied, not moved)."""
-    return Path(root).is_dir() and _vid(root) == vid
+_unsure: set[str] = set()  # owner roots already logged as neither a copy's original nor gone
+
+
+def _origin(root: str, vid: str) -> str:
+    """What became of the vault an owner.json names: `copy` (the folder still holds a vault
+    stamped with `vid`, so the vault was copied), `moved` (its parent is there and it is not: it
+    went elsewhere), else `unsure` (an unmounted drive or share, or a folder that is not that
+    vault: its state is not ours to take)."""
+    p = Path(root)
+    if p.is_dir() and _vid(root) == vid:
+        return "copy"
+    return "moved" if not p.exists() and p.parent.is_dir() else "unsure"
 
 
 def _find_dir(root, vid: str) -> tuple[Path | None, Path | None, bool]:
@@ -1037,10 +1045,15 @@ def _find_dir(root, vid: str) -> tuple[Path | None, Path | None, bool]:
             continue
         if localstate._norm(o["root"]) == localstate._norm(root):
             mine = d
-        elif _holds_vault(o["root"], vid):
+        elif (what := _origin(o["root"], vid)) == "copy":
             copied = True
-        else:
+        elif what == "moved":
             moved = d
+        elif o["root"] not in _unsure:
+            _unsure.add(o["root"])
+            log.warning(
+                "local-state: %s is neither there nor gone; its folder is left alone", d.name
+            )
     return mine, moved, copied
 
 

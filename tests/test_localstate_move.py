@@ -702,6 +702,23 @@ def test_moved_vault_renames_dir(vroot, tmp_path):
     assert {r: content(localstate.at(b, f".keepfold/{r}")) for r in STORES} == before
 
 
+def test_a_copy_does_not_take_an_unmounted_originals_folder(vroot, tmp_path):
+    """The original's owner.json names a root whose drive is missing: not a move."""
+    make_stores(vroot)
+    localstate_move.ensure(vroot)
+    a_dir = dirp(vroot)
+    gone = tmp_path / "no-such-drive" / "vault"  # its parent is missing too
+    owner = json.loads((a_dir / "owner.json").read_text(encoding="utf-8"))
+    (a_dir / "owner.json").write_text(json.dumps({**owner, "root": str(gone)}), encoding="utf-8")
+    b = tmp_path / "copy"
+    shutil.copytree(vroot, b)
+    got = localstate_move.ensure(b)
+    assert got["state"] == "adopted", got
+    assert a_dir.is_dir() and (a_dir / "night.sqlite").is_file()  # A's folder is where it was
+    assert dirp(b).is_dir() and dirp(b) != a_dir
+    assert json.loads((a_dir / "owner.json").read_text(encoding="utf-8"))["root"] == str(gone)
+
+
 def test_restore_in_place_starts_fresh_dir(vroot):
     make_stores(vroot)
     localstate_move.ensure(vroot)
