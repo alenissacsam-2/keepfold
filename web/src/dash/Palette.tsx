@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { setRecall } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
+import Tip from '../Tip';
 import { useStore } from '../store';
 import { Icon, Kbd, MoonGlyph, Pill, SunGlyph } from '../kit';
 import { useTheme } from '../theme';
@@ -116,7 +117,7 @@ function ResultList({ groups, go, sel, q }: { groups: ReturnType<typeof build>; 
           {g.rows.map((r) => (
             <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
               {r.value === sel && <m.span layoutId={'pal-sel-' + q} className="pal-pill" aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />}
-              <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<span title={r.title}>{r.title}</span></span>
+              <span className="pal-ttl">{r.icon && <Icon icon={r.icon} size={16} className="pal-ico" />}<Tip label={r.title} side="bottom"><span>{r.title}</span></Tip></span>
               <span className="pal-right">{r.right}</span>
               {r.sub && <span className="pal-sub" data-user-content>{r.words ? marked(r.sub, r.words).map((x, i) => (x.hit ? <b key={i}>{x.s}</b> : <Fragment key={i}>{x.s}</Fragment>)) : r.sub}</span>}
             </Command.Item>
