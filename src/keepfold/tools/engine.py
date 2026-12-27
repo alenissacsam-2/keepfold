@@ -102,6 +102,7 @@ def _action(name: str, kwargs: dict) -> tuple[str, str]:
 
 
 _UIDS = itertools.count(1)
+_MISS = object()  # _cached's "no result to replay" marker, since a cached result may be None
 
 
 class Engine:
@@ -361,6 +362,54 @@ class Engine:
 
     def _call_in(self, name: str, fn, kwargs: dict) -> dict:
         ctx = kwargs.pop("ctx", None)
+        self._note_caller(name, ctx)
+        if _code_changed():  # run no tool on mixed old and new modules
+            return dict(RESTART_ERROR)
+        perm, label = _action(name, kwargs)
+        if refused := self._refusal(name, kwargs, perm, label):
+            return refused
+        key = kwargs.get("key")
+        # a result kept from before the vault was marked for a team must not skip the read gate
+        done = (perm, key, seams.business_mode(self.vault.root))
+        if (cached := self._cached(done, key)) is not _MISS:
+            return cached
+        try:
+            if name != "keepfold_start":
+                self._bind_session(perm, label)
+            self.catalog = Catalog.load(self.vault)
+            marked = self._is_keyed_write(name, kwargs, key)
+            if marked and (replay := self._keyed(key, label)) is not None:
+                return replay
+            out = fn(**kwargs)
+            if marked and "error" not in out:  # the key outlives a restart
+                self._record_keyed(label, out, key)
+            self._expose_and_lease(name, kwargs)
+        except VaultError as e:
+            return self._vault_error(e)
+        except ImportError, AttributeError, NameError:
+            if _code_changed(fresh=True):  # the code changed inside the 5 s scan window
+                return dict(RESTART_ERROR)
+            raise
+        out = self._notices(name, out)
+        self._remember(done, marked, key, out)
+        return out
+
+    def _cached(self, done: tuple, key: str | None):
+        """This process's result for the same call and key, or _MISS when it must run again."""
+        if key is not None and done in self._done:
+            out, logged = self._done[done]
+            if not logged or self._logged(key):  # verdict #17: `keepfold undo` removed it
+                return out
+        return _MISS
+
+    def _remember(self, done: tuple, marked: bool, key: str | None, out: dict) -> None:
+        """Keeps a keyed call's result for a repeat in this process."""
+        if key is not None:
+            # kept as it was: a keyed call is stored under None, a key no lookup reads back
+            self._done[None if marked else done] = (out, self._logged(key))
+
+    def _note_caller(self, name: str, ctx) -> None:
+        """Records the caller: whether it came over MCP, a log call, and the client's name."""
         self.over_mcp = self.over_mcp or ctx is not None
         if name == "keepfold_log":
             self._owed.logged()
@@ -368,65 +417,64 @@ class Engine:
             self.sessions.client = f"mcp:{client}" if client == levels.APP_CLIENT else client
         if self.sessions.client:
             self._seen(self.sessions.client)
-        if _code_changed():  # run no tool on mixed old and new modules
-            return dict(RESTART_ERROR)
-        perm, label = _action(name, kwargs)
-        if refused := (
+
+    def _refusal(self, name: str, kwargs: dict, perm: str, label: str) -> dict | None:
+        """The first refusal for this call (roles, harvest, trust), or None to run it."""
+        return (
             self._gate(name, kwargs)
             or self._harvest_gate(name, kwargs, label)
             or self._untrusted_gate(perm)
+        )
+
+    def _bind_session(self, perm: str, label: str) -> None:
+        """Attaches the call to its session; a closed or new ambient session resets the state."""
+        s = self.sessions.require(perm.removeprefix("keepfold_"), label)
+        if s is not self.session:  # closed, or a new ambient session opened
+            self._reset()
+        self.session = s
+
+    @staticmethod
+    def _is_keyed_write(name: str, kwargs: dict, key: str | None) -> bool:
+        """A file-writing call sent with a `key`: a repeat of that key returns the first result."""
+        return key is not None and (
+            name in ("keepfold_patch", "keepfold_add")
+            or (name == "keepfold_log" and kwargs.get("kind") in FILE_LOG_KINDS)
+        )
+
+    def _record_keyed(self, label: str, out: dict, key: str) -> None:
+        """Logs `key` with the written id or path, so a replay after a restart finds it."""
+        self._append(
+            "change",
+            {
+                "payload": {
+                    "note": "keyed",
+                    "tool": label,
+                    **{k: out[k] for k in ("id", "path") if isinstance(out.get(k), str)},
+                }
+            },
+            key,
+        )
+
+    def _expose_and_lease(self, name: str, kwargs: dict) -> None:
+        """A capture brings external text in, so its session is exposed; every call leases it."""
+        if (name, kwargs.get("kind")) == ("keepfold_log", "capture") or (
+            name == "keepfold_add" and kwargs.get("raw_text")
         ):
-            return refused
-        key = kwargs.get("key")
-        # a result kept from before the vault was marked for a team must not skip the read gate
-        done = (perm, key, seams.business_mode(self.vault.root))
-        if key is not None and done in self._done:
-            out, logged = self._done[done]
-            if not logged or self._logged(key):  # verdict #17: `keepfold undo` removed it
-                return out
-        try:
-            if name != "keepfold_start":
-                s = self.sessions.require(perm.removeprefix("keepfold_"), label)
-                if s is not self.session:  # closed, or a new ambient session opened
-                    self._reset()
-                self.session = s
-            self.catalog = Catalog.load(self.vault)
-            marked = key is not None and (
-                name in ("keepfold_patch", "keepfold_add")
-                or (name == "keepfold_log" and kwargs.get("kind") in FILE_LOG_KINDS)
-            )
-            if marked and (done := self._keyed(key, label)) is not None:
-                return done
-            out = fn(**kwargs)
-            if marked and "error" not in out:  # the key outlives a restart
-                self._append(
-                    "change",
-                    {
-                        "payload": {
-                            "note": "keyed",
-                            "tool": label,
-                            **{k: out[k] for k in ("id", "path") if isinstance(out.get(k), str)},
-                        }
-                    },
-                    key,
-                )
-            if (name, kwargs.get("kind")) == ("keepfold_log", "capture") or (
-                name == "keepfold_add" and kwargs.get("raw_text")
-            ):
-                self.sessions.expose()  # a capture brought external text in
-            self.sessions.lease()  # #53: another process's close leaves this session's files
-        except VaultError as e:
-            out = {"error": e.code, "message": str(e)}
-            if e.code == "unknown_concept":  # where a new concept can go (dogfood r4 #10)
-                out["message"] += " " + self.catalog.area_hint()
-            if getattr(e, "did_you_mean", None):
-                out["did_you_mean"] = list(e.did_you_mean)
-            out["next"] = ERROR_NEXT.get(e.code, "Fix the call as the message says and retry.")
-            return out
-        except ImportError, AttributeError, NameError:
-            if _code_changed(fresh=True):  # the code changed inside the 5 s scan window
-                return dict(RESTART_ERROR)
-            raise
+            self.sessions.expose()
+        self.sessions.lease()  # #53: another process's close leaves this session's files
+
+    def _vault_error(self, e: VaultError) -> dict:
+        """The result of a failed vault call: its code and message, hints, and the next step."""
+        out = {"error": e.code, "message": str(e)}
+        if e.code == "unknown_concept":  # where a new concept can go (dogfood r4 #10)
+            out["message"] += " " + self.catalog.area_hint()
+        if getattr(e, "did_you_mean", None):
+            out["did_you_mean"] = list(e.did_you_mean)
+        out["next"] = ERROR_NEXT.get(e.code, "Fix the call as the message says and retry.")
+        return out
+
+    def _notices(self, name: str, out: dict) -> dict:
+        """Puts the too-new vault notice first, then the owed-log reminder, on a dict result."""
         if (
             isinstance(out, dict)
             and (st := vault_format.state(self.vault.root)).status == "too_new"
@@ -436,8 +484,6 @@ class Engine:
             )
         if isinstance(out, dict):
             out = self._owed.remind(name, out)
-        if key is not None:
-            self._done[done] = (out, self._logged(key))
         return out
 
     def _logged(self, key: str) -> bool:
