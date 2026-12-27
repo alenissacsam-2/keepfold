@@ -85,6 +85,36 @@ def check_changelog(root, version):
     return PASS, "changelog", f"CHANGELOG.md has a section for {version}."
 
 
+STABLE = "Development Status :: 5 - Production/Stable"
+USER_DOCS = ("README.md", "docs/GUIDE.md", "docs/INSTALL.md")
+BETA = re.compile(r"\bbeta\b", re.IGNORECASE)
+
+
+def check_classifier(root, version):
+    if version != TARGET:
+        return WAIT, "classifier", f"Every file says {version}; the 1.0 release sets {STABLE!r}."
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    line = next(
+        (c for c in project.get("classifiers", []) if c.startswith("Development Status ::")),
+        "no Development Status classifier",
+    )
+    if line != STABLE:
+        return FAIL, "classifier", f"pyproject.toml says {line!r}; 1.0.0 needs {STABLE!r}."
+    return PASS, "classifier", f"pyproject.toml says {STABLE!r}."
+
+
+def check_docs(root, version):
+    if version != TARGET:
+        return WAIT, "docs", f"Every file says {version}; the user docs are checked at 1.0.0."
+    missing = [d for d in USER_DOCS if not (root / d).is_file()]
+    if missing:
+        return FAIL, "docs", f"Missing user docs: {', '.join(missing)}."
+    stale = [d for d in USER_DOCS if BETA.search((root / d).read_text(encoding="utf-8"))]
+    if stale:
+        return FAIL, "docs", f"{', '.join(stale)} still say beta. Fix the wording for 1.0.0."
+    return PASS, "docs", f"{', '.join(USER_DOCS)} exist and say no beta."
+
+
 def check_lock(root):
     r = run(["uv", "lock", "--check"], root)
     if r.returncode:
@@ -208,6 +238,8 @@ def gate(root, ci=False):
         if status == FAIL and version != TARGET:
             status = WAIT
         results.append((status, name, msg))
+        results.append(check_classifier(root, version))
+        results.append(check_docs(root, version))
     for fn in (check_lock, check_web, check_skills) + ((check_ci,) if ci else ()):
         results.append(fn(root))
     return results
