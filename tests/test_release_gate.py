@@ -95,6 +95,13 @@ def test_missing_changelog_section_fails(fake):
     assert rg.main([], root=fake) == 1
 
 
+def test_an_rc_heading_is_not_the_1_0_0_section(fake):
+    # 1.0.0-rc.1 is another release: its heading must not satisfy the 1.0.0 check
+    put(fake, "CHANGELOG.md", "# Changelog\n\n## [1.0.0-rc.1]\n\nRC.\n")
+    assert rg.check_changelog(fake, "1.0.0")[0] == rg.FAIL
+    assert rg.check_changelog(fake, "1.0.0-rc.1")[0] == rg.PASS
+
+
 def test_changelog_without_1_0_section_waits_before_the_bump(fake):
     # the gate must check the 1.0.0 section, not the current version's (which a real changelog has)
     tree(fake, "0.9.0")

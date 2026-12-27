@@ -78,7 +78,8 @@ def check_changelog(root, version):
     path = root / "CHANGELOG.md"
     if not path.is_file():
         return FAIL, "changelog", "There is no CHANGELOG.md."
-    pat = re.compile(rf"^#+\s*\[?v?{re.escape(version)}\b", re.MULTILINE)
+    # a heading that runs on (1.0.0-rc.1) is another release, not this one
+    pat = re.compile(rf"^#+\s*\[?v?{re.escape(version)}(?![\w.-])", re.MULTILINE)
     if not pat.search(path.read_text(encoding="utf-8")):
         return FAIL, "changelog", f"CHANGELOG.md has no section for {version}."
     return PASS, "changelog", f"CHANGELOG.md has a section for {version}."
