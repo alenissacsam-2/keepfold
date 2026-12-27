@@ -189,7 +189,8 @@ def _unit(
     merged: set[str],
     rep: memrec.Report,
 ) -> list[tuple[int, Any]]:
-    meta = node.get("metadata") if isinstance(node.get("metadata"), dict) else {}
+    raw_meta = node.get("metadata")
+    meta: dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
     for d in (node, meta):
         memrec.count_forbidden(d, rep, skip_id=True)
     nid = _node_id(node)
@@ -213,7 +214,8 @@ def _unit(
     out: list[tuple[int, Any]] = []
     if nid:
         out = [(pos, rec) for rec in _history_records(base, meta, nid)]
-    text = node.get("memory") if isinstance(node.get("memory"), str) else ""
+    raw_text = node.get("memory")
+    text = raw_text if isinstance(raw_text, str) else ""
     if low == "preferencememory" and not text.strip():
         text = memrec.stripped(meta.get("preference"))
     status = _record_status(typed.status, source_status, nid in merged)
