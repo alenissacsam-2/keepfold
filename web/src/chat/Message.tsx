@@ -4,6 +4,7 @@ import { job, post, undoReceipt } from '../actions';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
 import { Btn, Chip, Icon, Pill, Tile, Unfold } from '../kit';
+import Mascot from '../Mascot';
 import Tip from '../Tip';
 import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
@@ -19,7 +20,6 @@ const MISSING: Record<string, [string, string, string, string]> = {
   llm: [t('Write answers'), t('local model not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB). Without it, Chat still lists the notes that match.'), t('Set up a local model')],
 };
 const STEP_VARIANT = ['primary', 'secondary'] as const; // the first missing step is the one lit action
-const AV = 'K'; // the initial of the Keepfold wordmark, not a word to translate
 const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 
@@ -313,7 +313,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
   };
   return (
     <div className="msg bot">
-      <span className="av" aria-hidden="true">{AV}</span>
+      <span className="av" aria-hidden="true"><Mascot state="idle" crop="eyes" size={26} /></span>
       <div className="ans">
         <div className="who">
           <span className="visually-hidden">Keepfold</span>

@@ -1,7 +1,8 @@
 /* Chat, built on the shell tokens (shell/tokens.css) and the kit. The thread sits straight on the sky: the user's turns are dark bubbles, Keepfold's
    answers matte tiles. The only glass here is the composer, which is the shell's dock frame. Static CSS; nothing is injected at run time. */
 .chat { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "bar bar" "main side"; gap: 22px 28px; align-items: start; }
-.chat-bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+/* the bar stays at the top of the view while the thread scrolls: 56 px tall, the message anchors 16 px under it (state.tsx TOP) */
+.chat-bar { grid-area: bar; position: sticky; top: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 56px; background: var(--ground); }
 .chat-main { grid-area: main; min-width: 0; }
 .chat-side { grid-area: side; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .chat-bar .chat-gap { flex: 1; }
@@ -237,7 +238,7 @@ html[data-sky="night"] .msg.you .bub, :root[data-theme="dark"] .msg.you .bub { b
   .cp[data-done="false"] .cp-done, .cp[data-done="true"] .cp-copy { filter: none; scale: 1; }
 }
 /* the delete cross rests at half strength where a pointer can hover (touch shows it already) */
-@media (hover: hover) and (pointer: fine) { .chat-del.k-btn { opacity: 0.5; } .chat-item:hover .chat-del, .chat-item:focus-within .chat-del, .chat-del:focus-visible { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) { .chat-del.k-btn { opacity: 0.72; } .chat-item:hover .chat-del, .chat-item:focus-within .chat-del, .chat-del:focus-visible { opacity: 1; } }
 /* a picked example: the composer rings once, 300 ms; reduced motion shows the ring without the fade */
 .chat-dock[data-picked] { animation: chat-picked 300ms var(--ease-fold) 1; }
 @keyframes chat-picked { from { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tx) 25%, transparent); } }
