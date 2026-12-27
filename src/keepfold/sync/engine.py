@@ -149,11 +149,11 @@ def _receive(vault: Vault, folder: Path, state: dict, kid: str, *, me: str, repo
                 continue
             last = state["peers"].get(kid, 0)
             if got.prev.get(me, 0) > last:
-                report.waiting += 1
+                _wait(folder, kid, got.prev[me], report)
                 return
             if got.prev.get(me, 0) < last:
                 raise VaultError("bundle_replay", "A bundle repeats one already applied.")
-            counts = apply.apply_bundle(vault, state, got)
+            counts = _apply(vault, state, got)
         except VaultError as e:
             said = f" ({e})" if e.code == "clock_ahead" else ""  # its fix is the person's to do
             report.problems.append(f"{kid}/{seq}: {e.code}{said}")
@@ -164,6 +164,24 @@ def _receive(vault: Vault, folder: Path, state: dict, kid: str, *, me: str, repo
         st.save(vault, state)
         crashpoint.point()
         _count(report, counts)
+
+
+def _apply(vault: Vault, state: dict, got: bundle.Bundle) -> dict:
+    """`apply.apply_bundle`, where a hostile bundle's wrong shape is a named problem, not a crashed
+    round (not `Exception`: the crash matrix raises its own at the stops inside)."""
+    try:
+        return apply.apply_bundle(vault, state, got)
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError, RecursionError) as e:
+        raise VaultError("unexpected_error", type(e).__name__) from e
+
+
+def _wait(folder: Path, kid: str, named: int, report: Report) -> None:
+    """A bundle names a bundle `named` of `kid` this device has not applied: still to come, or here
+    and skipped (its unsigned header said it was not for this device): that is a problem."""
+    if named in relay.bundle_seqs(folder, kid):
+        report.problems.append(f"{kid}/{named}: bundle_skipped")
+    else:
+        report.waiting += 1
 
 
 def _count(report: Report, counts) -> None:
@@ -347,11 +365,11 @@ def _prune(vault: Vault, folder: Path, me: str, devs: list[dict], report: Report
     live = {d["kid"] for d in devs if d["revoked_at"] is None}
     acks = {k: bundle.read_acks(folder, k, devs).get(me, 0) for k in live if k != me}
     for seq in relay.bundle_seqs(folder, me):
-        try:
-            to = bundle.addressed_to(folder, me, seq) or []
+        try:  # the signed `to` inside, not the header's hint: anyone with the folder can edit that
+            own = bundle.open_bundle(vault, folder, me, seq, me)
         except VaultError:
             continue
-        if all(acks.get(k, 0) >= seq for k in to if k in live and k != me):
+        if own is not None and all(acks.get(k, 0) >= seq for k in own.to if k in live and k != me):
             relay.bundle_path(folder, me, seq).unlink(missing_ok=True)
             report.pruned += 1
     for d in devs:

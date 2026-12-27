@@ -145,7 +145,8 @@ def _settle(state: dict, key: str, path: Path, h: str) -> None:
 def _valid(page: object) -> bool:
     return (
         isinstance(page, dict)
-        and page.get("kind") in Vault.KIND_DIRS
+        and isinstance(page.get("kind"), str)
+        and page["kind"] in Vault.KIND_DIRS
         and page["kind"] not in SKIP_KINDS
         and isinstance(page.get("id"), str)
         and bool(ID_RE.fullmatch(page["id"]))

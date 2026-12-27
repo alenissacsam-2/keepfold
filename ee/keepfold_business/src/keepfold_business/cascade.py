@@ -46,7 +46,7 @@ def _marked(path: Path) -> bool:
 def _audit_space(key: str) -> tuple[str | None, dict]:
     """(the record's `space`, extra `meta`) for the vault `key`: a key the audit chain does not
     take as a space id (a personal space, or an id with dots) goes in `meta` instead."""
-    if audit._SPACE.match(key):
+    if audit._SPACE.fullmatch(key):
         return key, {}
     return None, {"space": key}
 

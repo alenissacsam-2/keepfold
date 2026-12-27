@@ -418,7 +418,7 @@ def flush(root: Path) -> int:
 def _clean_meta(meta: dict | None) -> dict:
     out = {}
     for k, v in (meta or {}).items():
-        if not _KEY.match(k):
+        if not _KEY.fullmatch(k):
             raise AuditError(f"bad meta key {k!r}")
         if (
             v is None
@@ -450,9 +450,9 @@ def record(
     if action not in ACTIONS:
         raise AuditError(f"unknown audit action {action!r}")
     for what, v in (("actor", actor), ("via", via), ("result", result)):
-        if not isinstance(v, str) or not _NAME.match(v):
+        if not isinstance(v, str) or not _NAME.fullmatch(v):
             raise AuditError(f"bad audit {what}")
-    if space is not None and not _SPACE.match(space):
+    if space is not None and not _SPACE.fullmatch(space):
         raise AuditError("bad audit space")
     row = {
         "ts": _stamp(),

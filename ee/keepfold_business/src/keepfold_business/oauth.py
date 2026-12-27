@@ -698,7 +698,7 @@ class _Endpoints:
             fail(root, "redirect_uri", ip, cid[:64])
             return _err("invalid_grant", "redirect_uri differs from the authorization's.")
         verifier = f.get("code_verifier", "")
-        if not PKCE_RE.match(verifier):
+        if not PKCE_RE.fullmatch(verifier):
             return _err("invalid_request", "code_verifier is required.")
         if not hmac.compare_digest(s256(verifier), d["code_challenge"]):
             fail(root, "pkce", ip, cid[:64])
@@ -712,7 +712,7 @@ class _Endpoints:
         tid = None
         if (row := self.srv.row("refresh", raw)) is not None and row["client_id"] == cid:
             tid = row["token_id"]
-        elif isinstance(raw, str) and tokens.TOKEN_RE.match(raw):
+        elif isinstance(raw, str) and tokens.TOKEN_RE.fullmatch(raw):
             hit = self.srv.st._one(
                 "SELECT t.id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
                 "AND c.kind = 'refresh' AND c.client_id = ? WHERE t.hash = ? LIMIT 1",
@@ -741,7 +741,9 @@ def _screen_request(q) -> JSONResponse | None:
     """The refusals about the authorization request itself: response type, PKCE, state."""
     if q.get("response_type") != "code":
         return _err("unsupported_response_type", "Only response_type=code.")
-    if q.get("code_challenge_method") != "S256" or not PKCE_RE.match(q.get("code_challenge", "")):
+    if q.get("code_challenge_method") != "S256" or not PKCE_RE.fullmatch(
+        q.get("code_challenge", "")
+    ):
         return _err("invalid_request", "PKCE with code_challenge_method=S256 is required.")
     state = q.get("state")
     if state is not None and len(state) > 1024:

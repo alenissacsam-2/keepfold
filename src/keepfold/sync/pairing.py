@@ -156,7 +156,7 @@ def _tries_path() -> Path:
 
 def _tries() -> dict:
     try:
-        doc = json.loads(atomic.read_text(_tries_path()) or "{}")
+        doc = relay.loads(atomic.read_text(_tries_path()) or "{}")
     except ValueError:
         doc = {}
     return doc if isinstance(doc, dict) else {}

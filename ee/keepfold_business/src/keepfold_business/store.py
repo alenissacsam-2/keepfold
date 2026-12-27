@@ -703,7 +703,7 @@ class Store:
     def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
         """Add a shared space `sid`, optionally with a retention period in days."""
         if (
-            not SPACE_RE.match(sid)
+            not SPACE_RE.fullmatch(sid)
             or sid in RESERVED
             or sid.startswith("u-")
             or reserved_space(sid)
@@ -759,13 +759,15 @@ class Store:
         if (
             perm not in PERMS
             or not isinstance(principal, str)
-            or not (principal == "*" or USER_RE.match(principal) or GROUP_RE.match(principal))
+            or not (
+                principal == "*" or USER_RE.fullmatch(principal) or GROUP_RE.fullmatch(principal)
+            )
         ):
             raise ValueError("a grant is read, write or steward, to u-…, g-… or *")
         try:
             with self.tx(bump=True) as con:
                 if (
-                    GROUP_RE.match(principal)
+                    GROUP_RE.fullmatch(principal)
                     and not con.execute(
                         "SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL", (principal,)
                     ).fetchone()

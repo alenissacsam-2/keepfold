@@ -76,7 +76,7 @@ def sync(
 
 
 def _find(store: Store, ref: str) -> dict | None:
-    g = store.groups_get(ref) if GROUP_RE.match(ref) else store.groups_by_name(ref)
+    g = store.groups_get(ref) if GROUP_RE.fullmatch(ref) else store.groups_by_name(ref)
     if g is None:
         print(f"No group {ref!r}.")
     return g
