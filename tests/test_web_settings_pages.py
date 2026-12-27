@@ -866,7 +866,6 @@ def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen
             click("#llm-model .lm-card:nth-child(2) [role=radio]"),
             wait(300),
             ev(LLM_CARDS + ".cards.map((c) => [c.checked, c.acts.length])"),
-            click("#llm-model .lm-card:nth-child(2) .k-btn[data-variant=primary]"),
             wait(400),
             ev("window.__posts"),
         ],
@@ -882,8 +881,8 @@ def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen
         and four["size"] == "about 3 GB"
         and four["checked"] == "true"
         and four["state"] == "Downloaded in OllamaIn use"
-        and [a[0] for a in four["acts"]] == ["Save choice", "Load", "Test"]
-        and four["acts"][1][1] is True
+        and [a[0] for a in four["acts"]] == ["Load", "Test"]
+        and four["acts"][0][1] is True
     )
     assert two["size"] == "about 2 GB" and two["checked"] == "false" and two["acts"] == []
     assert (
@@ -896,7 +895,7 @@ def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen
         and v[0]["runnersOpen"] == "false"
         and v[0]["downloadLast"] == "llm-download"
     )
-    assert v[1] == [["false", 0], ["true", 3], ["false", 0]]  # the actions move to the chosen card
+    assert v[1] == [["false", 0], ["true", 2], ["false", 0]]  # the actions move to the chosen card
     assert v[2] == [["/api/llm/settings", {"model": "qwen3.5:2b", "runner": "ollama"}]]
 
 

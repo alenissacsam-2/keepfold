@@ -6,6 +6,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
 import DashApp from './dash/App';
+import ErrorBoundary from './ErrorBoundary';
 import { loadFirst } from './dash/store';
 import { drawWhenReady } from './firstpaint';
 import './input'; // html[data-input]: a key or a pointer (the input module, base.css)
@@ -36,7 +37,9 @@ await drawWhenReady(
   <CSPProvider disableStyleElements>
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
-        <DashApp />
+        <ErrorBoundary>
+          <DashApp />
+        </ErrorBoundary>
       </LazyMotion>
     </MotionConfig>
   </CSPProvider>,

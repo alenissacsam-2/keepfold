@@ -17,7 +17,7 @@ type Props = {
 };
 
 // Ctrl, or Command on a Mac (the handler takes Meta there)
-const mod = () => (typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘' : t('Ctrl'));
+export const mod = () => (typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac') ? '⌘' : t('Ctrl'));
 
 /** The one typing hint of the composers: Enter and its second key as keycaps. The Home dock's words are the default; Chat passes shift. */
 export function KeyHint({ shift, copies, address }: { shift?: boolean; copies?: boolean; address?: boolean }) {

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Btn, Ring, Seg, State, Tile } from '../../kit';
 import { useMedia } from '../../hooks';
 import { t, tn } from '../../i18n';
+import Tip from '../../Tip';
 import { copyText } from '../copy';
 import { STATE_SHAPE, STATE_WORD, stateHint, stateWord, todayOf } from '../home/model';
 import { readerBus } from '../reader/bus';
@@ -145,6 +146,15 @@ function Asked({ topics }: { topics: string[] }) {
     </span>
   );
 }
+/** The last note, two lines; a tap opens the rest. The full text is in the tip (kit Tip, which opens on focus too). */
+function LastNote({ note }: { note: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tip label={note}>
+      <button type="button" className="t-soft st4-note" data-user-content aria-expanded={open} onClick={() => setOpen(!open)}>{t('Last note: {note}', { note })}</button>
+    </Tip>
+  );
+}
 /** What the company's rounds, asked topics and last note say, one line each (the student's text is plain and marked). */
 function companyDetail({ c, count }: { c: Company; count: string }) {
   const rounds = c.rounds ?? [], asked = c.asked ?? [];
@@ -154,7 +164,7 @@ function companyDetail({ c, count }: { c: Company; count: string }) {
       {count && <span>{count}</span>}
       {rounds.length > 0 && <span>{rounds.map(roundWord).join(' · ')}</span>}
       {asked.length > 0 && <Asked topics={asked} />}
-      {c.last_note && <span className="t-soft st4-note" data-user-content title={c.last_note}>{t('Last note: {note}', { note: c.last_note })}</span>}
+      {c.last_note && <LastNote note={c.last_note} />}
     </span>
   );
 }

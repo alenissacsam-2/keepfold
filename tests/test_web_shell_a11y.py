@@ -159,6 +159,17 @@ def test_the_brain_key_site_dot_is_canvas_text_under_forced_colours(live, tmp_pa
     assert bg == want, (bg, want)
 
 
+def test_the_vellum_pressed_chip_takes_system_colours_under_forced_colours(live, tmp_path):
+    # U112: the vellum's own ink left the pressed chip light on the light plate under forced colours
+    chip = "document.getElementById('vellum-chip')"
+    probe = (
+        add('<div class="bk" data-vellum><span class="k-chip" aria-pressed="true" id="vellum-chip">Day</span></div>')
+        + f"[getComputedStyle({chip}).color, getComputedStyle({chip}).backgroundColor, {sys_color('Canvas')}, {sys_color('CanvasText', 'backgroundColor')}]"
+    )
+    fg, bg, want_fg, want_bg = forced_page(tmp_path, live, "#brain", "!!document.querySelector('.bk-key')", probe)
+    assert (fg, bg) == (want_fg, want_bg), (fg, bg, want_fg, want_bg)
+
+
 def test_the_grew_label_clears_the_counts_backplate_under_forced_colours(live, tmp_path):
     # F2: the forced backplate is as tall as the 84 px count's glyph box, and covered the label above it
     html = '<section class="hm-grew" data-tone="brain" style="width: 260px"><h2 class="t-label hm-grew-l">Your brain grew</h2><div class="hm-grew-row"><p class="t-display hm-grew-n">+11</p></div></section>'

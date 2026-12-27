@@ -55,9 +55,9 @@ export default function Notices({ inline }: { inline?: boolean }) {
   const day = home ? fmtDay(home.day || (home.as_of ?? '').slice(0, 10)) : '';
   return (
     <div className="ks-notice" {...(inline ? { 'data-inline': '' } : { id: 'notices' })}>
-      {text && <p className="k-pill ks-state" role="status" title={text}><Icon icon={CircleAlert} size={15} /><span>{text}</span></p>}
+      {text && <p className="k-pill ks-state" role="status"><Icon icon={CircleAlert} size={15} /><Tip label={text} side="bottom"><span tabIndex={0}>{text}</span></Tip></p>}
       {retry && <Btn sm onClick={() => void pollNow()}>{t('Try again')}</Btn>}
-      {home && !LIVE && hm && <Pill className="ks-asof" title={t('Built {day} {year}, {time}', { day, year: (home.as_of ?? '').slice(0, 4), time: hm })}>{t('As of')} {hm}</Pill>}
+      {home && !LIVE && hm && <Tip label={t('Built {day} {year}, {time}', { day, year: (home.as_of ?? '').slice(0, 4), time: hm })} side="bottom"><Pill className="ks-asof" tabIndex={0}>{t('As of')} {hm}</Pill></Tip>}
       {onBrain && <UpdateChip />}
     </div>
   );

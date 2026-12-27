@@ -3,6 +3,7 @@ import { Badge, FoldGlyph, Icon, Kbd, SearchGlyph, UnfoldGlyph } from '../kit';
 import Logo from '../Logo';
 import Tip from '../Tip';
 import { t } from '../i18n';
+import { mod } from './Dock';
 import { ITEMS, places, type Edition, type Entry, type NavId, type NavItem } from './nav';
 import ThemeControl from './ThemeControl';
 
@@ -76,14 +77,14 @@ export default function Sidebar({ here, edition, current, folded, onFold, onSear
   return (
     <aside ref={side} className="ks-side k-glass" data-folded={folded || undefined}>
       <span ref={lens} className="ks-lens" aria-hidden="true" data-off="" />
-      <div className="ks-brand">{folded ? <Logo variant="mark" size={28} on="ink" label={t('Keepfold')} /> : <b>{t('Keepfold')}</b>}</div>
+      <div className="ks-brand">{folded ? <Logo variant="mark" size={28} on="ink" label={t('Keepfold')} /> : <><Logo variant="mark" size={28} on="ink" /><b>{t('Keepfold')}</b></>}</div>
       {folded ? (
-        <Tip label={<>{t('Search or do')}<Kbd>{t('Ctrl K')}</Kbd></>} side="right">
+        <Tip label={<>{t('Search or do')}<Kbd>{mod()} K</Kbd></>} side="right">
           <button type="button" className="ks-search" aria-label={t('Search or do')} aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} /></button>
         </Tip>
       ) : (
         <button type="button" className="ks-search" aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}>
-          <Icon icon={SearchGlyph} /><span>{t('Search or do')}</span><Kbd>{t('Ctrl K')}</Kbd>
+          <Icon icon={SearchGlyph} /><span>{t('Search or do')}</span><Kbd>{mod()} K</Kbd>
         </button>
       )}
       {!folded && slot}

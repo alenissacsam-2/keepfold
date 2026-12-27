@@ -83,7 +83,7 @@ onJobEnd.push((j) => {
    The reader came to read, so the page does not follow the streaming text past where the answer starts. While the answer is short it
    fits under the message; once its end is below the view, "Jump to latest" offers the way down. Room under the thread (its bottom padding)
    lets a short thread scroll far enough to put the message at the top, and shrinks as the answer fills it. */
-const TOP = 16; // px between the view's top and the sent message
+const TOP = 72; // px between the view's top and the sent message: the sticky chat bar (56 px) and 16 px under it
 let anchorY: number | null = null, pad = 0;
 const toEnd = () => window.scrollTo(0, document.documentElement.scrollHeight);
 const atEnd = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;

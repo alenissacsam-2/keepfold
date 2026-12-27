@@ -1,4 +1,5 @@
 import { Checkbox } from '@base-ui/react/checkbox';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Popover } from '@base-ui/react/popover';
 import { Slider } from '@base-ui/react/slider';
 import { Check, Settings2 } from 'lucide-react';
@@ -123,11 +124,14 @@ function Body({ set }: { set: Settings }) {
         <p className="help">{t('Off: new chats are forgotten when the app stops; nothing is written.')}</p>
       </div>
       <div className="chat-field"><HoldBtn onHold={() => void removeAll()} onOpen={deleteAll}>{t('Hold to delete all chats')}</HoldBtn></div>
-      <div className="chat-field">
-        <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
-        <p className="help">{t('Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
-        {test && <TestResult j={test} />}
-      </div>
+      <Collapsible.Root className="chat-field">
+        <Collapsible.Trigger className="st-more">{t('Advanced')}</Collapsible.Trigger>
+        <Collapsible.Panel keepMounted>
+          <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
+          <p className="help">{t('Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
+          {test && <TestResult j={test} />}
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </>
   );
 }
