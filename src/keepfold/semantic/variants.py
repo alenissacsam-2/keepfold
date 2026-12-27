@@ -35,7 +35,9 @@ __all__ = [
 # which gate runs, so one process can bench all four (docs/benchmarks/prereg/E-PHON.md):
 # A off; B both words in EN_CORE blocks the pair; C B plus the homograph gate; D query word only
 ARM = "A"
-W_VAR = 0.7  # a variant-only page's share of `W_PHON` (fitted on the 40 dev pairs, prereg)
+W_VAR = (
+    0.5  # a variant-only page's share of `W_PHON` (the dev-pair fit, prereg: 0.5, 0.7 and 1.0 tied)
+)
 MAX_VARIANTS = 12  # the most-held spellings tried per word. shortcut: a skeleton with more
 # surface words than that (a long run of names) drops its rarest; the fts query per variant is
 # the cost, and a real spelling variant is one of the few most written

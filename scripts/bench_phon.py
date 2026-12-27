@@ -10,7 +10,7 @@ read.
     uv run python scripts/bench_phon.py report FILE
     uv run python scripts/bench_phon.py timing [--pages 10000] [--terms 200000]
 
-`run` reads the power sets' variants.jsonl / sound_alikes.jsonl / homographs.jsonl (scripts/abstain_power) and
+`run` reads the power sets (scripts/abstain_power: variants, sound_alikes, homographs) and
 the bench fixture (tests/fixtures/bench) with `bench_search`'s own vault and recall, per model:
 `bm25` (no embedder) and `fast` (the bge-small the product's Fast preset is, read from
 KEEPFOLD_BENCH_MODELS, never downloaded). The child runs with a throwaway home. `report` prints the
@@ -313,8 +313,9 @@ def judge(model: str, m: dict) -> dict:
     held = [r for r in m["variants"] if r["split"] == "heldout"]
     dev = [r for r in m["variants"] if r["split"] == "dev"]
     langs = {}
+    scored = _bench_metric(m["bench"], "A", "nDCG@10")
     for i, q in m["bench"]["questions"].items():
-        if q["split"] in ("questions", "held"):
+        if i in scored:
             langs.setdefault(q["lang"], []).append(i)
     big = {k: v for k, v in langs.items() if len(v) >= MIN_LANG}
     for arm in ARMS[1:]:
