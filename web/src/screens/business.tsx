@@ -62,7 +62,7 @@ function JoinFields() {
         {field('code', 'biz-code', t('Code'), t('The join code from the team page'))}
         {field('fingerprint', 'biz-fingerprint', t('Fingerprint'), t('Server fingerprint (from your admin’s Settings page)'), 'biz-fp')}
       </div>
-      <Button onClick={() => job('/api/business/join', { ...BIZ })}>{t('Join')}</Button>
+      <Button id="biz-join-go" onClick={() => job('/api/business/join', { ...BIZ })}>{t('Join')}</Button>
     </Unfold>
   );
 }

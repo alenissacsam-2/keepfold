@@ -654,7 +654,7 @@ def test_the_join_fields_keep_their_values_across_a_redraw_and_join_posts_them(t
             ev(
                 "['#biz-url', '#biz-code', '#biz-fingerprint'].map((s) => document.querySelector(s).value)"
             ),
-            press("#biz-join", "Join"),
+            press("#biz-join-go", "Join"),
             wt("window.__posts.some((p) => p[0] === '/api/business/join')"),
             ev(POSTS),
         ],
