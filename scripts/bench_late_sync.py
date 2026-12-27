@@ -18,6 +18,7 @@ import json
 import os
 import random
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -100,6 +101,34 @@ def run_child(root: Path, tmp: Path, mode: str, env: dict) -> dict:
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
+def compare(root: Path, tmp: Path, runs: int, warm: tuple[str, str, float]) -> None:
+    """Cold timings with and without the checkpoint slots, and the full replay; equality to it.
+    `warm`: the warm fold's result digest, the view's id digest and the warm next-fold seconds."""
+    warm_sha, ids, warm_s = warm
+    cold = [run_child(root, tmp, "cold", {}) for _ in range(runs)]
+    cold_s = statistics.median(c["s"] for c in cold)
+    print(f"cold next (new process, checkpoint slots): {cold_s:.2f} s median of {runs}")
+    folds = root / ".keepfold" / "folds"  # without the checkpoint slots: the older behaviour
+    aside = tmp / "aside"
+    aside.mkdir()
+    cks = sorted(folds.glob("levels-c*.json.z"))
+    for p in cks:
+        shutil.move(p, aside / p.name)
+    old = [run_child(root, tmp, "cold", {}) for _ in range(runs)]
+    for p in cks:
+        shutil.move(aside / p.name, p)
+    old_s = statistics.median(c["s"] for c in old)
+    print(f"cold next (new process, latest slot only, {len(cks)} checkpoint slots set aside):")
+    print(f"  {old_s:.2f} s median of {runs}")
+    full = run_child(root, tmp, "full", {"KEEPFOLD_FOLDCACHE": "0"})
+    print(f"full replay (cache off, new process): {full['s']:.2f} s")
+    shas = {warm_sha, full["sha"], *(c["sha"] for c in cold + old)}
+    same = len(shas) == 1 and {ids, full["ids"], *(c["ids"] for c in cold + old)} == {ids}
+    print("EQUAL to full replay:", same)
+    print(f"bar: warm {warm_s:.2f} s, cold {cold_s:.2f} s vs 1.5 s ->", end=" ")
+    print("PASS" if same and max(warm_s, cold_s) <= 1.5 else "FAIL")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", type=int, default=1_000_000)
@@ -107,6 +136,7 @@ def main() -> None:
     ap.add_argument("--bundle", type=int, default=2000)
     ap.add_argument("--concepts", type=int, default=300)
     ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"))
+    ap.add_argument("--runs", type=int, default=3, help="cold timings per case (median)")
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--child", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--mode", default="cold", help=argparse.SUPPRESS)
@@ -167,14 +197,7 @@ def main() -> None:
         fold_s = time.perf_counter() - t
         print(f"warm next: view {view_s:.2f} s + fold {fold_s:.2f} s = {view_s + fold_s:.2f} s")
         ids = __import__("hashlib").sha256("".join(e["id"] for e in v2.events).encode()).hexdigest()
-        cold = run_child(root, tmp, "cold", {})
-        print(f"cold next (new process, old slot): {cold['s']:.2f} s")
-        full = run_child(root, tmp, "full", {"KEEPFOLD_FOLDCACHE": "0"})
-        print(f"full replay (cache off, new process): {full['s']:.2f} s")
-        same = digest(warm) == full["sha"] == cold["sha"] and ids == full["ids"] == cold["ids"]
-        print("EQUAL to full replay:", same)
-        print(f"bar: warm {view_s + fold_s:.2f} s vs 1.5 s ->", end=" ")
-        print("PASS" if same and view_s + fold_s <= 1.5 else "FAIL")
+        compare(root, tmp, a.runs, (digest(warm), ids, view_s + fold_s))
     finally:
         if not a.keep:
             shutil.rmtree(tmp, ignore_errors=True)

@@ -119,6 +119,12 @@ class _Levels:
         """The accumulator `dump` wrote."""
         return _Acc.load(d)
 
+    def carry(self, old, new):
+        """An older dump with the newer one's schedule memo: a memo entry is exact for any log
+        (its key names the items), and a checkpoint slot would otherwise fold every concept's
+        schedule again."""
+        return {**old, "memo": {**old["memo"], **new["memo"]}}
+
     def inputs(self, ctx):
         """The problem notes' concepts, the facts of the log and the chain of views: a change
         of any starts the fold over."""
