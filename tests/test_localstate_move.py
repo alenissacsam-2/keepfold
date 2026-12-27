@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import textwrap
 import time
 from contextlib import closing
@@ -107,7 +108,8 @@ def dirp(root) -> Path:
 def run_ensure(root, crash_at=None, tmp_path=None, force=True):
     """`ensure` in a subprocess (the OS lock really drops when it crashes), with the process
     list empty. Returns the finished process."""
-    script = Path(os.environ["TMP"]) / "run_ensure_script.py"
+    # TMP exists only on Windows; a per-call folder also keeps -n workers off one script file
+    script = Path(tmp_path or tempfile.mkdtemp(prefix="kf-ensure-")) / "run_ensure_script.py"
     script.write_text(
         textwrap.dedent(
             """
