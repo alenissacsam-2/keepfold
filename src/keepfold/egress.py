@@ -143,6 +143,13 @@ REGISTRY: tuple[Egress, ...] = (
         loopback=True,
     ),
     Egress(
+        "app_running.py",
+        "localhost",
+        "a check whether a Keepfold app is already running (it must answer with its own token)",
+        "when Keepfold starts or moves this computer's state folder",
+        loopback=True,
+    ),
+    Egress(
         "brain_host.py",
         "localhost",
         "a port on this PC where Keepfold's hooks reach the running app or the vault's brain",
