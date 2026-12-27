@@ -15,12 +15,13 @@ from keepfold.vault import page_key, warm
 from . import consts, dbutil
 from .consts import HIDING_KINDS
 from .dbutil import _busy, _corrupt, _unlink
+from .host import SyncHost
 from .writes import _Clash
 
 log = logging.getLogger(__name__)
 
 
-class _SyncMixin:
+class _SyncMixin(SyncHost):
     """Read, derive and write the pages that changed on disk."""
 
     # ---- bringing the store level with the vault --------------------------------------

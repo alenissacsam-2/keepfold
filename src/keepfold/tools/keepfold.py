@@ -50,7 +50,7 @@ class Keepfold(
     TidyTools,
     AddTools,
     WriteTools,
-    Served,  # after the mixins and before Engine: they are typed as Served, which is typed as Engine
+    Served,  # after the mixins, before Engine: the checker types them as Served, and it as Engine
     Engine,
 ):
     """The tool implementations; `build_server` registers each `keepfold_*` method as a tool."""

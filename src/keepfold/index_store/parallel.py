@@ -11,6 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from keepfold import index_parse
 
 from . import consts
+from .host import PrepareHost
 from .prepare import _Prep
 
 log = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ def _make_pool(workers: int):
     return ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))
 
 
-class _ParallelMixin:
+class _ParallelMixin(PrepareHost):
     """Parse the pages of a big build in worker processes."""
 
     def _build_parallel(

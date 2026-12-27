@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from keepfold.catalog import Catalog
     from keepfold.index_store import IndexStore
-    from keepfold.vault import Vault
+    from keepfold.vault.handle import Vault
 
     from .rows import _Rows
 

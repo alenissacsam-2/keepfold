@@ -10,12 +10,13 @@ from typing import Any
 
 from . import consts, lazy
 from .consts import OPEN
+from .host import WritesHost
 from .lazy import LazyRow
 
 log = logging.getLogger(__name__)
 
 
-class _ReadsMixin:
+class _ReadsMixin(WritesHost):
     """Process-wide row maps and the read-time folds over them."""
 
     # ---- reading the store ------------------------------------------------------------

@@ -10,11 +10,12 @@ from keepfold.vault import Note, is_private
 
 from . import consts, dbutil
 from .consts import FLAGGING_KINDS, HIDDEN, OPEN, PRIVATE
+from .host import HiddenHost
 
 log = logging.getLogger(__name__)
 
 
-class _HiddenMixin:
+class _HiddenMixin(HiddenHost):
     """Keep the marker rows level with `planner.hidden`."""
 
     def _hidden_with(self, catalog, preps, replaced: set[str]) -> set[str]:
