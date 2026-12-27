@@ -1,0 +1,186 @@
+"""R58 T9: the exact pruning of the brain's all-pairs searches (`brainmap.prune`): the bound
+holds for every pair, the cells are seeded and partition the rows, the pruned nearest-page and
+bridge searches find what the dense ones find (ties by index, dot products to about 1e-6), and
+a search that cannot prune gives the dense path back. Synthetic vectors only."""
+
+import numpy as np
+import pytest
+from test_brainmap import _brain, made  # noqa: F401
+
+from keepfold.brainmap import bridges, neighbours, prune
+
+DIM = 24
+
+
+def _clustered(n, clusters=12, noise=0.25, loose=0.04, seed=0, scale=False):
+    """Unit vectors around `clusters` centres, a share of them random (outliers); with `scale`
+    their norms differ and a few are zero."""
+    rng = np.random.default_rng(seed)
+    cent = rng.normal(size=(clusters, DIM))
+    cent /= np.linalg.norm(cent, axis=1, keepdims=True)
+    lab = np.sort(rng.integers(0, clusters, n))  # the rows by cluster, as the lobes of a vault
+    x = cent[lab] + noise * rng.normal(size=(n, DIM)) / np.sqrt(DIM)
+    out = rng.random(n) < loose
+    x[out] = rng.normal(size=(out.sum(), DIM))
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    if scale:
+        x *= rng.uniform(0.3, 2.5, (n, 1))
+        x[rng.integers(0, n, 3)] = 0
+    return x.astype(np.float32)
+
+
+def _dense(x, k):
+    return neighbours._knn_rows(x, None, k)
+
+
+def _same(got, want, x):
+    """The same neighbours: a different id only where two dot products are within float32
+    rounding of each other (the dense and the pruned matrix products differ in the last bit)."""
+    assert np.allclose(got[1], want[1], atol=1e-6)
+    rows, cols = np.nonzero(got[0] != want[0])
+    for r, c in zip(rows, cols, strict=True):
+        assert abs(float(x[r] @ x[got[0][r, c]]) - float(want[1][r, c])) < 1e-6
+    assert all(len(set(row)) == len(row) for row in got[0].tolist())
+
+
+def test_cells_partition_the_rows_and_are_seeded():
+    x = _clustered(3000)
+    a, b = prune.make_cells(x, 20), prune.make_cells(x, 20)
+    assert np.array_equal(a.label, b.label) and np.array_equal(a.centre, b.centre)
+    rows = np.concatenate([a.rows(c) for c in range(len(a.size))])
+    assert sorted(rows) == list(range(len(x)))
+    assert all((np.diff(a.rows(c)) > 0).all() for c in range(len(a.size)))
+    assert (a.label[a.rows(len(a.size) - 1)] == len(a.size) - 1).all()  # the stragglers' cell
+
+
+@pytest.mark.parametrize("scale", [False, True])
+def test_the_bound_is_above_every_dot_product(scale):
+    x = _clustered(2500, scale=scale, seed=3)
+    cells = prune.make_cells(x, 24)
+    xh, norm = prune.unit_rows(x)
+    probe = np.random.default_rng(1).choice(len(x), 300, replace=False)
+    ub = prune.upper(xh[probe], norm[probe], cells)
+    dots = x[probe] @ x.T
+    for c in range(len(cells.size)):
+        if cells.size[c]:
+            assert (dots[:, cells.rows(c)].max(1) <= ub[:, c]).all()
+
+
+@pytest.mark.parametrize("scale", [False, True])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_pruned_search_finds_the_dense_neighbours(seed, scale):
+    x = _clustered(2600, seed=seed, scale=scale)
+    got = neighbours._knn_pruned(x, 6)
+    assert got is not None
+    _same(got, _dense(x, 6), x)
+
+
+def test_pruned_search_skips_most_of_a_clustered_matrix(monkeypatch):
+    x = _clustered(4000, clusters=30, noise=0.15, loose=0.02)
+    work = []
+    real = neighbours._merge
+    monkeypatch.setattr(
+        neighbours,
+        "_merge",
+        lambda a, b, *r, **kw: (work.append(a.shape[0] * b.shape[0]), real(a, b, *r, **kw))[1],
+    )
+    assert neighbours._knn_pruned(x, 5) is not None
+    assert sum(work) < 0.5 * len(x) ** 2
+
+
+def test_unclustered_vectors_give_the_dense_search_back(monkeypatch):
+    x = np.random.default_rng(5).normal(size=(3000, DIM)).astype(np.float32)
+    assert neighbours._knn_pruned(x, 5) is None
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    _same(neighbours._knn(x, 5, pruned=True), _dense(x, 5), x)
+
+
+def test_a_matrix_with_a_non_finite_entry_is_searched_dense(monkeypatch):
+    x = _clustered(2000, seed=8)
+    x[17, 3] = np.nan
+    assert not prune.usable(x)
+    assert neighbours._knn_pruned(x, 4) is None
+    seg, ends = _bridge_input(x, 4)
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    seen = []
+    monkeypatch.setattr(bridges, "_hits", lambda *a: seen.append(a[4]) or a[:3])
+    bridges._bridge_hits(x, seg, ends, 0.05)
+    assert seen == [None]
+
+
+def test_knn_prunes_only_when_asked_from_prune_min_and_without_a_deadline(monkeypatch):
+    x = _clustered(2200, seed=4)
+    called = []
+    real = neighbours._knn_pruned
+    monkeypatch.setattr(neighbours, "_knn_pruned", lambda *a: (called.append(1), real(*a))[1])
+    neighbours._knn(x, 5, pruned=True)
+    assert not called  # under PRUNE_MIN
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    neighbours._knn(x, 5)
+    assert not called  # a lobe's relaxation takes the dense search
+    neighbours._knn(x, 5, pruned=True)
+    assert called
+    called.clear()
+    neighbours._knn(x, 5, until=1e18, part={}, pruned=True)
+    assert not called  # a search with a deadline resumes dense blocks
+
+
+def test_pruned_search_of_twin_rows_finds_the_twins():
+    x = np.repeat(_clustered(400, seed=7), 5, axis=0)  # every row has 4 twins
+    got = neighbours._knn_pruned(x, 3)
+    assert got is not None
+    assert (got[0] // 5 == (np.arange(len(x)) // 5)[:, None]).all()
+    assert (got[0] != np.arange(len(x))[:, None]).all()
+    assert np.allclose(got[1], 1.0, atol=1e-6)
+
+
+def _bridge_input(x, lobes):
+    """Each lobe's first row and end (what `_bridge_hits` takes) for `lobes` equal runs of `x`."""
+    seg = np.arange(lobes) * (len(x) // lobes)
+    return seg, np.r_[seg[1:], len(x)]
+
+
+@pytest.mark.parametrize("low", [0.9, 0.5])
+def test_pruned_bridge_pairs_are_the_dense_pairs_in_the_same_order(low):
+    x = _clustered(3500, clusters=20, noise=0.2, seed=9)
+    seg, ends = _bridge_input(x, 9)
+    d = bridges.BRIDGE_MIN - low
+    dense = bridges._hits(x, seg, ends, d, None)
+    cells = prune.make_cells(x, 24)
+    live = bridges._live_cells(x, seg, ends, cells, low)
+    got = bridges._hits(x, seg, ends, d, (cells, live))
+    assert len(dense[0]) > 0
+    assert np.array_equal(got[0], dense[0]) and np.array_equal(got[1], dense[1])
+    assert np.allclose(got[2], dense[2], atol=1e-6)
+
+
+def test_bridge_hits_choose_by_size_and_by_how_much_pruning_skips(monkeypatch):
+    x = _clustered(3000, clusters=12, noise=0.1, loose=0.02, seed=1)
+    seg, ends = _bridge_input(x, 5)
+    seen = []
+    monkeypatch.setattr(bridges, "_hits", lambda *a: seen.append(a[4]) or a[:3])
+    bridges._bridge_hits(x, seg, ends, 0.05)
+    assert seen == [None]  # under PRUNE_MIN
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    bridges._bridge_hits(x, seg, ends, 0.05)
+    assert seen[1] is not None  # clustered: pruned
+    seen.clear()
+    flat = np.random.default_rng(3).normal(size=(1500, DIM)).astype(np.float32)
+    bridges._bridge_hits(flat, *_bridge_input(flat, 5), 0.05)
+    assert seen == [None]  # nothing to skip: dense
+
+
+def test_whole_build_is_the_same_with_the_pruned_searches(made, monkeypatch):  # noqa: F811
+    """A fixture vault built with PRUNE_MIN lowered, so both searches prune, equals the dense
+    build: the layout never reads these searches, and the near table and the fibres equal."""
+    root, _ = made
+    dense = _brain(root, relayout=True)
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 10)
+    called = []
+    real = neighbours._knn_pruned
+    monkeypatch.setattr(neighbours, "_knn_pruned", lambda *a: (called.append(1), real(*a))[1])
+    pruned = _brain(root, relayout=True)
+    assert called
+    assert dense["nodes"]["xyz"] == pruned["nodes"]["xyz"]
+    assert dense["near"] == pruned["near"]
+    assert dense["fibres"] == pruned["fibres"]

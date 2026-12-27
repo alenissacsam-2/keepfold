@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import neighbours
+from . import neighbours, prune
 
 __all__ = [
     "N_NEAR",
@@ -47,15 +47,55 @@ CSLS_K, MAX_AUTO = 10, 3
 
 def _bridge_hits(x: np.ndarray, seg: np.ndarray, ends: np.ndarray, d: float):
     """Every pair of rows (i, j) of `x` in different lobes, i in the earlier one, with a dot
-    product of at least BRIDGE_MIN - d: the later lobes' rows against each lobe's, in blocks."""
+    product of at least BRIDGE_MIN - d. Over many rows, the cells of `prune` skip what cannot
+    reach that (the pairs are the dense search's, ordered the same, their dot products from
+    smaller matrix products)."""
+    if len(x) >= neighbours.PRUNE_MIN and prune.usable(x):
+        cells = prune.make_cells(x, neighbours._cell_count(len(x)))
+        live = _live_cells(x, seg, ends, cells, BRIDGE_MIN - d)
+        if _worth_pruning(live, ends, cells, len(x)):
+            return _hits(x, seg, ends, d, (cells, live))
+    return _hits(x, seg, ends, d, None)
+
+
+BLOCK = 1024  # rows of a lobe searched against the later rows at once
+
+
+def _live_cells(x, seg, ends, cells, low: float) -> dict[int, np.ndarray]:
+    """For each block of a lobe's rows (by its first row), the cells that hold a row that can
+    have a dot product of at least `low` with one of the block's rows."""
+    xh, norm = prune.unit_rows(x)
+    out = {}
+    for a in range(len(seg)):
+        for c in range(seg[a], ends[a], BLOCK):
+            c2 = min(c + BLOCK, ends[a])
+            out[c] = prune.upper(xh[c:c2], norm[c:c2], cells).max(0) >= low
+    return out
+
+
+def _worth_pruning(live: dict, ends, cells, n: int) -> bool:
+    """Whether the cells skip enough rows to pay: the rows they keep, over all that the dense
+    search takes, is at most `neighbours.PRUNE_GIVE_UP` (every live cell counted whole)."""
+    kept = sum(int(cells.size[v].sum()) for v in live.values())
+    return kept <= neighbours.PRUNE_GIVE_UP * len(live) * n
+
+
+def _hits(x, seg, ends, d: float, pruned: tuple | None):
+    """The pairs of `_bridge_hits`: the later lobes' rows against each lobe's, in blocks (`pruned`:
+    the cells and the live ones of each block, which limit the later rows to the live cells')."""
     hits = [(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.float32))]
     for a in range(len(seg)):
-        for c in range(seg[a], ends[a], 1024):
-            for s in range(ends[a], len(x), 8192):
-                m = x[s : s + 8192] @ x[c : min(c + 1024, ends[a])].T
+        for c in range(seg[a], ends[a], BLOCK):
+            c2 = min(c + BLOCK, ends[a])
+            later = np.arange(ends[a], len(x))
+            if pruned is not None:
+                later = later[pruned[1][c][pruned[0].label[later]]]
+            for s in range(0, len(later), 8192):
+                rows = later[s : s + 8192]
+                m = x[rows] @ x[c:c2].T
                 f = np.flatnonzero(m >= BRIDGE_MIN - d)  # (a 2-D nonzero was 8 times slower)
                 j, i = np.divmod(f, m.shape[1])
-                hits.append((i + c, j + s, m.ravel()[f]))
+                hits.append((i + c, rows[j], m.ravel()[f]))
     return tuple(np.concatenate(h) for h in zip(*hits, strict=True))
 
 
