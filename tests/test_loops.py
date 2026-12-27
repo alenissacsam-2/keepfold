@@ -509,7 +509,7 @@ def test_home_card_forecast_waits_for_30_history_pairs(root):
 
     async def below(call):
         d = (await call("keepfold_start"))["display"]
-        assert solid + " · forecast after 30 checked reviews (29 so far)\n" in d
+        assert solid + " · forecast after 30 graded reviews (29 so far)\n" in d
         assert "forecast recall" not in d
         await call("keepfold_end")
 

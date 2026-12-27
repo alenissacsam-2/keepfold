@@ -214,7 +214,7 @@ def _forecast_text(coming: Mapping) -> str | None:
         calibration = coming["calibrating"]
         if calibration["n"] < calibration["need"]:
             return (
-                f"forecast after {calibration['need']} checked reviews ({calibration['n']} so far)"
+                f"forecast after {calibration['need']} graded reviews ({calibration['n']} so far)"
             )
         return "forecast still calibrating"
     return None

@@ -392,7 +392,7 @@ Keepfold is its own Windows app: a window and a tray icon. The window shows a pa
 - **Agent X-ray:** what Keepfold told each AI app in its first calls. **Pin** a line to serve it in every chat, **Mute** one to never serve it, choose what each app may read, and **Dry run** a message.
 - **Local model:** pick, load, test and download models; an optional slower **Model for background work** handles browsing imports.
 - **Pages** (the app's sidebar on a computer, a tab bar on a phone; `keepfold dashboard` opens it): Home, Brain, Chat, Study (the Studying edition only), Needs you, Wrap-up and Vault & Settings. The offline **Export snapshot** holds Home, Brain and, for students, Study. **Export snapshot** saves an offline copy of your non-private pages with no network access (content security policy `default-src 'none'`).
-- **Study:** a test's readiness forecast stays hidden until Keepfold has 30 checked reviews to calibrate it. `keepfold today --minutes 30` cuts the plan to fit; `/keepfold mock paper 30` builds a timed paper from your weak spots; `/keepfold sweep` asks 10 cold questions with "how sure? 1-4"; `keepfold digest` suggests topics for imported chats (a yes is never a grade).
+- **Study:** a test's readiness forecast stays hidden until Keepfold has 30 graded reviews to calibrate it (and they beat a plain base-rate guess). `keepfold today --minutes 30` cuts the plan to fit; `/keepfold mock paper 30` builds a timed paper from your weak spots; `/keepfold sweep` asks 10 cold questions with "how sure? 1-4"; `keepfold digest` suggests topics for imported chats (a yes is never a grade).
 
 ## Using it
 
