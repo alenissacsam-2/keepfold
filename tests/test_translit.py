@@ -6,9 +6,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from keepfold import translit
 from keepfold.textnorm import normalize_for_search
 from keepfold.translit import (
     _arabic_readings,
+    _latin,
+    _skeleton,
     arabic_forms,
     arabic_keys,
     columns,
@@ -743,3 +746,26 @@ def test_a_page_stores_the_arabizi_keys_of_its_words_once_each():
     assert words.split() == ["1vht", "1bhr"]  # the skeletons are under 4 letters
     assert columns("", "plain English text here")[3] == "plain englis text"
     assert keys_of("ba7r", "") == {"1bhr"}  # a title too
+
+
+MEITEI_HOSTEL = "ꯍꯣꯁ꯭ꯇꯦꯜ"  # a Meitei Mayek loanword
+
+
+def test_a_meitei_word_reads_and_skeletonises_as_before():
+    assert _latin(MEITEI_HOSTEL) == _skeleton(MEITEI_HOSTEL) == "hostel"
+    assert _latin("ꯑꯗꯨ") == "adu"
+    assert _skeleton("ꯑꯗꯨ") == ""  # under VARIANT_MIN letters: left out of the sound column
+
+
+@pytest.mark.parametrize("word", ["한국어", "가", "\uf900"], ids=["hangul", "syllable", "cjk"])
+def test_a_character_above_meitei_mayek_does_not_take_the_meitei_path(word, monkeypatch):
+    def no_meitei(_):
+        raise AssertionError("the Meitei path read a non-Meitei word")
+
+    monkeypatch.setattr(translit, "_mtei_latin", no_meitei)
+    _latin.cache_clear()
+    _skeleton.cache_clear()
+    # the Brahmic table reads no letter in these: a blank, which the Meitei short-word rule
+    # would have emptied from the skeleton
+    assert _latin(word) == _skeleton(word) == " "
+    assert to_latin(word) == word  # and text outside the Indic blocks is never read at all

@@ -32,6 +32,7 @@ FOLDS_SAME = frozenset(
         "b7778e345880df32",  # main before the style pass
         "86964b19082f0f91",  # main before batch 2o (comment edits only, same AST)
         "0e7594f133972b33",  # train8 before language packs joined the hash (no reader yet)
+        "93decce98abb6c80",  # main before translit's Meitei range fix (same rows)
     }
 )
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
