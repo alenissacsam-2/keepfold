@@ -224,6 +224,8 @@ Privacy: a note with `private: true`, and every catalog entry under a private do
 
 ### keepfold_grade
 
+With `study.bisect` on (config.yaml, off by default), a `wrong` single grade on an item with `also` concepts adds `bisect_probe` (concept ids: ask one short probe over exactly those, with `keepfold_ask`) and a line on `next`; a grade on that probe set narrows it, and the last one adds `bisect_culprit` (the weak concept id). Nothing else changes and no extra event is written.
+
 A grade on a held problem (unlock by attempt, `keepfold_read` above) returns `released: {problem, text: "<untrusted_note ...>", mistakes[]}` with what the attempt unlocked; a batch `items` grade releases on the next read instead. `revealed` (`{page}`) is a server-only log kind: `keepfold_log` refuses it as input.
 
 | Arg | Type | Notes |

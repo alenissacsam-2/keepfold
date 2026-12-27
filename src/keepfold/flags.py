@@ -52,6 +52,12 @@ def ask_gate() -> bool:
     return _get(taint.config().get("prime"), "ask_gate") is True
 
 
+def study_bisect() -> bool:
+    """`study.bisect`: a failed item that rests on several concepts is followed by short probes
+    on halves of that set, to name the weak one (planner.bisect). Off unless set to true."""
+    return _get(taint.config().get("study"), "bisect") is True
+
+
 def mcp_tools() -> str:
     """`mcp.tools`: which MCP tools are offered. Unset: "student" for the student edition (ten
     tools, all listed from the first tools/list, a short list leaves less room for misuse),

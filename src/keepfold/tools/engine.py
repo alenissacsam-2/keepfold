@@ -37,6 +37,7 @@ from keepfold.events import live, local_day, norm_answer
 from keepfold.index import Index
 from keepfold.index_store import IndexStore
 from keepfold.log_owed import LogOwed
+from keepfold.planner.bisect import Bisect
 from keepfold.prime import PRIME_PROMPT
 from keepfold.tools.client import MCP_CALL, client_name
 from keepfold.tools.framing import served_title
@@ -333,6 +334,7 @@ class Engine:
 
     def _reset(self) -> None:
         self.pending: set[str] = set()  # ask ids of this session not graded yet
+        self.bisect: Bisect | None = None  # `study.bisect`: the failed item being narrowed
         self.taught: dict[str, str] = {}  # concept -> title, taught and not re-tested
         self.new_mistakes: list[str] = []
         self.touched: set[str] = set()  # pages a `touch` log named in this session
