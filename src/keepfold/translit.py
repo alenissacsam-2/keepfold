@@ -411,6 +411,7 @@ _MT_SIGNS = {
     0xAAEF: "au",
 }
 _MT_VIRAMA = (0xABED, 0xAAF6)  # the apun iyek; the lum iyek, anji and repetition marks read nothing
+MEITEI = re.compile("[\uaae0-\uaaff\uabc0-\uabff]")  # the Meitei Mayek block and its extension
 
 
 def _mtei_latin(word: str) -> str:
@@ -501,7 +502,7 @@ def _olck_latin(word: str) -> str:
 
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
 def _latin(w: str, assam: bool = False) -> str:
-    if w[0] >= "\uaae0":  # Meitei Mayek (Ol Chiki, U+1C5A, is below this and reads in the try)
+    if MEITEI.match(w):  # Ol Chiki (U+1C5A) is in no Meitei block and reads in the try
         return _mtei_latin(w)
     base = ord(w[0]) & ~0x7F  # a block is 128 code points
     try:
@@ -530,7 +531,7 @@ def _skeleton(w: str, assam: bool = False) -> str:
     its words are one or two syllables) is left out of the sound column, where it would meet the
     same few letters of every other language's query."""
     skeleton = fold(_latin(w, assam))
-    return skeleton if w[0] < "\uaae0" or len(skeleton) >= VARIANT_MIN else ""
+    return skeleton if not MEITEI.match(w) or len(skeleton) >= VARIANT_MIN else ""
 
 
 _PUNCT = dict.fromkeys((0x0964, 0x0965, 0x1C7E, 0x1C7F), " ")  # danda, double danda, mucaad

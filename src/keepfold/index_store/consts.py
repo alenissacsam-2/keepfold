@@ -32,7 +32,9 @@ FOLDS_SAME = frozenset(
         "b7778e345880df32",  # main before the style pass
         "86964b19082f0f91",  # main before batch 2o (comment edits only, same AST)
         "0e7594f133972b33",  # train8 before language packs joined the hash (no reader yet)
-        "93decce98abb6c80",  # main before E-TIME arm D (dates.py code gated off by default)
+        "93decce98abb6c80",  # main before E-TIME arm D (dates.py, gated off) and the Meitei range fix (same rows)
+        "99ed268f9bc377b8",  # E-TIME arm code alone (same rows)
+        "ec1544afe5be39ee",  # the Meitei range fix alone (same rows)
     }
 )
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
