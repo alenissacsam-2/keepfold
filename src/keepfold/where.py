@@ -27,37 +27,48 @@ def _bad(why: str) -> Exception:
     )
 
 
+def _skip_space(text: str, pos: int) -> int:
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    return pos
+
+
+def _clause_at(text: str, pos: int) -> tuple[str, str, str, int]:
+    """The clause starting at `pos` as (field, op, value, end); a quoted value comes unquoted."""
+    tok = text[pos:].split(None, 1)[0]
+    m = _CLAUSE.match(text, pos)
+    if not m:
+        raise _bad(
+            f"'{tok}' has no operator"
+            if not re.search(r"[=!<>~]", tok)
+            else f"'{tok}' has an unknown operator or no field"
+        )
+    field, op, value = m.groups()
+    end = m.end()
+    if value.startswith('"'):
+        value = value[1:-1]
+    elif value[:1] in ("=", "!", "<", ">", "~"):  # ==, =>, <>, =~ and the like
+        raise _bad(f"'{tok}' has an unknown operator")
+    if end < len(text) and not text[end].isspace():
+        raise _bad(
+            f"'{tok}' has an unbalanced quote"
+            if '"' in text[pos : end + 1]
+            else f"'{tok}' has an unknown operator"
+        )
+    if not value.strip():
+        raise _bad(f"'{tok}' has no value")
+    return field, op, value, end
+
+
 def parse(text) -> list[tuple[str, str, str]]:
     if not isinstance(text, str) or not text.strip():
         raise _bad("it is blank")
-    out, pos, n = [], 0, len(text)
+    out, pos = [], 0
     while True:
-        while pos < n and text[pos].isspace():
-            pos += 1
-        if pos >= n:
+        pos = _skip_space(text, pos)
+        if pos >= len(text):
             break
-        tok = text[pos:].split(None, 1)[0]
-        m = _CLAUSE.match(text, pos)
-        if not m:
-            raise _bad(
-                f"'{tok}' has no operator"
-                if not re.search(r"[=!<>~]", tok)
-                else f"'{tok}' has an unknown operator or no field"
-            )
-        field, op, value = m.groups()
-        end = m.end()
-        if value.startswith('"'):
-            value = value[1:-1]
-        elif value[:1] in ("=", "!", "<", ">", "~"):  # ==, =>, <>, =~ and the like
-            raise _bad(f"'{tok}' has an unknown operator")
-        if end < n and not text[end].isspace():
-            raise _bad(
-                f"'{tok}' has an unbalanced quote"
-                if '"' in text[pos : end + 1]
-                else f"'{tok}' has an unknown operator"
-            )
-        if not value.strip():
-            raise _bad(f"'{tok}' has no value")
+        field, op, value, end = _clause_at(text, pos)
         out.append((field.casefold(), op, value))
         if len(out) > MAX_CLAUSES:
             raise _bad(f"at most {MAX_CLAUSES} clauses")
