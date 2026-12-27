@@ -283,6 +283,62 @@ def _blocks(item, d, why: dict | None) -> list[dict]:
     ]
 
 
+def _private_me(vault: Vault, page: str) -> bool:
+    try:
+        return is_private(vault.read("me", page))
+    except VaultError:
+        return False
+
+
+def _find_note(vault: Vault, id: str):
+    """The note `id` names in the first kind folder that has it, else None."""
+    for kind in Vault.KIND_DIRS:
+        try:
+            return vault.read(kind, id)
+        except VaultError:
+            continue
+    return None
+
+
+def _show_claim(vault: Vault, id: str, r: dict | None, flags: dict) -> dict:
+    if r and _private_me(vault, r["page"]):
+        return {"title": PRIVATE, "kind": "claim", "token": token(id), **flags}
+    if not r:
+        return {"id": id, "kind": "claim", **flags, "title": "a line no longer there", "where": ""}
+    return {
+        "id": id,
+        "kind": "claim",
+        **flags,
+        "title": r["text"],
+        "where": f"{r['page']} · {r['section']}",
+    }
+
+
+def _show_me(vault: Vault, id: str) -> dict:
+    if _private_me(vault, id[3:]):
+        return {"title": PRIVATE, "kind": "me"}
+    return {"id": id, "kind": "me", "title": ME_TITLES.get(id, id)}
+
+
+def _show_page(vault: Vault, id: str, hide, flags: dict) -> dict:
+    note = _find_note(vault, id)
+    if note is not None and (is_private(note) or id in hide):
+        return {"title": PRIVATE, "kind": "page", "token": token(id), **flags}
+    # shortcut: a browse site page (browse/sites/) is not looked up; its id shows
+    title = str(note.fields.get("title") or id) if note else f"{id} (not found now)"
+    return {"id": id, "kind": "page", **flags, "title": title}
+
+
+def _show_item(vault: Vault, id: str, s: dict, lines: dict, hide) -> dict:
+    """One id as the app shows it (see `_items`); not memoised here."""
+    flags = {"pinned": id in s["pin"], "muted": id in s["mute"]}
+    if id.startswith("^"):
+        return _show_claim(vault, id, lines.get(id), flags)
+    if id.startswith("me/"):
+        return _show_me(vault, id)
+    return _show_page(vault, id, hide, flags)
+
+
 def _items(vault: Vault, index=None):
     """(item(id), blocks({block: ids}), settings) as the app shows ids: resolved to titles
     now. A private or hidden page (planner.hidden) or a line of a private me/ page shows as
@@ -301,56 +357,10 @@ def _items(vault: Vault, index=None):
     lines = {claim(r["id"]): r for r in claims.rows(vault)}
     seen: dict[str, dict] = {}
 
-    def private_me(page: str) -> bool:
-        try:
-            return is_private(vault.read("me", page))
-        except VaultError:
-            return False
-
     def item(id: str) -> dict:
-        if id in seen:
-            return seen[id]
-        flags = {"pinned": id in s["pin"], "muted": id in s["mute"]}
-        if id.startswith("^"):
-            r = lines.get(id)
-            out = (
-                {"title": PRIVATE, "kind": "claim", "token": token(id), **flags}
-                if r and private_me(r["page"])
-                else {
-                    "id": id,
-                    "kind": "claim",
-                    **flags,
-                    "title": r["text"] if r else "a line no longer there",
-                    "where": f"{r['page']} · {r['section']}" if r else "",
-                }
-            )
-        elif id.startswith("me/"):
-            out = (
-                {"title": PRIVATE, "kind": "me"}
-                if private_me(id[3:])
-                else {"id": id, "kind": "me", "title": ME_TITLES.get(id, id)}
-            )
-        else:
-            note = None
-            for kind in Vault.KIND_DIRS:
-                try:
-                    note = vault.read(kind, id)
-                    break
-                except VaultError:
-                    continue
-            if note is not None and (is_private(note) or id in hide):
-                out = {"title": PRIVATE, "kind": "page", "token": token(id), **flags}
-            else:  # shortcut: a browse site page (browse/sites/) is not looked up; its id shows
-                out = {
-                    "id": id,
-                    "kind": "page",
-                    **flags,
-                    "title": str(note.fields.get("title") or id)
-                    if note
-                    else f"{id} (not found now)",
-                }
-        seen[id] = out
-        return out
+        if id not in seen:
+            seen[id] = _show_item(vault, id, s, lines, hide)
+        return seen[id]
 
     def blocks(d, why: dict | None = None) -> list[dict]:
         return _blocks(item, d, why)
