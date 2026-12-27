@@ -819,14 +819,16 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # gemini wave (26 Dec: wrong words, Needs Undo, update confirm, glass tints, CSS batch,
 # welcome, brain frame):
 # 1,227,677 measured, cap +2 KB.
-CODE_CAP = 1_229_700
+# 27 Dec UI rows and the int2 merge: 1,235,327 measured, cap +2 KB.
+CODE_CAP = 1_237_400
 # P1-04: snapshot 1,336,008 measured, cap +2 KB.
 # Wave Z: snapshot 1,338,956 measured, cap +2 KB.
 # P1-14: snapshot 1,350,400 measured, cap +2 KB.
 # gemini wave (26 Dec: wrong words, Needs Undo, update confirm, glass tints, CSS batch,
 # welcome, brain frame):
 # 1,404,213 measured, cap +2 KB.
-SNAPSHOT_CAP = 1_406_300
+# 27 Dec UI rows and the int2 merge: 1,411,863 measured, cap +2 KB.
+SNAPSHOT_CAP = 1_413_900
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -869,7 +871,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # gemini wave (26 Dec: wrong words, Needs Undo, update confirm, glass tints, CSS batch,
 # welcome, brain frame):
 # 1,802,763 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_804_800
+# 27 Dec UI rows and their Hindi terms (int2 merge): 1,812,940 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_815_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
