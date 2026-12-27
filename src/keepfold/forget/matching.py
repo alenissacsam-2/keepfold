@@ -7,6 +7,7 @@ files, no vault."""
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator
 
 from keepfold.vault import Vault
@@ -182,11 +183,13 @@ def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
     between its words; each page in `refs` ({`<folder>/<id>`: kind}) never as a substring, only
     in its link forms ([[id]], [[id|...]], [[id#...]], <folder>/<id>, and `<kind> <id>` as
     session notes name it) and, with `exact`, as a whole string, case as written."""
+    # a name typed in NFC or NFD matches either way (the file keeps the form it had)
+    forms = {f for t in texts if t for f in (unicodedata.normalize(n, t) for n in ("NFC", "NFD"))}
     alts = [
         (rf"(?<!{WORD})" if _edge(t[0]) else "")
         + r"\s+".join(map(re.escape, t.split(" ")))
         + (rf"(?!{WORD})" if _edge(t[-1]) else "")
-        for t in sorted(filter(None, texts), key=len, reverse=True)
+        for t in sorted(forms, key=len, reverse=True)
     ]
     for ref, kind in (refs or {}).items():
         folder, _, pid = ref.rpartition("/")

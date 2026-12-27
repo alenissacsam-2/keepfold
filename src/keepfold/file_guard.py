@@ -64,6 +64,10 @@ _GIT_HISTORY = re.compile(
 _WRITE_WORD = re.compile(
     r"(?<![\w.-])(?:rm|del|sed\s+-i|set-content|remove-item)(?![\w-])|(?<![\d&])>", re.IGNORECASE
 )
+# the commands that switch the guard off, copy the vault out or bring a zip back: not for an agent
+_KEEPFOLD_CLI = re.compile(
+    r"""\bkeepfold(?:\.exe)?['"]?\s+(?:guard|backup|export|restore)\b""", re.IGNORECASE
+)
 _MD_WORD = re.compile(r"""[^\s'"<>|;&()]+\.md\b""", re.IGNORECASE)
 _TOKEN_HEADER = (
     "x-keepfold-token"  # the local app's API key: a command that sends it acts as the app
@@ -213,7 +217,9 @@ def _guard_files() -> tuple[str, ...]:
 
 def _shell_hits(command: str, root: str, cwd: str) -> bool:
     flat = os.path.normcase(command).replace("\\", "/")  # normcase turns / into \ on Windows
-    if any(n in flat for n in ("file-guard.on", "config.yaml")) and _WRITE_WORD.search(flat):
+    if _KEEPFOLD_CLI.search(command) or (
+        any(n in flat for n in ("file-guard.on", "config.yaml")) and _WRITE_WORD.search(flat)
+    ):
         return True
     if _GIT_HISTORY.search(flat) and (root.replace("\\", "/") in flat or _under(_norm(cwd), root)):
         return True

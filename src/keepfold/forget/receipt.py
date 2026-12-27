@@ -251,6 +251,17 @@ def _mentions_left(vault: Vault, pat, idx, own: set[str], refs) -> list[str]:
     ]
 
 
+def _unread_left(unread: int) -> list[str]:
+    """The `left` line for the files a sweep could not read (none: nothing)."""
+    if not unread:
+        return []
+    return [
+        f"{unread} file{'s' * (unread != 1)} in .keepfold or your Keepfold pages could not be "
+        "read (not UTF-8 text, or damaged JSON), so Keepfold could not check them; they may "
+        "still hold it. Open them yourself, or delete the damaged ones."
+    ]
+
+
 def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> dict:
     """The receipt of a forget: {what, removed (counts), notes, left, rules}. Takes the index
     store, its unscrubbed count and the ledger count out of `removed` (`_finish` and the
@@ -260,6 +271,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
     stuck = removed.pop("index_left", 0)
     held = removed.pop("tombstone", 0)
     fresh = removed.pop("orphans_left", 0)
+    unread = removed.pop("unread", 0)
     removed = {**removed, "rules": len(rules)}
     own, chat = matching._texts(target.texts, target.names, target.more, target.known)
     pat = matching._pattern(own, target.refs)
@@ -286,6 +298,7 @@ def _receipt(removed: dict, vault: Vault, target: scope.Forgotten, rules=()) -> 
             f"{fresh} temp file{'s' * (fresh != 1)} of a write still running hold it; they are "
             "deleted by the next forget once they are over 10 minutes old."
         )
+    left += _unread_left(unread)
     if stuck:
         left.append(STUCK_INDEX)
     if idx is not None:  # its file closed (opened again on use): a restore moves this folder

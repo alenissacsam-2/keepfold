@@ -93,3 +93,18 @@ def test_cli_dry_run_prints_and_keeps_the_page(root):
     assert result.exit_code == 0, result.output
     assert "Dry run, nothing changed" in result.output
     assert (root / "problems" / f"{PAGE}.md").exists()
+
+
+def test_dry_run_lists_unreadable_files_and_old_dashboard_backups(root):
+    """Files the walk cannot read show in `left`, an old dashboard backup holding the text is
+    a planned change, and nothing is written."""
+    _seed(root)
+    (root / ".keepfold" / "bad.json").write_bytes(b"\xff\xfe{not json")
+    back = root / ".keepfold" / "backups"
+    back.mkdir(parents=True, exist_ok=True)
+    (back / "dashboard-old.html").write_text(f"<p>{CANARY}</p>", encoding="utf-8")
+    before = _tree(root)
+    out = forget.dry_run(Vault(root), PAGE)
+    assert _tree(root) == before
+    assert any("could not be read" in ln for ln in out["left"])
+    assert any(r["where"].endswith("dashboard-old.html") for r in out["rows"])

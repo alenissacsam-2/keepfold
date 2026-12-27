@@ -5,6 +5,7 @@ into place."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 import zipfile
@@ -25,6 +26,13 @@ __all__ = (
 )
 
 
+# git's own config, hooks and info/ are never unpacked: a crafted zip could plant a filter, a
+# gpg.program, a core.sshCommand or a hook there that runs at the next vault commit. `.git` as a
+# file (`gitdir: elsewhere`) would point git at another repo's config. `_git_defaults` writes
+# the identity and the pre-push block again after the unpack.
+_GIT_CODE = re.compile(r"\.git(?:$|/(?:config(?:\.worktree)?|hooks|info)(?:$|/))")
+
+
 def _chat_members(infos) -> list[zipfile.ZipInfo]:
     return [
         i
@@ -42,6 +50,8 @@ def _unpack_name(i: zipfile.ZipInfo, chats_back: list[zipfile.ZipInfo]) -> str |
     if i.filename == paths.KEYS_MEMBER:
         return None
     name = i.filename
+    if _GIT_CODE.match(name.replace("\\", "/").casefold()):
+        return None
     if name.casefold().startswith(f"{paths.EXTRA_DIR}/"):
         return f"{paths.CHAT_DIR}/{name[len(paths.CHATS_PREFIX) :]}" if i in chats_back else None
     return name
@@ -158,6 +168,10 @@ def restore(
             ledger_from=ledger_from,
             warn=warn,
         )
+    if (dest / ".git").is_dir():  # the zip's config and hooks were dropped: write ours
+        from keepfold.cli.scaffold import _git_defaults, _InitLog
+
+        _git_defaults(dest, Vault(dest), _InitLog())
     if applied:
         from keepfold import forget
 

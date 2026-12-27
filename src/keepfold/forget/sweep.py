@@ -152,6 +152,7 @@ def _sweep_own_pages(
     mine = [
         *(root / f for f in OWN_FILES),
         *(p for d in OWN_DIRS for p in (root / d).rglob("*.md")),
+        *(root / ".keepfold" / "backups").glob("dashboard*.html"),  # the old dashboard's copies
     ]
     chat_pages = [*(p for d in CHAT_DIRS for p in (root / d).glob("*.md")), *ledger_pages]
     pairs = [(p, targets.pat) for p in mine]
@@ -273,6 +274,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     Counts. A dry run (`plan`) changes nothing and skips the queued log rows of this process
     (they are in memory until written)."""
     ledger = chat_stores._ledger_pages(vault)  # before the events are rewritten: a warm parse
+    scrub.UNREAD[0] = 0
     out = {"events": _sweep_events(vault, event, targets.needles, plan=plan)}
     out["pages"] = _sweep_own_pages(vault, targets, ledger, plan)
     if plan is None:
@@ -281,6 +283,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     out |= _sweep_orphans(vault, targets, plan)
     if targets.chat_pat is not None:
         out.update(_sweep_chats(vault, targets.chat_pat, targets.chat_needles, plan=plan))
+    out["unread"] = scrub.UNREAD[0]
     return {k: n for k, n in out.items() if n}
 
 
@@ -295,6 +298,7 @@ def _sweep_page(vault: Vault, p: Path, pat: re.Pattern, plan: list | None = None
     try:
         text = p.read_bytes().decode("utf-8")
     except OSError, UnicodeDecodeError:
+        scrub.unread()
         return False
     if change(text) == text:
         return False
@@ -321,7 +325,8 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles, *, plan: list | Non
             if needles is not None and not any(n in raw.casefold() for n in needles):
                 return None
             data = json.loads(raw)
-        except OSError, ValueError:
+        except OSError, ValueError:  # UnicodeDecodeError is one
+            scrub.unread()
             return None
         return None if (out := scrub._scrub(data, pat, hashes)) == data else out
 

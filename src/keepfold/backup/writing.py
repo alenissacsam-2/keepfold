@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 import zipfile
 from collections.abc import Callable
-from contextlib import closing, suppress
+from contextlib import ExitStack, closing, suppress
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -53,19 +53,40 @@ def _hidden(root: Path) -> set[str]:
     return planner.hidden(v, Catalog.load(v))
 
 
-def _add(z: zipfile.ZipFile, p: Path, root: Path, hide: set[str] = frozenset()) -> bool:
+def _add(
+    z: zipfile.ZipFile,
+    p: Path,
+    root: Path,
+    hide: set[str] = frozenset(),
+    words: tuple[str, ...] = (),
+) -> bool:
     """Zip `p`; False when it vanished since the walk (a lock, a -journal, a sync tool's temp
     file). Any other error, a file that exists but cannot be read, still fails the backup. An
-    event log (`hide` non-empty) goes in without the words about the hidden subjects."""
+    event log (`hide` non-empty) goes in without the words about the hidden subjects, and one of
+    Keepfold's own text files (`words` non-empty) without the lines that name one."""
     rel = p.relative_to(root)
     try:
         if hide and rel.parts[0] == "events" and p.suffix == ".jsonl":
             z.writestr(rel.as_posix(), planning.public_events(p.read_bytes(), hide))
+        elif words and _own_text(rel):
+            z.writestr(rel.as_posix(), planning.without_words(p.read_bytes(), words))
         else:
             z.write(p, rel.as_posix())  # stat and open come before any zip entry
     except FileNotFoundError:
         return False
     return True
+
+
+def _add_extra(z: zipfile.ZipFile, p: Path, name: str, words: tuple[str, ...]) -> None:
+    """Zip a file from outside the vault as `name`, minus the lines naming one of `words`."""
+    if words and name in planning.OWN_TEXT:
+        z.writestr(name, planning.without_words(p.read_bytes(), words))
+    else:
+        z.write(p, name)
+
+
+def _own_text(rel: Path) -> bool:
+    return rel.as_posix() in planning.OWN_TEXT or rel.parts[0] in planning.OWN_DIRS
 
 
 def _add_db_snapshot(z: zipfile.ZipFile, db: Path, name: str) -> None:
@@ -104,7 +125,8 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
     which commits take too, so a ref never precedes its objects."""
     root = plan.root
     hide = set() if plan.private else _hidden(root)
-    gone = sum(not _add(z, p, root, hide) for p in plan.files)
+    words = () if plan.private else planning.private_words(root, hide)
+    gone = sum(not _add(z, p, root, hide, words) for p in plan.files)
     for db in plan.dbs:
         if (src := planning.db_source(root, db)).is_file():
             _add_db_snapshot(z, src, db.relative_to(root).as_posix())
@@ -118,7 +140,7 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
         z.writestr(paths.SETTINGS_MEMBER, text)
     for p, name in plan.extra:
         with suppress(FileNotFoundError):  # deleted since the plan
-            z.write(p, name)
+            _add_extra(z, p, name, words)
     if plan.with_chats:
         _add_chats(z, root)
     if gone:
@@ -127,8 +149,11 @@ def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
 
 def _write_plain(tmp: Path, dest: Path, fill: Callable[[zipfile.ZipFile], None]) -> None:
     """Write the zip to `tmp` and move it to `dest`."""
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        fill(z)
+    with open(tmp, "wb") as f:
+        with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+            fill(z)
+        f.flush()
+        os.fsync(f.fileno())  # the old backups go next: the new one must be on disk first
     os.replace(tmp, dest)
 
 
@@ -180,8 +205,27 @@ def backup(
             sealed_files._write_sealed(v, root, dest, dest_dir, sealing, fill=fill, keys=keys)
     finally:
         tmp.unlink(missing_ok=True)
+    _check_new(dest)
     _prune(v, root, dest_dir, reason, sealing=sealing)
     return dest
+
+
+def _check_new(dest: Path) -> None:
+    """Open the new backup `dest` and read every member before any old one is pruned (and its key
+    shredded). A bad one is deleted and raises, and the old backups stay."""
+    from .opening import _open_zip
+
+    try:
+        with ExitStack() as stack:
+            bad = _open_zip(dest, None, None, stack)[0].testzip()
+        if bad is not None:
+            raise paths._refuse(f"{bad!r} in the new backup fails its checksum")
+    except (OSError, zipfile.BadZipFile, VaultError) as e:
+        dest.unlink(missing_ok=True)
+        raise paths._refuse(
+            f"The new backup {dest.name} did not check out ({e}); it was deleted and the older "
+            "backups were kept. Try again."
+        ) from None
 
 
 def backup_for_device(root: Path, dest: Path, recipient: X25519Recipient) -> Path:

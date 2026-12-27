@@ -220,6 +220,7 @@ def _dry_finish(vault: Vault, plan: list, found: dict, target, removed: dict) ->
     """A dry run's end: the removed pages are not swept as pages (the forget takes them whole),
     the index and vector stores are listed as may change (their rows are counted only by a
     forget), and the backups that keep a copy are named as the receipt names them."""
+    unread = removed.pop("unread", 0)
     gone = {str(p) for p in found}
     plan[:] = [r for r in plan if not (r["store"] == "pages" and str(r["path"]) in gone)]
     for store, rel in (("index", ".keepfold/index.db"), ("vectors", ".keepfold/vectors.db")):
@@ -229,7 +230,7 @@ def _dry_finish(vault: Vault, plan: list, found: dict, target, removed: dict) ->
         "what": target.what,
         "rows": plan,
         "removed": removed,
-        "left": receipt._backup_left(vault.root),
+        "left": [*receipt._backup_left(vault.root), *receipt._unread_left(unread)],
     }
 
 
