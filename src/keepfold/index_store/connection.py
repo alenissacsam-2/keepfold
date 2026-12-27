@@ -195,6 +195,8 @@ class _ConnectionMixin:
         self._fold_on, self._fold_last = False, None
         self._hot_armed = False
         self.hot.drop_caches()
+        if self.variants is not None:
+            self.variants.clear()
 
     def _create(self, db: sqlite3.Connection) -> bool:
         """The empty schema; False when another process made it first."""

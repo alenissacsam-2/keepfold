@@ -116,6 +116,9 @@ class IndexStore(
         # writes in `hot_chg` and `recent` (read when it begins, under the write lock)
         self.hot = hot.Hot(self)
         self._hot_armed = False
+        # the Latin spelling map (keepfold.semantic.variants.SurfaceMap), made by the first query
+        # that wants it; the scan thread keeps it level
+        self.variants: Any = None
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     @staticmethod

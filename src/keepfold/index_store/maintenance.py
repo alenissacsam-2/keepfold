@@ -35,6 +35,8 @@ class _MaintenanceMixin:
                 self._set_meta("gone_floor", self._meta("gen") or "0")
             with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame; forget retries
                 self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+            if self.variants is not None:  # no word of a dropped page stays in the spelling map
+                self.variants.refresh()
 
     def integrity(self) -> bool:
         """SQLite's quick_check, FTS5's integrity-check against the view, and a count of the

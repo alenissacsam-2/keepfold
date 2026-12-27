@@ -12,7 +12,7 @@ from pathlib import Path
 from keepfold import callgate, seams
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault
 
-from . import consts
+from . import consts, surface_map
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +104,7 @@ class _ScannerMixin:
                     callgate.yield_now()  # no lock is held here
                     if hot_more := time.monotonic() >= end:
                         break
+                surface_map.step(self, stop)  # the Latin spelling map, level with the pages
             except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
                 hot_more = False
                 log.warning("index store: hot postings step failed (%s)", type(e).__name__)

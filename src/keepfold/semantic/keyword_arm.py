@@ -11,7 +11,7 @@ from keepfold import translit
 from keepfold.index import PHON_SCRIPT, Index
 from keepfold.textnorm import RUN_RE, WORD_RE, normalize_for_search
 
-from . import query_words
+from . import query_words, variants
 
 __all__ = [
     "_is_roman",
@@ -108,16 +108,28 @@ def _phon_terms(index: Index, query: str, marks: str | None = None) -> list[tupl
     cost of English sound-alikes (card and cart, sleep and slip). `marks`: the gate (`_marks`),
     decided by the caller from the text the user typed (a parsed topic has lost its function
     words); None: decided from `query`."""
-    out = []
+    return list(_phon_items(index, query, marks))
+
+
+def _phon_items(
+    index: Index, query: str, marks: str | None = None
+) -> dict[tuple[str, str], list[str]]:
+    """`_phon_terms` with, for each term, the words of the query that may meet spelling variants
+    (`variants.eligible`) in it: the variant path (`variants.hits`) takes the place of the
+    skeleton match of a Latin word, so with it on that match is not in the term."""
+    out: dict[tuple[str, str], list[str]] = {}
     if marks is None:
         marks = _marks(query)
     for w in query_words._words(query):
         script = translit.INDIC.search(w)
+        var = not script and variants.ARM != "A" and variants.eligible(w, query)
         for s in WORD_RE.findall(translit.skeleton(w)):
             if RUN_RE.search(s):  # Han and Thai have no sound skeleton: the han columns cover them
                 continue
-            out.append(_phon_term(index, w, s, script, marks))
-    return list(dict.fromkeys(out))
+            words = out.setdefault(_phon_term(index, w, s, script, marks, var=var), [])
+            if var and w not in words:
+                words.append(w)
+    return out
 
 
 def _keys(word: str, skeleton: str, script, marks: str) -> list[tuple[str, str]]:
@@ -150,13 +162,16 @@ def _phw_match(word: str, skeleton: str, variant: bool, keys: list[str], marks: 
     return " OR ".join(terms)
 
 
-def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tuple[str, str]:
+def _phon_term(
+    index: Index, word: str, skeleton: str, script, marks: str, *, var: bool = False
+) -> tuple[str, str]:
     """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
     word in Devanagari or Malayalam, `marks` is the query's gate (`_marks`). The consonant key
     (`translit.cons_key`) of `KEY_MARK` is ORed into the phon match, so it meets an Urdu page's
     key and adds no term of its own; the `ARABIC_MARK` keys of a Latin word go into the phw match,
     where a Persian, Arabic or Arabizi page's are, as do an Arabic-script word's keys (a Hindi
-    page's too)."""
+    page's too). `var`: the word meets other spellings through `variants.hits`, per page, so the
+    skeleton match of Latin words (the df == 0 path) is left out."""
     t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
     keys = _keys(word, skeleton, script, marks)
     # whether the keyword arm has no page for the word: asked once, and only when it decides
@@ -168,7 +183,7 @@ def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tu
         )
         and not index.fts_any(" OR ".join(query_words._quoted([word])))
     )
-    variant = len(skeleton) >= translit.VARIANT_MIN and (script or unseen)
+    variant = len(skeleton) >= translit.VARIANT_MIN and (script or unseen) and not var
     terms = [t]
     if variant and not script:
         terms.append(f'latin : "{skeleton}"')
@@ -199,7 +214,10 @@ def _cover(
         return {i for i, _ in index.phon_match(match)}
 
     hits = (
-        [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query, marks)]
+        [
+            ids("phon", p) | ids("phw", w) | {i for v in vs for i in variants.hits(index, v)}
+            for (p, w), vs in _phon_items(index, query, marks).items()
+        ]
         if phon
         else [ids("fts", t) for t in query_words._terms(query)]
     )
@@ -232,13 +250,32 @@ def _phonetic(index: Index, query: str, marks: str | None = None) -> dict[str, f
     and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)
     `marks` as in `_phon_terms`."""
     s: dict[str, float] = {}
-    for p, w in _phon_terms(index, query, marks):
+    items = _phon_items(index, query, marks)
+    for p, w in items:
         hit = dict(index.phon_match(p))
         for i, b in index.phw(w) if w else ():
             hit.setdefault(i, b)
         for i, b in hit.items():
             s[i] = s.get(i, 0.0) - b
-    return _top_one(s)
+    return _with_variants(index, _top_one(s), {v for vs in items.values() for v in vs})
+
+
+def _with_variants(index: Index, arm: dict[str, float], words) -> dict[str, float]:
+    """`arm` with the pages that spelling variants of `words` add (`variants.hits`): their BM25
+    summed and scaled to the best, times `variants.W_VAR`, added to the page's value; the arm is
+    scaled down when a page then passes 1. No variant page: `arm` as it is."""
+    var: dict[str, float] = {}
+    for w in words:
+        for i, b in variants.hits(index, w).items():
+            var[i] = var.get(i, 0.0) + b
+    top = max(var.values(), default=0.0)
+    if top <= 0:
+        return arm
+    out = dict(arm)
+    for i, b in var.items():
+        out[i] = out.get(i, 0.0) + variants.W_VAR * b / top
+    peak = max(out.values())
+    return {i: v / peak for i, v in out.items()} if peak > 1 else out
 
 
 def phonetic_ids(index: Index, query: str, typed: str) -> list[str]:
