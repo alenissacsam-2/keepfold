@@ -52,7 +52,7 @@ export default function List({ D }: { D: BrainData }) {
       </div>
       <div className="bk-table k-tile">
         <table>
-          <caption className="visually-hidden">{t('Every cluster and memory')}</caption>
+          <caption className="visually-hidden">{clusters ? t('Every cluster') : t('Every memory')}</caption>
           <thead>
             <tr>
               {cols.map(([by, word]) => {
