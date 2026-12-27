@@ -515,6 +515,24 @@ def test_the_cap_fits_the_largest_legal_call():
     assert len(json.dumps(call).encode("utf-8")) + 1 <= brain_mcp.LINE_MAX
 
 
+def test_the_cap_fits_two_full_pages_in_one_call():
+    """The worst legal call carries raw_text and the resource's summary, each a full page of
+    control bytes (six bytes escaped as \\u00XX): two pages escaped, not one, must fit LINE_MAX."""
+    from keepfold.vault.errors import MAX_PAGE_BYTES
+
+    full = "\x01" * MAX_PAGE_BYTES
+    call = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "keepfold_add",
+            "arguments": {"kind": "resource", "title": "x", "raw_text": full, "fields": {"summary": full}},
+        },
+    }
+    assert len(json.dumps(call).encode("utf-8")) + 1 <= brain_mcp.LINE_MAX
+
+
 # -- real processes -----------------------------------------------------------------------------
 
 
