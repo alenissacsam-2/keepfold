@@ -39,6 +39,8 @@ from itertools import groupby
 from typing import NamedTuple
 
 from keepfold import callgate, langpack
+from keepfold import cascade_anchors as anchors
+from keepfold.cascade_anchors import Df
 
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
 # only guesses of this version
@@ -49,6 +51,11 @@ STALE = ("superseded", "retired")  # semantic.STALE's decision statuses
 DONE = ("done", "dropped")  # a plan with one of these statuses is over: nothing rests on a change
 DEPENDENT_KINDS = ("decision", "project", "track", "note")  # pages that cite a decision
 MAX_NAMED = 2  # tests named in one "(ask)"
+# E-S4 arm B, off by default (today's output). SINGLE_CAP c: a line with no pair anchors on its
+# rarest caseless word when that word's df <= c x N (`Df`, counted over the fold's pages).
+# MIN_SHARED k: a plan must share k dropped names, not one (`shared`). Set by the bench only.
+SINGLE_CAP: float | None = None
+MIN_SHARED = 1
 # a word: letters and digits, plus the Indic signs (vowel marks, virama) `\w` leaves out, so
 # Devanagari and Malayalam words stay whole; the danda (U+0964, U+0965) is punctuation. Meitei
 # Mayek's vowel signs and apun iyek (virama) are marks too (as in `translit.INDIC`)
@@ -102,21 +109,33 @@ def _strong(text: str, m: re.Match) -> bool:
     return not first or w.isupper() or w[1:] != w[1:].lower() or any(c.isdigit() for c in w)
 
 
-def names(text: str) -> set[str]:
+def word_df(notes: dict) -> Df:
+    """The df table of the fold's pages: each page's title and body (`cascade_anchors`)."""
+    bodies = [f"{n.get('title') or ''}\n{n.get('body') or ''}" for n in notes.values()]
+    return anchors.word_df(bodies, _TOKEN)
+
+
+def names(text: str, df: Df | None = None) -> set[str]:
     """The name phrases of a line. Latin: each part of a run of capitalised words and numbers
     (only spaces between) that holds a `_strong` word; a single word of 3+ letters, not a month
     or weekday. Han: each HAN_GRAM-character piece of a Han run with no function character.
     Caseless scripts and lowercase Latin (no capital tells a name from a word): each pair of
     neighbouring words, with nothing between them but spaces, that are neither a stopword
-    (_STOP) nor a number, nor a capitalised name word, casefolded.
-    shortcut: a pair only, so a lone Devanagari or Malayalam word is no name, and _STOP holds
-    English, Hindi and Malayalam only; add words or a language when a world needs it."""
+    (_STOP) nor a number, nor a capitalised name word, casefolded. E-S4 arm B (`df` and
+    SINGLE_CAP set): a line with no such name anchors on its rarest caseless word instead.
+    shortcut: a pair or one rare word; _STOP holds English, Hindi and Malayalam only, and the
+    other packs' stopwords come from `_NOT_NAME`. Add words or a language when a world needs it."""
     tokens = [(m, _strong(text, m), m.group().isdigit()) for m in _TOKEN.finditer(text)]
     out, held = _word_pairs(text, tokens, _NOT_NAME)
     if held and (codes := langpack.engaged([m.group().casefold() for m, _, _ in tokens])):
         out = _word_pairs(text, tokens, latin_not_name(codes))[0]
     for run in _capital_runs(text, tokens):
         out |= _run_names(text, run)
+    if df is not None and SINGLE_CAP is not None and not out:
+        words = [m.group().casefold() for m, strong, num in tokens if not (strong or num)]
+        words = [w for w in words if len(w) >= 2 and w not in _NOT_NAME and not _HAN.search(w)]
+        if one := anchors.rarest(words, df, SINGLE_CAP):
+            out.add(one)
     return out | _han_names(text)
 
 
@@ -206,7 +225,7 @@ def _words(text: str) -> set[str]:
     }
 
 
-def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
+def _goal_words(ps: list[dict], rows: list[dict], df: Df | None = None) -> dict[str, dict]:
     """{word: the premise}: the content words of each live me/goals line that rests on a
     premise of `ps` (`_why`), less the words its newer line still says. A plan sharing one rests
     on that goal and so on the premise (job-to-goal-to-plan: "Staff promotion packet" once "I
@@ -219,7 +238,7 @@ def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
     for p in ps:
         for r in rows:
             t = claims.bare(r["text"])
-            if r["page"] == GOALS and r["status"] == "live" and t != p["new"] and _why(p, t):
+            if r["page"] == GOALS and r["status"] == "live" and t != p["new"] and _why(p, t, df):
                 out |= dict.fromkeys(_words(t) - _words(p["new"] or ""), p)
     return out
 
@@ -232,15 +251,17 @@ def _has(text: str, name: str) -> bool:
     return re.search(rf"(?<!{_WORD}){re.escape(name)}(?!{_WORD})", text, flags) is not None
 
 
-def dropped(old: str, new: str | None) -> set[str]:
+def dropped(old: str, new: str | None, df: Df | None = None) -> set[str]:
     """The names of line `old` that its newer line `new` (None: retired) no longer says."""
-    return {n for n in names(old) if new is None or not _has(new, n)}
+    return {n for n in names(old, df) if new is None or not _has(new, n)}
 
 
 def shared(old: str, gone: set[str], text: str) -> str:
     """The longest name of `gone` (`dropped` from `old`) that `text` says, "" for none; for Han,
     the longest piece of `old` around one ("新加坡工作", not "加坡工")."""
     found = [n for n in gone if _has(text, n)]
+    if MIN_SHARED > 1 and len(found) < MIN_SHARED:  # E-S4 arm B's k; 1 keeps today's rule
+        return ""
     for h in _HAN.findall(old):
         found += [
             h[i:j]
@@ -291,9 +312,9 @@ def premises(rows: list[dict], held: dict | None = None) -> list[dict]:
     return out
 
 
-def _why(p: dict, text: str) -> tuple[str, str] | None:
+def _why(p: dict, text: str, df: Df | None = None) -> tuple[str, str] | None:
     """("me/<page> changed", the shared name) when `text` says a name premise `p` dropped."""
-    name = shared(p["old"], dropped(p["old"], p["new"]), text)
+    name = shared(p["old"], dropped(p["old"], p["new"], df), text)
     return (f"me/{p['page']} changed", name) if name else None
 
 
@@ -450,8 +471,9 @@ def pages(
     _flag_finished_plans(view, tests, out)
     _flag_edited_citations(view, cites, touched(events), out)
     ps = [p for p in premises(rows, held) if p["page"] in notes]  # a withheld page is none
-    _flag_by_name(view, ps, out)
-    _flag_by_goal_word(view, ps, rows, out)
+    df = word_df(notes) if SINGLE_CAP is not None else None  # E-S4 arm B; None = today's rule
+    _flag_by_name(view, ps, out, df)
+    _flag_by_goal_word(view, ps, rows, out, df)
     _flag_by_guess(view, ps, events, out)
     return out
 
@@ -522,7 +544,7 @@ def _flag_finished_plans(view: _View, tests: dict[str, set[str]], out: dict) -> 
             out[t] = (f"{named} {'is' if len(done) == 1 else 'are'} done", "")
 
 
-def _flag_by_name(view: _View, ps: list[dict], out: dict) -> None:
+def _flag_by_name(view: _View, ps: list[dict], out: dict, df: Df | None = None) -> None:
     """Flag each open plan that says a name a changed line of PAGES dropped, unless the plan
     was made on or after the change."""
     for i, n in view.notes.items() if ps else ():
@@ -531,14 +553,17 @@ def _flag_by_name(view: _View, ps: list[dict], out: dict) -> None:
         text = _track_text(n)
         born = view.born.get(i, "")
         if why := next(
-            (w for p in ps if not (p["day"] and born >= p["day"]) and (w := _why(p, text))), None
+            (w for p in ps if not (p["day"] and born >= p["day"]) and (w := _why(p, text, df))),
+            None,
         ):
             out[i] = why
 
 
-def _flag_by_goal_word(view: _View, ps: list[dict], rows: list[dict], out: dict) -> None:
+def _flag_by_goal_word(
+    view: _View, ps: list[dict], rows: list[dict], out: dict, df: Df | None = None
+) -> None:
     """Flag each open plan that shares a word with a live goal resting on a changed line."""
-    gw = _goal_words(ps, rows) if GOALS in view.notes else {}  # a withheld goals page is none
+    gw = _goal_words(ps, rows, df) if GOALS in view.notes else {}  # a withheld goals page: none
     for i, n in view.notes.items() if gw else ():
         if not view.open_track(i, out):
             continue
