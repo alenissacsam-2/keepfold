@@ -88,7 +88,7 @@ def read_ptr(root) -> dict | None:
     p = ptr_path(root)
     key = str(p)
     try:
-        st = p.stat()
+        st = os.stat(key)
     except OSError:
         _cache.pop(key, None)
         return None
