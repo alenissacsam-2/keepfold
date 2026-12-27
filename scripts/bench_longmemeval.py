@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -73,6 +74,11 @@ _CID = re.compile(r"[^A-Za-z0-9-]")
 def when(s: str) -> datetime:
     """'2023/05/30 (Tue) 23:40' as a local time (a naive datetime is local to keepfold)."""
     return datetime.strptime(s[:10] + s[-5:], "%Y/%m/%d%H:%M")
+
+
+def half_of(question_id: str) -> str:
+    """The E-TIME split (prereg E-TIME.md, Data): "dev" when the digest's first 8 hex digits are even."""
+    return "dev" if int(hashlib.sha256(question_id.encode("utf-8")).hexdigest()[:8], 16) % 2 == 0 else "held"
 
 
 def sample(
@@ -417,6 +423,12 @@ def _parse_args() -> argparse.Namespace:
         help="E-TIME arm: query.TIME_ARM for the whole run (docs/benchmarks/prereg/E-TIME.md)",
     )
     ap.add_argument(
+        "--half",
+        choices=("all", "dev", "held"),
+        default="all",
+        help="E-TIME split: dev if the first 8 hex digits of sha256(question_id) are even, else held",
+    )
+    ap.add_argument(
         "--abs",
         choices=("all", "only", "none"),
         default="all",
@@ -515,6 +527,8 @@ def main() -> None:
     query.TIME_ARM = a.time
     with a.data.open(encoding="utf-8") as f:
         every = json.load(f)
+    if a.half != "all":
+        every = [q for q in every if half_of(q["question_id"]) == a.half]
     qs = sample(every, a.limit, a.seed, types, a.abs)
     del every
     res = _result(a, qs, _run_questions(a, qs), types)
