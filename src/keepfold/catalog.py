@@ -467,75 +467,121 @@ class Catalog:
         """Make the catalog agree with the domain, area and concept notes; never deletes."""
         self._reload()
         report: dict[str, list[str]] = {k: [] for k in SYNC_KEYS}
+        notes = self._live_notes()
+        changed, adopted = False, {}
+        for kind in KINDS:  # parents first, so a hand-made area can hold a hand-made concept
+            # cumulative on purpose: once the catalog changed, every later kind reindexes it
+            changed = self._sync_kind(kind, notes, report, adopted) or changed
+            if changed:
+                self._index()  # the next kind looks up these as parents
+        self._link_requires(adopted)
+        self._materialise_missing(notes, report)
+        if changed:
+            self._save()
+        return report
+
+    def _live_notes(self) -> dict[str, tuple[str, dict]]:
+        """Id -> (kind, fields) for every note that belongs in the catalog."""
         notes = {}
         for kind in KINDS:
             for note in read_notes(self.vault, kind):
+                # merge and retire took a note out of the catalog
                 if "merged_into" not in note.fields and note.fields.get("status") != RETIRED:
-                    # merge and retire took it out of the catalog
                     notes[note.id] = (kind, note.fields)
-        changed, adopted = False, {}
-        for kind in KINDS:  # parents first, so a hand-made area can hold a hand-made concept
-            for id, (k, f) in notes.items():
-                if k != kind:
+        return notes
+
+    def _sync_kind(self, kind: str, notes: dict, report: dict, adopted: dict) -> bool:
+        """Adopt or update the catalog entries of one kind; True when any of them changed."""
+        changed = False
+        for id, (k, f) in notes.items():
+            if k != kind:
+                continue
+            e = self.entries.get(id)
+            if e and e.kind != kind:
+                report["skipped"].append(f"{id}: the catalog has it as a {e.kind}")
+                continue
+            parent = None
+            if kind != "domain":  # only areas and concepts have a parent to check
+                parent = self._sync_parent(kind, id, f, e)
+                want = PARENT_KIND[kind]
+                if parent not in self.entries or self.entries[parent].kind != want:
+                    report["skipped"].append(
+                        f"{id}: parent {parent or '(none)'} is not a known {want}"
+                    )
                     continue
-                e = self.entries.get(id)
-                if e and e.kind != kind:
-                    report["skipped"].append(f"{id}: the catalog has it as a {e.kind}")
-                    continue
-                parent = None
-                if kind != "domain":
-                    parent = (_edge_targets(f.get("parent")) or [None])[0]
-                    if parent is None and e:
-                        parent = e.parent
-                    elif parent is None and kind == "area":  # areas/<domain>.<slug>.md
-                        parent = str(f.get("domain") or id.partition(".")[0])
-                    want = PARENT_KIND[kind]
-                    if parent not in self.entries or self.entries[parent].kind != want:
-                        report["skipped"].append(
-                            f"{id}: parent {parent or '(none)'} is not a known {want}"
-                        )
-                        continue
-                title = str(f.get("title") or (e.title if e else id))
-                areas = []
-                if kind == "concept":  # frontmatter wins: no `areas` means none
-                    areas = [
-                        a
-                        for a in dict.fromkeys(_edge_targets(f.get("areas") or []))
-                        if a != parent and getattr(self.entries.get(a), "kind", "") == "area"
-                    ]
-                if e is None:
-                    mine = f.get("aliases") or []
-                    mine = _strs(mine if isinstance(mine, list) else [mine])
-                    domain = self.entries[parent].domain if parent else id
-                    node = _node_of(Entry(id, kind, title, mine, parent, domain, [], areas))
-                    self._attach(node, parent)
-                    adopted[id] = (node, f)
-                    report["adopted"].append(id)
-                elif (e.title, e.parent, e.areas) != (title, parent, areas):
-                    seq, node = self._node(id)
-                    node["title"] = _to_yaml(title)
-                    if areas or "areas" in node:
-                        node["areas"] = _to_yaml(areas)
-                    if parent != e.parent:
-                        seq.remove(node)
-                        self._attach(node, parent)
-                    report["updated"].append(id)
-                else:
-                    continue
-                changed = True
-            if changed:
-                self._index()  # once per kind: the next kind looks up these as parents
-        for id, (node, f) in adopted.items():  # requires last: they may name later adoptions
+            title = str(f.get("title") or (e.title if e else id))
+            areas = self._sync_areas(f, parent) if kind == "concept" else []
+            if e is None:
+                node = self._adopt(id, kind, f, parent)
+                adopted[id] = (node, f)
+                report["adopted"].append(id)
+            elif (e.title, e.parent, e.areas) != (title, parent, areas):
+                self._update_entry(id, e, title, parent, areas)
+                report["updated"].append(id)
+            else:
+                continue
+            changed = True
+        return changed
+
+    def _sync_parent(self, kind: str, id: str, f, e: Entry | None) -> str | None:
+        """The parent a note syncs under: its own `parent`, else the catalog's, else its domain."""
+        parent = (_edge_targets(f.get("parent")) or [None])[0]
+        if parent is None and e:
+            return e.parent
+        if parent is None and kind == "area":  # areas/<domain>.<slug>.md names its domain
+            return str(f.get("domain") or id.partition(".")[0])
+        return parent
+
+    def _sync_areas(self, f, parent: str | None) -> list[str]:
+        """A concept's extra areas; frontmatter wins, so no `areas` means none."""
+        return [
+            a
+            for a in dict.fromkeys(_edge_targets(f.get("areas") or []))
+            if a != parent and getattr(self.entries.get(a), "kind", "") == "area"
+        ]
+
+    def _adopt(self, id: str, kind: str, f, parent: str | None) -> CommentedMap:
+        """Add a note the catalog does not list yet; returns its new node for the requires pass."""
+        title = str(f.get("title") or id)
+        areas = self._sync_areas(f, parent) if kind == "concept" else []
+        mine = f.get("aliases") or []
+        mine = _strs(mine if isinstance(mine, list) else [mine])
+        domain = self.entries[parent].domain if parent else id
+        node = _node_of(Entry(id, kind, title, mine, parent, domain, [], areas))
+        self._attach(node, parent)
+        return node
+
+    def _update_entry(self, id: str, e: Entry, title: str, parent: str | None, areas: list) -> None:
+        """Rewrite a listed entry's title and areas; move its node when its parent changed."""
+        seq, node = self._node(id)
+        node["title"] = _to_yaml(title)
+        if areas or "areas" in node:  # no areas and none written before: leave the key out
+            node["areas"] = _to_yaml(areas)
+        if parent != e.parent:
+            seq.remove(node)
+            self._attach(node, parent)
+
+    def _link_requires(self, adopted: dict) -> None:
+        """Set `requires` after every adoption: a note may name one adopted in the same pass."""
+        for id, (node, f) in adopted.items():
             if "requires" not in node:  # only concepts have requires
                 continue
-            reqs = []
-            for r in _edge_targets(f.get("requires") or []):
-                try:
-                    reqs.append(self.resolve(r))
-                except VaultError as err:
-                    if err.code != "unknown_concept":
-                        raise
+            reqs = self._resolved_requires(f)
             node["requires"] = _to_yaml([r for r in dict.fromkeys(reqs) if r != id])
+
+    def _resolved_requires(self, f) -> list[str]:
+        """The ids a note's `requires` resolves to; a name with no concept is dropped."""
+        reqs = []
+        for r in _edge_targets(f.get("requires") or []):
+            try:
+                reqs.append(self.resolve(r))
+            except VaultError as err:
+                if err.code != "unknown_concept":
+                    raise
+        return reqs
+
+    def _materialise_missing(self, notes: dict, report: dict) -> None:
+        """Write a note for each catalog entry that has none yet."""
         for e in list(self.entries.values()):
             try:
                 if e.id in notes or self.vault.path_for(e.kind, e.id).is_file():
@@ -545,9 +591,6 @@ class Catalog:
                 report["skipped"].append(f"{e.id}: {err}")
                 continue
             report["materialised"].append(e.id)
-        if changed:
-            self._save()
-        return report
 
     def alias(self, id: str, alias: str) -> None:
         alias = str(alias).strip()
