@@ -95,9 +95,9 @@ def test_the_language_setting_switches_a_cli_error(monkeypatch):
     assert cli_error().startswith(english)
     monkeypatch.setenv("KEEPFOLD_LANG", "hi")
     hindi = cli_error()
-    assert hindi.startswith("त्रुटि (invalid_argument): कोई वॉल्ट तय नहीं है;")
+    assert hindi.startswith("त्रुटि (invalid_argument): कोई नोट्स फ़ोल्डर तय नहीं है;")
     monkeypatch.setenv("KEEPFOLD_LANG", "ml")
-    assert cli_error().startswith("പിശക് (invalid_argument): വോൾട്ട് സജ്ജമാക്കിയിട്ടില്ല;")
+    assert cli_error().startswith("പിശക് (invalid_argument): നോട്ട്സ് ഫോൾഡർ സജ്ജമാക്കിയിട്ടില്ല;")
 
 
 def test_a_fixed_cli_line_follows_the_language(root, monkeypatch):
