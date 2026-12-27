@@ -1,6 +1,6 @@
 """What each route mixin may assume `self` is, for the type checker only.
 
-`App` (server/application.py) is the route mixins plus the state and helpers that are not tied to
+`App` (in the server package) is the route mixins plus the state and helpers that are not tied to
 a page. The mixins use that state (`self.root`, `self.jobs`, `self.reviewing`, ...) and helpers
 (`self.need_root()`, `self.kept(...)`); `AppHost` declares them with their real types, so a
 misspelt one is an error. Calls from one mixin to another (`self._home()`, `self._with_core()`)
@@ -18,9 +18,10 @@ if TYPE_CHECKING:
     from typing import Any
 
     from keepfold.app.desktop.window import Desktop
-    from keepfold.app.server.jobs import Jobs
     from keepfold.askfile import Store
     from keepfold.vault.handle import Vault
+
+    from ..server.jobs import Jobs  # for the checker only: no run-time import of the server
 
     class AppHost:
         """The members of `App` that its route mixins use."""
