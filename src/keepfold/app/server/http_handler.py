@@ -17,7 +17,7 @@ import unicodedata
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import PurePosixPath
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 from keepfold import i18n, update
 from keepfold.app import actions, status
@@ -241,12 +241,14 @@ class _Handler(BaseHTTPRequestHandler):
     def _hand_over(self, url) -> None:
         """302 to `url`'s own address without `t` and `o`, with the session key as the HttpOnly,
         SameSite=Strict cookie."""
-        rest = "&".join(
-            f"{k}={v}"
-            for k, vs in parse_qs(url.query, keep_blank_values=True).items()
-            if k not in ("t", "o")
-            for v in vs
-        )
+        rest = urlencode(
+            {
+                k: vs
+                for k, vs in parse_qs(url.query, keep_blank_values=True).items()
+                if k not in ("t", "o")
+            },
+            doseq=True,
+        )  # re-encoded, so a decoded CR or LF in a value cannot split the header
         jar = SimpleCookie()
         jar[self._cookie_name()] = self.app.session_token
         jar[self._cookie_name()].update({"httponly": True, "samesite": "Strict", "path": "/"})

@@ -14,7 +14,7 @@ import sys
 import threading
 from importlib.metadata import version as _version
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, get_args
 
 import anyio
 
@@ -28,6 +28,7 @@ from keepfold import (
     mcp_resources,
     prefetch,
     profiles,
+    render,
     seams,
     taint,
     tombstone,
@@ -63,6 +64,7 @@ from keepfold.tools.client import client_name
 from keepfold.tools.hints import ERROR_NEXT
 from keepfold.tools.keepfold import Keepfold
 from keepfold.tools.limits import ROLES
+from keepfold.tools.study import StartMode
 from keepfold.vault import Vault, VaultError
 
 READY_WAIT = 120  # seconds a tool call waits for the start-up index build
@@ -388,7 +390,8 @@ def _add_prompt(server: MCPServer) -> None:
 
     @server.prompt(name="keepfold", description="Start a Keepfold session.")
     def keepfold(mode: str = "home", topic: str | None = None) -> str:
-        focus = f' and topic "{topic}"' if topic else ""
+        mode = mode if mode in get_args(StartMode) else "home"  # prompt args are free text
+        focus = f' and topic "{render.plain(topic)}"' if topic else ""
         return (
             f'Call keepfold_start with mode "{mode}"{focus}, then follow the /keepfold skill '
             "protocol: show every `display` verbatim and obey the teaching contract."
