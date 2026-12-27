@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 from keepfold import taint
@@ -48,6 +49,7 @@ _WRITERS = {"Write", "Edit", "MultiEdit"}
 _PATH_KEYS = ("file_path", "notebook_path", "path")
 _TRUTHY = {"true", "yes", "y", "on", "1"}  # vault.note.TRUTHY (a test keeps them equal)
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
+_FRONT_CAP = 1 << 20  # bytes read for a page's front matter, so a late `private:` still counts
 _SECRET_HOME = re.compile(  # the same files named through a home shorthand
     r"(?<![\w.-])(~|\$home|\$env:userprofile|%userprofile%)/\.keepfold/(app\.json|keys|sync|team\.json)\b",
     re.IGNORECASE,
@@ -90,7 +92,8 @@ def enabled(cfg: dict) -> bool:
 
 
 def _norm(p) -> str:
-    return os.path.normcase(str(Path(p).expanduser().resolve()))
+    s = os.path.normcase(str(Path(p).expanduser().resolve()))
+    return s.lower() if sys.platform == "darwin" else s  # macOS folds case like Windows does
 
 
 def _under(p: str, d: str) -> bool:
@@ -103,7 +106,10 @@ def _fields(p: Path) -> dict[str, str] | None:
         return None
     try:
         with p.open("rb") as f:
-            head = f.read(8192).decode("utf-8", "replace")
+            raw = f.read(8192)
+            if raw.startswith(b"---") and b"\n---" not in raw:  # front matter runs on: read more
+                raw += f.read(_FRONT_CAP)
+        head = raw.decode("utf-8", "replace")
     except OSError:
         return None
     fields = {}
@@ -111,6 +117,8 @@ def _fields(p: Path) -> dict[str, str] | None:
         for line in m.group(1).splitlines():
             k, _, v = line.partition(":")
             fields.setdefault(k.strip(), v.split(" #")[0].strip().strip("'\""))
+    elif head.startswith("---"):  # no closing line within the cap: fail closed, as private
+        fields["private"] = "true"
     return fields
 
 

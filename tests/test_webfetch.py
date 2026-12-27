@@ -444,6 +444,13 @@ def test_a_corrupt_gzip_is_a_sentence_not_a_traceback(net):
     assert "could not read" in refused("http://pub.example/e")
 
 
+@pytest.mark.parametrize("enc", ["gzip", "deflate"])
+def test_a_truncated_compressed_body_is_refused(net, enc):
+    raw = gzip.compress(b"hello " * 5000) if enc == "gzip" else zlib.compress(b"hello " * 5000)
+    net.page("/t", raw[: len(raw) // 2], Content_Encoding=enc)
+    assert "could not read" in refused("http://pub.example/t")
+
+
 def test_a_slow_drip_in_the_body_runs_into_the_time_cap(net, monkeypatch):
     monkeypatch.setattr(webfetch, "TOTAL_SECONDS", 1.0)
 

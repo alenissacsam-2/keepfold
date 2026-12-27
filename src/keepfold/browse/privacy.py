@@ -169,7 +169,9 @@ def in_domains(host: str, domains) -> bool:
 
 def _local(host: str) -> bool:
     """A host that is not on the public internet: localhost, a local-network name or address."""
-    if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".lan")):
+    if host == "localhost" or host.endswith(
+        (".localhost", ".local", ".internal", ".lan", ".corp", ".home", ".intranet")
+    ):
         return True
     try:
         ip = ipaddress.ip_address(host.strip("[]"))

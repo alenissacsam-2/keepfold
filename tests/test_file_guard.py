@@ -147,6 +147,26 @@ def test_other_tools_are_not_judged(vault):
     assert call("WebFetch", vault, url="x", file_path=str(vault / ".keepfold/events.jsonl")) == ""
 
 
+def test_a_private_flag_past_the_first_8_kb_of_front_matter_is_read(vault):
+    on(vault)
+    pad = "".join(f"k{i}: v\n" for i in range(2000))  # over 8 KB before the flag
+    late = vault / "notes" / "late.md"
+    late.write_text("---\nid: late\n" + pad + "private: yes\n---\nx\n", encoding="utf-8")
+    assert denied(call("Read", vault, file_path=str(late)))
+
+
+def test_front_matter_that_never_closes_fails_closed(vault):
+    on(vault)
+    cut = vault / "notes" / "cut.md"
+    cut.write_text("---\nid: cut\nbody with no closing line\n", encoding="utf-8")
+    assert denied(call("Read", vault, file_path=str(cut)))
+
+
+def test_paths_compare_case_blind_on_macos(vault, monkeypatch):
+    monkeypatch.setattr(file_guard.sys, "platform", "darwin")
+    assert file_guard._norm(vault / "Notes") == file_guard._norm(vault / "notes")
+
+
 def test_the_truthy_words_match_the_vault_rule():
     assert file_guard._TRUTHY == TRUTHY
 
