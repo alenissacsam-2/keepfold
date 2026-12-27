@@ -14870,6 +14870,15 @@
     ],
     "plural": false
   },
+  "Search saved pages": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Searchable now": {
     "where": [
       "app"
