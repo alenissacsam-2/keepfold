@@ -157,7 +157,7 @@ def test_jobs_one_at_a_time_cancel_and_errors():
         return {"cancelled": job.cancelled.is_set()}
 
     assert jobs.start("A", "s", slow, cancellable=True) == {"job": "A", "seq": 1}
-    with pytest.raises(server.Busy, match="A is still running"):
+    with pytest.raises(server.Busy, match="Waiting for A"):
         jobs.start("B", "s", lambda job: None)
     assert jobs.running()
 
