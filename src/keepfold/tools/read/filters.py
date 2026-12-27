@@ -131,6 +131,16 @@ class PageFilters:
 
         return both
 
+    def _timed(self, q):
+        """E-TIME arms C and D: `q`'s date range as a test on a page id (the cosine floor bypass
+        of `rank`), or None (arms A and B, no range, or a future one)."""
+        from keepfold import query as query_mod  # lazy, as `query` above
+
+        if query_mod.TIME_ARM not in ("C", "D") or q is None or q.between is None:
+            return None
+        notes, paths = self.index._notes, page_paths(self.index)
+        return lambda i: i in notes and q.keeps(self._day_of(i, notes[i], paths.get(i)))
+
     def _q_hits(self, q, hits: list[dict], keep, cap: int, fill=None) -> list[dict]:
         """`hits` (best first) past `keep` (`_q_keep`), topped up past the search's own pool
         when a range or service cut it: keyword hits that pass (index.find filters before its
@@ -200,11 +210,13 @@ class PageFilters:
         had, as `_as_of` folds me/ claims. Held: not a graph neighbour, scoring at least
         HELD_SURE of the best, dated on or before the range's last day, or later but with a
         relative day ("last Tuesday") that lands in the range. The rest follow in score order."""
-        from keepfold import reldates  # lazy, as `query` above
-        from keepfold.query import HELD_SURE
+        from keepfold import query as query_mod  # lazy, as `query` above
+        from keepfold import reldates
 
         end, day, notes = q.end or q.hi, self._hit_day(), self.index._notes
-        cut = HELD_SURE * max((h.get("score") or 0 for h in rows), default=0)
+        # E-TIME arm B and up: no score cut, every dated page on or before the day is held
+        share = query_mod.HELD_SURE if query_mod.TIME_ARM == "A" else 0.0
+        cut = share * max((h.get("score") or 0 for h in rows), default=0)
 
         def held(h: dict) -> bool:
             d = day(h)

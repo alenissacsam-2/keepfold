@@ -81,11 +81,40 @@ def _around(n: int, unit: str, t: date) -> tuple[date, date]:
     return mid - timedelta(days=_PAD[unit]), min(mid + timedelta(days=_PAD[unit]), t)
 
 
+def _week_first() -> int:
+    """The first day of the week, Monday = 0. Monday unless E-TIME arm D (query.TIME_ARM)
+    reads the OS first day (Windows LOCALE_IFIRSTDAYOFWEEK, which counts from Monday too);
+    Monday when unknown."""
+    from keepfold import query  # lazy: query imports this module
+
+    if query.TIME_ARM != "D":
+        return 0
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(8)
+        n = ctypes.windll.kernel32.GetLocaleInfoEx(None, 0x100C, buf, 8)  # LOCALE_IFIRSTDAYOFWEEK
+        return int(buf.value) if n and buf.value.isdigit() and int(buf.value) <= 6 else 0
+    except AttributeError, OSError, ValueError:  # not Windows, or the call is unavailable
+        return 0
+
+
 def _monday(t: date) -> date:
-    return t - timedelta(days=t.weekday())
+    """The first day of `t`'s week (Monday, unless arm D reads the OS week; see `_week_first`)."""
+    return t - timedelta(days=(t.weekday() - _week_first()) % 7)
 
 
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def _next_week(t: date) -> tuple[date, date]:
+    """E-TIME arm D: "next week" is the week after this one; under the other arms it is no date
+    (ValueError: the rule loop tries the next rule)."""
+    from keepfold import query
+
+    if query.TIME_ARM != "D":
+        raise ValueError("next week is arm D only")
+    return _monday(t) + 7 * _D, _monday(t) + 13 * _D
 
 
 def _weekday(m, t: date) -> tuple[date, date]:
@@ -580,6 +609,7 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
     (rf"\b(on|last|this|past)\s+({'|'.join(_WEEKDAYS)})\b", _weekday),
     (r"\bthis\s+week\b", lambda m, t: (_monday(t), t)),
     (r"\blast\s+week\b", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
+    (r"\bnext\s+week\b", lambda m, t: _next_week(t)),
     (r"\bthis\s+month\b", lambda m, t: (t.replace(day=1), t)),
     (r"\blast\s+month\b", _last_month),
     *_IBA,

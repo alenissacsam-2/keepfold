@@ -24,6 +24,10 @@ SORT_SURE = 0.75
 # written by the day it asks about (newest first); the midpoint of the 0.29 chat noise and the
 # 0.40 weakest held value measured on MemLife v5 (15 Dec 2026)
 HELD_SURE = 0.35
+# E-TIME arms (docs/benchmarks/prereg/E-TIME.md): "A" today; "B" the as-of held order with no score
+# cut; "C" B plus the cosine floor bypass for dated pages holding a content term; "D" C plus
+# "next week" and the OS first day of the week (Monday when unknown). Read once per query.
+TIME_ARM = "A"
 # a named service -> (its name, its sites); every site is a "video" one in browse.lists
 SERVICES = (
     (r"you\s*tube|\byt\b|यूट्यूब|യൂട്യൂബ്?", "YouTube", ("youtube.com", "youtu.be")),

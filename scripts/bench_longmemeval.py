@@ -26,12 +26,19 @@ Retrieval only, no reader or judge. Results: .bench/results/longmemeval-<stamp>.
 
     uv run python scripts/bench_longmemeval.py --data .bench/longmemeval/longmemeval_s_cleaned.json
         [--models bm25,bge-small,gemma2] [--limit 150 --seed 0] [--types temporal-reasoning,...]
+        [--time A|B|C|D] [--noans <dir>/dated_noans.jsonl]
+
+`--noans` runs E-TIME's dated no-answer slice (docs/benchmarks/prereg/E-TIME.md, Data) instead of
+the LongMemEval questions: each item asks its month question of its source question's haystack
+(`--data` supplies the haystacks), with no gold session. Its score is the abstention row of the
+report (the recall surface's Abstain share is the one the prereg reads).
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -73,6 +80,16 @@ _CID = re.compile(r"[^A-Za-z0-9-]")
 def when(s: str) -> datetime:
     """'2023/05/30 (Tue) 23:40' as a local time (a naive datetime is local to keepfold)."""
     return datetime.strptime(s[:10] + s[-5:], "%Y/%m/%d%H:%M")
+
+
+def half_of(question_id: str) -> str:
+    """The E-TIME split (prereg E-TIME.md, Data): "dev" when the digest's first 8 hex digits
+    are even."""
+    return (
+        "dev"
+        if int(hashlib.sha256(question_id.encode("utf-8")).hexdigest()[:8], 16) % 2 == 0
+        else "held"
+    )
 
 
 def sample(
@@ -207,6 +224,32 @@ def make_vault(tmp: Path, q: dict) -> tuple[Path, dict[str, str], dict]:
         if src == SOURCE and (pid := chat_import._pid(p)):
             pages[pid] = cids[cid.rpartition("/")[2]]
     return root, pages, counts
+
+
+def noans(every: list[dict], path: Path) -> list[dict]:
+    """The dated no-answer slice as questions: each item is asked of its source question's
+    haystack, dated as that question, with no gold session. The id ends in `_abs`, so the
+    report and summarise count it as an abstention."""
+    by_id = {q["question_id"]: q for q in every}
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        item = json.loads(line)
+        if (src := by_id.get(item["source_question_id"])) is None:
+            raise SystemExit(f"{item['id']}: its source question is not in --data")
+        out.append(
+            {
+                "question_id": f"{item['id']}_abs",
+                "question_type": item["type"],
+                "question": item["q"],
+                "question_date": item["as_of"],
+                "answer": "",
+                "answer_session_ids": [],
+                "haystack_session_ids": src["haystack_session_ids"],
+                "haystack_dates": src["haystack_dates"],
+                "haystack_sessions": src["haystack_sessions"],
+            }
+        )
+    return out
 
 
 def sessions(ids: list[str], pages: dict[str, str]) -> list[str]:
@@ -411,6 +454,25 @@ def _parse_args() -> argparse.Namespace:
     ap.add_argument("--rare", default="off", help="E-RARE arms: off, B, C, comma separated")
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
     ap.add_argument(
+        "--time",
+        default="A",
+        choices=("A", "B", "C", "D"),
+        help="E-TIME arm: query.TIME_ARM for the whole run (docs/benchmarks/prereg/E-TIME.md)",
+    )
+    ap.add_argument(
+        "--half",
+        choices=("all", "dev", "held"),
+        default="all",
+        help="E-TIME split: dev if the first 8 hex digits of sha256(question_id) are even, "
+        "else held",
+    )
+    ap.add_argument(
+        "--noans",
+        type=Path,
+        default=None,
+        help="E-TIME's dated_noans.jsonl: run that slice (--data supplies its haystacks)",
+    )
+    ap.add_argument(
         "--abs",
         choices=("all", "only", "none"),
         default="all",
@@ -464,7 +526,9 @@ def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str])
         "when": f"{datetime.now():%Y-%m-%d %H:%M}",
         "note": NOTE,
         "commit": commit(),
-        "provenance": bench_stats.provenance([a.data], a.models.split(",")),
+        "provenance": bench_stats.provenance(
+            [a.data, *([a.noans] if a.noans else [])], a.models.split(",")
+        ),
         "platform": platform.platform(),
         "data": a.data.name,
         "models": a.models.split(","),
@@ -504,11 +568,20 @@ def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str])
 def main() -> None:
     a = _parse_args()
     types = [t for t in a.types.split(",") if t]
+    from keepfold import query  # E-TIME: one arm per run, read once per query by the product
+
+    query.TIME_ARM = a.time
     with a.data.open(encoding="utf-8") as f:
         every = json.load(f)
-    qs = sample(every, a.limit, a.seed, types, a.abs)
+    if a.noans:
+        qs = noans(every, a.noans)
+    else:
+        if a.half != "all":
+            every = [q for q in every if half_of(q["question_id"]) == a.half]
+        qs = sample(every, a.limit, a.seed, types, a.abs)
     del every
     res = _result(a, qs, _run_questions(a, qs), types)
+    res["time"] = a.time
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"longmemeval-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")

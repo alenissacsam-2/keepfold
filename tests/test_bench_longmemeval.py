@@ -2,6 +2,7 @@
 download, no dataset): the haystack is imported as real chat pages and scored per session."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -120,6 +121,42 @@ def test_two_questions_end_to_end(tmp_path):
     }
     md = b.report(res)
     assert b.NOTE in md and "| fake | recall | 1.000 |" in md
+
+
+def test_the_dated_noans_slice_runs_on_its_source_haystack(tmp_path):
+    """--noans: each item is asked of its source question's haystack, dated as that question,
+    with no gold, and counts as an abstention."""
+    b = _bench()
+    items = [
+        {
+            "id": "dna-001",
+            "q": "Which vehicle did I buy in February 2023?",
+            "as_of": QS[0]["question_date"],
+            "type": "single-session-user",
+            "source_question_id": "q1",
+        },
+        {
+            "id": "dna-002",
+            "q": "Quantum embroidery in June 2023?",
+            "as_of": QS[1]["question_date"],
+            "type": "single-session-user",
+            "source_question_id": "q2_abs",
+        },
+    ]
+    path = tmp_path / "dated_noans.jsonl"
+    path.write_text("\n".join(json.dumps(i) for i in items), encoding="utf-8")
+    qs = b.noans(QS, path)
+    assert [q["question_id"] for q in qs] == ["dna-001_abs", "dna-002_abs"]
+    assert qs[0]["question_date"] == QS[0]["question_date"] and qs[0]["answer_session_ids"] == []
+    assert qs[0]["haystack_session_ids"] == QS[0]["haystack_session_ids"]
+    fake = b.Cached(FakeEmbed())
+    rows = [
+        b.run_question(q, [("fake", semantic.MODEL, fake)], tmp_path / q["question_id"]) for q in qs
+    ]
+    s = b.summarise(rows, {q["question_id"]: q for q in qs}, "fake", "recall")
+    assert s["abstention (_abs)"]["n"] == 2 and s["all"]["n"] == 2
+    with pytest.raises(SystemExit):
+        b.noans([QS[0]], path)  # dna-002's source question is not in --data
 
 
 def test_scores_and_the_stratified_sample():
