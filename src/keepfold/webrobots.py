@@ -98,56 +98,92 @@ class Rules:
 
 
 DENY_ALL = Rules((Rule(False, "/"),))
+_Group = tuple[set[str], list[Rule], float | None]  # User-agent tokens, rules, Crawl-delay
+
+
+def _mine(groups: list[_Group]) -> list[_Group]:
+    """The groups that name our token, else the `*` groups."""
+    return [g for g in groups if PRODUCT in g[0]] or [g for g in groups if "*" in g[0]]
+
+
+class _Parser:
+    """The state of one pass over robots.txt; `parse` feeds it one line at a time."""
+
+    def __init__(self) -> None:
+        """Start with no group open."""
+        self.groups: list[_Group] = []
+        self.sitemaps: list[str] = []
+        self.agents: set[str] = set()  # the open group's User-agent tokens
+        self.rules: list[Rule] = []
+        self.delay: float | None = None
+        self.open_agents = False  # the last line was a User-agent: more of them join the group
+        self.total = 0  # rules kept so far, across groups, against MAX_RULES
+
+    def feed(self, raw: str) -> None:
+        """Take one line: its comment after `#` is dropped, then field and value are split."""
+        line = raw.split("#", 1)[0].strip()
+        field, sep, value = line.partition(":")
+        if not sep:
+            return
+        field, value = field.strip().lower(), value.strip()
+        if field == "user-agent":
+            self._user_agent(value)
+        elif field == "sitemap":
+            self._sitemap(value)
+        elif field in ("allow", "disallow", "crawl-delay"):
+            self._group_line(field, value)
+        # an unknown line neither opens nor closes a group
+
+    def _user_agent(self, value: str) -> None:
+        """Open a new group unless the last line was a User-agent too, then add the token."""
+        if not self.open_agents:
+            if self.agents:
+                self.groups.append((self.agents, self.rules, self.delay))
+            self.agents, self.rules, self.delay = set(), [], None
+        self.agents.add(value.lower())
+        self.open_agents = True
+
+    def _sitemap(self, value: str) -> None:
+        """Keep an absolute Sitemap URL, up to MAX_SITEMAPS; it does not close a group."""
+        if value.lower().startswith(("http://", "https://")) and len(self.sitemaps) < MAX_SITEMAPS:
+            self.sitemaps.append(value[:2048])
+
+    def _group_line(self, field: str, value: str) -> None:
+        """Take an Allow, Disallow or Crawl-delay line for the open group."""
+        self.open_agents = False
+        if not self.agents:
+            return  # a rule before any User-agent belongs to nobody
+        if field == "crawl-delay":
+            self._crawl_delay(value)
+        elif value and self.total < MAX_RULES and len(value) <= MAX_PATTERN and value[0] in "/*":
+            self.rules.append(Rule(field == "allow", _norm(value)))
+            self.total += 1
+
+    def _crawl_delay(self, value: str) -> None:
+        """Keep a finite, non-negative Crawl-delay; the MAX_DELAY cap comes at the end."""
+        try:
+            d = float(value)
+            if 0 <= d < float("inf"):
+                self.delay = d
+        except ValueError:
+            pass
+
+    def finish(self) -> Rules:
+        """Close the open group and merge our groups into the rules."""
+        if self.agents:
+            self.groups.append((self.agents, self.rules, self.delay))
+        mine = _mine(self.groups)
+        merged = tuple(r for g in mine for r in g[1])
+        delays = [g[2] for g in mine if g[2] is not None]
+        return Rules(merged, min(max(delays, default=0.0), MAX_DELAY), tuple(self.sitemaps))
 
 
 def parse(text: str) -> Rules:
     """The rules for our token from robots.txt text. Never raises."""
-    groups: list[tuple[set[str], list[Rule], float | None]] = []
-    sitemaps: list[str] = []
-    agents: set[str] = set()
-    rules: list[Rule] = []
-    delay: float | None = None
-    open_agents = False  # the last line was a User-agent: more of them join the group
-    total = 0
+    p = _Parser()
     for raw in text.lstrip("﻿").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        field, sep, value = line.partition(":")
-        if not sep:
-            continue
-        field, value = field.strip().lower(), value.strip()
-        if field == "user-agent":
-            if not open_agents:
-                if agents:
-                    groups.append((agents, rules, delay))
-                agents, rules, delay = set(), [], None
-            agents.add(value.lower())
-            open_agents = True
-            continue
-        if field == "sitemap":
-            if value.lower().startswith(("http://", "https://")) and len(sitemaps) < MAX_SITEMAPS:
-                sitemaps.append(value[:2048])
-            continue
-        if field not in ("allow", "disallow", "crawl-delay"):
-            continue  # an unknown line neither opens nor closes a group
-        open_agents = False
-        if not agents:
-            continue  # a rule before any User-agent belongs to nobody
-        if field == "crawl-delay":
-            try:
-                d = float(value)
-                if 0 <= d < float("inf"):
-                    delay = d
-            except ValueError:
-                pass
-        elif value and total < MAX_RULES and len(value) <= MAX_PATTERN and value[0] in "/*":
-            rules.append(Rule(field == "allow", _norm(value)))
-            total += 1
-    if agents:
-        groups.append((agents, rules, delay))
-    mine = [g for g in groups if PRODUCT in g[0]] or [g for g in groups if "*" in g[0]]
-    merged = tuple(r for g in mine for r in g[1])
-    delays = [g[2] for g in mine if g[2] is not None]
-    return Rules(merged, min(max(delays, default=0.0), MAX_DELAY), tuple(sitemaps))
+        p.feed(raw)
+    return p.finish()
 
 
 # ---- the cache -------------------------------------------------------------------------------
