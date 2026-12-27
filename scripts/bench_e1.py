@@ -23,6 +23,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -120,7 +121,9 @@ def thresholds(name: str, arm: dict | None):
         return
     old_f, old_c = dict(semantic.FUSION), semantic.MIN_KW_COVER
     try:
-        semantic.FUSION[name] = old_f[name]._replace(floor=arm["floor"], low=arm["low"])
+        with bs.patched(name):
+            row = semantic.fusion()
+        semantic.FUSION[name] = row._replace(floor=arm["floor"], low=arm["low"])
         semantic.MIN_KW_COVER = arm["cover"]
         yield
     finally:
@@ -144,8 +147,9 @@ def heat(t: float | None):
 # ---- the child: one model --------------------------------------------------------------------
 
 
-def got_of(idx, embed, name: str, qs: list[dict], ctx) -> dict[str, list[str]]:
-    with ctx:
+def got_of(idx, embed, name: str, qs: list[dict], arm) -> dict[str, list[str]]:
+    """The ranked ids per question, in the context `arm()` makes (one per run: it is single-use)."""
+    with arm():
         return {r["id"]: r["got"] for r in bs.run(idx, qs, embed, name=name)}
 
 
@@ -160,15 +164,23 @@ def train_stats(got: dict[str, list[str]], train: list[dict]) -> dict:
     }
 
 
-def child(exp: str, key: str) -> dict:
+def question_sets(limit: int = 0) -> tuple[list[dict], list[dict], list[dict]]:
+    """(training, judge, no-answer set); `limit` keeps only the first N of each source file (a
+    smoke run)."""
+    main, held, negs = (
+        bs.load(f)[: limit or None]
+        for f in ("questions.jsonl", "heldout.jsonl", "negatives-5dec.jsonl")
+    )
+    return [q for q in main if is_train(q)], [q for q in main if not is_train(q)] + held, negs
+
+
+def child(exp: str, key: str, limit: int = 0) -> dict:
     import numpy as np
 
     from keepfold import semantic
 
-    docs, main = bs.load("docs.jsonl"), bs.load("questions.jsonl")
-    held, negs = bs.load("heldout.jsonl"), bs.load("negatives-5dec.jsonl")
-    train = [q for q in main if is_train(q)]
-    judge = [q for q in main if not is_train(q)] + held
+    docs = bs.load("docs.jsonl")
+    train, judge, negs = question_sets(limit)
     name = bs.MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-e1-", ignore_cleanup_errors=True) as tmp:
         idx = bs.make_vault(Path(tmp) / "vault", docs)
@@ -181,16 +193,17 @@ def child(exp: str, key: str) -> dict:
 
         semantic.vectors(idx, embed, len(embed(["x"])[0]))
         if exp == "conformal":
-            hand = semantic.FUSION[name]
+            with bs.patched(name):
+                hand = semantic.fusion()
             cal = calibration(idx, embed, name, train)
             arms = conformal_arms(cal, hand.low, semantic.MIN_KW_COVER)
-            ctxs = {label: thresholds(name, a) for label, a in arms.items()}
+            ctxs = {label: partial(thresholds, name, a) for label, a in arms.items()}
             info: dict = {"hand": hand._asdict(), "n_pages": len(cal), "arms": arms}
             fp_rule = True
         else:
-            ctxs = {f"H({t:g})": heat(t) for t in HEAT_TS}
+            ctxs = {f"H({t:g})": partial(heat, t) for t in HEAT_TS}
             info, fp_rule = {}, False
-        a_got = got_of(idx, embed, name, train, contextlib.nullcontext())
+        a_got = got_of(idx, embed, name, train, contextlib.nullcontext)
         table = {"A": train_stats(a_got, train)}
         train_got = {"A": a_got}
         for label, ctx in ctxs.items():
@@ -200,7 +213,7 @@ def child(exp: str, key: str) -> dict:
             label: sum(train_got[label][q["id"]] != a_got[q["id"]] for q in train) for label in ctxs
         }
         picked = pick(exp, table, fp_rule)
-        sets = {"A": contextlib.nullcontext()}
+        sets = {"A": contextlib.nullcontext}
         if picked:
             sets[picked] = ctxs[picked]
         judge_got = {
@@ -353,13 +366,8 @@ def judge_report(res: dict, judge: list[dict], negs: list[dict], n: int) -> tupl
     return lines, all(ok)
 
 
-def report(results: list[dict], exp: str, n: int) -> str:
-    main, held, negs = (
-        bs.load("questions.jsonl"),
-        bs.load("heldout.jsonl"),
-        bs.load("negatives-5dec.jsonl"),
-    )
-    judge = [q for q in main if not is_train(q)] + held
+def report(results: list[dict], exp: str, n: int, limit: int = 0) -> str:
+    _, judge, negs = question_sets(limit)
     out = [f"## {exp}: training and judge, 10,000-draw paired bootstrap seed 0", ""]
     verdicts = {}
     for res in results:
@@ -394,10 +402,16 @@ def main() -> None:
     ap.add_argument("--models", default="bge-small,gemma2")
     ap.add_argument("--n", type=int, default=10000)
     ap.add_argument("--one", help=argparse.SUPPRESS)
-    ap.add_argument("--json", type=Path, help="write the raw child results here")
+    ap.add_argument("--limit", type=int, default=0, help="smoke run: the first N of each set")
+    ap.add_argument("--json", type=Path, help="the raw child results: written after each model")
+    ap.add_argument("--from-json", type=Path, help="only print the report of a saved --json")
     a = ap.parse_args()
     if a.one:
-        print(json.dumps(child(a.exp, a.one)))
+        print(json.dumps(child(a.exp, a.one, a.limit)))
+        return
+    if a.from_json:
+        sys.stdout.reconfigure(encoding="utf-8")
+        print(report(json.loads(a.from_json.read_text("utf-8")), a.exp, a.n, a.limit))
         return
     results = []
     with tempfile.TemporaryDirectory(prefix="keepfold-e1-home-") as home:
@@ -411,7 +425,7 @@ def main() -> None:
         }
         for key in a.models.split(","):
             p = subprocess.run(
-                [sys.executable, __file__, a.exp, "--one", key],
+                [sys.executable, __file__, a.exp, "--one", key, "--limit", str(a.limit)],
                 env=env,
                 stdout=subprocess.PIPE,
                 text=True,
@@ -420,10 +434,10 @@ def main() -> None:
             if p.returncode:
                 raise SystemExit(f"{key}: failed (exit {p.returncode})")
             results.append(json.loads(p.stdout.strip().splitlines()[-1]))
-    if a.json:
-        a.json.write_text(json.dumps(results), encoding="utf-8")
+            if a.json:  # a late failure keeps the models done
+                a.json.write_text(json.dumps(results), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(report(results, a.exp, a.n))
+    print(report(results, a.exp, a.n, a.limit))
 
 
 if __name__ == "__main__":
