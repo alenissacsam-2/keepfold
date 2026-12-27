@@ -293,6 +293,9 @@
   "src/shell/PhoneTabs.tsx": [
     "true"
   ],
+  "src/shell/Sidebar.tsx": [
+    "K"
+  ],
   "src/MascotStory.tsx": [
     "full"
   ],
