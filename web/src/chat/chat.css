@@ -1,10 +1,10 @@
 /* Chat, built on the shell tokens (shell/tokens.css) and the kit. The thread sits straight on the sky: the user's turns are dark bubbles, Keepfold's
    answers matte tiles. The only glass here is the composer, which is the shell's dock frame. Static CSS; nothing is injected at run time. */
 .chat { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "bar bar" "main side"; gap: 22px 28px; align-items: start; }
-/* the bar stays at the top of the view while the thread scrolls: 56 px tall, the message anchors 16 px under it (state.tsx TOP) */
-.chat-bar { grid-area: bar; position: sticky; top: 0; z-index: var(--z-raised); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 56px; background: var(--ground); }
+/* on a wide window (1000 px up, below) the bar stays at the top of the view while the thread scrolls: 56 px tall, the message anchors 16 px under it (state.tsx TOP) */
+.chat-bar { grid-area: bar; z-index: var(--z-raised); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 56px; background: var(--ground); }
 .chat-main { grid-area: main; min-width: 0; }
-.chat-side { grid-area: side; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.chat-side { grid-area: side; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .chat-bar .chat-gap { flex: 1; }
 .chat-bar .k-pill { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 100%; }
 .small { font-size: var(--text-xs); }
@@ -133,8 +133,12 @@
 .ks .composer.chat-dock { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; height: auto; min-height: 62px; padding: 0 9px 0 11px; }
 /* with the Past chats column showing (1000 px up) the composer centres on the thread column: the 300 px column and its 28 px gap come off the page width */
 @media (min-width: 1000px) {
+  .chat-bar { position: sticky; top: 0; }
+  .chat-side { position: sticky; top: 72px; }
   .ks .composer.chat-dock { left: calc(var(--ks-left) + var(--ks-pad) + (100% - var(--ks-left) - 2 * var(--ks-pad) - 328px) / 2); width: min(700px, 100% - var(--ks-left) - 2 * var(--ks-pad) - 328px); }
 }
+/* a focused control never lands under the sticky bar: 72 px is the bar (56) and its 16 px (state.tsx TOP) */
+html:has(.chat) { scroll-padding-top: 72px; }
 .chips:empty { display: none; }
 .chips { padding: 10px 6px 0; }
 .chip-line, .help { margin: 0; font-size: var(--text-xs); color: var(--tx2); }
