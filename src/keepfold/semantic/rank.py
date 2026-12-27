@@ -394,7 +394,7 @@ def _pair_pins(index: Index, query: str, keyword_raw: Mapping[str, float]) -> fr
     best = [i for i, _ in itertools.islice(_best_first(keyword_raw), PAIR_TOP)]
     partners = None
     if PAIR_ARM == "entity" and best:
-        graph.ensure(index._store)
+        graph.ensure_once(index)
         # one seed at a time: `_entities` never returns another seed of the same call
         partners = {s: [p for p, _ in hit_slots._entities(index, [s])[s]] for s in best}
     pages = keyword_arm.pair_pages(index, query, best, fusion_table.MIN_KW_COVER, partners)

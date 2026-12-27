@@ -231,6 +231,12 @@ def ensure(store) -> None:
         log.info("graph fill waits (%s)", type(e).__name__)
 
 
+def ensure_once(index) -> None:
+    """`ensure` once per index generation: a query that asks for the graph twice (the E-S18 pair,
+    then the entity slot) counts the pending pages once; a page added makes a new generation."""
+    index.memo("graph_ensured", lambda: ensure(index._store))
+
+
 def _df(index, keys_: list[str]) -> dict[str, int]:
     """Key -> how many pages `index` shows hold it, counted up to DF_CAP + 1. Kept per store
     generation, graph fill and withheld set: a hub key costs its 51 index steps once."""

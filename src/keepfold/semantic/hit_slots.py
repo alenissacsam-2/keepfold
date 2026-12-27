@@ -142,7 +142,7 @@ def _entity_bridges(
     (the seed's x DECAY x ENTITY_W x the name's weight) and "<seed> (entity)"."""
     bridges: dict[str, _Reached] = {}
     if hops and kept:
-        graph.ensure(index._store)
+        graph.ensure_once(index)
         for seed, got in _entities(index, kept).items():
             _bridge_from(index, seed, got, score, hits, bridges, quiet=quiet, keep=keep)
     return bridges
