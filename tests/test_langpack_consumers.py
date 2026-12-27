@@ -675,3 +675,64 @@ def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():
     own = {"not_after", "weekdays_more", "either", "ahead", "back"}  # keys Bengali has no use for
     assert set(fields["dates"]) == set(langpack.INDEX_DATES) - own
     assert "n_days_ago" not in fields["dates"] and "today" not in fields["dates"]
+
+
+# ---- shared-script lists act only for a picked language (E-NOSTOP') -----------------------------
+
+
+@pytest.fixture
+def picker(monkeypatch):
+    """Set the picker's `languages` in a temp config: patched where `query_words` reads it, so no
+    real ~/.keepfold file is read or written."""
+    from keepfold import taint
+
+    def pick(languages):
+        monkeypatch.setattr(
+            taint, "config", lambda: {} if languages is None else {"languages": languages}
+        )
+
+    return pick
+
+
+HINDI_CREAM = "मलाई कोफ्ता की रेसिपी"  # मलाई: Hindi "cream", Nepali "me" (its stopword)
+BENGALI_LADDER = "মই বাঁশের"  # মই: Bengali "ladder", Assamese "I" (its stopword)
+
+
+def test_a_hindi_question_keeps_a_nepali_word_when_nepali_is_not_picked(picker):
+    picker(["hi"])
+    assert "मलाई" in query_words._words(HINDI_CREAM)
+    picker(["en", "mr"])
+    assert "मलाई" in query_words._words(HINDI_CREAM)
+
+
+def test_a_nepali_question_drops_it_when_nepali_is_picked(picker):
+    picker(["ne"])
+    assert "मलाई" not in query_words._words(HINDI_CREAM)
+    picker(["hi", "ne"])
+    assert "मलाई" not in query_words._words(HINDI_CREAM)
+
+
+@pytest.mark.parametrize("answer", [None, []])
+def test_no_picker_answer_reads_every_shared_script_list_as_before(picker, answer):
+    picker(answer)
+    assert "मलाई" not in query_words._words(HINDI_CREAM)
+    assert "মই" not in query_words._words(BENGALI_LADDER + " notes")
+
+
+def test_a_bengali_question_keeps_an_assamese_word_when_assamese_is_not_picked(picker):
+    picker(["bn"])
+    assert "মই" in query_words._words(BENGALI_LADDER)
+    picker(["as"])
+    assert "মই" not in query_words._words(BENGALI_LADDER + " বাঁশ")
+
+
+def test_the_gate_leaves_pack_frames_and_other_words_alone(picker):
+    picker(["hi"])  # Marathi's "मला" stays Hindi's too: it is in Hindi's own list as well
+    assert query_words._words("मुझे कोफ्ता रेसिपी") == ["कोफ्ता", "रेसिपी"]
+
+
+def test_arm_c_keeps_only_words_every_picked_language_of_the_script_drops(picker, monkeypatch):
+    picker(["hi", "ne"])
+    monkeypatch.setattr(query_words, "SHARED_ARM", "C")
+    assert "मलाई" in query_words._words(HINDI_CREAM)  # Nepali's, not Hindi's
+    assert "है" not in query_words._words("कोफ्ता है रेसिपी")  # both drop it

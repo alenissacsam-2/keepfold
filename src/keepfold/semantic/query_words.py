@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Iterable
 
-from keepfold import idaffix, kokstem, langpack
+from keepfold import idaffix, kokstem, langpack, taint
 from keepfold.index import STOPWORDS, han_terms
 from keepfold.textnorm import HAN_RE, RUN_RE, WORD_RE, normalize_for_search
 
@@ -54,8 +55,9 @@ QUESTION_WORDS |= frozenset(
 # of the eleven Indian packs below is also a word people type in English letters inside an English
 # or Hinglish question, so it leaves only a query that is in that pack (`_roman_engaged`). The
 # Latin packs (Swahili, Indonesian, Vietnamese) add theirs only to a query in their language
-# (`_tables`); Sinhala's romanised words stay read everywhere, as before.
-ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te", "ur", "sat", "mni")
+# (`_tables`). Sinhala's romanised words ("mama", "oya", "mage") are English names too: they are
+# gated like the Indian packs' (E-NOSTOP', 27 Dec 2026).
+ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te", "ur", "sat", "mni", "si")
 # Urdu's romanised stopwords and frames are Roman Hindi's too (ka, kya, mein, "ke baare mein"), so
 # only its own markers (`langpack.roman_own`: imtihan, jumeraat) show a query is Urdu
 # a pack is engaged by this many distinct words of its romanised vocabulary (markers, stopwords
@@ -74,8 +76,69 @@ def _ungated_roman(field: str) -> frozenset[str]:
     return frozenset(w for c, ws in got.items() if c not in ROMAN_PACKS for w in ws)
 
 
-PACK_STOP = frozenset(
-    _norm(w) for w in langpack.merged("stopwords", "script") | _ungated_roman("stopwords")
+# Marathi and Nepali share Devanagari with Hindi, Bengali and Assamese share a script, and each list
+# acts on every text of the script (Nepali मलाई is Hindi "cream", Assamese মই is Bengali "ladder").
+# Arm B (docs/benchmarks/prereg/E-NOSTOP.md): a list acts only when its language is in the
+# picker's `languages`, or always when the picker was never answered (today's behaviour).
+SHARED_SCRIPT = {"deva": ("hi", "mr", "ne"), "beng": ("bn", "as")}  # Hindi has no pack
+SHARED_PACKS = ("mr", "ne", "bn", "as")
+SHARED_ARM = (
+    "B"  # "A" today's, "B" gated by the picker, "C" B with the picked languages' intersection
+)
+
+
+def _script_words(field: str, codes: Iterable[str] | None = None) -> dict[str, frozenset[str]]:
+    """{pack: its script `field` strings, normalised} of `codes`, or of the packs outside
+    SHARED_PACKS that `langpack.merged` reads in every text."""
+    gated = langpack.gated_script_codes()
+    out = {}
+    for c, ws in langpack.per_pack(field, "script").items():
+        if codes is None and c not in SHARED_PACKS or codes is not None and c in codes:
+            out[c] = frozenset(
+                _norm(w)
+                for w in ws
+                if codes is not None or c not in gated or not langpack.gated_word(c, w)
+            )
+    return out
+
+
+_SHARED_STOP = _script_words("stopwords", SHARED_PACKS)
+_SHARED_FRAMES = _script_words("frames", SHARED_PACKS)
+_HINDI_STOP = frozenset(w for w in QUESTION_WORDS if not w.isascii())  # Hindi's own list
+
+
+def picked_languages() -> frozenset[str] | None:
+    """The picker's `languages` (config key Setup writes), None when it was never answered."""
+    got = taint.config().get("languages")
+    return (
+        frozenset(c for c in got if isinstance(c, str)) if isinstance(got, list) and got else None
+    )
+
+
+@functools.cache
+def _shared(picked: frozenset[str] | None, arm: str) -> tuple[frozenset[str], frozenset[str]]:
+    """(stopwords, frames) the shared-script packs add to a query, for the `picked` languages."""
+    on = {c for c in SHARED_PACKS if picked is None or arm == "A" or c in picked}
+    stop = {c: _SHARED_STOP.get(c, frozenset()) for c in on}
+    if (
+        arm == "C" and picked is not None
+    ):  # a word stays only if every picked language of its script drops it
+        for langs in SHARED_SCRIPT.values():
+            mine = [c for c in langs if c in picked]
+            common = (
+                frozenset.intersection(*(_SHARED_STOP.get(c, _HINDI_STOP) for c in mine))
+                if mine
+                else frozenset()
+            )
+            stop = {c: ws & common if c in mine else ws for c, ws in stop.items()}
+    return (
+        frozenset().union(*stop.values()),
+        frozenset().union(*(_SHARED_FRAMES.get(c, frozenset()) for c in on)),
+    )
+
+
+PACK_STOP = frozenset().union(*_script_words("stopwords").values()) | frozenset(
+    map(_norm, _ungated_roman("stopwords"))
 )
 
 
@@ -90,9 +153,7 @@ def _frame_table(frames) -> dict[str, list[tuple[str, ...]]]:
     return table
 
 
-_PACK_FRAMES = langpack.merged("frames", "script") | _ungated_roman("frames")
-_FRAMES = _frame_table(_PACK_FRAMES)
-_FRAME_HEADS = frozenset(_FRAMES)
+_PACK_FRAMES = frozenset().union(*_script_words("frames").values()) | _ungated_roman("frames")
 _DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
 
 
@@ -166,16 +227,18 @@ def roman_urdu(tokens: set[str]) -> bool:
 
 @functools.cache
 def _tables(
-    latin: frozenset[str], roman: frozenset[str]
+    latin: frozenset[str], roman: frozenset[str], shared: tuple[frozenset[str], frozenset[str]]
 ) -> tuple[frozenset[str], dict, frozenset[str]]:
     """(the words to drop, the frame table, its first words) of a query in the Latin packs
-    `latin` and the Indian packs `roman`: the base ones and theirs."""
-    stop = {
+    `latin` and the Indian packs `roman`, with the shared-script words `shared` (`_shared`): the
+    base ones and theirs."""
+    stop = set(shared[0])
+    stop |= {
         _norm(w)
         for part in ("script", "roman")
         for w in langpack.latin_words(latin, "stopwords", part)
     }
-    frames = set(_PACK_FRAMES)
+    frames = set(_PACK_FRAMES) | shared[1]
     frames |= langpack.latin_words(latin, "frames", "script")
     frames |= langpack.latin_words(latin, "frames", "roman")
     for c in roman:
@@ -219,11 +282,9 @@ def _split(query: str) -> tuple[list[str], frozenset[str]]:
     """`_words` and the Latin packs the query is in (`langpack.engaged`)."""
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
-    drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
     codes = langpack.engaged(tokens)
     roman = _roman_engaged(tokens, bool(codes))
-    if codes or roman:
-        drop, frames, heads = _tables(codes, roman)
+    drop, frames, heads = _tables(codes, roman, _shared(picked_languages(), SHARED_ARM))
     kept = [t for t in words if t not in drop]
     if not heads.isdisjoint(tokens):
         kept = [t for t in _unframed(tokens, frames) if t not in STOPWORDS and t not in drop]

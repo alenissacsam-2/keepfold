@@ -116,3 +116,12 @@ def test_an_english_unit_in_a_pack_template_is_no_gate_for_english_text():
     # "3 days agote" holds "days", but every English text does: the pack rules must not run
     assert dates._pack_rules("what did I do in the last 3 days or weeks and months") == ()
     assert dates._pack_rules("my age in days") == ()
+
+
+def test_sinhala_words_leave_only_a_query_that_is_in_sinhala():
+    # "mama", "oya", "mage" are English names too: an English question keeps them
+    assert "oya" in words("What did Oya lend me?")
+    assert "mama" in words("What did Mama explain at the study group?")
+    assert "mage" in words("What did Mage lend me?")
+    # a romanised Sinhala question (two words of its vocabulary) still drops them
+    assert words("oya mama thiyenawa fees") == ["fees"]
