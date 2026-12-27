@@ -18,6 +18,7 @@ from keepfold import index_ro, seams
 from . import frontmatter
 from .errors import VaultError, invalid
 from .frontmatter import parse_error
+from .host import VaultHost
 from .note import Note
 from .schema import ID_RE, PRIVATE_BROWSE_DIR
 
@@ -131,7 +132,7 @@ def _read_page(path: Path) -> tuple[CommentedMap, str]:
     return fields, text if parts is None else parts[3]
 
 
-class ReadMixin:
+class ReadMixin(VaultHost):
     """Reading pages: parse one, walk a kind's folders, iterate notes."""
 
     def _parse(self, path: Path, kind: str, snap=None, entry: os.DirEntry | None = None) -> Note:

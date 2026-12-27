@@ -27,6 +27,7 @@ from pathlib import Path
 from keepfold import atomic, vault_format
 
 from .errors import VaultError
+from .host import VaultHost
 from .paths import relative_in
 from .txn import TXN_DIR, set_aside
 
@@ -60,7 +61,7 @@ def _strs(v: object) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
-class PendingMixin:
+class PendingMixin(VaultHost):
     """The marker, and the settling of one a crash (or an error) left."""
 
     @property

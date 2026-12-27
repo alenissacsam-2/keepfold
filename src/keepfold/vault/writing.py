@@ -16,6 +16,7 @@ from keepfold.atomic import REPLACE_TRIES
 
 from . import frontmatter, reading
 from .errors import VaultError, check_page_size, disk_full, invalid
+from .host import WriteHost
 from .schema import (
     CHECKED_RE,
     ENUMS,
@@ -77,7 +78,7 @@ def _sweep_folder(folder: Path, cut: float) -> int:
     return gone
 
 
-class WriteMixin:
+class WriteMixin(WriteHost):
     """Writing pages: atomic replace, field and section edits, new pages, moves and removals."""
 
     def _atomic_write(
