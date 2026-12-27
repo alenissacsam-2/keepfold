@@ -11,6 +11,7 @@ from functools import cache
 from pathlib import Path
 
 from keepfold import i18n, update
+from keepfold.app_running import HOST
 
 __all__ = (
     "HOST",
@@ -34,7 +35,6 @@ __all__ = (
 )
 
 
-HOST = "127.0.0.1"
 PICTURE = "/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
 PICTURE_MAX = 8 * 1024 * 1024  # decoded bytes
 MAX_UPLOAD = 4 * 2**30

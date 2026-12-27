@@ -7,7 +7,6 @@
 
 import json
 import logging
-import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -195,35 +194,6 @@ def _git_init(root: Path, log: _InitLog) -> None:
         log.did.append("git init")
 
 
-def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
-    """The pre-push block, a commit identity, fsync and a first commit of the starter pages."""
-    from keepfold import session as session_mod
-    from keepfold.cli.vault_layout import PRE_PUSH
-    from keepfold.session import _git
-
-    hook = root / ".git" / "hooks" / "pre-push"
-    if hook.exists():
-        log.skipped.append("pre-push hook")
-    elif (root / ".git").is_dir():
-        vault.write_text(hook, PRE_PUSH)
-        os.chmod(hook, 0o755)
-        log.did.append("pre-push hook")
-    if not ((root / ".git").is_dir() and session_mod.git_exe()):
-        return
-    # without an identity every session commit fails silently and `keepfold undo` does nothing
-    if not _git(root, "config", "user.email").stdout.strip():
-        _git(root, "config", "user.name", "Keepfold")
-        _git(root, "config", "user.email", "keepfold@localhost")
-        log.did.append("git identity Keepfold <keepfold@localhost> (this vault only)")
-    # git syncs its objects and refs, so a power cut cannot leave a broken history
-    if not _git(root, "config", "core.fsync").stdout.strip():
-        _git(root, "config", "core.fsync", "committed")
-        log.did.append("git core.fsync committed")
-    # the starter pages get a first version, so `keepfold undo` has one to go back to
-    if vault.writes and session_mod._commit(vault, "keepfold: init", vault.wrote_since(0)):
-        log.did.append("git commit keepfold: init")
-
-
 def _start_layout(vault: Vault, layout: str, created: bool, log: _InitLog) -> bool:
     """Stamp a new vault `rooms-1` when asked; True when the vault is in the rooms layout (it
     was, or now is). An existing vault in the old layout keeps it, with a warning."""
@@ -271,6 +241,7 @@ def init_vault(
         SECTIONS,
     )
     from keepfold.vault import Vault, VaultError
+    from keepfold.vault_git import git_defaults
 
     if layout not in ("legacy", "rooms"):
         raise VaultError("invalid_argument", "The layout is `legacy` or `rooms`.")
@@ -304,7 +275,7 @@ def init_vault(
     _own_data_folder(root, created)
     if git_on:
         _git_init(root, log)
-        _git_defaults(root, vault, log)
+        git_defaults(root, vault, log.did, log.skipped)
     else:  # the owner's choice; an existing .git is left as it is
         log.skipped.append("git (off in settings)")
     return point_config_at_vault(root, default, log.did, log.skipped, log.warned)

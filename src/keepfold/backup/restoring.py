@@ -28,7 +28,7 @@ __all__ = (
 
 # git's own config, hooks and info/ are never unpacked: a crafted zip could plant a filter, a
 # gpg.program, a core.sshCommand or a hook there that runs at the next vault commit. `.git` as a
-# file (`gitdir: elsewhere`) would point git at another repo's config. `_git_defaults` writes
+# file (`gitdir: elsewhere`) would point git at another repo's config. `git_defaults` writes
 # the identity and the pre-push block again after the unpack.
 _GIT_CODE = re.compile(r"\.git(?:$|/(?:config(?:\.worktree)?|hooks|info)(?:$|/))")
 
@@ -169,9 +169,9 @@ def restore(
             warn=warn,
         )
     if (dest / ".git").is_dir():  # the zip's config and hooks were dropped: write ours
-        from keepfold.cli.scaffold import _git_defaults, _InitLog
+        from keepfold.vault_git import git_defaults
 
-        _git_defaults(dest, Vault(dest), _InitLog())
+        git_defaults(dest, Vault(dest), [], [])
     if applied:
         from keepfold import forget
 
