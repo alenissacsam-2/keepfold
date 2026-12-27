@@ -25,7 +25,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 80  # Windows: 48 min on 23 Dec with ~15k tests on a normal runner; a slow one passed 60 (1.5x)
+    timeout-minutes: 120  # Windows: 48 min on 23 Dec (~15k tests), 67 min on 27 Dec (17.5k), one slow runner passed 80; 1.5x headroom
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
