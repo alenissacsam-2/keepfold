@@ -115,7 +115,10 @@ class Jobs:
         unexpected error by type only (browse jobs: a message could quote a page)."""
         with self.lock:
             if self.cur is not None and self.cur.running:
-                raise Busy(f"Wait: {self.cur.name} is still running.")
+                # shortcut: one job at a time, no queue; the refusal names the job that blocks it
+                raise Busy(
+                    f"Waiting for {self.cur.name}: it is still running. Try again when it ends."
+                )
             job = self.cur = Job(name, section, cancellable)
             self.seq += 1
 

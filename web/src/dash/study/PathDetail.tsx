@@ -119,7 +119,6 @@ function Phases({ p }: { p: PathRow }) {
         )
         : (
           <div className="st4-pad st4-nosprint">
-            <p className="t-soft">{t('No sprint yet.')}</p>
             <Btn variant="secondary" onClick={() => void copyText('/keepfold plan placement')} data-sound="keep">{t('Copy a prompt to add the steps')}</Btn>
           </div>
         )}

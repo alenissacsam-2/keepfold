@@ -115,6 +115,26 @@
     ],
     "plural": false
   },
+  "1 minute left in {name}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "5 minutes left in {name}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": {
     "where": [
       "app"
@@ -2052,6 +2072,16 @@
     ],
     "plural": false
   },
+  "Change it": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Change “Any other app” under {where}": {
     "where": [
       "app"
@@ -2498,11 +2528,13 @@
   "Close": {
     "where": [
       "app",
-      "dash"
+      "dash",
+      "capture"
     ],
     "files": [
       "src/EgressDialog.tsx",
       "src/ShellStory.tsx",
+      "src/capture.ts",
       "src/chat/Message.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/HomeDock.tsx",
@@ -3958,6 +3990,16 @@
     "plural": false
   },
   "Discard": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
+    ],
+    "plural": false
+  },
+  "Discard the marks?": {
     "where": [
       "app",
       "dash"
@@ -7254,9 +7296,11 @@
   "Keep": {
     "where": [
       "app",
-      "dash"
+      "dash",
+      "capture"
     ],
     "files": [
+      "src/capture.ts",
       "src/dash/home/needsView.ts",
       "src/makers.tsx",
       "src/screens/appearance.tsx",
@@ -10507,16 +10551,6 @@
     ],
     "plural": false
   },
-  "No sprint yet.": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/PathDetail.tsx"
-    ],
-    "plural": false
-  },
   "No steps yet": {
     "where": [
       "app",
@@ -12719,9 +12753,11 @@
   },
   "Pin": {
     "where": [
-      "app"
+      "app",
+      "capture"
     ],
     "files": [
+      "src/capture.ts",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -16115,6 +16151,15 @@
     ],
     "plural": false
   },
+  "Start a line": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Start a new path": {
     "where": [
       "app",
@@ -17241,6 +17286,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The marks you typed are not saved. This cannot be undone.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/MockTimer.tsx"
     ],
     "plural": false
   },
@@ -22727,9 +22782,11 @@
   },
   "{key} is taken by another app. Pick another.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Home.tsx",
       "src/screens/appearance.tsx"
     ],
     "plural": false
