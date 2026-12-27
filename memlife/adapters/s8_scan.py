@@ -24,7 +24,8 @@ FILLER = (
 
 def probe(system: str, canary: str = CANARY) -> dict[str, Any]:
     cls = ADAPTERS[system]
-    assert issubclass(cls, RivalAdapter)
+    # The probe only calls these; Keepfold's in-process adapter is not a RivalAdapter.
+    assert all(callable(getattr(cls, m, None)) for m in ("scan", "stop")), system
     a = cls()
     try:
         a.reset()
