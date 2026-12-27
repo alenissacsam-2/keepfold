@@ -642,7 +642,7 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
     )
     assert csp == (
         f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src "
-        f"data:"
+        f"data:; base-uri 'none'; form-action 'none'"
     )
     assert "unsafe" not in csp and "{{" not in html
     shell = html.replace(js, "")

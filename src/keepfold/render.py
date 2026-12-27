@@ -141,7 +141,9 @@ def _coming(assessments: list[dict], deadlines: list[dict], today: str) -> list[
 def _unsettled(assessments: list[dict], today: str, overdue: list[dict]) -> list[str]:
     """`[[id]] (why)` per planner.unsettled row: tests that need a date or a result, and plans
     past their deadline (planner.overdue_plans)."""
-    return [f"[[{esc(r['id'])}]] ({r['why']})" for r in unsettled(assessments, today[:10], overdue)]
+    return [
+        f"[[{esc(r['id'])}]] ({esc(r['why'])})" for r in unsettled(assessments, today[:10], overdue)
+    ]
 
 
 def _eligible(eligibility: Mapping | None) -> str:
