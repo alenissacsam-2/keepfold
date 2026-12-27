@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 
 from keepfold.levels import GLYPH, LABEL
@@ -69,7 +69,7 @@ def term(text) -> str:
     return _CTRL_RE.sub("", str(text))
 
 
-def plain(text: str, limit: int = 120) -> str:
+def plain(text: str | None, limit: int = 120) -> str:
     """Untrusted note text as one line with images, links, URLs, HTML tags, control and bidi
     characters stripped."""
     cleaned = _IMAGE_RE.sub("", term(text or ""))
@@ -83,7 +83,7 @@ def plain(text: str, limit: int = 120) -> str:
     return cleaned
 
 
-def esc(text: str, limit: int = 120) -> str:
+def esc(text: str | None, limit: int = 120) -> str:
     """Make untrusted note text safe for Markdown: no images, links, URLs, HTML or markup."""
     escaped = _MD_CHARS.sub(r"\\\1", plain(text, limit))
     # entities, not backslashes, so no "<" survives for HTML-aware renderers
@@ -111,7 +111,7 @@ def _assessment(assessment: Mapping) -> str:
     return f"{esc(_label(assessment))} · {esc(assessment.get('date') or '')}"
 
 
-def _pending(assessments: list[dict]) -> list[dict]:
+def _pending(assessments: Sequence[dict]) -> list[dict]:
     """Pending, non-private assessments: a private one's company and date never reach Claude."""
     return [
         a
@@ -127,7 +127,7 @@ def _deadline(deadline: Mapping) -> str:
     return f"{esc(deadline['title'])}: {left}"
 
 
-def _coming(assessments: list[dict], deadlines: list[dict], today: str) -> list[str]:
+def _coming(assessments: Sequence[dict], deadlines: Sequence[dict], today: str) -> list[str]:
     """Coming up: pending assessments dated `today` or later and plan deadlines, by date.
     Undated and past ones are unsettled (_unsettled), never "coming"."""
     rows = [
@@ -138,10 +138,13 @@ def _coming(assessments: list[dict], deadlines: list[dict], today: str) -> list[
     return [text for _, text in sorted(rows, key=lambda r: r[0])]
 
 
-def _unsettled(assessments: list[dict], today: str, overdue: list[dict]) -> list[str]:
+def _unsettled(assessments: Sequence[dict], today: str, overdue: Sequence[dict]) -> list[str]:
     """`[[id]] (why)` per planner.unsettled row: tests that need a date or a result, and plans
     past their deadline (planner.overdue_plans)."""
-    return [f"[[{esc(r['id'])}]] ({r['why']})" for r in unsettled(assessments, today[:10], overdue)]
+    return [
+        f"[[{esc(r['id'])}]] ({r['why']})"
+        for r in unsettled(list(assessments), today[:10], list(overdue))
+    ]
 
 
 def _eligible(eligibility: Mapping | None) -> str:
@@ -152,7 +155,7 @@ def _eligible(eligibility: Mapping | None) -> str:
     return f"{word}: {esc(eligibility['why'], 200)}" if eligibility["why"] else word
 
 
-def _applications(apps: list[dict]) -> list[str]:
+def _applications(apps: Sequence[dict]) -> list[str]:
     """`[[id]] · stage · eligibility` per planner.applications row (the placement pipeline)."""
     return [
         " · ".join(
@@ -164,12 +167,12 @@ def _applications(apps: list[dict]) -> list[str]:
     ]
 
 
-def _next_stage(apps: list[dict]) -> list[str]:
+def _next_stage(apps: Sequence[dict]) -> list[str]:
     """`[[id]] (why)` per application missing its next stage (planner.applications' `why`)."""
     return [f"[[{esc(r['id'])}]] ({esc(r['why'])})" for r in apps if r.get("why")]
 
 
-def _unchecked_titles(today: list[dict]) -> list[str]:
+def _unchecked_titles(today: Sequence[dict]) -> list[str]:
     """Titles of the plan items taught but not yet checked."""
     return [esc(i["title"]) for i in today if i.get("kind") == "unchecked"]
 
@@ -199,7 +202,7 @@ def _need(n: int) -> str:
     return "needs" if n == 1 else "need"
 
 
-def _ids(ids: list[str]) -> str:
+def _ids(ids: Sequence[str]) -> str:
     """The first HOME_SHOWN ids as `[[id]]` links."""
     return ", ".join(f"[[{esc(i)}]]" for i in ids[:HOME_SHOWN])
 
@@ -233,7 +236,7 @@ def _coming_up_line(coming: Mapping) -> str:
     return "**Coming up:** " + " · ".join(bits) + more
 
 
-def _due_text(due: list[str]) -> str:
+def _due_text(due: Sequence[str]) -> str:
     """The due concepts, three at most; a backlog above one slice is never listed in full."""
     if not due:
         return "nothing today"
@@ -243,14 +246,14 @@ def _due_text(due: list[str]) -> str:
     return shown + _more_tail(len(due), HOME_SHOWN, "")
 
 
-def _life_lines(projects: list[str], loops: list[str], ideas: list[str]) -> list[str]:
+def _life_lines(projects: Sequence[str], loops: Sequence[str], ideas: Sequence[str]) -> list[str]:
     """One line each for the projects, open loops and note ideas that are not empty."""
     groups = (("Projects", projects), ("Open loops", loops), ("From your notes", ideas))
     return [f"**{head}:** " + _few(items) for head, items in groups if items]
 
 
 def _lately(
-    solid: list[str], back: list[str], resolved: int, practiced: list[str] = ()
+    solid: Sequence[str], back: Sequence[str], resolved: int, practiced: Sequence[str] = ()
 ) -> list[str]:
     """What changed this week: concepts now Solid (checked), back to Solid, now Practiced (AI
     grades alone, not Solid) and mistakes resolved."""
@@ -266,7 +269,7 @@ def _lately(
     return lately
 
 
-def _edit_line(edits: list[Mapping]) -> str:
+def _edit_line(edits: Sequence[Mapping]) -> str:
     """The latest edit made in another chat, with the command that undoes it."""
     edit = edits[0]
     more = f" (+{len(edits) - 1} more)" if len(edits) > 1 else ""
@@ -279,13 +282,13 @@ def _edit_line(edits: list[Mapping]) -> str:
 def _waiting(
     *,
     unconfirmed: int,
-    revisit: list[str],
-    undated: list[str],
-    overdue: list[str],
-    next_stage: list[str],
+    revisit: Sequence[str],
+    undated: Sequence[str],
+    overdue: Sequence[str],
+    next_stage: Sequence[str],
     late_loops: int,
     unlearned: int,
-    edits: list[Mapping],
+    edits: Sequence[Mapping],
 ) -> list[str]:
     """What waits for the person, one short clause per kind that is not empty."""
     wait = []
@@ -315,7 +318,7 @@ def _waiting(
 
 
 def _study_lines(
-    domains: list[tuple], due: list[str], open_mistakes: int, taught_unchecked: int = 0
+    domains: list[tuple], due: Sequence[str], open_mistakes: int, taught_unchecked: int = 0
 ) -> list[str]:
     """The concept map and the Due line, which only people who study see, with how many taught
     concepts no grade has followed on the Due line (left out at 0)."""
@@ -344,25 +347,25 @@ def _ask_line(studies: bool) -> str:
 def home_card(
     *,
     domains: list[tuple],
-    due: list[str],
+    due: Sequence[str],
     open_mistakes: int,
-    projects: list[str] = (),
-    loops: list[str] = (),
-    ideas: list[str] = (),
+    projects: Sequence[str] = (),
+    loops: Sequence[str] = (),
+    ideas: Sequence[str] = (),
     coming_up: Mapping | None = None,
-    solid: list[str] = (),
-    back: list[str] = (),
-    practiced: list[str] = (),
+    solid: Sequence[str] = (),
+    back: Sequence[str] = (),
+    practiced: Sequence[str] = (),
     resolved: int = 0,
     unconfirmed: int = 0,
-    revisit: list[str] = (),
-    edits: list[Mapping] = (),
+    revisit: Sequence[str] = (),
+    edits: Sequence[Mapping] = (),
     unlearned: int = 0,
-    undated: list[str] = (),
+    undated: Sequence[str] = (),
     studies: bool = True,
-    overdue: list[str] = (),
+    overdue: Sequence[str] = (),
     late_loops: int = 0,
-    next_stage: list[str] = (),
+    next_stage: Sequence[str] = (),
     taught_unchecked: int = 0,
 ) -> str:
     """The lean /keepfold card, at most 10 lines. `domains` are (title, in_progress, solid,
@@ -401,12 +404,12 @@ def home_card(
     return "\n".join(lines)
 
 
-def _listed(rows: list[str]) -> str:
+def _listed(rows: Sequence[str]) -> str:
     """The first COMING_UP rows joined, and "+N more" for the rest."""
     return "; ".join(rows[:COMING_UP]) + _more_tail(len(rows), COMING_UP)
 
 
-def _application_rows(applications: list[dict]) -> list[tuple[str, list[str]]]:
+def _application_rows(applications: Sequence[dict]) -> list[tuple[str, list[str]]]:
     """The two application groups of a card or Today.md: the pipeline, the missing next stages."""
     return [
         ("Applications", _applications(applications)),
@@ -414,7 +417,7 @@ def _application_rows(applications: list[dict]) -> list[tuple[str, list[str]]]:
     ]
 
 
-def _start_title(mode: str, today: list[dict], day: str) -> str:
+def _start_title(mode: str, today: Sequence[dict], day: str) -> str:
     """The first line's words: the product, the mode, and the day."""
     label = MODE_LABEL.get(mode, esc(mode))
     if mode == "sweep" and today:  # the plan's length, not a promised 10
@@ -422,7 +425,7 @@ def _start_title(mode: str, today: list[dict], day: str) -> str:
     return " · ".join(["Keepfold", label, esc(day)])
 
 
-def _plan_lines(mode: str, today: list[dict], next_q: dict | None) -> list[str]:
+def _plan_lines(mode: str, today: Sequence[dict], next_q: dict | None) -> list[str]:
     """The card's plan part: today's plan, the Next question and what was taught but not checked."""
     shown = today if mode == "sweep" else today[:PLAN_LINES]  # a sweep is not in Today.md
     lines = []
@@ -447,10 +450,10 @@ def _plan_lines(mode: str, today: list[dict], next_q: dict | None) -> list[str]:
 
 
 def _agenda_lines(
-    assessments: list[dict],
-    deadlines: list[dict],
-    overdue: list[dict],
-    applications: list[dict],
+    assessments: Sequence[dict],
+    deadlines: Sequence[dict],
+    overdue: Sequence[dict],
+    applications: Sequence[dict],
     day: str,
 ) -> list[str]:
     """The card's dated part: Coming up, Needs a date or a result, and the application lines."""
@@ -470,13 +473,13 @@ def _agenda_lines(
 def start_card(
     *,
     mode: str,
-    today: list[dict],
-    assessments: list[dict],
+    today: Sequence[dict],
+    assessments: Sequence[dict],
     open_mistakes: list[tuple[str, int]],
     date: str,
-    deadlines: list[dict] = (),
-    overdue: list[dict] = (),
-    applications: list[dict] = (),
+    deadlines: Sequence[dict] = (),
+    overdue: Sequence[dict] = (),
+    applications: Sequence[dict] = (),
     next_q: dict | None = None,
 ) -> str:
     """`next_q` (planner.next_question, students only) is the Next question line.
@@ -548,7 +551,7 @@ def _change(change: Mapping) -> str:
     return f"{esc(change.get('tool'))} {ref}"
 
 
-def changed_lines(changes: list[dict]) -> list[str]:
+def changed_lines(changes: Sequence[dict]) -> list[str]:
     """One Markdown bullet per distinct vault change, repeats as ×N, capped."""
     seen: dict[str, int] = {}
     for change in changes:
@@ -560,7 +563,7 @@ def changed_lines(changes: list[dict]) -> list[str]:
     return lines
 
 
-def _moved_line(moved: list[dict]) -> str:
+def _moved_line(moved: Sequence[dict]) -> str:
     """The Moved line: concepts whose state changed, as before → after."""
     if not moved:
         return "**Moved:** nothing changed this time"
@@ -574,7 +577,7 @@ def _moved_line(moved: list[dict]) -> str:
     return "**Moved:** " + "; ".join(parts)
 
 
-def _new_notes_lines(changes: list[dict]) -> list[str]:
+def _new_notes_lines(changes: Sequence[dict]) -> list[str]:
     """The line counting the notes created this session by type; empty when there are none."""
     types: dict[str, int] = {}
     for change in changes:
@@ -594,14 +597,14 @@ def _new_notes_lines(changes: list[dict]) -> list[str]:
 def end_card(
     *,
     counts: dict,
-    moved: list[dict],
-    unchecked: list[str],
-    new_mistakes: list[str],
-    next_items: list[dict],
+    moved: Sequence[dict],
+    unchecked: Sequence[str],
+    new_mistakes: Sequence[str],
+    next_items: Sequence[dict],
     plan_cleared: bool,
     duration_min: int,
-    changes: list[dict] = (),
-    not_committed: list[str] = (),
+    changes: Sequence[dict] = (),
+    not_committed: Sequence[str] = (),
 ) -> str:
     """`moved` items are {title, before, after} with state keys; `counts` has graded, logged;
     `not_committed` holds session close's "<path>: <pattern>" entries (files held back)."""
@@ -633,7 +636,7 @@ def end_card(
     return "\n".join(lines)
 
 
-def _section(heading: str, rows: list[str]) -> list[str]:
+def _section(heading: str, rows: Sequence[str]) -> list[str]:
     """A Today.md section: a blank line, `## heading`, one bullet per row."""
     return ["", f"## {heading}", *[f"- {row}" for row in rows]]
 
@@ -660,13 +663,13 @@ def _plan_item_lines(item: Mapping, cues: Mapping[str, str]) -> list[str]:
 
 def today_md(
     *,
-    today: list[dict],
-    assessments: list[dict],
+    today: Sequence[dict],
+    assessments: Sequence[dict],
     as_of: str,
     cues: Mapping[str, str] | None = None,
-    deadlines: list[dict] = (),
-    overdue: list[dict] = (),
-    applications: list[dict] = (),
+    deadlines: Sequence[dict] = (),
+    overdue: Sequence[dict] = (),
+    applications: Sequence[dict] = (),
     next_q: dict | None = None,
 ) -> str:
     """`next_q` (planner.next_question, students only) is one Next question section after
