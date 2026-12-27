@@ -2989,8 +2989,9 @@ void main() {
       const w = PILL.padX * 2 + (site ? PILL.glyph : PILL.dot) + PILL.gap + (textW(name, PILL.font) * 1.05 + (count ? textW(' · ' + count, PILL.font) : 0));
       return [Math.ceil(w), PILL.h];
     }
-    // Put a pill with its left edge at x, its middle at y; the name's own colour for the dot (null: the ink of a website chip). Returns its box.
-    function setPill(pl, name, count, x, y, opacity, dotFill, full) {
+    // Put a pill with its left edge at x, its middle at y; the name's own colour for the dot (null: the ink of a website chip). `keepDot`: a pick or
+    // hover dim leaves the dot at full opacity; a galaxy morph (keepDot unset) dims the dot with its name. Returns its box.
+    function setPill(pl, name, count, x, y, opacity, dotFill, full, keepDot) {
       const w = pillBox(name, count, pl.site)[0], h = PILL.h, x0 = Math.round(x), y0 = Math.round(y - h / 2), glyph = pl.site ? PILL.glyph : PILL.dot;
       const key = name + '|' + count + '|' + dotFill;
       if (pl.text !== key) {
@@ -3012,9 +3013,9 @@ void main() {
         pl.t.setAttribute('x', String(x0 + PILL.padX + glyph + PILL.gap)); pl.t.setAttribute('y', String(y));
         pl.bg.style.transform = `translate(${x0}px,${y0}px)`;
       }
-      const op = opacity.toFixed(2);
-      // the dimming goes on the name (and a website chip's glyph), not the pill group: a topic's dot keeps its colour at full opacity
-      if (pl.op !== op) { pl.op = op; pl.t.setAttribute('opacity', op); if (pl.site) pl.d.setAttribute('opacity', op); pl.bg.style.opacity = op; }
+      const op = opacity.toFixed(2), dop = pl.site || !keepDot ? op : '1';
+      // the dimming goes on the name (and a website chip's glyph), not the pill group: a pick-dimmed topic's dot keeps its colour at full opacity
+      if (pl.op !== op + dop) { pl.op = op + dop; pl.t.setAttribute('opacity', op); pl.d.setAttribute('opacity', dop); pl.bg.style.opacity = op; }
       if (pl.g.style.display) { pl.g.style.display = ''; pl.bg.style.display = ''; }
       return [x0, y0, x0 + w, y0 + h];
     }
@@ -4209,7 +4210,7 @@ void main() {
           if (q[1] < 12 || !fits(r)) continue;
           place.add(r);
           const pl = namePl[nj++];
-          setPill(pl, lobeName[k], lobeCount[k], x, q[1], sunNames ? morph * (pointed >= 0 && k !== pointed ? 0.55 : 1) : (focus >= 0 && k !== focus) || hover >= 0 ? 0.45 : 1, dotOf(k), lobeFull[k]);
+          setPill(pl, lobeName[k], lobeCount[k], x, q[1], sunNames ? morph * (pointed >= 0 && k !== pointed ? 0.55 : 1) : (focus >= 0 && k !== focus) || hover >= 0 ? 0.45 : 1, dotOf(k), lobeFull[k], !sunNames);
           pl.k = k;
         }
       }

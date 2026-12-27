@@ -614,6 +614,10 @@ def test_a_dimmed_topic_pill_keeps_its_dot_at_the_cluster_colour_at_full_opacity
             {"op": "click", "sel": '.brain-host svg g[data-label=tier1]:not([style*="none"])'},
             {"op": "wait", "ms": 900},
             {"op": "eval", "as": "picked", "js": DOTS},
+            # the galaxy morph dims the others too (the sun's names): there the dot fades with its name instead
+            {"op": "click", "sel": ".bk-seg [data-id=galaxy]"},
+            {"op": "wait", "ms": 1500},
+            {"op": "eval", "as": "morphed", "js": DOTS},
         ],
     )
     rest = {p["name"]: p for p in out["by"]["rest"]}
@@ -625,4 +629,8 @@ def test_a_dimmed_topic_pill_keeps_its_dot_at_the_cluster_colour_at_full_opacity
         assert p["dotOpacity"] == 1, p
         if p["name"] in rest:
             assert p["dot"] == rest[p["name"]]["dot"], p
+    morphed = [p for p in out["by"]["morphed"] if p["text"] < 0.99]
+    assert morphed, out["by"]["morphed"]  # the galaxy keeps the pick, so its morph dims the others
+    for p in morphed:
+        assert abs(p["dotOpacity"] - p["text"]) < 0.02, p  # the morph's dimming reaches the dot too
     assert out["errors"] == []
