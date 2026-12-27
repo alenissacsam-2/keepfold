@@ -479,7 +479,7 @@ def test_the_3d_labels_never_overlap_one_another_while_the_brain_idles(tmp_path,
 # the label rules of the brain page (brain3d.js: LABELS, setSafe; Stage3D.tsx tells it the margins): at the default zoom every topic name is a pill, none touches another
 # (8 px), none sits in the strip above the ask bar, the hub callouts and group names (tier 2) are hidden, and the brain and the galaxy fit inside the safe rectangle
 LABEL_RULES = """(() => { const st = document.querySelector('.bk-stage3d').getBoundingClientRect(), b = document.querySelector('.brain-host').kfBrain;
-  const L = [...document.querySelectorAll('.brain-host svg g[data-label]')].filter((g) => g.style.display !== 'none' && +g.getAttribute('opacity') > 0.05).map((g) => {
+  const L = [...document.querySelectorAll('.brain-host svg g[data-label]')].filter((g) => g.style.display !== 'none' && +(g.querySelector(':scope > text')?.getAttribute('opacity') ?? 1) > 0.05).map((g) => {
     const r = g.querySelector(':scope > rect').getBoundingClientRect(); return [g.getAttribute('data-label'), r.left - st.left, r.top - st.top, r.right - st.left, r.bottom - st.top]; });
   return { W: st.width, H: st.height, L, safe: b.safe, ext: b.extent, view: b.view() }; })()"""
 
@@ -592,3 +592,37 @@ def test_the_look_menu_applies_live_is_kept_and_reset_and_the_galaxy_stars_follo
     assert v["balanced"]["stars"] > 0 and v["low"]["stars"] == 0  # Low drops the faint stars
     assert v["no_spread"] is True  # spreading the topics is the brain's, not the galaxy's
     assert out["errors"] == [] and out["csp"] == []
+
+
+# ---- a picked topic dims the others: the name fades, the dot keeps the topic's colour at full opacity (brain3d.js setPill) ----
+DOTS = """(() => { const eff = (el) => { let o = 1; for (let e = el; e && e.tagName !== 'svg'; e = e.parentElement) o *= (+(e.getAttribute('opacity') ?? 1)) * (e.style?.opacity ? +e.style.opacity : 1); return o; };
+  return [...document.querySelectorAll('.brain-host svg g[data-label=tier1]')].filter((g) => g.style.display !== 'none').map((g) => ({
+    name: g.querySelector('text tspan')?.textContent ?? '', dot: g.querySelector(':scope > circle')?.getAttribute('fill') ?? null,
+    dotOpacity: eff(g.querySelector(':scope > circle')), text: eff(g.querySelector(':scope > text')) })); })()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_dimmed_topic_pill_keeps_its_dot_at_the_cluster_colour_at_full_opacity(tmp_path, big):
+    out = run(
+        tmp_path,
+        snap(tmp_path, named(big)),
+        [
+            BRAIN_UP,
+            {"op": "wait", "ms": 1500},
+            {"op": "eval", "as": "rest", "js": DOTS},
+            {"op": "click", "sel": '.brain-host svg g[data-label=tier1]:not([style*="none"])'},
+            {"op": "wait", "ms": 900},
+            {"op": "eval", "as": "picked", "js": DOTS},
+        ],
+    )
+    rest = {p["name"]: p for p in out["by"]["rest"]}
+    picked = out["by"]["picked"]
+    dimmed = [p for p in picked if p["text"] < 0.99]
+    assert dimmed, picked  # picking a topic dimmed the others, so the test looks at a dimmed pill
+    for p in dimmed:
+        # the dot is drawn at full opacity though its pill is dimmed, and a topic that was also at rest keeps the same colour
+        assert p["dotOpacity"] == 1, p
+        if p["name"] in rest:
+            assert p["dot"] == rest[p["name"]]["dot"], p
+    assert out["errors"] == []

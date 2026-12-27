@@ -3013,7 +3013,8 @@ void main() {
         pl.bg.style.transform = `translate(${x0}px,${y0}px)`;
       }
       const op = opacity.toFixed(2);
-      if (pl.op !== op) { pl.op = op; pl.g.setAttribute('opacity', op); pl.bg.style.opacity = op; }
+      // the dimming goes on the name (and a website chip's glyph), not the pill group: a topic's dot keeps its colour at full opacity
+      if (pl.op !== op) { pl.op = op; pl.t.setAttribute('opacity', op); if (pl.site) pl.d.setAttribute('opacity', op); pl.bg.style.opacity = op; }
       if (pl.g.style.display) { pl.g.style.display = ''; pl.bg.style.display = ''; }
       return [x0, y0, x0 + w, y0 + h];
     }
