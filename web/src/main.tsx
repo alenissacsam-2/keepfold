@@ -55,7 +55,7 @@ await drawWhenReady(
   <CSPProvider disableStyleElements>
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domMax} strict>
-        <ErrorBoundary>
+        <ErrorBoundary report={embedded() ? undefined : (p, b) => api(p, b, false, true)}>
           {location.hash.startsWith('#mascot') ? <MascotStory /> : location.hash === '#md' ? <MdStory /> : <App />}
         </ErrorBoundary>
       </LazyMotion>

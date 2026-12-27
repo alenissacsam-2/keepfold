@@ -14345,8 +14345,7 @@
   },
   "Run keepfold app again to reopen it.": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
       "src/api.ts"
@@ -17098,8 +17097,7 @@
   },
   "The Keepfold app has stopped. {reopen}": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
       "src/api.ts"
@@ -17832,8 +17830,7 @@
   },
   "This page lost its key. {reopen}": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
       "src/api.ts"
@@ -19149,7 +19146,9 @@
     ],
     "files": [
       "src/StartButton.tsx",
-      "src/setup/history.tsx"
+      "src/screens/llm.tsx",
+      "src/setup/history.tsx",
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
