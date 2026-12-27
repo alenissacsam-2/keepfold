@@ -124,7 +124,7 @@ html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink
 /* the dock's own focus mark (the field draws none): a 1.5 px ink edge at 60% and a soft 4 px halo at 10%, 3:1 against the dock; forced colours get a real outline */
 .ks-dock { --dock-focus: inset 1px 1px 0 var(--rim-light), inset 0 0 0 1.5px color-mix(in srgb, var(--tx) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--tx) 10%, transparent), 0 12px 32px -12px var(--drop); }
 .ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: var(--dock-focus); }
-@media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { .ks-dock:has(:is(.ks-dock-input, textarea):focus-visible) { outline: 2px solid Highlight; } .ks-dock-input::placeholder { color: GrayText; } }
 .ks-hint .k-kbd { vertical-align: middle; }
 /* the Brain keeps the bar calm: its Enter and Ctrl+Enter hint shows only while the bar is pointed at or has focus (the space stays, so nothing moves) */
 :root[data-on-brain] .ks-dock .ks-hint { opacity: 0; transition: opacity 160ms var(--ease-fold); }
