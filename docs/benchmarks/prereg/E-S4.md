@@ -15,10 +15,10 @@ origin/main `c61dfa80`). Spec: `docs/design/v12/SEARCH-SOTA-27DEC.md` section 1,
 
 ## Step 1: failure classification (dev worlds, existing outputs)
 
-Inputs: `D:/tmp/pt/riv0/keepfold-{bm25,fast,best}.jsonl` (the shipped-config runs above), scored
+Inputs: the three shipped-config run outputs (riv0 run directory, not committed) scored
 with `memlife.score.score_record` and `paired_controls` on `memlife/data/v5/dev`
-(MANIFEST hash `bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588`). Scripts kept
-outside the repo (`D:/tmp/pt/s4/classify.py`, `ctrl.py`).
+(MANIFEST hash `bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588`).
+Scripts are kept outside the repo.
 
 - S4 cascade questions: 72 (3 per world), each paired with one control question (24 S1 recall,
   24 S3 current_over_stale, 24 S4 current_over_stale).
