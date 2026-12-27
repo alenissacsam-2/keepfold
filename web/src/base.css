@@ -48,13 +48,15 @@ a, button, [role="button"], summary, label { -webkit-tap-highlight-color: transp
 .jobline[data-leaving] { opacity: 0; transform: translateY(100%); transition: opacity var(--dur-toast-out) var(--ease-exit), transform var(--dur-toast-out) var(--ease-exit); }
 @keyframes job-in { from { opacity: 0; transform: translateY(100%); } }
 @keyframes job-fade { from { opacity: 0; } }
-/* a phone: one 44 px line, the step text cut with an ellipsis (its title holds the whole), Cancel an icon (its label still names it) */
+/* a phone: the step text wraps to a second line rather than being cut (a cut status hid the download's progress), Cancel an icon (its label still names it) */
 .job-cancel-x { display: none; }
 @media (max-width: 767.98px) {
-  .jobline { flex-wrap: nowrap; gap: 4px 10px; }
+  .jobline { flex-wrap: wrap; gap: 4px 10px; }
   .job-name { flex: none; }
-  .job-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .jobline .job-time { margin-left: 0; }
+  /* the step text takes a full row under the name, time and Cancel, so it wraps instead of being squeezed beside them */
+  .job-text { order: 2; flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+  .jobline .job-time { order: 1; margin-left: 0; }
+  .jobline #job-cancel { order: 1; margin-left: auto; }
   .job-cancel-x { display: block; }
   .job-cancel-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #job-cancel { padding-inline: 11px; }
