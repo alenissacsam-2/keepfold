@@ -150,6 +150,7 @@ def _clip(core: Keepfold, until_ready):
         if tomb and tomb.host(urlsplit(address).hostname):  # a redirect to a forgotten site
             return fail("Keepfold was told to forget this site, so it does not show it.")
         text = sources.scrub(c.markdown.strip())
+        core.sessions.expose()  # untrusted page text goes to the model: later me/ writes are tiered
         out = {
             "address": address,
             "title": _wrap("web-title", c.title[:200]) if c.title else "",

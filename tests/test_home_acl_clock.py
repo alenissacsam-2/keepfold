@@ -46,12 +46,6 @@ def test_home_row_by_mode(home, mode, status):
     assert (status == "WARN") == ("chmod 700 ~/.keepfold" in got[3])
 
 
-def test_home_row_on_windows_is_a_pass(home, monkeypatch):
-    (home / ".keepfold").mkdir()
-    monkeypatch.setattr(sys, "platform", "win32")
-    assert doctor.check_home_acl()[0] == "PASS"
-
-
 @pytest.fixture
 def log(tmp_path, home):
     root = tmp_path / "vault"
@@ -158,3 +152,33 @@ def test_a_forget_made_after_a_far_ahead_event_is_due_a_day_later(log):
     events = list(log.iter_events())
     assert entry.due(events, now + timedelta(hours=24, minutes=1))
     assert not entry.due(events, now + timedelta(hours=23))
+
+
+@pytest.mark.parametrize(
+    "sddl,me,status,word",
+    [
+        (
+            "O:{me}D:PAI(A;OICI;FA;;;{me})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)",
+            "S-1-5-21-1-2-3-1001",
+            "PASS",
+            "only you",
+        ),
+        (
+            "O:{me}D:PAI(A;OICI;FA;;;{me})(A;OICI;FA;;;SY)(A;OICI;FA;;;AU)",
+            "S-1-5-21-1-2-3-1001",
+            "WARN",
+            "other accounts",
+        ),
+        ("", None, "WARN", "could not read"),
+    ],
+)
+def test_home_row_on_windows_reads_the_acl(home, monkeypatch, sddl, me, status, word):
+    from keepfold.doctor import acl
+
+    (home / ".keepfold").mkdir()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(acl, "_my_sid", lambda: me)
+    monkeypatch.setattr(acl, "_sddl", lambda p: sddl.format(me=me))
+    got = doctor.check_home_acl()
+    assert got[0] == status and word in got[2]
+    assert (status == "WARN" and word == "other accounts") == ("icacls" in got[3])

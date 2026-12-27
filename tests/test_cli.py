@@ -206,7 +206,9 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     # (Claude Desktop, Claude Code: "not installed" here), import shapes ("no imported
     # pages"), sync conflict copies, the search index store's mode ("not built yet"), File guard
     # ("off")
-    assert r.output.count("PASS") == 40  # + "Cache location" (xb4)
+    # a Windows tmp home inherits its parent's ACL, so its home-permissions row may be a WARN
+    home_warn = "WARN  Keepfold home folder permissions" in r.output
+    assert r.output.count("PASS") + home_warn == 40  # + "Cache location" (xb4)
     assert "PASS  Sync conflict copies: none" in r.output
     assert "WARN  Search model" in r.output  # the tmp home has no model
     subprocess.run(["git", "-C", str(vault), "remote", "add", "origin", "x"], check=True)

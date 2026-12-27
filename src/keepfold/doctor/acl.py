@@ -228,13 +228,23 @@ def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
 
 
 def check_home_acl() -> tuple[str, str, str, str]:
-    """WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts
-    on POSIX. On Windows the profile folder's ACL is already private to you, so it is a PASS."""
+    """WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts.
+    On Windows it reads the folder's ACL like `check_vault_acl`; an unreadable one is a WARN."""
     name, home = "Keepfold home folder permissions", Path.home() / ".keepfold"
     if not home.exists():
         return "PASS", name, f"{home}: not made yet", ""
     if sys.platform == "win32":
-        return "PASS", name, f"{home}: your Windows profile is private", ""
+        if not (me := _my_sid()):
+            return "WARN", name, f"{home}: could not read who can open it", ""
+        if _owner_only(_sddl(home), me):
+            return "PASS", name, f"{home}: only you, SYSTEM and Administrators can open it", ""
+        return (  # `--fix-permissions` locks the vault only, so the fix is icacls itself
+            "WARN",
+            name,
+            f"{home}: other accounts on this computer can open it",
+            f'Run `icacls "{home}" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" '
+            "SYSTEM:(OI)(CI)F Administrators:(OI)(CI)F`",
+        )
     if home.stat().st_mode & 0o077:
         return (
             "WARN",

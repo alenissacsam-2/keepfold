@@ -3,7 +3,7 @@ HTML goes through the real webclean and a save through the real webclip and sour
 
 import anyio
 import pytest
-from conftest import run
+from conftest import run, tiers
 from mcp import Client
 
 from keepfold import mcp_server, mcp_web_tools, share, tombstone, webfetch
@@ -228,3 +228,28 @@ def test_the_kill_switch_stops_the_owner_tool_too(root, on, net):
 
 def test_a_private_server_gets_the_tool_too(root, on):
     assert "keepfold_clip" in listed(mcp_server.build_server(Vault(root), private=True))
+
+
+GOAL = {"id": "me/goals", "op": "append_to_section", "target": "Now"}
+
+
+def clip_then_patch(root, args, text):
+    """The claim tier of a me/goals line written after a clip call in the same session."""
+    (root / "me").mkdir(exist_ok=True)
+    (root / "me" / "goals.md").write_text("# Goals\n\n## Now\n", encoding="utf-8")
+
+    async def body(call):
+        await call("keepfold_clip", args)
+        await call("keepfold_patch", {**GOAL, "text": text})
+
+    run(root, body)
+    return tiers(root)[text]
+
+
+def test_a_preview_exposes_the_session_so_a_later_me_write_is_tiered_exposed(root, on, net):
+    assert clip_then_patch(root, {"url": URL}, "Learn after preview") == "exposed"
+
+
+def test_a_failed_fetch_does_not_expose(root, on, net):
+    net.error = WebFetchError("The site answered with an error, so Keepfold stopped.")
+    assert clip_then_patch(root, {"url": URL}, "Learn after error") == "agent"
