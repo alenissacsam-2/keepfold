@@ -191,14 +191,36 @@ def test_a_reply_in_a_vault_with_nothing_private_never_asks(root, prompts, monke
         s.close()
 
 
+class _Clock:
+    """Stands in for `time` where the unlock's end is read: it moves only when the test says,
+    so no real sleep races a loaded machine. Every other `time` attribute is the real one."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def monotonic(self):
+        return self.now
+
+    def advance(self, s):
+        self.now += s
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
 def test_every_use_renews_the_unlock_and_no_use_lets_it_expire(vault_app, prompts, monkeypatch):
     """One unlock lasts while it is used: a reply with private on, a cited page, the Home page
     asking with ?private=1 and `need_private` each push the end out; idle, it expires."""
     from _chat_helpers import Stream
 
-    monkeypatch.setattr(
-        server, "PRIVATE_S", 2.0
-    )  # 1 s raced a slow Windows CI reply (0.6 s of sleeps plus the use)
+    from keepfold.app.routes import chat as chat_route
+    from keepfold.app.routes import home as home_route
+    from keepfold.app.server import application
+
+    clock = _Clock()
+    for mod in (application, chat_route, home_route):  # the three modules that read the clock
+        monkeypatch.setattr(mod, "time", clock)
+    monkeypatch.setattr(server, "PRIVATE_S", 2.0)
     app = vault_app
     assert app.renew_private() is False  # locked: nothing to renew
     assert app.unlock({})["unlocked"] and app.private_unlocked
@@ -211,16 +233,16 @@ def test_every_use_renews_the_unlock_and_no_use_lets_it_expire(vault_app, prompt
     )
     try:
         for use in uses:
-            time.sleep(0.3)
+            clock.advance(0.6)
             use()  # 0.6 s plus the use after the last renewal, inside the 2 s: renews again
-            time.sleep(0.3)
+            clock.advance(0.6)
             assert app.private_unlocked, (
                 use
             )  # by round 4 the first unlock is over 2 s old: open only by renewing
     finally:
         s.close()
     assert prompts.asked == 1  # one Hello prompt for all of it
-    time.sleep(2.1)  # no use: expired
+    clock.advance(2.1)  # no use: expired
     assert not app.private_unlocked and app.renew_private() is False
 
 
