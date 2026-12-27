@@ -288,6 +288,39 @@ def models_present(keys: list[str]) -> list[tuple[str, str | None, object]]:
     return out
 
 
+def _result(data: Path, rows: list[dict], models: list[tuple], t0: float) -> dict:
+    """The raw result of a run: settings, timings, every row and the per-model summaries."""
+    return {
+        "when": f"{datetime.now():%Y-%m-%d %H:%M}",
+        "note": NOTE,
+        "commit": lme.commit(),
+        "provenance": bench_stats.provenance([data], [k for k, _, _ in models]),
+        "platform": platform.platform(),
+        "data": str(data),
+        "models": [k for k, _, _ in models],
+        "conversations": len(rows),
+        "questions": sum(len(c["questions"]) for c in rows),
+        "timings": {
+            "total_s": time.perf_counter() - t0,
+            "import_s": sum(c["import_s"] for c in rows),
+            "index_s": {
+                k: sum(c["index_s"][k] for c in rows) for k, _, e in models if e is not None
+            },
+        },
+        "results": [
+            {
+                "model": k,
+                "name": n or "FTS5 BM25 only",
+                "surface": s,
+                "summary": summarise(rows, k, s),
+            }
+            for k, n, _ in models
+            for s in lme.SURFACES
+        ],
+        "rows": rows,
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dir", type=Path, default=DIR)
@@ -332,35 +365,7 @@ def main() -> None:
                 file=sys.stderr,
                 flush=True,
             )
-    res = {
-        "when": f"{datetime.now():%Y-%m-%d %H:%M}",
-        "note": NOTE,
-        "commit": lme.commit(),
-        "provenance": bench_stats.provenance([data], [k for k, _, _ in models]),
-        "platform": platform.platform(),
-        "data": str(data),
-        "models": [k for k, _, _ in models],
-        "conversations": len(rows),
-        "questions": sum(len(c["questions"]) for c in rows),
-        "timings": {
-            "total_s": time.perf_counter() - t0,
-            "import_s": sum(c["import_s"] for c in rows),
-            "index_s": {
-                k: sum(c["index_s"][k] for c in rows) for k, _, e in models if e is not None
-            },
-        },
-        "results": [
-            {
-                "model": k,
-                "name": n or "FTS5 BM25 only",
-                "surface": s,
-                "summary": summarise(rows, k, s),
-            }
-            for k, n, _ in models
-            for s in lme.SURFACES
-        ],
-        "rows": rows,
-    }
+    res = _result(data, rows, models, t0)
     out = a.out or a.dir / "results"
     out.mkdir(parents=True, exist_ok=True)
     raw = out / f"locomo-{datetime.now():%Y%m%d-%H%M%S}.json"
