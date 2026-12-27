@@ -241,6 +241,55 @@ def count(v: Vault, path: Path) -> tuple[int, int]:
     return len(files), new
 
 
+def _voice_item(p: Path, day: str, text: str, seconds: float, key: str) -> sources.Item | str:
+    """The page item for a transcribed memo, or the reason it is skipped."""
+    if seconds > MAX_SECONDS:
+        return "over 2 hours"
+    if not text:
+        return "no speech"
+    speech = re.sub(r"\[\d+:\d\d\] ", "", text)
+    first = re.split(r"(?<=[.!?])\s", speech, maxsplit=1)[0]
+    title = " ".join(speech.split()[:TITLE_WORDS]).rstrip(".,!?;:")
+    return sources.Item(f"{day} {title}", day, text, str(p), key=key, summary=first)
+
+
+def _voice_entry(p: Path, i: int, n: int, known: dict, prompt: str, transcribe, stop, job):
+    """What one audio file yields: an item or a skip reason, or None when the job was cancelled."""
+    if p.suffix.lower() not in AUDIO:
+        return "not audio"
+    try:
+        key, day = f"voice {_sha(p)}", recorded(p)
+    except OSError, ValueError, OverflowError:
+        return "unreadable"
+    if sources._sha(key) in known:  # unchanged since its import: not transcribed again
+        return sources.Item(p.stem, day, "", str(p), key=key)
+    if job is not None:
+        job.say(f"transcribing {i:,} of {n:,}: {p.name}")
+    try:
+        seconds, segs = transcribe(p, prompt)
+        text = "" if seconds > MAX_SECONDS else transcript(segs, stop)
+    except Exception:  # noqa: BLE001 - PyAV and CTranslate2 raise many types
+        return "unreadable"
+    if text is None:
+        return None
+    return _voice_item(p, day, text, seconds, key)
+
+
+def _voice_items(src: sources.Source, root: Path, transcribe, stop, job):
+    """One entry per audio file under `root`, in order; ends early once `stop` says so."""
+    v = src.vault
+    known = sources._known_hashes(v) if v is not None else {}
+    prompt = spelling(v) if v is not None else ""
+    files = _audio(root, src.walk_errors)
+    for i, p in enumerate(files, 1):
+        if stop():
+            return
+        entry = _voice_entry(p, i, len(files), known, prompt, transcribe, stop, job)
+        if entry is None:
+            return
+        yield entry
+
+
 def voice_source(path: Path, job=None) -> sources.Source:
     """A folder of audio files into one page per memo; see the module docstring. `job` (the
     app's) gets a progress line per file, and its Cancel stops between segments."""
@@ -253,43 +302,7 @@ def voice_source(path: Path, job=None) -> sources.Source:
     stop = (lambda: job.cancelled.is_set()) if job is not None else (lambda: False)
 
     def items():
-        v = src.vault
-        known = sources._known_hashes(v) if v is not None else {}
-        prompt = spelling(v) if v is not None else ""
-        files = _audio(root, src.walk_errors)
-        for i, p in enumerate(files, 1):
-            if stop():
-                return
-            if p.suffix.lower() not in AUDIO:
-                yield "not audio"
-                continue
-            try:
-                key, day = f"voice {_sha(p)}", recorded(p)
-            except OSError, ValueError, OverflowError:
-                yield "unreadable"
-                continue
-            if sources._sha(key) in known:  # unchanged since its import: not transcribed again
-                yield sources.Item(p.stem, day, "", str(p), key=key)
-                continue
-            if job is not None:
-                job.say(f"transcribing {i:,} of {len(files):,}: {p.name}")
-            try:
-                seconds, segs = transcribe(p, prompt)
-                text = "" if seconds > MAX_SECONDS else transcript(segs, stop)
-            except Exception:  # noqa: BLE001 - PyAV and CTranslate2 raise many types
-                yield "unreadable"
-                continue
-            if text is None:
-                return
-            if seconds > MAX_SECONDS:
-                yield "over 2 hours"
-            elif not text:
-                yield "no speech"
-            else:
-                speech = re.sub(r"\[\d+:\d\d\] ", "", text)
-                first = re.split(r"(?<=[.!?])\s", speech, maxsplit=1)[0]
-                title = " ".join(speech.split()[:TITLE_WORDS]).rstrip(".,!?;:")
-                yield sources.Item(f"{day} {title}", day, text, str(p), key=key, summary=first)
+        return _voice_items(src, root, transcribe, stop, job)
 
     src = sources.Source(
         "voice-memos",
