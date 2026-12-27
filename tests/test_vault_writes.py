@@ -14,6 +14,9 @@ MODES = set("wax+")
 SHUTIL = {"move", "copy", "copy2", "copyfile", "copytree"}
 # module (relative to src/keepfold): why it writes without keepfold.vault
 ALLOWED = {
+    "localstate_move.py": "S7's mover copies this computer's own stores (SQLite backup, JSONL "
+    "copies) between <vault>/.keepfold and ~/.keepfold/local-state under the vault and move "
+    "locks, and writes its pointer and moved.json there; never a page",
     "atomic.py": "the one temp file + os.replace helper every data write goes through",
     "vault/txn.py": "Vault.transaction's journal in .keepfold/txn: one fsynced append per saved "
     "file under the vault lock, deleted at commit; never a page",

@@ -377,6 +377,11 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 THREADS = {
     ("egress.py", "work"): "the DNS lookup under a 5 s cap (S21): a resolver that never answers "
     "leaves one daemon thread, never a stuck request",
+    ("brain_host.py", "_local_state"): "moves this computer's own stores out of the vault after "
+    "the brain publishes (S7 localstate_move.ensure), off the handshake so a slow move never "
+    "holds a hook",
+    ("localstate_move.py", "_write_entry"): "the announce registry entry, written off the MCP "
+    "proxy's start so it never waits for the vault import (S7)",
     ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
     ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
     ("app/desktop/caption.py", "run"): "the title bar's colour fade, timed to the theme wash",
