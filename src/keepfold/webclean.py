@@ -223,30 +223,37 @@ def _css_hides(decls: str) -> bool:
     )
 
 
+def _css_rules(text: str):
+    """(selector text, declarations) of each top-level `selector{...}` block of `text`, an
+    at-rule block (`@media{...}`) included with its `@` prelude; an unclosed block is dropped."""
+    depth = start = 0
+    prelude = ""
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if not depth:
+                prelude, start = text[start:i].strip().lower(), i + 1
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if not depth:
+                yield prelude, text[start:i]
+                start = i + 1
+
+
 def _style_hidden(sheets: str) -> set:
     """The (tag, class, id) selectors that the page's own CSS hides: `.c`, `#i`, `tag`, `tag.c`,
     `tag#i`, alone or in a comma list. shortcut: a descendant or other combinator, a pseudo-class,
     an attribute selector and every at-rule block (media queries) is not applied, so text hidden
     only that way stays visible, upgrade if real pages need a full selector engine."""
-    text, found, depth, start, prelude = _CSSC.sub("", sheets[:_STYLE_CAP]), set(), 0, 0, ""
-    for i, ch in enumerate(text):
-        if ch == "{":
-            if depth == 0:
-                prelude, start = text[start:i].strip().lower(), i + 1
-            depth += 1
-        elif ch == "}" and depth:
-            depth -= 1
-            if depth == 0:
-                if (
-                    not prelude.startswith("@")
-                    and len(found) < _RULE_CAP
-                    and _css_hides(text[start:i])
-                ):
-                    for sel in prelude.split(","):
-                        m = _SIMPLE_SEL.fullmatch(sel.strip())
-                        if m and sel.strip():
-                            found.add((m["tag"], m["cls"], m["id"]))
-                start = i + 1
+    found = set()
+    for prelude, decls in _css_rules(_CSSC.sub("", sheets[:_STYLE_CAP])):
+        if len(found) >= _RULE_CAP:
+            break
+        if not prelude.startswith("@") and _css_hides(decls):
+            matches = (
+                _SIMPLE_SEL.fullmatch(sel.strip()) for sel in prelude.split(",") if sel.strip()
+            )
+            found.update((m["tag"], m["cls"], m["id"]) for m in matches if m)
     return found
 
 
