@@ -607,12 +607,26 @@ def _counts(con: sqlite3.Connection) -> dict[str, int]:
     }
 
 
+def _harden(con: sqlite3.Connection) -> sqlite3.Connection:
+    """A store that may have come with a synced vault is data: no view, trigger or default of
+    its schema runs a function that is not innocuous, and (where the module has it) no write to
+    the schema's own tables."""
+    con.execute("PRAGMA trusted_schema=OFF")
+    if hasattr(con, "setconfig"):
+        with suppress(sqlite3.Error):
+            con.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+    return con
+
+
 def _copy_db(src: Path, dest: Path) -> None:
     """One SQLite store: checkpointed, copied with the backup API to a temp name (the WAL is
     in it), the copy checked (quick_check, every table's row count equal), then os.replace."""
     tmp = _tmp(dest)
     try:
-        with closing(sqlite3.connect(src, timeout=5)) as a, closing(sqlite3.connect(tmp)) as b:
+        with (
+            closing(_harden(sqlite3.connect(src, timeout=5))) as a,
+            closing(sqlite3.connect(tmp)) as b,
+        ):
             with suppress(sqlite3.OperationalError):
                 a.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             a.backup(b)
@@ -867,7 +881,7 @@ def _merge_chat_import(vault, src: Path) -> None:
     """Per transcript key: a forgotten mark always wins, else the later read (larger mtime_ns)."""
     from keepfold.chat_import.transcripts import State
 
-    with closing(sqlite3.connect(src, timeout=10)) as old:
+    with closing(_harden(sqlite3.connect(src, timeout=10))) as old:
         rows = old.execute("SELECT key, mtime_ns, size, data FROM files").fetchall()
     with closing(State(vault)) as st, st.db:
         for key, mtime, size, data in rows:
@@ -883,6 +897,7 @@ def _merge_chat_import(vault, src: Path) -> None:
 def _attached(con: sqlite3.Connection, src: Path, plan: list[tuple[str, str]]) -> None:
     """ATTACH `src` as `old` and run each statement of `plan` ((table, SQL with `{cols}`)) for the
     tables the old file has, over the columns both have, in one transaction; DETACH after."""
+    _harden(con)
     con.execute("ATTACH DATABASE ? AS old", (str(src),))
     try:
         with con:

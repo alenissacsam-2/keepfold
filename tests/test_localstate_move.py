@@ -851,6 +851,40 @@ def test_merge_night(local, monkeypatch):
     assert not (local / ".keepfold" / "night.sqlite").exists()
 
 
+def test_an_old_store_is_opened_hardened(local, monkeypatch):
+    """The stores of a synced vault run no unsafe function of their own schema."""
+    from keepfold.night import ledger
+
+    seen = []
+    real = localstate_move._harden
+
+    def spy(con):
+        seen.append(con.execute("PRAGMA trusted_schema").fetchone()[0])  # it is on until hardened
+        out = real(con)
+        seen.append(con.execute("PRAGMA trusted_schema").fetchone()[0])
+        return out
+
+    monkeypatch.setattr(localstate_move, "_harden", spy)
+    old = old_db(
+        local,
+        "night.sqlite",
+        [*night_ddl(), "CREATE VIEW hostile AS SELECT load_extension('x') AS r"],
+    )
+    with closing(sqlite3.connect(old)) as con:
+        real(con)
+        with pytest.raises(sqlite3.DatabaseError, match="unsafe"):
+            con.execute("SELECT * FROM hostile").fetchall()
+        if hasattr(con, "setconfig"):
+            with pytest.raises(sqlite3.DatabaseError):  # defensive: the schema is not writable
+                con.execute("PRAGMA writable_schema=ON")
+                con.execute("UPDATE sqlite_master SET name = name")
+    with closing(ledger.Ledger(Vault(local))) as led:
+        localstate_move._attached(led.db, old, [])
+    assert seen == [1, 0]
+    localstate_move._copy_db(old, local / "copy.sqlite")
+    assert seen == [1, 0, 1, 0]
+
+
 def test_merging_the_same_old_stores_twice_adds_nothing(local):
     """A merge that crashed before its delete, or whose delete was held, runs again."""
     from keepfold.night import ledger
@@ -1200,7 +1234,7 @@ def test_the_entry_announces_in_the_background(monkeypatch):
     assert seen == [{"background": True}]
 
 
-def test_migrate_command_reports_part(vroot, monkeypatch):
+def test_migrate_command_reports_part(vroot, monkeypatch, fake_app):
     from typer.testing import CliRunner
 
     from keepfold.cli import app
@@ -1218,7 +1252,7 @@ def test_migrate_command_reports_part(vroot, monkeypatch):
     try:
         (Path.home() / ".keepfold").mkdir(parents=True, exist_ok=True)
         (Path.home() / ".keepfold" / "app.json").write_text(
-            json.dumps({"port": 1, "pid": p.pid}), encoding="utf-8"
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid}), encoding="utf-8"
         )
         other = vroot.parent / "other"
         shutil.copytree(vroot, other)
