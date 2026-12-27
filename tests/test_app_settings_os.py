@@ -163,3 +163,12 @@ def test_pair_needs_a_folder_with_a_device_list_and_writes_nothing_otherwise(app
         st, js, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
         assert st == 400 and "device list" in js["error"]
     assert not relay.pending_kids(world["relay"])
+
+
+def test_pair_refuses_a_relay_folder_inside_the_vault(app, world):
+    set_up(world)
+    with world["b"].on():
+        st, err, _, _ = call(
+            app, "POST", "/api/devices/pair", {"folder": str(world["vault"] / "relay")}
+        )
+    assert st == 400, err

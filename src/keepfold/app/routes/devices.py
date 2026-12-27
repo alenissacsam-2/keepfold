@@ -89,7 +89,11 @@ class DevicesRoutes:
         folder = body.get("folder")
         if not isinstance(folder, str) or not folder.strip():
             raise ValueError("folder must be the sync folder's path")
-        asked = pairing.request(relay.check_folder(folder, None), dk.host_name())
+        try:  # a new computer has no vault yet; then nothing to keep the folder out of
+            root = self.need_root()
+        except ValueError:
+            root = None
+        asked = pairing.request(relay.check_folder(folder, root), dk.host_name())
         return {"code": asked["code"], "approver": asked["approver"]["name"]}
 
     @_refuse
