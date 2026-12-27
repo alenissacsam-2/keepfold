@@ -396,21 +396,28 @@ class PrimeTools:
         result, then plans past their deadline (planner.unsettled); at most CASCADE_ASKS plans
         resting on a changed premise (Keepfold._cascade) as (id, why)); none for an id asked about
         in the last SETTLE_AGAIN_DAYS (`_asked_lately`). The owner only, and tests only for a
-        client whose profile has learning pages."""
-        from keepfold import access, planner
+        client whose profile has learning pages. With `prime.ask_gate` on, a test that tests no
+        known concept is not asked about (planner.evsi)."""
+        from keepfold import access, flags, planner
+        from keepfold.planner import evsi
 
         if self.role != "owner":
             return [], []
         day, asked = local_day(self._now()), self._asked_lately()
         tests = access.scope_kind(self._scopes(), "assessment")
+        every = planner.assessments(self.vault) if tests else []
+        gate = flags.ask_gate()
+        maps = {a["id"]: a["tests"] for a in every}
         rows = [
             r
-            for r in planner.unsettled(
-                planner.assessments(self.vault) if tests else [],
-                day,
-                planner.overdue_plans(self.vault, day),
-            )
+            for r in planner.unsettled(every, day, planner.overdue_plans(self.vault, day))
             if r["id"] not in asked
+            # with prime.ask_gate on, a test whose answer re-ranks nothing is not asked (evsi)
+            and (
+                not gate
+                or r["kind"] != "assessment"
+                or evsi.worth_asking(evsi.stake(self.catalog, maps[r["id"]]))
+            )
         ][:SETTLE_IDS]
         notes, named = self.index._notes, asked | {r["id"] for r in rows}
         on = [
