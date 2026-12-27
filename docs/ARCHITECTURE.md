@@ -30,7 +30,7 @@ Storage:
 
 - `vault/`: the `Vault` handle, page reading and writing, the lock file, front matter, the secret scan.
 - `atomic.py`: `replace`, the temp file plus `os.replace` with retry that every page write ends in.
-- `events.py`: the event log (`EventLog`): validation, server stamping, append, merge, forget redaction. `tombstone.py` holds the forget ledger.
+- `events.py`: the event log (`EventLog`): validation (the field rules are in `event_checks.py`), server stamping, append, merge, forget redaction. `tombstone.py` holds the forget ledger.
 - `index_store/`: the SQLite store behind search: schema, `sync`, the background scanner, reads and writes.
 - `vecstore.py`, `vecmap.py`, `ann.py`: the vector stores and the nearest-neighbour search over them.
 - `sync/`: sync between the person's own devices through a relay folder (encrypted, signed bundles; no server). `devicekeys.py` holds the device keys and the signed device list, and `eventclock.py` the clock a new event is stamped with, so merged logs keep their order.
