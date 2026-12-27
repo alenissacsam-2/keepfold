@@ -1,7 +1,11 @@
 """`keepfold app`: a stdlib HTTP server on 127.0.0.1 and one page.
 
 Security, because the app changes other apps' config files:
-- a per-launch random token on every API request: the page's own address holds it as `?t=`.
+- two per-launch random tokens. The session token opens every API request: the in-process
+  window's address holds it as `?t=`. The wake token is the only one in `app.json`; it opens
+  only GET /api/job and POST /api/window/{show,capture,open-browser} (`WAKE_ROUTES`), so a
+  second launch can find and wake the app. The browser is opened by the app itself through a
+  single-use `?o=` nonce (15 s), never a link that holds a key.
   A browser navigation is answered 302 to the address without it and an HttpOnly, SameSite=Strict
   cookie (per port) carries the key from then on, for a page's own same-origin fetches only; any
   other client keeps `?t=` (the page cleans the URL) and sends the `X-Keepfold-Token` header.

@@ -4,6 +4,7 @@ mixins in `keepfold.app.routes` add the rest."""
 
 from __future__ import annotations
 
+import hmac
 import html
 import re
 import secrets
@@ -36,6 +37,7 @@ from keepfold.app.routes.study import StudyRoutes
 from keepfold.app.routes.system import SystemRoutes
 from keepfold.app.routes.xray import XrayRoutes
 
+from . import opener
 from .jobs import Jobs
 from .opener import _open_note, _open_path
 from .routing import GET_ROUTES, POST_ROUTES
@@ -45,12 +47,16 @@ __all__ = (
     "PRIVATE_S",
     "PIGGYBACK",
     "READ_ONLY",
+    "NONCE_TTL_S",
+    "NONCE_MAX",
     "App",
 )
 
 
 PRIVATE_S = 30 * 60  # the Private switch relocks after 30 minutes with no private item in use
 PIGGYBACK = True  # a fact-harvest pass after each Chat turn (tests turn it off: conftest)
+NONCE_TTL_S = 15  # a launch nonce (`?o=`) is good this long
+NONCE_MAX = 4  # launch nonces outstanding at once
 # the banner on a vault this Keepfold must not change (fixed text, no note text)
 READ_ONLY = {
     "too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
@@ -91,7 +97,12 @@ class App(
 
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
-        self.token = secrets.token_urlsafe(32)
+        # two keys per launch: the wake token goes to app.json (it finds and wakes this app, no
+        # more); the session token stays in this process and opens everything else
+        self.wake_token = secrets.token_urlsafe(32)
+        self.session_token = secrets.token_urlsafe(32)
+        self.nonces: dict[str, float] = {}  # single-use launch nonce -> its expiry (monotonic)
+        self.nonce_lock = threading.Lock()
         self.port = 0
         self.jobs = Jobs()
         self.scanned: dict = {}  # source key -> the last scan's counts
@@ -129,6 +140,42 @@ class App(
                     if path in table:
                         raise RuntimeError(f"{name} {path} is routed twice ({cls.__name__})")
                     table[path] = getattr(self, method)
+
+    @property
+    def token(self) -> str:
+        """The session token under its old in-process name (the window, the tests)."""
+        return self.session_token
+
+    def mint_nonce(self) -> str:
+        """A single-use launch nonce for one browser navigation (`?o=`): good NONCE_TTL_S
+        seconds, at most NONCE_MAX outstanding (the oldest goes first). Never sent in a reply."""
+        n = secrets.token_urlsafe(24)
+        now = time.monotonic()
+        with self.nonce_lock:
+            self.nonces = {k: e for k, e in self.nonces.items() if e > now}
+            while len(self.nonces) >= NONCE_MAX:
+                del self.nonces[next(iter(self.nonces))]
+            self.nonces[n] = now + NONCE_TTL_S
+        return n
+
+    def take_nonce(self, given: str) -> bool:
+        """Whether `given` is a live launch nonce; it is used up either way a match is made."""
+        now = time.monotonic()
+        with self.nonce_lock:
+            hit = None
+            for k, e in self.nonces.items():  # no early exit: every nonce is compared
+                if hmac.compare_digest(k.encode(), given.encode()) and e > now:
+                    hit = k
+            self.nonces = {k: e for k, e in self.nonces.items() if e > now and k != hit}
+        return hit is not None
+
+    def window_open_browser(self, body: dict) -> dict:
+        """A second launch of the browser app: this app opens its own page in the browser. The
+        single-use link (`?o=`) is made and opened here and is in no reply."""
+        from . import lifecycle
+
+        opener._open(lifecycle.nonce_link(self, lifecycle.start_url(self)))
+        return {"opened": True}
 
     def touch(self) -> None:
         """Note a request: the idle stop counts from the last one."""

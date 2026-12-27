@@ -44,6 +44,7 @@ from .web import (
 __all__ = (
     "MAX_BODY",
     "KEEPALIVE_S",
+    "WAKE_ROUTES",
     "_handler",
 )
 
@@ -51,6 +52,15 @@ __all__ = (
 MAX_BODY = 64 * 1024
 KEEPALIVE_S = 3  # seconds between {"t": "wait"} lines while a chat answer is quiet
 HTML_TYPE = "text/html; charset=utf-8"
+# the only routes the wake token (the one in app.json) opens: find the app and wake it
+WAKE_ROUTES = frozenset(
+    {
+        ("GET", "/api/job"),
+        ("POST", "/api/window/show"),
+        ("POST", "/api/window/capture"),
+        ("POST", "/api/window/open-browser"),
+    }
+)
 UPLOAD_KINDS_TEXT = (
     "Add the export as it came: a .zip, .json, .html, .md, .txt, .ics, .mbox, .pdf, .docx, "
     ".apkg or .colpkg file."
@@ -170,10 +180,7 @@ class _Handler(BaseHTTPRequestHandler):
             return False
         if not need_token:  # the static page shell holds no data; the API needs the key
             return True
-        given = self.headers.get("X-Keepfold-Token") or query_token or ""
-        if not given and self._cookie_is_safe():
-            given = self._cookie_token()
-        if not hmac.compare_digest(given.encode(), app.token.encode()):
+        if not self._key_ok(query_token):
             if self.command == "GET" and urlsplit(self.path).path == "/":
                 self._send(401, expired(update.mode() == "installer"), HTML_TYPE)
             else:
@@ -181,6 +188,18 @@ class _Handler(BaseHTTPRequestHandler):
             return False
         app.touch()
         return True
+
+    def _key_ok(self, query_token: str | None) -> bool:
+        """Whether the request carries the session key (header, `?t=` or a safe cookie), or the
+        wake key as the header on one of WAKE_ROUTES. Both are compared, no short circuit."""
+        header = self.headers.get("X-Keepfold-Token") or ""
+        given = header or query_token or ""
+        if not given and self._cookie_is_safe():
+            given = self._cookie_token()
+        is_session = hmac.compare_digest(given.encode(), self.app.session_token.encode())
+        is_wake = hmac.compare_digest(given.encode(), self.app.wake_token.encode())
+        on_wake_route = (self.command, urlsplit(self.path).path) in WAKE_ROUTES
+        return is_session or (is_wake and bool(header) and on_wake_route)
 
     def _cookie_name(self) -> str:
         """Per port: cookies are shared by every port of a host, two apps must not clobber."""
@@ -210,21 +229,26 @@ class _Handler(BaseHTTPRequestHandler):
         in the address bar, the history or a copied link, and no script can read it. Only a
         navigation (Sec-Fetch-Mode: navigate) is redirected: a script or an older browser keeps
         the `?t=` flow. True when the redirect was sent."""
-        app = self.app
         if (
             not qt
             or self.headers.get("Sec-Fetch-Mode") != "navigate"
-            or not hmac.compare_digest(qt.encode(), app.token.encode())
+            or not hmac.compare_digest(qt.encode(), self.app.session_token.encode())
         ):
             return False
+        self._hand_over(url)
+        return True
+
+    def _hand_over(self, url) -> None:
+        """302 to `url`'s own address without `t` and `o`, with the session key as the HttpOnly,
+        SameSite=Strict cookie."""
         rest = "&".join(
             f"{k}={v}"
             for k, vs in parse_qs(url.query, keep_blank_values=True).items()
-            if k != "t"
+            if k not in ("t", "o")
             for v in vs
         )
         jar = SimpleCookie()
-        jar[self._cookie_name()] = app.token
+        jar[self._cookie_name()] = self.app.session_token
         jar[self._cookie_name()].update({"httponly": True, "samesite": "Strict", "path": "/"})
         self.send_response(302)
         self.send_header("Location", url.path + (f"?{rest}" if rest else ""))
@@ -233,6 +257,24 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
+
+    def _hand_key(self, url, qt: str | None) -> bool:
+        """A page opened with the session key (`?t=`) or a launch nonce (`?o=`): True when it
+        was answered with the redirect and cookie, or refused."""
+        qo = (parse_qs(url.query).get("o") or [None])[0]
+        return self._strip_key(url, qt) or bool(qo and self._launch(url, qo))
+
+    def _launch(self, url, nonce: str) -> bool:
+        """A page opened with a launch nonce (`?o=`, minted by POST /api/window/open-browser or
+        by `run`): a live one is used up and answered like `_strip_key`; an expired, used or
+        unknown one gets the expired page and no cookie. A script's request (a Sec-Fetch-Mode
+        other than navigate) is left alone, the nonce unspent. True when answered."""
+        if self.headers.get("Sec-Fetch-Mode") not in (None, "navigate"):
+            return False
+        if self.app.take_nonce(nonce):
+            self._hand_over(url)
+        else:
+            self._send(401, expired(update.mode() == "installer"), HTML_TYPE)
         return True
 
     def do_GET(self):
@@ -241,7 +283,7 @@ class _Handler(BaseHTTPRequestHandler):
         qt = (parse_qs(url.query).get("t") or [None])[0] if static else None
         if not self._gate(qt, need_token=not static):
             return
-        if static and url.path in PAGES and self._strip_key(url, qt):
+        if static and url.path in PAGES and self._hand_key(url, qt):
             return
         if static:
             self._serve_static(url.path, static, qt)
@@ -280,8 +322,10 @@ class _Handler(BaseHTTPRequestHandler):
         keeps it); a script's URL names the build (`build_id`)."""
         app = self.app
         path, ctype = static
-        ok = bool(query_token) and hmac.compare_digest(query_token.encode(), app.token.encode())
-        key = app.token if ok else ""
+        ok = bool(query_token) and hmac.compare_digest(
+            query_token.encode(), app.session_token.encode()
+        )
+        key = app.session_token if ok else ""
         if route == "/":
             try:
                 app.need_root()

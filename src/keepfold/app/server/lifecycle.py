@@ -11,7 +11,7 @@ import sys
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from keepfold import atomic, i18n, update, vault_format
 from keepfold.app import actions, news
@@ -35,6 +35,8 @@ __all__ = (
     "running_url",
     "show_window",
     "show_capture",
+    "open_browser",
+    "nonce_link",
     "_ask_shown",
     "start_url",
     "start_migrations",
@@ -110,18 +112,19 @@ def state_file() -> Path:
 
 
 def _save_state(app: App) -> None:
-    """~/.keepfold/app.json {port, token, pid}, owner-only: a second launch opens this app."""
+    """~/.keepfold/app.json {port, token, wake_token, pid}, owner-only: a second launch finds
+    this app. Both keys hold the WAKE token (`token` stays for an older MCP server's brain
+    fallback); the session token is never written anywhere."""
     p = state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     # owner-only: atomic.replace's temp file is created 0600 (POSIX)
-    atomic.replace(
-        p, json.dumps({"port": app.port, "token": app.token, "pid": os.getpid()}), newline=None
-    )
+    state = {"port": app.port, "token": app.wake_token, "wake_token": app.wake_token}
+    atomic.replace(p, json.dumps({**state, "pid": os.getpid()}), newline=None)
 
 
 def _drop_state(app: App) -> None:
     try:
-        if json.loads(state_file().read_text(encoding="utf-8")).get("token") == app.token:
+        if json.loads(state_file().read_text(encoding="utf-8")).get("wake_token") == app.wake_token:
             state_file().unlink()
     except OSError, ValueError, AttributeError:
         pass
@@ -129,15 +132,17 @@ def _drop_state(app: App) -> None:
 
 def running_url() -> str | None:
     """The link of a Keepfold app that runs now (app.json names it, its pid is alive and it
-    answers with that key), else None: a stale or unreadable file is ignored. The pid comes
-    first: after a crash another user's program may hold the port, and the key goes to it."""
+    answers with its wake token), else None: a stale or unreadable file is ignored. The pid
+    comes first: after a crash another user's program may hold the port, and the key goes to
+    it. The link's `?t=` is the wake token: it can show, wake and ask for a browser tab (see
+    show_window, show_capture, open_browser), never open the page's data."""
     import http.client
 
     from keepfold import pids
 
     try:
         s = json.loads(state_file().read_text(encoding="utf-8"))
-        port, token, pid = int(s["port"]), str(s["token"]), s["pid"]
+        port, token, pid = int(s["port"]), str(s.get("wake_token") or s["token"]), s["pid"]
     except OSError, ValueError, KeyError, TypeError:
         return None
     if type(pid) is not int or not pids.alive(pid):
@@ -164,7 +169,20 @@ def show_capture(url: str) -> bool:
     return _ask_shown(url, "/api/window/capture")
 
 
-def _ask_shown(url: str, path: str) -> bool:
+def open_browser(url: str) -> bool:
+    """Ask the app at `url` to open its own page in the browser (it mints the single-use link
+    itself; none crosses this call); False when it does not answer."""
+    return _ask_shown(url, "/api/window/open-browser", "opened")
+
+
+def nonce_link(app: App, url: str) -> str:
+    """`url` (from start_url) with its `?t=` session key swapped for a launch nonce: what the
+    browser is opened with, so no usable key sits in a command line or the history."""
+    u = urlsplit(url)
+    return urlunsplit(u._replace(query=urlencode({"o": app.mint_nonce()})))
+
+
+def _ask_shown(url: str, path: str, key: str = "shown") -> bool:
     import http.client
 
     u = urlsplit(url)
@@ -182,7 +200,7 @@ def _ask_shown(url: str, path: str) -> bool:
             },
         )
         r = c.getresponse()
-        return r.status == 200 and json.loads(r.read()).get("shown") is True
+        return r.status == 200 and json.loads(r.read()).get(key) is True
     except OSError, ValueError:
         return False
     finally:
@@ -266,7 +284,9 @@ def _start_brain(app: App, safe: bool) -> None:
     if safe:
         return
     try:
-        app.brain = brain.Brain(app.token, root=lambda: app.root, vault=app.root if has else None)
+        # protocol 1 is keyed by the wake token (app.json's `token`); it goes in 1.2
+        vault = app.root if has else None
+        app.brain = brain.Brain(app.wake_token, root=lambda: app.root, vault=vault)
     except brain.BrainHeld:  # not a failure: the hooks use the brain that holds the vault
         print(
             "keepfold app: another Keepfold brain holds this vault, so this app runs without its "
@@ -391,7 +411,7 @@ def run(
     echo(f"Keepfold app: {url if not open_browser else url.split('?')[0]}")
     echo(i18n.t("It runs on this computer only. Close it with Quit on the page or Ctrl+C here."))
     if open_browser:
-        opener._open(url)
+        opener._open(nonce_link(app, url))
     try:
         srv.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

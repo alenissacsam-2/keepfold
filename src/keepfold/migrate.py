@@ -125,7 +125,7 @@ def _old_app(old: Path) -> bool:
 
     try:
         s = json.loads((old / "app.json").read_text(encoding="utf-8"))
-        port, token = int(s["port"]), str(s["token"])
+        port, token = int(s["port"]), str(s.get("wake_token") or s["token"])
     except OSError, ValueError, KeyError, TypeError:
         return False
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=2)

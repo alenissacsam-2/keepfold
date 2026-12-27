@@ -252,7 +252,7 @@ def test_the_app_runs_the_brain_while_it_serves(monkeypatch):
         assert "brain" not in json.loads(server.state_file().read_text())
         s, hello = connect(app.brain)
         with s:
-            _, ok = answer(s, hello, key=app.token)
+            _, ok = answer(s, hello, key=app.wake_token)  # protocol 1: the wake token
             assert ok["ok"] is True
     finally:
         server.finish(srv, app)

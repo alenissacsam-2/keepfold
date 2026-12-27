@@ -19,7 +19,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 
 LOG_MAX = 1_000_000  # bytes; a bigger log moves to <name>.1 (one old log is kept)
@@ -167,7 +166,7 @@ def main() -> None:
 
                 ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
             if not server.show_window(url):  # the browser app has no window
-                webbrowser.open(url)
+                server.open_browser(url)  # the app opens its own page: no key leaves it
             return
         # clients.keepfold_command() finds `keepfold` on PATH for the AI-app configs; a shortcut
         # can start before PATH has the installer's bin folder (with `keepfold.exe`), next to the

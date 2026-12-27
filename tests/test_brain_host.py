@@ -530,7 +530,7 @@ def test_a_held_vault_logs_one_clean_line_and_the_app_starts_without_a_brain(
     from keepfold.app.server import lifecycle
 
     class App:
-        token, root = "tok", vault
+        wake_token, root = "tok", vault
         brain = None
 
     (vault / ".keepfold").mkdir()

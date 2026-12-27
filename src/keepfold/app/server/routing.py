@@ -124,6 +124,7 @@ POST_ROUTES: dict[str, str | None] = {
     "/api/whats_new/seen": "news_seen",
     "/api/window/show": "window_show",
     "/api/window/capture": "window_capture",
+    "/api/window/open-browser": "window_open_browser",
     "/api/app/autostart": "autostart_set",
     "/api/app/notify": "notify_set",
     "/api/app/chat-import": "chat_import_set",

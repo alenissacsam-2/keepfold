@@ -668,7 +668,7 @@ def test_skill_path(app):
     assert js["skill_url"].endswith("/releases/latest/download/keepfold-skill.zip")
 
 
-def test_a_second_launch_opens_the_running_app(vault, monkeypatch):
+def test_a_second_launch_opens_the_running_app(vault, monkeypatch, fakes):
     """A11: ~/.keepfold/app.json names the running app; a stale file is ignored. The browser app
     has no window to show, so a second launch opens its page in the browser."""
     from keepfold.app import desktop, launch
@@ -687,14 +687,14 @@ def test_a_second_launch_opens_the_running_app(vault, monkeypatch):
             break
         time.sleep(0.05)
     url = lines[0].split(": ", 1)[1]
-    assert server.running_url() == url
-    opened = []
-    monkeypatch.setattr(launch.webbrowser, "open", opened.append)
-    monkeypatch.setattr(desktop, "run", lambda *a, **k: pytest.fail("started a second app"))
-    assert server.show_window(url) is False
-    launch.main()
-    assert opened == [url]
     port, token = int(url.split(":")[2].split("/")[0]), url.split("?t=")[1]
+    wake = server.running_url()  # the wake link: it finds the app, it cannot open the page's data
+    assert wake.startswith(f"http://127.0.0.1:{port}/?t=") and wake != url
+    monkeypatch.setattr(desktop, "run", lambda *a, **k: pytest.fail("started a second app"))
+    assert server.show_window(wake) is False
+    launch.main()  # the running app opens its own page: a launch nonce, never the session key
+    (opened,) = [c[1] for c in fakes if c[0] == "open"]
+    assert "?o=" in opened and token not in opened
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
     c.request(
         "POST",
@@ -743,12 +743,14 @@ def test_the_browser_app_prints_no_key_when_it_opens_the_page(monkeypatch):
         raise KeyboardInterrupt
 
     srv = types.SimpleNamespace(serve_forever=interrupted)
-    monkeypatch.setattr(server, "start", lambda *a, **k: (srv, None, url))
+    nonce = types.SimpleNamespace(mint_nonce=lambda: "N0nce")
+    monkeypatch.setattr(server, "start", lambda *a, **k: (srv, nonce, url))
     monkeypatch.setattr(server, "finish", lambda *a: None)
     opened, lines = [], []
     monkeypatch.setattr(server, "_open", opened.append)
     server.run(None, echo=lines.append)
-    assert opened == [url] and "Abc" not in "".join(lines) and "http://127.0.0.1:8790/" in lines[0]
+    assert opened == ["http://127.0.0.1:8790/?o=N0nce"]  # a launch nonce, not the session key
+    assert "Abc" not in "".join(lines) and "http://127.0.0.1:8790/" in lines[0]
 
 
 def test_launcher_failure_shows_a_message_with_the_log(monkeypatch):

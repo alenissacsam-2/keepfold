@@ -1,6 +1,5 @@
 """Bucket B: void, changed-list gaps, open event, text caps, answer_key normalisation, etc."""
 
-import webbrowser
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -157,7 +156,7 @@ def test_dashboard_opens_the_app(root, monkeypatch):
     from keepfold.app import server
 
     opened, shown, ran = [], [], []
-    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
+    monkeypatch.setattr(server, "open_browser", lambda url: opened.append(url))
     monkeypatch.setattr(server, "running_url", lambda: "http://127.0.0.1:1/?t=k")
     monkeypatch.setattr(server, "show_window", lambda url: shown.append(url) or False)
     monkeypatch.setattr(server, "run", lambda root, echo: ran.append(root))

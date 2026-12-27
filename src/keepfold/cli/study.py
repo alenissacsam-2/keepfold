@@ -4,7 +4,6 @@ Levels are folded from events, so `replay` only restamps `keepfold_status` and `
 on the concept notes where they differ. Note text printed here is escaped.
 """
 
-import webbrowser
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NamedTuple
@@ -156,7 +155,7 @@ def dashboard(
 
     if url := server.running_url():  # the open app, not a second one
         if not server.show_window(url):  # the browser app has no window
-            webbrowser.open(url)
+            server.open_browser(url)
         return
     server.run(v.root, echo=typer.echo)
 

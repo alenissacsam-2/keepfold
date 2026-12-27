@@ -56,7 +56,9 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     gui(start)
     lines = []
     desktop.run(vault, echo=lines.append)
-    assert seen["url"] and seen["kw"]["url"] == seen["url"] and seen["kw"]["title"] == "Keepfold"
+    # the window opens on the session link; running_url is the wake link: the same address, no key
+    assert seen["url"] and seen["kw"]["url"].split("?")[0] == seen["url"].split("?")[0]
+    assert seen["kw"]["url"] != seen["url"] and seen["kw"]["title"] == "Keepfold"
     assert sys.modules["webview"].start_kw == {"icon": str(desktop._window_icon())}
     assert seen["kw"]["hidden"] is False and seen["kw"]["width"] == desktop.SIZE[0]
     assert seen["alive"] is True
@@ -75,7 +77,7 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     assert not server.state_file().exists() and server.running_url() is None
     assert desktop.load_state()["window"] == {"width": 1000, "height": 700, "x": 50, "y": 60}
     assert any("tray" in s for s in lines)
-    token = seen["url"].split("?t=")[1]  # the window opens with the key, the log has none
+    token = seen["kw"]["url"].split("?t=")[1]  # the window opens with the key, the log has none
     assert token and not any(token in s for s in lines)
     for t in threading.enumerate():
         if t.name == "keepfold-end":
