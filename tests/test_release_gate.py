@@ -20,9 +20,11 @@ def put(root, rel, text):
 
 
 def tree(root, version="1.0.0"):
-    toml = f'[project]\nname = "x"\nversion = "{version}"\n'
+    toml = f'[project]\nname = "x"\nversion = "{version}"\nclassifiers = ["{rg.STABLE}"]\n'
     for rel in ("pyproject.toml", "sdk/python/pyproject.toml"):
         put(root, rel, toml)
+    for rel in rg.USER_DOCS:
+        put(root, rel, "Keepfold 1.0.0 is ready.\n")
     put(root, "server.json", json.dumps({"version": version, "packages": [{"version": version}]}))
     put(root, ".claude-plugin/marketplace.json", json.dumps({"plugins": [{"version": version}]}))
     put(root, "plugin/.claude-plugin/plugin.json", json.dumps({"version": version}))
@@ -140,6 +142,46 @@ def test_ci_waits_without_green_run_and_passes_with_one(fake, monkeypatch):
     assert rg.check_ci(fake)[0] == rg.WAIT
 
 
+def test_classifier_waits_before_the_bump_and_fails_after_if_still_beta(fake):
+    tree(fake, "0.9.0")
+    put(
+        fake,
+        "pyproject.toml",
+        '[project]\nversion = "0.9.0"\nclassifiers = ["Development Status :: 4 - Beta"]\n',
+    )
+    assert rg.check_classifier(fake, "0.9.0")[0] == rg.WAIT
+    tree(fake)
+    put(
+        fake,
+        "pyproject.toml",
+        '[project]\nversion = "1.0.0"\nclassifiers = ["Development Status :: 4 - Beta"]\n',
+    )
+    assert rg.check_classifier(fake, "1.0.0")[0] == rg.FAIL
+    assert rg.main([], root=fake) == 1
+
+
+def test_classifier_passes_when_stable_after_the_bump(fake):
+    assert rg.check_classifier(fake, "1.0.0")[0] == rg.PASS
+
+
+def test_docs_wait_before_the_bump(fake):
+    tree(fake, "0.9.0")
+    put(fake, "README.md", "Keepfold is in beta until 1.0.\n")
+    assert rg.check_docs(fake, "0.9.0")[0] == rg.WAIT
+
+
+def test_stale_beta_wording_in_user_docs_fails_after_the_bump(fake):
+    put(fake, "docs/GUIDE.md", "This is a Beta build.\n")
+    status, _, msg = rg.check_docs(fake, "1.0.0")
+    assert status == rg.FAIL and "docs/GUIDE.md" in msg
+    assert rg.main([], root=fake) == 1
+
+
+def test_missing_user_doc_fails_after_the_bump(fake):
+    (fake / "docs/INSTALL.md").unlink()
+    assert rg.check_docs(fake, "1.0.0")[0] == rg.FAIL
+
+
 def test_json_shape(fake, capsys):
     assert rg.main(["--json"], root=fake) == 0
     data = json.loads(capsys.readouterr().out)
@@ -147,6 +189,8 @@ def test_json_shape(fake, capsys):
     assert {c["name"] for c in data["checks"]} == {
         "version",
         "changelog",
+        "classifier",
+        "docs",
         "lockfile",
         "web build",
         "skills",
