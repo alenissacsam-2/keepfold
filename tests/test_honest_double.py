@@ -28,6 +28,7 @@ def fake_embed(texts):
 @pytest.fixture(autouse=True)
 def embed(monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", fake_embed)
+    monkeypatch.setattr(semantic.presets, "complete", lambda *a, **k: True)  # vectors built
 
 
 TEXT = (
@@ -192,5 +193,66 @@ def test_a_solid_concept_only_key_checked_is_hedged_and_says_so(root):
     async def body(call):
         row = (await call("keepfold_recall", {"query": TEXT, "check": True}))["checks"][0]
         assert (row["state"], row["verdict"], row["graded"]) == ("solid", "hedge", "key-checked")
+
+    run(root, body)
+
+
+def test_a_check_with_no_meaning_model_gives_the_setup_guidance(root, monkeypatch):
+    """B40: no model means an empty checks list; the notice gives the old setup sentence."""
+    monkeypatch.setattr(semantic, "_embedder", None)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["checks"] == []
+        assert out["notice"] == semantic.NOT_SET_UP
+        assert "keepfold model download" in out["notice"]
+
+    run(root, body)
+
+
+def test_a_check_the_model_cannot_judge_says_the_draft_was_not_checked(root, monkeypatch):
+    """B40: a model is set up but its cosine does not count for the text: the new notice."""
+    from keepfold.tools.hints import CHECK_UNCHECKED
+
+    monkeypatch.setattr(semantic, "cosine_counts", lambda text, embed: False)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["checks"] == []
+        assert out["notice"] == CHECK_UNCHECKED
+
+    run(root, body)
+
+
+def test_a_check_with_vectors_not_built_yet_says_so(root, monkeypatch):
+    """A model set up but its stores not built: the notice says the draft is not checked."""
+    from keepfold.tools.hints import CHECK_UNBUILT
+
+    monkeypatch.setattr(semantic.presets, "complete", lambda *a, **k: False)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["notice"] == CHECK_UNBUILT
+
+    run(root, body)
+
+
+def test_a_mixed_draft_with_one_unjudgeable_sentence_gets_the_notice(root, monkeypatch):
+    """Judged per sentence: one sentence the cosine cannot judge is enough for the notice."""
+    from keepfold.tools.hints import CHECK_UNCHECKED
+
+    monkeypatch.setattr(semantic, "cosine_counts", lambda text, embed: "cooking" not in text)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["notice"] == CHECK_UNCHECKED
+
+    run(root, body)
+
+
+def test_a_check_the_model_counts_has_no_notice(root):
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert "checks" in out and "notice" not in out
 
     run(root, body)
