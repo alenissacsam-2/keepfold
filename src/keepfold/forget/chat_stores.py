@@ -91,40 +91,75 @@ def _sweep_transcript(vault: Vault, p: Path, fix, needles) -> bool:
         return bool(got and got[1]) and vault._atomic_write(p, got[0])
 
 
-def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:
-    """Each copy of a text in the transcripts Keepfold keeps, replaced; their state keys."""
+def _sweep_transcripts(
+    vault: Vault, pat: re.Pattern, needles, plan: list | None = None
+) -> list[str]:
+    """Each copy of a text in the transcripts Keepfold keeps, replaced; their state keys. A dry
+    run (`plan`) records each transcript that holds one, under no lock, and writes nothing."""
 
     def fix(o):
         return scrub._scrub(o, pat) if not isinstance(o, str) else pat.sub(scrub.MARK, o)
 
+    if plan is not None:
+        return [k for k, p in _transcripts() if _would_transcript(plan, p, fix, needles)]
     with _chat_lock(vault):
         return [k for k, p in _transcripts() if _sweep_transcript(vault, p, fix, needles)]
 
 
-def _drop_chats(vault: Vault, chats_: list[dict]) -> int:
+def _would_transcript(plan: list, p: Path, fix, needles) -> bool:
+    """`_sweep_transcript` as a dry run: recorded when it holds a copy; True then."""
+    got = scrub._lines(p, fix, needles) if p.is_file() else None
+    if got and got[1]:
+        scrub._would(plan, "transcripts", p, got[1])
+        return True
+    return False
+
+
+def _drop_chats(vault: Vault, chats_: list[dict], plan: list | None = None) -> int:
     """A forgotten chat page's chats: the transcript Keepfold keeps deleted, and its state record
     replaced by a mark (no text) that makes chat_import skip that chat for good, so neither a
-    later turn nor importing the export again brings it back. How many transcripts went."""
-    from keepfold import chats
+    later turn nor importing the export again brings it back. How many transcripts went. A dry
+    run (`plan`) records the transcripts and the state, and deletes nothing."""
 
     n = 0
+    if plan is not None:
+        for p in filter(None, map(_chat_file, chats_)):
+            if p.is_file():
+                scrub._would(plan, "transcripts", p, 1)
+                n += 1
+        _drop_state(vault, [f"{c.get('source')}:{c.get('chat_id')}" for c in chats_], True, plan)
+        return n
     with _chat_lock(vault):
-        for c in chats_:
-            cid = str(c.get("chat_id") or "")
-            if c.get("source") != "claude-code" and re.fullmatch(r"[\w.-]+/[\w.-]+", cid):
-                p = chats.export_root() / f"{cid}.jsonl"
-                if p.is_file():
-                    p.unlink()
-                    n += 1
+        for p in filter(None, map(_chat_file, chats_)):
+            if p.is_file():
+                p.unlink()
+                n += 1
     _drop_state(vault, [f"{c.get('source')}:{c.get('chat_id')}" for c in chats_], mark=True)
     return n
 
 
-def _drop_night(vault: Vault, items: list[str]) -> int:
+def _chat_file(c: dict) -> Path | None:
+    """The transcript Keepfold keeps for a chat page's chat (an imported export's file), or None:
+    Claude Code's own chats are not Keepfold's, and an odd id names no file."""
+    from keepfold import chats
+
+    cid = str(c.get("chat_id") or "")
+    if c.get("source") == "claude-code" or not re.fullmatch(r"[\w.-]+/[\w.-]+", cid):
+        return None
+    return chats.export_root() / f"{cid}.jsonl"
+
+
+def _drop_night(vault: Vault, items: list[str], plan: list | None = None) -> int:
     """The night ledger's rows of a forgotten page and its chats (any pass); none when the
-    ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
+    ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text). A dry
+    run (`plan`) lists the stores that may hold rows of them, without counting."""
     from keepfold.night import ledger, nli
 
+    if plan is not None:
+        for p in [*localstate.all_at(vault.root, NIGHT), vault.root / nli.PRIVATE_FILE]:
+            if p.is_file():
+                scrub._would(plan, "night ledger", p)  # may change: not counted
+        return 0
     nli.forget(vault, items)  # Its app-only store of flags with a private page
     n, now = 0, localstate.at(vault.root, NIGHT)
     for p in localstate.all_at(vault.root, NIGHT):  # now, an old-path leftover, an orphan's
@@ -149,20 +184,32 @@ def _db(path: Path) -> sqlite3.Connection:
     return con
 
 
-def _drop_state(vault: Vault, keys: list[str], mark: bool) -> int:
+def _drop_state(vault: Vault, keys: list[str], mark: bool, plan: list | None = None) -> int:
     """chat_import's records of `keys`: deleted (the swept transcript is read again from the
-    start), or with `mark` replaced by {"adopted": "forgotten"}. Rows changed."""
+    start), or with `mark` replaced by {"adopted": "forgotten"}. Rows changed. A dry run (`plan`)
+    counts the existing rows of `keys` and writes nothing."""
     copies = localstate.all_at(vault.root, STATE)  # now, an old-path leftover, an orphan's
     if not keys or not copies:
         return 0
+    if plan is not None:
+        return sum(_drop_state_in(p, keys, mark, plan) for p in copies)
     with _chat_lock(vault):
         return sum(_drop_state_in(p, keys, mark) for p in copies)
 
 
-def _drop_state_in(p: Path, keys: list[str], mark: bool) -> int:
-    """`_drop_state` in one copy of the store."""
+def _drop_state_in(p: Path, keys: list[str], mark: bool, plan: list | None = None) -> int:
+    """`_drop_state` in one copy of the store. A dry run counts the rows of `keys` it holds (a
+    mark's new rows are not counted)."""
     n = 0
     with closing(_db(p)) as con:
+        if plan is not None:
+            n = sum(
+                con.execute("SELECT COUNT(*) FROM files WHERE key = ?", (k,)).fetchone()[0]
+                for k in keys
+            )
+            if n:
+                scrub._would(plan, "chat state", p, n)
+            return n
         for k in keys:
             if mark:  # the sig stays: unchanged it is not read; changed, `adopted` skips it
                 n += con.execute(
@@ -178,13 +225,16 @@ def _drop_state_in(p: Path, keys: list[str], mark: bool) -> int:
     return n
 
 
-def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
-    """Copies left in chat_import's records (a Claude Code chat's summary): replaced."""
+def _scrub_state(vault: Vault, pat: re.Pattern, plan: list | None = None) -> int:
+    """Copies left in chat_import's records (a Claude Code chat's summary): replaced. A dry run
+    (`plan`) counts the records that would change, under no lock."""
+    if plan is not None:
+        return sum(_scrub_state_in(p, pat, plan) for p in localstate.all_at(vault.root, STATE))
     with _chat_lock(vault):  # now, an old-path leftover, an orphan's
         return sum(_scrub_state_in(p, pat) for p in localstate.all_at(vault.root, STATE))
 
 
-def _scrub_state_in(p: Path, pat: re.Pattern) -> int:
+def _scrub_state_in(p: Path, pat: re.Pattern, plan: list | None = None) -> int:
     """`_scrub_state` in one copy of the store."""
     n = 0
     with closing(_db(p)) as con:
@@ -194,6 +244,9 @@ def _scrub_state_in(p: Path, pat: re.Pattern) -> int:
             except TypeError, ValueError:
                 continue
             if (new := scrub._scrub(rec, pat)) != rec:
-                con.execute("UPDATE files SET data = ? WHERE key = ?", (json.dumps(new), key))
+                if plan is None:
+                    con.execute("UPDATE files SET data = ? WHERE key = ?", (json.dumps(new), key))
                 n += 1
+    if plan is not None and n:
+        scrub._would(plan, "chat state", p, n)
     return n

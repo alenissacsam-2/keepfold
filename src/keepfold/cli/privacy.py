@@ -28,6 +28,9 @@ from keepfold.cli.root import app, examples
 def forget(
     id: str,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="List what would change; change nothing.")
+    ] = False,
     vault: VaultOpt = None,
 ) -> None:
     """Forget a page, or one line of a me/ page, everywhere Keepfold keeps it.
@@ -39,6 +42,10 @@ def forget(
     from keepfold import forget as forget_
 
     v = open_vault(vault)
+    if dry_run:  # a page only; the same walk as the forget, nothing written
+        for line in forget_.receipt.dry_lines(forget_.dry_run(v, id)):
+            typer.echo(line)
+        return
     if not yes:
         typer.confirm(
             f"Forget {forget_.check(v, id)} everywhere Keepfold keeps it? This cannot be undone.",
