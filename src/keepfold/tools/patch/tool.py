@@ -24,6 +24,7 @@ from keepfold.tools.client import MCP_CALL
 from keepfold.tools.confirm import _ask_click, _Yes
 from keepfold.tools.framing import _pin_day, _update_of
 from keepfold.tools.hints import HELD_NEXT, MORE_NEXT, SUPERSEDES_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     APP_CARD_PAGES,
     CONFIRM_PAGES,
@@ -164,7 +165,7 @@ def _queued_result(call: _Patch, hint: str) -> dict[str, Any]:
     }
 
 
-class PatchTool:
+class PatchTool(ToolHost):
     """keepfold_patch."""
 
     def keepfold_patch(

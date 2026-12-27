@@ -42,8 +42,6 @@ def dry_prime(
 
 
 class Keepfold(
-    Engine,
-    Served,
     StudyTools,
     ReadTools,
     PrimeTools,
@@ -52,5 +50,7 @@ class Keepfold(
     TidyTools,
     AddTools,
     WriteTools,
+    Served,  # after the mixins and before Engine: they are typed as Served, which is typed as Engine
+    Engine,
 ):
     """The tool implementations; `build_server` registers each `keepfold_*` method as a tool."""

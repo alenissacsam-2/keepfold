@@ -12,6 +12,7 @@ from keepfold import (
 from keepfold.index import _wrap
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import HARVEST_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.vault import VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -39,7 +40,7 @@ def _serve_bundle_titles(bundle: dict) -> None:
             c["title"] = served_title(c["id"], c["title"], 80)
 
 
-class ChatTools:
+class ChatTools(ToolHost):
     """keepfold_chats and the harvest bundle."""
 
     def keepfold_chats(

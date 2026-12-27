@@ -10,6 +10,7 @@ from typing import Any
 from keepfold import claims, reconsolidate, review
 from keepfold.events import local_day
 from keepfold.review import facts
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import CONFIRM_PAGES
 
 # the `next` of a revise that Keepfold saved beside the line instead, by why
@@ -33,7 +34,7 @@ HELD_BESIDE = {
 }
 
 
-class Reconsolidation:
+class Reconsolidation(ToolHost):
     """The reconsolidation window and the volatility rule of a revise."""
 
     def _reconsolidate(self, call: Any) -> None:

@@ -47,6 +47,7 @@ from keepfold.skill_use import skill_use_payload
 from keepfold.tools import prime_teacher
 from keepfold.tools.framing import _pin_day, _same_company, served_title
 from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     ASSESSMENT_KINDS,
     QUESTION_MAX,
@@ -121,7 +122,7 @@ def _backdated(date_text: Any, text: str, day: str, hhmm: str) -> tuple[str, str
     return f"{text} (added {day})", date_text, "—"
 
 
-class LogTools:
+class LogTools(ToolHost):
     """keepfold_log, `_tags` and `_tag`."""
 
     # -- the tool ---------------------------------------------------------------------------

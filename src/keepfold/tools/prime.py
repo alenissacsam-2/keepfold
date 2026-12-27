@@ -35,6 +35,7 @@ from keepfold.prime_hook import OFF_LINE
 from keepfold.tools import prime_blocks, prime_teacher
 from keepfold.tools.framing import page_label, served_title
 from keepfold.tools.hints import AS_ME_NEXT, CHAT_NEXT, COVERAGE_SAYS, TAGS_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     AS_ME_ASKS,
     AS_ME_TASK,
@@ -197,7 +198,7 @@ def _settle_text(rows: list[dict], on: list[tuple[str, str]]) -> str:
     return _settle_sentence(rows, still if on else "")
 
 
-class PrimeTools:
+class PrimeTools(ToolHost):
     """keepfold_prime, keepfold_as_me, `_prime_select` and `_lately`."""
 
     def _coverage(self) -> str:

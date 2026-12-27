@@ -28,6 +28,7 @@ from keepfold.tools.framing import (
     served_title,
 )
 from keepfold.tools.hints import CORE_ONLY_NEXT, HELD_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     EXTERNAL_SOURCE,
     RAW_TEXT_SUFFIXES,
@@ -39,7 +40,7 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
 
-class PageTools:
+class PageTools(ToolHost):
     """keepfold_read and the page-level filters of what is served."""
 
     def keepfold_read(

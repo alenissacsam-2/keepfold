@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from keepfold.catalog import existing_id, page_slug
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import SYLLABUS_MAX
 from keepfold.vault import VaultError, invalid
 
@@ -62,7 +63,7 @@ def check(syllabus: Any) -> list[tuple[str, list[str]]]:
     return units
 
 
-class SyllabusTools:
+class SyllabusTools(ToolHost):
     """The filing of a track's syllabus (used by keepfold_add)."""
 
     def _add_track_syllabus(
