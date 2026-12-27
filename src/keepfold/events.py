@@ -1100,10 +1100,7 @@ def _restore_note(log: EventLog, target: dict) -> None:
     kind, unless the note no longer holds the voided value (a later hand edit is kept). An
     assessment's score goes the same way: the latest live score, or no score at all."""
     pl = target.get("payload")
-    if not isinstance(pl, dict):
-        return
-    spec = _RESTORE.get(pl.get("kind"))
-    if spec is None:
+    if not isinstance(pl, dict) or (spec := _RESTORE.get(pl.get("kind"))) is None:
         return
     nkind, idkey, field, default = spec
     nid = pl.get(idkey)
@@ -1123,9 +1120,7 @@ def _restore_note(log: EventLog, target: dict) -> None:
         latest = mine[-1] if mine else None
         values[field] = latest["payload"][field] if latest else default
         if nkind == "problem":
-            # the default is "todo", so "solved" can only come from `latest`
-            solved = latest is not None and values[field] == "solved"
-            values["solved_on"] = latest["day"] if solved else None
+            values["solved_on"] = latest["day"] if latest and values[field] == "solved" else None
     if "score" in pl and note.fields.get("score") == pl["score"]:
         # log_assessment writes a score only when given, so the note holds the last one given
         values["score"] = next(
