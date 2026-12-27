@@ -302,6 +302,22 @@ def test_shots_of_the_dark_galaxy_and_the_dark_brain(tmp_path, big):
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_shots_of_the_brain_in_forced_colours(tmp_path, big):
+    out = run(
+        tmp_path,
+        snap(tmp_path, named(big, long=True)),
+        [
+            BRAIN_UP,
+            {"op": "media", "features": [{"name": "forced-colors", "value": "active"}]},
+            {"op": "wait", "ms": 1500},
+            *_shot("brx-3d-forced-desktop.png"),
+        ],
+    )
+    assert out["errors"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_the_list_keeps_the_night_in_light_and_in_dark_and_the_clusters_tab_has_its_own_columns(
     tmp_path, big
 ):

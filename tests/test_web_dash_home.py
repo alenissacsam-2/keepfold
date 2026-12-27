@@ -4,6 +4,7 @@ snapshot, and the chat stream. The tests themselves are test_web_dash_home_tiles
 the Study, Library and cutover tests import these helpers too."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from _web_dash_helpers import (
     _snap,
     focus_new,  # noqa: F401
     home_data,
+    run,
     serve,
     url,  # noqa: F401  (a fixture)
 )
@@ -445,3 +447,39 @@ def _serve_home(live, monkeypatch, **over):
     monkeypatch.setitem(live.get, "/api/import/pickup", lambda *_: {"found": None, "remind": False})
     monkeypatch.setitem(live.get, "/api/night/letter", lambda *_: {"morning": False, "lines": []})
     return f"http://127.0.0.1:{live.port}/?t={live.token}"
+
+
+# ---- the Home dock with a web address typed: its Ctrl+Enter hint shows (KEEPFOLD_SHOTS=<folder>) ----
+
+SETDOCK = (
+    "(() => { const e = document.querySelector('.ks-dock-input'); e.focus(); "
+    "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'https://example.com/a-long-read'); "
+    "e.dispatchEvent(new Event('input', { bubbles: true })); return e.value; })()"
+)
+
+
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screenshot_home_dock_with_a_web_address_typed(tmp_path, url):
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(400),
+            {"op": "viewport", "w": 1440, "h": 900},
+            {"op": "eval", "js": SETDOCK, "as": "typed"},
+            wait(400),
+            {"op": "eval", "js": "document.querySelector('.ks-hint')?.textContent || ''", "as": "hint"},
+            {"op": "shot", "path": str(d / "home-dock-url-light-1440.png")},
+        ],
+        init=app(),
+    )
+    assert out["by"]["typed"] == "https://example.com/a-long-read"
+    assert out["by"]["hint"]
+    assert out["errors"] == []
