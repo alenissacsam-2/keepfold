@@ -76,8 +76,9 @@ def test_nothing_left_this_computer_is_absent_after_an_egress(tmp_path, url):
 
 @SLOW
 @GROUP
-def test_the_privacy_card_is_absent_when_the_model_is_off(tmp_path, url):
-    """Row 1 (TRIAGE-UI.md): 'Nothing left this computer' shows only when the last reply ran locally (!lastBot.off)."""
+def test_the_privacy_card_says_no_model_ran_when_the_model_is_off(tmp_path, url):
+    """Row 1 (TRIAGE-UI.md): when the last reply did not run locally, the card's line says no model ran."""
     ask = "window.__ask('q', [{t: 'start', model: 'm'}, {t: 'tok', s: 'An answer.'}, {t: 'src', sources: [], certainty: 'exact', model_off: {say: 'The model is off.', act: 'on'}}, {t: 'done', seconds: 1}])"
-    r = Run().ev("a", ask).do(wait(700)).ev("quiet", QUIET)
-    assert r.go(tmp_path, url, init=[CHAT_STUB, egress(ran="2020-01-01T00:00:00Z")])["quiet"] is False
+    card = "(document.querySelector('#chat-quiet .soft') || {}).textContent"
+    r = Run().ev("a", ask).do(wait(700)).ev("card", card)
+    assert r.go(tmp_path, url, init=[CHAT_STUB, egress(ran="2020-01-01T00:00:00Z")])["card"] == "No model ran; your notes stay here."

@@ -10393,6 +10393,15 @@
     ],
     "plural": false
   },
+  "No model ran; your notes stay here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
     "where": [
       "app"

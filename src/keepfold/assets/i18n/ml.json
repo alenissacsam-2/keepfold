@@ -3437,5 +3437,6 @@
   "Test {name}": "{name} ടെസ്റ്റ് ചെയ്യുക",
   "The marks you typed are not saved. This cannot be undone.": "നിങ്ങൾ ടൈപ്പ് ചെയ്ത മാർക്കുകൾ സേവ് ചെയ്തിട്ടില്ല. ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല.",
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} ഈ പേജ് എടുക്കും",
-  "Waiting for {job}": "{job} കാത്തിരിക്കുന്നു"
+  "Waiting for {job}": "{job} കാത്തിരിക്കുന്നു",
+  "No model ran; your notes stay here.": "മോഡൽ ഒന്നും പ്രവർത്തിച്ചില്ല; നിങ്ങളുടെ നോട്ടുകൾ ഇവിടെത്തന്നെ നിൽക്കും."
 }

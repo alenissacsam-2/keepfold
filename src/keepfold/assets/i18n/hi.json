@@ -3438,5 +3438,6 @@
   "Test {name}": "{name} टेस्ट करें",
   "The marks you typed are not saved. This cannot be undone.": "आपके लिखे अंक सेव नहीं हुए हैं। इसे वापस नहीं किया जा सकता।",
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} से यह पेज लाया जाता है",
-  "Waiting for {job}": "{job} का इंतज़ार है"
+  "Waiting for {job}": "{job} का इंतज़ार है",
+  "No model ran; your notes stay here.": "कोई मॉडल नहीं चला; आपके नोट यहीं रहते हैं।"
 }
