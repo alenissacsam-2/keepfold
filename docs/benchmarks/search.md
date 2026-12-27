@@ -241,6 +241,40 @@ Pre-registered in `docs/benchmarks/prereg/E-PHON.md` (commit `22ac76cf`, before 
 
 **Verdict.** Not shipped: the held-out variant R@5 lower bound is +0.140 on bm25 (bar +0.15) and +0.035 on Fast; every other line of the bar holds. `variants.ARM` stays "A", so the rank dumps are unchanged. The code, tests and bench are kept on the branch `exp/e-phon` and not merged: an off-by-default arm would still carry a 250 KB word list and the map refresh cost above.
 
+## E-NOSTOP' step 1: shared-script stopword overlap (27 Dec 2026)
+
+A measurement, no product code: `uv run python scripts/nostop_check.py`. It lists the words of one pack's ungated list that the language sharing its script reads as content words, and runs the search's own `query_words._words` on every question twice: as today, and with the other packs' lists taken out of the shared tables (in-process; no config is read or written). Judgements of meaning below are mine (an AI's), not a native speaker's.
+
+Function words of the target: Hindi has no pack, so they are its Devanagari `QUESTION_WORDS`; English is `STOPWORDS` plus `QUESTION_WORDS`; Bengali and Assamese are their own pack's stopwords and frame words. A frame-only word leaves a query only inside its whole frame, so it is not dropped alone.
+
+**Overlap (words that are not the target's own function words).**
+
+| Pack acting on the target | Stopwords | Frame-only | Content words by meaning |
+|---|---|---|---|
+| mr -> Hindi | 34 | 8 | 1 borderline: कसे ("tightened"; Marathi "how") |
+| ne -> Hindi | 34 | 6 | 3: मलाई (cream), हामी ("हामी भरना", assent), लाई (brought, fem.; puffed rice). Borderline: उनी (a spelling of ऊनी, woollen) |
+| as -> Bengali | 31 | 5 | 3: মই (ladder), তাত (heat), সি (the letter C, as in the C language) |
+| bn -> Assamese | 47 | 5 | 0 clear. Borderline: হল (hall, or "became"), যা ("go") |
+| si roman -> English | 23 | 4 | 3: mama (the word, or a name), mage (fantasy), oya (a name). Borderline: eka |
+
+The rest are pronouns, postpositions, copulas, "how many" and "remember" frames that both languages use as function words (mr: मला, माझे, साठी, आणि; ne: म, पनि, भयो, यो; as: মোক, লগত, হৈছে; bn: আমি, এবং, থেকে, কোথায়; si: mata, oyata, meka, kohomada). Full lists are the script's output.
+
+**Questions run** (lang is the question's `lang` field; roman and script forms both count; Assamese and Bengali here are bench `as` and `bn`): bench dev 73 en / 34 hi / 20 bn / 20 as, held-out 19 / 10 / 7 / 7, no-answer 8 / 8 / 5 / 5, H1 indic no-answer 15 hi, 15 bn, H1 name traps 30 en.
+
+**Questions that lose a content word to another language's list.**
+
+| Set | Hindi | Bengali | Assamese | English |
+|---|---|---|---|---|
+| bench dev | 0 | 0 | 0 | 0 |
+| bench held-out | 0 | 0 | 0 | 0 |
+| bench no-answer | 0 | 0 | 0 | 0 |
+| H1 indic no-answer | 0 | 0 | not in set | not in set |
+| H1 name traps | not in set | not in set | not in set | 3 of 30 |
+
+The three are `nam-018` ("What did Oya lend me?", lost `oya`), `nam-019` ("What did Mama explain at the study group?", lost `mama`) and `nam-029` ("What did Mage lend me?", lost `mage`); each is dropped by Sinhala's romanised list, which every query reads. Another check with the shared lists out confirms the other words act as listed: "मलाई कोफ्ता की रेसिपी" keeps `मलाई` only when the Nepali list is out, "মই বাঁশের" keeps `মই` only when the Assamese list is out; a lone word is saved by the existing "keep the words if nothing else is left" fallback, so these cost recall only when the query holds another content word.
+
+**Verdict: harm found: build arms B/C.** No bench question loses a content word, so the effect on the 229 + held-out bench is 0 by this check. But the lists do hold Hindi and Bengali content words (मलाई, हामी, लाई; মই, তাত, সি), and three English name-trap questions lose their name to the Sinhala romanised list, which is the one list on main that still acts on every query. The spec's close condition (no loss and no Hindi / Bengali content word in the lists) is not met. Arms B (gate by the picker's `languages`) and C (intersection) are for the build step; the Sinhala romanised gate (as `ROMAN_MIN`) is the part with measured harm. Not shown: any bench loss for Hindi, Bengali or Assamese, so a build's kill bar on those slices will see no gain, only the name-trap fix and the removal of known content-word drops.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
