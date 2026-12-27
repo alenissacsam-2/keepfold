@@ -15,6 +15,7 @@ MIT test code) and the same core finds the canaries."""
 
 import contextlib
 import json
+import sqlite3
 import threading
 import time
 import zipfile
@@ -204,13 +205,32 @@ def leaks(out: dict[str, str]) -> list[tuple[str, str]]:
     )
 
 
+SIDECARS = {"index.db-wal", "index.db-shm"}  # opening index.db makes or checkpoints them
+CHECKED = "INSERT INTO \"meta\" VALUES('checked'"
+
+
 def files(root) -> dict[str, bytes]:
-    """Every page, event and generated view: what a marked vault must keep as it was."""
+    """Every page, event and generated view: what a marked vault must keep as it was.
+    SQLite's sidecars are left out; db_rows compares what the index holds, WAL included."""
     return {
         p.relative_to(root).as_posix(): p.read_bytes()
         for p in root.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.parts[-2:] != (".keepfold", "lock")
+        if p.is_file()
+        and ".git" not in p.parts
+        and p.parts[-2:] != (".keepfold", "lock")
+        and p.name not in SIDECARS
     }
+
+
+def db_rows(root) -> list[str]:
+    """Every row of index.db as SQLite reads it, a WAL not yet checkpointed included.
+    A write to the index shows here; a checkpoint does not. The one row left out is the time of
+    the last freshness check (meta.checked), which every read of the index restamps."""
+    db = root / ".keepfold" / "index.db"
+    if not db.exists():
+        return []
+    with contextlib.closing(sqlite3.connect(db)) as c:
+        return [r for r in c.iterdump() if not r.startswith(CHECKED)]
 
 
 # ---- the surfaces --------------------------------------------------------------------------
@@ -438,6 +458,7 @@ def chats_saved(root) -> list[str]:
 @pytest.mark.slow  # the whole sweep: about 30 s
 def test_a_marked_vault_with_no_filter_serves_nothing(marked, tmp_path, monkeypatch):
     before = files(marked)
+    rows_before = db_rows(marked)
     held = {k for k, b in before.items() if CANARY.encode() in b.lower()}
     assert {
         ".keepfold/index-snapshot.json",
@@ -458,6 +479,7 @@ def test_a_marked_vault_with_no_filter_serves_nothing(marked, tmp_path, monkeypa
     after = files(marked)
     changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
     assert changed == [], changed
+    assert db_rows(marked) == rows_before, "the index was written to"
 
 
 def test_an_allow_all_filter_serves_the_canaries(marked, tmp_path, monkeypatch):
