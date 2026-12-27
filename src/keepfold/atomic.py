@@ -47,15 +47,20 @@ def replace(
     encoding: str = "utf-8",
     newline: str | None = "",
     guard: Callable[[], bool] | None = None,
+    prepare: Callable[[Path], object] | None = None,
 ) -> bool:
     """Write `data` to a temp file beside `path` (`.<name>.*.tmp`), flush, fsync (unless
     `fsync=False`: for hot paths that never synced), then os.replace it over `path`, retrying
     a PermissionError (sleeps 0.05 s doubling; the last one is raised). The temp is removed on
     any failure. `encoding` and `newline` apply to str data (the open() meanings; "" writes
     \\n as is). `guard`, called after the temp is written and before the replace, returns
-    False to leave `path` alone: the function then returns False (else True)."""
+    False to leave `path` alone: the function then returns False (else True). `prepare`, called
+    with the temp's path while it is still empty, is for a secret: owner-only permissions are
+    in place before the first byte lands (`keepfold.ownerfile.secure`)."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
+        if prepare is not None:
+            prepare(Path(tmp))
         with (
             os.fdopen(fd, "wb")
             if isinstance(data, bytes)

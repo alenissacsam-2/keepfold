@@ -10,20 +10,25 @@ Events are append-only and not part of a transaction: log them after it.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import atomic
 
-from . import reading
+from . import paths, reading
+
+log = logging.getLogger(__package__)
 
 __all__ = [
     "TXN_DIR",
     "TxnMixin",
+    "set_aside",
 ]
 
 TXN_DIR = ".keepfold/txn"
@@ -52,6 +57,23 @@ def _entries(folder: Path) -> list[dict]:
         except ValueError:
             break
     return out
+
+
+def set_aside(root: Path, src: Path, *, keep: bool = False) -> None:
+    """Rename `src` (copy it, with `keep`) to `.keepfold/<name>.damaged-<UTC stamp>`, a name
+    `keepfold doctor` lists (`quarantine.found`): a journal or marker the vault came with that
+    cannot be trusted. Best effort; a failure leaves `src` for the caller to drop."""
+    dst = root / ".keepfold" / f"{src.name}.damaged-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    with suppress(OSError):
+        (shutil.copyfile if keep else os.replace)(src, dst)
+
+
+def _sound(root: Path, e: object) -> bool:
+    """Whether a journal line is one `_journal` writes: a path inside the vault, and for a saved
+    file its number and date as integers (the journal travels with a synced vault)."""
+    if not isinstance(e, dict) or paths.relative_in(root, e.get("p")) is None:
+        return False
+    return e.get("b") is None or (type(e["b"]) is int and type(e.get("m")) is int)
 
 
 class TxnMixin:
@@ -114,7 +136,12 @@ class TxnMixin:
 
     def _roll_back(self) -> None:
         folder = self.root / TXN_DIR
-        for e in reversed(_entries(folder)):
+        entries = _entries(folder)
+        sound = [e for e in entries if _sound(self.root, e)]
+        if len(sound) != len(entries):  # kept for doctor; the sound lines are still undone
+            log.warning("a transaction journal has lines that are not ours: set aside")
+            set_aside(self.root, folder / _JOURNAL, keep=True)
+        for e in reversed(sound):
             path = self.root / e["p"]
             reading._PARSED.pop(path, None)
             if e["b"] is None:

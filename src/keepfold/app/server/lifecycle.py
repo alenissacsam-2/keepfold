@@ -4,8 +4,10 @@ app, and `run`, which serves until Quit."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import secrets
 import socket
 import sys
 import threading
@@ -125,16 +127,31 @@ def _save_state(app: App) -> None:
         "wake_token": app.wake_token,
         "ls": localstate.PROTOCOL,
     }
-    atomic.replace(p, json.dumps({**state, "pid": os.getpid()}), newline=None)
-    ownerfile.secure(p)
+    # the temp file is secured while it is empty, so the key never sits in a file others can read
+    atomic.replace(
+        p, json.dumps({**state, "pid": os.getpid()}), newline=None, prepare=ownerfile.secure
+    )
+    ownerfile.secure(p)  # no-op when the rename kept the temp's owner-only permissions
 
 
 def _drop_state(app: App) -> None:
+    """Remove app.json when it is this app's. The file is renamed aside first, so what is read
+    is what was at the path and nothing another app writes meanwhile is deleted; one that is not
+    ours goes back unless a newer file is already there."""
+    p = state_file()
+    mine = p.with_name(f".{p.name}.{secrets.token_hex(4)}.drop")
     try:
-        if json.loads(state_file().read_text(encoding="utf-8")).get("wake_token") == app.wake_token:
-            state_file().unlink()
+        p.replace(mine)  # app.json is not a vault file
+    except OSError:
+        return
+    try:
+        ours = json.loads(mine.read_text(encoding="utf-8")).get("wake_token") == app.wake_token
     except OSError, ValueError, AttributeError:
-        pass
+        ours = False
+    if not ours:
+        with contextlib.suppress(OSError):  # link fails when a newer app.json is there
+            os.link(mine, p)
+    mine.unlink(missing_ok=True)
 
 
 def running_url() -> str | None:

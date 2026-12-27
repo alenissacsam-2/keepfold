@@ -212,6 +212,22 @@ def test_connect_dead_mover_recovers(root, monkeypatch):
     assert (root / REL).is_file()  # the old path
 
 
+def test_connect_recovers_whatever_the_pid_says(root, monkeypatch):
+    """A reused pid looks alive: after RECOVER_AFTER_S `recover` is tried anyway."""
+    monkeypatch.setattr(localstate, "RECOVER_AFTER_S", 0.1)
+    localstate.write_ptr(root, loc="migrating", dir="V1-abc", mover_pid=os.getpid())
+    calls = []
+
+    def recover(r):
+        calls.append(r)
+        localstate.write_ptr(r, loc="vault", why="rolled back")
+
+    monkeypatch.setattr(localstate_move, "recover", recover)
+    with closing(localstate.connect(root, REL)):
+        pass
+    assert calls == [root] and localstate.read_ptr(root)["loc"] == "vault"
+
+
 def test_connect_dead_mover_that_cannot_be_recovered_ends_busy(root, monkeypatch):
     monkeypatch.setattr(localstate, "WAIT_S", 0.2)
     localstate.write_ptr(root, loc="migrating", dir="V1-abc", mover_pid=2**31 - 5)

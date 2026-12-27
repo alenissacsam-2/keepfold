@@ -268,14 +268,17 @@ def _write_entry(live: Path) -> None:
 
 def _older_app() -> int | None:
     """The pid of a running Keepfold app that does not read the pointer (app.json holds a live
-    pid and no `ls`), else None."""
+    pid and no `ls`, and the app answers with its token: a reused pid or a stale file is not
+    an app), else None."""
     try:
         a = json.loads((Path.home() / ".keepfold" / "app.json").read_text(encoding="utf-8"))
         pid = a["pid"]
     except OSError, ValueError, KeyError, TypeError, AttributeError:
         return None
     if isinstance(pid, int) and pid != os.getpid() and "ls" not in a and pids.alive(pid):
-        return pid
+        from keepfold.app.server import lifecycle
+
+        return pid if lifecycle.running_url() else None
     return None
 
 
@@ -604,12 +607,26 @@ def _counts(con: sqlite3.Connection) -> dict[str, int]:
     }
 
 
+def _harden(con: sqlite3.Connection) -> sqlite3.Connection:
+    """A store that may have come with a synced vault is data: no view, trigger or default of
+    its schema runs a function that is not innocuous, and (where the module has it) no write to
+    the schema's own tables."""
+    con.execute("PRAGMA trusted_schema=OFF")
+    if hasattr(con, "setconfig"):
+        with suppress(sqlite3.Error):
+            con.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+    return con
+
+
 def _copy_db(src: Path, dest: Path) -> None:
     """One SQLite store: checkpointed, copied with the backup API to a temp name (the WAL is
     in it), the copy checked (quick_check, every table's row count equal), then os.replace."""
     tmp = _tmp(dest)
     try:
-        with closing(sqlite3.connect(src, timeout=5)) as a, closing(sqlite3.connect(tmp)) as b:
+        with (
+            closing(_harden(sqlite3.connect(src, timeout=5))) as a,
+            closing(sqlite3.connect(tmp)) as b,
+        ):
             with suppress(sqlite3.OperationalError):
                 a.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             a.backup(b)
@@ -640,6 +657,13 @@ def _copy_store(src: Path, dest: Path, rel: str) -> None:
     (_copy_db if rel in DBS else _copy_file)(src / rel, dest / rel)
 
 
+def _wal_pending(base: Path, rel: str) -> bool:
+    """Whether a database has commits in its `-wal` that the main file (and so its fingerprint)
+    does not show: a late writer's, or a dead process's. Raises OSError when it cannot tell."""
+    wal = base / f"{rel}-wal"
+    return rel in DBS and wal.is_file() and wal.stat().st_size > 0
+
+
 def _delete_listed(old: Path, files: dict) -> dict:
     """Delete the originals `files` (rel -> [size, mtime_ns]) whose fingerprint still matches
     (one that changed after its copy is kept for the next merge), a database's sidecars with it.
@@ -649,7 +673,7 @@ def _delete_listed(old: Path, files: dict) -> dict:
         main = old / rel
         if main.exists():
             try:
-                same = _print(main) == fp
+                same = _print(main) == fp and not _wal_pending(old, rel)
             except OSError:
                 left[rel] = fp
                 continue
@@ -780,7 +804,8 @@ def _run(m: _Move) -> dict:
         why, found = w.why, w.pids
     except VaultError as e:
         why, found = ("the vault is busy" if e.code == "vault_locked" else str(e)), []
-    except (OSError, sqlite3.Error) as e:
+    except Exception as e:  # noqa: BLE001  (any other: a pointer left `migrating` stalls every connect)
+        log.warning("local-state: the move failed (%s); rolled back", type(e).__name__)
         why, found = f"a store could not be copied ({type(e).__name__})", []
     else:
         _finish(m.root, m.dirp)  # M8
@@ -827,11 +852,12 @@ def _ts(line: str) -> str:
 
 
 def _merge_recall(vault, src: Path, dest: Path) -> None:
-    """Old and local lines by `ts` (stable), the newest `recall_log.CAP` kept."""
+    """Old and local lines by `ts` (stable, a line both have once), the newest `recall_log.CAP`
+    kept: merging the same file again changes nothing."""
     from keepfold import recall_log
 
     with vault.lock():
-        lines = sorted([*_lines(src), *_lines(dest)], key=_ts)
+        lines = sorted(dict.fromkeys([*_lines(src), *_lines(dest)]), key=_ts)
         atomic.replace(dest, "".join(f"{line}\n" for line in recall_log._cap(lines)))
 
 
@@ -855,7 +881,7 @@ def _merge_chat_import(vault, src: Path) -> None:
     """Per transcript key: a forgotten mark always wins, else the later read (larger mtime_ns)."""
     from keepfold.chat_import.transcripts import State
 
-    with closing(sqlite3.connect(src, timeout=10)) as old:
+    with closing(_harden(sqlite3.connect(src, timeout=10))) as old:
         rows = old.execute("SELECT key, mtime_ns, size, data FROM files").fetchall()
     with closing(State(vault)) as st, st.db:
         for key, mtime, size, data in rows:
@@ -871,6 +897,7 @@ def _merge_chat_import(vault, src: Path) -> None:
 def _attached(con: sqlite3.Connection, src: Path, plan: list[tuple[str, str]]) -> None:
     """ATTACH `src` as `old` and run each statement of `plan` ((table, SQL with `{cols}`)) for the
     tables the old file has, over the columns both have, in one transaction; DETACH after."""
+    _harden(con)
     con.execute("ATTACH DATABASE ? AS old", (str(src),))
     try:
         with con:
@@ -893,7 +920,13 @@ def _merge_night(vault, src: Path) -> None:
 
     plan = [
         ("items", "INSERT OR IGNORE INTO main.items({cols}) SELECT {cols} FROM old.items"),
-        ("runs", "INSERT INTO main.runs({cols}) SELECT {cols} FROM old.runs ORDER BY id"),
+        (  # a run has no unique key: one this device already has, field for field, is not added
+            "runs",
+            "INSERT INTO main.runs({cols}) SELECT {cols} FROM old.runs o WHERE NOT EXISTS "
+            "(SELECT 1 FROM main.runs m WHERE m.pass IS o.pass AND m.day IS o.day "
+            "AND m.started IS o.started AND m.ended IS o.ended AND m.counts IS o.counts) "
+            "ORDER BY o.id",
+        ),
         ("meta", "INSERT OR IGNORE INTO main.meta({cols}) SELECT {cols} FROM old.meta"),
     ]
     with closing(ledger.Ledger(vault)) as led:
@@ -1009,10 +1042,18 @@ def _reapply(vault) -> None:
 # ---- ensure -------------------------------------------------------------------------------------
 
 
-def _holds_vault(root: str, vid: str) -> bool:
-    """Whether the folder `root` is a vault stamped with `vid` (so a folder named in an owner.json
-    still exists: the vault was copied, not moved)."""
-    return Path(root).is_dir() and _vid(root) == vid
+_unsure: set[str] = set()  # owner roots already logged as neither a copy's original nor gone
+
+
+def _origin(root: str, vid: str) -> str:
+    """What became of the vault an owner.json names: `copy` (the folder still holds a vault
+    stamped with `vid`, so the vault was copied), `moved` (its parent is there and it is not: it
+    went elsewhere), else `unsure` (an unmounted drive or share, or a folder that is not that
+    vault: its state is not ours to take)."""
+    p = Path(root)
+    if p.is_dir() and _vid(root) == vid:
+        return "copy"
+    return "moved" if not p.exists() and p.parent.is_dir() else "unsure"
 
 
 def _find_dir(root, vid: str) -> tuple[Path | None, Path | None, bool]:
@@ -1026,10 +1067,15 @@ def _find_dir(root, vid: str) -> tuple[Path | None, Path | None, bool]:
             continue
         if localstate._norm(o["root"]) == localstate._norm(root):
             mine = d
-        elif _holds_vault(o["root"], vid):
+        elif (what := _origin(o["root"], vid)) == "copy":
             copied = True
-        else:
+        elif what == "moved":
             moved = d
+        elif o["root"] not in _unsure:
+            _unsure.add(o["root"])
+            log.warning(
+                "local-state: %s is neither there nor gone; its folder is left alone", d.name
+            )
     return mine, moved, copied
 
 

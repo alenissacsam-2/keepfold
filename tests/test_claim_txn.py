@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import events, pipeline_patch, run
 
-from keepfold import claim_poll, claims, vault_format
+from keepfold import claim_poll, claims, quarantine, vault_format
 from keepfold import events as event_log
 from keepfold.events import EventLog
 from keepfold.tools.keepfold import Keepfold
@@ -422,6 +422,40 @@ def test_an_unreadable_marker_is_dropped(plain):
     marker(plain).write_text("{not json", encoding="utf-8")
     recover(plain)
     assert not marker(plain).exists()
+
+
+BAD_MARKERS = {
+    "page_up": {"page": "../outside.md"},
+    "page_abs": {"page": "C:/Windows/win.ini"},
+    "page_unix_abs": {"page": "/etc/passwd"},
+    "page_backslash_up": {"page": "me\\..\\..\\x.md"},
+    "page_not_str": {"page": ["me/profile.md"]},
+    "id_not_str": {"claim_id": [["x"]]},
+    "sha_not_str": {"pending_sha": [7]},
+    "no_event": {"event_id": 3},
+}
+
+
+@pytest.mark.parametrize("bad", BAD_MARKERS)
+def test_a_malformed_marker_is_set_aside_not_trusted(plain, bad):
+    """The marker comes with a synced vault: a bad one is renamed for doctor, locks go on."""
+    good = {"page": "me/profile.md", "event_id": "E1", "claim_id": ["c"], "pending_sha": ["s"]}
+    marker(plain).parent.mkdir(parents=True)
+    marker(plain).write_text(json.dumps({**good, **BAD_MARKERS[bad]}), encoding="utf-8")
+    before = profile(plain)
+    recover(plain)
+    recover(plain)  # every later lock is as before
+    assert not marker(plain).exists() and not voids(plain)[1:]
+    kept = list((plain / ".keepfold").glob("pending-claim.json.damaged-*"))
+    assert len(kept) == 1 and quarantine.STORE.fullmatch(kept[0].name)
+    assert profile(plain) == before and not (plain.parent / "outside.md").exists()
+    assert kept[0] in quarantine.found(plain)
+
+
+def test_poll_skips_a_change_whose_claim_id_is_not_a_string():
+    ev = {"kind": "change", "payload": {"claim_id": [["x"], 5, "c1"]}}
+    assert claim_poll._names(ev, {"c1"}) and not claim_poll._names(ev, {"c2"})
+    assert not claim_poll._names({"kind": "change", "payload": {"claim_id": {"a": 1}}}, {"c1"})
 
 
 # ---- server-stamped ----------------------------------------------------------------------------

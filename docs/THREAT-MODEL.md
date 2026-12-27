@@ -29,6 +29,7 @@ What Keepfold protects, from whom, and what it does not protect. [PRIVACY.md](PR
 ## What it does not defend
 
 - **Anything that runs as you.** A program with your file access reads the vault: it is plain text. The file guard is a speed bump for one agent. It judges command and path text only, so a path built at run time, a wildcard or a copy by another tool gets through, and it passes everything when it cannot read its settings.
+- **Another server you run on this computer.** A browser sends a `localhost` cookie to every port, so another local server started by the same user can receive the app's session cookie. That is accepted: such a server already runs as you and could read the vault files directly, so it gains nothing the previous point does not already give it.
 - **An AI app's provider.** What an app is served leaves your computer for that app's company. Keepfold decides what to serve; it cannot take it back. Local-model-only mode (`privacy.local_model_only`) keeps note text from every app that is not a local model.
 - **Old copies.** A forget cannot reach git history, backups, copies you made, or text an AI app already received ([FORGET.md](FORGET.md) lists them).
 - **Telegram.** If you switch the phone bot on, what passes through it can be read by Telegram.

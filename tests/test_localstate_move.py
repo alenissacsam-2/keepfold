@@ -380,6 +380,19 @@ def test_holders_unreadable_stays_in_the_vault(vroot, monkeypatch):
     assert ptr(vroot)["loc"] == "vault" and (vroot / ".keepfold" / "night.sqlite").is_file()
 
 
+def test_an_unexpected_error_rolls_the_move_back(vroot, monkeypatch):
+    """Whatever the holder check raises, the pointer never stays `migrating`."""
+    make_stores(vroot)
+
+    def boom(paths):
+        raise ValueError("odd")
+
+    monkeypatch.setattr(localstate_move, "holders", boom)
+    got = localstate_move.ensure(vroot)
+    assert got["state"] == "refused" and "ValueError" in got["message"]
+    assert ptr(vroot)["loc"] == "vault" and (vroot / ".keepfold" / "night.sqlite").is_file()
+
+
 def test_offline_placeholder_is_refused(vroot, monkeypatch):
     from keepfold import sync_copies
 
@@ -403,13 +416,37 @@ def sleeper() -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
 
 
-def test_older_app_blocks(vroot):
+@pytest.fixture
+def fake_app():
+    """A server that answers `/api/job` 200 as a running app does; yields its port."""
+    import http.server
+    import threading
+
+    class Job(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Job)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield srv.server_address[1]
+    srv.shutdown()
+    srv.server_close()
+
+
+def test_older_app_blocks(vroot, fake_app):
     make_stores(vroot)
     p = sleeper()
     try:
         app_json = Path.home() / ".keepfold" / "app.json"
         app_json.parent.mkdir(parents=True, exist_ok=True)
-        app_json.write_text(json.dumps({"port": 1, "token": "x", "pid": p.pid}), encoding="utf-8")
+        app_json.write_text(
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid}), encoding="utf-8"
+        )
         got = localstate_move.ensure(vroot)
         assert (
             got["state"] == "refused"
@@ -418,9 +455,24 @@ def test_older_app_blocks(vroot):
         )
         assert ptr(vroot)["loc"] == "vault"
         app_json.write_text(
-            json.dumps({"port": 1, "token": "x", "pid": p.pid, "ls": 1}), encoding="utf-8"
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid, "ls": 1}), encoding="utf-8"
         )  # a new app reads the pointer
         assert localstate_move.ensure(vroot, force=True)["state"] == "migrated"
+    finally:
+        p.kill()
+        p.wait(10)
+
+
+def test_a_reused_pid_in_a_stale_app_json_does_not_block(vroot):
+    """app.json names a live pid that no app answers for (a crash, then a reused pid)."""
+    make_stores(vroot)
+    p = sleeper()
+    try:
+        app_json = Path.home() / ".keepfold" / "app.json"
+        app_json.parent.mkdir(parents=True, exist_ok=True)
+        app_json.write_text(json.dumps({"port": 1, "token": "x", "pid": p.pid}), encoding="utf-8")
+        assert localstate_move._older_app() is None
+        assert localstate_move.ensure(vroot)["state"] == "migrated"
     finally:
         p.kill()
         p.wait(10)
@@ -650,6 +702,23 @@ def test_moved_vault_renames_dir(vroot, tmp_path):
     assert {r: content(localstate.at(b, f".keepfold/{r}")) for r in STORES} == before
 
 
+def test_a_copy_does_not_take_an_unmounted_originals_folder(vroot, tmp_path):
+    """The original's owner.json names a root whose drive is missing: not a move."""
+    make_stores(vroot)
+    localstate_move.ensure(vroot)
+    a_dir = dirp(vroot)
+    gone = tmp_path / "no-such-drive" / "vault"  # its parent is missing too
+    owner = json.loads((a_dir / "owner.json").read_text(encoding="utf-8"))
+    (a_dir / "owner.json").write_text(json.dumps({**owner, "root": str(gone)}), encoding="utf-8")
+    b = tmp_path / "copy"
+    shutil.copytree(vroot, b)
+    got = localstate_move.ensure(b)
+    assert got["state"] == "adopted", got
+    assert a_dir.is_dir() and (a_dir / "night.sqlite").is_file()  # A's folder is where it was
+    assert dirp(b).is_dir() and dirp(b) != a_dir
+    assert json.loads((a_dir / "owner.json").read_text(encoding="utf-8"))["root"] == str(gone)
+
+
 def test_restore_in_place_starts_fresh_dir(vroot):
     make_stores(vroot)
     localstate_move.ensure(vroot)
@@ -780,6 +849,67 @@ def test_merge_night(local, monkeypatch):
         assert days == ["2026-01-02", "2026-01-03", "2026-01-04"]  # appended, trimmed to RUNS_MAX
         assert led.meta("local-only") == 5 and led.meta("old-only") == 7
     assert not (local / ".keepfold" / "night.sqlite").exists()
+
+
+def test_an_old_store_is_opened_hardened(local, monkeypatch):
+    """The stores of a synced vault run no unsafe function of their own schema."""
+    from keepfold.night import ledger
+
+    seen = []
+    real = localstate_move._harden
+
+    def spy(con):
+        seen.append(con.execute("PRAGMA trusted_schema").fetchone()[0])  # it is on until hardened
+        out = real(con)
+        seen.append(con.execute("PRAGMA trusted_schema").fetchone()[0])
+        return out
+
+    monkeypatch.setattr(localstate_move, "_harden", spy)
+    old = old_db(
+        local,
+        "night.sqlite",
+        [*night_ddl(), "CREATE VIEW hostile AS SELECT load_extension('x') AS r"],
+    )
+    with closing(sqlite3.connect(old)) as con:
+        real(con)
+        with pytest.raises(sqlite3.DatabaseError, match="unsafe"):
+            con.execute("SELECT * FROM hostile").fetchall()
+        if hasattr(con, "setconfig"):
+            with pytest.raises(sqlite3.DatabaseError):  # defensive: the schema is not writable
+                con.execute("PRAGMA writable_schema=ON")
+                con.execute("UPDATE sqlite_master SET name = name")
+    with closing(ledger.Ledger(Vault(local))) as led:
+        localstate_move._attached(led.db, old, [])
+    assert seen == [1, 0]
+    localstate_move._copy_db(old, local / "copy.sqlite")
+    assert seen == [1, 0, 1, 0]
+
+
+def test_merging_the_same_old_stores_twice_adds_nothing(local):
+    """A merge that crashed before its delete, or whose delete was held, runs again."""
+    from keepfold.night import ledger
+
+    v = Vault(local)
+    with closing(ledger.Ledger(v)) as led:
+        led.run("extract", "2026-01-02", 1.0, 2.0, "ok", {"n": 2})
+    old = old_db(local, "night.sqlite", night_ddl(), [(RUN, ("2026-01-03",))])
+    for _ in range(2):
+        localstate_move._merge_night(v, old)
+    with closing(ledger.Ledger(v)) as led:
+        assert [r[0] for r in led.db.execute("SELECT day FROM runs ORDER BY id")] == [
+            "2026-01-02",
+            "2026-01-03",
+        ]
+    d = dirp(local) / "recall-log.jsonl"
+    d.write_text('{"ts":"2","q":"a"}\n', encoding="utf-8")
+    src = local / ".keepfold" / "recall-log.jsonl"
+    src.write_text('{"ts":"1","q":"b"}\n{"ts":"2","q":"a"}\n', encoding="utf-8")
+    for _ in range(2):
+        localstate_move._merge_recall(v, src, d)
+    assert d.read_text(encoding="utf-8").splitlines() == [
+        '{"ts":"1","q":"b"}',
+        '{"ts":"2","q":"a"}',
+    ]
 
 
 def test_merge_chat_import(local):
@@ -965,6 +1095,31 @@ def test_a_changed_original_is_kept_for_the_merge(vroot, monkeypatch):
     assert b"later" in (dirp(vroot) / "recall-log.jsonl").read_bytes()
 
 
+def test_a_row_in_the_wal_keeps_the_original(tmp_path):
+    """A WAL commit leaves the main file's fingerprint alone: the original stays for the merge."""
+    live, old = tmp_path / "live", tmp_path / "old"
+    live.mkdir()
+    old.mkdir()
+    con = sqlite3.connect(live / "night.sqlite")
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("CREATE TABLE t (x)")
+    con.commit()
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    fp = localstate_move._print(live / "night.sqlite")
+    con.execute("INSERT INTO t VALUES ('late')")
+    con.commit()  # in the -wal; the main file is as it was
+    assert localstate_move._print(live / "night.sqlite") == fp
+    for name in ("night.sqlite", "night.sqlite-wal"):  # what a dead process leaves: no handle
+        shutil.copyfile(live / name, old / name)
+    os.utime(old / "night.sqlite", ns=(fp[1], fp[1]))  # the fingerprint still matches
+    con.close()
+    assert (old / "night.sqlite-wal").stat().st_size > 0
+    assert localstate_move._delete_listed(old, {"night.sqlite": fp}) == {}
+    assert (old / "night.sqlite").is_file() and (old / "night.sqlite-wal").is_file()
+    with closing(sqlite3.connect(old / "night.sqlite")) as c:
+        assert c.execute("SELECT x FROM t").fetchall() == [("late",)]
+
+
 # ---- the rest of the plan's rows ----------------------------------------------------------------
 
 
@@ -1079,7 +1234,7 @@ def test_the_entry_announces_in_the_background(monkeypatch):
     assert seen == [{"background": True}]
 
 
-def test_migrate_command_reports_part(vroot, monkeypatch):
+def test_migrate_command_reports_part(vroot, monkeypatch, fake_app):
     from typer.testing import CliRunner
 
     from keepfold.cli import app
@@ -1097,7 +1252,7 @@ def test_migrate_command_reports_part(vroot, monkeypatch):
     try:
         (Path.home() / ".keepfold").mkdir(parents=True, exist_ok=True)
         (Path.home() / ".keepfold" / "app.json").write_text(
-            json.dumps({"port": 1, "pid": p.pid}), encoding="utf-8"
+            json.dumps({"port": fake_app, "token": "x", "pid": p.pid}), encoding="utf-8"
         )
         other = vroot.parent / "other"
         shutil.copytree(vroot, other)

@@ -133,8 +133,19 @@ def _app():
 
 def test_save_state_secures_app_json(home, spy):
     lifecycle._save_state(_app())
-    assert spy == [lifecycle.state_file()]
+    assert spy[-1] == lifecycle.state_file()
     assert json.loads(lifecycle.state_file().read_text())["port"] == 4321
+
+
+def test_app_json_is_secured_before_the_key_lands(home, monkeypatch):
+    """The temp file is made owner-only while it is still empty."""
+    seen = []
+    monkeypatch.setattr(
+        ownerfile, "secure", lambda p: seen.append((Path(p).name, Path(p).stat().st_size)) or True
+    )
+    lifecycle._save_state(_app())
+    name, size = seen[0]
+    assert name.startswith(".app.json.") and name.endswith(".tmp") and size == 0
 
 
 def test_save_state_survives_a_failing_helper(home, win, monkeypatch):
