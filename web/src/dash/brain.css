@@ -254,6 +254,9 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
   .bk-field { display: none; }
   .bk-card, .bk-tip { border: 1px solid CanvasText; }
   .bk-key-coral { forced-color-adjust: none; }
+  /* the vellum's own ink and plate (above) would leave the pressed chip light on light: the system colours take over */
+  .bk[data-vellum] { --tx: CanvasText; --tx2: CanvasText; --cardbg: Canvas; --focus-ring: Highlight; --bk-text: CanvasText; --bk-ring: CanvasText; --bk-ink: Canvas; }
+  .bk[data-vellum] .k-chip[aria-pressed="true"] { color: Canvas; background: CanvasText; }
 }
 
 /* the stage reaches the window edge: the scrollbar gutter the page reserves shows the stage's night, not the sky behind it */
