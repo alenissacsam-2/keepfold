@@ -267,3 +267,52 @@ def _scaled(index: Index, terms: list[str]) -> Mapping[str, float]:
 def _top_one(s: dict[str, float]) -> dict[str, float]:
     top = max(s.values(), default=0.0)
     return {i: v / top for i, v in s.items()} if top > 0 else {}
+
+
+# ---- E-RARE: rare query terms ------------------------------------------------------------------
+# A fixed rule (docs/benchmarks/prereg/E-RARE.md), tuned to nothing: a query word that is no
+# stopword, is at least RARE_MIN_LEN letters long or holds a digit, and sits in between 1 and
+# `rare_df_cut` pages of the vault.
+
+RARE_DF_FLOOR = 5  # a term held by this many pages or fewer is rare in any vault
+RARE_MIN_LEN = 4  # a shorter word is rare only with a digit in it ("2231" of "INV-2231")
+RARE_DECILE = 0.10  # the vault's top-decile IDF: the df that its rarest tenth of terms reach
+RARE_PER_TERM = 3  # pages one rare term pins
+
+
+def _decile_df(index: Index) -> int:
+    """The df under which the vault's rarest RARE_DECILE of terms fall, from fts5vocab (the
+    store's own count: pages a view withholds are not taken off, a rule this rough needs no
+    more). IDF falls as df rises, so the top-decile IDF is the df at the bottom decile."""
+    index.vocab(())  # makes temp.vocab
+    with index._store.lock:
+        rows = index._store.db.execute(
+            "SELECT doc, count(*) FROM temp.vocab GROUP BY doc ORDER BY doc"
+        ).fetchall()
+    total, seen = sum(c for _, c in rows), 0
+    for df, c in rows:
+        seen += c
+        if seen >= RARE_DECILE * total:
+            return df
+    return 0
+
+
+def rare_df_cut(index: Index) -> int:
+    """max(RARE_DF_FLOOR, the df of the vault's top-decile IDF), once per index generation."""
+    return max(RARE_DF_FLOOR, index.memo("rare_df_decile", lambda: _decile_df(index)))
+
+
+def rare_terms(index: Index, query: str) -> list[str]:
+    """The rare terms of `query` in the order they come, each once: non-stopwords (`_words`) of
+    RARE_MIN_LEN letters or a digit, whose df is 1 to `rare_df_cut`. A word the index does not
+    hold (df 0), and a Han word (its terms are bigrams), is never rare."""
+    words = [
+        w
+        for w in dict.fromkeys(query_words._words(query))
+        if (len(w) >= RARE_MIN_LEN or any(c.isdigit() for c in w)) and not RUN_RE.search(w)
+    ]
+    if not words:
+        return []
+    df = index.vocab(words)[1]
+    cut = rare_df_cut(index)
+    return [w for w in words if 1 <= df.get(w, 0) <= cut]
