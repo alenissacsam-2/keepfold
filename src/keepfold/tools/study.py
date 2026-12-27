@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from keepfold import (
     access,
     chats,
+    flags,
     learning_eval,
     levels,
     loops,
@@ -27,6 +28,7 @@ from keepfold.catalog import existing_id, page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
 from keepfold.index import TRUNCATED, _wrap
+from keepfold.planner.bisect import Bisect
 from keepfold.prime import CONTEXT_MAX
 from keepfold.reflect import unconfirmed
 from keepfold.tools.framing import served_title
@@ -592,6 +594,7 @@ class StudyTools:
             return self._quiz_result(items, concept, key)
         if learner_answer is None:
             raise invalid("learner_answer is required (or items for a batch).")
+        items = self._bisect_items(item_id, concept, also) if flags.study_bisect() else None
         fields, answer_key, problem_ref = self._graded_item(
             item_id,
             concept=concept,
@@ -621,7 +624,42 @@ class StudyTools:
         p = levels.predicted_p(events, cid, self._now(), self._pc)
         ev = self._append("grade", fields, key, predicted_p=p)
         out |= self._released(problem_ref)
-        return self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
+        res = self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
+        if items and self.session.mode != "mock":
+            self._bisect_step(res, items, ev["verdict"])
+        return res
+
+    def _bisect_items(self, item_id, concept, also) -> list[str]:
+        """The concept ids a single grade covers (`study.bisect` only), the ask's or the call's."""
+        if item_id:
+            ask = self._ask_event(item_id)
+            return [ask["object"], *ask.get("also", [])]
+        if concept:
+            hide = self._hidden()
+            return [f"concept:{self._concept(c, hide)}" for c in [concept, *(also or [])]]
+        return []
+
+    def _bisect_step(self, out: dict, items: list[str], verdict: str) -> None:
+        """`study.bisect`: a wrong answer on a several-concept item starts a narrowing; a grade
+        on the probe's concepts feeds it. The next probe or the weak concept goes on `out`."""
+        b = self.bisect
+        if b and b.probe and sorted(items) == sorted(f"concept:{c}" for c in b.probe):
+            b.record(verdict == "correct")
+        elif verdict == "wrong" and len(items) > 1:
+            b = self.bisect = Bisect([i.partition(":")[2] for i in items])
+        else:
+            return
+        if b.culprit:
+            out["bisect_culprit"] = b.culprit
+            out["next"] += f" Weak concept found by probing: {b.culprit}. Teach it, then re-test."
+        else:
+            first, *rest = b.probe
+            out["bisect_probe"] = b.probe
+            out["next"] += (
+                f" Several concepts sat behind this miss. Ask one short probe over only "
+                f"{', '.join(b.probe)} (keepfold_ask concept={first}"
+                f"{', also=' + str(rest) if rest else ''}), then grade it."
+            )
 
     def _graded_item(
         self, item_id, *, concept, question, item_type, problem, also
