@@ -169,6 +169,30 @@ def test_idempotent_key(root):
     assert sum(e["kind"] == "grade" for e in events(root)) == 1
 
 
+def test_a_keyed_write_repeated_in_one_process_returns_the_first_result(root):
+    """A keyed add or patch is kept under its key, so the same call again in this process
+    answers from memory (the first result, no `duplicate`) and writes nothing new."""
+
+    async def body(call):
+        await call("keepfold_start")
+        add = {"kind": "problem", "title": "Three Sum", "key": "w1"}
+        first = await call("keepfold_add", add)
+        assert await call("keepfold_add", add) == first
+        patch = {
+            "id": "me/profile",
+            "op": "append_to_section",
+            "target": "Brief",
+            "text": "- Short drills.",
+            "user_confirmed": True,
+            "key": "w2",
+        }
+        first = await call("keepfold_patch", patch)
+        assert await call("keepfold_patch", patch) == first
+
+    run(root, body)
+    assert sorted(e["key"] for e in events(root) if e.get("key") in ("w1", "w2")) == ["w1", "w2"]
+
+
 def test_idempotent_key_writes_again_once_its_event_is_gone(root):
     """Verdict #17: the reply cache held a key after `keepfold undo` reverted its event file,
     so the same server answered a re-sent call from memory and wrote nothing."""

@@ -391,7 +391,7 @@ class Engine:
                 return dict(RESTART_ERROR)
             raise
         out = self._notices(name, out)
-        self._remember(done, marked, key, out)
+        self._remember(done, key, out)
         return out
 
     def _cached(self, done: tuple, key: str | None):
@@ -402,11 +402,10 @@ class Engine:
                 return out
         return _MISS
 
-    def _remember(self, done: tuple, marked: bool, key: str | None, out: dict) -> None:
+    def _remember(self, done: tuple, key: str | None, out: dict) -> None:
         """Keeps a keyed call's result for a repeat in this process."""
         if key is not None:
-            # kept as it was: a keyed call is stored under None, a key no lookup reads back
-            self._done[None if marked else done] = (out, self._logged(key))
+            self._done[done] = (out, self._logged(key))
 
     def _note_caller(self, name: str, ctx) -> None:
         """Records the caller: whether it came over MCP, a log call, and the client's name."""
