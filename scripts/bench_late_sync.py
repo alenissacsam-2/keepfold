@@ -1,6 +1,6 @@
 """E1.7: the next fold after a sync bundle that arrives 30 days late.
 
-    uv run python scripts/bench_late_sync.py --tmp <folder on a big drive> [--events 1000000] [--pages 50000]
+    uv run python scripts/bench_late_sync.py --tmp DIR [--events 1000000] [--pages 50000]
 
 Builds a synthetic vault (`bench_scale_vault.scale_vault` pages, `bench_folds.build` events over
 730 days), folds it warm and writes the slot, applies a bundle of events stamped 30 days before
