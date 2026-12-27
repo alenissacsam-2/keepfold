@@ -651,28 +651,10 @@ def _tail(vault, h: dict) -> list[dict] | None:
             for f in events._scan(month):
                 if not f.name.endswith(".jsonl"):
                     continue
-                rel = os.path.relpath(f.path, base).replace(os.sep, "/")
-                st = os.stat(f.path) if hot else f.stat()
-                m = man.get(rel)
-                if m is None:
-                    if not events.SESSION_RE.fullmatch(os.path.splitext(f.name)[0]):
-                        return None  # a sync tool's conflict copy: merged by id, not by tail
-                    with open(f.path, "rb") as fh:
-                        out += _parse_tail(f.path, fh.read())
-                    continue
-                seen.add(rel)
-                length, mtime, th = m
-                if st.st_size == length and st.st_mtime_ns == mtime:
-                    continue
-                if st.st_size < length:
+                got = _file_tail(f, base, hot, man, seen)
+                if got is None:
                     return None
-                start = max(0, length - 64)
-                with open(f.path, "rb") as fh:
-                    fh.seek(start)
-                    data = fh.read()
-                if len(data) < length - start or _h8(data[: length - start]) != th:
-                    return None
-                out += _parse_tail(f.path, data[length - start :])
+                out += got
     except OSError:
         return None
     if seen != man.keys():
@@ -681,6 +663,32 @@ def _tail(vault, h: dict) -> list[dict] | None:
         return None  # a late older event: it sorts inside what the state folded
     out.sort(key=lambda e: (e["ts"], e["id"]))
     return out
+
+
+def _file_tail(f, base: Path, hot: bool, man: dict, seen: set) -> list[dict] | None:
+    """The events of one event file since the manifest `man` saw it (all of a new file; [] when
+    unchanged), marking it in `seen`; None when the file changed in a way a tail cannot take."""
+    rel = os.path.relpath(f.path, base).replace(os.sep, "/")
+    st = os.stat(f.path) if hot else f.stat()
+    m = man.get(rel)
+    if m is None:
+        if not events.SESSION_RE.fullmatch(os.path.splitext(f.name)[0]):
+            return None  # a sync tool's conflict copy: merged by id, not by tail
+        with open(f.path, "rb") as fh:
+            return _parse_tail(f.path, fh.read())
+    seen.add(rel)
+    length, mtime, th = m
+    if st.st_size == length and st.st_mtime_ns == mtime:
+        return []
+    if st.st_size < length:
+        return None
+    start = max(0, length - 64)
+    with open(f.path, "rb") as fh:
+        fh.seek(start)
+        data = fh.read()
+    if len(data) < length - start or _h8(data[: length - start]) != th:
+        return None
+    return _parse_tail(f.path, data[length - start :])
 
 
 def cold(vault, spec: Spec, ctx, today: str | None = None):
