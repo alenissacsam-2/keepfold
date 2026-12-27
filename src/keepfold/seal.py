@@ -338,29 +338,42 @@ def _parse_header(f: BinaryIO) -> tuple[list[Stanza], bytes, bytes, int]:
         if text.startswith(b"-> "):
             if len(stanzas) >= MAX_STANZAS:
                 raise damaged()
-            args = text[3:].split(b" ")
-            if not all(a and all(0x21 <= c <= 0x7E for c in a) for a in args):
-                raise damaged()
-            parts = []
-            while True:
-                part, _ = line()
-                if len(part) > 64:
-                    raise damaged()
-                parts.append(part)
-                if len(part) < 64:
-                    break
-            if sum(map(len, parts)) > MAX_BODY * 4 // 3 + 4:
-                raise damaged()
-            stanzas.append(Stanza(tuple(a.decode() for a in args), _b64d(b"".join(parts))))
+            stanzas.append(_read_stanza(text, line))
         elif text.startswith(b"--- "):
-            mac = _b64d(text[4:])
-            if len(mac) != 32 or not stanzas:
-                raise damaged()
-            if len(stanzas) > 1 and any(s.type in EXCLUSIVE_TYPES for s in stanzas):
-                raise damaged()
+            mac = _check_mac_line(text, stanzas)
             return stanzas, head[: start + 3], mac, pos
         else:
             raise damaged()
+
+
+def _read_stanza(text: bytes, line: Callable[[], tuple[bytes, int]]) -> Stanza:
+    """One `-> args` stanza: printable args, then 64-column body lines up to the short one, all
+    size-capped before the base64 decode."""
+    args = text[3:].split(b" ")
+    if not all(a and all(0x21 <= c <= 0x7E for c in a) for a in args):
+        raise damaged()
+    parts = []
+    while True:
+        part, _ = line()
+        if len(part) > 64:
+            raise damaged()
+        parts.append(part)
+        if len(part) < 64:
+            break
+    if sum(map(len, parts)) > MAX_BODY * 4 // 3 + 4:
+        raise damaged()
+    return Stanza(tuple(a.decode() for a in args), _b64d(b"".join(parts)))
+
+
+def _check_mac_line(text: bytes, stanzas: list[Stanza]) -> bytes:
+    """The `--- mac` line's MAC, after the checks that need every stanza: 32 bytes, a stanza
+    at least, and no exclusive type beside another."""
+    mac = _b64d(text[4:])
+    if len(mac) != 32 or not stanzas:
+        raise damaged()
+    if len(stanzas) > 1 and any(s.type in EXCLUSIVE_TYPES for s in stanzas):
+        raise damaged()
+    return mac
 
 
 def _file_key(
