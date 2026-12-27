@@ -12,7 +12,7 @@ from keepfold.planner.bisect import Bisect
 
 
 def hunt(concepts, unknown, slip, guess, rng, probes=1):
-    """Bisect a failed item; a probe passes with (1 - slip) per known and guess per unknown concept."""
+    """Bisect a failed item; a probe passes with 1 - slip per known, guess per unknown concept."""
     b = Bisect(concepts, probes)
     while b.probe:
         p = 1.0
