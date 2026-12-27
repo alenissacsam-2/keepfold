@@ -264,7 +264,6 @@ def _stopped(
 def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: Say) -> None:
     """ensure's work under the lock: the marker, each step journaled, the event, the stamp."""
     from keepfold import session
-    from keepfold.events import EventLog
 
     mark = vault.writes
     if not (vault.root / vault_format.STAMP).exists():
@@ -277,6 +276,21 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
         stamp["applied"] = []
     if failed is not None:
         return _stopped(vault, stamp, None, "backup", failed, say)
+    _mark_migrating(vault, stamp, zip_name)
+    by = vault_format._version()
+    if not _run_steps(vault, stamp, zip_name, by, say):
+        return None
+    _journal_format(vault, stamp, by)
+    stamp.pop("migrating", None)
+    stamp["last_migrated_by"], stamp["last_migrated_at"] = by, _now()
+    vault_format.save(vault, stamp)  # last: the vault is `current` from here
+    session._commit(vault, f"keepfold: format {stamp.get('format')}", vault.wrote_since(mark))
+    say("The upgrade is done.")
+    return None
+
+
+def _mark_migrating(vault: Vault, stamp: dict, zip_name: str | None) -> None:
+    """The marker a run leaves while it works (pid, host, birth, backup), then crash point 0."""
     pid = os.getpid()
     stamp["migrating"] = {
         "pid": pid,
@@ -287,7 +301,10 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
     }
     vault_format.save(vault, stamp)
     _crash(0)
-    by = vault_format._version()
+
+
+def _run_steps(vault: Vault, stamp: dict, zip_name: str | None, by: str, say: Say) -> bool:
+    """Run each step the stamp has not journaled, journaling it after; False if one stopped."""
     for k, step in enumerate(STEPS, 1):
         if step.id in vault_format.applied_ids(stamp):
             continue
@@ -298,10 +315,18 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
                 if not step.done(vault):
                     raise NotDone(step.id)
         except Exception as e:  # noqa: BLE001  (recorded by class; the vault stays as it was)
-            return _stopped(vault, stamp, zip_name, step.id, e, say)
+            _stopped(vault, stamp, zip_name, step.id, e, say)
+            return False
         stamp["applied"].append({"id": step.id, "by": by, "at": _now()})
         vault_format.save(vault, stamp)  # the journal: a killed run resumes after this step
         _crash(k)
+    return True
+
+
+def _journal_format(vault: Vault, stamp: dict, by: str) -> None:
+    """The `format` event naming the steps this run applied; not written twice after a crash."""
+    from keepfold.events import EventLog
+
     events = EventLog(vault)
     last = next(
         (
@@ -328,12 +353,6 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
                 }
             },
         )
-    stamp.pop("migrating", None)
-    stamp["last_migrated_by"], stamp["last_migrated_at"] = by, _now()
-    vault_format.save(vault, stamp)  # last: the vault is `current` from here
-    session._commit(vault, f"keepfold: format {stamp.get('format')}", vault.wrote_since(mark))
-    say("The upgrade is done.")
-    return None
 
 
 def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_format.State:
