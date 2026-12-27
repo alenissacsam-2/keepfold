@@ -38,7 +38,7 @@ from keepfold.tools.framing import (
     _hit_ids,
     served_title,
 )
-from keepfold.tools.hints import CHECK_NEXT
+from keepfold.tools.hints import CHECK_NEXT, CHECK_UNCHECKED
 from keepfold.tools.limits import (
     CHECK_CHARS,
     CHECK_MIN,
@@ -388,6 +388,8 @@ class RecallTools:
         if call.check:
             out["checks"] = self._checks(call.sentences)
             out["next"] = CHECK_NEXT
+            if not self._can_check(call.query):  # an empty checks list then proves nothing
+                out["notice"] = CHECK_UNCHECKED
             return
         held = (
             ""
@@ -538,6 +540,14 @@ class RecallTools:
         if not needs.request(query):
             return []
         return needs.standing(self.index, local_day(self._now()))
+
+    def _can_check(self, text: str) -> bool:
+        """Whether a meaning model is set up and its cosine counts for `text`, so a check can
+        flag a sentence (a check's "similar" match needs the cosine)."""
+        from keepfold import semantic
+
+        embed = semantic.embedder_at(self.vault.root)
+        return embed is not None and semantic.cosine_counts(text, embed)
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """Per sentence, the top concept hit (recall's scoring and floors; private pages

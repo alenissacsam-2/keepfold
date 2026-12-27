@@ -150,6 +150,11 @@ CHECK_NEXT = (
     "Do not assert beyond Solid, hedge Learning, drop or rephrase unverified claims, "
     "and show the user each flag with its concept."
 )
+# no meaning model (or its cosine cannot judge this text): checks is empty for lack of a check
+CHECK_UNCHECKED = (
+    "Draft not checked: no meaning model can check this text, so an empty checks list "
+    "does not mean it is fine."
+)
 
 LATELY_HEAD = "Lately (recent, use only if relevant)"
 TAGS_NEXT = (

@@ -158,3 +158,25 @@ def test_a_solid_concept_only_an_ai_graded_is_hedged(root, source, verdict):
         assert row.get("graded") == ("AI only" if source == "tutor" else None)
 
     run(root, body)
+
+
+def test_a_check_with_no_meaning_model_says_the_draft_was_not_checked(root, monkeypatch):
+    """B40: no model means an empty checks list; the notice says so, not a silent all-clear."""
+    from keepfold.tools.hints import CHECK_UNCHECKED
+
+    monkeypatch.setattr(semantic, "_embedder", None)
+
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert out["checks"] == []
+        assert out["notice"] == CHECK_UNCHECKED
+
+    run(root, body)
+
+
+def test_a_check_the_model_counts_has_no_notice(root):
+    async def body(call):
+        out = await call("keepfold_recall", {"query": TEXT, "check": True})
+        assert "checks" in out and "notice" not in out
+
+    run(root, body)
