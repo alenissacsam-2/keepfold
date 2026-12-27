@@ -112,6 +112,11 @@ def bootstrap_auc_diff(pos_a, neg_a, pos_b, neg_b) -> tuple[float, float]:
     return float(d.mean()), float(np.percentile(d, 2.5))
 
 
+def _answerable(per_q: dict, metric: str) -> list[float]:
+    """The metric over answerable questions; zero-hit ones score only Empty, so they are skipped."""
+    return [per_q[q][metric] for q in per_q if metric in per_q[q]]
+
+
 def run_arm(name: str, apply_fn, *, docs, dev, held, negs, raw_embed) -> dict:
     """One arm: index the corpus with the transformed vectors, then score the three sets."""
 
@@ -154,15 +159,16 @@ def main(argv: list[str] | None = None) -> int:
         results[name] = run_arm(name, apply_fn, **sets)
         print(f"{name}: done", flush=True)
 
+    # checkpoint the raw per-arm scores: a failure in the summary must not lose a long run
+    args.out.with_suffix(".arms.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
+
     summary = {}
     # selection on dev: the fd config with the best dev mean nDCG@10
     fd = [n for n in results if n.startswith("fd-")]
-    dev_ndcg = {
-        n: statistics.fmean(results[n]["dev"][q]["nDCG@10"] for q in results[n]["dev"]) for n in fd
-    }
+    dev_ndcg = {n: statistics.fmean(_answerable(results[n]["dev"], "nDCG@10")) for n in fd}
     chosen = max(fd, key=lambda n: dev_ndcg[n])
     base = results["raw"]
-    qids = sorted(base["held"])
+    qids = sorted(q for q in base["held"] if "nDCG@10" in base["held"][q])  # answerable only
     base_nd = np.array([base["held"][q]["nDCG@10"] for q in qids])
     base_r10 = np.array([base["held"][q]["R@10"] for q in qids])
     pos_a = np.array([base["held_top1"][q] for q in qids])
