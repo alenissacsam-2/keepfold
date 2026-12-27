@@ -45,6 +45,13 @@ def prime_rank() -> str:
     return v if isinstance(v, str) and v else "words"
 
 
+def ask_gate() -> bool:
+    """`prime.ask_gate`: a prime asks about a test only when the answer can change the plan
+    (planner.evsi). Off unless set to true: the replay of prime-time asks that would justify
+    it as the default has not been run."""
+    return _get(taint.config().get("prime"), "ask_gate") is True
+
+
 def mcp_tools() -> str:
     """`mcp.tools`: which MCP tools are offered. Unset: "student" for the student edition (ten
     tools, all listed from the first tools/list, a short list leaves less room for misuse),

@@ -12,7 +12,7 @@ from conftest import FakeEmbed, git
 from test_app import _serve, call
 from test_home import _note
 
-from keepfold import dashboard, doctor, planner, render, semantic
+from keepfold import dashboard, doctor, planner, render, semantic, taint
 from keepfold.events import EventLog, local_day
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -417,3 +417,25 @@ def test_the_repo_skill_matches_its_own_built_copies(tmp_path, home):
 
 # (the Exams and deadlines board's rows, reasons and settle clicks are test_web_dash_home's and
 # test_web_dash_ideas's; the real snapshot's rows, with no buttons, test_web_dash_cutover's)
+
+
+def test_the_ask_gate_skips_a_test_that_re_ranks_nothing(root_committed, monkeypatch):
+    root = root_committed
+    (root / "assessments" / "acme-oa-2026.md").unlink()
+    _tests(root)
+    with taint.pinned({"prime": {"ask_gate": True}}):
+        assert "ask once how" not in _prime(root, monkeypatch)["next"]  # no concept tested
+        _note(
+            root,
+            "assessments",
+            "past",
+            {
+                "title": "Past test",
+                "kind": "oa",
+                "date": _day(-3),
+                "outcome": "pending",
+                "tests": {"concept:two-pointers": 1.0},
+            },
+        )
+        nxt = _prime(root, monkeypatch)["next"]
+    assert "ask once how [[past]] went" in nxt and "[[old]]" not in nxt
