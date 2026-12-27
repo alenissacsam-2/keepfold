@@ -41,6 +41,10 @@ jobs:
         if: runner.os == 'Linux'
       - run: uv run lint-imports
         if: runner.os == 'Linux'
+      # ty is advisory (B24): its findings do not fail the build until the vault and tools are clean
+      - run: uv run ty check src/keepfold/vault src/keepfold/tools
+        if: runner.os == 'Linux'
+        continue-on-error: true
       - run: uv run pytest -n auto --dist loadgroup -m "not slow" -q
 
   # the committed build of web/ (src/keepfold/assets/web, shipped in the wheel) must be exactly what
