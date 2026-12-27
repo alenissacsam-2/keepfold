@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, State, Row as SettingsRow, Unfold } from '../kit';
 import { Banner, Panel, Button } from '../settings/ui';
+import { StartButton } from '../StartButton';
 import { job, post } from '../actions';
 import { download } from '../api';
 import { savePulse, toast } from '../feedback';
@@ -189,8 +190,8 @@ function Folder({ d }: { d: V }) {
           {rt && <span className="hrow-sub" id="restore-test"><State s={rt[0] === 'PASS' ? 'ok' : 'warn'} word="" />{t('Last restore test: {result}', { result: rt[1] })}</span>}
         </>}
         actions={<>
-          <Button onClick={() => job('/api/vault/backup', {})}>{t('Back up notes folder')}</Button>
-          <Button onClick={() => job('/api/backup/verify', {})}>{t('Test the newest backup')}</Button>
+          <StartButton onClick={() => job('/api/vault/backup', {})}>{t('Back up notes folder')}</StartButton>
+          <StartButton onClick={() => job('/api/backup/verify', {})}>{t('Test the newest backup')}</StartButton>
         </>} />
       {d.rooms && <Rooms r={d.rooms} />}
       <SettingsRow id="row-health" label={t('Health')} detail={t('Checks that Keepfold and your notes folder are working, and finds common problems.')}

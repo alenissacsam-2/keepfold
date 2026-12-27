@@ -471,3 +471,38 @@ def test_a_stepped_job_reads_its_step_and_the_search_model_job_makes_setup_read_
     clean(out)
     assert out["v"][0] == ["Step 3 of 5, checking titles, 42%, about 2 min left", True, "0.48"]
     assert out["v"][2] - out["v"][1] in (2, 3)  # about every 4 s, not every 600 ms poll
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disabled_and_say_what_they_wait_for(
+    tmp_path, url, base
+):
+    """ROW20B (TRIAGE-UI row 20, U89): while 'Downloading the search model' runs, a Setup button that starts a job is disabled and reads 'Waiting for <job>'; it is enabled again once the job ends."""
+    p = variant(base, vault=1, embed=1)
+    job = {
+        "name": "Downloading the search model",
+        "section": "setup",
+        "running": True,
+        "cancellable": True,
+        "line": "",
+        "seconds": 9,
+        "error": None,
+        "result": None,
+        "progress": None,
+    }
+    waiting = (
+        "[...document.querySelectorAll('#s-setup button')].filter((b) => b.textContent.includes('Waiting for Downloading the search model'))"
+    )
+    out = page(
+        tmp_path,
+        url,
+        sp(p, **{"/api/job": {"job": job}}),
+        [
+            act(OPEN_ALL),
+            uw(f"{waiting}.length > 0"),
+            ev(f"{waiting}.map((b) => [b.disabled, b.getAttribute('aria-label')])"),
+        ],
+    )
+    clean(out)
+    assert out["v"][0] and all(disabled and label is None for disabled, label in out["v"][0])

@@ -3,7 +3,7 @@
    and shows the answer; nothing downloads until the button is pressed, and the button starts the card's own download job. */
 import { useState } from 'react';
 import { Chip, State } from '../kit';
-import { Button } from '../settings/ui';
+import { StartButton } from '../StartButton';
 import { job, post } from '../actions';
 import { t } from '../i18n';
 
@@ -41,7 +41,7 @@ export function Languages({ e }: { e: E }) {
           {pick.warn && <p>{t('This is a large download. Use home Wi-Fi, not a hostel network or a phone hotspot.')}</p>}
           {e.in_use === preset.id
             ? <State s="ok" word={t('In use')} />
-            : <Button disabled={e.busy} onClick={() => job('/api/setup/embed', { preset: preset.id })}>{t('Download {name} ({size})', { name: preset.name, size: preset.size })}</Button>}
+            : <StartButton disabled={e.busy} onClick={() => job('/api/setup/embed', { preset: preset.id })}>{t('Download {name} ({size})', { name: preset.name, size: preset.size })}</StartButton>}
         </div>
       )}
     </div>
