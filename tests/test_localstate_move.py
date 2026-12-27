@@ -965,6 +965,31 @@ def test_a_changed_original_is_kept_for_the_merge(vroot, monkeypatch):
     assert b"later" in (dirp(vroot) / "recall-log.jsonl").read_bytes()
 
 
+def test_a_row_in_the_wal_keeps_the_original(tmp_path):
+    """A WAL commit leaves the main file's fingerprint alone: the original stays for the merge."""
+    live, old = tmp_path / "live", tmp_path / "old"
+    live.mkdir()
+    old.mkdir()
+    con = sqlite3.connect(live / "night.sqlite")
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("CREATE TABLE t (x)")
+    con.commit()
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    fp = localstate_move._print(live / "night.sqlite")
+    con.execute("INSERT INTO t VALUES ('late')")
+    con.commit()  # in the -wal; the main file is as it was
+    assert localstate_move._print(live / "night.sqlite") == fp
+    for name in ("night.sqlite", "night.sqlite-wal"):  # what a dead process leaves: no handle
+        shutil.copyfile(live / name, old / name)
+    os.utime(old / "night.sqlite", ns=(fp[1], fp[1]))  # the fingerprint still matches
+    con.close()
+    assert (old / "night.sqlite-wal").stat().st_size > 0
+    assert localstate_move._delete_listed(old, {"night.sqlite": fp}) == {}
+    assert (old / "night.sqlite").is_file() and (old / "night.sqlite-wal").is_file()
+    with closing(sqlite3.connect(old / "night.sqlite")) as c:
+        assert c.execute("SELECT x FROM t").fetchall() == [("late",)]
+
+
 # ---- the rest of the plan's rows ----------------------------------------------------------------
 
 

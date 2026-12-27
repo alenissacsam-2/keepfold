@@ -640,6 +640,13 @@ def _copy_store(src: Path, dest: Path, rel: str) -> None:
     (_copy_db if rel in DBS else _copy_file)(src / rel, dest / rel)
 
 
+def _wal_pending(base: Path, rel: str) -> bool:
+    """Whether a database has commits in its `-wal` that the main file (and so its fingerprint)
+    does not show: a late writer's, or a dead process's. Raises OSError when it cannot tell."""
+    wal = base / f"{rel}-wal"
+    return rel in DBS and wal.is_file() and wal.stat().st_size > 0
+
+
 def _delete_listed(old: Path, files: dict) -> dict:
     """Delete the originals `files` (rel -> [size, mtime_ns]) whose fingerprint still matches
     (one that changed after its copy is kept for the next merge), a database's sidecars with it.
@@ -649,7 +656,7 @@ def _delete_listed(old: Path, files: dict) -> dict:
         main = old / rel
         if main.exists():
             try:
-                same = _print(main) == fp
+                same = _print(main) == fp and not _wal_pending(old, rel)
             except OSError:
                 left[rel] = fp
                 continue
