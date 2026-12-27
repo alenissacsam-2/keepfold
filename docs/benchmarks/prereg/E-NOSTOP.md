@@ -49,7 +49,7 @@ no-answer (`negatives-5dec.jsonl`, scored for Empty only). SHA-256:
 | scripts/abstain_power/name_traps.jsonl | `eed3e2e4ed494178c8319e72033d87681015126c2997cdd65ce510cde1ad707c` |
 
 Retrievers: bm25 (always) and Fast = bge-small (`BAAI/bge-small-en-v1.5`) if its cache exists under
-`D:\Dev\K-Graph\.bench\models`, read-only, offline (`HF_HUB_OFFLINE=1`), never downloaded. Fusion
+the shared bench model folder, read-only, offline (`HF_HUB_OFFLINE=1`), never downloaded. Fusion
 mode `weighted` (the product's). Metric nDCG@10 per question (`bench_search.scores`).
 
 ## Slices and pickers

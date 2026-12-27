@@ -303,6 +303,15 @@ Arms B and C give the same lists on LongMemEval. Words only does not move on eit
 
 **Verdict: neither arm ships; `RARE_ARM` stays `"off"`.** The pre-registered bar fails on three lines: the bench rare-slice gain on Fast is -0.001 (bar +0.02, LB > 0), a one-question Punjabi loss breaks the per-language point guard, and on LongMemEval Fast's official-30 `_abs` Empty falls from 6 to 1 (the bar allows one). The same change that finds the answer session for 24 more LongMemEval questions (no-hit 31 to 7) makes 5 of the 6 unanswerable questions return something, so it needs an abstention gate (E-ABS) before it can ship. Fast's answerable no-hit on this run is 6.60% (31 of 470), not the 6.81% (32) of the spec; the bar line "not up" passes. The expected +0.025 to +0.05 on the bench did not appear: most fixture questions are natural sentences whose rare-word pages already pass the floor or the cover rule (a guess: not measured), and the effect is in long chat haystacks, where the answer page matches a name or a number and little else. Not run: Best on LongMemEval and LoCoMo (CPU cost).
 
+## E-NOSTOP': stopword lists gated by language (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-NOSTOP.md` (commit `4643c557` on the builder's branch, `cd9136f6` on main, before any score was read). `uv run python scripts/nostop_bench.py` ran main's code and the new code on the bench fixture (692 + 220 questions and 170 no-answer) with bm25 and Fast (bge-small, read offline), each target slice under its own picker answer, set in-process only; paired bootstrap 10,000 draws, seed 0.
+
+- **Sinhala gate** (its romanised words act only on a query engaged in Sinhala): no bench question changes on either model (904 of 904 tied), and the H1 name traps go from 27 to 30 of 30 keeping the name (`nam-018` oya, `nam-019` mama, `nam-029` mage); none lost.
+- **Arm B** (the mr, ne, bn and as script lists act only when that language is picked; no picker answer is today's behaviour, checked equal to A on every question) and **arm C** (intersection) leave every target slice and the pooled non-target questions unchanged on both models: Hindi 0.708 (bm25) and 0.743 (Fast), mr, ne, bn and as slices tied, pooled 0.745 / 0.729 over 4,524 picker-question pairs. Both pass the bar (Hindi point >= 0 with LB > -0.005, per-language point guard and Holm tests, pooled LB >= -0.005).
+- For information: Marathi and Nepali questions searched under a Hindi-only picker move -0.001 [-0.011, +0.008] (one win, one loss of 54), and 33 no-answer hit lists change across the six pickers under B; whether those make an empty answer more or less likely was not measured.
+- **Shipped:** the Sinhala gate and arm B (C adds nothing over B here). The gain is the removal of known word drops the bench does not contain: with a Hindi-only picker "मलाई कोफ्ता की रेसिपी" keeps मलाई, and with a Bengali-only picker "মই" stays; the overlap judgements are an AI's, not a native speaker's.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

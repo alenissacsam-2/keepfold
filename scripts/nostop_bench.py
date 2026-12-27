@@ -8,7 +8,7 @@ patching `query_words.picked_languages` and `SHARED_ARM` in this process only (n
 written). `--base` runs main's code (put its `src/` first on PYTHONPATH) once, unpatched.
 `report` pairs the arms per question (nDCG@10, 10,000 bootstrap draws, seed 0), applies the
 pre-registered kill bar (docs/benchmarks/prereg/E-NOSTOP.md) and checks the name traps. The model
-is read from `D:\\Dev\\K-Graph\\.bench\\models` offline; nothing is downloaded.
+is read from `.bench/models` (or KEEPFOLD_BENCH_ROOT) offline; nothing is downloaded.
 """
 
 import argparse
@@ -24,7 +24,8 @@ sys.path.insert(0, str(HERE))
 import bench_compare as bc  # noqa: E402
 import bench_search as bs  # noqa: E402
 
-bs.BENCH = Path(os.environ.get("KEEPFOLD_BENCH_ROOT", r"D:\Dev\K-Graph\.bench"))
+if root := os.environ.get("KEEPFOLD_BENCH_ROOT"):  # a worktree reads the main checkout's .bench
+    bs.BENCH = Path(root)
 SLICES = {"hi": "hi", "mr": "mr", "ne": "ne", "bn": "bn", "as": "as"}  # lang -> its picker
 TARGET = frozenset(SLICES)
 PICKERS = [*SLICES.values(), "en"]
