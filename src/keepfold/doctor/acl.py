@@ -242,8 +242,10 @@ def check_home_acl() -> tuple[str, str, str, str]:
             "WARN",
             name,
             f"{home}: other accounts on this computer can open it",
-            f'Run `icacls "{home}" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" '
-            "SYSTEM:(OI)(CI)F Administrators:(OI)(CI)F`",
+            # SIDs, quoted: names are translated on non-English Windows, and PowerShell reads
+            # a bare (OI) as an expression; grant first, as lock_down does
+            f'Run `icacls "{home}" /grant:r "*{me}:(OI)(CI)F" "*{_SYSTEM}:(OI)(CI)F" '
+            f'"*{_ADMINS}:(OI)(CI)F"`, then `icacls "{home}" /inheritance:r`',
         )
     if home.stat().st_mode & 0o077:
         return (
