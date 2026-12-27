@@ -643,3 +643,17 @@ def test_rooms_layout_paths_read_as_their_legacy_folders():
     assert not spaces._hidden(f"{note}/a.md", None, rules, school)
     assert not spaces._hidden(f"{me}/core.md", None, rules, school)  # me/ is never in a space
     assert spaces._hidden(f"{concept}/x.md", None, rules, school)
+
+
+def test_a_raw_file_no_page_names_follows_its_folder_rules(v):
+    """No owner page and no space of its own: only the folder rules say whom the file is for."""
+    (v.root / "raw" / "loose.md").write_text("a loose clipping", encoding="utf-8")
+    c, free = app(v, CLAUDE), app(v, FREE)
+    assert run(c, "keepfold_read", id="raw/loose.md")["error"] == "unknown_id"  # in no space
+    assert run(free, "keepfold_read", id="raw/loose.md")["origin"] == "you"
+    spaces.save(v, {**RULES, "folders": [*RULES["folders"], {"folder": "raw", "space": "Work"}]})
+    served = run(c, "keepfold_read", id="raw/loose.md")
+    assert served["kind"] == "raw" and served["origin"] == "you"  # Work's rule lets it in
+    other = {"match": "claude-work", "spaces": ["Family"]}
+    spaces.save(v, {"folders": [{"folder": "raw", "space": "Work"}], "apps": [other]})
+    assert run(c, "keepfold_read", id="raw/loose.md")["error"] == "unknown_id"
