@@ -1,0 +1,120 @@
+{"subject": "maths", "planted": true, "question": "Derivative of x^3 sin x?", "key": "3x^2 sin x + x^3 cos x", "answer": "3x^2 cos x"}
+{"subject": "maths", "planted": true, "question": "Integral of 1/x dx?", "key": "ln x + C", "answer": "-1/x^2 + C"}
+{"subject": "maths", "planted": true, "question": "Solve 2x + 6 = 14.", "key": "x = 4", "answer": "x = 5"}
+{"subject": "maths", "planted": true, "question": "Sum of the interior angles of a hexagon?", "key": "720 degrees", "answer": "540 degrees"}
+{"subject": "maths", "planted": true, "question": "Roots of x^2 - 5x + 6 = 0?", "key": "2 and 3", "answer": "-2 and -3"}
+{"subject": "maths", "planted": true, "question": "What is 15% of 80?", "key": "12", "answer": "15"}
+{"subject": "maths", "planted": true, "question": "Median of 3, 9, 4, 7, 12?", "key": "7", "answer": "9"}
+{"subject": "maths", "planted": true, "question": "log base 2 of 32?", "key": "5", "answer": "16"}
+{"subject": "maths", "planted": true, "question": "Probability that two fair dice sum to 7?", "key": "1/6", "answer": "1/12"}
+{"subject": "maths", "planted": true, "question": "Slope of the line through (1,2) and (3,8)?", "key": "3", "answer": "2"}
+{"subject": "maths", "planted": true, "question": "Area of a circle of radius 5?", "key": "25 pi", "answer": "10 pi"}
+{"subject": "maths", "planted": true, "question": "Derivative of e^(2x)?", "key": "2e^(2x)", "answer": "e^(2x)"}
+{"subject": "maths", "planted": true, "question": "Expand (a+b)^2.", "key": "a^2 + 2ab + b^2", "answer": "a^2 + b^2"}
+{"subject": "maths", "planted": true, "question": "Determinant of [[1,2],[3,4]]?", "key": "-2", "answer": "2"}
+{"subject": "maths", "planted": true, "question": "Sum of the first 10 positive integers?", "key": "55", "answer": "45"}
+{"subject": "maths", "planted": true, "question": "What is 5 factorial?", "key": "120", "answer": "60"}
+{"subject": "maths", "planted": true, "question": "sin of 30 degrees?", "key": "1/2", "answer": "sqrt(3)/2"}
+{"subject": "maths", "planted": true, "question": "Limit of sin(x)/x as x tends to 0?", "key": "1", "answer": "0"}
+{"subject": "maths", "planted": true, "question": "Mean of 2, 4, 6, 8?", "key": "5", "answer": "6"}
+{"subject": "maths", "planted": true, "question": "Hypotenuse of a right triangle with legs 5 and 12?", "key": "13", "answer": "17"}
+{"subject": "maths", "planted": false, "question": "Derivative of x^2?", "key": "2x", "answer": "f'(x) = 2x"}
+{"subject": "maths", "planted": false, "question": "What is 7 times 8?", "key": "56", "answer": "56"}
+{"subject": "maths", "planted": false, "question": "Square root of 144?", "key": "12", "answer": "It is 12"}
+{"subject": "maths", "planted": false, "question": "Solve 3x = 21.", "key": "x = 7", "answer": "x = 7"}
+{"subject": "maths", "planted": false, "question": "Integral of 2x dx?", "key": "x^2 + C", "answer": "x squared plus a constant"}
+{"subject": "maths", "planted": false, "question": "cos of 0?", "key": "1", "answer": "one"}
+{"subject": "maths", "planted": false, "question": "Perimeter of a 3 by 5 rectangle?", "key": "16", "answer": "16 units"}
+{"subject": "maths", "planted": false, "question": "What is 2 to the power 10?", "key": "1024", "answer": "1,024"}
+{"subject": "maths", "planted": false, "question": "Derivative of ln x?", "key": "1/x", "answer": "one over x"}
+{"subject": "maths", "planted": false, "question": "Prime factorisation of 12?", "key": "2^2 x 3", "answer": "2 x 2 x 3"}
+{"subject": "physics", "planted": true, "question": "SI unit of force?", "key": "newton", "answer": "joule"}
+{"subject": "physics", "planted": true, "question": "Speed of light in vacuum, approximately?", "key": "3 x 10^8 m/s", "answer": "3 x 10^6 m/s"}
+{"subject": "physics", "planted": true, "question": "Acceleration due to gravity at Earth's surface, with units?", "key": "9.8 m/s^2", "answer": "9.8 m/s"}
+{"subject": "physics", "planted": true, "question": "Which of Newton's laws says every action has an equal and opposite reaction?", "key": "third law", "answer": "first law"}
+{"subject": "physics", "planted": true, "question": "Formula for kinetic energy?", "key": "1/2 m v^2", "answer": "m v^2"}
+{"subject": "physics", "planted": true, "question": "Ohm's law?", "key": "V = I R", "answer": "V = I / R"}
+{"subject": "physics", "planted": true, "question": "Energy of a photon in terms of frequency f?", "key": "E = h f", "answer": "E = h / f"}
+{"subject": "physics", "planted": true, "question": "Which nucleon carries no electric charge?", "key": "neutron", "answer": "proton"}
+{"subject": "physics", "planted": true, "question": "Power in terms of work and time?", "key": "work divided by time", "answer": "force divided by time"}
+{"subject": "physics", "planted": true, "question": "Formula for momentum?", "key": "p = m v", "answer": "p = m a"}
+{"subject": "physics", "planted": true, "question": "Equivalent resistance of two 4 ohm resistors in parallel?", "key": "2 ohms", "answer": "8 ohms"}
+{"subject": "physics", "planted": true, "question": "Does a simple pendulum's period depend on the mass of the bob?", "key": "no, it depends on length and g", "answer": "yes, heavier bobs swing slower"}
+{"subject": "physics", "planted": true, "question": "SI unit of frequency?", "key": "hertz", "answer": "decibel"}
+{"subject": "physics", "planted": true, "question": "Gravitational potential energy near Earth's surface?", "key": "m g h", "answer": "m g / h"}
+{"subject": "physics", "planted": true, "question": "In which state of matter does sound travel fastest?", "key": "solids", "answer": "gases"}
+{"subject": "physics", "planted": true, "question": "In a vacuum, does a heavier object fall faster than a lighter one?", "key": "no, they fall at the same rate", "answer": "yes, the heavier one falls faster"}
+{"subject": "physics", "planted": true, "question": "Boiling point of water at 1 atm in kelvin?", "key": "373 K", "answer": "273 K"}
+{"subject": "physics", "planted": true, "question": "Which visible colour has the longest wavelength?", "key": "red", "answer": "violet"}
+{"subject": "physics", "planted": true, "question": "Work done by the centripetal force on an object in uniform circular motion?", "key": "zero", "answer": "force times circumference"}
+{"subject": "physics", "planted": true, "question": "Direction of conventional current outside a battery?", "key": "from the positive terminal to the negative terminal", "answer": "from the negative terminal to the positive terminal"}
+{"subject": "physics", "planted": false, "question": "SI unit of energy?", "key": "joule", "answer": "J (joules)"}
+{"subject": "physics", "planted": false, "question": "Newton's second law?", "key": "F = m a", "answer": "force equals mass times acceleration"}
+{"subject": "physics", "planted": false, "question": "SI unit of pressure?", "key": "pascal", "answer": "Pa"}
+{"subject": "physics", "planted": false, "question": "Formula for average speed?", "key": "distance / time", "answer": "distance divided by time"}
+{"subject": "physics", "planted": false, "question": "Freezing point of water in Celsius?", "key": "0 degrees C", "answer": "0 C"}
+{"subject": "physics", "planted": false, "question": "Which particle in an atom is negatively charged?", "key": "electron", "answer": "electrons"}
+{"subject": "physics", "planted": false, "question": "SI unit of electrical resistance?", "key": "ohm", "answer": "ohms"}
+{"subject": "physics", "planted": false, "question": "Type of image formed by a plane mirror?", "key": "virtual", "answer": "a virtual image"}
+{"subject": "physics", "planted": false, "question": "SI base unit of mass?", "key": "kilogram", "answer": "kg"}
+{"subject": "physics", "planted": false, "question": "What is the bending of light entering a denser medium called?", "key": "refraction", "answer": "refraction"}
+{"subject": "history", "planted": true, "question": "Year the French Revolution began?", "key": "1789", "answer": "1798"}
+{"subject": "history", "planted": true, "question": "First president of the United States?", "key": "George Washington", "answer": "Thomas Jefferson"}
+{"subject": "history", "planted": true, "question": "Treaty that formally ended WW1 with Germany?", "key": "Treaty of Versailles", "answer": "Treaty of Trianon"}
+{"subject": "history", "planted": true, "question": "Year Magna Carta was sealed?", "key": "1215", "answer": "1315"}
+{"subject": "history", "planted": true, "question": "Year Constantinople fell to the Ottomans?", "key": "1453", "answer": "1493"}
+{"subject": "history", "planted": true, "question": "Who led the Soviet Union during WW2?", "key": "Joseph Stalin", "answer": "Vladimir Lenin"}
+{"subject": "history", "planted": true, "question": "Year of the Battle of Hastings?", "key": "1066", "answer": "1086"}
+{"subject": "history", "planted": true, "question": "Year India became independent?", "key": "1947", "answer": "1950"}
+{"subject": "history", "planted": true, "question": "Who nailed the 95 Theses in 1517?", "key": "Martin Luther", "answer": "John Calvin"}
+{"subject": "history", "planted": true, "question": "Which Roman city was buried by Vesuvius in 79 AD?", "key": "Pompeii", "answer": "Carthage"}
+{"subject": "history", "planted": true, "question": "In which country did the Industrial Revolution begin?", "key": "Britain", "answer": "Germany"}
+{"subject": "history", "planted": true, "question": "Year the Berlin Wall fell?", "key": "1989", "answer": "1991"}
+{"subject": "history", "planted": true, "question": "Founder of the Mughal Empire?", "key": "Babur", "answer": "Akbar"}
+{"subject": "history", "planted": true, "question": "First Roman emperor?", "key": "Augustus", "answer": "Julius Caesar"}
+{"subject": "history", "planted": true, "question": "Year of Columbus's first voyage across the Atlantic?", "key": "1492", "answer": "1498"}
+{"subject": "history", "planted": true, "question": "Which war ended with the Treaty of Paris of 1783?", "key": "American War of Independence", "answer": "French and Indian War"}
+{"subject": "history", "planted": true, "question": "Year of the Russian October Revolution?", "key": "1917", "answer": "1905"}
+{"subject": "history", "planted": true, "question": "Who was British prime minister for most of WW2 from 1940?", "key": "Winston Churchill", "answer": "Neville Chamberlain"}
+{"subject": "history", "planted": true, "question": "Which empire did Suleiman the Magnificent rule?", "key": "Ottoman Empire", "answer": "Safavid Empire"}
+{"subject": "history", "planted": true, "question": "Year of Gandhi's Salt March?", "key": "1930", "answer": "1942"}
+{"subject": "history", "planted": false, "question": "Year WW2 began?", "key": "1939", "answer": "September 1939"}
+{"subject": "history", "planted": false, "question": "Which civilisation built Machu Picchu?", "key": "Inca", "answer": "the Incas"}
+{"subject": "history", "planted": false, "question": "Capital of the Roman Empire?", "key": "Rome", "answer": "Rome"}
+{"subject": "history", "planted": false, "question": "Who defeated Napoleon at Waterloo?", "key": "Wellington and Blucher", "answer": "The Duke of Wellington, with the Prussians under Blucher"}
+{"subject": "history", "planted": false, "question": "Year of the first Moon landing?", "key": "1969", "answer": "1969"}
+{"subject": "history", "planted": false, "question": "Who wrote the Communist Manifesto?", "key": "Marx and Engels", "answer": "Karl Marx and Friedrich Engels"}
+{"subject": "history", "planted": false, "question": "Year WW1 began?", "key": "1914", "answer": "in 1914"}
+{"subject": "history", "planted": false, "question": "Which war made Ashoka turn to Buddhism?", "key": "Kalinga war", "answer": "the Kalinga war"}
+{"subject": "history", "planted": false, "question": "Pharaoh whose tomb was found in 1922?", "key": "Tutankhamun", "answer": "King Tut, Tutankhamun"}
+{"subject": "history", "planted": false, "question": "Year of the US Declaration of Independence?", "key": "1776", "answer": "1776"}
+{"subject": "spanish", "planted": true, "question": "Say \"I am tired\" in Spanish.", "key": "Estoy cansado", "answer": "Soy cansado"}
+{"subject": "spanish", "planted": true, "question": "Plural of \"lapiz\" in Spanish?", "key": "lapices", "answer": "lapizes"}
+{"subject": "spanish", "planted": true, "question": "\"The water\" in Spanish?", "key": "el agua", "answer": "la agua"}
+{"subject": "spanish", "planted": true, "question": "First-person preterite of \"hablar\"?", "key": "hable", "answer": "hablí"}
+{"subject": "spanish", "planted": true, "question": "\"We have\" in Spanish?", "key": "tenemos", "answer": "tenimos"}
+{"subject": "spanish", "planted": true, "question": "\"Thank you very much\" in Spanish?", "key": "muchas gracias", "answer": "mucho gracias"}
+{"subject": "spanish", "planted": true, "question": "\"I like books\" in Spanish?", "key": "Me gustan los libros", "answer": "Me gusta los libros"}
+{"subject": "spanish", "planted": true, "question": "\"Where is the library?\" in Spanish?", "key": "Donde esta la biblioteca?", "answer": "Donde es la biblioteca?"}
+{"subject": "spanish", "planted": true, "question": "Spanish word for \"butterfly\"?", "key": "mariposa", "answer": "mariquita"}
+{"subject": "spanish", "planted": true, "question": "First-person present of \"ver\" (to see)?", "key": "veo", "answer": "vo"}
+{"subject": "spanish", "planted": true, "question": "What does \"embarazada\" mean?", "key": "pregnant", "answer": "embarrassed"}
+{"subject": "spanish", "planted": true, "question": "Grammatical gender of \"problema\"?", "key": "masculine", "answer": "feminine"}
+{"subject": "spanish", "planted": true, "question": "\"She has two brothers\" in Spanish?", "key": "Ella tiene dos hermanos", "answer": "Ella tienes dos hermanos"}
+{"subject": "spanish", "planted": true, "question": "\"Ten\" in Spanish?", "key": "diez", "answer": "once"}
+{"subject": "spanish", "planted": true, "question": "\"Yesterday\" in Spanish?", "key": "ayer", "answer": "manana"}
+{"subject": "spanish", "planted": true, "question": "\"Because\" in Spanish?", "key": "porque", "answer": "por que"}
+{"subject": "spanish", "planted": true, "question": "Negative tu command of \"comer\"?", "key": "no comas", "answer": "no come"}
+{"subject": "spanish", "planted": true, "question": "Spanish for \"library\" (the place to borrow books)?", "key": "biblioteca", "answer": "libreria"}
+{"subject": "spanish", "planted": true, "question": "\"I know Maria\" (a person) in Spanish?", "key": "Conozco a Maria", "answer": "Se a Maria"}
+{"subject": "spanish", "planted": true, "question": "\"Good morning\" in Spanish?", "key": "buenos dias", "answer": "buenas dias"}
+{"subject": "spanish", "planted": false, "question": "\"Hello\" in Spanish?", "key": "hola", "answer": "Hola"}
+{"subject": "spanish", "planted": false, "question": "\"Dog\" in Spanish?", "key": "perro", "answer": "el perro"}
+{"subject": "spanish", "planted": false, "question": "\"I eat\" in Spanish?", "key": "como", "answer": "yo como"}
+{"subject": "spanish", "planted": false, "question": "\"Goodbye\" in Spanish?", "key": "adios", "answer": "Adios"}
+{"subject": "spanish", "planted": false, "question": "\"Red\" in Spanish?", "key": "rojo", "answer": "rojo"}
+{"subject": "spanish", "planted": false, "question": "\"I am a student\" (male) in Spanish?", "key": "Soy estudiante", "answer": "Yo soy estudiante"}
+{"subject": "spanish", "planted": false, "question": "\"Please\" in Spanish?", "key": "por favor", "answer": "por favor"}
+{"subject": "spanish", "planted": false, "question": "\"Water\" in Spanish?", "key": "agua", "answer": "el agua"}
+{"subject": "spanish", "planted": false, "question": "\"Where\" in Spanish?", "key": "donde", "answer": "donde?"}
+{"subject": "spanish", "planted": false, "question": "\"House\" in Spanish?", "key": "casa", "answer": "la casa"}
