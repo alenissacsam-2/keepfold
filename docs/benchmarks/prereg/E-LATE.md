@@ -12,7 +12,7 @@ After a peer's bundle whose events are stamped 30 days in the past is applied th
 
 - Synthetic vault (`scripts/bench_scale_vault.scale_vault`, seed 3): 50,000 pages.
 - Event log (`scripts/bench_folds.build` mix, concept ids c0..c299): 2 years, 1,000,000 events,
-  one file per session and month. Synthetic only; data under `D:/tmp`, deleted at the end.
+  one file per session and month. Synthetic only; data under a temp folder on a big drive, deleted at the end.
 - Bundle: 2,000 valid events with ts in the window 30 days before the log's last event (new ids, a
   second signer's session), applied by `apply_bundle` (`Bundle` object, a real `state` dict).
 - Warm case: one process holds the vault's view and the levels fold warm (as the brain does), the
