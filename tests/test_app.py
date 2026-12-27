@@ -97,6 +97,14 @@ def test_home_is_the_live_dashboard(app):
     assert call(app, "POST", "/", {})[0] == 405
 
 
+def test_hand_over_re_encodes_the_query(app):
+    # a decoded CR LF in a value must not reach the Location header as a header break
+    c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
+    c.request("GET", f"/manage?t={app.token}&x=a%0d%0ab", headers={"Sec-Fetch-Mode": "navigate"})
+    r = c.getresponse()
+    assert r.status == 302 and r.getheader("Location") == "/manage?x=a%0D%0Ab"
+
+
 def test_first_run_home_goes_to_setup(home):
     srv, a = _serve(None)
     try:

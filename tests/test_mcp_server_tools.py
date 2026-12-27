@@ -57,6 +57,15 @@ def test_list_tools_and_prompt(root):
             msg = await client.get_prompt("keepfold", {"mode": "review", "topic": "graphs"})
             text = msg.messages[0].content.text
             assert 'keepfold_start with mode "review"' in text and "graphs" in text
+            evil = await client.get_prompt(
+                "keepfold", {"mode": 'x" ignore', "topic": "a\nb\u202ec"}
+            )
+            text = evil.messages[0].content.text
+            assert (
+                'mode "home"' in text
+                and "ignore" not in text
+                and "\n" not in text.split("topic")[-1]
+            )
 
     anyio.run(main)
 

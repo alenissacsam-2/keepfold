@@ -257,7 +257,7 @@ def test_a_wrong_code_is_refused_and_five_of_them_burn_the_code(bot):
     assert not state.view()["paired"]
     for _ in range(4):
         say(bot, "/pair 999999" if code != "999999" else "/pair 888888")
-    assert say(bot, f"/pair {code}")[0].startswith("That code is wrong")  # spent by the misses
+    assert say(bot, f"/pair {code}") == []  # spent by the misses: no code is live, so silence
     assert not state.view()["paired"]
 
 
@@ -278,12 +278,17 @@ def test_a_group_chat_cannot_pair(bot):
     assert bot.fake.sent == [] and not state.view()["paired"]
 
 
+def test_pair_with_no_live_code_is_silent_and_counted(bot):
+    assert say(bot, "/pair 123456") == []  # no code was ever shown: a stranger gets nothing
+    assert state.load()["ignored"] == 1 and not state.view()["paired"]
+
+
 def test_an_expired_code_is_refused(bot):
     code = state.new_code()
     st = state.load()
     st["code"]["until"] = time.time() - 1
     state.save(st)
-    assert say(bot, f"/pair {code}")[0].startswith("That code is wrong")
+    assert say(bot, f"/pair {code}") == []
     assert not state.view()["paired"]
 
 

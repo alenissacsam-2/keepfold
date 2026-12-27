@@ -56,7 +56,12 @@ def handle(app, token: str, st: dict, update: dict) -> None:
             cid,
             commands.reply(app, st, text) if isinstance(text, str) else "I read text only.",
         )
-    elif chat.get("type") == "private" and isinstance(text, str) and text.split(" ")[0] == "/pair":
+    elif (
+        chat.get("type") == "private"
+        and isinstance(text, str)
+        and text.split(" ")[0] == "/pair"
+        and state.live_code(st) is not None  # no live code: silent, like any other stranger
+    ):
         _pair(token, st, cid, text)
     else:
         st["ignored"] = int(st.get("ignored") or 0) + 1
