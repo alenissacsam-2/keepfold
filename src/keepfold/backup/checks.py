@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 import shutil
 import stat
 import zipfile
@@ -37,6 +38,11 @@ MAX_KEYS = 1 << 20  # a restore reads at most this many bytes of redaction keys 
 MAX_MEMBER, MAX_TOTAL, RATIO, RATIO_FROM = 8 << 30, 64 << 30, 100, 1 << 20
 
 
+# Windows drops a trailing dot or space from a path part, and NTFS may serve `.git` as `GIT~1`:
+# either spelling would reach git's real config or hooks past the name filter in restoring.py.
+_GIT_ALIAS = re.compile(r"git~\d+", re.IGNORECASE)
+
+
 def _check(i: zipfile.ZipInfo) -> None:
     n = i.filename
     if (
@@ -46,11 +52,13 @@ def _check(i: zipfile.ZipInfo) -> None:
         or "\0" in n
         or ".." in n.split("/")
         or {"", "."} & set(n.rstrip("/").split("/"))
+        or any(p != p.rstrip(". ") or _GIT_ALIAS.fullmatch(p) for p in n.split("/"))
         or stat.S_ISLNK(i.external_attr >> 16)
     ):
         raise paths._refuse(
             f"This zip holds {n[:200]!r}: an absolute path, a drive letter, a '..', a "
-            "'.' or empty part, or a symlink, which restore never unpacks."
+            "'.' or empty part, a part ending in a dot or space, a short-name alias of "
+            ".git, or a symlink, which restore never unpacks."
         )
     if i.file_size > MAX_MEMBER:
         raise paths._refuse(

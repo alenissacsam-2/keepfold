@@ -196,3 +196,54 @@ def test_restore_drops_git_config_hooks_and_info_of_a_crafted_zip(tmp_path, home
     assert not (dest / ".git" / "info" / "attributes").exists()
     assert (dest / ".git" / "hooks" / "pre-push").is_file()
     assert git(dest, "log", "--format=%s").split() == ["first"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".git./config",
+        ".git/config.",
+        ".git/config ",
+        ".git/hooks./pre-commit",
+        ".git/hooks /pre-commit",
+        ".git /config",
+        "GIT~1/config",
+        "git~2/hooks/pre-commit",
+        ".git/config...",
+    ],
+)
+def test_restore_refuses_a_name_windows_would_fold_onto_git_config(tmp_path, home, name):
+    """Windows drops a trailing dot or space and NTFS may serve `.git` as `GIT~1`: such a member
+    is refused whole, before anything is written."""
+    crafted = tmp_path / "crafted.zip"
+    with zipfile.ZipFile(crafted, "w") as z:
+        z.writestr("concepts/ok.md", "# ok\n")
+        z.writestr(name, "[core]\n\tfsmonitor = calc.exe\n")
+    dest = tmp_path / "restored"
+    with pytest.raises(VaultError):
+        backup.restore(crafted, dest)
+    assert not dest.exists() and not list(tmp_path.glob("restored.partial-*"))
+
+
+def test_drop_git_code_removes_config_hooks_and_info_by_what_is_on_disk(tmp_path):
+    from keepfold.backup.restoring import _drop_git_code
+
+    git_dir = tmp_path / ".Git"
+    (git_dir / "Hooks").mkdir(parents=True)
+    (git_dir / "Hooks" / "pre-commit").write_text("calc.exe", encoding="utf-8")
+    (git_dir / "info").mkdir()
+    (git_dir / "CONFIG").write_text("[core]\n\tfsmonitor = calc.exe\n", encoding="utf-8")
+    (git_dir / "config.worktree").write_text("x", encoding="utf-8")
+    (git_dir / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (tmp_path / "notes.md").write_text("# n\n", encoding="utf-8")
+    _drop_git_code(tmp_path)
+    assert sorted(p.name for p in git_dir.iterdir()) == ["HEAD"]
+    assert (tmp_path / "notes.md").is_file()
+
+
+def test_drop_git_code_removes_a_dot_git_file(tmp_path):
+    from keepfold.backup.restoring import _drop_git_code
+
+    (tmp_path / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+    _drop_git_code(tmp_path)
+    assert not (tmp_path / ".git").exists()

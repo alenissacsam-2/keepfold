@@ -74,7 +74,7 @@ def _sound(root: Path, e: object) -> bool:
     file its number and date as integers (the journal travels with a synced vault)."""
     if not isinstance(e, dict) or paths.relative_in(root, e.get("p")) is None:
         return False
-    return e.get("b") is None or (type(e["b"]) is int and type(e.get("m")) is int)
+    return "b" in e and (e["b"] is None or (type(e["b"]) is int and type(e.get("m")) is int))
 
 
 class TxnMixin(TxnHost):
