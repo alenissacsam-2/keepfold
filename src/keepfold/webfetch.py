@@ -256,7 +256,14 @@ def _body(resp, deadline: float, limit: int = 0, cap: int = MAX_BYTES) -> bytes:
             _unpack(inflate, chunk, out, cap)
         if limit and len(out) >= limit:
             return bytes(out[:limit])
+    if _cut_off(inflate):
+        raise WebFetchError("The site sent a reply Keepfold could not read.")
     return bytes(out)
+
+
+def _cut_off(inflate) -> bool:
+    """A compressed body whose stream ended before its last byte: the page was cut off."""
+    return inflate is not None and not inflate.eof
 
 
 def _megabytes(cap: int) -> str:
