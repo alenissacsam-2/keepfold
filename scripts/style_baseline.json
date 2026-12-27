@@ -87,9 +87,7 @@
    "cognitive": 1
   },
   "src/keepfold/catalog.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "long_functions": 1,
+   "cognitive": 2,
    "positional_args": 1
   },
   "src/keepfold/chat/evidence.py": {

@@ -361,67 +361,13 @@ class Catalog:
                 and slug not in self.entries
                 and self.vault.path_for(kind, slug).is_file()
             )
-            note_reqs, note_areas = [], []
+            note = ([], [])  # the requires and areas an adopted note names
             if adopt:
-                f = self.vault.read(kind, slug).fields
-                note_areas = _edge_targets(f.get("areas") or [])
-                parent = (_edge_targets(f.get("parent")) or [parent])[0]
-                title = str(f.get("title") or title)
-                mine = f.get("aliases") or []
-                mine = _strs(mine if isinstance(mine, list) else [mine])
-                aliases = list(dict.fromkeys([*mine, *aliases]))
-                note_reqs = _edge_targets(f.get("requires") or [])
-            if kind == "domain":
-                if parent is not None:
-                    raise VaultError("invalid_argument", "A domain has no parent.")
-            elif not parent:
-                raise VaultError(
-                    "invalid_argument",
-                    f"A {kind} needs a parent "
-                    f"{PARENT_KIND[kind]}." + (" " + self.area_hint() if kind == "concept" else ""),
-                )
-            else:
-                parent = self.resolve(parent, kinds=(PARENT_KIND[kind],), skip=skip)
-            domain = self.entries[parent].domain if parent else None
-            reqs = [self.resolve(r, skip=skip) for r in requires]
-            for r in note_reqs:  # a hand-written requires may name a concept not added yet
-                try:
-                    reqs.append(self.resolve(r))
-                except VaultError as e:
-                    if e.code != "unknown_concept":
-                        raise
-            reqs = list(dict.fromkeys(reqs))
-            areas = [self.resolve(a, ("area",), skip=skip) for a in areas]
-            areas += [
-                a for a in note_areas if a in self.entries and self.entries[a].kind == "area"
-            ]  # a hand-written area may be unknown
-            areas = [a for a in dict.fromkeys(areas) if a != parent]
-            prefix = f"{parent}." if kind == "area" else ""
-            slug = existing_id(title, lambda s: (prefix + s)[:81].rstrip("-.") in self.entries)
-            base = (prefix + slug)[:81].rstrip("-.")
-            # adopting registers the existing note as is, so near-duplicates are not checked
-            dups = (
-                []
-                if adopt or force
-                else self._near_duplicates(kind, [title, *aliases], parent, skip)
-            )
-            if base in self.entries and base not in dups and base not in skip:
-                dups.append(base)
-            if dups and not force:
-                raise VaultError(
-                    "duplicate_suggested",
-                    f"'{title}' looks like "
-                    f"{', '.join(dups)}; use the existing one or pass force=true.",
-                    dups[:3],
-                )
-            id, n = base, 2
-            while id in self.entries:  # force on a taken slug: number it
-                id = f"{base[:78].rstrip('-.')}-{n}"
-                n += 1
-            if not ID_RE.fullmatch(id):
-                raise VaultError("invalid_id", f"'{id}' is not a valid id; change the title.")
-
-            e = Entry(id, kind, title, aliases, parent, domain or "", reqs, areas)
+                parent, title, aliases, note = self._adopt_fields(slug, parent, title, aliases)
+            parent, domain = self._add_parent(kind, parent, skip=skip)
+            reqs, areas = self._add_links(requires, areas, parent, note, skip=skip)
+            id = self._new_id(kind, title, parent, aliases, adopt=adopt, force=force, skip=skip)
+            e = Entry(id, kind, title, aliases, parent, domain, reqs, areas)
             if not adopt:
                 self._materialise(e)
             self._attach(_node_of(e), parent)
@@ -430,6 +376,77 @@ class Catalog:
             else:
                 self._save()
         self.adopted = adopt  # read by callers to say "adopted" instead of "added"
+        return id
+
+    def _adopt_fields(self, slug: str, parent, title: str, aliases) -> tuple:
+        """A hand-made concept note's frontmatter: parent, title, aliases and the links it names."""
+        f = self.vault.read("concept", slug).fields
+        parent = (_edge_targets(f.get("parent")) or [parent])[0]
+        title = str(f.get("title") or title)
+        mine = f.get("aliases") or []
+        mine = _strs(mine if isinstance(mine, list) else [mine])
+        aliases = list(dict.fromkeys([*mine, *aliases]))
+        note = (_edge_targets(f.get("requires") or []), _edge_targets(f.get("areas") or []))
+        return parent, title, aliases, note
+
+    def _add_parent(self, kind: str, parent: str | None, *, skip) -> tuple[str | None, str]:
+        """Check and resolve the parent a new entry goes under; returns it with its domain."""
+        if kind == "domain":
+            if parent is not None:
+                raise VaultError("invalid_argument", "A domain has no parent.")
+        elif not parent:
+            raise VaultError(
+                "invalid_argument",
+                f"A {kind} needs a parent "
+                f"{PARENT_KIND[kind]}." + (" " + self.area_hint() if kind == "concept" else ""),
+            )
+        else:
+            parent = self.resolve(parent, kinds=(PARENT_KIND[kind],), skip=skip)
+        domain = self.entries[parent].domain if parent else None
+        return parent, domain or ""
+
+    def _add_links(self, requires, areas, parent, note, *, skip) -> tuple[list[str], list[str]]:
+        """Resolve a new entry's requires and areas, with those its adopted note names."""
+        note_reqs, note_areas = note
+        reqs = [self.resolve(r, skip=skip) for r in requires]
+        for r in note_reqs:  # a hand-written requires may name a concept not added yet
+            try:
+                reqs.append(self.resolve(r))
+            except VaultError as e:
+                if e.code != "unknown_concept":
+                    raise
+        reqs = list(dict.fromkeys(reqs))
+        areas = [self.resolve(a, ("area",), skip=skip) for a in areas]
+        areas += [
+            a for a in note_areas if a in self.entries and self.entries[a].kind == "area"
+        ]  # a hand-written area may be unknown
+        areas = [a for a in dict.fromkeys(areas) if a != parent]
+        return reqs, areas
+
+    def _new_id(self, kind: str, title: str, parent, aliases, *, adopt, force, skip) -> str:
+        """The id a new entry gets: its slug, numbered when taken. A near-duplicate stops the add
+        unless `force`."""
+        prefix = f"{parent}." if kind == "area" else ""
+        slug = existing_id(title, lambda s: (prefix + s)[:81].rstrip("-.") in self.entries)
+        base = (prefix + slug)[:81].rstrip("-.")
+        if not force:
+            # adopting registers the existing note as is, so near-duplicates are not checked
+            dups = [] if adopt else self._near_duplicates(kind, [title, *aliases], parent, skip)
+            if base in self.entries and base not in dups and base not in skip:
+                dups.append(base)
+            if dups:
+                raise VaultError(
+                    "duplicate_suggested",
+                    f"'{title}' looks like "
+                    f"{', '.join(dups)}; use the existing one or pass force=true.",
+                    dups[:3],
+                )
+        id, n = base, 2
+        while id in self.entries:  # force on a taken slug: number it
+            id = f"{base[:78].rstrip('-.')}-{n}"
+            n += 1
+        if not ID_RE.fullmatch(id):
+            raise VaultError("invalid_id", f"'{id}' is not a valid id; change the title.")
         return id
 
     def _attach(self, node: CommentedMap, parent: str | None) -> None:
