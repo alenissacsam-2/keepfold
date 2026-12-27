@@ -109,6 +109,12 @@ MODELS = {
         "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.47},
     },
     "potion-ml": {"name": "minishlab/potion-multilingual-128M"},
+    # E-FAST: a model2vec static model, read by static_embedder() below (no fastembed)
+    "blink-ml": {"name": "minishlab/blink-multilingual-64M", "static": True, "gb": 0.27},
+    "bekko-a8m": {
+        "name": "hotchpotch/bekko-embedding-v1-a8m",
+        "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.13, "max_len": 512},
+    },
     "arctic-m2": {
         "name": "Snowflake/snowflake-arctic-embed-m-v2.0",
         "query": "query: ",
@@ -624,9 +630,47 @@ def fake_embed(texts):
     return out
 
 
+def static_embedder(name: str):
+    """A model2vec static model with no dependency beyond numpy and `tokenizers`: the
+    safetensors header (JSON) and one float32 matrix, the tokenizer's ids without special
+    tokens, mean-pooled and unit length (the model's `normalize` flag is true).
+    shortcut: float32 `embeddings` only, no `weights` or `mapping` tensors; raises on others."""
+    import struct
+
+    from tokenizers import Tokenizer
+
+    (root,) = _cache(name).glob(f"{semantic._folder(name)}/snapshots/*")
+    with open(root / "model.safetensors", "rb") as f:
+        head = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
+        base = f.tell()
+    if set(head) - {"__metadata__"} != {"embeddings"} or head["embeddings"]["dtype"] != "F32":
+        raise SystemExit(f"{name}: not a plain float32 embeddings file: {sorted(head)}")
+    rows, dim = head["embeddings"]["shape"]
+    table = np.memmap(root / "model.safetensors", np.float32, "r", base, (rows, dim))
+    tok = Tokenizer.from_file(str(root / "tokenizer.json"))
+    tok.no_truncation()
+    tok.no_padding()
+
+    def embed(texts):
+        out = np.zeros((len(texts), dim), np.float32)
+        for k, enc in enumerate(tok.encode_batch(list(texts), add_special_tokens=False)):
+            if enc.ids:
+                out[k] = table[enc.ids].mean(0)
+        return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+
+    return embed
+
+
 def embedder(key: str):
     if key == "fake":
         return fake_embed
+    if MODELS[key].get("static"):
+        _fetch_note(MODELS[key]["name"], MODELS[key]["gb"])
+        return prefixed(static_embedder(MODELS[key]["name"]))
+    return _fastembed_embedder(key)
+
+
+def _fastembed_embedder(key: str):
     from fastembed import TextEmbedding
 
     spec = MODELS[key]
