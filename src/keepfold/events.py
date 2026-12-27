@@ -231,6 +231,7 @@ class _Parsed:
     unterminated last line, if any. `key` is the (st_ino, mtime_ns, size) it was read at;
     `listed`, what the folder listing last showed for it when `key` was checked."""
 
+    key: tuple[int, int, int] | None  # None only while a new file's first lines are read
     __slots__ = ("key", "events", "length", "lines", "tail", "view", "listed")
 
     def __init__(self):
@@ -308,7 +309,7 @@ def _parse_lines(path: Path, data: bytes, first: int = 0, quiet: bool = False) -
 def _parse_file(path: Path, key: tuple[int, int, int], hit: _Parsed | None) -> _Parsed:
     """`path` parsed at `key`: only the bytes past `hit` when the file just grew."""
     with open(path, "rb") as f:
-        if hit is not None and hit.key[0] == key[0] and key[2] > hit.key[2]:
+        if hit is not None and hit.key is not None and hit.key[0] == key[0] and key[2] > hit.key[2]:
             f.seek(hit.length - len(hit.tail))
             data = f.read()
             if data.startswith(hit.tail):
@@ -595,9 +596,8 @@ def _ledger_hex(tomb: tombstone.Tombstone) -> str:
     if not tomb:
         return ""
     if (h := getattr(tomb, "_view_hex", None)) is None:
-        h = tomb._view_hex = _blake(
-            "\n".join([*sorted(tomb.entries), *sorted(tomb.ident[1])]).encode()
-        ).hex()
+        h = _blake("\n".join([*sorted(tomb.entries), *sorted(tomb.ident[1])]).encode()).hex()
+        vars(tomb)["_view_hex"] = h  # a cache on the ledger object; not declared on Tombstone
     return h
 
 
@@ -671,7 +671,7 @@ class EventLog:
             got, prev = _VIEWS.get(d), _BUILDS.get(d)
             if prev is not None and (got is None or got[1] is not prev.events):
                 prev = None  # a test cleared _VIEWS: start a new chain
-            if prev is not None and got[0] == sig:
+            if prev is not None and got is not None and got[0] == sig:
                 return prev
             ledger = _ledger_hex(tomb)
             own = all(
@@ -683,7 +683,7 @@ class EventLog:
                 if prev is not None and own and prev._files is not None and ledger == prev.ledger
                 else None
             )
-            if grown is not None:
+            if prev is not None and grown is not None:  # grown is only ever set from a prev
                 tail, recs = grown
                 tail.sort(key=_ev_key)
                 evs, gen, hist = prev.events, prev.gen, prev._hist
@@ -1100,7 +1100,9 @@ def _restore_note(log: EventLog, target: dict) -> None:
     kind, unless the note no longer holds the voided value (a later hand edit is kept). An
     assessment's score goes the same way: the latest live score, or no score at all."""
     pl = target.get("payload")
-    spec = _RESTORE.get(pl.get("kind")) if isinstance(pl, dict) else None
+    if not isinstance(pl, dict):
+        return
+    spec = _RESTORE.get(pl.get("kind"))
     if spec is None:
         return
     nkind, idkey, field, default = spec
@@ -1121,7 +1123,9 @@ def _restore_note(log: EventLog, target: dict) -> None:
         latest = mine[-1] if mine else None
         values[field] = latest["payload"][field] if latest else default
         if nkind == "problem":
-            values["solved_on"] = latest["day"] if values[field] == "solved" else None
+            # the default is "todo", so "solved" can only come from `latest`
+            solved = latest is not None and values[field] == "solved"
+            values["solved_on"] = latest["day"] if solved else None
     if "score" in pl and note.fields.get("score") == pl["score"]:
         # log_assessment writes a score only when given, so the note holds the last one given
         values["score"] = next(
