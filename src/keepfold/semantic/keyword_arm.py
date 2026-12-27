@@ -218,9 +218,10 @@ def term_sets(index: Index, query: str) -> list[set[str]]:
     ones); callers only read them."""
     terms = query_words._terms(query)
     slot = index.memo("term_sets_last", lambda: [None])
-    if slot[0] is None or slot[0][0] != terms:
-        slot[0] = (terms, [set(index.fts_ids(t)) if t else set() for t in terms])
-    return slot[0][1]
+    hit = slot[0]  # one read: another thread may replace slot[0] between two reads
+    if hit is None or hit[0] != terms:
+        hit = slot[0] = (terms, [set(index.fts_ids(t)) if t else set() for t in terms])
+    return hit[1]
 
 
 def pair_pages(
