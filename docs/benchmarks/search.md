@@ -312,6 +312,30 @@ Pre-registered in `docs/benchmarks/prereg/E-NOSTOP.md` (commit `4643c557` on the
 - For information: Marathi and Nepali questions searched under a Hindi-only picker move -0.001 [-0.011, +0.008] (one win, one loss of 54), and 33 no-answer hit lists change across the six pickers under B; whether those make an empty answer more or less likely was not measured.
 - **Shipped:** the Sinhala gate and arm B (C adds nothing over B here). The gain is the removal of known word drops the bench does not contain: with a Hindi-only picker "मलाई कोफ्ता की रेसिपी" keeps मलाई, and with a Bengali-only picker "মই" stays; the overlap judgements are an AI's, not a native speaker's.
 
+## E-FAST: a multilingual small preset (27 Dec 2026)
+
+Result: **no candidate clears the bar; no preset is added and `src/` is unchanged.** Pre-registration: `docs/benchmarks/prereg/E-FAST.md` (committed before any score). Models: bge-small (today's `fast`, shipped floor), blink-multilingual-64M (model2vec, loaded by a numpy and `tokenizers` reader in `bench_search.py`), bekko-embedding-v1-a8m (ONNX `onnx/model.onnx`, no prefixes), potion-multilingual-128M, multilingual-e5-small. EmbeddingGemma 2 was reference only and was not run (both quality slots stayed busy). The supply-chain check (`scripts/supply_check_models.py`) pins each repo's commit and LFS hashes; all three new repos are MIT with safetensors/ONNX only and no `auto_map`. None has a LICENSE file (the card tag says MIT), and bekko is from the author's own account, not an organisation.
+
+Read: odd-id questions plus `heldout.jsonl`, answerable only; paired bootstrap, 10,000 draws, seed 0. TARGET = native Indic scripts (n = 234 here, because the fixture now has 692 questions; the spec's n = 118 was an older fixture). Floors were fitted on even ids only, by (dev nDCG@10 + dev Empty) / 2.
+
+| Model | Floor (fitted) | TARGET gain, LB | Non-target LB | English LB |
+|---|---|---|---|---|
+| blink-ml | own (0.62) | -0.110, -0.152 | -0.069 | -0.157 |
+| bekko-a8m | 0.60 | -0.122, -0.164 | -0.043 | -0.106 |
+| potion-ml | 0.60 | -0.078, -0.120 | -0.038 | -0.176 |
+| e5-small | own | +0.001, -0.010 | +0.015 | -0.059 |
+
+The fitting rule picked floors that empty many answerable questions (dev Empty 0.48 to 0.58 against bge-small's 0.08), so I also read, as an **exploratory** arm not in the pre-registration, every model with no floor (`weighted@0.00`):
+
+| Model | TARGET gain, LB | Non-target LB | English gain, LB |
+|---|---|---|---|
+| blink-ml | +0.012, -0.007 | +0.034 | +0.079, +0.017 |
+| bekko-a8m | +0.027, +0.012 | +0.082 | +0.110, +0.052 |
+| potion-ml | -0.005, -0.026 | +0.010 | +0.011, -0.041 |
+| e5-small | +0.001, -0.010 | +0.015 | -0.009, -0.059 |
+
+bge-small already scores 0.859 on TARGET (the keyword arm carries those questions), so the +0.08 lower bound is out of reach: the best arm, bekko with no floor, gains +0.027. Every candidate fails the TARGET bar in both readings, so LongMemEval no-hit was not run. Bekko is the one to look at again: with no floor it is up +0.11 on non-target and English questions, but only if the floor is re-fitted for it (a separate question, outside this bar). Provisional timing on a loaded box: p95 160 ms (blink), 234 ms (bekko), 391 ms (potion), 439 ms (e5) with no floor, against 427 ms for bge-small; RAM peaks 168, 830, 1,275 and 1,022 MB against 647 (the bar is under 900 MB); a 5k-page build projects to 0.7, 8.9, 1.9 and 9.9 minutes against 20. Rerun timing on a quiet box before quoting any of it.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
