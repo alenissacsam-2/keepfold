@@ -20,6 +20,7 @@ from _browse_helpers import (
 from keepfold.browse import (
     Settings,
     filter_record,
+    lists,
     load_settings,
     privacy,
     sources,
@@ -387,6 +388,17 @@ def test_h1_unicode_words_and_brand_prefixes():
     assert privacy.category("xhamster.desi", "/", "x") == ("adult", False)
     assert privacy.category("www.xvideos2.com", "/", "x") == ("adult", False)
     assert privacy.category("milford.gov", "/", "x") == (None, False)  # a brand, not a word
+
+
+@pytest.mark.parametrize("host", ["tube8.com", "cam4.com", "gelbooru.com", "hitomi.la"])
+def test_s20_added_adult_hosts_classify_as_adult(host):
+    assert privacy.category(host, "/", "x") == ("adult", False)
+
+
+def test_s20_every_adult_host_is_a_bare_lowercase_domain():
+    for host in lists.CATEGORY_HOSTS["adult"]:
+        assert host == host.lower() and "/" not in host and ":" not in host, host
+        assert "." in host and not host.startswith("www."), host
 
 
 def test_discover_finds_comet_profiles(tmp_path):
