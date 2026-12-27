@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { confirmDialog, toast } from '../feedback';
 import { canMove } from '../motion';
 import { createStore, useStore } from '../store';
-import { t } from '../i18n';
+import { t, tr } from '../i18n';
 import Tip from '../Tip';
 import { dapi } from './api';
 import { pollNow } from './store';
@@ -21,9 +21,9 @@ export function askRemove(id: string, title: string, done?: () => void) {
   // the same four "cannot remove" lines as docs/PRIVACY.md ("What it cannot remove") and the receipt
   const stays = [
     t("The vault's git history: every old version of the page stays there."),
-    t('Backups: the zips in `.keepfold/backups/` and any made with `keepfold backup --to`.'),
-    t('Raw exports under `raw/` and the export files you imported, wherever you saved them.'),
-    t("What AI apps already received: their own chat histories, memories and Claude Code's transcripts in `~/.claude/projects`."),
+    tr('Backups: the zips in {dir} and any made with {cmd}.', { dir: <code>.keepfold/backups/</code>, cmd: <code>keepfold backup --to</code> }),
+    tr('Raw exports under {dir} and the export files you imported, wherever you saved them.', { dir: <code>raw/</code> }),
+    tr("What AI apps already received: their own chat histories, memories and Claude Code's transcripts in {dir}.", { dir: <code>~/.claude/projects</code> }),
   ];
   confirmDialog({
     title: t('Remove “{title}” from Keepfold?', { title }),
@@ -33,7 +33,7 @@ export function askRemove(id: string, title: string, done?: () => void) {
       <>
         <p>{t('It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.')}</p>
         <p>{t('What Keepfold cannot remove:')}</p>
-        <ul>{stays.map((s) => <li key={s}>{s}</li>)}</ul>
+        <ul>{stays.map((s, i) => <li key={i}>{s}</li>)}</ul>
       </>
     ),
     run: async () => {
@@ -48,9 +48,7 @@ export function askRemove(id: string, title: string, done?: () => void) {
       if (canMove()) await sleep(EXIT_MS);
       removed.set({ leaving: removed.get().leaving.filter((x) => x !== id), gone: [...removed.get().gone, id] });
       void pollNow(); // the page leaves the data, so every list drops it
-      // the receipt's own lines follow the one-line summary, so what stayed and what was swept is on screen
-      const lines = (receipt.receipt_lines ?? []).join(' ');
-      toast([t('Removed “{title}”. Keepfold cleaned {n} places.', { title, n: String(receipt.removed ?? 0) }), lines].filter(Boolean).join(' '), { kind: 'ok', long: true });
+      toast(t('Removed “{title}”. Keepfold cleaned {n} places.', { title, n: String(receipt.removed ?? 0) }), { kind: 'ok', long: true });
       done?.();
     },
   });
