@@ -70,7 +70,7 @@ vault of random words on D:, committed generator). Otherwise the rival is report
 SCOWL / ESDB from `github.com/en-wl/wordlist`, tag `rel-2026.02.25`, the tag's source archive
 `wordlist-rel-2026.02.25.zip` (2,439,318 bytes), SHA-256
 `98c973dd3326bbc7aa3373a7e6460065d04ed1f9a57b66dc362f80298fbf6fec`, downloaded to
-`D:\tmp\pt\dl\scowl`. The release has no plain list asset: the hunspell and aspell packages carry
+a scratch folder on the build machine. The release has no plain list asset: the hunspell and aspell packages carry
 the Kuenning affix notice, so the source tag's `data/scowl-pre.txt` (plain text, never executed;
 nothing from the archive was run) is read directly. Licence: `Copyright` of the archive, the
 HPND-family notice ("Copyright 2000-2026 by Kevin Atkinson ... Permission to use, copy, modify,
@@ -103,7 +103,7 @@ read before any score: of the 40 dev pairs, none has both spellings in EN_CORE.
 ## Data
 
 All generated and committed in 8fa25e56 (`scripts/abstain_power/MANIFEST.json`); verified by
-`uv run python scripts/gen_abstain_power.py --check --lme D:\Dev\K-Graph\.bench\longmemeval\longmemeval_s_cleaned.json`.
+`uv run python scripts/gen_abstain_power.py --check --lme .bench/longmemeval/longmemeval_s_cleaned.json`.
 
 | Set | File | SHA-256 | n |
 |---|---|---|---|
