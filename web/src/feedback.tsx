@@ -9,6 +9,7 @@ import Btn from './kit/Btn';
 import { flash } from './eyes';
 import { reduced, useHtmlFlag } from './hooks';
 import { createStore, useStore } from './store';
+import { evictFor, isSticky, type Shown } from './toastSlots';
 
 /* ---- toast: two at a time, bottom right above the job line (X2) ---- */
 const manager = Toast.createToastManager();
@@ -19,17 +20,14 @@ const live = createStore({ on: false }); // a visible toast is being read alread
 type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void]; receipt?: boolean; ms?: number; onClose?: () => void };
 type ToastData = { p?: number; receipt?: true };
 
-// Two toasts at most (ToastProvider's limit). An error or an action toast (Undo) is never evicted by an info toast: an info
-// toast waits its turn in a free slot, or is only said aloud when both slots hold errors or actions.
-const shown: { id: string; sticky: boolean }[] = [];
+// Two toasts at most (ToastProvider's limit). The slot rules (sticky toasts, eviction) are in toastSlots.ts.
+const shown: Shown[] = [];
 function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): string {
-  const sticky = o.kind === 'error' || !!o.action;
-  const evictable = shown.filter((s) => !s.sticky);
-  if (!sticky && shown.length >= 2 && !evictable.length) { say(msg); return ''; }
-  // an info toast replaces the info toast on screen; a sticky one replaces the info one, else the oldest sticky one
-  const out = sticky && !evictable.length && shown.length >= 2 ? shown.slice(0, 1) : evictable;
+  const sticky = isSticky(o.kind, !!o.action, timeout);
+  const out = evictFor(shown, sticky);
+  if (out === null) { say(msg); return ''; }
   out.forEach((s) => { shown.splice(shown.indexOf(s), 1); manager.close(s.id); }); // gone from the count now, not when its exit ends
-  endsAt = Date.now() + timeout;
+  endsAt = timeout ? Date.now() + timeout : Infinity; // a progress toast never times out, so a hold cannot cut it short
   if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
   const id: string = manager.add({
     title: msg,
@@ -85,6 +83,8 @@ toast.progress = (msg: string) => {
   const end = (m: string, kind: 'ok' | 'error') => {
     const timeout = kind === 'error' ? 6000 : 3000;
     endsAt = Date.now() + timeout;
+    const s = shown.find((x) => x.id === id);
+    if (s) s.sticky = kind === 'error'; // a failed result stays until its 6 s; an ok one can be evicted like any info toast
     manager.update(id, { title: m, type: kind, timeout, data: undefined });
     say(m, kind === 'error');
   };
@@ -109,7 +109,7 @@ toast.progress = (msg: string) => {
 // shortcut: hover and focus share one hold, so letting go of one while the other still holds counts
 // the rest as running; upgrade to a hover+focus count if that ever cuts a toast short.
 function hold() {
-  if (!current || heldAt) return;
+  if (!current || heldAt || endsAt === Infinity) return;
   heldAt = Date.now();
   if (endsAt - heldAt >= 1000) return;
   endsAt = heldAt + 1050;
