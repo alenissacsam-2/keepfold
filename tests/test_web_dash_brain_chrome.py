@@ -24,6 +24,12 @@ READY = [
 ]
 CLEAR = ".bk-row .k-chip[aria-label^='Clear the filter']"
 ESC = {"op": "key", "key": "Escape", "code": "Escape", "vk": 27}
+# the filter's clip and icon transitions are over (a slow runner takes longer than any fixed wait)
+SETTLED = {
+    "op": "until",
+    "js": "(() => { const f = document.querySelector('.bk-filter'); return f.querySelector('.bk-fbox').getAnimations().length + f.querySelector('.bk-ficon').getAnimations().length === 0; })()",
+    "ms": 5000,
+}
 
 # the menu's own box, hit-tested at its four corners (inside the radius) and its centre, from the top of the paint order down
 MENU = """(() => {
@@ -102,11 +108,11 @@ def test_the_filter_is_a_round_button_that_opens_leftwards_on_focus_and_folds_ba
             },
             {"op": "click", "sel": ".bk-fslot"},
             {"op": "eval", "as": "opening", "js": SHAPE},
-            {"op": "wait", "ms": 450},
+            SETTLED,
             {"op": "eval", "as": "open", "js": SHAPE},
             {"op": "eval", "as": "ran", "js": "window.__ran"},
             ESC,
-            {"op": "wait", "ms": 450},
+            SETTLED,
             {"op": "eval", "as": "folded", "js": SHAPE},
             # with a query typed and the field left: a button that is pressed, and a chip that says what the filter is
             {"op": "click", "sel": ".bk-fslot"},
@@ -114,10 +120,10 @@ def test_the_filter_is_a_round_button_that_opens_leftwards_on_focus_and_folds_ba
                 "op": "eval",
                 "js": "(() => { const e = document.querySelector('#bk-filter'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'memory 1'); e.dispatchEvent(new Event('input', { bubbles: true })); e.blur(); return 1; })()",
             },
-            {"op": "wait", "ms": 450},
+            SETTLED,
             {"op": "eval", "as": "kept", "js": SHAPE},
             {"op": "click", "sel": CLEAR},
-            {"op": "wait", "ms": 300},
+            SETTLED,
             {"op": "eval", "as": "cleared", "js": SHAPE},
         ],
         width=1280,
