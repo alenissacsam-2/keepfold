@@ -570,25 +570,26 @@ class RecallTools:
     def _check_row(self, sentence: str, hit: dict, applied: set[str]) -> dict:
         """The verdict on one sentence from its concept `hit`: ok when the concept is solid or
         the user applied it in a project, else hedge (still learning) or unverified. A solid
-        concept no checked answer backs is hedged: an AI app's grade alone proves nothing."""
+        concept no checked answer backs is hedged: an AI app's grade or its key proves nothing."""
         cid = hit["id"]
         st = self._state(self.index.states, cid)
-        ai_only = getattr(self.index.states.get(cid), "ai_only", False)
+        s = self.index.states.get(cid)
+        ai_only, key_only = getattr(s, "ai_only", False), getattr(s, "key_only", False)
         row = {
             "sentence": sentence,
             "concept": cid,
             "title": served_title(cid, hit["title"], 80),
             "state": st,
         }
-        if (st == "solid" and not ai_only) or cid in applied:
+        if (st == "solid" and not ai_only and not key_only) or cid in applied:
             row["verdict"] = "ok"
             if cid in applied:
                 row["applied"] = True
         else:
-            hedge = st in ("learning", "needs_refresh") or (st == "solid" and ai_only)
+            hedge = st in ("learning", "needs_refresh") or st == "solid"
             row["verdict"] = "hedge" if hedge else "unverified"
-            if st == "solid" and ai_only:
-                row["graded"] = "AI only"
+            if st == "solid":
+                row["graded"] = "key-checked" if key_only else "AI only"
         return row
 
     def _passage_body(self, id: str) -> str:

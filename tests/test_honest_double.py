@@ -158,3 +158,39 @@ def test_a_solid_concept_only_an_ai_graded_is_hedged(root, source, verdict):
         assert row.get("graded") == ("AI only" if source == "tutor" else None)
 
     run(root, body)
+
+
+def test_a_solid_concept_only_key_checked_is_hedged_and_says_so(root):
+    """A match with a key the AI app wrote is not a checked pass: hedge, graded key-checked."""
+    from datetime import UTC, datetime, timedelta
+
+    log = EventLog(Vault(root))
+    for ago in (12, 4):
+        now = datetime.now(UTC) - timedelta(days=ago)
+        ask = log.append(
+            session="cli",
+            kind="ask",
+            source="tutor",
+            now=now,
+            fields={"object": "concept:two-pointers", "question": "q", "answer_key": "B"},
+        )
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=now,
+            fields={
+                "object": "concept:two-pointers",
+                "verdict": "correct",
+                "item_type": "application",
+                "confidence": 4,
+                "ref": ask["id"],
+                "learner_answer": "B",
+            },
+        )
+
+    async def body(call):
+        row = (await call("keepfold_recall", {"query": TEXT, "check": True}))["checks"][0]
+        assert (row["state"], row["verdict"], row["graded"]) == ("solid", "hedge", "key-checked")
+
+    run(root, body)
