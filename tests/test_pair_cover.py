@@ -128,7 +128,7 @@ def test_pair_pages_unit(idx):
 
 
 def test_term_sets_alternating_queries_each_get_their_own(idx):
-    """The slot keeps one query's sets; a query never gets the other's (the app serves on threads)."""
+    """The slot keeps one query's sets; a query never gets the other's (threads)."""
     q2 = "post office"
     own = {q: keyword_arm.term_sets(idx, q) for q in (Q, q2)}
     assert len(own[Q]) == 6 and len(own[q2]) == 2

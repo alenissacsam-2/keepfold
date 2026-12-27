@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_elat  # noqa: E402
+import bench_elat
 
 
 def _open(vault: Path, home: Path):
@@ -84,7 +84,10 @@ def summarize(path: Path) -> None:
         off95, ent95 = p95(flat["off"]), p95(flat["entity"])
         diff = ent95 - off95
         per = [  # per query: the mean over rounds, per arm
-            (sum(arms["off"][i]) / len(arms["off"][i]), sum(arms["entity"][i]) / len(arms["entity"][i]))
+            (
+                sum(arms["off"][i]) / len(arms["off"][i]),
+                sum(arms["entity"][i]) / len(arms["entity"][i]),
+            )
             for i in range(n)
         ]
         ds = []

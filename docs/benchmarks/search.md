@@ -354,6 +354,22 @@ On Best, cov34 and pair2l were run on the 12 dev held-out worlds only (S18 gain 
 
 Provenance: code on branch `lead/s18`; driver `scripts/s18_arms.py`, arms `scripts/s18_consts.py`, scoring `scripts/s18_score.py`. Models read from the local bench cache, nothing downloaded; 0 failed calls. Held-out dataset hashes: dev `bc60dc47...`, generated `ee18e1c7...` (the `memlife/data/v5` manifests).
 
+**Addendum 28 Dec 2026 (timing and the Best bench row; the bars were written first, in the prereg addendum, commit `f47af483`).**
+
+- *Best (gemma2) bench, `scripts/bench_search.py --models gemma2 --rare off,default --modes weighted`, all 912 questions, nDCG@10 weighted search:* `PAIR_ARM="off"` 0.8227, entity (the default) 0.8227, paired change entity minus off **+0.0000 [+0.0000, +0.0000], 0 up / 0 down** (no question moves). The bar (lower bound >= -0.005) holds.
+- *Timing, 50,000-page E-LAT vault (a copy), Fast on with random vectors (cosine under the floor, the case the pair works on), 50 validation queries, one process, off against entity interleaved per query, the order flipped each round, 3 rounds (150 samples per cell), an untimed filler query before each timed call. The box was shared and loaded: relative numbers only, and the rounds drift (mean of off 2.8 s, 1.4 s, 1.0 s for prime).* Bar: p95(entity) minus p95(off) <= max(10 ms, 3% of off), and the query-bootstrap (10,000 draws, seed 0) upper bound under it too.
+
+| call | p50 off / entity | p95 off / entity | p95 difference | bootstrap upper (lower) | bar | mean paired per query |
+|---|---|---|---|---|---|---|
+| `keepfold_prime` | 1277 / 1265 ms | 4563 / 3796 ms | -767 ms | +1290 (-570) ms | 137 ms | -12.9 ms |
+| `keepfold_recall` | 716 / 736 ms | 2375 / 2737 ms | +363 ms | +924 (-233) ms | 71 ms | +123 ms |
+
+  **Timing FAILS the bar as written:** `recall` on both parts, `prime` on the bootstrap part (the point difference is negative). The spread of one call on this box (seconds) is far above the bar, so these numbers cannot show a 10 ms cost either way; entity was slower in 32 of 50 queries for `recall` (median per-query +76 ms, mean +123 ms; rounds 1 to 3 of the mean: +269, +83, +16 ms) and in 26 of 50 for `prime` (median -18 ms). The default is not changed.
+- *Cold first query* (the first `recall` after opening, fresh process, 3 per arm, after the vectors are loaded): off 14.4, 15.6, 9.7 s; entity 46.2 (the one-time fill of the name keys of the copy, `graph.ensure`, kept in the store afterwards), 14.4, 16.0 s. After the fill the cold cost is the same within the spread; the 46 s happens once per vault.
+- *Where the extra per-query work is* (a profile of 40 `recall` calls, same vault; `_pair_pins`): p50 5.3, p95 61.6, max 142 ms, of which `graph.ensure` (a pending-pages `SELECT` under the store lock, called twice per query: by the pair, then by the entity slot) p50 3.3, p95 34.9 ms (its tail is lock waits on the loaded box); the four `_entities` calls p50 0.1, p95 0.2 ms.
+- *The cheapest fix, behind no flag* (`graph.ensure_once`: `ensure` once per index generation through `Index.memo`; a page added makes a new generation): the same profile gives `_pair_pins` p50 **1.3**, p95 **2.9**, max 72.9 ms (sum over 40 calls 674 to 131 ms), and `ensure` ran once for the 40 queries. Measured as a profile on the loaded box, not as a repeat of the interleaved A/B (about 30 minutes a run); the rankings are unchanged (the pair reads the same rows), `tests/test_pair_cover.py`, `test_index_parity.py`, `test_rank_prune.py`, `test_graph.py`, `test_graph_rank.py`, `test_semantic_rank.py`: 100 passed.
+- Also fixed: `keyword_arm.term_sets` read its one-query slot twice, so a thread could get another query's sets; it reads once now (`tests/test_pair_cover.py`).
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
