@@ -159,3 +159,21 @@ def test_arm_a_is_today(tmp_path, monkeypatch):
     idx = vault(tmp_path, {"pa": ("A", "About biryani today."), "pb": ("B", "About biriyani.")})
     assert variants.hits(idx, "biriyani") == {}
     assert os.path.exists(tmp_path)
+
+
+def test_a_store_with_a_scan_thread_has_the_first_map_built_there(tmp_path, monkeypatch):
+    import threading
+
+    idx = vault(tmp_path, {"pa": ("A", "About biryani today.")})
+    monkeypatch.setattr(type(idx._store), "scanning", lambda self: True)
+    sm = variants.surface_map(idx)
+    assert variants.alternatives(idx, "biriyani") == []  # this query goes without
+    assert sm.stats["refreshes"] == 0
+    assert sm.step(threading.Event()) is False  # the scan thread's turn builds it
+    assert sm.stats["refreshes"] == 1
+    assert variants.alternatives(idx, "biriyani") == ["biryani"]
+
+
+def test_the_phonetic_cover_counts_a_variant_page(tmp_path):
+    idx = vault(tmp_path, {"pa": ("A", "About biryani today."), "pb": ("B", "A note on biriyani.")})
+    assert keyword_arm._cover(idx, "biriyani", phon=True) == {"pa": 1.0}
