@@ -8,6 +8,7 @@ or a folder listing. A hand-typed line has no event there and stays typed.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections.abc import Iterable
@@ -15,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from keepfold import events
-from keepfold.vault import page_file
+from keepfold.vault import MARKER, page_file
 
 RECENT_S = 120  # a page changed longer ago than this costs no poll: its events were read long ago
 POLL_EDGE = timedelta(hours=48)  # the previous month's folder is read this long after an edge
@@ -38,6 +39,16 @@ def _months(root: Path, now: datetime) -> list[Path]:
         return out
     _MONTH_MTIME[str(folder)] = at
     return [*out, folder] if before != here or moved else out
+
+
+def pending_event(root: Path) -> str | None:
+    """The id of the event the vault's claim-write marker names (a write in flight, or one a
+    crash cut short and the next lock has not settled), else None."""
+    try:
+        got = json.loads((root / MARKER).read_bytes())["event_id"]
+    except OSError, ValueError, KeyError, TypeError:
+        return None
+    return got if isinstance(got, str) else None
 
 
 def _names(event: dict, wanted: set) -> bool:

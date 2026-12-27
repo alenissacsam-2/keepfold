@@ -4,9 +4,10 @@ A line the page has but no event names reads as typed by the user (`claims.tiers
 between a page write and its event, in that order, made an AI's line read as the user's own words.
 The order is therefore: `.keepfold/txn/pending-claim.json` names the claim ids, the `pending_sha`
 of each new line, the page and the event id; the change event is appended and fsynced; the page
-is replaced; the marker is deleted. `claims.tiers` lets an event that carries a `pending_sha`
-decide only while its line is on the page with that hash, so a line that never landed, or an
-update that has not yet, changes no tier.
+is replaced; the marker is deleted. While the marker names an event, `claims.tiers` lets it
+decide only once its line is on the page with its `pending_sha`, so a line that never landed, or
+an update that has not yet, changes no tier. After the marker is gone the event decides by claim
+id, as every event does, whatever the line's text later becomes.
 
 A crash leaves the marker, and the next vault lock (`TxnMixin._recover`) settles it: the line is
 on the page, the event stands; it is not, the event is voided (reason `crashed_write`). Both ways

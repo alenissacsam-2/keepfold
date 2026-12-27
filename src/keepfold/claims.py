@@ -391,8 +391,7 @@ def norm(text: str) -> str:
 
 
 def line_sha(text: str) -> str:
-    """A claim line's `pending_sha`: sha256 of its `norm` text, 16 hex chars. The words only, so a
-    `(since …)` stamp Keepfold adds later keeps it, and a hand edit of the words changes it."""
+    """A claim line's `pending_sha`: sha256 of its `norm` text, 16 hex chars (the words only)."""
     return hashlib.sha256(norm(text).encode()).hexdigest()[:16]
 
 
@@ -914,12 +913,13 @@ class _Deciders:
     """The fold of `tiers` over the events: for each claim line (page, id) who decided its tier
     last, and the first `claims_baseline` the log holds."""
 
-    def __init__(self, all_rows: list[dict]):
+    def __init__(self, all_rows: list[dict], pending: str | None = None):
         self.rows = all_rows
         # (page, claim id) -> (tier, session, day, confirm) of the decider
         self.wrote: dict[tuple[str, str], tuple] = {}
         self.base: dict | None = None
         self._on_page: set[tuple[str, str, str]] | None = None  # (page, id, line_sha) of the rows
+        self.pending = pending  # the event id the vault's marker names: its write is in flight
 
     def add(self, ev: dict, voided: set) -> None:
         """Fold in one event."""
@@ -947,14 +947,17 @@ class _Deciders:
 
     def _active(self, ev: dict, pl: dict, page: str, cid: str, voided: set) -> bool:
         """Does change event `ev` decide the tier of claim line (page, cid)? One with no
-        `pending_sha` always does. One with it was written before its page (keepfold.vault.pending)
-        and decides only while the line's words hash to it and it is not voided: a crash that left
-        no line, and an update whose new line has not landed yet, change nothing."""
+        `pending_sha` always does. One with it was written before its page (keepfold.vault.pending):
+        voided, never; while the vault's marker names it, once its line is on the page with that
+        hash (an update not yet landed changes nothing); the marker gone, by claim id whatever the
+        line's text becomes, as every event does."""
         want = pl.get("pending_sha")
         if want is None:
             return True
         if ev.get("id") in voided:
             return False
+        if ev.get("id") != self.pending:
+            return True
         ids, shas = (x if isinstance(x, list) else [x] for x in (pl.get("claim_id"), want))
         if self._on_page is None:
             self._on_page = {(r["page"], r["id"], line_sha(r["text"])) for r in self.rows}
@@ -1025,7 +1028,7 @@ def tiers(vault, events, log=None, today: str | None = None, past: bool = False)
     all_rows = rows(vault)
     events = list(events)
     voided = _voided(events)
-    deciders = _Deciders(all_rows)
+    deciders = _Deciders(all_rows, claim_poll.pending_event(vault.root))
     for ev in events:
         deciders.add(ev, voided)
     base = deciders.base

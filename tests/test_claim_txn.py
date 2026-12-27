@@ -234,7 +234,7 @@ def _line_page(root, text: str) -> None:
     (root / "me" / "profile.md").write_text(f"# Profile\n\n## Brief\n{text}\n", encoding="utf-8")
 
 
-def _evented(root, cid: str, tier: str, sha: str | None) -> None:
+def _evented(root, cid: str, tier: str, sha: str | None) -> str:
     log = EventLog(Vault(root))
     pl = {
         "note": "patched",
@@ -242,16 +242,35 @@ def _evented(root, cid: str, tier: str, sha: str | None) -> None:
     }
     if sha:
         pl |= {"claim_id": cid, "pending_sha": sha}
-    log.append(session="cli", kind="change", source="tutor", fields={"payload": pl})
+    return log.append(session="cli", kind="change", source="tutor", fields={"payload": pl})["id"]
 
 
-def test_an_update_of_an_existing_id_waits_for_its_new_line(root):
+def _pend(root, event_id: str) -> None:
+    """The vault's marker as a write in flight leaves it."""
+    marker(root).parent.mkdir(parents=True, exist_ok=True)
+    marker(root).write_text(json.dumps({"event_id": event_id}), encoding="utf-8")
+
+
+def test_an_update_of_an_existing_id_waits_for_its_new_line_while_the_write_is_pending(root):
     _line_page(root, "- Likes tea ^c-aaaaa")
     _evented(root, "c-aaaaa", "confirmed", None)  # the old line: written with the user's yes
-    _evented(root, "c-aaaaa", "agent", claims.line_sha("Likes coffee"))  # the update, event first
+    eid = _evented(root, "c-aaaaa", "agent", claims.line_sha("Likes coffee"))  # event first
+    _pend(root, eid)  # the marker names it: the write is in flight
     assert tier_of(root, "Likes") == "confirmed"  # the new line has not landed
     _line_page(root, "- Likes coffee ^c-aaaaa")
     assert tier_of(root, "Likes") == "agent"  # now it has
+    marker(root).unlink()
+    assert tier_of(root, "Likes") == "agent"  # and the marker going changes nothing
+
+
+def test_once_the_marker_is_gone_the_event_decides_by_claim_id(root):
+    """The line-hash check is only for the pending window: an event whose write finished decides
+    whatever its line's text became, so a file edit cannot launder an AI line into typed."""
+    baseline(root)
+    _line_page(root, "- Likes tea ^c-aaaaa")
+    _evented(root, "c-aaaaa", "agent", claims.line_sha("Likes tea"))
+    _line_page(root, "- Likes something else ^c-aaaaa")  # edited in the file; no marker
+    assert tier_of(root, "Likes") == "agent"
 
 
 def test_a_voided_pending_event_never_decides(root):
@@ -275,10 +294,9 @@ def test_a_hand_typed_line_with_no_event_stays_typed(root):
     )  # and after the poll found no event
 
 
-def test_a_hand_edit_of_an_ai_line_makes_it_the_users_own(plain):
-    """tools.md (Tiers): a live line no event wrote is typed, "hand-written". A hand edit of an
-    AI line's words is the user's act, so its event no longer counts and the line reads typed; an
-    edit of only case, spacing or a `(since …)` stamp is not (`claims.line_sha`)."""
+def test_a_hand_edit_of_an_ai_line_keeps_its_ai_tier(plain):
+    """As before the pending_sha field: the event names the claim id, so editing the line's text
+    in the file does not make it typed (the unsafe-command hold re-checks the edited text)."""
     out = pipeline_patch(plain, **LINE)
     cid = out["claim"]
     assert tier_of(plain) in ("agent", "exposed")
@@ -290,7 +308,7 @@ def test_a_hand_edit_of_an_ai_line_makes_it_the_users_own(plain):
     (plain / "me" / "profile.md").write_text(
         text.replace("Is a night owl", "Is a morning night owl"), encoding="utf-8"
     )
-    assert cid in profile(plain) and tier_of(plain, "night owl") == "typed"
+    assert cid in profile(plain) and tier_of(plain, "night owl") in ("agent", "exposed")
 
 
 # ---- the reader: a view older than the page ----------------------------------------------------
