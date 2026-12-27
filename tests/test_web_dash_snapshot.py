@@ -125,10 +125,7 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
             READY,
             E("chip", CHIP),
             E("role", "document.querySelector('.ks-state').getAttribute('role')"),
-            E(
-                "clock",
-                "[...document.querySelectorAll('#notices .k-pill')].map((p) => p.title).filter((t) => t.startsWith('Built'))",
-            ),
+            E("clock", "document.querySelector('#notices .ks-asof')?.textContent ?? ''"),
         ],
         init=[STUB],
     )
@@ -136,7 +133,7 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
         out["by"]["chip"] == "A snapshot from 1 Dec. Open Keepfold for the live view."
         and out["by"]["role"] == "status"
     )
-    assert out["by"]["clock"] == ["Built 1 Dec 2026, 10:00"]
+    assert "Built 1 Dec 2026, 10:00" in out["by"]["clock"]
     out = run(tmp_path, fresh, [READY, E("chip", CHIP)], init=[STUB])
     assert out["by"]["chip"] is None
 
