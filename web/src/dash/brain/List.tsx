@@ -33,6 +33,7 @@ export default function List({ D }: { D: BrainData }) {
     const keep = all.filter((r, k) => {
       if (m && !m[k]) return false;
       if (!inPreset(r, s.preset)) return false;
+      if (r.kind === 'cluster' && s.preset === 'all') return false; // clusters have their own tab
       if (r.kind === 'cluster') return !s.tag && !s.state && (!s.cluster || r.id === s.cluster);
       if (s.cluster && r.cluster !== s.cluster) return false;
       const i = k - nc, p = D.pages[i];
@@ -82,7 +83,7 @@ export default function List({ D }: { D: BrainData }) {
                 <tr key={`${r.kind}:${r.id}`} data-cluster={isC || undefined} data-picked={s.sel?.id === r.id ? '' : undefined}>
                   {name}
                   <td>{C && !isC ? <span className="bk-in"><i className="bk-dot" aria-hidden="true" style={{ ['--dot' as string]: `var(--bk-c${C.slot})` }} />{C.title}</span> : '—'}</td>
-                  <td>{isC ? tn(r.n, 'Cluster, {n} memory', 'Cluster, {n} memories') : kindWord(D.pages[i]?.kind ?? r.kind)}{!isC && r.kind === 'concept' && stateOf(D.m, r.id) ? ` · ${stateWord(stateOf(D.m, r.id), aiOnlyOf(D.m, r.id))}` : ''}</td>
+                  <td>{isC ? tn(r.n, 'Cluster, {n} memory', 'Cluster, {n} memories') : kindWord(D.pages[i]?.kind ?? r.kind)}{!isC && r.kind === 'concept' && stateOf(D.m, r.id) ? `, ${stateWord(stateOf(D.m, r.id), aiOnlyOf(D.m, r.id))}` : ''}</td>
                   <td className="t-data">{isC ? (r.kept ? agoText(agoOf(Date.parse(r.kept), r.kept.slice(0, 10), now, D.m.day)) : '—') : i >= 0 ? keptWords(D, i, now) : ''}</td>
                   <td className="t-data">{r.due ? fmtFull(r.due) : '—'}</td>
                 </tr>

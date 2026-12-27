@@ -208,7 +208,7 @@ html[data-brain-tone="white"] .bk { --bk-c1: var(--tx); --bk-c2: var(--tx); --bk
 .bk-table th, .bk-table td { padding: 12px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
 .bk-table thead th { position: sticky; top: 0; z-index: 1; border-top: 0; background: var(--cardbg); color: var(--tx2); font-size: 13px; font-weight: 560; box-shadow: 0 1px 0 var(--hair); }
 .bk-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.bk-table th[aria-sort] button { color: var(--tx); text-decoration: underline; text-underline-offset: 4px; }
+.bk-table th[aria-sort] button { color: var(--tx); }
 .bk-table tr[data-picked] td { background: var(--fill); }
 .bk-table tr[data-cluster] td:first-child { font-weight: 620; }
 .bk-name { padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; overflow-wrap: break-word; }
