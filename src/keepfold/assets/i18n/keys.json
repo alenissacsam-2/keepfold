@@ -16976,20 +16976,12 @@
     ],
     "plural": false
   },
-  "Test {name}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/routines.tsx"
-    ],
-    "plural": false
-  },
   "Test: {name}": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/routines.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
