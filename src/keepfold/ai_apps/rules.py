@@ -8,6 +8,7 @@ import copy
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .files import NAME, START, _read, _row, backup, block_text, json_text, load_json, write
 
@@ -50,7 +51,20 @@ def rule_block(base: dict | None, client: str = "") -> str:
     )
 
 
-class Rules:
+if TYPE_CHECKING:
+
+    class _Applier:
+        """What `Rules` and `Hooks` reach through `super()`: the target they are mixed into
+        (a JsonTarget, CodexToml, ...) plans, applies and removes its own entry first."""
+
+        def plan(self, add: bool, base: dict | None = None) -> list[dict]: ...
+        def apply(self, base: dict) -> list[dict]: ...
+        def remove(self) -> list[dict]: ...
+else:
+    _Applier = object
+
+
+class Rules(_Applier):
     """A target that also keeps the Keepfold block (`rule_block`: the pinned core and the line
     asking for keepfold_prime) in a Markdown rules file its app reads in every chat. Apply adds
     or refreshes the block, remove takes out only the block (a file left empty goes, after its
@@ -200,7 +214,7 @@ def hook_change(path: Path, groups: dict | None, pats=(_OURS,)) -> tuple[str, di
     return ("remove" if groups is None else "update" if had else "add"), new
 
 
-class Hooks:
+class Hooks(_Applier):
     """A target whose app runs `keepfold prime-hook --client <app>` on each prompt (and
     `keepfold taint` after a tool) from a JSON hooks config: Apply adds or refreshes Keepfold's
     hook groups, Remove takes out only those (a file left `{}` goes, after its backup)."""
