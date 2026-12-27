@@ -112,11 +112,13 @@ def bootstrap_auc_diff(pos_a, neg_a, pos_b, neg_b) -> tuple[float, float]:
     return float(d.mean()), float(np.percentile(d, 2.5))
 
 
-def run_arm(name: str, apply_fn, docs, dev, held, negs, raw_embed, dim: int) -> dict:
+def run_arm(name: str, apply_fn, *, docs, dev, held, negs, raw_embed) -> dict:
     """One arm: index the corpus with the transformed vectors, then score the three sets."""
 
     def embed(texts):
         return apply_fn(raw_embed(texts))
+
+    dim = len(embed(["x"])[0])  # the store's width is the transform's output (rank for fd arms)
 
     with tempfile.TemporaryDirectory(prefix="keepfold-whit-", ignore_cleanup_errors=True) as tmp:
         idx = bs.make_vault(Path(tmp) / "vault", docs)
@@ -143,13 +145,13 @@ def main(argv: list[str] | None = None) -> int:
     held = bs.load("heldout.jsonl")
     negs = bs.load("negatives-5dec.jsonl")
     raw_embed = bs.embedder(KEY)
-    dim = len(raw_embed(["x"])[0])
     texts = [f"{d.get('title', '')}\n{d.get('text', '')}" for d in docs]
     raw_embed.corpus = np.asarray(raw_embed(texts), dtype=np.float32)  # the fit's data
     results = {}
     for name, fit in arms():
         apply_fn = fit(raw_embed.corpus)  # the fit sees the raw corpus only
-        results[name] = run_arm(name, apply_fn, docs, dev, held, negs, raw_embed, dim)
+        sets = {"docs": docs, "dev": dev, "held": held, "negs": negs, "raw_embed": raw_embed}
+        results[name] = run_arm(name, apply_fn, **sets)
         print(f"{name}: done", flush=True)
 
     summary = {}
