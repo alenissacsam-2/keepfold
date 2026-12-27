@@ -380,6 +380,19 @@ def test_holders_unreadable_stays_in_the_vault(vroot, monkeypatch):
     assert ptr(vroot)["loc"] == "vault" and (vroot / ".keepfold" / "night.sqlite").is_file()
 
 
+def test_an_unexpected_error_rolls_the_move_back(vroot, monkeypatch):
+    """Whatever the holder check raises, the pointer never stays `migrating`."""
+    make_stores(vroot)
+
+    def boom(paths):
+        raise ValueError("odd")
+
+    monkeypatch.setattr(localstate_move, "holders", boom)
+    got = localstate_move.ensure(vroot)
+    assert got["state"] == "refused" and "ValueError" in got["message"]
+    assert ptr(vroot)["loc"] == "vault" and (vroot / ".keepfold" / "night.sqlite").is_file()
+
+
 def test_offline_placeholder_is_refused(vroot, monkeypatch):
     from keepfold import sync_copies
 

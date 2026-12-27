@@ -787,7 +787,8 @@ def _run(m: _Move) -> dict:
         why, found = w.why, w.pids
     except VaultError as e:
         why, found = ("the vault is busy" if e.code == "vault_locked" else str(e)), []
-    except (OSError, sqlite3.Error) as e:
+    except Exception as e:  # noqa: BLE001  (any other: a pointer left `migrating` stalls every connect)
+        log.warning("local-state: the move failed (%s); rolled back", type(e).__name__)
         why, found = f"a store could not be copied ({type(e).__name__})", []
     else:
         _finish(m.root, m.dirp)  # M8
