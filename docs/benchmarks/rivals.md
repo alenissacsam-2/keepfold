@@ -116,3 +116,24 @@ The raw result files are 33 to 157 MB each and are not committed. They sit in `.
 - Basic Memory is a 6-world subset. 54 questions per world: strata with 4 or 5 questions per form are coarse.
 - Mem0 is `infer=False`. Nothing here says how Mem0 scores with LLM fact extraction.
 - Retrieval only: whether an AI app would answer well from the served items was not measured.
+
+## Keepfold with the shipped search models (27 Dec 2026)
+
+MemLife dataset v5, dev split, one configuration per row. Each row is one Keepfold run with a different embedding setting; the rival rows above were not re-run and are not comparable to this table. pass^5 in percent, per stratum, from `memlife report` on each output file.
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 | total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 (`--model bm25`) | 97.9 | 97.5 | 99.2 | 100.0 | 99.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 94.8 | 97.2 | not reported |
+| Fast (`--model bge-small`, bge-small-en-v1.5) | 93.8 | 95.8 | 97.1 | 97.9 | 99.0 | 100.0 | 100.0 | 99.0 | 100.0 | 100.0 | 71.9 | 95.8 | not reported |
+| Best (`--model gemma2`, EmbeddingGemma) | 95.8 | 94.2 | 94.2 | 99.0 | 96.9 | 100.0 | 97.5 | 100.0 | 96.9 | 100.0 | 66.7 | 95.8 | not reported |
+
+The report has no pooled score across strata, by design, so the total column has no number. The `total` cell is not a zero. All three runs have 1,296 questions over 24 worlds and 0 failed calls.
+
+Provenance:
+
+- Code: Keepfold `origin/main` at commit `7359c3c79b7ba2c03be1152d8a6f5681bf2ad18c`, system version 0.22.0. Command: `memlife run --system keepfold --data-version 5 --runs 5 --ingests 1 --model <key>`, then `memlife verify` and `memlife report` on each output file.
+- Model keys: `bm25`, `bge-small` (BAAI/bge-small-en-v1.5), `gemma2` (onnx-community/embeddinggemma-2-ONNX). Both models were read from a local copy; none was downloaded for these runs. The `gemma2` row is the Best config.
+- Dataset v5 dev hash `bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588`; `memlife verify` accepted all three files.
+- Run times (one run at a time, on the same Windows machine): bm25 1274 s, Fast 1674 s, Best 2308 s.
+- SHA-256 of the output files: bm25 `ed82027d906b01a092992606a426c24cff8223340b14e32424eef430b485344d`; Fast `4903de979a530374530703a301ccd84942ead72600c9b3d64bc5d8f63b6bf574`; Best `b38ec12dcdb7449b425a4e07d86ed26a4f4a4241da7512edd42d141ab81a6463`.
+- The output files are not committed. The bm25 log has repeated "stole a stale vault lock" lines from the run's own process; no run failed.
