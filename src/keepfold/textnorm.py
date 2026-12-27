@@ -165,18 +165,31 @@ def normalize_for_search(text: str) -> str:
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text
     if not _NFC_FREE.fullmatch(text):  # Arabic and Hebrew are never NFC-free: checked only here
-        if _NATIVE_DIGIT.search(text):
-            text = text.translate(_DIGITS)
-        pointed = _POINTED.search(text)
-        if pointed:  # before NFC: pointed text costs it ~6x more
-            text = text.translate(_POINTS)
-        text = unicodedata.normalize("NFC", text)
-        if pointed and any(h in text for h in _HAMZA):  # NFC left unjoined (alef+hamza: U+0623)
-            text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
-        if _FOLDED.search(text):
-            text = text.translate(_FOLD)
-        if _FULLWIDTH.search(text):  # never NFC-free, so ASCII and the common scripts skip this
-            text = text.translate(_FULLWIDTH_TO_ASCII)
+        text = _fold_non_free(text)
+    return _malayalam_tail(text)
+
+
+def _fold_non_free(text: str) -> str:
+    """The digit, point, NFC, hamza, fold and full-width steps, kept in their order: later ones
+    see what the earlier ones left."""
+    if _NATIVE_DIGIT.search(text):
+        text = text.translate(_DIGITS)
+    pointed = _POINTED.search(text)
+    if pointed:  # before NFC: pointed text costs it ~6x more
+        text = text.translate(_POINTS)
+    text = unicodedata.normalize("NFC", text)
+    if pointed and any(h in text for h in _HAMZA):  # NFC left unjoined (alef+hamza: U+0623)
+        text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
+    if _FOLDED.search(text):
+        text = text.translate(_FOLD)
+    if _FULLWIDTH.search(text):  # never NFC-free, so ASCII and the common scripts skip this
+        text = text.translate(_FULLWIDTH_TO_ASCII)
+    return text
+
+
+def _malayalam_tail(text: str) -> str:
+    """Chillus, the dropped marks, the nta spellings and the two-part vowel signs: these run on
+    NFC-free text too, so they sit outside the non-free branch."""
     if ZWJ in text:
         text = _CHILLU_RE.sub(lambda m: _CHILLU[m[1]], text)
     if any(c in text for c in _DROPPED):

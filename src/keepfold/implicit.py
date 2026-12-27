@@ -524,52 +524,69 @@ def fold(rows: list[dict], written: dict, owned=lambda r: True) -> tuple[set[str
     an owned older line against a newest that is not owned (`owned(row)`: a guess never hides
     what the owner said). Pure; the values in a label are the fold's own, never the note's text."""
     hold, label = set(), {}
-    pages: dict[str, list[dict]] = {}
-    for r in rows:
-        if values(r["text"])[0] and subject(r["text"]) != (frozenset(), frozenset()):
-            pages.setdefault(r["page"], []).append(r)
-    for lines in pages.values():
+    for lines in _by_page(rows).values():
         seen: set[int] = set()
         for i, r in enumerate(lines):
             if i in seen:
                 continue
-            group = [
-                k
-                for k in range(len(lines))
-                if k == i
-                or (
-                    k not in seen
-                    and same_subject(r["text"], lines[k]["text"])
-                    and [v.kind for v in values(r["text"])[0]]
-                    == [v.kind for v in values(lines[k]["text"])[0]]
-                )
-            ]
+            group = _same_kind_group(lines, i, r, seen)
             seen.update(group)
-            if len(group) < 2:
-                continue
-            days = {k: _day(lines[k], written) for k in group}
-            if not all(days.values()):
-                continue
-            top = max(days.values())
-            new = [k for k in group if days[k] == top]
-            if len(new) > 1 and any(differs(lines[new[0]]["text"], lines[k]["text"]) for k in new):
-                continue
-            news = lines[new[0]]
-            older = [
-                k for k in group if days[k] < top and not (owned(lines[k]) and not owned(news))
-            ]
-            moved = [
-                k
-                for k in sorted(older, key=lambda k: days[k], reverse=True)
-                if differs(lines[k]["text"], news["text"])
-            ]
-            if not moved:
-                continue
-            was, now = differs(lines[moved[0]]["text"], news["text"])
-            hold |= {lines[k]["id"] for k in older}
-            for k in new:
-                label[lines[k]["id"]] = f" — was {was.shown}, now {now.shown}? (ask)"
+            if len(group) >= 2:
+                held, labels = _fold_group(lines, group, written, owned)
+                hold |= held
+                label.update(labels)
     return hold, label
+
+
+def _by_page(rows: list[dict]) -> dict[str, list[dict]]:
+    """The rows that carry a value and a subject, grouped by page in row order."""
+    pages: dict[str, list[dict]] = {}
+    for r in rows:
+        if values(r["text"])[0] and subject(r["text"]) != (frozenset(), frozenset()):
+            pages.setdefault(r["page"], []).append(r)
+    return pages
+
+
+def _same_kind_group(lines: list[dict], i: int, r: dict, seen: set[int]) -> list[int]:
+    """Line `i` and the unseen lines after or before it with its subject and the same kinds of
+    value."""
+    return [
+        k
+        for k in range(len(lines))
+        if k == i
+        or (
+            k not in seen
+            and same_subject(r["text"], lines[k]["text"])
+            and [v.kind for v in values(r["text"])[0]]
+            == [v.kind for v in values(lines[k]["text"])[0]]
+        )
+    ]
+
+
+def _fold_group(
+    lines: list[dict], group: list[int], written: dict, owned
+) -> tuple[set[str], dict[str, str]]:
+    """The hold set and labels of one same-subject group: empty unless the newest day moved a
+    value that no tie, missing day or owned line forbids."""
+    days = {k: _day(lines[k], written) for k in group}
+    if not all(days.values()):
+        return set(), {}
+    top = max(days.values())
+    new = [k for k in group if days[k] == top]
+    if len(new) > 1 and any(differs(lines[new[0]]["text"], lines[k]["text"]) for k in new):
+        return set(), {}
+    news = lines[new[0]]
+    older = [k for k in group if days[k] < top and not (owned(lines[k]) and not owned(news))]
+    moved = [
+        k
+        for k in sorted(older, key=lambda k: days[k], reverse=True)
+        if differs(lines[k]["text"], news["text"])
+    ]
+    if not moved:
+        return set(), {}
+    was, now = differs(lines[moved[0]]["text"], news["text"])
+    held = {lines[k]["id"] for k in older}
+    return held, {lines[k]["id"]: f" — was {was.shown}, now {now.shown}? (ask)" for k in new}
 
 
 # ---- a first-person question and the user's own claim lines ------------------------------------

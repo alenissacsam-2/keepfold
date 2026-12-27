@@ -316,24 +316,29 @@ def todos(text: str, day: dt.date) -> list[dict]:
             in_list = True
         elif indent == 0 and was_blank:
             in_list = False
-        m = _TODO.match(raw)
-        if not m:
-            continue
-        line, rest = _plain(raw), _plain(m[2])
-        if not rest:
-            continue
-        pinned = dates.pin(_pin_due_days(rest, day), day)
-        d = _DUE.search(pinned)
-        due = parse_day(d[1] or d[3] or d[2]) if d else None
-        out.append(
-            {
-                "line": line,
-                "title": _cut(pinned),
-                "due": due and due.isoformat(),
-                "done": m[1] in ("x", "X"),
-            }
-        )
+        if entry := _todo_entry(raw, day, dates):
+            out.append(entry)
     return out
+
+
+def _todo_entry(raw: str, day: dt.date, dates) -> dict | None:
+    """The to-do a non-code line holds ({line, title, due, done}), else None (not one, or no
+    words after the marker)."""
+    m = _TODO.match(raw)
+    if not m:
+        return None
+    line, rest = _plain(raw), _plain(m[2])
+    if not rest:
+        return None
+    pinned = dates.pin(_pin_due_days(rest, day), day)
+    d = _DUE.search(pinned)
+    due = parse_day(d[1] or d[3] or d[2]) if d else None
+    return {
+        "line": line,
+        "title": _cut(pinned),
+        "due": due and due.isoformat(),
+        "done": m[1] in ("x", "X"),
+    }
 
 
 def _exam_kind(title: str) -> str | None:

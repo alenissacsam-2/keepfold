@@ -52,7 +52,6 @@
   },
   "src/keepfold/browse/items.py": {
    "cognitive": 2,
-   "cyclomatic": 1,
    "long_functions": 1
   },
   "src/keepfold/browse/selftest.py": {
@@ -138,8 +137,7 @@
    "positional_args": 1
   },
   "src/keepfold/events.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
+   "cognitive": 3,
    "nested_blocks": 1,
    "positional_args": 2
   },
@@ -154,11 +152,8 @@
    "returns": 1
   },
   "src/keepfold/foldcache.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "nested_blocks": 2,
-   "positional_args": 5,
-   "returns": 1
+   "cognitive": 3,
+   "positional_args": 5
   },
   "src/keepfold/gpu/client.py": {
    "returns": 1
@@ -167,8 +162,7 @@
    "returns": 1
   },
   "src/keepfold/graph.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
+   "cognitive": 1
   },
   "src/keepfold/harvest.py": {
    "positional_args": 2
@@ -183,8 +177,6 @@
    "returns": 1
   },
   "src/keepfold/implicit.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
    "returns": 1
   },
   "src/keepfold/importers/notes.py": {
@@ -212,7 +204,6 @@
   },
   "src/keepfold/loops.py": {
    "cognitive": 1,
-   "cyclomatic": 1,
    "positional_args": 5
   },
   "src/keepfold/mcp_adapter.py": {
@@ -297,8 +288,7 @@
    "positional_args": 1
   },
   "src/keepfold/seal.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
+   "cognitive": 1
   },
   "src/keepfold/semantic/hit_slots.py": {
    "positional_args": 3
@@ -331,10 +321,6 @@
   },
   "src/keepfold/taint.py": {
    "cognitive": 1
-  },
-  "src/keepfold/textnorm.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
   },
   "src/keepfold/tonight.py": {
    "positional_args": 2

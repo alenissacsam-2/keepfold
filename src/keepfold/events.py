@@ -540,6 +540,67 @@ def _grow(prev: View, files, tomb: tombstone.Tombstone):
     return ([tomb.event(ev) for ev in tail] if tomb else tail), recs
 
 
+def _check_append(*, session, kind, source, fields, mode, key, predicted_p, grader) -> None:
+    """Every argument check of `EventLog.append`, in the order a caller meets them: shape of the
+    session, kind, source, mode, key, predicted_p, grader, fields, then secrets in the text."""
+    if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
+        raise invalid("session must be s_<ULID>, cli or import.")
+    if kind not in KINDS:
+        raise invalid(f"kind must be one of {', '.join(sorted(KINDS))}.")
+    if (kind == tombstone.KIND) != (session == tombstone.SESSION):  # the ledger stands apart
+        raise invalid("Only a forget writes redact events, and only to the redact session.")
+    if source not in SOURCES:
+        raise invalid(f"source must be one of {', '.join(sorted(SOURCES))}.")
+    if mode is not None and mode not in MODES:
+        raise invalid(f"mode must be one of {', '.join(sorted(MODES))}.")
+    if key is not None:
+        _check_text("key", key, 300)
+    if predicted_p is not None and (
+        isinstance(predicted_p, bool)
+        or not isinstance(predicted_p, (int, float))
+        or not 0 <= predicted_p <= 1
+    ):
+        raise invalid("predicted_p must be a number from 0 to 1.")
+    _check_grader(grader)
+    _check_fields(fields)
+    for s in _strings([fields, grader, key]):
+        scan_secrets(s)
+
+
+def _check_grader(grader) -> None:
+    """A grader holds only client and model, each a short clean text (or None)."""
+    if grader is None:
+        return
+    if not isinstance(grader, dict) or not set(grader) <= {"client", "model"}:
+        raise invalid("grader may hold only client and model.")
+    for name, value in grader.items():
+        if value is not None:
+            _check_text(f"grader.{name}", value, 300)
+
+
+def _new_event(eid, *, key, now, session, kind, source, mode, fields, predicted_p, grader) -> dict:
+    """The event dict in its field order (id, key, ts, day, session, kind, mode, source, the
+    caller's fields, predicted_p, grader, schema)."""
+    event = {
+        "id": eid,
+        "key": eid if key is None else key,
+        "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "day": local_day(now),
+        "session": session,
+        "kind": kind,
+    }
+    if mode is not None:
+        event["mode"] = mode
+    event["source"] = source
+    event.update(fields)
+    if predicted_p is not None:
+        event["predicted_p"] = float(predicted_p)
+    if grader is not None:
+        event["grader"] = grader
+    event["schema"] = 1
+    return event
+
+
 class EventLog:
     def __init__(self, vault: Vault):
         self.vault = vault
@@ -768,33 +829,16 @@ class EventLog:
         event_id: str | None = None,  # from `new_id`: a claim write's marker names it first
     ) -> dict:
         seams.check(self.vault.root, "write")  # before the key map, which returns old events
-        if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
-            raise invalid("session must be s_<ULID>, cli or import.")
-        if kind not in KINDS:
-            raise invalid(f"kind must be one of {', '.join(sorted(KINDS))}.")
-        if (kind == tombstone.KIND) != (session == tombstone.SESSION):  # the ledger stands apart
-            raise invalid("Only a forget writes redact events, and only to the redact session.")
-        if source not in SOURCES:
-            raise invalid(f"source must be one of {', '.join(sorted(SOURCES))}.")
-        if mode is not None and mode not in MODES:
-            raise invalid(f"mode must be one of {', '.join(sorted(MODES))}.")
-        if key is not None:
-            _check_text("key", key, 300)
-        if predicted_p is not None and (
-            isinstance(predicted_p, bool)
-            or not isinstance(predicted_p, (int, float))
-            or not 0 <= predicted_p <= 1
-        ):
-            raise invalid("predicted_p must be a number from 0 to 1.")
-        if grader is not None:
-            if not isinstance(grader, dict) or not set(grader) <= {"client", "model"}:
-                raise invalid("grader may hold only client and model.")
-            for name, value in grader.items():
-                if value is not None:
-                    _check_text(f"grader.{name}", value, 300)
-        _check_fields(fields)
-        for s in _strings([fields, grader, key]):
-            scan_secrets(s)
+        _check_append(
+            session=session,
+            kind=kind,
+            source=source,
+            fields=fields,
+            mode=mode,
+            key=key,
+            predicted_p=predicted_p,
+            grader=grader,
+        )
 
         now = now or eventclock.server_now(self._dir())
         now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
@@ -809,23 +853,18 @@ class EventLog:
                 # a copy (the cached event is shared), redacted as every read is
                 return _ledger(self._files(tombstone.SESSION)).event(old)
             eid = event_id or self.new_id(now)
-            event = {
-                "id": eid,
-                "key": eid if key is None else key,
-                "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "day": local_day(now),
-                "session": session,
-                "kind": kind,
-            }
-            if mode is not None:
-                event["mode"] = mode
-            event["source"] = source
-            event.update(fields)
-            if predicted_p is not None:
-                event["predicted_p"] = float(predicted_p)
-            if grader is not None:
-                event["grader"] = grader
-            event["schema"] = 1
+            event = _new_event(
+                eid,
+                key=key,
+                now=now,
+                session=session,
+                kind=kind,
+                source=source,
+                mode=mode,
+                fields=fields,
+                predicted_p=predicted_p,
+                grader=grader,
+            )
             if kind != tombstone.KIND:  # what a forget took is not written again either
                 event = tombstone.of(tombstone.ledger(self.vault)).event(event)
             self._write(event)
