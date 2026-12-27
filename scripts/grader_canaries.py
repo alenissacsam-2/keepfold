@@ -1,7 +1,7 @@
 """E-CANARY (E1.9): planted-wrong-answer canaries for the model that grades a student's answer.
 
   uv run python scripts/grader_canaries.py prompts OUTDIR   # writes OUTDIR/{A,B}.txt, key.json
-  uv run python scripts/grader_canaries.py score OUTDIR RESULT_FILE...  # RESULT_FILE = <model>_<arm>.txt
+  uv run python scripts/grader_canaries.py score OUTDIR RESULT_FILE...  # <model>_<arm>.txt
 
 A result file has one `id<TAB>verdict` line per item (verdict: correct, partial, wrong).
 Fixture: tests/fixtures/grader_canaries.jsonl (subject, planted, question, key, answer).
