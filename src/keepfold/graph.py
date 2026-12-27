@@ -278,20 +278,7 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
         lambda: index._q("SELECT count(*) FROM pages WHERE state = 0{nw}", (), "id")[0][0],
     )
     df = _df(index, sorted({k for _, k in held}))
-    mine: dict[str, list[tuple[int, str]]] = {}
-    for s, k in held:
-        if 2 <= (d := df[k]) <= DF_CAP and d < n:
-            mine.setdefault(s, []).append((d, k))
-    # a seed's rarest keys, until their pages add up to SEED_ROWS: a rare key weighs most and joins
-    # fewest rows, so a page that names hundreds of things costs no more than one that names few
-    use: dict[str, list[tuple[int, str]]] = {}
-    for s, ks in mine.items():
-        rows = 0
-        for d, k in sorted(ks):
-            if rows and rows + d - 1 > SEED_ROWS:
-                break
-            rows += d - 1
-            use.setdefault(s, []).append((d, k))
+    use = _rarest_keys(held, df, n)
     if not use:
         return out
     pages: dict[str, list[str]] = {}
@@ -305,13 +292,42 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
     own = set(seeds)
     one = math.log(n / 2)  # a name two pages share is a full bridge (p 1.0); a hub's is faint
     for s, ks in use.items():
-        p: dict[str, float] = {}
-        for d, k in ks:
-            w = math.log(n / d) / (d - 1)
-            for src in pages.get(k, ()):
-                if src not in own:
-                    p[src] = p.get(src, 0.0) + w
-        if p:
+        if p := _shared_weights(ks, pages, own, n):
             best = heapq.nsmallest(TOP, p.items(), key=lambda t: (-t[1], t[0]))
             out[s] = [(i, min(1.0, v / one)) for i, v in best]
     return out
+
+
+def _rarest_keys(
+    held: list, df: dict[str, int], n: int
+) -> dict[str, list[tuple[int, str]]]:
+    """Per seed the (df, key) pairs that count (2 <= df <= DF_CAP, df < n), rarest first, until
+    their pages add up to SEED_ROWS: a rare key weighs most and joins fewest rows, so a page
+    that names hundreds of things costs no more than one that names few."""
+    mine: dict[str, list[tuple[int, str]]] = {}
+    for s, k in held:
+        if 2 <= (d := df[k]) <= DF_CAP and d < n:
+            mine.setdefault(s, []).append((d, k))
+    use: dict[str, list[tuple[int, str]]] = {}
+    for s, ks in mine.items():
+        rows = 0
+        for d, k in sorted(ks):
+            if rows and rows + d - 1 > SEED_ROWS:
+                break
+            rows += d - 1
+            use.setdefault(s, []).append((d, k))
+    return use
+
+
+def _shared_weights(
+    ks: list[tuple[int, str]], pages: dict[str, list[str]], own: set[str], n: int
+) -> dict[str, float]:
+    """Page -> v for one seed: the sum of ln(N / df) / (df - 1) over the keys it shares, seeds
+    left out."""
+    p: dict[str, float] = {}
+    for d, k in ks:
+        w = math.log(n / d) / (d - 1)
+        for src in pages.get(k, ()):
+            if src not in own:
+                p[src] = p.get(src, 0.0) + w
+    return p
