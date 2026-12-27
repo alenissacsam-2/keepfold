@@ -414,3 +414,14 @@ def test_guard_allows_other_keepfold_commands(vault):
     on(vault)
     for c in ("keepfold find notes", "uv run keepfold --help", "keepfold_backup x"):
         assert call("Bash", vault, command=c) == ""
+
+
+def test_the_macos_case_fold_reaches_a_shell_command_text(vault, tmp_path, monkeypatch):
+    """On darwin `_norm` lower-cases the root, so the command text is lower-cased too (a mixed-case
+    temp path such as /private/var/.../T/... named in a command); run on any OS."""
+    monkeypatch.setattr(file_guard.sys, "platform", "darwin")
+    mixed = tmp_path / "MixedCase"
+    vault.rename(mixed)
+    on(mixed)
+    assert denied(call("PowerShell", None, command=f"git -C {mixed} log"))
+    assert denied(call("Bash", mixed, command=f"cat {mixed}/.keepfold/events.jsonl"))

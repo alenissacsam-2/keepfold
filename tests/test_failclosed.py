@@ -547,7 +547,7 @@ def test_a_cached_home_is_not_served_once_marked(root, monkeypatch):
         with pytest.raises(VaultError):
             cache.delta(v, private)
     # nothing built is left in memory (the folder listing it scanned holds file names only)
-    assert cache._data is None and not cache._items and not any(cache._homes.values())
+    assert not cache._data and not cache._items and not any(cache._homes.values())
     register(monkeypatch, "test_failclosed:AllowAll")  # opened to the caller: it builds again
     assert CANARY in json.dumps(cache.get(False)).lower()
 

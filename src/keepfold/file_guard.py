@@ -95,9 +95,14 @@ def enabled(cfg: dict) -> bool:
     return isinstance(g, dict) and g.get("file_reads") is True
 
 
+def _fold(s: str) -> str:
+    """`os.path.normcase`, and lower case on macOS too (its volumes fold case like Windows)."""
+    s = os.path.normcase(s)
+    return s.lower() if sys.platform == "darwin" else s
+
+
 def _norm(p) -> str:
-    s = os.path.normcase(str(Path(p).expanduser().resolve()))
-    return s.lower() if sys.platform == "darwin" else s  # macOS folds case like Windows does
+    return _fold(str(Path(p).expanduser().resolve()))
 
 
 def _under(p: str, d: str) -> bool:
@@ -216,7 +221,7 @@ def _guard_files() -> tuple[str, ...]:
 
 
 def _shell_hits(command: str, root: str, cwd: str) -> bool:
-    flat = os.path.normcase(command).replace("\\", "/")  # normcase turns / into \ on Windows
+    flat = _fold(command).replace("\\", "/")  # normcase turns / into \ on Windows
     if _KEEPFOLD_CLI.search(command) or (
         any(n in flat for n in ("file-guard.on", "config.yaml")) and _WRITE_WORD.search(flat)
     ):
