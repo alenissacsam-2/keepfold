@@ -187,13 +187,7 @@ class _Run:
                 self.size += os.fstat(fp.fileno()).st_size
                 if head.startswith(ENCRYPTED):
                     return self.note(self.unreadable, place, rel, "encrypted")
-                low = path.lower()
-                if low.endswith(".zip"):
-                    self.zip(place, rel, fp)
-                elif low.endswith(".gz"):
-                    self.stream(place, rel, gzip.GzipFile(fileobj=fp))
-                else:
-                    self.stream(place, rel, fp)
+                self._scan_contents(place, rel, path, fp)
             if head.startswith(SQLITE):
                 self.fts(place, rel, path)
         except FileNotFoundError:
@@ -209,6 +203,16 @@ class _Run:
                 rel,
                 "in use" if getattr(e, "winerror", 0) in (32, 33) else "unreadable",
             )
+
+    def _scan_contents(self, place: str, rel: str, path: str, fp) -> None:
+        """Stream the file by its extension: a zip per member, a gzip inflated, else raw."""
+        low = path.lower()
+        if low.endswith(".zip"):
+            self.zip(place, rel, fp)
+        elif low.endswith(".gz"):
+            self.stream(place, rel, gzip.GzipFile(fileobj=fp))
+        else:
+            self.stream(place, rel, fp)
 
     def zip(self, place: str, rel: str, fp) -> None:
         with zipfile.ZipFile(fp) as z:
