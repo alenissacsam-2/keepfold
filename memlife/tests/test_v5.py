@@ -122,3 +122,10 @@ def test_v5_is_deterministic_committed_and_verifies(v5):
 def test_v4_bytes_are_unchanged(v4):
     assert {p.name: p.read_bytes() for p in (DATA / "v4" / "dev").iterdir()} == v4
     assert json.loads(v4["MANIFEST.json"])["dataset_hash"] == V4_DEV_HASH
+
+
+def test_unplaceable_forget_raises_a_clear_error_not_stop_iteration():
+    # ml-mlym world 14 under this seed: the lesson's forget window has one free session, not three
+    seed = "memlife-sota-census-28dec-c"
+    with pytest.raises(ValueError, match="seed 'memlife-sota-census-28dec-c', form 'ml-mlym'"):
+        gen.World(seed, "ml-mlym", 14, 5)
