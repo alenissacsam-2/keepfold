@@ -411,6 +411,12 @@ def _parse_args() -> argparse.Namespace:
     ap.add_argument("--rare", default="off", help="E-RARE arms: off, B, C, comma separated")
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
     ap.add_argument(
+        "--time",
+        default="A",
+        choices=("A", "B", "C", "D"),
+        help="E-TIME arm: query.TIME_ARM for the whole run (docs/benchmarks/prereg/E-TIME.md)",
+    )
+    ap.add_argument(
         "--abs",
         choices=("all", "only", "none"),
         default="all",
@@ -504,11 +510,15 @@ def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str])
 def main() -> None:
     a = _parse_args()
     types = [t for t in a.types.split(",") if t]
+    from keepfold import query  # E-TIME: one arm per run, read once per query by the product
+
+    query.TIME_ARM = a.time
     with a.data.open(encoding="utf-8") as f:
         every = json.load(f)
     qs = sample(every, a.limit, a.seed, types, a.abs)
     del every
     res = _result(a, qs, _run_questions(a, qs), types)
+    res["time"] = a.time
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"longmemeval-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")
