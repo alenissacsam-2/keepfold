@@ -218,4 +218,6 @@ ignore_imports = [
     "keepfold.page_history -> keepfold.cli",
     "keepfold.prefetch -> keepfold.brain_mcp",
     "keepfold.sync_resolve -> keepfold.cli",
+    # shortcut: the state mover asks a running app to answer (a reused pid is not an app); move lifecycle.running_url into the core, then delete this line
+    "keepfold.localstate_move -> keepfold.app.server.lifecycle",
 ]
