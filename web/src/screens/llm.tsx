@@ -129,13 +129,28 @@ function Model({ d }: { d: Data }) {
   const chosen = sel === '' ? null : choices[Number(sel)] ?? null;
   const none = !chosen;
   // a picked model applies at once, with Undo in the toast (as the background model does); a refused pick puts the old one back
-  const pickModel = async (v: string) => {
-    const was = sel, next = choices[Number(v)];
-    setSel(v);
-    if (!next || !(await post('/api/llm/settings', { model: next.model, runner: next.runner }))) { setSel(was); return; }
-    const prev = choices[Number(was)];
-    toast(t('Saved.'), { kind: 'ok', ...(prev && { action: [t('Undo'), () => { setSel(was); void post('/api/llm/settings', { model: prev.model, runner: prev.runner }).then(reload); }] }) });
+  // the radio moves at once; the choice saves ~500 ms after the last change: one POST and one toast. `from` is the model before the first change, so Undo goes back to it.
+  const pend = useRef<{ from: string; v: string } | null>(null), timer = useRef(0);
+  const commit = async () => {
+    const p = pend.current;
+    if (!p) return;
+    pend.current = null;
+    clearTimeout(timer.current);
+    const next = choices[Number(p.v)];
+    if (p.v === p.from) return;
+    if (!next || !(await post('/api/llm/settings', { model: next.model, runner: next.runner }))) { setSel(p.from); return; }
+    const prev = choices[Number(p.from)];
+    toast(t('Saved.'), { kind: 'ok', ...(prev && { action: [t('Undo'), () => { setSel(p.from); void post('/api/llm/settings', { model: prev.model, runner: prev.runner }).then(reload); }] }) });
     void reload();
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => () => { if (pend.current) void commitRef.current(); }, []); // leaving inside the 500 ms still saves the pick
+  const pickModel = (v: string) => {
+    pend.current = { from: pend.current?.from ?? sel, v };
+    setSel(v);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void commitRef.current(), 500);
   };
   // an optional second model for imports and site descriptions, which run while you are away
   const names = [...new Set(choices.map((c) => c.model))];
