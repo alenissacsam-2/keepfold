@@ -6,6 +6,7 @@ arms, applies `page_weights`, then fills the result slots through the graph."""
 from __future__ import annotations
 
 import heapq
+import itertools
 import math
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ from functools import partial
 from operator import itemgetter
 from typing import NamedTuple
 
-from keepfold import alias_table, ann, cachedir, seams
+from keepfold import alias_table, ann, cachedir, graph, seams
 from keepfold._lazynp import lazy_np
 from keepfold.index import Index, fts_excluded
 from keepfold.index.scaled_hits import ScaledHits
@@ -37,6 +38,9 @@ __all__ = [
     "RANK_K",
     "_PRUNE",
     "RARE_ARM",
+    "PAIR_ARM",
+    "PAIR_TOP",
+    "PAIR_LIFT",
     "_top_ids",
     "_own_pages",
     "_rank",
@@ -117,6 +121,15 @@ _PRUNE = True  # the keyword-only `_rank` weighs hits best raw score first and s
 # cosine floor's cover rule (`keyword_arm.rare_pages`); "C": B and the best of them takes a place in
 # the top `limit` (`_reserve_rare`). Only a query whose cosine counts is touched.
 RARE_ARM = "off"
+# E-S18 (docs/benchmarks/prereg/E-S18.md): the two facts of a multi-hop question each hold only
+# some of its terms, so under the cosine floor neither passes the cover rule. "off" (today); "top":
+# of the PAIR_TOP best keyword pages, two that jointly hold MIN_KW_COVER of the terms both pass the
+# rule; "entity": the same, the partner a page that shares a rare name with it
+# (`hit_slots._entities`). With PAIR_LIFT such a page's cosine counts as the floor, so it ranks with
+# the pages that reach it. Only a query whose cosine counts is touched.
+PAIR_ARM = "off"
+PAIR_TOP = 4
+PAIR_LIFT = False
 
 
 def _top_ids(best: np.ndarray, ids: list, k: int) -> set[str]:
@@ -204,6 +217,7 @@ class _Scoring:
     needs_all_cosines: bool  # `explain` and "rrf" read every page's cosine
     can_prune: bool
     rare_pins: dict[str, float] = field(default_factory=dict)  # E-RARE: pinned page -> score
+    pair_pins: frozenset[str] = frozenset()  # E-S18: pages that pass the cover rule as a pair
     rare_reserve: bool = False  # E-RARE arm C: the best pinned page keeps a place in the top
 
 
@@ -333,6 +347,11 @@ def _start_scoring(
         if use_cos and RARE_ARM in ("B", "C")
         else {}
     )
+    pair = (
+        _pair_pins(index, plain or query, keyword_raw)
+        if use_cos and PAIR_ARM != "off"
+        else frozenset()
+    )
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
     shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
@@ -364,8 +383,21 @@ def _start_scoring(
         needs_all_cosines=explain is not None or fuse == "rrf",
         can_prune=_PRUNE and not use_cos and explain is None and fuse != "rrf",
         rare_pins=rare,
+        pair_pins=pair,
         rare_reserve=RARE_ARM == "C",
     )
+
+
+def _pair_pins(index: Index, query: str, keyword_raw: Mapping[str, float]) -> frozenset[str]:
+    """E-S18: the best PAIR_TOP keyword pages that pass the cover rule with a partner."""
+    best = [i for i, _ in itertools.islice(_best_first(keyword_raw), PAIR_TOP)]
+    partners = None
+    if PAIR_ARM == "entity" and best:
+        graph.ensure(index._store)
+        # one seed at a time: `_entities` never returns another seed of the same call
+        partners = {s: [p for p, _ in hit_slots._entities(index, [s])[s]] for s in best}
+    pages = keyword_arm.pair_pages(index, query, best, fusion_table.MIN_KW_COVER, partners)
+    return frozenset(pages)
 
 
 def _cosine_arm(index: Index, query: str, embed, save: bool) -> _CosineArm:
@@ -566,12 +598,20 @@ def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
     # under the floor a page is only a hit through a keyword match of most query terms,
     # so one shared common word ("best") is no hit, while an exact id or title still is
     pins = scoring.rare_pins  # E-RARE: a rare term's pages need no cover (empty unless RARE_ARM)
+    pair = scoring.pair_pins  # E-S18: a pair of pages that jointly cover the query (idem PAIR_ARM)
     cosine_kept = {i: c for i, c in cosine_raw.items() if c >= scoring.floor}
     keyword_kept = {
         i: v
         for i, v in scoring.keyword_raw.items()
-        if i in cosine_kept or i in unread or i in pins or cover.get(i, 0.0) >= min_cover
+        if i in cosine_kept
+        or i in unread
+        or i in pins
+        or i in pair
+        or cover.get(i, 0.0) >= min_cover
     }
+    if PAIR_LIFT:
+        for i in pair & keyword_kept.keys():
+            cosine_kept[i] = max(cosine_kept.get(i, 0.0), scoring.floor)
     phonetic_kept = {
         i: v
         for i, v in scoring.phonetic_raw.items()

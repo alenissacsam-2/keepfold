@@ -78,6 +78,9 @@ from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.vault import Vault
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling script's table
+import s18_consts
+
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "bench"
 BENCH = ROOT / ".bench"
@@ -292,9 +295,14 @@ def patched(name: str | None, floor: float | None = None):
 
 @contextlib.contextmanager
 def rare_arm(arm: str):
-    """E-RARE's arm ("off", "B", "C": semantic.rank.RARE_ARM) for the queries inside."""
+    """E-RARE's arm ("off", "B", "C": semantic.rank.RARE_ARM), or an E-S18 arm
+    (scripts/s18_consts.py), for the queries inside."""
     from keepfold.semantic import rank
 
+    if arm in s18_consts.ARMS:
+        with s18_consts.applied(arm):
+            yield
+        return
     old, rank.RARE_ARM = rank.RARE_ARM, arm
     try:
         yield
@@ -303,7 +311,10 @@ def rare_arm(arm: str):
 
 
 def arm_label(mode: str, arm: str) -> str:
-    """A run's label: the mode, and `+rareB` for an E-RARE arm (the arm "off" is unmarked)."""
+    """A run's label: the mode, and `+rareB` for an E-RARE arm, `+pair4l` for an E-S18 arm (the
+    arm "off" is unmarked)."""
+    if arm in s18_consts.ARMS:
+        return mode if arm == "default" else f"{mode}+{arm}"
     return mode if arm == "off" else f"{mode}+rare{arm}"
 
 

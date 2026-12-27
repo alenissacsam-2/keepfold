@@ -18,6 +18,8 @@ __all__ = [
     "_marks",
     "_phon_terms",
     "_cover",
+    "term_sets",
+    "pair_pages",
     "_keyword",
     "_phonetic",
     "_scaled",
@@ -201,13 +203,51 @@ def _cover(
     hits = (
         [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query, marks)]
         if phon
-        else [ids("fts", t) for t in query_words._terms(query)]
+        else term_sets(index, query)
     )
     n: dict[str, int] = {}
     for h in hits:
         for i in h:
             n[i] = n.get(i, 0) + 1
     return {i: c / len(hits) for i, c in n.items()}
+
+
+def term_sets(index: Index, query: str) -> list[set[str]]:
+    """The pages that hold each of the query's terms (`query_words._terms`), in term order."""
+    return [set(index.fts_ids(t)) if t else set() for t in query_words._terms(query)]
+
+
+def pair_pages(
+    index: Index,
+    query: str,
+    best: list[str],
+    min_cover: float,
+    partners: dict[str, list[str]] | None = None,
+) -> set[str]:
+    """E-S18: the pages of `best` (the top keyword hits) that hold, together with a partner, at
+    least `min_cover` of the query's terms; the partner counts too. The two facts of a multi-hop
+    question each hold only some of its terms, so neither passes the cover rule alone. A partner
+    is another page of `best`, or with `partners` ({page: pages that share a rare name with it})
+    one of those; each page must hold a term of the query that the other lacks, so a page whose
+    terms the other already holds is no pair."""
+    sets = term_sets(index, query)
+    if len(sets) < 2 or not best:
+        return set()
+    need = min_cover * len(sets)
+    held: dict[str, set[int]] = {}
+
+    def terms(i: str) -> set[int]:
+        if i not in held:
+            held[i] = {j for j, s in enumerate(sets) if i in s}
+        return held[i]
+
+    out: set[str] = set()
+    for p in best:
+        for q in best if partners is None else partners.get(p, ()):
+            tp, tq = terms(p), terms(q)
+            if q != p and tp - tq and tq - tp and len(tp | tq) >= need:
+                out |= {p, q}
+    return out
 
 
 def _keyword(index: Index, query: str) -> Mapping[str, float]:
