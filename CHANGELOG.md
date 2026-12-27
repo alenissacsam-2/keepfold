@@ -15,8 +15,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Stopwords for Bengali, Marathi and Urdu, so common function words no longer match pages.
 - The browse privacy filter covers 53 more adult sites.
 - Hindi and Malayalam text for the Remove page, the crash screen and the other new screens (machine drafts; corrections welcome).
+- `keepfold forget --dry-run` lists every place a forget would change and changes nothing.
+- The crash screen has a Copy crash report button.
 
 ### Changed
+
+- `keepfold backup --no-private` also drops lines in your own pages that name a private subject.
+- `keepfold forget` counts the files it could not read and reports them, instead of passing over them quietly.
+- A new backup is written, synced and checked before an older one is pruned.
+- Sync treats a damaged relay file as an error instead of crashing, reports bundles this device skipped, and skips a bad bundle without stopping the rest.
+- `/pair` with no live code gets no reply and is counted.
+- Automated contrast tests cover text, large text and form edges, in day and night.
 
 - Setup and Backup buttons that start a job wait for the running job and name the job that blocks them. Home's job refusals name the blocking job too.
 - The timed paper keeps running when you move to another page.
@@ -39,9 +48,17 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A topic dimmed by a filter keeps its dot at full colour, and its name fades instead.
 - Web page clean-up hides text that a simple rule in the page's own style blocks hides.
 - A vector batch skips rows whose page file was removed while it was being embedded.
+- A repeated keyed write in the same run returns its first result.
+- A forget finds a name whichever Unicode form (composed or decomposed) it was typed in.
+- Pairing no longer reads a JSON `true` as a vault format version.
 
 ### Security
 
+- `keepfold restore` never unpacks a zip's git config, hooks or info folder; Keepfold writes its own, so a crafted backup cannot run code at the next commit.
+- The guard blocks a coding agent's shell from running `keepfold guard`, `backup`, `export` or `restore`.
+- The file guard reads a note's whole front matter (up to 1 MiB) before deciding it is private, so a late `private:` line counts; front matter that never closes counts as private.
+- A raw text read is capped in size, and a private page of any kind hides the raw file it names.
+- The share-link token is redacted from the access log.
 - Secret files under the Keepfold folder (the brain key and the app settings file) get an owner-only permission list on Windows when written; `keepfold doctor` checks them.
 - The app's key is split: a wake token stored in the app settings file, and a session token kept only in memory.
 - Claim lines of the `me/` pages are written event first with a line-hash check, so a crash between the two cannot leave a line that looks typed.
