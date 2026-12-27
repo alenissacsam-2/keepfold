@@ -1,4 +1,4 @@
-"""E1.4 bench: what does each block of keepfold_prime add, and does a lexical pruning arm help?
+"""Prime bench: what does each block of keepfold_prime add, and does a lexical pruning arm help?
 
 Prereg: docs/benchmarks/prereg/E1-4.md. Three benches, one fact-coverage metric each (no model
 reads the prime, so "adherence" is measured as coverage: the planted facts or gold page ids that
@@ -10,7 +10,7 @@ are present in the prime text):
 * `bench`: tests/fixtures/bench, 1,018 made-up documents, bm25 only. Unit = a question whose gold
   (rel == 2) is non-empty. Coverage = share of its gold ids named in the prime text. Fit = even
   index of questions.jsonl; held-out = odd index plus heldout.jsonl.
-* `memlife`: memlife v5 worlds. Unit = a scorable question (S1, S4, S17, S20) with required
+* `memlife`: memlife v5 worlds. Unit = a scorable question (four strata, see SCORABLE) with required
   evidence. Coverage = share of required evidence pages / playbooks named in the prime text.
   Fit = the `-1` and `-2` dev worlds; held-out = dev `-3`, `-4` and the held-out worlds.
 
@@ -21,7 +21,7 @@ every arm: each arm asks the dry prime (`_prime_select(save=False)`), which writ
 
     uv run python scripts/bench_prime_ablate.py run --bench loop --split fit --out R.json
     uv run python scripts/bench_prime_ablate.py census --bench memlife --worlds DIR
-    uv run python scripts/bench_prime_ablate.py report R.json [R2.json ...]
+    uv run python scripts/bench_prime_ablate.py report R.json [more.json ...]
 """
 
 from __future__ import annotations
@@ -196,15 +196,22 @@ def run_loop(arms: list[str], split: str) -> dict[str, dict]:
             k = Keepfold(v)
             k.over_mcp, k.sessions.client = True, L.CLIENT
             for i, case in cases:
-                for a in arms:
-                    with arm(a):
-                        ctx = "\n\n".join(k._prime_select(case["prompt"], save=False)[0])
-                    folded = ctx.casefold()
-                    got = sum(f.casefold() in folded for f in case["must"]) + sum(
-                        f"[[{r}]]" in ctx for r in case["related"]
-                    )
-                    n = len(case["must"]) + len(case["related"])
-                    out[a][f"{name}:{i}"] = {"cov": got / n, "chars": len(ctx)}
+                for a, rec in _loop_case(k, case, arms).items():
+                    out[a][f"{name}:{i}"] = rec
+    return out
+
+
+def _loop_case(k, case: dict, arms: list[str]) -> dict[str, dict]:
+    """One loop case through every arm: {arm: {cov, chars}}."""
+    out = {}
+    for a in arms:
+        with arm(a):
+            ctx = "\n\n".join(k._prime_select(case["prompt"], save=False)[0])
+        folded = ctx.casefold()
+        got = sum(f.casefold() in folded for f in case["must"]) + sum(
+            f"[[{r}]]" in ctx for r in case["related"]
+        )
+        out[a] = {"cov": got / (len(case["must"]) + len(case["related"])), "chars": len(ctx)}
     return out
 
 
@@ -229,7 +236,6 @@ def run_bench(arms: list[str], split: str) -> dict[str, dict]:
     else:
         qs = bs.load("questions.jsonl") + bs.load("heldout.jsonl")
     qs = [q for q in qs if any(r == 2 for r in q["rel"].values())]
-    out: dict[str, dict] = {a: {} for a in arms}
     with tempfile.TemporaryDirectory(prefix="keepfold-ablate-", ignore_cleanup_errors=True) as tmp:
         idx = bs.make_vault(Path(tmp) / "vault", docs)
         old = semantic.load_embedder
@@ -238,18 +244,21 @@ def run_bench(arms: list[str], split: str) -> dict[str, dict]:
             with bs.patched(None):
                 k = Keepfold(Vault(Path(tmp) / "vault"))
                 k.sessions.clock = lambda: bs.NOW
-                for q in qs:
-                    gold = {i for i, r in q["rel"].items() if r == 2}
-                    for a in arms:
-                        with arm(a):
-                            ctx = "\n\n".join(k._prime_select(q["q"], save=False)[0])
-                        out[a][q["id"]] = {
-                            "cov": len(gold & ids_in(ctx)) / len(gold),
-                            "chars": len(ctx),
-                        }
+                return _ask_all(k, qs, arms)
         finally:
             semantic.load_embedder = old
-        del idx
+            del idx
+
+
+def _ask_all(k, qs: list[dict], arms: list[str]) -> dict[str, dict]:
+    """Every question through every arm's dry prime: {arm: {question id: {cov, chars}}}."""
+    out: dict[str, dict] = {a: {} for a in arms}
+    for q in qs:
+        gold = {i for i, r in q["rel"].items() if r == 2}
+        for a in arms:
+            with arm(a):
+                ctx = "\n\n".join(k._prime_select(q["q"], save=False)[0])
+            out[a][q["id"]] = {"cov": len(gold & ids_in(ctx)) / len(gold), "chars": len(ctx)}
     return out
 
 
@@ -373,7 +382,31 @@ def report(paths: list[Path]) -> None:
                 print(
                     f"{name:42s} diff {c['diff']:+.4f} [{c['lo']:+.4f},{c['hi']:+.4f}] "
                     f"cov {c['full_cov']:.3f}->{c['arm_cov']:.3f} chars {c['chars_change']:+.1%}"
+                    + ("  NOOP" if c["lo"] >= -EQUIV and c["hi"] <= EQUIV else "")
                 )
+
+
+def table(folder: Path) -> None:
+    """Markdown rows: each arm's coverage difference [LB, UB] per bench and split in `folder`
+    (files `<bench>-<split>.json`), NOOP marked, then the characters change."""
+    docs = {
+        p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))
+    }
+    names = list(next(iter(docs.values()))["arms"])[1:]
+    print("| arm | " + " | ".join(docs) + " |")
+    print("|---|" + "---|" * len(docs))
+    for name in names:
+        cells = []
+        for doc in docs.values():
+            if name not in doc["arms"]:
+                cells.append("-")
+                continue
+            c = compare(doc["arms"], name)
+            noop = " NOOP" if c["lo"] >= -EQUIV and c["hi"] <= EQUIV else ""
+            span = f"{c['diff']:+.3f} [{c['lo']:+.3f}, {c['hi']:+.3f}]"
+            cells.append(f"{span}, {c['chars_change']:+.0%} ch{noop}")
+        print(f"| {name} | " + " | ".join(cells) + " |")
+    print("| n units | " + " | ".join(str(len(d["arms"]["full"])) for d in docs.values()) + " |")
 
 
 # ---- cli ------------------------------------------------------------------------------------
@@ -390,9 +423,14 @@ def main(argv=None) -> int:
         p.add_argument("--limit-worlds", type=int, default=0)
         p.add_argument("--arms", default="full")
         p.add_argument("--out", type=Path)
+    t = sub.add_parser("table")
+    t.add_argument("folder", type=Path)
     r = sub.add_parser("report")
     r.add_argument("files", type=Path, nargs="+")
     args = ap.parse_args(argv)
+    if args.cmd == "table":
+        table(args.folder)
+        return 0
     if args.cmd == "report":
         report(args.files)
         return 0

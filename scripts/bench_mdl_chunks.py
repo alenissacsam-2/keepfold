@@ -1,4 +1,4 @@
-"""E1.3 bench: chunks cut at minimum-description-length topic shifts against today's windows.
+"""Chunk bench: chunks cut at minimum-description-length topic shifts against today's windows.
 
 Prereg: docs/benchmarks/prereg/E1-3.md. The product chunker (`semantic.chunking._chunks`) is
 swapped inside this process only; nothing here is product code. Arms: `base` (today's chunker),
@@ -70,37 +70,49 @@ def _words(s: str) -> list[str]:
     return [w for w in WORD_RE.findall(s.lower()) if len(w) > 2 and w not in STOPWORDS]
 
 
+def _add_words(counts: Counter, words: list[str]) -> float:
+    """Count `words` into `counts`; the change of sum c log2 c."""
+    delta = 0.0
+    for w in words:
+        c = counts[w]
+        delta += (c + 1) * math.log2(c + 1) - (c * math.log2(c) if c else 0.0)
+        counts[w] = c + 1
+    return delta
+
+
+def _segments(i, toks, lens, lo, hi):
+    """(end, code length) of every chunk that starts at unit `i` and fits the size bounds: its
+    unigram code length N log2 N - sum c log2 c plus the parameter cost 0.5 V log2 (N + 1)."""
+    n = len(toks)
+    counts: Counter = Counter()
+    total = chars = 0
+    s_clogc = 0.0
+    for j in range(i, n):
+        s_clogc += _add_words(counts, toks[j])
+        total += len(toks[j])
+        chars += lens[j]
+        if chars > hi and j > i:
+            return
+        if chars >= lo or j + 1 == n:
+            data = (total * math.log2(total) - s_clogc) if total else 0.0
+            yield j + 1, data + 0.5 * len(counts) * math.log2(total + 1)
+
+
 def mdl_cuts(
     toks: list[list[str]], lens: list[int], lam: float, lo: int = MIN_CHARS, hi: int = MAX_CHARS
 ) -> list[int]:
     """The unit indexes where a new chunk starts (0 first). Minimises, over every segmentation
     into chunks of `lo`..`hi` characters (the last may be shorter), the sum per chunk of its
-    unigram code length N log2 N - sum c log2 c plus a parameter cost 0.5 V log2 (N + 1)
-    (V = its distinct words), plus `lam` bits per chunk."""
+    code length (`_segments`) plus `lam` bits per chunk."""
     n = len(toks)
     best, back = [math.inf] * (n + 1), [0] * (n + 1)
     best[0] = 0.0
     for i in range(n):
         if best[i] == math.inf:
             continue
-        counts: Counter = Counter()
-        total = chars = 0
-        s_clogc = 0.0
-        for j in range(i, n):
-            for w in toks[j]:
-                c = counts[w]
-                s_clogc += (c + 1) * math.log2(c + 1) - (c * math.log2(c) if c else 0.0)
-                counts[w] = c + 1
-                total += 1
-            chars += lens[j]
-            if chars > hi and j > i:
-                break
-            if chars < lo and j + 1 < n:
-                continue
-            data = (total * math.log2(total) - s_clogc) if total else 0.0
-            cost = best[i] + data + 0.5 * len(counts) * math.log2(total + 1) + lam
-            if cost < best[j + 1]:
-                best[j + 1], back[j + 1] = cost, i
+        for end, cost in _segments(i, toks, lens, lo, hi):
+            if best[i] + cost + lam < best[end]:
+                best[end], back[end] = best[i] + cost + lam, i
     cuts, j = [], n
     while j > 0:
         j = back[j]
