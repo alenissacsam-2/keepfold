@@ -797,6 +797,15 @@
     ],
     "plural": false
   },
+  "Advanced": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Advanced: profiles and history": {
     "where": [
       "app"
@@ -3696,16 +3705,6 @@
     ],
     "files": [
       "src/shell/Dock.tsx"
-    ],
-    "plural": false
-  },
-  "Ctrl K": {
-    "where": [
-      "app",
-      "dash"
-    ],
-    "files": [
-      "src/shell/Sidebar.tsx"
     ],
     "plural": false
   },
@@ -10364,15 +10363,6 @@
     ],
     "plural": false
   },
-  "No model ran; your notes stay here.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/chat.tsx"
-    ],
-    "plural": false
-  },
   "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
     "where": [
       "app"
@@ -12676,7 +12666,7 @@
     ],
     "plural": false
   },
-  "Pick a model above, then Save choice; Load starts an LM Studio model and Test checks that it answers. {link}": {
+  "Pick a model above; it is saved at once. Load starts an LM Studio model and Test checks that it answers. {link}": {
     "where": [
       "app"
     ],
@@ -13526,7 +13516,8 @@
   },
   "Reload": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ErrorBoundary.tsx"
@@ -14304,7 +14295,8 @@
   },
   "Run keepfold app again to reopen it.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/api.ts"
@@ -14494,15 +14486,6 @@
       "src/dash/home/ExportOffer.tsx",
       "src/makers.tsx",
       "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
-  "Save choice": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -15988,7 +15971,8 @@
   },
   "Something went wrong.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ErrorBoundary.tsx"
@@ -16982,6 +16966,15 @@
     ],
     "plural": false
   },
+  "Test {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
   "Test: {name}": {
     "where": [
       "app"
@@ -17054,7 +17047,8 @@
   },
   "The Keepfold app has stopped. {reopen}": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/api.ts"
@@ -17777,7 +17771,8 @@
   },
   "This page lost its key. {reopen}": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/api.ts"
@@ -20617,7 +20612,8 @@
   },
   "Your notes are safe.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ErrorBoundary.tsx"
