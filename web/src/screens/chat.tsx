@@ -208,10 +208,10 @@ function Chat({ d }: { d: ChatData }) {
       </div>
       <aside className="chat-side" id="chat-side">
         {used && <UsedPages used={used} />}
-        {lastBot?.quiet && !s.busy && (
+        {lastBot?.quiet && !lastBot.off && !s.busy && (
           <Tile className="chat-priv" id="chat-quiet">
             <p><Icon icon={Lock} size={18} />{t('Nothing left this computer')}</p>
-            <span className="soft">{lastBot.off ? t('No model ran; your notes stay here.') : t('The model runs here; your notes stay here.')}</span>
+            <span className="soft">{t('The model runs here; your notes stay here.')}</span>
           </Tile>
         )}
         <PastChats chats={chats} id={s.id} />
