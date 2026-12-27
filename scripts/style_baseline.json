@@ -48,10 +48,6 @@
   "src/keepfold/ask.py": {
    "positional_args": 2
   },
-  "src/keepfold/askfile.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
-  },
   "src/keepfold/brain_mcp.py": {
    "cognitive": 1
   },
@@ -115,9 +111,7 @@
    "cognitive": 1
   },
   "src/keepfold/correct.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1
+   "cognitive": 1
   },
   "src/keepfold/cram.py": {
    "cognitive": 1
@@ -303,8 +297,7 @@
    "cognitive": 2
   },
   "src/keepfold/receipts.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
+   "cognitive": 1
   },
   "src/keepfold/redteam.py": {
    "long_functions": 2,
@@ -425,10 +418,6 @@
    "cognitive": 2,
    "nested_blocks": 2
   },
-  "src/keepfold/webrobots.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
-  },
   "src/keepfold/where.py": {
    "cognitive": 2,
    "cyclomatic": 1
@@ -437,10 +426,6 @@
    "cognitive": 2,
    "cyclomatic": 1,
    "positional_args": 1
-  },
-  "src/keepfold/zotero.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
   },
   "web/src/App.tsx": {
    "long_functions": 1

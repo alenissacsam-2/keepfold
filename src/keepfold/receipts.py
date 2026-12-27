@@ -22,7 +22,7 @@ from keepfold import undo
 from keepfold.events import KINDS, EventLog, local_day, parse_ts
 from keepfold.render import plain
 from keepfold.titles import display_title
-from keepfold.vault import VaultError
+from keepfold.vault import Vault, VaultError
 
 WINDOW = timedelta(minutes=1)
 UNDO_FOR = 3600  # seconds: the toast's Undo; the feed's has no limit
@@ -79,37 +79,71 @@ def pages(vault, e: dict) -> list[str]:
     """The vault files (relative) an event's write names: a change's page (inbox.md for an
     inbox line or a proposal, the hubs of a set_topics), a saved chat's pages, a night item's
     page and hubs."""
+    out = [*_change_pages(vault, e), *_chat_pages(vault, e), *_undo_pages(vault, e)]
+    return list(dict.fromkeys(out))
+
+
+def _note_paths(vault: Vault, kind: str, nid: str) -> list[str]:
+    """The path of a note of `kind` as a list of one; empty when the vault refuses the id."""
+    with contextlib.suppress(VaultError, ValueError):
+        return [_rel(vault, vault.path_for(kind, nid))]
+    return []
+
+
+def _record_paths(vault: Vault, nid: str) -> list[str]:
+    """The page of a record as a list of one; empty when the vault refuses the id."""
     from keepfold.night import record
 
-    p, out = _payload(e), []
+    with contextlib.suppress(VaultError, ValueError):
+        return [_rel(vault, record.page_path(vault, nid))]
+    return []
 
-    def add(kind, nid):
-        with contextlib.suppress(VaultError, ValueError):
-            out.append(_rel(vault, vault.path_for(kind, nid)))
 
-    def page(nid):
-        with contextlib.suppress(VaultError, ValueError):
-            out.append(_rel(vault, record.page_path(vault, nid)))
+def _change_pages(vault: Vault, e: dict) -> list[str]:
+    """A change's pages: inbox.md for an inbox line or proposal, its note, a set_topics' hubs."""
+    c = _payload(e).get("change") if e.get("kind") == "change" else None
+    if not isinstance(c, dict):
+        return []
+    out: list[str] = []
+    if c.get("tool") == "propose" or c.get("note_type") == "fleeting":
+        out.append("inbox.md")
+    if isinstance(c.get("kind"), str) and isinstance(c.get("id"), str):
+        out += _note_paths(vault, c["kind"], c["id"])
+    if c.get("op") == "set_topics" and isinstance(c.get("target"), str):
+        out += _topic_paths(vault, c["target"])
+    return out
 
-    c = p.get("change") if e.get("kind") == "change" else None
-    if isinstance(c, dict):
-        if c.get("tool") == "propose" or c.get("note_type") == "fleeting":
-            out.append("inbox.md")
-        if isinstance(c.get("kind"), str) and isinstance(c.get("id"), str):
-            add(c["kind"], c["id"])
-        if c.get("op") == "set_topics" and isinstance(c.get("target"), str):
-            for h in c["target"].split(","):
-                if h.strip():
-                    page(h.strip())
-    for nid in p.get("pages") or () if p.get("kind") == "chat_saved" else ():
+
+def _topic_paths(vault: Vault, target: str) -> list[str]:
+    """The hub pages a set_topics names: its comma-separated ids, blank ones skipped."""
+    out: list[str] = []
+    for h in target.split(","):
+        if h.strip():
+            out += _record_paths(vault, h.strip())
+    return out
+
+
+def _chat_pages(vault: Vault, e: dict) -> list[str]:
+    """The pages of a chat an import saved, one per id it names."""
+    p = _payload(e)
+    if p.get("kind") != "chat_saved":
+        return []
+    out: list[str] = []
+    for nid in p.get("pages") or ():
         if isinstance(nid, str):
-            page(nid)
+            out += _record_paths(vault, nid)
+    return out
+
+
+def _undo_pages(vault: Vault, e: dict) -> list[str]:
+    """The pages an undoable write or a night item names: its page, hubs and previous hubs."""
+    out: list[str] = []
     for it in undo.items(e):
-        page(it["page"])
+        out += _record_paths(vault, it["page"])
         for h in (*(it.get("hubs") or ()), *(it.get("prev") or ())):
             if isinstance(h, str):
-                page(h)
-    return list(dict.fromkeys(out))
+                out += _record_paths(vault, h)
+    return out
 
 
 def _chat_title(vault, p: dict) -> str | None:

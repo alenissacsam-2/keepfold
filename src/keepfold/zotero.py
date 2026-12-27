@@ -148,61 +148,14 @@ def records(d: Path) -> dict[str, tuple[str, dict]]:
 
 
 def _read(con: sqlite3.Connection, d: Path) -> list[dict]:
-    q = con.execute
-    items = q(f"""SELECT i.itemID, i.key, t.typeName, i.dateAdded FROM items i
-        JOIN itemTypesCombined t ON t.itemTypeID = i.itemTypeID
-        JOIN libraries l ON l.libraryID = i.libraryID
-        WHERE l.type = 'user' AND t.typeName != 'annotation' AND i.itemID NOT IN ({_TRASH})
-        AND i.itemID NOT IN (SELECT itemID FROM itemNotes WHERE parentItemID IS NOT NULL)
-        AND i.itemID NOT IN (SELECT itemID FROM itemAttachments WHERE parentItemID IS NOT NULL)
-        ORDER BY i.itemID""").fetchall()
-    fields: dict[int, dict] = {}
-    # a type's own field (a case's name) under its base field's name (title)
-    for iid, name, value in q("""SELECT d.itemID, COALESCE(bf.fieldName, f.fieldName), v.value
-            FROM itemData d JOIN items i ON i.itemID = d.itemID
-            JOIN fieldsCombined f ON f.fieldID = d.fieldID
-            JOIN itemDataValues v ON v.valueID = d.valueID
-            LEFT JOIN baseFieldMappingsCombined b
-                ON b.itemTypeID = i.itemTypeID AND b.fieldID = d.fieldID
-            LEFT JOIN fieldsCombined bf ON bf.fieldID = b.baseFieldID"""):
-        if name in _FIELDS and value is not None:
-            fields.setdefault(iid, {}).setdefault(name, str(value).strip())
-    people: dict[int, list[str]] = {}
-    for iid, first, last, mode in q("""SELECT c.itemID, r.firstName, r.lastName, r.fieldMode
-            FROM itemCreators c JOIN creators r ON r.creatorID = c.creatorID
-            ORDER BY c.itemID, c.orderIndex"""):
-        name = (last or "") if mode == 1 else f"{first or ''} {last or ''}"
-        if name := " ".join(name.split()):
-            people.setdefault(iid, []).append(name)
-    tags: dict[int, list[str]] = {}
-    for iid, name in q("""SELECT it.itemID, t.name FROM itemTags it
-            JOIN tags t ON t.tagID = it.tagID ORDER BY t.name"""):
-        tags.setdefault(iid, []).append(name)
-    notes: dict[int, list[str]] = {}
-    for iid, parent, html, head in q(f"""SELECT n.itemID, n.parentItemID, n.note, n.title
-            FROM itemNotes n JOIN items i ON i.itemID = n.itemID
-            JOIN itemTypesCombined t ON t.itemTypeID = i.itemTypeID
-            WHERE t.typeName = 'note' AND n.itemID NOT IN ({_TRASH}) ORDER BY n.itemID"""):
-        if text := html_text(html or "").strip():
-            notes.setdefault(parent or iid, []).append(text)
-            if parent is None and (head or "").strip():  # a standalone note: its first line
-                fields.setdefault(iid, {}).setdefault("title", head.strip())
-    files: dict[int, list[tuple[int, list]]] = {}  # parent -> (attachment, [path, mtime, size])
-    for aid, parent, mode, path, key in q(f"""SELECT a.itemID, a.parentItemID, a.linkMode,
-            a.path, i.key FROM itemAttachments a JOIN items i ON i.itemID = a.itemID
-            WHERE a.itemID NOT IN ({_TRASH}) ORDER BY a.itemID"""):
-        if (f := _file(d, mode, path or "", key)) is not None:
-            files.setdefault(parent or aid, []).append((aid, f))
-    marks: dict[int, list[list]] = {}
-    if q("SELECT 1 FROM sqlite_master WHERE name = 'itemAnnotations'").fetchone():
-        for att, kind, text, comment, page in q(f"""SELECT a.parentItemID, a.type, a.text,
-                a.comment, a.pageLabel FROM itemAnnotations a
-                WHERE a.itemID NOT IN ({_TRASH}) ORDER BY a.parentItemID, a.sortIndex"""):
-            text = " ".join((text or "").split()) if kind in _MARKED else ""
-            if text or (comment or "").strip():
-                marks.setdefault(att, []).append(
-                    [page or "", text, " ".join((comment or "").split())]
-                )
+    """One record per top-level item of the owner's library, joining each step's read by item id."""
+    items = _read_items(con)
+    fields = _read_fields(con)
+    people = _read_people(con)
+    tags = _read_tags(con)
+    notes = _read_notes(con, fields)  # after the fields: a note's title only fills a gap
+    files = _read_files(con, d)
+    marks = _read_marks(con)
     out = []
     for iid, key, kind, added in items:
         f = fields.get(iid, {})
@@ -222,6 +175,100 @@ def _read(con: sqlite3.Connection, d: Path) -> list[dict]:
             }
         )
     return out
+
+
+def _read_items(con: sqlite3.Connection) -> list[tuple[int, str, str, str | None]]:
+    """(item id, key, type name, date added) of each top-level item, in id order."""
+    return con.execute(f"""SELECT i.itemID, i.key, t.typeName, i.dateAdded FROM items i
+        JOIN itemTypesCombined t ON t.itemTypeID = i.itemTypeID
+        JOIN libraries l ON l.libraryID = i.libraryID
+        WHERE l.type = 'user' AND t.typeName != 'annotation' AND i.itemID NOT IN ({_TRASH})
+        AND i.itemID NOT IN (SELECT itemID FROM itemNotes WHERE parentItemID IS NOT NULL)
+        AND i.itemID NOT IN (SELECT itemID FROM itemAttachments WHERE parentItemID IS NOT NULL)
+        ORDER BY i.itemID""").fetchall()
+
+
+def _read_fields(con: sqlite3.Connection) -> dict[int, dict[str, str]]:
+    """Item id -> its _FIELDS values; the first value of a field wins."""
+    fields: dict[int, dict[str, str]] = {}
+    # a type's own field (a case's name) under its base field's name (title)
+    for iid, name, value in con.execute("""SELECT d.itemID, COALESCE(bf.fieldName, f.fieldName),
+            v.value
+            FROM itemData d JOIN items i ON i.itemID = d.itemID
+            JOIN fieldsCombined f ON f.fieldID = d.fieldID
+            JOIN itemDataValues v ON v.valueID = d.valueID
+            LEFT JOIN baseFieldMappingsCombined b
+                ON b.itemTypeID = i.itemTypeID AND b.fieldID = d.fieldID
+            LEFT JOIN fieldsCombined bf ON bf.fieldID = b.baseFieldID"""):
+        if name in _FIELDS and value is not None:
+            fields.setdefault(iid, {}).setdefault(name, str(value).strip())
+    return fields
+
+
+def _read_people(con: sqlite3.Connection) -> dict[int, list[str]]:
+    """Item id -> its creators' names in order; a single-field creator keeps its last name."""
+    people: dict[int, list[str]] = {}
+    for iid, first, last, mode in con.execute("""SELECT c.itemID, r.firstName, r.lastName,
+            r.fieldMode
+            FROM itemCreators c JOIN creators r ON r.creatorID = c.creatorID
+            ORDER BY c.itemID, c.orderIndex"""):
+        name = (last or "") if mode == 1 else f"{first or ''} {last or ''}"
+        if name := " ".join(name.split()):
+            people.setdefault(iid, []).append(name)
+    return people
+
+
+def _read_tags(con: sqlite3.Connection) -> dict[int, list[str]]:
+    """Item id -> its tag names, sorted."""
+    tags: dict[int, list[str]] = {}
+    for iid, name in con.execute("""SELECT it.itemID, t.name FROM itemTags it
+            JOIN tags t ON t.tagID = it.tagID ORDER BY t.name"""):
+        tags.setdefault(iid, []).append(name)
+    return tags
+
+
+def _read_notes(con: sqlite3.Connection, fields: dict[int, dict[str, str]]) -> dict[int, list[str]]:
+    """Parent item id (or the note itself, when standalone) -> its note texts; a standalone
+    note's first line also fills its title in `fields`."""
+    notes: dict[int, list[str]] = {}
+    for iid, parent, html, head in con.execute(f"""SELECT n.itemID, n.parentItemID, n.note,
+            n.title
+            FROM itemNotes n JOIN items i ON i.itemID = n.itemID
+            JOIN itemTypesCombined t ON t.itemTypeID = i.itemTypeID
+            WHERE t.typeName = 'note' AND n.itemID NOT IN ({_TRASH}) ORDER BY n.itemID"""):
+        if text := html_text(html or "").strip():
+            notes.setdefault(parent or iid, []).append(text)
+            if parent is None and (head or "").strip():  # a standalone note: its first line
+                fields.setdefault(iid, {}).setdefault("title", head.strip())
+    return notes
+
+
+def _read_files(con: sqlite3.Connection, d: Path) -> dict[int, list[tuple[int, list]]]:
+    """Parent item id (or the attachment itself, when standalone) -> (attachment id,
+    [path, mtime, size]) of each file found on this computer."""
+    files: dict[int, list[tuple[int, list]]] = {}
+    for aid, parent, mode, path, key in con.execute(f"""SELECT a.itemID, a.parentItemID,
+            a.linkMode, a.path, i.key FROM itemAttachments a JOIN items i ON i.itemID = a.itemID
+            WHERE a.itemID NOT IN ({_TRASH}) ORDER BY a.itemID"""):
+        if (f := _file(d, mode, path or "", key)) is not None:
+            files.setdefault(parent or aid, []).append((aid, f))
+    return files
+
+
+def _read_marks(con: sqlite3.Connection) -> dict[int, list[list]]:
+    """Attachment id -> [page, text, comment] of each highlight, underline or comment; empty
+    before Zotero 6, which has no itemAnnotations table."""
+    marks: dict[int, list[list]] = {}
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'itemAnnotations'").fetchone():
+        for att, kind, text, comment, page in con.execute(f"""SELECT a.parentItemID, a.type,
+                a.text, a.comment, a.pageLabel FROM itemAnnotations a
+                WHERE a.itemID NOT IN ({_TRASH}) ORDER BY a.parentItemID, a.sortIndex"""):
+            text = " ".join((text or "").split()) if kind in _MARKED else ""
+            if text or (comment or "").strip():
+                marks.setdefault(att, []).append(
+                    [page or "", text, " ".join((comment or "").split())]
+                )
+    return marks
 
 
 def _file(d: Path, mode: int | None, path: str, key: str) -> list | None:
