@@ -90,13 +90,22 @@ def read_capped(path: Path, cap: int) -> bytes | None:
     return data
 
 
+def loads(data: bytes | str):
+    """`json.loads`, but a document nested too deep is a ValueError like any other bad one (not a
+    RecursionError that would stop a whole sync round)."""
+    try:
+        return json.loads(data)
+    except RecursionError:
+        raise ValueError("nested too deep") from None
+
+
 def read_json(path: Path, cap: int) -> dict | None:
     """A JSON object from the relay, None when missing; `relay_file_damaged` when it is not one."""
     data = read_capped(path, cap)
     if data is None:
         return None
     try:
-        doc = json.loads(data)
+        doc = loads(data)
     except ValueError:
         doc = None
     if not isinstance(doc, dict):

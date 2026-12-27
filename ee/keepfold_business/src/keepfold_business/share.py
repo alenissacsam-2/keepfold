@@ -64,7 +64,7 @@ def _note(root, action: str, actor: str, via: str, row: dict | None = None, **me
     space, ids = None, ()
     if row:
         space, ids = row["space"], [row["page"]]
-        if not audit._SPACE.match(space):
+        if not audit._SPACE.fullmatch(space):
             meta["space"], space, ids = space, None, ()
         meta["link"] = row["id"]
     audit.record(root, action, actor=actor, via=via, space=space, ids=ids, meta=meta or None)
@@ -190,7 +190,7 @@ def _narrow(root, cur: View, sid: str) -> Caller:
 
 def _live_link(st: Store, token: str) -> dict | None:
     """The row of the link `token` names while it is live; None for anything else."""
-    if not TOKEN_RE.match(token):
+    if not TOKEN_RE.fullmatch(token):
         return None
     row = st.shares_by_hash(_h(token))
     if row is None or not hmac.compare_digest(row["hash"], _h(token)) or state(row) != "live":

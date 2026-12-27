@@ -68,7 +68,7 @@ def _header(data: bytes, name: str) -> tuple[dict, int]:
     if not data.startswith(MAGIC) or not 0 < end <= HEADER_MAX:
         raise _damaged(name)
     try:
-        head = json.loads(data[len(MAGIC) : end])
+        head = relay.loads(data[len(MAGIC) : end])
         ok = (
             isinstance(head, dict)
             and _KID.fullmatch(head["signer"])
@@ -139,7 +139,7 @@ def _unzip(plain: bytes, name: str) -> dict:
     inflater = zlib.decompressobj()
     try:
         text = inflater.decompress(plain, PLAIN_MAX + 1)
-        doc = json.loads(text) if len(text) <= PLAIN_MAX and inflater.eof else None
+        doc = relay.loads(text) if len(text) <= PLAIN_MAX and inflater.eof else None
     except zlib.error, ValueError:
         doc = None
     if not isinstance(doc, dict):
@@ -152,9 +152,11 @@ def _checked(doc: dict, kid: str, seq: int, to: list[str], name: str) -> Bundle:
     and its parts have the right shapes."""
     prev = doc.get("prev")
     ok = (
-        doc.get("v") == 1
+        type(doc.get("v")) is int
+        and doc["v"] == 1
         and doc.get("signer") == kid
-        and doc.get("seq") == seq
+        and type(doc.get("seq")) is int  # not True or 1.0
+        and doc["seq"] == seq
         and doc.get("to") == to
         and isinstance(prev, dict)
         and all(_KID.fullmatch(k) and type(v) is int and v >= 0 for k, v in prev.items())

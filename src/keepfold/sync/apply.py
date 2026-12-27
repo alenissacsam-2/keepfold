@@ -46,9 +46,29 @@ def _valid_event(ev: object) -> bool:
             and isinstance(ev["kind"], str)
             and (ev["kind"] == tombstone.KIND) == (ev["session"] == tombstone.SESSION)
             and isinstance(ev.get("key", ""), str)
+            and _stamps_ok(ev)
         )
     except KeyError, TypeError, VaultError:
         return False
+
+
+def _stamps_ok(ev: dict) -> bool:
+    """The server stamps a peer wrote (`events.SERVER_FIELDS`) are kept as written, so an event
+    reads the same on every device; only their types are checked (not the values: an older
+    Keepfold wrote other `source`/`mode` names)."""
+    p, grader = ev.get("predicted_p"), ev.get("grader")
+    return (
+        all(isinstance(ev.get(k, ""), str) for k in ("source", "mode"))
+        and (p is None or (type(p) in (int, float) and 0 <= p <= 1))
+        and (
+            grader is None
+            or (
+                isinstance(grader, dict)
+                and set(grader) <= {"client", "model"}
+                and all(v is None or isinstance(v, str) for v in grader.values())
+            )
+        )
+    )
 
 
 def _add(log: EventLog, events: list[dict], have: set[str], tomb) -> tuple[int, int]:

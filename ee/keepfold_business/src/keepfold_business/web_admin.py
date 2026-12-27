@@ -247,7 +247,7 @@ def _hold(request, p, view, body):
 def _grant(request, p, view, body):
     st, who = store(request), body.get("user")
     sid, perm = _space_row(st, body.get("space"))["id"], body.get("perm")
-    if who != "*" and not (isinstance(who, str) and GROUP_RE.match(who)):  # a group: grants_add
+    if who != "*" and not (isinstance(who, str) and GROUP_RE.fullmatch(who)):  # a group: grants_add
         _user(st, who)
     st.grants_add(sid, who, perm, p.user_id)  # ValueError for an unknown permission
     note(request.app.state.root, "grant.add", p.user_id, space=sid, user=who, perm=perm)
@@ -267,7 +267,7 @@ def _ungrant(request, p, view, body):
 
 
 def _group(st, gid) -> dict:
-    g = st.groups_get(gid) if isinstance(gid, str) and GROUP_RE.match(gid) else None
+    g = st.groups_get(gid) if isinstance(gid, str) and GROUP_RE.fullmatch(gid) else None
     if g is None:
         raise Refuse(404, "unknown_id")
     return g

@@ -184,7 +184,7 @@ def _text(v, attr: str, *, empty: bool = False, n: int | None = None) -> str:
 
 def _email(v) -> str:
     v = _text(v, "userName").lower()
-    if not EMAIL_RE.match(v):
+    if not EMAIL_RE.fullmatch(v):
         raise ScimError(400, "invalidValue", "userName is an email address.")
     return v
 
@@ -225,7 +225,7 @@ def _members(v, op: str) -> list[str]:
     if len(v) > MAX_MEMBERS:
         raise ScimError(400, "tooMany", f"At most {MAX_MEMBERS} members in one request.")
     out = [x.get("value") for x in v]
-    if not all(isinstance(i, str) and USER_RE.match(i) for i in out):
+    if not all(isinstance(i, str) and USER_RE.fullmatch(i) for i in out):
         raise ScimError(400, "invalidValue", "A member value is a user id.")
     return out
 
@@ -394,7 +394,7 @@ def _group_items(op: str, path: str | None, value) -> list[tuple[str, object]]:
 def _apply_group_op(change: _GroupChange, op: str, key: str, v) -> None:
     """Fold one (path, value) of an operation into `change`; nothing is stored yet."""
     if (m := MEMBER_RE.fullmatch(key.strip())) and op == "remove":
-        if not USER_RE.match(m.group(1)):
+        if not USER_RE.fullmatch(m.group(1)):
             raise ScimError(400, "invalidPath", "The path is not valid.")
         change.members.discard(m.group(1))
         return
@@ -608,7 +608,7 @@ def issue(
     store: Store, label: str, days: int = TTL_DAYS, *, by: str, via: str = "cli"
 ) -> tuple[str, str]:
     """(id, raw token) of a new SCIM token. Only the hash is kept; show the raw token once."""
-    if not isinstance(label, str) or not LABEL_RE.match(label) or not 1 <= days <= MAX_DAYS:
+    if not isinstance(label, str) or not LABEL_RE.fullmatch(label) or not 1 <= days <= MAX_DAYS:
         raise ValueError(f"a label is 1-40 letters, digits, . _ or -; days are 1-{MAX_DAYS}")
     raw = PREFIX + secrets.token_urlsafe(32)
     tid = f"s-{secrets.token_hex(13)}"
@@ -629,7 +629,7 @@ def revoke(store: Store, token_id: str, *, by: str, via: str = "cli") -> bool:
 def verify(store: Store, raw: str) -> dict:
     """The row of a live SCIM token, else Denied: auth (unknown, revoked, expired, malformed, or
     a token of another kind), killed (the kill switch), policy (team.db unreadable)."""
-    if not isinstance(raw, str) or not TOKEN_RE.match(raw):
+    if not isinstance(raw, str) or not TOKEN_RE.fullmatch(raw):
         raise Denied("auth")
     h = tokens._hash(raw)
     try:
@@ -718,7 +718,7 @@ class Scim:
     # -- users -------------------------------------------------------------------------------
 
     def _user(self, uid: str) -> dict:
-        u = self.store.users_get(uid) if USER_RE.match(uid) else None
+        u = self.store.users_get(uid) if USER_RE.fullmatch(uid) else None
         if u is None or u["status"] == "deleted":
             raise NOT_FOUND
         return u
@@ -900,7 +900,7 @@ class Scim:
     # -- groups ------------------------------------------------------------------------------
 
     def _group(self, gid: str) -> dict:
-        g = self.store.groups_get(gid) if GROUP_RE.match(gid) else None
+        g = self.store.groups_get(gid) if GROUP_RE.fullmatch(gid) else None
         if g is None or g["source"] != "scim":
             raise NOT_FOUND  # a local or sign-in-mapped group is not here
         return next(x for x in self.store.groups_list() if x["id"] == gid)

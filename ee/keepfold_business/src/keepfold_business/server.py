@@ -33,6 +33,7 @@ from keepfold_business.config import TeamConfig
 log = logging.getLogger("keepfold_business.server")
 access = logging.getLogger("keepfold_business.access")
 PAGES_PATH = "/api/v1/pages/"  # rest.py: GET {PAGES_PATH}{page id}
+SHARE_PATH = "/s/"  # share.py: the open page `/s/{token}`
 
 CSP = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 HEADERS = {
@@ -101,6 +102,8 @@ def _log_access(scope, status: int, t0: float) -> None:
     path = scope["path"]
     if path.startswith(PAGES_PATH):  # the segment is a page id: never in a log
         path = PAGES_PATH + "*"
+    elif path.startswith(SHARE_PATH):  # the segment is the link token
+        path = SHARE_PATH + "*"
     access.info(
         "%s %s %s %s %dms", scope["method"], path, status, uid, (time.monotonic() - t0) * 1000
     )

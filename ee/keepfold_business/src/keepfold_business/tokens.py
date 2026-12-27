@@ -101,7 +101,7 @@ def issue(
 ) -> tuple[str, str]:
     """(token id, raw token) for an active user. Only the hash is kept; show the raw token once
     and never log it."""
-    if not isinstance(label, str) or not LABEL_RE.match(label) or not 1 <= ttl_days <= MAX_DAYS:
+    if not isinstance(label, str) or not LABEL_RE.fullmatch(label) or not 1 <= ttl_days <= MAX_DAYS:
         raise ValueError(f"a label is 1-40 letters, digits, . _ or -; days are 1-{MAX_DAYS}")
     user = store.users_get(user_id)
     if user is None:
@@ -121,7 +121,7 @@ def verify(store: Store, raw: str, resource: str | None = None) -> Principal:
     revoked, expired, malformed, or an AI app's token bound to another `resource` than the URL it
     is used at: RFC 8707, oauth.py), disabled (the user is not active), killed (the kill switch),
     policy (team.db unreadable). A CLI token is bound to no resource."""
-    if not isinstance(raw, str) or not TOKEN_RE.match(raw):
+    if not isinstance(raw, str) or not TOKEN_RE.fullmatch(raw):
         raise Denied("auth")
     h = _hash(raw)
     try:

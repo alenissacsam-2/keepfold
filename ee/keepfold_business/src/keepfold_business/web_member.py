@@ -134,7 +134,7 @@ def text(body: dict, key: str, n: int = 200) -> str:
 def note(root, action: str, uid: str, space: str | None = None, ids=(), **meta) -> None:
     """One audit record for a web action. A space id the audit chain does not take (it forbids
     dots) goes in `meta` instead, without hashed ids."""
-    if space is not None and not audit._SPACE.match(space):
+    if space is not None and not audit._SPACE.fullmatch(space):
         meta["space"], space, ids = space, None, ()
     audit.record(root, action, actor=uid, via="web", space=space, ids=ids, meta=meta or None)
 
