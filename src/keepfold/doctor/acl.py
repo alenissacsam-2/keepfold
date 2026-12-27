@@ -29,6 +29,7 @@ __all__ = (
     "lock_down",
     "check_vault_acl",
     "check_home_acl",
+    "check_secret_files",
 )
 
 
@@ -255,3 +256,31 @@ def check_home_acl() -> tuple[str, str, str, str]:
             "Run `chmod 700 ~/.keepfold`",
         )
     return "PASS", name, f"{home}: only you can open it", ""
+
+
+def check_secret_files() -> tuple[str, str, str, str]:
+    """WARN when another account can open app.json (the wake token) or a brain key file
+    (`ownerfile.secret_files`): their real DACL on Windows, their mode elsewhere. Each is made
+    owner-only when written (`ownerfile.secure`), so a WARN is an older file or a failed write."""
+    from keepfold import ownerfile
+
+    name, files = "Secret file permissions", ownerfile.secret_files()
+    if not files:
+        return "PASS", name, "no app.json or brain key files yet", ""
+    if sys.platform != "win32":
+        bad = [p for p in files if p.stat().st_mode & 0o077]
+        fix = "`chmod 600 " + " ".join(f'"{p}"' for p in bad) + "`"
+    elif not (me := _my_sid()):
+        return "WARN", name, "could not read who can open them", ""
+    else:
+        bad = [p for p in files if not _owner_only(_sddl(p), me)]
+        # SIDs, quoted, as `check_home_acl` does; grant first, then inheritance off
+        fix = "; ".join(
+            f'`icacls "{p}" /grant:r "*{me}:F" "*{_SYSTEM}:F" "*{_ADMINS}:F"`, then '
+            f'`icacls "{p}" /inheritance:r`'
+            for p in bad
+        )
+    if not bad:
+        return "PASS", name, f"{len(files)} files: only you can open them", ""
+    detail = f"other accounts on this computer can open: {', '.join(p.name for p in bad)}"
+    return "WARN", name, detail, f"Run {fix}"

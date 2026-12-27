@@ -197,7 +197,7 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     run("init", vault)
     r = run("doctor", "--vault", vault)
     # 39 = Forget by chat, ... + page files, free disk space, room folders, skill-use recording,
-    # leftover temp files, night gap, GPU, home
+    # leftover temp files, night gap, GPU, home, secret files
     # permissions, clock skew,
     # Hidden errors, the MCP tool set, the File guard, Folds,
     # Excluded, the key store, PATH, model, git
@@ -208,7 +208,7 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     # ("off")
     # a Windows tmp home inherits its parent's ACL, so its home-permissions row may be a WARN
     home_warn = "WARN  Keepfold home folder permissions" in r.output
-    assert r.output.count("PASS") + home_warn == 40  # + "Cache location" (xb4)
+    assert r.output.count("PASS") + home_warn == 41  # + "Cache location" (xb4), secret files
     assert "PASS  Sync conflict copies: none" in r.output
     assert "WARN  Search model" in r.output  # the tmp home has no model
     subprocess.run(["git", "-C", str(vault), "remote", "add", "origin", "x"], check=True)

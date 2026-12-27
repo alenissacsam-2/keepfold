@@ -27,6 +27,7 @@ def _machine_checks() -> list[tuple]:
         doctor_mod.check_exclude(),
         doctor_mod.check_file_guard(),
         doctor_mod.check_home_acl(),
+        doctor_mod.check_secret_files(),
         doctor_mod.check_key_store(),
         doctor_mod.check_search_model(),
         doctor_mod.check_on_path(),

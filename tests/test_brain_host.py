@@ -137,7 +137,11 @@ def test_files_and_key_are_owner_only(procs, vault):
     assert found["v"] == 2 and found["pid"] == got["pid"] and found["vault"] == str(vault)
     key = files.key.read_bytes()
     assert len(key) == 32 and key.hex() not in files.json.read_text(encoding="utf-8")
-    if not WINDOWS:  # Windows: the profile's inherited ACL, as app.json has
+    if WINDOWS:  # the key's DACL is only you, SYSTEM and Administrators (S11)
+        from keepfold.doctor import acl
+
+        assert acl._owner_only(acl._sddl(files.key), acl._my_sid())
+    else:
         assert files.key.stat().st_mode & 0o077 == 0
         assert files.json.stat().st_mode & 0o077 == 0
 

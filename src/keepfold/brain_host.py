@@ -43,7 +43,7 @@ import anyio.to_thread
 from anyio.abc import SocketListener
 from anyio.streams.buffered import BufferedByteReceiveStream
 
-from keepfold import atomic, prefetch
+from keepfold import atomic, ownerfile, prefetch
 from keepfold import brain_proto as proto
 from keepfold.brain_proto import BrainPaths, paths, vault_key
 from keepfold.codemtime import newest_py
@@ -281,7 +281,8 @@ class Election:
         key = os.urandom(32)
         try:
             files.json.unlink(missing_ok=True)  # the last brain's: it is gone, the lock is ours
-            atomic.replace(files.key, key)  # mkstemp makes it 0600; on Windows the profile's ACL
+            atomic.replace(files.key, key)  # mkstemp makes it 0600 (POSIX)
+            ownerfile.secure(files.key)  # Windows: only you, SYSTEM and Administrators
         except BaseException:
             os.close(fd)
             raise

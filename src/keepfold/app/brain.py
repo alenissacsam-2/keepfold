@@ -138,8 +138,8 @@ class Brain(Host):
             return
         p = brain_file()
         p.parent.mkdir(parents=True, exist_ok=True)
-        # owner-only: atomic.replace's temp file is created 0600 (POSIX); on Windows the
-        # profile's inherited ACL guards it, as it does app.json
+        # port, pid and a flag, no secret (the key is app.json's wake token): the mkstemp
+        # temp file is 0600 (POSIX); on Windows it keeps the profile's inherited ACL
         atomic.replace(
             p,
             json.dumps(

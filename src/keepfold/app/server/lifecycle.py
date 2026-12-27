@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-from keepfold import atomic, i18n, localstate, update, vault_format
+from keepfold import atomic, i18n, localstate, ownerfile, update, vault_format
 from keepfold.app import actions, news
 from keepfold.secret_rules import log_exc as _log_exc
 
@@ -118,7 +118,7 @@ def _save_state(app: App) -> None:
     local-state pointer (keepfold.localstate), which the mover asks an app for."""
     p = state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    # owner-only: atomic.replace's temp file is created 0600 (POSIX)
+    # owner-only: atomic.replace's temp file is 0600 (POSIX); `secure` sets the Windows ACL
     state = {
         "port": app.port,
         "token": app.wake_token,
@@ -126,6 +126,7 @@ def _save_state(app: App) -> None:
         "ls": localstate.PROTOCOL,
     }
     atomic.replace(p, json.dumps({**state, "pid": os.getpid()}), newline=None)
+    ownerfile.secure(p)
 
 
 def _drop_state(app: App) -> None:
