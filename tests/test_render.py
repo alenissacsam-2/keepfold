@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from keepfold import render
 from keepfold.render import MODE_LABEL, brief_text, end_card, esc, home_card, start_card, today_md
 
 SNAP = Path(__file__).parent / "fixtures" / "render"
@@ -517,3 +518,12 @@ def test_end_card_new_notes_tally():
         changes=changes
     )
     assert "New notes" not in _end(changes=[add("concept", "e")])
+
+
+def test_unsettled_why_is_escaped(monkeypatch):
+    """The unsettled line's why is markup-safe like the rest of the card."""
+    monkeypatch.setattr(
+        render, "unsettled", lambda *a: [{"id": "oa", "why": "[a](http://evil.example) *now*"}]
+    )
+    [line] = render._unsettled([], "2026-12-27", [])
+    assert "](http" not in line and "evil.example" not in line and "\\*now\\*" in line

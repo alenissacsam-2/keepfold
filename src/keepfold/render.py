@@ -142,7 +142,7 @@ def _unsettled(assessments: Sequence[dict], today: str, overdue: Sequence[dict])
     """`[[id]] (why)` per planner.unsettled row: tests that need a date or a result, and plans
     past their deadline (planner.overdue_plans)."""
     return [
-        f"[[{esc(r['id'])}]] ({r['why']})"
+        f"[[{esc(r['id'])}]] ({esc(r['why'])})"
         for r in unsettled(list(assessments), today[:10], list(overdue))
     ]
 

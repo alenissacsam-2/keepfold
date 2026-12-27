@@ -77,14 +77,18 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
 
 
 def _titled(rows: list[dict]) -> list[dict]:
-    """Plan rows with each `title` (note text) framed when it reads as an instruction; the rest
-    of a safe row is as the planner made it."""
-    return [
-        {**r, "title": served_title(str(r.get("id") or "title"), r["title"], shown=r["title"])}
-        if isinstance(r.get("title"), str)
-        else r
-        for r in rows
-    ]
+    """Plan rows with their note text (`title`; `why`, which a track's title or an exam's company
+    reaches) plain of links and images, and framed when it reads as an instruction; the rest of a
+    safe row is as the planner made it."""
+    out = []
+    for r in rows:
+        framed = {
+            k: served_title(str(r.get("id") or "title"), r[k], shown=render.plain(r[k], n))
+            for k, n in (("title", 120), ("why", 200))
+            if isinstance(r.get(k), str)
+        }
+        out.append({**r, **framed})
+    return out
 
 
 def _check_minutes_use(minutes: int | None, mode: str, paper: bool) -> None:

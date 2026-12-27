@@ -120,7 +120,7 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
         raise ValueError("the built CSS holds </style: it cannot be inlined")
     csp = (
         f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
-        "img-src data:; font-src data:"
+        "img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
     )
     return _inline_page(page, name, js=js, css=css, csp=csp, blob=i18n.escape_data(text))
 

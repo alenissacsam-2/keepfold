@@ -971,8 +971,8 @@ def _plan_steps(look: _Lookup, data: dict, states: dict, hidden: set, day: str) 
     for i in data["today"]:
         if i["kind"] == "refresh" and i["why"].startswith("due "):
             steps.append({**i, "why": "", "why_code": "due_review"})
-        else:
-            steps.append(i)
+        else:  # a why can be note text (a track's title): plain, as Home serves it
+            steps.append({**i, "why": plain(i["why"], 120)})
     planned = {i["id"] for i in steps}
     for c in sorted(states):
         if (
