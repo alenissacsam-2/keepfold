@@ -137,3 +137,46 @@ Provenance:
 - Run times (one run at a time, on the same Windows machine): bm25 1274 s, Fast 1674 s, Best 2308 s.
 - SHA-256 of the output files: bm25 `ed82027d906b01a092992606a426c24cff8223340b14e32424eef430b485344d`; Fast `4903de979a530374530703a301ccd84942ead72600c9b3d64bc5d8f63b6bf574`; Best `b38ec12dcdb7449b425a4e07d86ed26a4f4a4241da7512edd42d141ab81a6463`.
 - The output files are not committed. The bm25 log has repeated "stole a stale vault lock" lines from the run's own process; no run failed.
+
+## Held-out worlds (27 Dec 2026)
+
+The table above scores worlds that were known while Keepfold's features were built. This section scores worlds that were not used for fitting. MemLife dataset v5; the Keepfold configs are the same three (bm25, Fast, Best). pass^5 in percent per stratum, with a 95% interval in brackets. The intervals come from a bootstrap that resamples whole worlds within each form (2,000 draws, seed 0); `memlife report` itself gives only paired system-versus-system intervals, so these intervals are computed by a script that is not committed. Pass^5 of a question is as in `memlife report`, same thresholds file.
+
+Held-out set: 36 worlds, 6 per form.
+
+- **12 dev worlds not used for fitting.** The search plan names no fit split, so the rule is by world id: in each form the first 2 dev worlds (`-1`, `-2`) are for fitting, the last 2 (`-3`, `-4`) are held out. Held-out dev worlds: `<form>-3` and `<form>-4` for the six forms.
+- **24 new worlds.** `memlife gen --seed memlife-sota-heldout-27dec --worlds-per-form 4 --version 5 --reveal`, committed as the `heldout` split (`memlife/data/v5/heldout`, dataset hash `ee18e1c74355813f9a758de8a3d05c2fd8881bdd0b4c498db655a9105cd5da65`). Run them with `memlife run --split heldout --data-version 5`. The new worlds reuse the ids `en-1` to `zh-hani-4` of the dev worlds, so results of the two sets are scored separately (each against its own dataset) and pooled by question.
+- The sealed test split was not run or read.
+
+All 36 worlds (12 dev + 24 new), n = questions per stratum: S1 144, S2 180, S3 360, S4 144, S5 144, S7 72, S8 180, S9 144, S10 144, S17 180, S18 144, S20 108.
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 | 97.9 [95.1, 100.0] | 100.0 [100.0, 100.0] | 99.2 [98.3, 100.0] | 97.9 [95.1, 100.0] | 97.9 [95.1, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 99.3 [97.9, 100.0] | 93.8 [90.3, 97.2] | 100.0 [100.0, 100.0] | 94.4 [91.0, 97.9] | 99.1 [97.2, 100.0] |
+| Fast | 94.4 [90.3, 97.9] | 98.9 [97.2, 100.0] | 97.2 [95.8, 98.6] | 97.2 [93.8, 100.0] | 96.5 [92.4, 100.0] | 98.6 [95.8, 100.0] | 100.0 [100.0, 100.0] | 98.6 [96.5, 100.0] | 92.4 [88.2, 95.8] | 100.0 [100.0, 100.0] | 72.9 [68.1, 77.8] | 99.1 [97.2, 100.0] |
+| Best | 96.5 [93.8, 98.6] | 98.3 [96.7, 100.0] | 94.7 [93.3, 96.1] | 97.9 [95.1, 100.0] | 97.9 [94.4, 100.0] | 98.6 [95.8, 100.0] | 99.4 [98.3, 100.0] | 97.9 [94.4, 100.0] | 93.1 [89.6, 96.5] | 100.0 [100.0, 100.0] | 72.2 [65.3, 78.5] | 99.1 [97.2, 100.0] |
+
+The 24 new worlds alone (n is two thirds of the line above):
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 | 96.9 [92.7, 100.0] | 100.0 [100.0, 100.0] | 99.2 [98.3, 100.0] | 96.9 [92.7, 100.0] | 96.9 [92.7, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 99.0 [96.9, 100.0] | 90.6 [86.5, 94.8] | 100.0 [100.0, 100.0] | 94.8 [90.6, 100.0] | 98.6 [95.8, 100.0] |
+| Fast | 93.8 [88.5, 97.9] | 99.2 [97.5, 100.0] | 97.5 [95.4, 99.2] | 95.8 [91.7, 100.0] | 94.8 [88.5, 100.0] | 97.9 [93.8, 100.0] | 100.0 [100.0, 100.0] | 99.0 [96.9, 100.0] | 88.5 [84.4, 92.7] | 100.0 [100.0, 100.0] | 74.0 [67.7, 80.2] | 98.6 [95.8, 100.0] |
+| Best | 94.8 [90.6, 97.9] | 99.2 [97.5, 100.0] | 95.0 [93.3, 96.7] | 96.9 [92.7, 100.0] | 96.9 [92.7, 100.0] | 97.9 [93.8, 100.0] | 99.2 [97.5, 100.0] | 96.9 [91.7, 100.0] | 90.6 [86.5, 93.8] | 100.0 [100.0, 100.0] | 74.0 [66.7, 81.2] | 98.6 [95.8, 100.0] |
+
+The 12 held-out dev worlds alone:
+
+| config | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bm25 | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 99.2 [98.3, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 93.8 [87.5, 100.0] | 100.0 [100.0, 100.0] |
+| Fast | 95.8 [95.8, 95.8] | 98.3 [96.7, 100.0] | 96.7 [95.0, 98.3] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 97.9 [95.8, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 70.8 [64.6, 77.1] | 100.0 [100.0, 100.0] |
+| Best | 100.0 [100.0, 100.0] | 96.7 [93.3, 100.0] | 94.2 [92.5, 95.8] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 97.9 [95.8, 100.0] | 100.0 [100.0, 100.0] | 68.8 [58.3, 79.2] | 100.0 [100.0, 100.0] |
+
+What this shows: S2, S4 and S17 stay near the dev numbers. S2 is 98.3 to 100.0 and S17 is 100.0 for all three configs on the 36 worlds. S4 is 97.2 to 97.9; the dev-split values were 95.8 to 100.0. S18 is again low with the embedding models (Fast 72.9, Best 72.2, against bm25 94.4), as on dev. The weakest cells on the new worlds are S10 (bm25 90.6, Fast 88.5, Best 90.6) and S18 with Fast or Best (74.0), and S3 with Best (95.0). With 6 worlds per form and 36 worlds the intervals are still a few points wide, so differences of 1 to 2 points between configs are not resolved.
+
+Provenance:
+
+- Code: Keepfold branch `lead/held` (from `origin/main` at `78f910bf`) at commit `26686313`, which adds `--split heldout` and the generated data. Commands: `memlife run --system keepfold --split dev|heldout --data-version 5 --runs 5 --ingests 1 --model <key>`, the dev part with `--worlds <form>-3,<form>-4,...`. `memlife verify` accepted all six output files and the `v5/heldout` manifest.
+- Models were read from a local copy (a directory junction to the bench model cache); none was downloaded. 0 calls failed in any file.
+- Run times (one run at a time, a loaded Windows machine shared with other jobs, so the times are not comparable with the table above): bm25 652 s (12 dev worlds) and 1258 s (24 new); Fast 943 s and 1905 s; Best 3925 s and 11186 s.
+- SHA-256 of the output files (dev part, new part): bm25 `65a85ec2453044c931908ab0d3f89f75d79d888483f3435fa3452807a0b67bdb`, `f0c5f9b987a0e7dfbeb4dd9f0e9389ae3ca668f5e9c42a0aeb92614ccd828c64`; Fast `a50a09097a871cb316297a1a2f78911e04ccd860853c26456ffe941be312ee9b`, `b9e448d219b6947d2b8443a23849ccfb115d34342ca11bd28c907450ba30d6c0`; Best `820ad567eea0f6c820160f2111e182c930d6a949d1117762fa30fd8a0e27d76e`, `6d8a17116e700fc10c1db93edf9cbabfc8dbaf407e45e7640e69e7e071598ae6`. The output files are not committed.
