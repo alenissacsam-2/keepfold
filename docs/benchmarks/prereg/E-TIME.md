@@ -1,7 +1,7 @@
 # E-TIME: time-scoped questions (pre-registration)
 
-Written 27 Dec 2026 14:45 IST on branch `lead/time` (worktree `D:\tmp\omni-wt\g3g`, from
-`lead/g3g-1436` at `c61dfa80`), before any score of any new arm was read. The arms, the fitting
+Written 27 Dec 2026 14:45 IST on branch `lead/time` (a worktree of the search
+build, from `lead/g3g-1436` at `c61dfa80`), before any score of any new arm was read. The arms, the fitting
 rule, the data split and the kill bar below are fixed now. Spec: `docs/design/v12/SEARCH-SOTA-27DEC.md`
 section 2 item 7 (E-TIME) and section 3 (B-TIME). Reply 4.7 correction is binding: arm C bypasses the
 cosine floor only.
