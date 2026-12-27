@@ -62,6 +62,7 @@ function JoinFields() {
         {field('code', 'biz-code', t('Code'), t('The join code from the team page'))}
         {field('fingerprint', 'biz-fingerprint', t('Fingerprint'), t('Server fingerprint (from your admin’s Settings page)'), 'biz-fp')}
       </div>
+      <Button onClick={() => job('/api/business/join', { ...BIZ })}>{t('Join')}</Button>
     </Unfold>
   );
 }
@@ -89,10 +90,10 @@ function Business({ d }: { d: Data }) {
             run: () => job('/api/business/server', {}),
           })}>{t('Set up the team server')}</Button>
         )} />
-      {!off && d.join && <JoinFields />}
       <SettingsRow id="biz-join" label={t('Join a team')} value={mark('joined')}
         detail={off || d.join ? t('Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.') : <span className="soft">{t('Coming in this release.')}</span>}
-        actions={off || d.join ? <Button disabled={off} aria-describedby={why} onClick={() => job('/api/business/join', { ...BIZ })}>{t('Join')}</Button> : undefined} />
+        actions={off ? <Button disabled aria-describedby={why}>{t('Join')}</Button> : undefined} />
+      {!off && d.join && <JoinFields />}
       <SettingsRow id="biz-solo" label={t('Just me for now')} value={mark('solo')}
         detail={t('Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.')}
         actions={<Button onClick={async () => { if (await post('/api/business/solo', {})) { toast.ok(t('Saved.')); void loadSection('business'); } }}>{t('Just me for now')}</Button>} />
