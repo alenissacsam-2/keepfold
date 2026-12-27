@@ -33,10 +33,6 @@
   "src/keepfold/app/exports.py": {
    "cognitive": 1
   },
-  "src/keepfold/app/hello.py": {
-   "cyclomatic": 1,
-   "returns": 1
-  },
   "src/keepfold/app/routes/imports.py": {
    "cognitive": 1,
    "returns": 1
@@ -232,8 +228,6 @@
    "positional_args": 2
   },
   "src/keepfold/migrations.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
    "positional_args": 1
   },
   "src/keepfold/needs.py": {
@@ -270,10 +264,6 @@
   },
   "src/keepfold/pids.py": {
    "returns": 1
-  },
-  "src/keepfold/pocket.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
   },
   "src/keepfold/prime/assemble.py": {
    "positional_args": 1
@@ -394,7 +384,6 @@
   },
   "src/keepfold/verify_forgotten.py": {
    "cognitive": 1,
-   "cyclomatic": 1,
    "nested_blocks": 1
   },
   "src/keepfold/voice.py": {
@@ -409,12 +398,10 @@
    "nested_blocks": 2
   },
   "src/keepfold/where.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
+   "cognitive": 1
   },
   "src/keepfold/xray.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
+   "cognitive": 1,
    "positional_args": 1
   },
   "web/src/App.tsx": {
