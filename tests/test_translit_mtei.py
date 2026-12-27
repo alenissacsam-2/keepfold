@@ -215,6 +215,17 @@ def test_different_manipuri_words_keep_different_skeletons(a, b):
     assert sk(a) != sk(b)
 
 
+@pytest.mark.parametrize("script", ["ꯁꯟ", "ꯃꯃꯥ", "ꯀꯅꯥ", "ꯑꯁꯤ"])  # san, mama, kan, asi: 3 letters
+def test_a_short_manipuri_skeleton_is_left_out_of_the_sound_column(script):
+    assert translit._skeleton(script) == ""
+    assert translit.columns("", script)[1] == ""
+
+
+def test_a_manipuri_skeleton_of_five_letters_is_kept():
+    assert translit._skeleton("ꯃꯔꯝ") == "maram"  # reason
+    assert translit.columns("", "ꯃꯔꯝ")[1] == "maram"
+
+
 def test_a_manipuri_phrase_reads_word_by_word_and_keeps_other_text():
     assert latin("ꯉꯁꯤ ꯃꯅꯤꯄꯨꯔ꯫ notes") == "ngasi manipura꯫ notes"
     assert latin(latin("ꯉꯁꯤ ꯃꯅꯤꯄꯨꯔ")) == latin("ꯉꯁꯤ ꯃꯅꯤꯄꯨꯔ")

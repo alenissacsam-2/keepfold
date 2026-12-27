@@ -659,5 +659,5 @@ def test_a_short_meitei_skeleton_meets_no_page(meitei):
     """ "ni" (ꯅꯤ) and "mes" are one syllable or two: the same few letters are a Swahili, Vietnamese
     or Telugu query word, so a Meitei page keeps only skeletons of VARIANT_MIN letters."""
     assert translit.columns("", "ꯅꯤ ꯃꯦꯁ ꯅꯣꯠ")[1] == ""
-    for query in ("ni", "mes", "not"):
+    for query in ("ni", "mes", "not", "san", "mama"):
         assert semantic._phonetic(index(meitei), query) == {}
