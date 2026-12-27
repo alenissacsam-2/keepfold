@@ -56,6 +56,7 @@ from keepfold.catalog import CATALOG
 from keepfold.events import DAY_ROLLOVER, STUDY_MODES, live, local_day
 from keepfold.render import plain, term
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_private, parse_error
+from keepfold.vault.note import Note
 
 log = logging.getLogger(__name__)
 
@@ -267,7 +268,7 @@ class HomeCache:
         self._scan: dict | None = None
         # the last full scan for `version`: (scan, when it was made, the folders' mtimes before it)
         self._seen: tuple[dict, float, tuple] | None = None
-        self._data: dict | None = None
+        self._data: dict = {}  # empty until the first build; `_current` builds before any read
         self._items: list[dict] = []  # the feed, every audience
         self._homes = {False: OrderedDict(), True: OrderedDict()}
         # the stem's placement, in memory only (no file holds a site name): {site: (first,
@@ -469,7 +470,7 @@ class HomeCache:
         old = self._scan or {}
         learn = ("events", "notes", "catalog", "inbox", "day", "edition")
         served = _Served(self.vault, self._load(scan["notes"]))
-        if self._data is None or any(scan[k] != old.get(k) for k in learn):
+        if not self._data or any(scan[k] != old.get(k) for k in learn):
             data = dashboard.build_data(served, now=now, auto_relayout=False, memo=self._memo)
             parts = self._memo["parts"]
             self._data = {
@@ -616,7 +617,7 @@ class _Lookup:
 
     def __init__(self, data: dict, parts: dict):
         self.catalog, self.hidden = parts["catalog"], parts["hidden"]
-        self.notes = {}
+        self.notes: dict[str, Note] = {}
         for ns in parts["notes"].values():
             for n in ns:
                 self.notes.setdefault(n.id, n)
@@ -744,7 +745,7 @@ class _FeedBuilder:
         day = str(e.get("day", ""))
         if day < self.start:
             return
-        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+        p = pl if isinstance(pl := e.get("payload"), dict) else {}
         if (handle := self._BY_KIND.get(e.get("kind"))) is not None:
             handle(self, e, day, p)
 
@@ -998,7 +999,7 @@ def _latest_study(look: _Lookup, events: list[dict]) -> dict:
     """Subject id -> its latest study event's ts (taught, asked, graded, self-report)."""
     last: dict = {}
     for e in events:
-        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+        p = pl if isinstance(pl := e.get("payload"), dict) else {}
         k = e.get("kind")
         # a page edit or an AI app saving a note is not study: it must not reorder Next up
         study = k in ("taught", "ask", "grade") or (k == "log" and p.get("kind") == "self_report")
