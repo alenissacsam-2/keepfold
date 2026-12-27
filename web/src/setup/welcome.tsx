@@ -16,7 +16,7 @@ import { api, embedded } from '../api';
 import { announce, confirmDialog, savePulse } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { t, tn, tr } from '../i18n';
-import { jobs, onJobEnd, type Job } from '../job';
+import { jobs, onJobEnd, useJobWait, type Job } from '../job';
 import { show } from '../route';
 import { app } from '../state';
 import { AppLogo } from '../logos';
@@ -224,7 +224,15 @@ function wgMove(by: number) {
   void wgLoad(); // a step done elsewhere meanwhile shows Done
   if (step === WG_N) { wgEmbed(); wgPoll(); }
 }
-const wgNext = () => (S().step === 1 ? wgYouNext() : S().step === WG_N ? wgFinish() : wgMove(1));
+// the job that Next (screen 1: the notes folder) or Finish (the search model ticked) starts, if any
+const wgStartsJob = (): boolean => {
+  const s = S();
+  return (s.step === 1 && !!s.d && !s.d.vault.done) || (s.step === WG_N && s.saved && s.embed && !s.embedded && !(s.d && s.d.embed.done));
+};
+const wgNext = () => {
+  if (wgStartsJob() && jobs.get().view?.j.running) return; // the server runs one job at a time: the button says what it waits for
+  return S().step === 1 ? wgYouNext() : S().step === WG_N ? wgFinish() : wgMove(1);
+};
 
 const failed = (j: Job) => { const r = j.result || {}; return !!j.error || (r.ok === false && !r.cancelled && !r.need); };
 onJobEnd.push((j) => { // the guide's own job ended: the step reads the new state
@@ -449,6 +457,7 @@ function focusAction() {
 
 export default function WelcomeDialog() {
   const s = useStore(wg), gone = useStore(app).gone;
+  const waitFor = useJobWait(), wgWait = waitFor && wgStartsJob() ? waitFor : null; // Next/Finish waits while a job it would start runs
   const narrow = useMedia('(max-width: 599.98px)');
   const body = useRef<HTMLDivElement>(null);
   const { step, d } = s;
@@ -529,7 +538,10 @@ export default function WelcomeDialog() {
           {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
           {step < WG_N && <Button variant="quiet" id="wg-skip" data-nodone="" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>}
           <Button id="wg-back" data-nodone="" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
-          <Button id="wg-next" data-nodone="" variant="primary" hidden={connecting} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
+          {/* aria-disabled, not disabled: a disabled button would drop keyboard focus when its own job starts */}
+          <Button id="wg-next" data-nodone="" variant="primary" hidden={connecting} aria-disabled={wgWait ? true : undefined} onClick={wgNext}>
+            {wgWait ? t('Waiting for {job}', { job: wgWait }) : step === WG_N ? t('Finish') : t('Next')}
+          </Button>
           {connectPending && !pin && <ConnectButton d={d} todo={wgTodo(d, s.unticked)} />}
         </>
       }>
