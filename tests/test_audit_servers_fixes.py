@@ -58,3 +58,30 @@ def test_auto_retire_keeps_keys_another_writer_added_meanwhile(root, monkeypatch
     state = json.loads((root / TIDY_FILE).read_text("utf-8"))
     assert {"old/key", "sweep/key", f"preferences/{gone['id']}"} <= set(state["done"])
     assert state["repaired"] == 1
+
+
+def test_a_private_note_that_names_a_raw_source_hides_that_raw_file(root):
+    """Any kind may carry `source:`, not only a resource: a private note's raw copy is hidden."""
+    note(root, "notes/diary.md", 'title: "Diary"\nprivate: true\nsource: "raw/x.md"\n', "# Diary")
+    (root / "raw").mkdir(exist_ok=True)
+    (root / "raw/x.md").write_text("my diary", encoding="utf-8")
+    with pytest.raises(VaultError) as e:
+        Keepfold(Vault(root)).keepfold_read("raw/x.md")
+    assert e.value.code == "unknown_id"
+
+
+def test_a_huge_raw_source_is_cut_without_being_read_whole(root, monkeypatch):
+    note(root, "resources/big-src.md", 'title: "Big"\nsource: "raw/big.md"\n', "# Big")
+    (root / "raw").mkdir(exist_ok=True)
+    (root / "raw/big.md").write_text("é" * 3_000_000, encoding="utf-8")  # 6 MB of 2-byte text
+
+    big, real = root / "raw/big.md", type(root).read_bytes
+
+    def no_whole_read(self, *a, **k):
+        if self == big:
+            raise AssertionError("a raw source is read whole")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(type(root), "read_bytes", no_whole_read)
+    text = Keepfold(Vault(root)).keepfold_read("raw/big.md")["text"]
+    assert "é" * 4800 in text and "é" * 4801 not in text and "[truncated]" in text

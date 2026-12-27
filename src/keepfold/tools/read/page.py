@@ -244,7 +244,7 @@ class PageTools:
             is_private(n)
             and n.fields.get("source")
             and _same_file(self.vault.root / str(n.fields["source"]), p)
-            for n in read_notes(self.vault, "resource")
+            for n in read_notes(self.vault)  # any kind may name a source (add's fields.source)
         )
         if private or not p.is_file():  # a private resource's raw text looks like no file
             raise VaultError(
@@ -266,7 +266,10 @@ class PageTools:
                 "next": "Only .md and .txt sources can be read; ask "
                 "the user to paste the parts that matter.",
             }
-        text = p.read_bytes().decode("utf-8", errors="replace")
+        # UTF-8 takes at most 4 bytes a character, so this many bytes decode to more than the cap
+        # whenever the file is longer; a huge raw file is never read whole
+        with p.open("rb") as f:
+            text = f.read(READ_CAP_CHARS * 4 + 4).decode("utf-8", errors="replace")
         if len(text) > READ_CAP_CHARS:
             text = text[:READ_CAP_CHARS].rstrip() + TRUNCATED
         self.sessions.expose()
