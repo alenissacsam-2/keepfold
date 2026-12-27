@@ -8,7 +8,7 @@ import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from 
 import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
 import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
-import { cancelJob, jobs, type Job, type JobView } from '../job';
+import { cancelJob, jobs, useJobWait, type Job, type JobView } from '../job';
 import { LastAction } from '../lastaction';
 import { t, tn, tr } from '../i18n';
 import { useStore } from '../store';
@@ -247,6 +247,7 @@ function Download({ d, lead }: { d: Data; lead: boolean }) {
   const [more, setMore] = useState(moreOpen);
   const rec = d.recommend, hw = d.hardware;
   const view = useStore(jobs).view, running = pulling(view); // the Download button is the progress of the pull it started
+  const waitFor = useJobWait(), held = !!waitFor && !running; // another job runs: Download waits for it (the server runs one at a time)
   const fill = (o: Size) => { setName(o.ollama); document.getElementById('llm-pull')?.focus(); };
   const use = (o: Size, primary = false) => <Button variant={primary ? 'primary' : 'secondary'} onClick={() => fill(o)}><span>{tr('Use {model} ({size})', { model: o.ollama, size: <Num>{o.size}</Num> })}</span></Button>;
   const larger = (d.sizes ?? []).filter((o) => rec && o.id !== rec.id);
@@ -275,7 +276,9 @@ function Download({ d, lead }: { d: Data; lead: boolean }) {
         actions={<>
           <Input id="llm-pull" className="st-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label={t('Model name')} onChange={(e) => setName(e.target.value)} />
           <ProgressBtn sm busy={!!running} value={running ? pullOf(running).pct : null} ok={view?.kind === 'ok' && view.j.name.startsWith('Downloading ')}
-            busyLabel={(pct) => (pct == null ? t('Downloading…') : t('Downloading {pct}%', { pct: String(pct) }))} doneLabel={t('Done')} onClick={pull}>{t('Download')}</ProgressBtn>
+            aria-disabled={held || undefined} // focus stays on it while it waits (a disabled button would drop focus)
+            busyLabel={(pct) => (pct == null ? t('Downloading…') : t('Downloading {pct}%', { pct: String(pct) }))} doneLabel={t('Done')}
+            onClick={() => { if (!held) void pull(); }}>{waitFor && held ? t('Waiting for {job}', { job: waitFor }) : t('Download')}</ProgressBtn>
         </>} />
     </Panel>
   );

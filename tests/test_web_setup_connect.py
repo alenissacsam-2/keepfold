@@ -3,7 +3,11 @@
 Part 3 of 5; the shared setup is in _web_setup_helpers.py."""
 
 import pytest
+from _web_egress_helpers import llm_payload
+from _web_egress_helpers import page as egress_page
+from _web_egress_helpers import setup as egress_setup
 from _web_setup_helpers import (  # noqa: F401  (fixtures)
+    NEXT,
     OPEN_ALL,
     RO,
     act,
@@ -14,6 +18,8 @@ from _web_setup_helpers import (  # noqa: F401  (fixtures)
     sp,
     uw,
     variant,
+    wg_page,
+    wg_variant,
 )
 from _web_shell_helpers import (  # noqa: F401  (a fixture)
     TOASTS,
@@ -24,7 +30,7 @@ from _web_shell_helpers import (  # noqa: F401  (a fixture)
     url,
     wait,
 )
-from _web_status_helpers import fnstub
+from _web_status_helpers import fnstub, stub
 from test_app import (  # noqa: F401  (a fixture)
     fakes,
 )
@@ -509,3 +515,79 @@ def test_a_job_button_waits_for_the_running_job_setup_setup_job_buttons_are_disa
     clean(out)
     assert out["v"][0] and all(disabled and label is None for disabled, label in out["v"][0])
     assert out["v"][1] is True
+
+
+JOB_WAIT = {
+    "name": "Setting up the vault",
+    "section": "setup",
+    "running": True,
+    "cancellable": True,
+    "line": "",
+    "seconds": 9,
+    "error": None,
+    "result": None,
+    "progress": None,
+}
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_welcome_next_waits_for_a_running_job_it_would_start_and_a_click_starts_nothing(tmp_path, url, base):
+    """BTNLAST: on the welcome guide's screen 1 the notes folder is not set up yet, so Next starts a vault job. While another job runs,
+    Next is aria-disabled (still focusable), reads 'Waiting for <job>', and a click starts nothing."""
+    p = wg_variant(base)  # the vault is not done: Next would start the vault job
+    waiting = "(() => { const b = document.getElementById('wg-next'); return !!b && b.textContent.includes('Waiting for Setting up the vault'); })()"
+    out = wg_page(
+        tmp_path,
+        url,
+        p,
+        [
+            uw(waiting),
+            ev(
+                "(() => { const b = document.getElementById('wg-next'); b.focus(); return [b.getAttribute('aria-disabled'), b.disabled, document.activeElement === b, b.textContent.trim()]; })()"
+            ),
+            ev("window.__posts.length"),
+            NEXT,
+            wait(300),
+            ev("[window.__posts.length, document.getElementById('wg-next').textContent.trim()]"),
+        ],
+        **{"/api/job": {"job": JOB_WAIT}},
+    )
+    clean(out)
+    assert out["v"][0] == ["true", False, True, "Waiting for Setting up the vault"]
+    assert out["v"][2] == [out["v"][1], "Waiting for Setting up the vault"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_local_model_download_waits_for_another_running_job_and_a_click_starts_nothing(tmp_path, url):
+    """BTNLAST: the Download button of Local model starts a pull. While another job runs it is aria-disabled (still focusable),
+    reads 'Waiting for <job>', and a click neither posts nor asks for a name."""
+    job = dict(JOB_WAIT, name="Downloading the search model")
+    waiting = "!!document.querySelector('#llm-pull-row .k-pbtn') && document.querySelector('#llm-pull-row .k-pbtn').textContent.includes('Waiting for Downloading the search model')"
+    init = egress_setup(
+        None,
+        stub("/api/llm", llm_payload()),
+        stub("/api/llm/settings", {}),
+        stub("/api/job", {"job": job}),
+    )
+    out = egress_page(
+        tmp_path,
+        url,
+        init,
+        [
+            uw(waiting),
+            ev(
+                "(() => { const b = document.querySelector('#llm-pull-row .k-pbtn'); b.focus(); return [b.getAttribute('aria-disabled'), b.disabled, document.activeElement === b, b.textContent.trim()]; })()"
+            ),
+            ev("[window.__posts.length, " + TOASTS + "]"),
+            click("#llm-pull-row .k-pbtn"),
+            wait(300),
+            ev("[window.__posts.length, " + TOASTS + "]"),
+        ],
+        hash_="#llm",
+        ready="!!document.querySelector('#llm-pull-row')",
+    )
+    clean(out)
+    assert out["v"][0] == ["true", False, True, "Waiting for Downloading the search model"]
+    assert out["v"][1] == out["v"][2]
