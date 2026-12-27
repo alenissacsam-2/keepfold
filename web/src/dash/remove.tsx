@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { confirmDialog, toast } from '../feedback';
 import { canMove } from '../motion';
 import { createStore, useStore } from '../store';
-import { t } from '../i18n';
+import { t, tr } from '../i18n';
 import Tip from '../Tip';
 import { dapi } from './api';
 import { pollNow } from './store';
@@ -18,11 +18,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The forget wording the Needs you cards use, for a whole page. */
 export function askRemove(id: string, title: string, done?: () => void) {
+  // the same four "cannot remove" lines as docs/PRIVACY.md ("What it cannot remove") and the receipt
+  const stays = [
+    t("The vault's git history: every old version of the page stays there."),
+    tr('Backups: the zips in {dir} and any made with {cmd}.', { dir: <code>.keepfold/backups/</code>, cmd: <code>keepfold backup --to</code> }),
+    tr('Raw exports under {dir} and the export files you imported, wherever you saved them.', { dir: <code>raw/</code> }),
+    tr("What AI apps already received: their own chat histories, memories and Claude Code's transcripts in {dir}.", { dir: <code>~/.claude/projects</code> }),
+  ];
   confirmDialog({
     title: t('Remove “{title}” from Keepfold?', { title }),
     ok: t('Remove'),
     cancelFirst: true,
-    body: <p>{t('It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.')}</p>,
+    body: (
+      <>
+        <p>{t('It is removed everywhere Keepfold keeps it: the page, search and the logs. This cannot be undone.')}</p>
+        <p>{t('What Keepfold cannot remove:')}</p>
+        <ul>{stays.map((s, i) => <li key={i}>{s}</li>)}</ul>
+      </>
+    ),
     run: async () => {
       let receipt: { receipt_lines?: string[]; removed?: number };
       try {

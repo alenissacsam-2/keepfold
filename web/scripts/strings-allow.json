@@ -18,7 +18,8 @@
     "Brain: data-look on the 3D stage (brain, galaxy) is a styling hook, not shown text.",
     "Study paths: element ids for aria-labelledby built from useId ({}-t, {}-d), the path card's line classes (st4-path-m, st4-path-l) and the State shape fallback 'off'.",
     "Setup editions (W1-6): wg-ed-{}-n and wg-ed-{}-d are element ids for aria-labelledby and aria-describedby, not shown text. Receipt sources: Gemini CLI, Claude Code, Claude Desktop and GitHub Copilot CLI are brand names, never translated.",
-    "Prop values that pick a mode, not shown text: the Dock hint mode copies (Study) and the EditionCards fallback value student (welcome guide)."
+    "Prop values that pick a mode, not shown text: the Dock hint mode copies (Study) and the EditionCards fallback value student (welcome guide).",
+    "Remove page (dash/remove.tsx): the code paths and commands inside the cannot-remove lines (in code tags) stay as written in every language; the crash report line (ErrorBoundary.tsx) is the copy-able bug report (type and file:line), not shown prose."
   ],
   "*": [
     "page",
@@ -34,6 +35,15 @@
   "src/App.tsx": [
     "student",
     "memory"
+  ],
+  "src/ErrorBoundary.tsx": [
+    "Keepfold {} at {}"
+  ],
+  "src/dash/remove.tsx": [
+    ".keepfold/backups/",
+    "keepfold backup --to",
+    "raw/",
+    "~/.claude/projects"
   ],
   "src/EgressDialog.tsx": [
     "egress-{}",

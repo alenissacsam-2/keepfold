@@ -520,10 +520,9 @@ def test_the_filter_takes_slash_narrows_the_map_and_the_list_and_esc_clears_and_
     assert v["ph"] == "Filter the map…" and v["slash"] == "bk-filter"
     assert v["typed"] == ["data structures", 5]  # the five other clusters step back
     assert (
-        v["rows"][0] == ["Data structures", "—"]
-        and len(v["rows"]) > 50
+        len(v["rows"]) > 50  # All has no cluster rows (their tab does)
         and all(r[1] in ("—", "Data structures") for r in v["rows"])
-    )  # the cluster and its memories, nothing of the others
+    )  # the cluster's memories and the ones that match, nothing else of the clusters
     assert v["chips"][:3] == ["All", "Clusters", "Concepts"]
     assert v["esc"] == ["", True]
     assert (
@@ -648,12 +647,12 @@ def test_coral_is_only_what_was_kept_in_the_last_hour_and_nothing_draws_while_th
     assert out["errors"] == []
 
 
-# ---- the List: every cluster and memory, keyboard-reachable, 200 at a time ----
+# ---- the List: every memory (All), keyboard-reachable, 200 at a time ----
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_list_holds_every_cluster_and_memory_sorts_with_aria_sort_and_shows_200_more(
+def test_the_list_holds_every_memory_sorts_with_aria_sort_and_shows_200_more(
     tmp_path, url, big
 ):
     out = run(
@@ -696,7 +695,7 @@ def test_the_list_holds_every_cluster_and_memory_sorts_with_aria_sort_and_shows_
     v = out["by"]
     assert (
         v["first"][0] == 200
-        and v["first"][1] == 6
+        and v["first"][1] == 0  # All leaves the clusters to their tab
         and "more" in v["first"][2]
         and v["buttons"] is True
         and v["more"] == 400

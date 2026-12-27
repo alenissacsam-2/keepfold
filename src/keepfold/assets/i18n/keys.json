@@ -1590,6 +1590,16 @@
     ],
     "plural": false
   },
+  "Backups: the zips in {dir} and any made with {cmd}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/remove.tsx"
+    ],
+    "plural": false
+  },
   "Balanced": {
     "where": [
       "app",
@@ -3198,6 +3208,15 @@
     ],
     "plural": false
   },
+  "Copy crash report": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ErrorBoundary.tsx"
+    ],
+    "plural": false
+  },
   "Copy details": {
     "where": [
       "app"
@@ -4741,7 +4760,7 @@
     ],
     "plural": false
   },
-  "Every cluster and memory": {
+  "Every cluster": {
     "where": [
       "app",
       "dash"
@@ -4786,6 +4805,16 @@
     ],
     "files": [
       "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Every memory": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -13248,6 +13277,16 @@
     ],
     "plural": false
   },
+  "Raw exports under {dir} and the export files you imported, wherever you saved them.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/remove.tsx"
+    ],
+    "plural": false
+  },
   "Read": {
     "where": [
       "app"
@@ -17429,6 +17468,16 @@
     ],
     "plural": false
   },
+  "The vault's git history: every old version of the page stays there.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/remove.tsx"
+    ],
+    "plural": false
+  },
   "Theme": {
     "where": [
       "app",
@@ -19252,6 +19301,16 @@
     ],
     "plural": false
   },
+  "What AI apps already received: their own chat histories, memories and Claude Code's transcripts in {dir}.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/remove.tsx"
+    ],
+    "plural": false
+  },
   "What AI apps were told": {
     "where": [
       "app",
@@ -19271,6 +19330,16 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "What Keepfold cannot remove:": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/remove.tsx"
     ],
     "plural": false
   },
