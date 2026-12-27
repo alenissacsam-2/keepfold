@@ -111,3 +111,17 @@ where they differ.
 6. Trailer: Haiku 5.5 (harness attribution).
 7. Known scope of arm B: `pages()` applies arm B. `goal_lines`, `guess` and the xray path stay on
    arm A (they take no page table). Recorded here so the bench result is read correctly.
+
+## Amendment 2 before any arm B score (implementation detail, 27 Dec 2026)
+
+- The single anchor applies only to a line with no pair or capitalised name (`names` adds it when
+  its name set is empty). A line that already names something keeps today's names.
+- The df table counts the title and body of each fold page (`cascade_anchors.word_df`); the
+  rarest word is `cascade_anchors.rarest` (ties to the first word, a word missing from the table
+  is df 1). Module: `src/keepfold/cascade_anchors.py`.
+- Gap (b) measured before any fit (no arm B score involved): on the six-language fixture pages
+  (`tests/fixtures/bench/docs.jsonl`, 134 docs, 534 segments: bn 92, mr 94, ne 93, ta 94, te 96,
+  ur 65 segments) arm A gives 2,145 names, none with a word from `_NOT_NAME`. The top pair words
+  include function-like words the lists do not hold (for example Bengali আর, আগে, করে; Telugu ఒక;
+  Urdu ایک, ہر; romanised "ek"), so the expectation of about zero is not confirmed by eye. Native
+  check needed; no list change made here.
