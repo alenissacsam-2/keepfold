@@ -107,8 +107,8 @@ function useStatus(sit: Sitting | null, now: number): string {
       setNote(t('{done} is over. Next: {name}, {n} minutes.', { done: prev, name, n: at.minutes }));
     } else if (!sit.over) {
       const rest = left(sit, now);
-      if (rest <= 60 && warned.current !== 1) { warned.current = 1; setNote(t('1 minute left in {name}.', { name })); }
-      else if (rest <= 300 && warned.current === 0) { warned.current = 5; setNote(t('5 minutes left in {name}.', { name })); }
+      if (rest <= 60 && at.minutes > 1 && warned.current !== 1) { warned.current = 1; setNote(t('1 minute left in {name}.', { name })); }
+      else if (rest <= 300 && at.minutes > 5 && warned.current === 0) { warned.current = 5; setNote(t('5 minutes left in {name}.', { name })); }
     }
   }, [sit?.at, sit?.over, now]); // eslint-disable-line react-hooks/exhaustive-deps
   return note;

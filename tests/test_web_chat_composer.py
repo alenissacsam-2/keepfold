@@ -101,7 +101,13 @@ def test_send_double_clicked_is_not_a_stop_a_stop_later_is(tmp_path, url):
 
 
 MSG_TOP = "(() => { const m = [...document.querySelectorAll('.msg.you')].pop(); return Math.round(m.getBoundingClientRect().top); })()"
-AT_TOP = "(() => { const t = " + MSG_TOP + "; return t >= 0 && t <= 24; })()"
+
+
+def at_top(width):
+    """The sent message's top is 72 px under the sticky chat bar (1000 px up: 56 px bar + 16 px), 24 px where the bar is static."""
+    lo, hi = (71, 73) if width >= 1000 else (0, 24)  # 71-73: Math.round of the 72 px anchor
+    return f"(() => {{ const t = {MSG_TOP}; return t >= {lo} && t <= {hi}; }})()", lo, hi
+
 LONG = {
     "t": "tok",
     "s": "\n\n".join(f"Paragraph {i} of a long answer about heaps." for i in range(90)),
@@ -121,7 +127,7 @@ def test_the_page_does_not_chase_a_stream_a_long_answer_offers_jump_to_latest_es
     r.js("window.__type('q1'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Hello'})")
-    r.until("document.getElementById('chat-log').textContent.includes('Hello') && " + AT_TOP, 8000)
+    r.until("document.getElementById('chat-log').textContent.includes('Hello') && " + at_top(1440)[0], 8000)
     r.ev("streaming", "[window.__send(), " + MSG_TOP + ", !!document.querySelector('.new-text')]")
     r.js("window.__stream.push(" + json.dumps(LONG) + ")")
     r.until("!!document.querySelector('.new-text')")
@@ -165,9 +171,9 @@ def test_the_page_does_not_chase_a_stream_a_long_answer_offers_jump_to_latest_es
         "[window.__clip.slice(-1)[0], document.activeElement.id, window.__send()]",
     )
     g = r.go(tmp_path, url, limit=150)
-    assert g["streaming"] == ["Stop", g["streaming"][1], False] and 0 <= g["streaming"][1] <= 24
+    assert g["streaming"] == ["Stop", g["streaming"][1], False] and 71 <= g["streaming"][1] <= 73
     # the page did not move to the end of the 90 paragraphs: the message is still at the top, and the chip offers the way down
-    assert 0 <= g["long"][0] <= 24 and g["long"][1] == "Jump to latest"
+    assert 71 <= g["long"][0] <= 73 and g["long"][1] == "Jump to latest"
     assert g["scrolledUp"] == [0, True]  # a reader who scrolled up is left there
     assert g["jumped"][0][0] >= g["jumped"][0][1] - 48 and g["jumped"][1] is False
     assert g["stopped"] == ["Send", True, "chat-input"]
@@ -195,16 +201,17 @@ def test_a_sent_message_sits_at_the_top_and_stays_while_a_long_answer_streams(
     r.js("window.__type('where do heaps come from?'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Short start.'})")
-    r.until(AT_TOP, 8000)
+    js, lo, hi = at_top(size[0])
+    r.until(js, 8000)
     r.ev("first", MSG_TOP)
     for i in range(3):
         r.js("window.__stream.push(" + json.dumps(LONG) + ")")
         r.do(wait(300))
         r.ev(f"t{i}", "[" + MSG_TOP + ", Math.round(scrollY)]")
     g = r.go(tmp_path, url, width=size[0], height=size[1], reduced=reduced, limit=150)
-    assert 0 <= g["first"] <= 24
+    assert lo <= g["first"] <= hi
     for i in range(3):
-        assert 0 <= g[f"t{i}"][0] <= 24, g[f"t{i}"]
+        assert lo <= g[f"t{i}"][0] <= hi, g[f"t{i}"]
 
 
 # ---- past chats: open, the memory line, delete ----

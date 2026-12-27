@@ -10567,6 +10567,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
     ],
     "plural": false
@@ -14910,6 +14911,15 @@
     ],
     "plural": false
   },
+  "Search saved pages": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Searchable now": {
     "where": [
       "app"
@@ -17006,20 +17016,12 @@
     ],
     "plural": false
   },
-  "Test {name}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/routines.tsx"
-    ],
-    "plural": false
-  },
   "Test: {name}": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/routines.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false

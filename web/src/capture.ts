@@ -246,11 +246,9 @@ input.addEventListener('keydown', (e) => {
     e.preventDefault();
     mark(Math.min(hits.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1))));
   }
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    hide();
-  }
 });
+// Esc closes from any focused control (the chips, Pin, Keep), not only the line
+document.addEventListener('keydown', (e) => e.key === 'Escape' && (e.preventDefault(), hide()));
 window.addEventListener('blur', () => {
   if (!pinned) hide();
 });
@@ -262,9 +260,10 @@ keep.addEventListener('click', () => void save());
 close.addEventListener('click', hide);
 // a chip starts the line with its prefix (a line that already has one: the chip replaces it)
 for (const c of chips.querySelectorAll<HTMLButtonElement>('.cap-chip')) {
+  if (c.dataset.prefix === '?') c.ariaLabel = t('Search saved pages');
   c.addEventListener('click', () => {
     const p = c.dataset.prefix ?? '';
-    if (!input.value.startsWith(p)) input.value = p + input.value.replace(/^(\?|\/\/\w+:)/, '');
+    if (!input.value.startsWith(p)) input.value = (p + input.value.replace(/^(\?|\/\/\w+:)/, '')).slice(0, input.maxLength);
     input.focus();
     input.dispatchEvent(new Event('input'));
   });

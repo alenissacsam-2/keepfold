@@ -195,7 +195,7 @@ def business_controls():
         "/api/business/server": {"job": True},
     }
     return slow, [
-        btn("#biz-join", "Join", "/api/business/join", {"url": "", "code": "", "fingerprint": ""}),
+        btn(".biz-fields", "Join", "/api/business/join", {"url": "", "code": "", "fingerprint": ""}),
         btn("#biz-solo", "Just me for now", "/api/business/solo", {}),
         btn("#biz-server", "Set up the team server", None),  # asks first
         btn(".dialog", "Set up", "/api/business/server", {}, dialog=True),

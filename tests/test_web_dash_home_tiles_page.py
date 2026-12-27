@@ -661,6 +661,7 @@ def test_the_home_sources_have_no_html_sink_no_fetch_and_one_markdown_path():
         "Asked.tsx",
         "Due.tsx",  # the Copy prep prompt button
         "ExportOffer.tsx",  # the export offer's pickup calls (XA1)
+        "Home.tsx",  # the taken quick capture key's status read (HotkeyTaken, desktop app only)
         "HomeDock.tsx",
         "Needs.tsx",
         "Tasks.tsx",  # the Tasks tile's tick (xb2)

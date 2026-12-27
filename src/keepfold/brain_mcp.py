@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 ENV_ALLOW = frozenset({"KEEPFOLD_CHATS_DIR", "KEEPFOLD_CHAT_EXPORT_DIR"})  # read per client
 ROLES = ("owner", "reader")
 FIELD_MAX = 4096  # one preamble string
-LINE_MAX = 8 << 20  # one MCP line, either way; a 1 MiB raw_text escaped 6x still fits
+LINE_MAX = 16 << 20  # one MCP line; two 1 MiB pages escaped 6x (12 MiB) fit
 CALL_LOCK = threading.Lock()  # one tool call at a time across every client of this brain
 # shortcut: one call at a time across clients (as each process did); upgrade to per-vault
 # read/write locks when queueing is measured

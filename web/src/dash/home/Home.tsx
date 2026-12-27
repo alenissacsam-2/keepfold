@@ -124,7 +124,6 @@ function Body() {
   );
 }
 
-/** Home: the page body. The greeting and the line under it are the page head (Lead.tsx, with App.tsx's PageHead); the dock is HomeDock.tsx. */
 /** The quick capture key is held by another app (desktop app only): Home says so once, with the fix one link away. */
 function HotkeyTaken() {
   const [hk, setHk] = useState<{ key: string; taken?: boolean; choices: { key: string; label: string }[] } | null>(null);
@@ -143,6 +142,7 @@ function HotkeyTaken() {
   );
 }
 
+/** Home: the page body. The greeting and the line under it are the page head (Lead.tsx, with App.tsx's PageHead); the dock is HomeDock.tsx. */
 export default function Home() {
   const home = useHome();
   return home ? <><HotkeyTaken /><CtxProvider home={home}><Body /></CtxProvider></> : null;
