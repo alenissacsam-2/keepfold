@@ -28,7 +28,7 @@ const playsKey = () => SOUND_NAMES.map((n) => (soundPlays(n) ? '1' : '0')).join(
 const usePlays = () => useSyncExternalStore(watchSoundMode, playsKey);
 
 /** A change that is already on screen, with Undo in the toast: `undo` puts back what it replaced. */
-const saved = (undo: () => void) => toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), undo] });
+const saved = (undo: () => void) => toast(t('Saved.'), { kind: 'ok', long: true, action: [t('Undo'), undo] });
 /** Change some look choices and offer Undo, which puts those same choices back. */
 function change(part: Partial<Prefs>) {
   const was = prefs.get();

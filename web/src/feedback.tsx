@@ -10,7 +10,7 @@ import { flash } from './eyes';
 import { reduced, useHtmlFlag } from './hooks';
 import { createStore, useStore } from './store';
 
-/* ---- toast: one at a time, bottom right above the job line (X2) ---- */
+/* ---- toast: two at a time, bottom right above the job line (X2) ---- */
 const manager = Toast.createToastManager();
 let current: string | undefined;
 let endsAt = 0; // when the current toast would go (for the 1 s a held toast keeps on release)
@@ -19,8 +19,16 @@ const live = createStore({ on: false }); // a visible toast is being read alread
 type ToastOpts = { long?: boolean; kind?: 'error' | 'ok'; action?: [string, () => void]; receipt?: boolean; ms?: number; onClose?: () => void };
 type ToastData = { p?: number; receipt?: true };
 
+// Two toasts at most (ToastProvider's limit). An error or an action toast (Undo) is never evicted by an info toast: an info
+// toast waits its turn in a free slot, or is only said aloud when both slots hold errors or actions.
+const shown: { id: string; sticky: boolean }[] = [];
 function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): string {
-  if (current) manager.close(current); // one message at a time; the old one fades while the new one rises
+  const sticky = o.kind === 'error' || !!o.action;
+  const evictable = shown.filter((s) => !s.sticky);
+  if (!sticky && shown.length >= 2 && !evictable.length) { say(msg); return ''; }
+  // an info toast replaces the info toast on screen; a sticky one replaces the info one, else the oldest sticky one
+  const out = sticky && !evictable.length && shown.length >= 2 ? shown.slice(0, 1) : evictable;
+  out.forEach((s) => { shown.splice(shown.indexOf(s), 1); manager.close(s.id); }); // gone from the count now, not when its exit ends
   endsAt = Date.now() + timeout;
   if (heldAt) heldAt = Date.now(); // a toast added under the pointer starts paused
   const id: string = manager.add({
@@ -34,14 +42,17 @@ function add(msg: string, o: ToastOpts, timeout: number, data?: ToastData): stri
     actionProps: o.action ? { children: o.action[0], onClick: () => { o.action?.[1](); manager.close(id); } } : undefined,
     onClose: () => {
       o.onClose?.();
-      if (current === id) {
-        current = undefined;
+      const at = shown.findIndex((s) => s.id === id);
+      if (at >= 0) shown.splice(at, 1);
+      if (current === id) current = undefined;
+      if (!shown.length) { // the last one on screen is gone: the live region is free again
         live.set({ on: false });
         drain();
       }
     },
   });
   current = id;
+  shown.push({ id, sticky });
   live.set({ on: true });
   say(msg, o.kind === 'error');
   return id;
@@ -110,7 +121,7 @@ function release() {
   heldAt = 0;
 }
 
-// one toast at a time (limit 1): Base UI hides a Close button that is not expanded or focused, though it stays tabbable (axe aria-hidden-focus), so keep it exposed
+// two toasts at most (limit 2): Base UI hides a Close button that is not expanded or focused, though it stays tabbable (axe aria-hidden-focus), so keep it exposed
 function ToastList() {
   const { toasts } = Toast.useToastManager();
   return toasts.map((ti) => (
@@ -139,7 +150,7 @@ const slot = createStore({ el: null as HTMLElement | null });
 export const setToastSlot = (el: HTMLElement | null) => slot.set({ el });
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  return <Toast.Provider toastManager={manager} limit={1}>{children}</Toast.Provider>;
+  return <Toast.Provider toastManager={manager} limit={2}>{children}</Toast.Provider>;
 }
 export function ToastHost() {
   const el = useStore(slot).el;
