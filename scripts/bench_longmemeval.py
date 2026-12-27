@@ -57,6 +57,7 @@ from keepfold.browse import lists
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.index import Index
+from keepfold.semantic import keyword_arm
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -137,16 +138,28 @@ def env(**values: str):
 
 
 @contextlib.contextmanager
-def as_of(name: str | None, day: str, embed):
+def as_of(name: str | None, day: str, embed, rare: str = "off"):
     """Model `name` as semantic's active one (its FUSION entry), `day` as today, and `embed`
-    what the product's own lookup (`load_embedder`) finds."""
+    what the product's own lookup (`load_embedder`) finds; `rare`: E-RARE's arm."""
     old = semantic._model_name, semantic._today, semantic.load_embedder
     semantic._model_name, semantic._today = (lambda: name), (lambda: day)
     semantic.load_embedder = lambda download=False: embed
     try:
-        yield
+        with bs.rare_arm(rare):
+            yield
     finally:
         semantic._model_name, semantic._today, semantic.load_embedder = old
+
+
+def arm_of(key: str) -> str:
+    """The E-RARE arm a run key names: `bge-small/rareB` is arm B of bge-small, a bare key "off"."""
+    return key.partition("/rare")[2] or "off"
+
+
+def expand(models: list[tuple[str, str | None, object]], rares: list[str]) -> list[tuple]:
+    """Each model once per E-RARE arm (the arm "off" keeps the bare key), sharing its embedder, so
+    the arms are compared on the same vaults in one pass."""
+    return [(k if r == "off" else f"{k}/rare{r}", n, e) for k, n, e in models for r in rares]
 
 
 def make_vault(tmp: Path, q: dict) -> tuple[Path, dict[str, str], dict]:
@@ -239,12 +252,14 @@ def run_question(q: dict, models: list[tuple[str, str | None, object]], tmp: Pat
     day = local_day(now.astimezone())  # the product's day: it rolls over at 04:00
     for key, name, embed in models:
         run: dict = {}
-        with as_of(name, day, embed):
+        with as_of(name, day, embed, arm_of(key)):
             idx = Index(Vault(root), Catalog.load(Vault(root)))
             t = time.perf_counter()
             if embed is not None:  # every chunk, as `keepfold model build`
                 semantic.vectors(idx, embed, len(embed(["x"])[0]))
             run["index_s"] = time.perf_counter() - t
+            if "rare" not in out:  # E-RARE: the question's rare terms in its own vault
+                out["rare"] = keyword_arm.rare_terms(idx, q["question"])
             t = time.perf_counter()
             hits = semantic.recall(idx, q["question"], embed, LIMIT, chats=True, near=True)
             run["search"] = {
@@ -393,6 +408,7 @@ def _parse_args() -> argparse.Namespace:
     ap.add_argument("--models", default="bm25,bge-small,gemma2")
     ap.add_argument("--limit", type=int, default=0, help="a stratified sample of N (0: all)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rare", default="off", help="E-RARE arms: off, B, C, comma separated")
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
     ap.add_argument(
         "--abs",
@@ -423,6 +439,7 @@ def _run_questions(a: argparse.Namespace, qs: list[dict]):
         for key in a.models.split(","):
             name = bs.MODELS[key]["name"]
             models.append((key, name, Cached(bs.embedder(key)) if name else None))
+        models = expand(models, a.rare.split(","))
         t0 = time.perf_counter()  # after the models load
         for n, q in enumerate(qs, 1):
             t = time.perf_counter()

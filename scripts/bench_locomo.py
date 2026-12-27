@@ -57,6 +57,7 @@ from keepfold.browse import lists
 from keepfold.catalog import Catalog
 from keepfold.events import local_day
 from keepfold.index import Index
+from keepfold.semantic import keyword_arm
 from keepfold.vault import Vault
 
 URL = "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json"
@@ -147,7 +148,7 @@ def run_conversation(
     now = max(s[1] for s in sessions_of(conv)).replace(hour=12, minute=0) + timedelta(days=1)
     day = local_day(now.astimezone())
     for key, name, embed in models:
-        with lme.as_of(name, day, embed):
+        with lme.as_of(name, day, embed, lme.arm_of(key)):
             idx = Index(Vault(root), Catalog.load(Vault(root)))
             t = time.perf_counter()
             if embed is not None:  # every chunk, as `keepfold model build`
@@ -157,6 +158,8 @@ def run_conversation(
             k.sessions.clock = lambda: now
             for row, qa in zip(rows, qas, strict=True):
                 q = str(qa["question"])
+                if "rare" not in row:  # E-RARE: the question's rare terms in its own vault
+                    row["rare"] = keyword_arm.rare_terms(idx, q)
                 t = time.perf_counter()
                 hits = semantic.recall(idx, q, embed, LIMIT, chats=True, near=True)
                 search = {
@@ -291,6 +294,8 @@ def main() -> None:
     ap.add_argument("--download", action="store_true", help=f"fetch {URL} into --dir first")
     ap.add_argument("--models", default="bm25,bge-small")
     ap.add_argument("--limit", type=int, default=0, help="the first N questions per conversation")
+    ap.add_argument("--rare", default="off", help="E-RARE arms: off, B, C, comma separated")
+    ap.add_argument("--out", type=Path, help="where the result files go (default: DIR/results)")
     a = ap.parse_args()
     data = a.dir / "locomo10.json"
     if a.download:
@@ -316,7 +321,7 @@ def main() -> None:
             HF_HOME=str(bs.BENCH / "hf"),
         )
         os.environ.pop("KEEPFOLD_VAULT", None)
-        models = models_present(a.models.split(","))
+        models = lme.expand(models_present(a.models.split(",")), a.rare.split(","))
         t0 = time.perf_counter()
         for n, conv in enumerate(convs, 1):
             t = time.perf_counter()
@@ -356,7 +361,7 @@ def main() -> None:
         ],
         "rows": rows,
     }
-    out = a.dir / "results"
+    out = a.out or a.dir / "results"
     out.mkdir(parents=True, exist_ok=True)
     raw = out / f"locomo-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")

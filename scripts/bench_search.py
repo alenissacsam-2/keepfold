@@ -291,6 +291,23 @@ def patched(name: str | None, floor: float | None = None):
 
 
 @contextlib.contextmanager
+def rare_arm(arm: str):
+    """E-RARE's arm ("off", "B", "C": semantic.rank.RARE_ARM) for the queries inside."""
+    from keepfold.semantic import rank
+
+    old, rank.RARE_ARM = rank.RARE_ARM, arm
+    try:
+        yield
+    finally:
+        rank.RARE_ARM = old
+
+
+def arm_label(mode: str, arm: str) -> str:
+    """A run's label: the mode, and `+rareB` for an E-RARE arm (the arm "off" is unmarked)."""
+    return mode if arm == "off" else f"{mode}+rare{arm}"
+
+
+@contextlib.contextmanager
 def partial(fill: float):
     """Search as if only the share `fill` of the chunk vectors were stored yet (--fill), the
     ones `semantic.fill_later` embeds first: every page's chunk 0 newest page first, then the
@@ -671,13 +688,14 @@ def embedder(key: str):
 
 def _mode_run(
     idx: Index, embed, sets: tuple, mode: str, fill: float, *, key: str, name: str | None,
-    chats: bool, dump,
+    chats: bool, dump, rare: str = "off",
 ) -> dict:  # fmt: skip
-    """One fusion mode at one fill: the questions, the held-out set and the no-answer set."""
+    """One fusion mode at one fill (and E-RARE arm): the questions, the held-out set and the
+    no-answer set."""
     questions, held, negs = sets
     fuse, _, floor = mode.partition("@")
-    label = mode if fill >= 1 else f"{mode} fill {fill:g}"
-    with partial(fill):
+    label = arm_label(mode if fill >= 1 else f"{mode} fill {fill:g}", rare)
+    with partial(fill), rare_arm(rare):
         kw = {
             "floor": float(floor) if floor else None,
             "fuse": fuse,
@@ -731,6 +749,7 @@ def one_model(
     paths: bool = False,
     fills: tuple = (1.0,),
     dump=None,
+    rares: tuple = ("off",),
 ) -> dict:
     docs, held, negs = load("docs.jsonl"), load("heldout.jsonl"), load("negatives-5dec.jsonl")
     name = MODELS[key]["name"]
@@ -751,9 +770,20 @@ def one_model(
             modes, fills = modes[:1], (1.0,)
         ram = peak_mb()  # the model and its index
         runs = [
-            _mode_run(idx, embed, (questions, held, negs), mode, fill, key=key, name=name, **extra)
+            _mode_run(
+                idx,
+                embed,
+                (questions, held, negs),
+                mode,
+                fill,
+                key=key,
+                name=name,
+                rare=arm,
+                **extra,
+            )
             for fill in fills
             for mode in modes
+            for arm in rares
         ]
         ends = _path_summaries(
             Path(tmp) / "vault",
@@ -1008,6 +1038,12 @@ def _parse_args() -> argparse.Namespace:
         help="shares of the chunk vectors stored, comma separated: search as right "
         "after an import, the rest not embedded yet (fill_later's order)",
     )
+    ap.add_argument(
+        "--rare",
+        default="off",
+        help="E-RARE arms (semantic.rank.RARE_ARM), comma separated: off, B, C; each is one run "
+        "per mode, labelled mode+rareB",
+    )
     ap.add_argument("--dump", help="also write the rank dump (JSON lines) to this file")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     return ap.parse_args()
@@ -1026,7 +1062,14 @@ def _run_child(a: argparse.Namespace, questions: list[dict]) -> None:
         print(
             json.dumps(
                 one_model(
-                    a.one, modes, questions, chats=a.chats, paths=a.paths, fills=fills, dump=f
+                    a.one,
+                    modes,
+                    questions,
+                    chats=a.chats,
+                    paths=a.paths,
+                    fills=fills,
+                    dump=f,
+                    rares=tuple(a.rare.split(",")),
                 )
             )
         )
@@ -1059,6 +1102,8 @@ def _run_models(a: argparse.Namespace, raw: Path) -> list[dict]:
                     str(a.questions),
                     "--fill",
                     a.fill,
+                    "--rare",
+                    a.rare,
                     *(["--chats"] if a.chats else []),
                     *(["--dump", a.dump] if a.dump else []),
                     *(["--paths"] if a.paths else []),
