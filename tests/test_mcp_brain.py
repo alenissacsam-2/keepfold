@@ -497,6 +497,24 @@ def test_a_line_over_the_cap_closes_the_connection(root, brain_env, monkeypatch)
             assert "error" not in w.call("keepfold_find", {"query": "pointers"})
 
 
+def test_the_cap_fits_the_largest_legal_call():
+    """A full page of control bytes (each escaped as \\u00XX, six bytes) is the worst legal
+    raw_text; its whole call line must still fit LINE_MAX."""
+    from keepfold.vault.errors import MAX_PAGE_BYTES
+
+    raw = "\x01" * MAX_PAGE_BYTES
+    call = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "keepfold_add",
+            "arguments": {"kind": "resource", "title": "x", "raw_text": raw},
+        },
+    }
+    assert len(json.dumps(call).encode("utf-8")) + 1 <= brain_mcp.LINE_MAX
+
+
 # -- real processes -----------------------------------------------------------------------------
 
 
