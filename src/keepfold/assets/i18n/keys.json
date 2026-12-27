@@ -10537,6 +10537,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/PathDetail.tsx",
       "src/dash/study/pathwords.ts"
     ],
     "plural": false
