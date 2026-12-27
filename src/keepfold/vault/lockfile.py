@@ -20,6 +20,7 @@ from keepfold.atomic import REPLACE_TRIES
 from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
 
 from .errors import VaultError
+from .host import VaultHost
 
 log = logging.getLogger(__package__)
 
@@ -172,7 +173,7 @@ def _live_pid_is_stale(pid: int, ts: float, born: float, age: float) -> bool:
     return not holder_is_the_writer  # 5 s of clock slack
 
 
-class LockMixin:
+class LockMixin(VaultHost):
     """The vault lock and the job locks: one lock file with a "pid ts host born" token."""
 
     @contextmanager

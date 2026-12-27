@@ -29,6 +29,7 @@ from keepfold.planner import remedial
 from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD, teacher
 from keepfold.toolkit import serve
 from keepfold.tools.framing import served_title
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import CONTEXT_CAPS
 from keepfold.topics import page_date
 from keepfold.vault import is_private
@@ -55,7 +56,7 @@ class _Context:
     evs: list[dict] | None = None  # the one read of the log the topic and projects blocks share
 
 
-class ContextTools:
+class ContextTools(ToolHost):
     """keepfold_context and the plan lines it serves."""
 
     def keepfold_context(

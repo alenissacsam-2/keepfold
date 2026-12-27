@@ -18,11 +18,12 @@ from keepfold import (
 from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.tools.hints import HELD_NEXT, MORE_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import Pending, VaultError, invalid, is_private, scan_secrets
 
 
-class ClaimLines:
+class ClaimLines(ToolHost):
     """Claim lines: proposals, settling, tiers and sections."""
 
     def _propose(self, text: str, heading: str = UNCONFIRMED, page: str | None = None) -> None:

@@ -22,6 +22,7 @@ from pathlib import Path
 from keepfold import atomic
 
 from . import paths, reading
+from .host import TxnHost
 
 log = logging.getLogger(__package__)
 
@@ -76,7 +77,7 @@ def _sound(root: Path, e: object) -> bool:
     return e.get("b") is None or (type(e["b"]) is int and type(e.get("m")) is int)
 
 
-class TxnMixin:
+class TxnMixin(TxnHost):
     """`transaction`, and the journal hooks `_atomic_write` and `_remove` call."""
 
     _txn: _Txn | None = None

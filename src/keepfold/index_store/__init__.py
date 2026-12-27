@@ -32,7 +32,7 @@ import sqlite3
 import threading
 import weakref
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from keepfold import cachedir, hot, pkgforward, vault_format
 from keepfold.vault import Vault
@@ -55,23 +55,19 @@ log = logging.getLogger(__name__)
 
 
 class IndexStore(
-    _ConnectionMixin,
-    _FoldsMixin,
-    _WritesMixin,
-    _ReadsMixin,
-    _MentionsMixin,
-    _MaintenanceMixin,
-    _ScannerMixin,
-    _PrepareMixin,
-    _ParallelMixin,
-    _HiddenMixin,
     _SyncMixin,
+    _HiddenMixin,
+    _ParallelMixin,
+    _ScannerMixin,
+    _FoldsMixin,
+    _ReadsMixin,
+    _MaintenanceMixin,
+    _MentionsMixin,
+    _WritesMixin,
+    _PrepareMixin,
+    _ConnectionMixin,
 ):
     """One vault's search index on disk, shared by every view of it in the process."""
-
-    mode: Literal["disk", "memory"]
-    why_memory: str | None
-    path: Path | None
 
     @classmethod
     def open(cls, vault: Vault, shared: bool = True) -> IndexStore:

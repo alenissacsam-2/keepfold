@@ -21,6 +21,7 @@ from keepfold.tools.framing import (
     _find_out,
     _hit_ids,
 )
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     TIMELINE_DAYS,
     TIMELINE_KINDS,
@@ -63,7 +64,7 @@ def _timeline_window(day: str, since: str | None, until: str | None) -> tuple[st
     return lo, hi
 
 
-class FindTools:
+class FindTools(ToolHost):
     """keepfold_find and the search it runs."""
 
     def keepfold_find(

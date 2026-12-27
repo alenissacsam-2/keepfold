@@ -6,10 +6,11 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
+from keepfold.app.routes.host import AppHost
 from keepfold.events import EventLog, local_day
 
 
-class ActivityRoutes:
+class ActivityRoutes(AppHost):
     GET = {"/api/activity": "activity", "/api/share-card": "share_card"}
 
     def _events_today(self) -> tuple[list[dict], date]:

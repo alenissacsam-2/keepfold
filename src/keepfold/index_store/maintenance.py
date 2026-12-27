@@ -8,12 +8,13 @@ import sqlite3
 
 from . import consts
 from .consts import DB_FILE
+from .host import WritesHost
 from .schema import NEW
 
 log = logging.getLogger(__name__)
 
 
-class _MaintenanceMixin:
+class _MaintenanceMixin(WritesHost):
     """Scrub text out of the file, check it, truncate its WAL."""
 
     def scrub(self) -> None:

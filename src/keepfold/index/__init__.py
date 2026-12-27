@@ -51,7 +51,7 @@ from .view import _ViewMixin
 _VIEWS = itertools.count(1)
 
 
-class Index(_ViewMixin, _RankingMixin, _GraphMixin, _FindMixin, _ReadMixin):
+class Index(_ReadMixin, _FindMixin, _GraphMixin, _RankingMixin, _ViewMixin):
     """The search index of a vault, as one client sees it: a view over the persistent store
     (`keepfold.index_store`, `.keepfold/index.db`). Pages, text and graph live once per vault in
     the store and are shared by every view; a view adds what it must not show (`withhold`) as a

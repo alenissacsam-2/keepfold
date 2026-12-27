@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import json
 
+from keepfold.app.routes.host import AppHost
 
-class EgressRoutes:
+
+class EgressRoutes(AppHost):
     GET = {"/api/egress": "egress_view"}
 
     def egress_view(self) -> dict:

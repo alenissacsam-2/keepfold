@@ -6,9 +6,10 @@ from .consts import (
     PHON_BM25,
     PHW_BM25,
 )
+from .host import ViewHost
 
 
-class _GraphMixin:
+class _GraphMixin(ViewHost):
     """Edges and phonetic matches as this view may see them."""
 
     # ---- the graph and the phonetic arms, filtered ---------------------------------

@@ -16,6 +16,7 @@ from keepfold.index import (
     _preview,
 )
 from keepfold.tools.framing import page_label
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import MINE
 from keepfold.vault import check_day, invalid
 
@@ -90,7 +91,7 @@ def build_keep(
     return keep
 
 
-class PageFilters:
+class PageFilters(ToolHost):
     """The date, source and query filters behind find, recall and context."""
 
     def _day_of(self, id: str, n: dict, path) -> str:

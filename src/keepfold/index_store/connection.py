@@ -10,7 +10,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import hot, index_cols
 
@@ -19,11 +19,63 @@ from .consts import DB_FILE, FORMAT
 from .dbutil import _busy, _corrupt, _retry, _unlink
 from .schema import FTS_TABLES, GRAPH_TABLES, TABLES, _code_shape, _shape, run_statements
 
+if TYPE_CHECKING:
+    import weakref
+
+    from keepfold.hot import Hot
+    from keepfold.vault.handle import Vault
+
 log = logging.getLogger(__name__)
 
 
 class _ConnectionMixin:
     """Open, close and rebuild the store's file."""
+
+    if TYPE_CHECKING:  # set by IndexStore.__init__ and its _init_* helpers; every mixin reads them
+        vault: Vault
+        lock: threading.RLock
+        gen: int
+        catalog: Any
+        mode: Literal["disk", "memory"]
+        why_memory: str | None
+        path: Path | None
+        hot: Hot
+        scanned: tuple[float, tuple] | None
+        scan_gen: int
+        _db: sqlite3.Connection | None
+        _fold_on: bool
+        _fold_last: int | None
+        _hot_armed: bool
+        _dirs: list[tuple[str, str]]
+        _rows: dict[str, dict] | None
+        _lazy: bool
+        _bodies: tuple[int, dict[str, str]]
+        _marks: dict[str, int]
+        _pending: dict[str, tuple[int, dict | None] | None]
+        _id_of_path: dict[Path, str] | None
+        _stat_of_path: dict[Path, tuple[int, int]]
+        _path_of_id: dict[str, Path]
+        _pending_files: dict[str, tuple[str, int, int] | None]
+        _id_of_rowid: dict[int, str] | None
+        _pending_rowids: dict[int, str | None]
+        _memos: dict[str, tuple[int, Any]]
+        _folds: dict[str, tuple[int, str, dict[str, Any]]]
+        _depth: int
+        _dirty: set[Path]
+        _dirty_lock: threading.Lock
+        _scanner: tuple[threading.Thread, threading.Event] | None
+        _helpers: weakref.WeakSet
+        _was_big: bool
+        _bad: dict[str, tuple[int, int]]
+        _import_pending: bool
+        _seen: tuple[int, str, Any]
+        _lost_text: bool
+        _rewrote: bool
+        _checked: bool
+        _bad_check: bool
+        _check_thread: threading.Thread | None
+        _check_con: sqlite3.Connection | None
+        _check_stop: threading.Event
 
     @property
     def db(self) -> sqlite3.Connection:

@@ -43,6 +43,7 @@ from keepfold.tools.hints import (
     START_NEXT,
     SWEEP_NEXT,
 )
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     ASK_LONG,
     ASK_TRAPS,
@@ -179,7 +180,7 @@ def _concept_id(fields: dict) -> str:
     return fields["object"].split(":", 1)[1]
 
 
-class StudyTools:
+class StudyTools(ToolHost):
     """keepfold_start, keepfold_ask, keepfold_grade and keepfold_end."""
 
     def keepfold_start(

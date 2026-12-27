@@ -19,6 +19,7 @@ from keepfold import ai_apps, backup, xray
 from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
+from keepfold.app.routes.host import AppHost
 from keepfold.levels import APP_CLIENT
 from keepfold.secret_rules import log_where
 
@@ -121,7 +122,7 @@ def _recall_hit(idx, page_id: str, n: dict, path, origin) -> dict:
     }
 
 
-class HomeRoutes:
+class HomeRoutes(AppHost):
     def _home(self):
         from keepfold.home import HomeCache
         from keepfold.vault import Vault

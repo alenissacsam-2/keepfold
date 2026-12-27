@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 from pathlib import Path
 
+from keepfold.app.routes.host import AppHost
 from keepfold.vault import VaultError
 
 
@@ -40,7 +41,7 @@ def _last_sync(folder: Path, kid: str) -> float | None:
     return max(times, default=None)
 
 
-class DevicesRoutes:
+class DevicesRoutes(AppHost):
     GET = {"/api/devices": "devices_view"}
     POST = {
         "/api/devices/pair": "devices_pair",

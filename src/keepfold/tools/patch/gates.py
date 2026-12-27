@@ -19,6 +19,7 @@ from keepfold import (
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day, parse_ts
 from keepfold.index import link_targets
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     CONFIRM_PAGES,
     HUB_GENERATED,
@@ -69,7 +70,7 @@ def _turn_says(line: str, turns: list[str]) -> bool:
     )
 
 
-class PatchGates:
+class PatchGates(ToolHost):
     """The refusals of keepfold_patch."""
 
     def _user_words(self, call) -> bool:

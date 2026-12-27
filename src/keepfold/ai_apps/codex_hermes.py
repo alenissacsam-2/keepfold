@@ -10,6 +10,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import files
 from .files import NAME, _read, _row, write
@@ -129,6 +130,11 @@ class _TextFileTarget:
     """A target whose one config file is rewritten as text by `_change(entry)` (its subclass
     gives `path()` and `_change`): Codex's TOML and Hermes's YAML plan, apply and remove the same
     way around it."""
+
+    if TYPE_CHECKING:  # what the subclass gives
+
+        def path(self) -> Path: ...
+        def _change(self, entry: dict | None) -> tuple[str, str | None]: ...
 
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
         try:

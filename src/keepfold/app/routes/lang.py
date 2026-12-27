@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import contextlib
 
+from keepfold.app.routes.host import AppHost
 
-class LangRoutes:
+
+class LangRoutes(AppHost):
     GET = {"/api/app/language": "language_get", "/api/appearance": "appearance"}
     POST = {"/api/app/language": "language_set"}
 

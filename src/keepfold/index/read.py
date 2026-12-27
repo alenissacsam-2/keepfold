@@ -13,11 +13,12 @@ from . import consts
 from .consts import (
     TRUNCATED,
 )
+from .host import ReadHost
 from .reading import _offset, _rest
 from .untrusted import _wrap
 
 
-class _ReadMixin:
+class _ReadMixin(ReadHost):
     """Reading one page, or a window of it."""
 
     # ---- read -------------------------------------------------------------

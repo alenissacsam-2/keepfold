@@ -13,12 +13,13 @@ from keepfold.vault import Note
 
 from . import consts, schema
 from .consts import OPEN
+from .host import WritesHost
 from .schema import DROP_FTS, FTS_TABLES, NEW, _fts_tables
 
 log = logging.getLogger(__name__)
 
 
-class _FoldsMixin:
+class _FoldsMixin(WritesHost):
     """Rebuild the derived rows and search tables when the derivation code changes."""
 
     def _rebuild_folds(self) -> None:

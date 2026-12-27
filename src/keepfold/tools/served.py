@@ -26,6 +26,7 @@ from keepfold.prime import LEGEND, NOT_RECORDED, PERSONALITY_HEADINGS, WITHHELD
 from keepfold.reflect import unconfirmed
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import OFFER
+from keepfold.tools.host import EngineHost
 from keepfold.tools.limits import (
     CHAT_IDLE,
     CONTEXT_CAPS,
@@ -56,7 +57,7 @@ CASCADE_SPEC = foldcache.Spec(
 foldcache.memo(CASCADE_SPEC, lambda evs, ctx: ctx.server._cascade_fold(evs, ctx.view))
 
 
-class Served:
+class Served(EngineHost):
     """What each answer serves: the cascade, claims, the about-me budget and resurfacing."""
 
     def _offer(self, ids: list[str]) -> str:

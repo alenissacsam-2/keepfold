@@ -15,6 +15,7 @@ from keepfold.index import _wrap
 from keepfold.reflect import reflect
 from keepfold.tools.framing import served_title
 from keepfold.tools.hints import REFLECT_HARVEST_NEXT, REFLECT_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     APP_CARD_PAGES,
     GUESS_DAYS,
@@ -53,7 +54,7 @@ def _frame_pack_titles(out: dict, pack: dict) -> None:
     ]
 
 
-class TidyTools:
+class TidyTools(ToolHost):
     """keepfold_reflect, `tidy` and `_old_guesses`."""
 
     def _lint(self) -> dict[str, Any]:

@@ -17,6 +17,7 @@ from keepfold.vault import Note, is_private, page_key
 
 from . import consts
 from .consts import HIDDEN, OPEN, PRIVATE
+from .host import ConnectionHost
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ def _hash(data: bytes) -> bytes:
     return hashlib.blake2b(data, digest_size=16).digest()
 
 
-class _PrepareMixin:
+class _PrepareMixin(ConnectionHost):
     """Read a page file and derive its search columns."""
 
     def _read(self, path: Path, kind: str, data: bytes | None) -> Note:

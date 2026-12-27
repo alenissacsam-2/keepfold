@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from keepfold.app.routes._common import _bool
+from keepfold.app.routes.host import AppHost
 
 
 def _next_run(rule: dict, now: datetime) -> str | None:
@@ -28,7 +29,7 @@ def _next_run(rule: dict, now: datetime) -> str | None:
     return None
 
 
-class RoutinesRoutes:
+class RoutinesRoutes(AppHost):
     GET = {"/api/routines": "routines_view"}
     POST = {"/api/routines/set": "routines_set", "/api/routines/test": "routines_test"}
 

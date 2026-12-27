@@ -5,10 +5,11 @@ names, counts, times and error type names only); GET /api/night/letter, the morn
 
 from __future__ import annotations
 
+from keepfold.app.routes.host import AppHost
 from keepfold.vault import ID_RE
 
 
-class NightRoutes:
+class NightRoutes(AppHost):
     GET = {
         "/api/night": "night",
         "/api/page/from": "page_from",

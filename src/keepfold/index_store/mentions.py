@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterable
 
 from . import needles
+from .host import ConnectionHost
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ def _chunks(items: list):
     return (items[i : i + CHUNK] for i in range(0, len(items), CHUNK))
 
 
-class _MentionsMixin:
+class _MentionsMixin(ConnectionHost):
     """Candidates for forget: a superset of the pages that mention a phrase or link an id."""
 
     EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page

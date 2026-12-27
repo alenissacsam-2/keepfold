@@ -39,6 +39,7 @@ from keepfold.tools.framing import (
     served_title,
 )
 from keepfold.tools.hints import CHECK_NEXT, CHECK_UNBUILT, CHECK_UNCHECKED
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import (
     CHECK_CHARS,
     CHECK_MIN,
@@ -109,7 +110,7 @@ class _Recall:
         return self.q.topic if self.q else self.query
 
 
-class RecallTools:
+class RecallTools(ToolHost):
     """keepfold_recall and what it adds to the ranked pages."""
 
     def keepfold_recall(

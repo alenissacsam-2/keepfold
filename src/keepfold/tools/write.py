@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import forget_ask
+from keepfold.tools.host import ToolHost
 
 # the text rules live in keepfold.tools5 (light: the prime hook imports them)
 from keepfold.tools5 import OLD_NAME, five_next, five_text  # noqa: F401
@@ -51,7 +52,7 @@ def route(name: str, args: dict, five) -> tuple[str, dict]:
     return name, args
 
 
-class WriteTools:
+class WriteTools(ToolHost):
     """keepfold_write, the "five" profile's one write tool."""
 
     def keepfold_write(

@@ -17,6 +17,7 @@ from keepfold.vault import Note, is_private
 
 from . import consts
 from .consts import DROPPED, FLAGGING_KINDS, OPEN
+from .host import ConnectionHost
 from .schema import _VIEW_COLS, NEW
 
 _PAGE_COLS = (
@@ -65,7 +66,7 @@ def _text_columns(note: Note, d: Derived | None, fields: dict | None) -> tuple:
     )
 
 
-class _WritesMixin:
+class _WritesMixin(ConnectionHost):
     """The write transaction and the two page writers, `_put_page` and `_drop_page`."""
 
     @contextlib.contextmanager

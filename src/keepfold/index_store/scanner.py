@@ -13,11 +13,12 @@ from keepfold import callgate, seams
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault
 
 from . import consts
+from .host import ScannerHost
 
 log = logging.getLogger(__name__)
 
 
-class _ScannerMixin:
+class _ScannerMixin(ScannerHost):
     """The scan thread and the page-file listing."""
 
     # ---- the background scan for outside edits ----------------------------------------

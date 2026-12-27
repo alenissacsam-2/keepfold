@@ -14,6 +14,7 @@ from keepfold import (
 )
 from keepfold.events import local_day
 from keepfold.tools.hints import MORE_NEXT
+from keepfold.tools.host import ToolHost
 from keepfold.tools.limits import CONFIRM_PAGES
 from keepfold.vault import Pending, invalid, scan_secrets
 
@@ -26,7 +27,7 @@ def _check_until(until: str | None, day: str) -> None:
         raise invalid("until must be YYYY-MM-DD, not after today.")
 
 
-class ReviewClicks:
+class ReviewClicks(ToolHost):
     """Claim operations and the app's Review clicks."""
 
     def _claim_op(
