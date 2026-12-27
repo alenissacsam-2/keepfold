@@ -88,8 +88,8 @@
   },
   "src/keepfold/catalog.py": {
    "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
    "positional_args": 1
   },
   "src/keepfold/chat/evidence.py": {
@@ -239,9 +239,6 @@
    "cognitive": 1
   },
   "src/keepfold/mcp_web_tools.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
    "returns": 1
   },
   "src/keepfold/memwrite.py": {
@@ -376,8 +373,6 @@
    "returns": 1
   },
   "src/keepfold/tools/engine.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
    "returns": 2
   },
   "src/keepfold/tools/framing.py": {
@@ -433,11 +428,6 @@
   "src/keepfold/watch.py": {
    "cognitive": 2,
    "nested_blocks": 2
-  },
-  "src/keepfold/webclip.py": {
-   "cognitive": 1,
-   "cyclomatic": 2,
-   "long_functions": 1
   },
   "src/keepfold/webrobots.py": {
    "cognitive": 1,
