@@ -201,10 +201,12 @@ class SessionManager:
         change: dict | None = None,
         *,
         log_kind: str | None = None,
+        written: bool = False,
     ) -> str:
         """Count a write; `change` is its record for the end card; `log_kind` is a logged
-        write's keepfold_log kind. Returns a soft hint the call that first pushes patches/adds
-        over budget appends to its `next`, else ""."""
+        write's keepfold_log kind; `written`: its event is already in the log (`persist_first`).
+        Returns a soft hint the call that first pushes patches/adds over budget appends to its
+        `next`, else ""."""
         s = self.current
         if s is None:
             raise session_model._no_session()
@@ -219,8 +221,13 @@ class SessionManager:
         if change:
             change = {**change, **self.stamp}
             s.changes.append(change)
-        if change or kind in ("patched", "added"):
+        if (change or kind in ("patched", "added")) and not written:
             self._persist(s, kind, concept, change)
+        return self._budget_hint(s)
+
+    def _budget_hint(self, s: session_model.Session) -> str:
+        """The soft hint the call that first pushes the session's patches/adds or events over
+        budget appends to its `next`, else ""."""
         c = s.counts
         events = c["asked"] + c["graded"] + c["logged"]
         crossed_ev = not s.over_events and events > session_model.EVENT_BUDGET
@@ -233,31 +240,62 @@ class SessionManager:
             f" This session has recorded {events} events{wrap}" if crossed_ev else ""
         )
 
+    def persist_first(self, change: dict, event_id: str, claim_ids: dict[str, str]) -> None:
+        """Append the change event of a claim write before its page is written
+        (keepfold.vault.pending); `claim_ids` is claim id -> `claims.line_sha` of its new line.
+        `note(written=True)` then counts the write without appending it again. Unlike `note`, a
+        failure raises: no event, no page. `claim_id` and `pending_sha` are set here, never by a
+        tool, and decide whether the event counts (`claims.tiers`)."""
+        if self.current is None:
+            raise session_model._no_session()
+        ids, shas = list(claim_ids), list(claim_ids.values())
+        pending = {
+            "claim_id": ids[0] if len(ids) == 1 else ids,
+            "pending_sha": shas[0] if len(shas) == 1 else shas,
+        }
+        payload = self._payload(self.current, "patched", None, {**change, **self.stamp}, pending)
+        self._append(self.current, payload, event_id)
+
     def _persist(
         self, s: session_model.Session, kind: str, concept: str | None, change: dict | None
     ) -> None:
         """A `change` event so a sweep-close rebuilds the counts and Changed list (levels and
-        the planner ignore it). It must never fail the write it records. `exposed` is stamped
-        from the session, never from tool input."""
-        payload = {
+        the planner ignore it). It must never fail the write it records."""
+        try:
+            self._append(s, self._payload(s, kind, concept, change))
+        except VaultError as e:
+            log.warning("change event not recorded: %s", e)
+
+    def _payload(
+        self,
+        s: session_model.Session,
+        kind: str,
+        concept: str | None,
+        change: dict | None,
+        more: dict | None = None,
+    ) -> dict:
+        """The payload of a change event. `exposed` is stamped from the session, never from tool
+        input."""
+        return {
             "note": kind,
             # the app that wrote it, from the MCP handshake: one server can serve several apps
             **({"client": self.client[:100]} if self.client else {}),
             **({"concept": concept} if concept else {}),
             **({"change": change} if change else {}),
             **({"exposed": True} if s.exposed else {}),
+            **(more or {}),
         }
-        try:
-            self.log.append(
-                session=s.id,
-                kind="change",
-                source="tutor",
-                mode=s.mode,
-                fields={"payload": payload},
-                now=self._now(),
-            )
-        except VaultError as e:
-            log.warning("change event not recorded: %s", e)
+
+    def _append(self, s: session_model.Session, payload: dict, event_id: str | None = None) -> None:
+        self.log.append(
+            session=s.id,
+            kind="change",
+            source="tutor",
+            mode=s.mode,
+            fields={"payload": payload},
+            now=self._now(),
+            event_id=event_id,
+        )
 
     def close(self, summary: str = "", ended: datetime | None = None) -> dict:
         """Close the current session (the end pipeline) and return its end card as a dict.

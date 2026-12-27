@@ -99,9 +99,11 @@ def _rebuild(evs: list[dict]) -> _Orphan:
         if isinstance(o, str) and o.startswith("concept:")
     }
     changes = []
+    # a claim write that never landed has its change event voided (keepfold.vault.pending)
+    voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
     for e in evs:  # what SessionManager.note recorded, as the in-memory close sees it
         p = e.get("payload") if e.get("kind") == "change" else None
-        if not isinstance(p, dict):
+        if not isinstance(p, dict) or e.get("id") in voided:
             continue
         if p.get("note") in ("patched", "added"):
             counts[p["note"]] += 1

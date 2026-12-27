@@ -33,7 +33,10 @@ The only properties Keepfold itself writes into a page are **`keepfold_status`**
 | `id` (a ULID), `ts` (UTC), `day` (local date, rolling over at 04:00), `session`, `kind`, `mode`, `object`, `ref`, `schema` | the server |
 | `source` (`tutor`, `external`, `self`, `imported`, `run`, `safety_net`, `night`; history only, every source counts the same), `predicted_p`, `grader.client` | the server, never from a tool call |
 | `grader.model` | the AI app, self-reported |
+| `payload.claim_id` and `payload.pending_sha` of a `change` event that writes a claim line of `me/` (the id, and the hash of the line's words, `claims.line_sha`) | the server, never from a tool call |
 | `verdict`, `question`, `learner_answer`, `confidence`, `hints`, `payload` and the other tool fields | the caller, validated |
+
+A claim line of `me/` is written after its `change` event, never before it: `.keepfold/txn/pending-claim.json` names the claim ids, the hashes, the page and the event; the event is appended, the page is replaced, the marker is deleted. An event with a `pending_sha` decides the line's tier only while the line's words on the page hash to it (`claims.tiers`), so a crash can leave no AI-written line that reads as typed. The next vault lock settles a marker a crash left: the line is on the page and the event stands, or it is not and the event is voided (reason `crashed_write`).
 
 An event is never edited. A mistake is undone by a `void` event, a renamed concept by a `remap`, and a forget by rewriting the text out and adding a keyed fingerprint to the `redact` ledger (never the text).
 

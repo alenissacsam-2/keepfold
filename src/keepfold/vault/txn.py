@@ -104,9 +104,13 @@ class TxnMixin:
             os.fsync(f.fileno())
 
     def _recover(self) -> None:
-        """Undo a transaction a crash left; the caller holds the vault lock."""
+        """Undo a transaction a crash left, then settle the claim write it may have cut short
+        (keepfold.vault.pending); the caller holds the vault lock."""
+        marker = self._claim_marker()  # read first: the roll back removes the folder it is in
         if (self.root / TXN_DIR).exists():
             self._roll_back()
+        if marker is not None:
+            self._settle_claim(marker)
 
     def _roll_back(self) -> None:
         folder = self.root / TXN_DIR

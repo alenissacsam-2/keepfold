@@ -5,7 +5,6 @@ package starts here."""
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 from collections.abc import Iterable, Iterator
 
 from keepfold import claims
@@ -27,7 +26,7 @@ __all__ = (
 
 def text_hash(text: str) -> str:
     """A dismissed line's mark in its `dismiss` change event: never the text itself."""
-    return hashlib.sha256(claims.norm(text).encode()).hexdigest()[:16]
+    return claims.line_sha(text)
 
 
 def _voided(events: list[dict]) -> set:

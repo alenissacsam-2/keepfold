@@ -19,7 +19,7 @@ from keepfold.events import local_day
 from keepfold.index import _wrap
 from keepfold.tools.hints import HELD_NEXT, MORE_NEXT
 from keepfold.unconfirmed import UNCONFIRMED
-from keepfold.vault import VaultError, invalid, is_private, scan_secrets
+from keepfold.vault import Pending, VaultError, invalid, is_private, scan_secrets
 
 
 class ClaimLines:
@@ -44,6 +44,26 @@ class ClaimLines:
             return "\n".join(lines) + "\n"
 
         self.vault.update_text(self.vault.root / "inbox.md", add, "# Inbox\n")
+
+    def _pending(self, record, shas: dict[str, str] | None = None) -> Pending:
+        """A claim write whose change event goes before its page (`Vault._mutate(pending=...)`):
+        `record()` builds the change record when it is sent; `shas` is claim id ->
+        `claims.line_sha` of its new line, which the edit may set later. Sending raises when the
+        event cannot be appended, so nothing is written then."""
+
+        def emit() -> None:
+            pending.record = record()
+            self.sessions.persist_first(pending.record, pending.event_id, pending.shas)
+
+        pending = Pending(self.log.new_id(self._now()), emit, shas or {})
+        return pending
+
+    def _note_claim(self, pending: Pending | None, build, changed: bool = True) -> str:
+        """Count a claim write in the session (`sessions.note`): with its `pending` event sent
+        the record is that event's; else `build()` makes it."""
+        sent = pending is not None and pending.sent is not None
+        change = pending.record if sent else build()
+        return self.sessions.note("patched", change=change if changed else None, written=sent)
 
     def _unpropose(self, text: str) -> None:
         """A confirmed line no longer waits under `## About me (unconfirmed)` in inbox.md."""

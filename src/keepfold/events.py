@@ -1,9 +1,8 @@
 """Append-only evidence log: events/YYYY/MM/<session>.jsonl (docs/tools.md "Event").
 
 Server-stamped fields never come from `fields`; reads skip torn or invalid lines. Every read
-honours the redaction ledger (keepfold.tombstone: the `redact` events of session
-"redact"): text a forget took is served as "[forgotten]", also in events another device or a
-restored backup brought in before that device saw the forget.
+honours the redaction ledger (keepfold.tombstone, the `redact` events): text a forget took is
+served as "[forgotten]", also in events another device or a backup brought in before the forget.
 """
 
 from __future__ import annotations
@@ -835,7 +834,7 @@ class EventLog:
 
     # ---- writing ------------------------------------------------------------
 
-    def _new_id(self, now: datetime) -> str:
+    def new_id(self, now: datetime) -> str:
         from ulid import ULID  # lazy: its import costs ~0.3 s, and readers (prime-hook) never mint
 
         global _LAST_ID
@@ -858,6 +857,7 @@ class EventLog:
         predicted_p: float | None = None,
         grader: dict | None = None,
         now: datetime | None = None,
+        event_id: str | None = None,  # from `new_id`: a claim write's marker names it first
     ) -> dict:
         seams.check(self.vault.root, "write")  # before the key map, which returns old events
         if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
@@ -900,7 +900,7 @@ class EventLog:
                     )
                 # a copy (the cached event is shared), redacted as every read is
                 return _ledger(self._files(tombstone.SESSION)).event(old)
-            eid = self._new_id(now)
+            eid = event_id or self.new_id(now)
             event = {
                 "id": eid,
                 "key": eid if key is None else key,

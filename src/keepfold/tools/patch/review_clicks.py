@@ -15,7 +15,7 @@ from keepfold import (
 from keepfold.events import local_day
 from keepfold.tools.hints import MORE_NEXT
 from keepfold.tools.limits import CONFIRM_PAGES
-from keepfold.vault import invalid, scan_secrets
+from keepfold.vault import Pending, invalid, scan_secrets
 
 
 def _check_until(until: str | None, day: str) -> None:
@@ -53,12 +53,51 @@ class ReviewClicks:
         day = local_day(self._now())
         _check_until(until, day)
         line = self._revised_line(nid, op, text, confirmed, day)
-        claim, kept = None, None
+        claim, kept, pend = None, None, None
+
+        def record(claim, line, kept) -> dict[str, Any]:
+            return self._claim_change(
+                nid,
+                op,
+                target,
+                confirmed=confirmed,
+                clicked=clicked,
+                window=window,
+                claim=claim,
+                line=line,
+                kept=kept,
+            )
+
         with self.vault.lock():
             if op == "reject":
                 self._reject_line(nid, target, day)
             else:
-                claim, line, kept = self._move_to_past(nid, op, target, day, until=until, line=line)
+                claim, line, kept, pend = self._move_to_past(
+                    nid, op, target, day, until=until, line=line, record=record
+                )
+        hint = self._note_claim(pend, lambda: record(claim, line, kept))
+        return {
+            "changed": True,
+            **({"claim": claim} if claim else {}),
+            "summary": f"{op} {target!r} on me {nid}",
+            "next": self._next(MORE_NEXT) + hint,
+        }
+
+    def _claim_change(
+        self,
+        nid: str,
+        op: str,
+        target: str,
+        *,
+        confirmed: bool,
+        clicked: bool,
+        window: dict | None,
+        claim: str | None,
+        line: str | None,
+        kept: tuple[dict, str | None] | None,
+    ) -> dict[str, Any]:
+        """The session's record of a revise, retire or reject (`_claim_op`): the claim line
+        written or retired, its tier, what it rests on, and a conflict card's kept line."""
         change = {"tool": "patch", "id": nid, "kind": "me", "op": op, "target": target}
         if window:
             change.update(op=reconsolidate.OP, **window)
@@ -72,13 +111,7 @@ class ReviewClicks:
             change.update(self._rests(nid, [target.strip().lstrip("^")], line))
         if self.app_clicks:
             change["confirm"] = "clicked"
-        hint = self.sessions.note("patched", change=change)
-        return {
-            "changed": True,
-            **({"claim": claim} if claim else {}),
-            "summary": f"{op} {target!r} on me {nid}",
-            "next": self._next(MORE_NEXT) + hint,
-        }
+        return change
 
     def _revised_line(self, nid: str, op: str, text: str, confirmed: bool, day: str) -> str | None:
         """The new wording of a revise (None for the other operations): one line, no secret,
@@ -104,43 +137,64 @@ class ReviewClicks:
         self.vault.write_text(self.vault.root / "inbox.md", inbox)
 
     def _move_to_past(
-        self, nid: str, op: str, target: str, day: str, *, until: str | None, line: str | None
-    ) -> tuple[str, str | None, tuple[dict, str | None] | None]:
+        self,
+        nid: str,
+        op: str,
+        target: str,
+        day: str,
+        *,
+        until: str | None,
+        line: str | None,
+        record=None,
+    ) -> tuple[str, str | None, tuple[dict, str | None] | None, Pending | None]:
         """Move the live claim `target` of me/<nid> to `## Past`, with the revised `line` in its
         place (None: a retire). (its claim id, the line it left, the conflict card's line that
-        stays)."""
+        stays, and for a revise the `Pending` whose event `record(claim, line, kept)` made went
+        out before the page: the new line must not read as the user's after a crash)."""
         kept = None
         if op == "retire" and self.sessions.stamp.get("card") == "conflict":
             kept = self._kept_by_click(nid, target, day)  # before it goes
         moved: dict[str, Any] = {}
+        pending = None
+        if op == "revise" and record is not None:
+            pending = self._pending(lambda: record(moved["id"], moved["line"], kept))
 
         def edit(t: str) -> str:
-            moved["line"] = line
-            old = next(
-                (
-                    r
-                    for r in claims.parse(nid, t)
-                    if line is not None
-                    and r["id"] == target.strip().lstrip("^")
-                    and r["status"] == "live"
-                ),
-                None,
-            )
-            if (
-                old
-                and not claims.since(line)
-                and "(until" not in line
-                and (s := review.since_for(old, {"text": line}, day, True))
-            ):
-                # what it replaces; the day the old one closed (`until`)
-                moved["line"] = f"{line} (since {until if until and s == day else s})"
+            moved["line"] = self._with_since(t, nid, target, line=line, day=day, until=until)
             new, moved["id"] = claims.move_to_past(
                 t, nid, target, day, moved["line"], until, link=kept[0]["id"] if kept else None
             )
+            if pending is not None:
+                pending.shas = {moved["id"]: claims.line_sha(moved["line"])}
             return new
 
-        self.vault._mutate(self.vault.path_for("me", nid), edit)
-        return moved["id"], moved["line"], kept
+        self.vault._mutate(self.vault.path_for("me", nid), edit, pending=pending)
+        return moved["id"], moved["line"], kept, pending
+
+    @staticmethod
+    def _with_since(
+        text: str, nid: str, target: str, *, line: str | None, day: str, until: str | None
+    ) -> str | None:
+        """`line`, a revise's new wording, with ` (since DAY)` when it replaces the live claim
+        `target` of page `text`: the day what it replaces began, or the day it closed (`until`)."""
+        old = next(
+            (
+                r
+                for r in claims.parse(nid, text)
+                if line is not None
+                and r["id"] == target.strip().lstrip("^")
+                and r["status"] == "live"
+            ),
+            None,
+        )
+        if (
+            old
+            and not claims.since(line)
+            and "(until" not in line
+            and (s := review.since_for(old, {"text": line}, day, True))
+        ):
+            return f"{line} (since {until if until and s == day else s})"
+        return line
 
     def _kept_by_click(self, page: str, target: str, day: str) -> tuple[dict, str | None] | None:
         """Keep first or second on a conflict card (the Review click's `card` stamp)

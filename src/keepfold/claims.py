@@ -22,7 +22,7 @@ from collections import Counter
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from keepfold import foldcache, injection_indic
+from keepfold import claim_poll, foldcache, injection_indic
 from keepfold.unconfirmed import UNCONFIRMED
 from keepfold.vault import VaultError, invalid, page_file
 
@@ -388,6 +388,12 @@ def norm(text: str) -> str:
     """Claim text for hashing and matching: no id, no `(confirmed …)`-style markers, collapsed
     whitespace, lowercase."""
     return " ".join(_MARK.sub("", ID_TAIL.sub("", text)).removeprefix("- ").split()).lower()
+
+
+def line_sha(text: str) -> str:
+    """A claim line's `pending_sha`: sha256 of its `norm` text, 16 hex chars. The words only, so a
+    `(since …)` stamp Keepfold adds later keeps it, and a hand edit of the words changes it."""
+    return hashlib.sha256(norm(text).encode()).hexdigest()[:16]
 
 
 def expired(text: str, today: str) -> str | None:
@@ -913,6 +919,7 @@ class _Deciders:
         # (page, claim id) -> (tier, session, day, confirm) of the decider
         self.wrote: dict[tuple[str, str], tuple] = {}
         self.base: dict | None = None
+        self._on_page: set[tuple[str, str, str]] | None = None  # (page, id, line_sha) of the rows
 
     def add(self, ev: dict, voided: set) -> None:
         """Fold in one event."""
@@ -929,12 +936,29 @@ class _Deciders:
         c = pl.get("change")
         if isinstance(c, dict) and c.get("tier") in TIERS and c.get("claim"):
             for cid in _claim_ids(c):
+                if not self._active(ev, pl, c.get("id"), cid, voided):
+                    continue
                 self.wrote[(c.get("id"), cid)] = (
                     c["tier"],
                     ev.get("session"),
                     ev.get("day"),
                     c.get("confirm"),
                 )
+
+    def _active(self, ev: dict, pl: dict, page: str, cid: str, voided: set) -> bool:
+        """Does change event `ev` decide the tier of claim line (page, cid)? One with no
+        `pending_sha` always does. One with it was written before its page (keepfold.vault.pending)
+        and decides only while the line's words hash to it and it is not voided: a crash that left
+        no line, and an update whose new line has not landed yet, change nothing."""
+        want = pl.get("pending_sha")
+        if want is None:
+            return True
+        if ev.get("id") in voided:
+            return False
+        ids, shas = (x if isinstance(x, list) else [x] for x in (pl.get("claim_id"), want))
+        if self._on_page is None:
+            self._on_page = {(r["page"], r["id"], line_sha(r["text"])) for r in self.rows}
+        return (page, cid, dict(zip(ids, shas, strict=False)).get(cid)) in self._on_page
 
     def _reconfirm(self, ev: dict, pl: dict) -> None:
         if pl.get("confirm") == "clicked" and pl.get("verdict") == "yes":
@@ -1007,6 +1031,8 @@ def tiers(vault, events, log=None, today: str | None = None, past: bool = False)
     base = deciders.base
     if base is None:
         base = _record_baseline(all_rows, log)
+    for ev in claim_poll.late_events(vault.root, all_rows, deciders.wrote, base, events):
+        deciders.add(ev, voided)
     return [_tiered(r, deciders.wrote, base) for r in all_rows if past or is_live(r, today)]
 
 
@@ -1120,13 +1146,10 @@ def recorded_pairs(events) -> tuple[dict, set]:
 # `index.gen` (the page generation: the claim pages are read from disk, so a page edit bumps it).
 
 _TIER_KINDS = frozenset({"change", "log:reconfirm", "void"})
-TIERS_SPEC = foldcache.Spec("claims.tiers", ("keepfold.claims",), _TIER_KINDS, "none", True)
-TIERS_LIVE_SPEC = foldcache.Spec(
-    "claims.tiers_live", ("keepfold.claims",), _TIER_KINDS, "day", True
-)
-HALF_LIVED_SPEC = foldcache.Spec(
-    "claims.half_lived", ("keepfold.claims",), _TIER_KINDS, "day", True
-)
+_TIER_MODULES = ("keepfold.claims", "keepfold.claim_poll")  # the source of what `tiers` reads
+TIERS_SPEC = foldcache.Spec("claims.tiers", _TIER_MODULES, _TIER_KINDS, "none", True)
+TIERS_LIVE_SPEC = foldcache.Spec("claims.tiers_live", _TIER_MODULES, _TIER_KINDS, "day", True)
+HALF_LIVED_SPEC = foldcache.Spec("claims.half_lived", _TIER_MODULES, _TIER_KINDS, "day", True)
 PAIRS_SPEC = foldcache.Spec(
     "claims.recorded_pairs", ("keepfold.claims",), frozenset({"change", "void"}), "none", False
 )

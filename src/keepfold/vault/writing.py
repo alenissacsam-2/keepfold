@@ -103,27 +103,39 @@ class WriteMixin:
         self._track(path)
         return True
 
-    def _mutate(self, path: Path, change: Callable[[str], str], cap: bool = True) -> bool:
-        """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile."""
+    def _mutate(
+        self, path: Path, change: Callable[[str], str], cap: bool = True, *, pending=None
+    ) -> bool:
+        """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile.
+        `pending` (a `Pending`): the claim write's event is sent just before the page is."""
         seams.check(self.root, "write")  # before the read: `change`'s errors may quote the page
         with self.lock():
-            for _ in range(5):
-                try:
-                    st = path.stat()
-                    text = path.read_bytes().decode("utf-8")
-                except FileNotFoundError:
-                    raise VaultError(
-                        "unknown_id", f"{path.name} does not exist; check the id with find."
-                    ) from None
-                new = change(text)
-                if new == text:
-                    return False
-                if cap and path.suffix == ".md":
-                    check_page_size(new, text)
-                if self._atomic_write(path, new, expect=st):
-                    return True
-                log.info("%s changed during the edit; rereading", path)
-            raise VaultError("vault_locked", f"{path.name} keeps changing; try again.")
+            try:
+                return self._rewrite(path, change, cap, pending)
+            except Exception:
+                self._claim_abort(pending)  # the line did not land: its event is voided now
+                raise
+
+    def _rewrite(self, path: Path, change: Callable[[str], str], cap: bool, pending) -> bool:
+        for _ in range(5):
+            try:
+                st = path.stat()
+                text = path.read_bytes().decode("utf-8")
+            except FileNotFoundError:
+                raise VaultError(
+                    "unknown_id", f"{path.name} does not exist; check the id with find."
+                ) from None
+            new = change(text)
+            if new == text:
+                return False
+            if cap and path.suffix == ".md":
+                check_page_size(new, text)
+            self._claim_first(path, pending)
+            if self._atomic_write(path, new, expect=st):
+                self._claim_landed(pending)
+                return True
+            log.info("%s changed during the edit; rereading", path)
+        raise VaultError("vault_locked", f"{path.name} keeps changing; try again.")
 
     def _edit_fields(self, kind: str, id: str, values: dict) -> None:
         def change(text: str) -> str:
@@ -173,10 +185,11 @@ class WriteMixin:
         self._edit_fields(kind, id, {"keepfold_status": status, "keepfold_next": next_date})
 
     def append_to_section(
-        self, kind: str, id: str, heading: str, text: str, cap: bool = True
+        self, kind: str, id: str, heading: str, text: str, cap: bool = True, *, pending=None
     ) -> None:
         """Add `text` at the end of the section under `heading`, keeping a blank line before the
-        next heading. `cap` False: no page size limit (importers of the owner's data)."""
+        next heading. `cap` False: no page size limit (importers of the owner's data). `pending`:
+        see `_mutate`."""
         scan_secrets(text)
 
         def change(full: str) -> str:
@@ -199,7 +212,7 @@ class WriteMixin:
             lines.insert(at, new)
             return prefix + "".join(lines)
 
-        self._mutate(self.path_for(kind, id), change, cap)
+        self._mutate(self.path_for(kind, id), change, cap, pending=pending)
 
     def check_item(self, kind: str, id: str, section: str, item_text: str, ask: str = "") -> bool:
         """Tick the one unchecked item in `section` containing `item_text`; `ask` (an AI app's

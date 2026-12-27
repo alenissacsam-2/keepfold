@@ -527,7 +527,7 @@ def test_close_lists_changes_in_session_note(mgr, root):
 
 def _orphan(root, when, concept="two-pointers"):
     log = EventLog(Vault(root))
-    sid = f"s_{log._new_id(when)}"
+    sid = f"s_{log.new_id(when)}"
     log.append(
         session=sid,
         kind="grade",

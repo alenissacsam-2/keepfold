@@ -33,7 +33,7 @@ from keepfold.tools.limits import (
 )
 from keepfold.tools.patch.gates import NO_LOG_PAGES
 from keepfold.tools.patch.reconsolidation import HELD_BESIDE
-from keepfold.vault import VaultError, invalid
+from keepfold.vault import Pending, VaultError, invalid
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context, ElicitationResult, Resolve
@@ -86,6 +86,7 @@ class _Patch:
     claim: str | list[str] | None = None  # the claim id(s) written
     window: dict | None = None  # {chat, faded} when a revise reconsolidates a line this chat saw
     held: str = ""  # why a line was saved beside the old one: "outside", "stable", "unsaid"
+    pending: Pending | None = None  # a claim line's event, sent before its page (vault.pending)
 
     @property
     def clicked(self) -> bool:
@@ -694,15 +695,26 @@ class PatchTool:
             self._write_check(call)
 
     def _write_claim_line(self, call: _Patch) -> None:
-        """Append a claim line with fresh ids; a confirmed one no longer waits in inbox.md."""
+        """Append a claim line with fresh ids; a confirmed one no longer waits in inbox.md. Its
+        change event goes first (keepfold.vault.pending): a crash must not leave a line that
+        reads as the user's own."""
         with self.vault.lock():  # ids must not clash with a line written meanwhile
             call.text, ids = claims.add_ids(
                 call.nid, self._raw(f"me/{call.nid}.md"), call.text, call.day
             )
-            self.vault.append_to_section(call.kind, call.nid, call.target, call.text)
+            call.claim = (ids[0] if len(ids) == 1 else ids) or None
+            if call.claim:
+                shas = {
+                    m.group(1): claims.line_sha(ln)
+                    for ln in call.text.splitlines()
+                    if ln.startswith("- ") and (m := claims.ID_TAIL.search(ln))
+                }
+                call.pending = self._pending(lambda: self._change_record(call), shas)
+            self.vault.append_to_section(
+                call.kind, call.nid, call.target, call.text, pending=call.pending
+            )
             if call.user_confirmed:
                 self._unpropose(call.text)
-        call.claim = (ids[0] if len(ids) == 1 else ids) or None
 
     def _write_line(self, call: _Patch) -> None:
         """Append a line to a section of a page that has no claim ids."""
@@ -757,8 +769,7 @@ class PatchTool:
 
     def _patch_result(self, call: _Patch) -> dict[str, Any]:
         """Record the change in the session and describe it to the AI app."""
-        change = self._change_record(call)
-        hint = self.sessions.note("patched", change=change if call.changed else None)
+        hint = self._note_claim(call.pending, lambda: self._change_record(call), call.changed)
         gone = [
             x
             for x in call.replaced

@@ -14,6 +14,7 @@ from . import paths
 from .errors import VaultError, invalid
 from .lockfile import LockMixin
 from .note import Note
+from .pending import PendingMixin
 from .reading import ReadMixin
 from .schema import CHAT_ARCHIVE, ID_RE, ROOM_CHATS
 from .txn import TxnMixin
@@ -72,7 +73,7 @@ def read_notes(vault, kind: str | None = None) -> Iterator[Note]:
 on_track: list[Callable[[Path, Path], None]] = []
 
 
-class Vault(ReadMixin, WriteMixin, TxnMixin, LockMixin):
+class Vault(ReadMixin, WriteMixin, TxnMixin, PendingMixin, LockMixin):
     """A vault folder: its page kinds and folders, the write counters, and, from the mixins,
     reading, writing and locking. Every write goes through `lock` and `_atomic_write`."""
 
