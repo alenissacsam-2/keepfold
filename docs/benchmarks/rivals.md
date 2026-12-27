@@ -127,7 +127,7 @@ MemLife dataset v5, dev split, one configuration per row. Each row is one Keepfo
 | Fast (`--model bge-small`, bge-small-en-v1.5) | 93.8 | 95.8 | 97.1 | 97.9 | 99.0 | 100.0 | 100.0 | 99.0 | 100.0 | 100.0 | 71.9 | 95.8 | not reported |
 | Best (`--model gemma2`, EmbeddingGemma) | 95.8 | 94.2 | 94.2 | 99.0 | 96.9 | 100.0 | 97.5 | 100.0 | 96.9 | 100.0 | 66.7 | 95.8 | not reported |
 
-The report has no pooled score across strata, by design, so the total column has no number. The `total` cell is not a zero. All three runs have 1,296 questions over 24 worlds and 0 failed calls.
+The report has no pooled score across strata, by design, so the total column has no number. The `total` cell is not a zero. **Read these with care.** Much of Keepfold's work since 0.9.0 was built while these 24 dev worlds were known, so scores near 100 on the dev split do not show how it does on worlds it has not seen; the search plan's 36 held-out worlds are the measure for that, and they were not run here. Within this table, the embedding models lose on S18 (bm25 94.8, Fast 71.9, Best 66.7). All three runs have 1,296 questions over 24 worlds and 0 failed calls.
 
 Provenance:
 
