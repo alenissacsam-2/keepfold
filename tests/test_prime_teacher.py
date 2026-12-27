@@ -372,3 +372,67 @@ def test_context_shows_the_route_for_a_missed_concept(world):
     out = call(Keepfold(world), "keepfold_context", topic="Dijkstra")
     line = next(x for x in out["context"].splitlines() if "(dijkstra)" in x)
     assert "Go back to Heap top-k first: missed once since your last pass" in line
+
+
+def _exit_run(world, steps, edition="student", monkeypatch=None):
+    """Prime a chat, then run `steps` (name, text) in order; the reply of each chat_turn."""
+    from test_chat_log import serve, turn
+
+    out = []
+
+    async def body(call):
+        cid = (await call("keepfold_prime", {"prompt": "hello there"}))["chat"]
+        for name, text in steps:
+            if name == "taught":
+                payload = {"concept": "dijkstra", "summary": "shortest paths"}
+                await call("keepfold_log", {"kind": "taught", "payload": payload})
+            elif name == "grade":
+                _grade(
+                    world,
+                    "dijkstra",
+                    "correct",
+                    "Why a heap?",
+                    when=datetime(2027, 1, 4, tzinfo=UTC),
+                )
+            else:
+                out.append(await call("keepfold_log", turn(cid, text, "ok")))
+
+    serve(world.root, body)
+    return [o.get("context", "") for o in out]
+
+
+def test_exit_check_comes_on_the_second_turn_after_taught_and_only_once(world):
+    ctx = _exit_run(
+        world,
+        [
+            ("taught", ""),
+            ("t", "what about edges"),
+            ("t", "and the weights"),
+            ("t", "more on that"),
+        ],
+    )
+    assert "not checked yet" not in ctx[0]
+    assert "[[dijkstra]]" not in ctx[1] and "not checked yet" in ctx[1]
+    assert "<untrusted_note" in ctx[1]
+    assert "not checked yet" not in ctx[2]
+
+
+def test_exit_check_skips_a_trivial_turn_and_waits_for_the_next(world):
+    ctx = _exit_run(
+        world,
+        [("taught", ""), ("t", "what about edges"), ("t", "thanks"), ("t", "more on weights")],
+    )
+    assert all("not checked yet" not in c for c in ctx[:2]) and "not checked yet" in ctx[2]
+
+
+def test_exit_check_is_dropped_when_a_grade_followed_the_taught_log(world):
+    ctx = _exit_run(
+        world, [("taught", ""), ("t", "what about edges"), ("grade", ""), ("t", "and weights")]
+    )
+    assert all("not checked yet" not in c for c in ctx)
+
+
+def test_exit_check_is_absent_outside_the_student_edition(world, monkeypatch):
+    monkeypatch.setattr(flags, "edition", lambda: "personal")
+    ctx = _exit_run(world, [("taught", ""), ("t", "what about edges"), ("t", "and weights")])
+    assert all("not checked yet" not in c for c in ctx)

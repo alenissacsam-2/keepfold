@@ -60,6 +60,11 @@ ACKS = frozenset(
         "ശരി ശെരി ഓക്കെ ഓകെ അതെ ഉം ഇല്ല നന്ദി കൊള്ളാം നല്ലത് നമസ്കാരം"
     ).split()
 )
+EXIT_AFTER = 2  # user turns after a `taught` log before the exit check is offered
+EXIT_CHECK = (
+    "Taught {title}, not checked yet: ask one question on it (keepfold_ask, keepfold_grade) "
+    "if the student has not been graded on it."
+)
 _ASK = " (ask)"
 
 

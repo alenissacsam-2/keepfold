@@ -41,6 +41,7 @@ from keepfold.events import (
     log_assessment,
     void_event,
 )
+from keepfold.prime import teacher
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
 from keepfold.skill_use import skill_use_payload
 from keepfold.tools import prime_teacher
@@ -253,6 +254,11 @@ class LogTools:
         if cid:
             t = self._title(cid)
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
+            if self._chat:  # shortcut: only a chat this server logs counts turns; upgrade for hooks
+                vars(self).setdefault("_exit_due", {})[cid] = (
+                    self._chat[0],
+                    self._chat_turns(self._chat[0]),
+                )
             if track:
                 self._add_step(track, cid, t)
             if summary:
@@ -804,8 +810,9 @@ class LogTools:
             }
         ctx = self._turn_delta(cid, user)
         line, teach = prime_teacher.turn(self, user, self._served(cid))
-        ctx = "\n\n".join(x for x in (ctx, line) if x)
-        nudge = delta.nudge(self._chat_turns(cid), cid in vars(self).get("_encode_chats", ()))
+        turns = self._chat_turns(cid)
+        ctx = "\n\n".join(x for x in (ctx, line, self._exit_check(cid, user, turns)) if x)
+        nudge = delta.nudge(turns, cid in vars(self).get("_encode_chats", ()))
         return {
             "recorded": 1,
             "chat": cid,
@@ -818,6 +825,21 @@ class LogTools:
             + (f" {nudge}" if nudge else "")
             + more,
         }
+
+    def _exit_check(self, cid: str, user: str, turns: int) -> str:
+        """The one-line exit check for a concept taught in chat `cid` two user turns ago and not
+        graded since; "" otherwise. Each taught event is nudged once (the entry is dropped)."""
+        due = vars(self).get("_exit_due", {})
+        if not due or delta.trivial(user) or not prime_teacher.active(self):
+            return ""
+        for concept, (chat, at) in list(due.items()):
+            if chat != cid or turns - at < delta.EXIT_AFTER:
+                continue
+            del due[concept]
+            events = list(self.log.iter_events())
+            if teacher.taught_facts(events, concept)[1] and concept in self.taught:
+                return delta.teach_block(delta.EXIT_CHECK.format(title=self.taught[concept]))
+        return ""
 
     def _chats_off(self) -> set[str]:
         """The chats a //off turned memory off for on this server (in memory)."""
