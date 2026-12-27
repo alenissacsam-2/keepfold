@@ -312,6 +312,35 @@ Pre-registered in `docs/benchmarks/prereg/E-NOSTOP.md` (commit `4643c557` on the
 - For information: Marathi and Nepali questions searched under a Hindi-only picker move -0.001 [-0.011, +0.008] (one win, one loss of 54), and 33 no-answer hit lists change across the six pickers under B; whether those make an empty answer more or less likely was not measured.
 - **Shipped:** the Sinhala gate and arm B (C adds nothing over B here). The gain is the removal of known word drops the bench does not contain: with a Hindi-only picker "मलाई कोफ्ता की रेसिपी" keeps मलाई, and with a Bengali-only picker "মই" stays; the overlap judgements are an AI's, not a native speaker's.
 
+## E-WHIT, 27 Dec 2026: whitening of the Fast embedder's vectors (fails, script removed)
+
+Pre-registered in [prereg/E-WHIT.md](prereg/E-WHIT.md) (35070983) before any score was read. Model
+`bge-small` (Fast) only. Corpus, dev questions, held-out questions and the no-answer set are those
+of the search bench. Readings as in the prereg: first-difference local whitening (rank 16 or 32,
+ridge 0.05, 0.1 or 0.2, fitted on the raw corpus vectors only, chosen on dev nDCG@10) and
+all-but-the-top with k = 2. Paired bootstrap over questions, 10,000 draws, seed 0.
+
+| arm | dev nDCG@10 (687) | held nDCG@10 (217) | held nDCG diff vs raw (LB) | held R@10 diff (LB) | no-answer AUC diff (LB) |
+|---|---|---|---|---|---|
+| raw cosine | 0.651 | 0.798 | | | AUC 0.541 |
+| fd rank 16 (ridges 0.05 to 0.2) | 0.355 to 0.358 | 0.417 to 0.424 | not chosen | not chosen | not chosen |
+| fd rank 32, ridge 0.1 (chosen on dev) | 0.493 | 0.613 | -0.185 (-0.236) | -0.118 (-0.168) | +0.009 (-0.004) |
+| all-but-the-top k = 2 | 0.577 | 0.776 | -0.022 (-0.058) | -0.050 (-0.089) | +0.023 (+0.007) |
+
+Kill bar: held-out nDCG LB >= +0.015, or no-answer AUC LB >= +0.04 with answerable R@10 LB >= -0.005.
+Neither arm clears it. The chosen fd arm is worse than raw on every measure; all-but-the-top is worse
+on nDCG and R@10, and its AUC gain stops short of the +0.04 bar (LB +0.007). The spec expected
+-0.01 to +0.008 on held-out nDCG; the fd arm was far below that, and the rank-16 arms lose more.
+
+Whitening on the first-difference covariance keeps the directions where neighbouring chunks differ
+most, so the rank-limited projection drops much of the topical signal; that is the prereg's reading,
+not a tuned one, and the dev scores say the same. The result is for these readings only.
+
+Decision: the bench script is deleted and this section is the record, as the prereg says. The
+script was fixed twice before this run, with no change to its questions, arms or bars: the store was
+sized from the raw width (the rank-16 and rank-32 arms write narrower vectors), and the dev mean
+read zero-hit questions, which score only Empty. The script is at commit dd8ab268 on `lead/pack`.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
