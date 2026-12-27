@@ -95,6 +95,13 @@ def test_missing_changelog_section_fails(fake):
     assert rg.main([], root=fake) == 1
 
 
+def test_changelog_without_1_0_section_waits_before_the_bump(fake):
+    # the gate must check the 1.0.0 section, not the current version's (which a real changelog has)
+    tree(fake, "0.9.0")
+    assert by_name(rg.gate(fake))["changelog"] == rg.WAIT
+    assert rg.main([], root=fake) == 0
+
+
 def test_stale_lock_and_web_fail(fake, monkeypatch):
     monkeypatch.setattr(rg, "run", lambda cmd, cwd: subprocess.CompletedProcess(cmd, 1, "", ""))
     got = by_name(rg.gate(fake))

@@ -202,7 +202,11 @@ def gate(root, ci=False):
     status, name, msg, version = check_version(root)
     results.append((status, name, msg))
     if version:
-        results.append(check_changelog(root, version))
+        # the changelog must hold the TARGET section; before the bump it is only "not yet"
+        status, name, msg = check_changelog(root, TARGET)
+        if status == FAIL and version != TARGET:
+            status = WAIT
+        results.append((status, name, msg))
     for fn in (check_lock, check_web, check_skills) + ((check_ci,) if ci else ()):
         results.append(fn(root))
     return results
