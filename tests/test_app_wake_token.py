@@ -60,6 +60,7 @@ def test_app_json_holds_the_wake_token_only(app):
         "port": app.port,
         "token": app.wake_token,
         "wake_token": app.wake_token,
+        "ls": 1,  # reads the local-state pointer (keepfold.localstate.PROTOCOL)
         "pid": st["pid"],
     }
     # the session token is in no file of the (throwaway) home and in no reply the wake token gets

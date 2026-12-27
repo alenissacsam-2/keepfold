@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-from keepfold import atomic, i18n, update, vault_format
+from keepfold import atomic, i18n, localstate, update, vault_format
 from keepfold.app import actions, news
 from keepfold.secret_rules import log_exc as _log_exc
 
@@ -112,13 +112,19 @@ def state_file() -> Path:
 
 
 def _save_state(app: App) -> None:
-    """~/.keepfold/app.json {port, token, wake_token, pid}, owner-only: a second launch finds
+    """~/.keepfold/app.json {port, token, wake_token, ls, pid}, owner-only: a second launch finds
     this app. Both keys hold the WAKE token (`token` stays for an older MCP server's brain
-    fallback); the session token is never written anywhere."""
+    fallback); the session token is never written anywhere. `ls`: this app reads the
+    local-state pointer (keepfold.localstate), which the mover asks an app for."""
     p = state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     # owner-only: atomic.replace's temp file is created 0600 (POSIX)
-    state = {"port": app.port, "token": app.wake_token, "wake_token": app.wake_token}
+    state = {
+        "port": app.port,
+        "token": app.wake_token,
+        "wake_token": app.wake_token,
+        "ls": localstate.PROTOCOL,
+    }
     atomic.replace(p, json.dumps({**state, "pid": os.getpid()}), newline=None)
 
 
@@ -246,9 +252,40 @@ def start_migrations(app: App) -> dict | None:
 
     def run(job) -> dict:  # a stopped step leaves steps pending: the job says failed
         after = migrations.ensure(Vault(root), say=job.say)
-        return {"ok": after.status == "current" and not after.pending}
+        ok = after.status == "current" and not after.pending
+        if ok:  # after the format steps, never beside them
+            _move_state(root, job.say)
+        return {"ok": ok}
 
     return app.jobs.start("Upgrading the notes", "status", run)
+
+
+def _move_state(root: Path, say) -> dict | None:
+    """`localstate_move.auto` when this vault's own stores still sit in the vault folder (or an
+    older Keepfold wrote some back), as part of a job; its answer, else None."""
+    from keepfold import localstate_move
+
+    if not localstate_move.needed(root):
+        return None
+    return localstate_move.auto(root, say=say)
+
+
+def start_local_move(app: App) -> dict | None:
+    """The move of this computer's stores out of the vault folder as an app job, when there is
+    one to do (`start_migrations` did it itself when it started a job). Nothing in a source
+    checkout; a refusal is tried again an hour later at the earliest."""
+    from keepfold import localstate_move
+
+    root = app.root
+    if not localstate_move.needed(root) or vault_format.state(root).status != "current":
+        return None
+
+    def run(job) -> dict:
+        got = localstate_move.auto(root, say=job.say)
+        job.say(got["message"] or got["state"])
+        return {"ok": got["state"] not in ("refused", "busy")}
+
+    return app.jobs.start("Moving this computer's data out of the vault", "status", run)
 
 
 def _warm(root: Path | None) -> None:
@@ -261,12 +298,14 @@ def _warm(root: Path | None) -> None:
 
 
 def _quietly(step, *args) -> None:
-    """Run one start-up step. A failure is logged (type and place only) and the app starts
-    anyway: each step is something the app can do without."""
+    """Run one start-up step and return what it returns. A failure is logged (type and place
+    only) and the app starts anyway: each step is something the app can do without (a failed
+    step returns None)."""
     try:
-        step(*args)
+        return step(*args)
     except Exception:  # noqa: BLE001  (the step's own fallback is noted where it is passed)
         _log_exc()
+        return None
 
 
 def _sweep_tmp(app: App) -> None:
@@ -329,7 +368,8 @@ def _start_steps(app: App, safe: bool) -> None:
         # the format migrations are the app's first job (a backup, the steps, the stamp last),
         # only when the vault needs them; a source checkout only stamps, so a dev run never
         # upgrades a real vault. A too-new or busy vault is tried again at the next start.
-        _quietly(start_migrations, app)
+        if _quietly(start_migrations, app) is None:  # else its job moves the stores at its end
+            _quietly(start_local_move, app)
         _quietly(_sweep_tmp, app)
         threading.Thread(
             target=_warm, args=(app.root,), daemon=True, name="keepfold-app-embedder"

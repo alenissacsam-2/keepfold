@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from keepfold import migrate
+from keepfold import localstate_move, migrate
 
 OLD_IGNORE = (
     ".cortex/*\n!.cortex/config.yaml\n.obsidian/workspace*.json\nbrowse/private/\n"
@@ -33,6 +33,13 @@ def auto(monkeypatch):
     monkeypatch.setattr(migrate, "BACKOFF", 0)
     monkeypatch.setattr(migrate, "PEER_WAIT", 0.3)
     monkeypatch.setattr(migrate, "_SEEN", set())
+    # the move of a vault's device stores has its own tests (test_localstate_move): here the
+    # vaults hold made-up store files, and the machine's own Keepfold programs must not matter
+    monkeypatch.setattr(
+        localstate_move,
+        "ensure",
+        lambda root, **kw: {"state": "skipped", "message": "", "pids": []},
+    )
 
 
 def git(root, *args, check=True):
@@ -477,6 +484,7 @@ def test_cli_exit_codes_and_json(auto, tmp_path, monkeypatch):
         "exit": 0,
         "apps": none,
         "vaults": [],
+        "local_state": [],
         "message": "Nothing from Cortex was left to move.",
         "home": {
             "old": str(Path.home() / ".cortex"),

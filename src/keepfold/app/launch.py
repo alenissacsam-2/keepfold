@@ -168,6 +168,9 @@ def main() -> None:
             if not server.show_window(url):  # the browser app has no window
                 server.open_browser(url)  # the app opens its own page: no key leaves it
             return
+        from keepfold import localstate_move
+
+        localstate_move.announce(background=True)  # this process reads the local-state pointer
         # clients.keepfold_command() finds `keepfold` on PATH for the AI-app configs; a shortcut
         # can start before PATH has the installer's bin folder (with `keepfold.exe`), next to the
         # keepfold-app.exe that started us in a dev install
@@ -209,6 +212,9 @@ def receiver() -> None:
 
     if migrate.launch():  # an old Cortex still holds the files: the next login tries again
         raise SystemExit(2)
+    from keepfold import localstate_move
+
+    localstate_move.announce(background=True)  # this process reads the local-state pointer
     _log_to("receiver.log")
     from keepfold import cli
 

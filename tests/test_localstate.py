@@ -5,15 +5,13 @@ import hashlib
 import json
 import os
 import sqlite3
-import sys
-import types
 from contextlib import closing
 from pathlib import Path
 
 import pytest
 from conftest import _vault, git, note
 
-from keepfold import localstate
+from keepfold import localstate, localstate_move
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -201,12 +199,11 @@ def test_connect_dead_mover_recovers(root, monkeypatch):
     localstate.write_ptr(root, loc="migrating", dir="V1-abc", mover_pid=dead)
     calls = []
 
-    def recover(r):  # the real one rolls back; B's tests cover it
+    def recover(r):  # the real one rolls back
         calls.append(r)
         localstate.write_ptr(r, loc="vault", why="rolled back")
 
-    fake = types.SimpleNamespace(recover=recover)
-    monkeypatch.setitem(sys.modules, "keepfold.localstate_move", fake)
+    monkeypatch.setattr(localstate_move, "recover", recover)  # the mover's own tests cover it
     monkeypatch.setattr(localstate.time, "sleep", lambda s: None)
     with closing(localstate.connect(root, REL)) as con:
         con.execute("CREATE TABLE t(a)")
@@ -219,8 +216,8 @@ def test_connect_dead_mover_that_cannot_be_recovered_ends_busy(root, monkeypatch
     monkeypatch.setattr(localstate, "WAIT_S", 0.2)
     localstate.write_ptr(root, loc="migrating", dir="V1-abc", mover_pid=2**31 - 5)
     calls = []
-    fake = types.SimpleNamespace(recover=lambda r: calls.append(r))  # a live mover holds the lock
-    monkeypatch.setitem(sys.modules, "keepfold.localstate_move", fake)
+    # a live mover holds the lock: `recover` does nothing
+    monkeypatch.setattr(localstate_move, "recover", lambda r: calls.append(r))
     with pytest.raises(VaultError) as e:
         localstate.connect(root, REL)
     assert e.value.code == "busy" and len(calls) == 1

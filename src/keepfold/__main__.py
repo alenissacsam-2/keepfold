@@ -7,9 +7,10 @@ if __name__ == "__main__":
         # what brain_client spawns: skip the CLI's imports (seconds), a client waits for the ping
         from pathlib import Path
 
-        from keepfold import brain_host, taint
+        from keepfold import brain_host, localstate_move, taint
 
         taint.cap_blas()
+        localstate_move.announce(background=True)  # this brain reads the local-state pointer
         raise SystemExit(brain_host.run(Path(sys.argv[3])))
     from keepfold.entry import main
 

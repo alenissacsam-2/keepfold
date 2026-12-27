@@ -92,15 +92,25 @@ def main() -> None:
     elif sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
         _prime_hook(client)
     elif sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
+        _announce()
         _serve_mcp(opts)
     elif sys.argv[1:] == ["--version"]:  # the same line as cli/root.py's, with no CLI build
         from importlib.metadata import version
 
         print(f"keepfold {version('keepfold')}")
     else:
+        _announce()
         from keepfold.cli import app
 
         app()
+
+
+def _announce() -> None:
+    """Tell a mover of this computer's state that this process reads its pointer (not the
+    hooks: they end in seconds)."""
+    from keepfold import localstate_move
+
+    localstate_move.announce(background=True)
 
 
 def _taint_is_quiet(raw: str) -> bool:

@@ -336,7 +336,11 @@ def _print_migration_part(name: str, part: dict) -> None:
 
 
 def _print_migration(r: dict) -> None:
-    for name, part in (("Settings", r["home"]), *((f"Vault {x['path']}", x) for x in r["vaults"])):
+    for name, part in (
+        ("Settings", r["home"]),
+        *((f"Vault {x['path']}", x) for x in r["vaults"]),
+        *((f"This computer's data for {x['path']}", x) for x in r.get("local_state", [])),
+    ):
         _print_migration_part(name, part)
     for row in (r["apps"] or {}).get("rows", []):
         if row["action"] != "nothing":

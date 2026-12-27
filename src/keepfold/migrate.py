@@ -539,17 +539,56 @@ def _repoint_apps() -> dict:
     return result
 
 
-def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
+# what `localstate_move.ensure` says, as the states above (the rest of its states are `done`)
+LOCAL_STATE = {"skipped": "nothing", "local": "nothing", "refused": "blocked", "busy": "blocked"}
+
+
+def _move_local_state(vaults: list[dict]) -> list[dict]:
+    """`localstate_move.ensure` (forced: no hourly limit) for each vault that is there and did
+    not block: the part of `keepfold migrate` that takes this computer's own data out of the
+    vault folder. A vault without an id yet stays as it is (the next start moves it)."""
+    from keepfold import localstate_move
+
+    parts = []
+    for v in vaults:
+        if v["state"] in ("blocked", "error") or not Path(v["path"]).is_dir():
+            continue
+        try:
+            got = localstate_move.ensure(Path(v["path"]), force=True)
+        except Exception as e:  # noqa: BLE001  (reported in plain words; the data stays put)
+            got = {
+                "state": "refused",
+                "message": f"Moving this computer's data failed ({type(e).__name__}).",
+                "pids": [],
+            }
+        state = LOCAL_STATE.get(got["state"], "done")
+        parts.append(
+            {
+                "path": v["path"],
+                "state": state,
+                "local_state": got["state"],
+                **got | {"state": state},
+            }
+        )
+    return parts
+
+
+def everything(
+    roots: list[Path] | None = None, apps: bool = True, local_state: bool = True
+) -> dict:
     """`keepfold migrate` and the app's start: the home, then each vault (default: the
-    configured one), then (with `apps`) the AI apps. `exit`: 0 done or nothing to do, 2
-    blocked, 1 error; `message`: one plain line."""
+    configured one), then (with `apps`) the AI apps, and (with `local_state`) the move of each
+    vault's device stores out of the vault folder (`local_state` in the answer, one part per
+    vault). `exit`: 0 done or nothing to do, 2 blocked, 1 error; `message`: one plain line."""
     h = home()
-    out = {"home": h, "vaults": [], "apps": None}
+    out = {"home": h, "vaults": [], "local_state": [], "apps": None}
     if h["state"] not in ("blocked", "error"):
         out["vaults"] = _move_vaults(roots)
+        if local_state:
+            out["local_state"] = _move_local_state(out["vaults"])
         if apps:
             out["apps"] = _repoint_apps()
-    parts = [h, *out["vaults"], *([out["apps"]] if out["apps"] else [])]
+    parts = [h, *out["vaults"], *out["local_state"], *([out["apps"]] if out["apps"] else [])]
     state = _overall(*(p["state"] for p in parts))
     return {
         "state": state,
@@ -591,7 +630,8 @@ def launch() -> str | None:
         return None
     new = Path.home() / NEW
     # the AI apps once, after a move from Cortex (the installer's `migrate` usually did it)
-    r = everything(apps=(new / MARKER).is_file() and not (new / APPS).is_file())
+    # the device stores move from the app's own start (lifecycle._start_steps), not from here
+    r = everything(apps=(new / MARKER).is_file() and not (new / APPS).is_file(), local_state=False)
     for part in (r["home"], *r["vaults"]):  # an AI app that failed is doctor's, not a stop
         if part["state"] in ("blocked", "error"):
             return part["message"]

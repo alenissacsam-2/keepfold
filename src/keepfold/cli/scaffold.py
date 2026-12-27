@@ -6,6 +6,7 @@
 """
 
 import json
+import logging
 import os
 import sys
 from dataclasses import dataclass, field
@@ -238,6 +239,19 @@ def _start_layout(vault: Vault, layout: str, created: bool, log: _InitLog) -> bo
     return rooms
 
 
+def _own_data_folder(root: Path, created: bool) -> None:
+    """A stamped vault gets its folder for this computer's own data (keepfold.localstate_move):
+    a new vault has no stores, so that is all it takes and they never sit in the vault folder. An
+    adopted folder goes through the automatic trigger (which leaves a source checkout alone).
+    Silent, and never a reason for `init` to fail: the next start tries again."""
+    from keepfold import localstate_move
+
+    try:
+        (localstate_move.ensure if created else localstate_move.auto)(root)
+    except Exception:  # noqa: BLE001  (the data stays in the vault folder, which is always safe)
+        logging.getLogger(__name__).debug("local-state: not set up by init", exc_info=True)
+
+
 def init_vault(
     root: Path, default: bool = False, *, layout: str = "rooms"
 ) -> tuple[list[str], list[str], list[str]]:
@@ -287,6 +301,7 @@ def init_vault(
         log.write_if_missing(vault, rel, text)
     if vault_format.AUTO_STAMP and vault_format.write_stamp(vault, created=created):
         log.did.append(vault_format.STAMP)
+    _own_data_folder(root, created)
     if git_on:
         _git_init(root, log)
         _git_defaults(root, vault, log)

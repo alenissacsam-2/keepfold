@@ -494,7 +494,8 @@ def compact_op(root: Path) -> OpHandler:
     files it holds for `root`: the index store's connection (a reader would pin a WAL frame, so
     no checkpoint could truncate) and the vector maps (a mapped file cannot be replaced on
     Windows). Both open again at the next call, so a client never sees an error. The answer
-    carries counts only."""
+    carries counts only, and `ls`: this brain reads the local-state pointer (the capability the
+    mover of keepfold.localstate_move asks for; an older brain answers without it)."""
 
     def let_go() -> int:
         from keepfold import index_store, semantic
@@ -506,7 +507,9 @@ def compact_op(root: Path) -> OpHandler:
 
     async def handler(conn: Conn, req: dict) -> None:
         n = await anyio.to_thread.run_sync(let_go)
-        await conn.send({"ok": True, "store": n})
+        from keepfold import localstate
+
+        await conn.send({"ok": True, "store": n, "ls": localstate.PROTOCOL})
 
     return handler
 
@@ -590,6 +593,19 @@ def _fold_slots(log: logging.Logger, on: bool) -> None:
         )
 
 
+def _local_state(vault: Path, log: logging.Logger) -> None:
+    """After the brain is up: move this computer's own stores out of a vault folder that still
+    holds them (keepfold.localstate_move; nothing in a source checkout). Never stops the brain."""
+    try:
+        from keepfold import localstate_move
+
+        got = localstate_move.auto(vault)
+        if got["state"] not in ("skipped", "local", "adopted", "fresh"):
+            log.info("local-state %s", got["state"])
+    except Exception as e:  # noqa: BLE001  (the stores stay where they are)
+        log.warning("local-state failed (%s)", type(e).__name__)
+
+
 def run(
     vault: Path,
     *,
@@ -623,6 +639,9 @@ def run(
         )
         el.publish(host.port, code_id(mtime))
         log.info("start pid=%d port=%d", os.getpid(), host.port)
+        threading.Thread(
+            target=_local_state, args=(vault, log), daemon=True, name="keepfold-brain-local-state"
+        ).start()
         _fold_slots(log, True)  # this long-lived process writes the fold checkpoints
         try:
             anyio.run(_serve, host, idle_s, mtime)
