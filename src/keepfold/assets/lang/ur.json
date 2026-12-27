@@ -10,7 +10,8 @@
     "status": "machine draft",
     "reviewed": [],
     "sources": {
-      "cldr": "49.0.0"
+      "cldr": "49.0.0",
+      "stopwords-iso": "master (MIT)"
     }
   },
   "script": {
@@ -202,7 +203,8 @@
       "والے",
       "رہا",
       "رہی",
-      "رہے"
+      "رہے",
+      "ایک"
     ],
     "roman": [
       "kyunke",
@@ -215,7 +217,9 @@
       "tumharay",
       "hamaray",
       "apnay",
-      "kitnay"
+      "kitnay",
+      "ek",
+      "har"
     ]
   },
   "frames": {
