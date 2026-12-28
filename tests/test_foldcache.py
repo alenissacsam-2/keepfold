@@ -498,3 +498,21 @@ def test_a_feed_that_raises_midway_leaves_no_half_advanced_state(lab):
     out = foldcache.get(lab.view(), SPEC, ctx(), "d")
     assert out["count"] == 4  # not 5: event 2 is not fed twice
     assert out == toy_full(lab.fresh(), "d")
+
+
+def test_a_rewritten_prefix_with_a_trusting_token_still_refolds(lab):
+    """L14 mutant: the warm resume must check the id digest at slot.n itself, not lean on
+    view.stable alone. A file rewritten in place (same count, one id swapped) is a new log; if
+    stable() wrongly vouches for it, the digest guard is the only thing that refolds."""
+    lab.append([grade(0, "2026-01-01T00:00:01Z"), grade(1, "2026-01-01T00:00:02Z")])
+    foldcache.get(lab.view(), SPEC, ctx(), "d")
+    path = next((lab.vault.root / "events").rglob("*.jsonl"))
+    path.write_bytes(
+        path.read_bytes()
+        .replace(grade(1, "x")["id"].encode(), row(7, "x")["id"].encode())
+        .replace(b'"verdict":"correct"}', b'"verdict":"wrong"}')
+    )
+    v = lab.fresh()
+    with patch.object(events.View, "stable", lambda self, token: min(token.n, self.n)):
+        out = foldcache.get(v, SPEC, ctx(), "d")
+    assert out == toy_full(lab.fresh(), "d")

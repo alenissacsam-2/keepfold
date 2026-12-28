@@ -431,3 +431,31 @@ After: the 2 flags are both false: a quiz option fragment in an imported chat, a
 Decision: PASS on the fixture bars and the false-flag-rate bar; the fix ships (product code, tests `tests/test_night_nli_machine.py`, one line in `docs/GUIDE.md`). Commits: fixture and prereg `9a513a1f`, fix `00cd1c72`, row labels `eff9fae4`.
 
 Deviations and limits: the rules were developed on this vault copy's own flags (no held-out vault), so the 0.36 is a development number. The plan-row category showed only on the first run that read every page (the first run stopped at its deadline with 1,055 pages unread); machine fixture cases for the vault shapes (hubs, link rows, quoted prompts, cut citations, plan rows, dated rows, tags; 25 of 47 pairs) and 2 true cases with a row label were added to the fixture after that run, so the fixture bar is the pre-registered one only for the first 22 machine pairs and 13 true pairs. One labeller, not the owner. Copy: browse, raw, private files, the capture inbox and `.keepfold` left out; previous contradiction events and clicks removed from the copy; caps lifted in memory by the driver; copies and samples deleted after, counts only here.
+
+## L14 (X7.2): mutation test of the incremental level folds
+
+The levels fold resumes through `foldcache.get` (warm state, checkpoint, disk slot). Three
+incremental-path bugs were injected one at a time into `src/keepfold/foldcache.py` (never
+committed), then tests/test_foldcache.py, test_fold_disk.py, test_levels_resume.py,
+test_fold_kinds.py and test_replay_cache.py were run (clean: 172 passed, 2 skipped).
+
+| # | Mutation | Existing suite | After |
+|---|----------|----------------|-------|
+| M1 | cached event offset off by one | caught (`test_resumable_equals_full_fold_over_a_rebuild`) | caught |
+| M2 | delta path drops `void` events | caught (same test, self-check mismatch) | caught |
+| M3 | stale cache: warm resume without the id-digest check | NOT caught (172 passed) | caught by the new `test_a_rewritten_prefix_with_a_trusting_token_still_refolds` |
+
+Bar (all three caught): met after adding one test. It fails on M3 and passes on clean code.
+
+```diff
+# M1 (_resume)
+-        if _advance(view, spec, impl, slot, slot.state, slot.n, True):
++        if _advance(view, spec, impl, slot, slot.state, slot.n + 1, True):
+# M2 (_advance)
++                if refold_on_back_ref and events.kind_key(ev) == "void":
++                    continue
+                 if refold_on_back_ref and impl.back_ref(s, ev):
+# M3 (_resume)
+-    if slot.state is not None and k >= slot.n and view.digest(slot.n) == slot.prefix:
++    if slot.state is not None and k >= slot.n:
+```
