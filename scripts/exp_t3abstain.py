@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_abstain as ba  # noqa: E402
+import bench_abstain as ba
 
 
 def verdicts(rows, runner, repeats, cache_path):
@@ -69,7 +69,9 @@ if __name__ == "__main__":
     ap.add_argument("--ans-ids", type=Path, help="keep only the answerable ids listed in FILE")
     a = ap.parse_args()
     rows = [json.loads(x) for x in a.rows.read_text("utf-8").splitlines() if x]
-    rows = [r for r in rows if r["mode"] == "bge-small" and r["kind"] == "q" and (r["top3"] or r["abs"])]
+    rows = [
+        r for r in rows if r["mode"] == "bge-small" and r["kind"] == "q" and (r["top3"] or r["abs"])
+    ]
     if a.ans_ids:
         keep = set(a.ans_ids.read_text("utf-8").split())
         rows = [r for r in rows if r["abs"] or r["id"] in keep]
