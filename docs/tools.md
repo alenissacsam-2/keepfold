@@ -4,7 +4,7 @@ This file is the contract between the MCP server, the CLI and the skill. Change 
 
 **Guarded MCP contract (D7 §4.1).** `tests/test_mcp_contract.py` checks the served tools against `tests/fixtures/contract/mcp-1.json` (each tool's `inputSchema` and annotations as tools/list serves them to an owner, a reader, a `--private` server and an owner's client under the "five" profile (`mcp.tools: five`), also with a study session open; the resource URIs; the `keepfold` prompt; the error codes below) and each tool's top-level result keys against `results-1.json`. The contract may only grow: a new tool, a new optional argument, a new enum value, a relaxed `required` or a new result key. A removed or renamed tool or argument, a type change, an optional argument made required, a dropped enum value or a changed default fails the test. Descriptions and `display` text are not frozen. The snapshots are rewritten only with `KEEPFOLD_WRITE_CONTRACT=1`, and this line must then name the new `mcp-1.json`'s sha256. The `mcp` SDK is pinned exactly, and every use of its internals lives in `keepfold/mcp_adapter.py`.
 
-contract-sha: 44cb896ecba69ec47b95ceaf3155fd3832b315fc113fb8c5f449633933bfd56f
+contract-sha: a11c5626ce3401fba6ec1437e310e741d7dccf8d06b94dab3afc1233502e7b3f
 
 ## The tool sets (TOOLS5)
 `mcp.tools` in `~/.keepfold/config.yaml` picks the tools an AI app lists: `all` (every tool below: 15 for an owner, 16 on a `--private` server with `keepfold_browse_search`, plus `keepfold_clip` when it is on; that is the student edition's count. In the personal and business editions `tools/list` leaves out `keepfold_start`, `_ask`, `_grade` and `_end`, so `all` lists 11 there, and `keepfold_reflect` stays listed; a call by name still runs), `student` (10) or `five` (6: the five tools and `keepfold_start`). Left unset, the student edition (also what an unset `edition` reads as) gets `student` and the personal and business editions get `all`; a set `mcp.tools` wins over the edition, and a profile's `tools` wins over both. `keepfold doctor` names the default and each profile's own setting under "MCP tool set".
@@ -219,6 +219,7 @@ Privacy: a note with `private: true`, and every catalog entry under a private do
 | problem | string? | problem id |
 | also | string[]? | other concepts exercised |
 | targets_mistakes | string[]? | mistake ids this item tests |
+| variant_of | string? | the `item_id` of an earlier ask on the same concept that this question transforms (changed numbers, swapped roles, reversed direction); any other id is `invalid_argument`. Before calling a concept Solid, ask one transformed version of a question it already passed: a missed probe reads the concept Practiced |
 | key | string? | |
 
 **Returns** `{item_id, next}`. The server still stamps `predicted_p` on the ask event; it is not returned, so it cannot anchor the grade. Without `targets_mistakes`, `next` names the concept's open mistakes and up to 2 linked mistake notes (the concept's `mistakes:` or a mistake note's `concepts:`; open ones left out; sorted by id; ids only) as traps for a later ask. A question over 280 characters (`ASK_LONG`) or with two or more `?` adds a soft hint to `next` (`ASK_FOCUS`) to ask one focused question next time; the ask is still recorded. The description points at the question rubric in `modes/grading.md`.

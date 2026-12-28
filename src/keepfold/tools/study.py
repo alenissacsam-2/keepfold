@@ -26,7 +26,7 @@ from keepfold import (
 )
 from keepfold.catalog import existing_id, page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
-from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
+from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, live, local_day
 from keepfold.index import TRUNCATED, _wrap
 from keepfold.planner.bisect import Bisect
 from keepfold.prime import CONTEXT_MAX
@@ -509,6 +509,7 @@ class StudyTools(ToolHost):
         problem: str | None = None,
         also: list[str] | None = None,
         targets_mistakes: list[str] | None = None,
+        variant_of: str | None = None,
         key: str | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
@@ -526,6 +527,9 @@ class StudyTools(ToolHost):
             fields["answer_key"] = answer_key
         if targets_mistakes:
             fields["targets_mistakes"] = targets_mistakes
+        if variant_of:
+            self._check_variant_of(variant_of, cid)
+            fields["variant_of"] = variant_of
         events = self._events()
         p = levels.predicted_p(events, cid, self._now(), self._pc)
         ev = self._append("ask", fields, key, predicted_p=p)
@@ -534,6 +538,19 @@ class StudyTools(ToolHost):
         nxt = ASK_NEXT + hint + self._ask_nudges(cid, question, targets_mistakes, events, hide)
         # predicted_p stays on the event only; showing it to the tutor anchors grading
         return {"item_id": ev["id"], "next": nxt}
+
+    def _check_variant_of(self, item_id: str, cid: str) -> None:
+        """`variant_of` must name a live ask this client may see on the same concept; a
+        graded original is fine (a probe transforms a question already passed)."""
+        for ev in live(self.log.iter_events()):
+            if ev["id"] == item_id and ev.get("kind") == "ask":
+                if ev.get("object") == f"concept:{cid}" and self._sees(cid):
+                    return
+                break
+        raise invalid(  # one message for unknown, private and other-concept ids: no oracle
+            f"variant_of '{item_id}' is not an item id of this concept; pass the item_id of "
+            "the question this one transforms (keepfold_ask on the same concept)."
+        )
 
     def _ask_nudges(
         self, cid: str, question: str, targets_mistakes: list[str] | None, events: list, hide: set
