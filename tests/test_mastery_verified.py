@@ -431,3 +431,14 @@ def test_the_coming_up_line_names_the_practiced_count_only_when_there_is_one():
     assert "1 of 6 tested topics solid · 3 practiced" in _coming_up_line({**base, "practiced": 3})
     line = _coming_up_line({**base, "practiced": 0})
     assert "1 of 6 tested topics solid" in line and "practiced" not in line
+
+
+def test_the_reflect_pack_moved_list_leaves_out_a_model_only_pass(log):
+    from keepfold import reflect
+    from keepfold.catalog import Catalog
+
+    spaced(log, "two-pointers")  # the model's verdicts alone: Practiced, never "solid"
+    spaced(log, "arrays-basics", source="external")  # checked Solid
+    now = datetime(2026, 11, 9, 12, tzinfo=UTC)
+    moved = reflect.portrait(log.vault, Catalog.load(log.vault), now)["pack"]["moved"]
+    assert {m["id"]: m["to"] for m in moved} == {"arrays-basics": "solid"}

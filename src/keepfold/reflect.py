@@ -29,7 +29,7 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     """me/portrait.md is due when it has no `## YYYY-MM` section in the last 30 days and the
     window holds PORTRAIT_MIN_LINES journal lines besides session-close ones; `pack` is
     the data to draft the next one from. Read-only."""
-    from keepfold import planner  # heavy; the hooks and MCP start need not load it
+    from keepfold import levels, planner  # heavy; the hooks and MCP start need not load it
 
     today = dt.date.fromisoformat(local_day(now))
     start = today - dt.timedelta(days=PORTRAIT_DAYS)
@@ -71,12 +71,12 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     )
     after, _ = planner.current_states(vault, today.isoformat(), catalog, events)
     hide = planner.hidden(vault, catalog)  # the pack reaches MCP: no private subject in it
-    moved = [
-        {"id": c, "title": getattr(catalog.entries.get(c), "title", c), "to": after[c].state}
-        for c in sorted(after)
-        if after[c].state in ("solid", "learning")
-        and c not in hide
-        and getattr(before.get(c), "state", "not_started") != after[c].state
+    was, now = ({c: levels.state_name(st) for c, st in d.items()} for d in (before, after))
+    title = lambda c: getattr(catalog.entries.get(c), "title", c)  # noqa: E731
+    moved = [  # no checked pass reads "practiced", so a model-only Solid is not a win
+        {"id": c, "title": title(c), "to": now[c]}
+        for c in sorted(now)
+        if now[c] in ("solid", "learning") and c not in hide and was.get(c, "not_started") != now[c]
     ]
     loops = [n for n in notes if n.kind == "loop"]
     return {
