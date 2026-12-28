@@ -137,6 +137,7 @@ if TYPE_CHECKING:
             ] = ...,
             target: str = ...,
             text: str = ...,
+            *,  # the callers pass the rest by name
             key: str | None = ...,
             user_confirmed: bool = ...,
             until: str | None = ...,

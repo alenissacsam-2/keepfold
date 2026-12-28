@@ -274,6 +274,14 @@ def _check_options(fields: dict) -> None:
         raise invalid("chosen must be one of options (and needs options).")
 
 
+def _review_day(decided_on: str) -> str:
+    """The day a decision made on `decided_on` is followed up, REVIEW_DAYS later."""
+    day = loops.parse_day(decided_on)
+    if day is None:  # the caller checked the date, so it parses
+        raise invalid("date must be a date like 2026-11-30.")
+    return (day + timedelta(days=loops.REVIEW_DAYS)).isoformat()
+
+
 def _check_series(fields: dict) -> None:
     """A note's or resource's `series` reads `<name>, N of M` (lecture 3 of 12), 1 <= N <= M."""
     if "series" in fields and series_parts(fields["series"]) is None:
@@ -842,11 +850,7 @@ class AddTools(SyllabusTools):
         fields = _checked_cues(fields)  # only a loop or decision may hold `cues` (ADD_FIELDS)
         if kind == "decision":  # follow up REVIEW_DAYS after the decision
             _check_options(fields)
-            decided = loops.parse_day(fields["date"])
-            if decided is None:  # the date check above passed it, so it parses
-                raise invalid("date must be a date like 2026-11-30.")
-            review_day = decided + timedelta(days=loops.REVIEW_DAYS)
-            fields.setdefault("review_on", review_day.isoformat())
+            fields.setdefault("review_on", _review_day(fields["date"]))
         _check_series(fields)
         _link_forms(fields)
         if fields.get("source") is not None:
