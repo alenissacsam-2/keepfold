@@ -596,3 +596,37 @@ Built: `src/keepfold/confusion.py` (pure fold; 2+ wrong answers on A giving B's 
 keys under 3 characters ignored) and a contrast line in the plan item's `why` (planner/daily.py).
 Limit: the key's text must appear in the answer, so an equivalent algebra form is not read. The
 fixture is synthetic; real answer text is untested.
+
+## X2.15 (L11): recall as the vault grows, 2k to 10k pages: FAIL (collapse under in-vocabulary distractors)
+
+Pre-registration: prereg/X2.15.md (committed before any score). Script: scripts/exp_scale_recall.py. The 312-doc
+bench fixture is planted at every size (all relevant pages present); the rest are seeded 40-word distractor notes.
+Dev questions with a relevant page: n = 687 (the fixture has grown past the 116 the row names); no-answer set: 85.
+CPU only, shipped weighted fusion, limit 10. Decisive line: 10k versus 2k.
+
+| model | arm | pages | hit@5 | Gold@1 | nDCG@10 | Empty |
+|---|---|---|---|---|---|---|
+| bm25 | salad | 2,000 | 0.729 | 0.635 | 0.658 | 0.012 |
+| bm25 | salad | 5,000 | 0.690 | 0.601 | 0.617 | 0.012 |
+| bm25 | salad | 10,000 | 0.667 | 0.568 | 0.584 | 0.012 |
+| bm25 | zipf | 2,000 | 0.758 | 0.645 | 0.689 | 0.012 |
+| bm25 | zipf | 5,000 | 0.760 | 0.642 | 0.688 | 0.012 |
+| bm25 | zipf | 10,000 | 0.761 | 0.639 | 0.687 | 0.012 |
+| bge-small | salad | 2,000 | 0.707 | 0.635 | 0.642 | 0.047 |
+| bge-small | salad | 10,000 | 0.654 | 0.562 | 0.574 | 0.029 |
+
+`salad` = distractors drawn from the fixture's own words of the same language (hard: shares query words, answers
+nothing). `zipf` = made-up syllable words (easy). bge-small ran salad at 2k and 10k only (decisive line; the 5k and
+zipf rows were stopped after the fail: kill rule; CPU slice at Idle took about 40 min for the 10k index).
+
+Decisive line, 10k minus 2k: bm25 salad nDCG@10 -0.074, Gold@1 -0.067; bge-small salad nDCG@10 -0.067, Gold@1
+-0.073. Bar: nDCG@10 down over 0.03, or Gold@1 down 0.05 or more, is a collapse. Both models fail both bars (also the
+brief's looser 0.05 nDCG@10 bar). Empty never fell (bm25 flat; bge-small 0.047 to 0.029, bar 0.15): the cosine
+floor is not what lets the distractors in. bm25 zipf passes (nDCG@10 -0.002).
+
+Cause (hypothesis from the numbers, not traced per question): the loss is the same for bm25 and bge-small, so it
+sits on the keyword side both share: `_keyword` is BM25 over any non-stopword term of the query (OR) scaled to the
+best hit (src/keepfold/semantic/keyword_arm.py:262-273), so a 40-word page that holds several query words outranks
+a relevant page as in-vocabulary pages multiply. Zipf filler (no shared words) leaves it flat, which fits. Caveat:
+word salad is a worst case for lexical search; real distractors are coherent and may hurt less. The fix is a
+separate task; nothing in product code changed.
