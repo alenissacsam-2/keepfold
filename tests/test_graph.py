@@ -119,6 +119,13 @@ def test_keys_long_capitalised_line_is_linear():
     assert words and all(k.count(" ") < cascade.RUN_WORDS for k in words | nums)
 
 
+def test_keys_default_cap_bounds_one_page():
+    """SECREV6 M2: no cap let one page hold 150k keys (2 s a seed under the store lock)."""
+    assert 0 < graph.MAX_KEYS <= 1000
+    text = "\n".join(f"Alpha{i} Beta{i}" for i in range(3000))
+    assert len(graph.keys(text)) == graph.MAX_KEYS
+
+
 def test_keys_caseless_words_switch(monkeypatch):
     word = "आटुवञ्चि"
     assert word not in graph.keys(f"मैं {word} में हूं")
