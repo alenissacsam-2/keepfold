@@ -245,3 +245,13 @@ def test_a_count_after_a_vowel_sign_of_the_script_is_not_a_date_as_after_a_space
 def test_next_week_is_no_date():
     """A future range has no past day to search, so "next week" reads to nothing."""
     assert dates.when("heaps next week", TODAY) is None
+
+
+def test_chinese_day_week_and_month_day_in_a_question():
+    # "3月5日" (no year: the last one on or before today), "上周", "2026年3月5日"
+    assert dates.when("3月5日", TODAY) == day(2026, 3, 5)
+    assert dates.when("上周", TODAY) == LAST_WEEK
+    q = query.parse("3月5日我写了什么", TODAY)
+    assert (q.lo, q.hi, q.bare) == ("2026-03-05", "2026-03-05", True)
+    q = query.parse("上周的数学作业", TODAY)
+    assert (q.lo, q.hi, q.bare) == ("2026-11-23", "2026-11-29", False)

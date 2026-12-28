@@ -643,6 +643,8 @@ def _stop_skels() -> frozenset:
             *implicit.UPDATE_WORDS,
             *implicit.UPDATE_POSTPONE,
             *implicit.UPDATE_SCRIPT,
+            *implicit.change_cues()[0],
+            *implicit.change_cues()[1],
         )
     )
 

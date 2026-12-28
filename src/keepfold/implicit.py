@@ -18,9 +18,11 @@ words that differ in a way sound cannot join ("rent" / "kiraya") stay two attrib
 from __future__ import annotations
 
 import functools
+import json
 import re
 import unicodedata
 from fractions import Fraction
+from pathlib import Path
 
 from keepfold import claims, langpack, review, translit
 from keepfold.textnorm import HAN_RE
@@ -67,9 +69,24 @@ evide evideya enthu aaru engane eppol entha ethra
 )
 
 
+CHANGE_CUES = Path(__file__).parent / "assets" / "change_cues.json"
+
+
+@functools.cache
+def change_cues() -> tuple[frozenset, frozenset]:
+    """(roman words, script words) of the Hindi and Malayalam "no longer, stopped, changed" cues
+    in `assets/change_cues.json` (a machine draft, its review notes in the file)."""
+    data = json.loads(CHANGE_CUES.read_text("utf-8"))
+    langs = [v for k, v in data.items() if not k.startswith("@")]
+    return (
+        frozenset(w.lower() for v in langs for w in v["roman"]),
+        frozenset(w for v in langs for w in v["script"]),
+    )
+
+
 @functools.cache
 def _update_skels() -> frozenset:
-    return frozenset(translit.skeleton(w) for w in UPDATE_SCRIPT)
+    return frozenset(translit.skeleton(w) for w in (*UPDATE_SCRIPT, *change_cues()[1]))
 
 
 def is_update(text: str) -> bool:
@@ -77,9 +94,10 @@ def is_update(text: str) -> bool:
     "now"; one in script by its skeleton) or a Han update string."""
     if any(h in text for h in UPDATE_HAN):
         return True
+    roman = change_cues()[0]
     for w in _UPDATE_WORD.findall(text.lower()):
         if (
-            (w in UPDATE_WORDS or w in UPDATE_POSTPONE)
+            (w in UPDATE_WORDS or w in UPDATE_POSTPONE or w in roman)
             if w.isascii()
             else (translit.skeleton(w) in _update_skels())
         ):

@@ -226,9 +226,10 @@ class _FindMixin(FindHost):
 
     def title_matches(self, title: str, kind: str | None, limit: int = 3) -> list[str]:
         """Ids of `kind` (None: any kind) whose title or aliases hold every word of `title`
-        (prefix, any case); bodies are not searched, so a note that merely mentions the words
-        is no match."""
-        match = fts_query(title)
+        (prefix, any case; a Han or Thai-script word by its bigrams in `hnames`); bodies are
+        not searched, so a note that merely mentions the words is no match."""
+        # han_terms name {hnames hbody}; here the outer filter alone picks the columns
+        match = fts_query(title).replace("{hnames hbody} : ", "")
         if not match or not seams.allowed(self.vault.root, "read"):
             return []
         self._fresh()
@@ -236,7 +237,7 @@ class _FindMixin(FindHost):
             i
             for _, i in self._win(
                 "fts MATCH ?" + (" AND kind = ?" if kind else ""),
-                (f"{{title aliases}} : ({match})", *([kind] if kind else [])),
+                (f"{{title aliases hnames}} : ({match})", *([kind] if kind else [])),
                 limit,
                 BM25,
             )
