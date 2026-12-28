@@ -355,7 +355,14 @@ def _today_cards(ctx: _Context, boards: dict[str, list[dict]]) -> tuple[list[dic
     first = [{"type": "unsafe", "key": x["key"]} for x in boards["unsafe"]]
     first += [{"type": guarded.OUTSIDE, "key": x["key"]} for x in boards[guarded.OUTSIDE]]
     goal = [{"type": limits.GOAL, "key": x["key"]} for x in boards["stale"] if x.get("ask")]
-    rest = goal + _today(boards["pending"], boards["conflicts"], boards["rules"], boards["contra"])
+    pairs = boards["conflicts"]
+    if len(pairs) > 1:  # AI apps' use breaks ties inside this tier only; equal use keeps the order
+        used = repeats.use(ctx.vault, ctx.events, ctx.today, ctx.known)
+        pairs = sorted(
+            pairs,
+            key=lambda c: -sum(used.get(c[s]["id"], {}).get("n", 0) for s in ("left", "right")),
+        )
+    rest = goal + _today(boards["pending"], pairs, boards["rules"], boards["contra"])
     return first + rest[: max(0, left - len(first))], left
 
 
