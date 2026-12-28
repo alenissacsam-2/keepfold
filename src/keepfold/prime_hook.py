@@ -35,6 +35,7 @@ from __future__ import annotations
 import contextvars
 import json
 import re
+import sys
 import threading
 import time
 from collections import namedtuple
@@ -644,23 +645,29 @@ def _light(
         kwargs=work,
         daemon=True,
     )
-    start = time.monotonic()
+    start, limit = time.monotonic(), BUDGET if budget is None else budget
     t.start()
-    t.join(BUDGET if budget is None else budget)
+    t.join(limit)
     if t.is_alive():
-        _left_running(t, late, vault, client, start)
+        _left_running(t, late, vault, client, start, limit=limit)
     return box.get("out")
 
 
-def _left_running(t: threading.Thread, late, vault, client: str, start: float) -> None:
-    """A prime thread past its budget: hand it to `late` and leave an X-ray row, so a slow hook
-    is not invisible (readers ignore the extra keys)."""
-    from keepfold import xray
+def _left_running(
+    t: threading.Thread, late, vault, client: str, start: float, *, limit: float
+) -> None:
+    """A prime thread past its budget: hand it to `late`, leave an X-ray row (so a slow hook is
+    not invisible; readers ignore the extra keys) and a timing line naming the function it is in."""
+    from keepfold import crashlog, secret_rules, xray
 
     if late is not None:
         late.append(t)
-    extra = {"ms": round((time.monotonic() - start) * 1000), "late": True}
-    xray.record(vault, "prime-hook", client, {}, {}, 0, extra=extra)
+    ms = round((time.monotonic() - start) * 1000)
+    xray.record(vault, "prime-hook", client, {}, {}, 0, extra={"ms": ms, "late": True})
+    frame = sys._current_frames().get(t.ident)  # the thread's innermost frame, if still there
+    stage = f", stage {frame.f_code.co_name}" if frame is not None else ""
+    msg = f"prime past its {limit:g} s budget after {ms} ms, client {client}{stage}"
+    crashlog.timing(secret_rules.log_safe(TimeoutError(msg)))
 
 
 def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:

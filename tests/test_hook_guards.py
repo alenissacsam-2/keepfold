@@ -2,6 +2,7 @@
 hook output nears the 10,000-character cap an AI app puts on hook context (P1-09)."""
 
 import json
+import time
 
 import pytest
 
@@ -38,6 +39,22 @@ def test_a_later_prompt_past_its_deadline_says_it_did_not_finish(vault, tmp_path
     monkeypatch.setattr(prime_hook, "_light", lambda *a, **k: None)  # the deadline tripped
     out = context(prime_hook.run(payload("Write an email to my professor", tmp_path)))
     assert prime_hook.LATE_LINE in out
+
+
+def test_a_forced_short_budget_logs_the_timing_and_says_it_did_not_finish(
+    vault, tmp_path, monkeypatch, home
+):
+    assert prime_hook.run(payload("Revise DBMS normalisation please", tmp_path))
+
+    def slow_prime(*_a, **_k):  # the prime thread outlives a 0.05 s budget
+        time.sleep(0.5)
+
+    monkeypatch.setattr(prime_hook, "_prime_into", slow_prime)
+    out = prime_hook.run(payload("Write an email to my professor", tmp_path), budget=0.05)
+    assert prime_hook.LATE_LINE in context(out)
+    line = (home / ".keepfold/logs/timing.log").read_text(encoding="utf-8")
+    assert "prime past its 0.05 s budget after" in line
+    assert "client claude-code, stage slow_prime" in line
 
 
 def test_a_trivial_later_prompt_gets_no_late_line(vault, tmp_path, monkeypatch):

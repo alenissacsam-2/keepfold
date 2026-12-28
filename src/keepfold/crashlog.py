@@ -42,6 +42,21 @@ def record(where: str, e: BaseException) -> None:
         pass
 
 
+def timing(line: str) -> None:
+    """Append one timing line (a `secret_rules.log_safe` line) to ~/.keepfold/logs/timing.log.
+    Not an error, so `recent` does not count it; never raises.
+    shortcut: no rotation, lines only for prime threads past their budget (rare), upgrade to
+    MAX_BYTES rotation if it ever grows."""
+    try:
+        p = path().with_name("timing.log")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        one = line.replace("\r", " ").replace("\n", " ")
+        with p.open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {one}\n")
+    except Exception:  # noqa: BLE001  (a timing line must never be the failure)
+        pass
+
+
 PAGE_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
 PAGE_WHERE = re.compile(r"[\w./:@-]{1,120}")  # a file name and line: no spaces, so no sentence fits
 
