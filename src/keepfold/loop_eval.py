@@ -202,20 +202,18 @@ def _has(text: str, kws: list[str]) -> bool:
     return all(k.casefold() in t for k in kws)
 
 
-def capture(root: Path, corpus: dict) -> dict:
-    """The chats through the automatic no-model paths, then where each of the 26
-    durable items ended up. `root` is the vault (a copy of vault_mini); returns the counts."""
+def _ts(now: datetime, age: int, i: int) -> str:
+    """Turn `i` of a chat that is `age` days old, as an ISO stamp."""
+    return (now - timedelta(days=age, hours=3) + timedelta(minutes=2 * i)).isoformat()
+
+
+def _write_chats(corpus: dict, now: datetime) -> None:
+    """Put each corpus chat on disk where its app keeps them, aged an hour."""
     from ulid import ULID
 
-    from keepfold import chat_import, chats, claims, fact_harvest, safety_net
-    from keepfold.vault import Vault, logical
+    from keepfold import chats
 
-    now = datetime.now(UTC).replace(microsecond=0)
     old = now.timestamp() - 3600
-
-    def ts(age, i):
-        return (now - timedelta(days=age, hours=3) + timedelta(minutes=2 * i)).isoformat()
-
     for c in corpus["chats"]:
         cwd = r"C:\proj\messmate-api" if c["coding"] else r"C:\Users\student"
         turns = [(r, _expand(t, corpus["filler"])) for r, t in c["turns"]]
@@ -228,7 +226,7 @@ def capture(root: Path, corpus: dict) -> dict:
                     {
                         "type": "user",
                         "message": {"content": turns[0][1]},
-                        "timestamp": ts(c["age"], 0),
+                        "timestamp": _ts(now, c["age"], 0),
                     }
                 )
                 + "\n",
@@ -240,12 +238,18 @@ def capture(root: Path, corpus: dict) -> dict:
             p = d / f"{uuid.uuid4()}.jsonl"
             p.write_text(
                 "".join(
-                    json.dumps(_line(r, t, ts(c["age"], i), cwd)) + "\n"
+                    json.dumps(_line(r, t, _ts(now, c["age"], i), cwd)) + "\n"
                     for i, (r, t) in enumerate(turns)
                 ),
                 encoding="utf-8",
             )
         os.utime(p, (old, old))
+
+
+def _import_export(root: Path, corpus: dict, now: datetime) -> None:
+    """Write the corpus's chat export next to the vault and import it."""
+    from keepfold import chats
+
     convs = []
     for e in corpus["export"]:
         t0 = now - timedelta(days=e["age"])
@@ -271,6 +275,29 @@ def capture(root: Path, corpus: dict) -> dict:
     (exp / "conversations.json").write_text(json.dumps(convs), encoding="utf-8")
     chats.import_export(exp / "conversations.json")
 
+
+def _layer_of(g: dict, rows: list, pages: dict, chat_pages: dict) -> str:
+    """Where one gold item ended up: a me line, a proposed page, chat text only, or LOST."""
+    kws = g["keywords"]
+    if any(_has(r["text"], kws) for r in rows):
+        return "me-line"
+    if any(k.startswith(("decisions/", "projects/")) and _has(t, kws) for k, t in pages.items()):
+        return "decision/project page"
+    if any(_has(t, kws) for t in chat_pages.values()):
+        return "chat text only"
+    return "LOST"
+
+
+def capture(root: Path, corpus: dict) -> dict:
+    """The chats through the automatic no-model paths, then where each of the 26
+    durable items ended up. `root` is the vault (a copy of vault_mini); returns the counts."""
+    from keepfold import chat_import, claims, fact_harvest, safety_net
+    from keepfold.vault import Vault, logical
+
+    now = datetime.now(UTC).replace(microsecond=0)
+    _write_chats(corpus, now)
+    _import_export(root, corpus, now)
+
     v = Vault(root)
     chat_import.run(v)
     safety_net.run(v, None, None)
@@ -287,20 +314,7 @@ def capture(root: Path, corpus: dict) -> dict:
     chat_pages = {
         k: t for k, t in pages.items() if k.startswith(("archive/chats/", "resources/chat-"))
     }
-    layers = {}
-    for g in corpus["gold"]:
-        kws = g["keywords"]
-        layers[g["id"]] = (
-            "me-line"
-            if any(_has(r["text"], kws) for r in rows)
-            else "decision/project page"
-            if any(
-                k.startswith(("decisions/", "projects/")) and _has(t, kws) for k, t in pages.items()
-            )
-            else "chat text only"
-            if any(_has(t, kws) for t in chat_pages.values())
-            else "LOST"
-        )
+    layers = {g["id"]: _layer_of(g, rows, pages, chat_pages) for g in corpus["gold"]}
     dp = [g["id"] for g in corpus["gold"] if g["kind"] in ("decision", "project")]
     n = Counter(layers.values())
     return {

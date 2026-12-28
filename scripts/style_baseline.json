@@ -51,11 +51,7 @@
    "nested_blocks": 1
   },
   "src/keepfold/browse/items.py": {
-   "cognitive": 2,
-   "long_functions": 1
-  },
-  "src/keepfold/browse/selftest.py": {
-   "long_functions": 1
+   "cognitive": 1
   },
   "src/keepfold/browse/sites/recording.py": {
    "positional_args": 1
@@ -199,8 +195,7 @@
    "cognitive": 1
   },
   "src/keepfold/loop_eval.py": {
-   "cognitive": 2,
-   "long_functions": 1
+   "cognitive": 1
   },
   "src/keepfold/loops.py": {
    "cognitive": 1,
@@ -278,7 +273,6 @@
    "cognitive": 1
   },
   "src/keepfold/redteam.py": {
-   "long_functions": 2,
    "nested_blocks": 1
   },
   "src/keepfold/reldates.py": {
