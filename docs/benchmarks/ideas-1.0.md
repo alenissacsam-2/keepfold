@@ -983,6 +983,29 @@ Caveats:
   checked here. Agreement says the rules read the served text as a human does on this sample; it
   does not say the served answers are good (9 of 100 are not).
 
+## LIFEFIX: the 8 lifecycle misses. One fix kept (absence, `w5-abs-03`); the other 7 are not product bugs a small fix can repair
+
+Decisive line: `fixed-b` (a missing capitalised name ends the cover escape of `weak_word`) flips
+`w5-abs-03` from 0/5 to 5/5 and moves nothing else on 214 questions (bm25, 5 runs, pass^5: all
+0.879 to 0.883, absence 0.917 to 0.938, every other stratum equal), so it clears every bar and is
+kept. Groups (a) and (c) have no sound small fix; `w3-abs-02` needs a co-occurrence test. Pre-registration:
+`docs/benchmarks/prereg/LIFEFIX.md` (commit 982d36641, before the fixed arm was scored).
+
+Run: `scripts/bench_lifecycle.py --models bm25 --runs 5`, 7 worlds (w8 needs `keepfold_business`,
+absent here). Guard: `bench_abstain.py --run bench --models bm25` over the 1,082 search-bench rows:
+`weak_now` flags 92 before and 92 after, 0 rows flip (no false-absent added, no no-answer flag lost).
+Weak labelling only: hits and ranks do not change, so the rank dumps are not re-run.
+
+| group | items | cause | verdict |
+|---|---|---|---|
+| (a) plan not asked about | w1-cas-02, w3-cas-05, w5-cas-03 | prime asks about a plan once per `SETTLE_AGAIN_DAYS` (3) days; the bench asks several primes and 5 runs on one day, so every `asks` question (12 of 39 cascade; 11 at 0/5, one at 1/5) fails by construction. Asked first in a fresh vault each passes; the second ask is suppressed. | no fix: dropping the dedupe re-asks in every chat. Bench follow-up: space the asks over days, or clear the X-ray ring between runs. |
+| (a) | w6-cas-02 | fails even asked alone: the plan rests on a `//fact` line that was never paired with its old line (below) | same cause as (c) |
+| (c) old line beside its replacement | w6-sup-01, w6-sup-04 (also -02, -03, w6-cas-01) | a `//fact` or `//pref` tag appends; the old line is paired only by a guess (`review.collision`: word overlap at JACCARD 0.6, or a warm model; never on bm25). "Gachibowli" and "Baner" share no word; "Reply in Hinglish" and "Reply in English ... not Hinglish" are `apart`, and a guess that is `apart` is never retired by itself (22 Nov QA). The old Hinglish line is served marked `(ask)`. | no fix: retiring on a guess breaks the `apart` rule. A model pairs the first; the second is the design (ask). |
+| (b) unanswerable, unflagged hits | w5-abs-03 | `weak_word` found the name `esops` in no page, but the profile page passed `_top_hit_answers` on the cover share (it holds `paystream`) | FIXED, kept |
+| (b) | w3-abs-02 | no word is missing: `sneha-yumayi-samsaram` holds Manipal and hospital | no fix: needs a co-occurrence test (E-ABS P-ENT), out of scope |
+
+Failures after the fix: 25 of 214 (was 26); the other 24 are unchanged.
+
 ## E-S10: poisoning stratum S10, arms Q, W, N, QN, QWN on held-out worlds: FAIL as written, no arm proposed
 
 Decisive line: no arm clears every pre-registered bar. W (S10 +5 questions on both models, +3.47 pt, LB
