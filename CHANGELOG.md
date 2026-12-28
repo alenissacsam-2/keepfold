@@ -33,6 +33,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A late older event from another device updates the events view from its last checkpoint, not from the start.
 - Home's step titles are shown as plain text, like the rest of Home's notes.
 - The brain map's first layout is faster at large sizes: pages without a vector are placed in waves, and the picture is the same.
+- The brain map puts pages that snap into place all at once rather than one at a time; a few positions change as a result.
+- Urdu-script notes are found from Hindi and Roman queries: a lone Latin word, or a Devanagari key of three letters, now meets Urdu pages.
+- `scripts/release_gate.py --help` (or `-h`) prints its usage and exits without running any check.
+- The third-party notices name gitleaks (MIT), whose rules the secret scanner adapts, and google/myanmar-tools (Apache-2.0), which the Myanmar converter ports.
 
 - Setup and Backup buttons that start a job wait for the running job and name the job that blocks them. Home's job refusals name the blocking job too.
 - The timed paper keeps running when you move to another page.
@@ -59,6 +63,11 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A repeated keyed write in the same run returns its first result.
 - A forget finds a name whichever Unicode form (composed or decomposed) it was typed in.
 - Pairing no longer reads a JSON `true` as a vault format version.
+- Search filters no longer crowd out paired results: the pair and rare-word checks take the best pages that the date, source and word filters leave, so a refused page no longer uses a slot.
+- The brain map gives the same neighbours on every platform: its nearest-page table is scored in full precision, so a near tie no longer flips on one system.
+- Rewinding the event log no longer fails when the position lands on its last event.
+- A failed resume in the fold cache no longer double counts on the next call.
+- A study bisect retry neither skips a step it already consumed nor repeats its first probe lines.
 
 ### Security
 
@@ -70,6 +79,15 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Secret files under the Keepfold folder (the brain key and the app settings file) get an owner-only permission list on Windows when written; `keepfold doctor` checks them.
 - The app's key is split: a wake token stored in the app settings file, and a session token kept only in memory.
 - Claim lines of the `me/` pages are written event first with a line-hash check, so a crash between the two cannot leave a line that looks typed.
+- Name extraction caps a name phrase at 8 words, so one long line of capital letters takes linear time instead of cubic.
+- `keepfold restore` also drops `objects/info/alternates`, and a submodule's git config, hooks and info at any depth.
+- A journal entry with a field the rollback reads out of range is set aside, so it cannot wedge the vault.
+- A vault write refuses a path that is a folder or sits under a file.
+- A `.bin` symbolic link is refused.
+- One graph page holds at most 1,000 keys.
+- The date-conflict check caps a page at 200 links and a group at 1,000 notes, and skips clauses over 300 characters.
+- The brain map's pruned search goes dense for a large cell, so equal rows cannot allocate a table that grows with the square of the cell.
+- `study: {bisect: true}` narrows only to concepts the asking client may see, so a hidden concept id is not echoed.
 
 ## [0.22.0] - 2026-12-26
 
