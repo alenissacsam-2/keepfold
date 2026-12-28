@@ -2,8 +2,9 @@
 
 `vault.is_private` treats a `person` note as private unless its frontmatter says
 `private: false`, so the index, recall, vectors, the dashboard, `index.md` and lint never see
-private ones; `keepfold_read(id="people/<slug>")` and `keepfold_as_me` reach every page through
-`get`. A page with `private: false` is also found by search under its slug.
+private ones; the app and the CLI reach every page through `get`. Over MCP a private page is
+refused to every AI app (read, as_me); only `keepfold mcp --private` (local models) reads it. A
+page with `private: false` is also found by search under its slug.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import re
 
 from keepfold import relink
 from keepfold.catalog import existing_id
-from keepfold.vault import Vault, VaultError, invalid
+from keepfold.vault import Vault, VaultError, invalid, is_private
 
 PREFIX = "people/"
 TIERS = ("close", "work", "public")
@@ -38,6 +39,17 @@ def get(vault: Vault, id: str) -> dict | None:
         "tier": tier if tier in TIERS else "work",
         "body": n.body.strip(),
     }
+
+
+def is_private_page(vault: Vault, id) -> bool:
+    """Is `id` an existing private people page? Over MCP no AI app gets one
+    (Engine._private_person_gate)."""
+    if not isinstance(id, str) or not id.startswith(PREFIX):
+        return False
+    try:
+        return is_private(vault.read("person", id[len(PREFIX) :]))
+    except VaultError:  # unknown, invalid or unparsable: nothing to hide
+        return False
 
 
 def add(vault: Vault, title: str, fields: dict) -> str:

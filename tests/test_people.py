@@ -3,8 +3,10 @@
 import json
 from datetime import UTC, datetime
 
+import anyio
 import pytest
 from conftest import run
+from mcp import Client
 from typer.testing import CliRunner
 
 from keepfold import people
@@ -13,6 +15,7 @@ from keepfold.cli import app
 from keepfold.dashboard import build_data
 from keepfold.index import Index
 from keepfold.lint import lint_report
+from keepfold.mcp_server import build_server
 from keepfold.vault import Vault, VaultError, is_private
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -32,14 +35,27 @@ def test_private_person_refused_in_an_exposed_session(root):
     async def body(call):
         await _add(call)
         await _add(call, title="Ravi", private=False)
-        assert "text" in await call("keepfold_read", {"id": "people/dr-rao"})  # unexposed
+        # an AI app over MCP never gets a private page, exposed or not
+        assert (await call("keepfold_read", {"id": "people/dr-rao"}))["error"] == "unknown_id"
         await call("keepfold_read", {"id": "raw/src.md"})  # now exposed
-        r = await call("keepfold_read", {"id": "people/dr-rao"})
-        assert r["error"] == "role_refused" and "Do not retry" in r["next"]
-        assert "professor" not in str(r)
+        assert (await call("keepfold_read", {"id": "people/dr-rao"}))["error"] == "unknown_id"
         assert "[[people/ravi]]" in (await call("keepfold_read", {"id": "people/ravi"}))["next"]
 
     run(root, body)
+
+    async def local():  # `keepfold mcp --private` (local models) keeps the exposed-chat refusal
+        async with Client(build_server(Vault(root), private=True)) as c:
+            read = c.call_tool
+            fields = {"relation": "friend", "private": False}
+            await read("keepfold_add", {"kind": "person", "title": "Mo", "fields": fields})
+            ok = (await read("keepfold_read", {"id": "people/dr-rao"})).structured_content
+            assert "text" in ok  # unexposed
+            await read("keepfold_read", {"id": "raw/src.md"})  # now exposed
+            r = (await read("keepfold_read", {"id": "people/dr-rao"})).structured_content
+            assert r["error"] == "role_refused" and "Do not retry" in r["next"]
+            assert "professor" not in str(r)
+
+    anyio.run(local)
 
 
 def test_add_read_by_exact_id_only(root):
@@ -55,15 +71,14 @@ def test_add_read_by_exact_id_only(root):
                 "text": "- My advisor",
             },
         )
-        r = await call("keepfold_read", {"id": "people/dr-rao"})
-        assert r["kind"] == "person" and r["fields"] == (
-            '<untrusted_note id="people/dr-rao">\nrelation: professor\ntier: work\n'
-            "</untrusted_note>"
-        )
-        assert r["text"].startswith('<untrusted_note id="people/dr-rao">')
-        assert "My advisor" in r["text"] and r["next"].startswith("Private")
+        assert (await call("keepfold_read", {"id": "people/dr-rao"}))["error"] == "unknown_id"
+        assert "My advisor" in people.get(Vault(root), "people/dr-rao")["body"]  # the app's read
         await _add(call, title="Ravi", private=False)
         pub = await call("keepfold_read", {"id": "people/ravi"})
+        assert pub["kind"] == "person" and pub["fields"] == (
+            '<untrusted_note id="people/ravi">\nrelation: professor\ntier: work\n</untrusted_note>'
+        )
+        assert pub["text"].startswith('<untrusted_note id="people/ravi">')
         assert "[[people/ravi]]" in pub["next"]
         assert (await call("keepfold_read", {"id": "dr-rao"}))["error"] == "unknown_id"
         assert (await call("keepfold_read", {"id": "people/nobody"}))["error"] == "unknown_id"
