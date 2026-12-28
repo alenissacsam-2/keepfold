@@ -5,8 +5,8 @@ keepfold.vault's atomic write, so AI apps' writes never wait for a whole sweep."
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
+from typing import Any
 
 from keepfold import tombstone
 from keepfold.vault import Vault
@@ -38,7 +38,7 @@ def unread() -> None:
     UNREAD[0] += 1
 
 
-def _scrub(v, pat: re.Pattern | None, hashes=frozenset(), keep=frozenset()):
+def _scrub(v, pat: Any, hashes=frozenset(), keep=frozenset()):  # pat: a regex or a `sweep.Matcher`
     """`v` with each match of `pat` in a string replaced by MARK, a string that is one of
     `hashes` replaced (in a list: dropped) and a dict entry keyed by a match dropped; the
     values of dict keys in `keep` stay as they are."""

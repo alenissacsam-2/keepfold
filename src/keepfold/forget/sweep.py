@@ -26,6 +26,7 @@ __all__ = (
     "_Targets",
     "_Renaming",
     "_slug_moves",
+    "_moves",
     "_event_fix",
     "_phrases_first",
     "_sweep",
@@ -107,26 +108,36 @@ def _neutral_id(old: str) -> str:
 
 
 def _slug_moves(vault: Vault, own: set[str], chat: set[str]) -> dict[Path, Path]:
-    """The page files whose id holds a forgotten text in slug form (`catalog.slugify`: "Ramesh
-    bhaiya" is `ramesh-bhaiya`), each to a neutral id beside it. A chat page is checked against
-    the texts a chat may lose (`chat`), any other page against `own`. Pages the forget cannot
-    rename: a catalog entry, a `me` page and a person (its voice samples and hub link are keyed
-    by the id). shortcut: a phrase cut by the slug's length limit is not found."""
+    """`_moves` for the texts a forget sweeps: an id holds one in slug form (`catalog.slugify`:
+    "Ramesh bhaiya" is `ramesh-bhaiya`). A chat page is checked against the texts a chat may
+    lose (`chat`), any other page against `own`."""
     from keepfold import catalog
 
-    def regex(texts: set[str]) -> re.Pattern | None:
+    def holds(texts: set[str]):
         slugs = {s for t in texts if (s := catalog.slugify(t))}
         alts = "|".join(map(re.escape, sorted(slugs, key=len, reverse=True)))
-        return re.compile(rf"(?<![a-z0-9])(?:{alts})(?![a-z0-9])") if slugs else None
+        rx = re.compile(rf"(?<![a-z0-9])(?:{alts})(?![a-z0-9])") if slugs else None
+        return lambda stem: bool(rx and rx.search(stem))
 
-    own_rx, chat_rx = regex(own), regex(chat)
+    return _moves(vault, holds(own), holds(chat))
+
+
+def _moves(vault: Vault, own_holds, chat_holds) -> dict[Path, Path]:
+    """The page files whose id `own_holds` (`chat_holds` for a chat page) says holds a forgotten
+    phrase, each to a neutral id beside it. Pages a forget cannot rename: a catalog entry, a `me`
+    page and a person (its voice samples and hub link are keyed by the id). shortcut: a phrase
+    cut by the slug's length limit is not found."""
     moves: dict[Path, Path] = {}
     for kind in vault.KIND_DIRS:
         if kind in NO_RENAME:
             continue
         for p in vault.note_paths(kind):
-            rx = chat_rx if p.parent.relative_to(vault.root).as_posix() in CHAT_DIRS else own_rx
-            if rx and rx.search(p.stem) and not p.is_symlink():
+            holds = (
+                chat_holds
+                if p.parent.relative_to(vault.root).as_posix() in CHAT_DIRS
+                else own_holds
+            )
+            if holds(p.stem) and not p.is_symlink():
                 moves[p] = p.with_name(_neutral_id(p.stem) + p.suffix)
     return moves
 
@@ -345,7 +356,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     Counts. A dry run (`plan`) changes nothing and skips the queued log rows of this process
     (they are in memory until written)."""
     ledger = chat_stores._ledger_pages(vault)  # before the events are rewritten: a warm parse
-    ledger = _move_pages(vault, targets.moves, ledger, plan)
+    ledger = _move_pages(vault, targets, ledger, plan)
     scrub.UNREAD[0] = 0
     out = {"events": _sweep_events(vault, event, targets.needles, plan=plan)}
     out["pages"] = _sweep_own_pages(vault, targets, ledger, plan)
@@ -359,17 +370,76 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     return {k: n for k, n in out.items() if n}
 
 
-def _move_pages(vault: Vault, moves: dict[Path, Path], ledger: list[Path], plan=None):
-    """Each page of `moves` renamed (`Vault.move`: the index store syncs both ids); `ledger`
-    with the new paths. A dry run records the pages."""
-    for src, dst in moves.items():
-        if plan is not None:
-            scrub._would(plan, "page ids renamed", src, 1)
-        elif src.is_file():
-            vault.move(src, dst)
+def _move_pages(vault: Vault, targets: _Targets, ledger: list[Path], plan=None):
+    """Each page of `targets.moves` renamed (`Vault.move`: the index store syncs both ids) and
+    every page that names one by its old id (its own `id:` line, a link) now naming the new;
+    `ledger` with the new paths. When the new id is already there (the other device's, synced
+    in), the old file goes if it holds the same once scrubbed, else it is kept as a sync conflict
+    copy of the new page (scrubbed, no old id) and nothing is overwritten. A dry run records
+    the pages."""
+    moves = targets.moves
     if plan is not None:
+        for src in moves:
+            scrub._would(plan, "page ids renamed", src, 1)
         return ledger
+    for src, dst in moves.items():
+        if not src.is_file():
+            continue
+        if dst.exists():
+            _keep_apart(vault, src, dst, targets)
+        else:
+            vault.move(src, dst)
+    if moves:
+        _retarget(vault, _Renaming(None, moves))
     return [moves.get(p, p) for p in ledger]
+
+
+def _keep_apart(vault: Vault, src: Path, dst: Path, targets: _Targets) -> None:
+    """`src` (an old id) where `dst` (its new id) already exists: removed when its text, scrubbed,
+    is `dst`'s; else that scrubbed text is written as a conflict copy of `dst` first
+    (`sync.pages._write_copy`, the engine's naming: `sync_copies.find` lists it) and then `src`
+    is removed."""
+    from datetime import UTC, datetime
+
+    from keepfold.sync import pages
+
+    pat = (
+        targets.chat_pat
+        if src.parent.relative_to(vault.root).as_posix() in CHAT_DIRS
+        else targets.pat
+    )
+    try:
+        text = src.read_bytes().decode("utf-8")
+        mine = dst.read_bytes().decode("utf-8")
+    except OSError, UnicodeDecodeError:  # not text we can scrub: the old file goes unread
+        scrub.unread()
+        vault.remove(src)
+        return
+    if pat is not None:
+        text = pat.sub(scrub.MARK, text)
+    if pages.digest(text) != pages.digest(mine):
+        pages._write_copy(
+            vault, dst, text, "forget0", datetime.now(UTC)
+        )  # 7 characters, as a device id
+    vault.remove(src)
+
+
+def _retarget(vault: Vault, ren: _Renaming) -> None:
+    """The pages that hold an old id of `ren` now hold its new one (a read of each page: only a
+    forget that renames pages pays it)."""
+    needles = [i.encode() for i in ren.ids]
+    for kind in vault.KIND_DIRS:
+        if kind in ("browse", "rollup"):
+            continue
+        for p in vault.note_paths(kind):
+            try:
+                raw = p.read_bytes()
+            except OSError:
+                continue
+            if any(n in raw for n in needles):
+                vault.update_text(
+                    p, lambda t: ren.id_pat.sub(lambda m: ren.ids[m[0]], t), scan=False
+                )
 
 
 def _sweep_page(vault: Vault, p: Path, pat: Matcher, plan: list | None = None) -> bool:
