@@ -59,7 +59,7 @@ def _stamps_ok(ev: dict) -> bool:
     Keepfold wrote other `source`/`mode` names)."""
     p, grader = ev.get("predicted_p"), ev.get("grader")
     return (
-        all(isinstance(ev.get(k, ""), str) for k in ("source", "mode"))
+        all(isinstance(ev.get(k, ""), str) for k in ("source", "actor", "mode"))
         and (p is None or (type(p) in (int, float) and 0 <= p <= 1))
         and (
             grader is None

@@ -71,7 +71,7 @@ Outside `keepfold`:
 
 1. An AI app calls a tool. `mcp_server.py:build_server` (its `_add_core_tools` and `_make_tool`) registers each name in `DESCRIPTIONS` as an async function that calls `tools/engine.py:Engine._call`.
 2. `_call_in` gates the call (read-only role, audience, restart check), then runs the tool method, for example in `tools/log.py` or `tools/study.py`. The tool passes only the learner's fields.
-3. The tool calls `tools/engine.py:Engine._append`, which calls `events.py:EventLog.append`. That function checks the kind, source and fields and scans for secrets. Under `Vault.lock` it stamps `id`, `ts`, `day`, `source`, `predicted_p` and `grader.client`. Tool input never supplies them. `grader.model` is the one self-reported field.
+3. The tool calls `tools/engine.py:Engine._append`, which calls `events.py:EventLog.append`. That function checks the kind, source and fields and scans for secrets. Under `Vault.lock` it stamps `id`, `ts`, `day`, `source`, `actor`, `predicted_p` and `grader.client`. Tool input never supplies them. `grader.model` is the one self-reported field.
 4. `events.py:EventLog._write` appends one JSON line to `events/<year>/<month>/<session>.jsonl` with fsync and drops a torn partial line on failure. Events are append-only; they are never rewritten.
 5. A page write goes through `vault/writing.py:WriteMixin._atomic_write`, which calls `atomic.py:replace` (temp file in the same folder, fsync, `os.replace`, a retry on `PermissionError`). Every vault mutation uses these two paths.
 6. `vault/handle.py:Vault._track` runs the `on_track` callbacks. The index store registers one (`index_store/sync.py:_SyncMixin.mark_dirty`), so the next `sync` reads that file again. The store never writes Markdown or JSONL.

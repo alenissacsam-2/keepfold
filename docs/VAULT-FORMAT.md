@@ -32,6 +32,7 @@ The only properties Keepfold itself writes into a page are **`keepfold_status`**
 |---|---|
 | `id` (a ULID), `ts` (UTC), `day` (local date, rolling over at 04:00), `session`, `kind`, `mode`, `object`, `ref`, `schema` | the server |
 | `source` (`tutor`, `external`, `self`, `imported`, `run`, `safety_net`, `night`; history only, every source counts the same), `predicted_p`, `grader.client` | the server, never from a tool call |
+| `actor` (`owner`, `agent`, `import`, `system`; who wrote the event: an AI app's tool call, an importer or a night pass, else the owner's own hand; an event with no `actor` is the owner's; a fold never reads it) | the server, never from a tool call |
 | `grader.model` | the AI app, self-reported |
 | `payload.claim_id` and `payload.pending_sha` of a `change` event that writes a claim line of `me/` (the id, and the hash of the line's words, `claims.line_sha`) | the server, never from a tool call |
 | `verdict`, `question`, `learner_answer`, `confidence`, `hints`, `payload` and the other tool fields | the caller, validated |

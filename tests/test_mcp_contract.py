@@ -324,6 +324,15 @@ def test_mcp_result_keys(root):
     assert {"error", "message", "next"} <= set(err) and err["error"] in error_codes()
 
 
+def test_events_a_tool_call_writes_say_an_agent_wrote_them(root):
+    log = ("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}})
+    call_all(root, [log])
+    got = events(root)
+    assert got and {e["actor"] for e in got} == {"agent"}
+    err = call_all(root, [(log[0], {**log[1], "actor": "owner"})])[0]  # never taken from a call
+    assert "error" in err and len(events(root)) == len(got)
+
+
 def test_unknown_argument_refused(root):
     before = len(events(root))
     typo, extra, write, private = call_all(
