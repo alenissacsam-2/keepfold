@@ -27,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 
+from keepfold.textnorm import WORD_RE
+
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "loop"
 ENV_CLEARED = (
     "KEEPFOLD_VAULT",
@@ -66,7 +68,7 @@ class FakeEmbed:
     def __call__(self, texts) -> np.ndarray:
         out = np.zeros((len(texts), self.DIM), dtype=np.float32)
         for k, t in enumerate(texts):
-            for w in re.findall(r"\w+", t.lower()):
+            for w in WORD_RE.findall(t.lower()):
                 out[k, zlib.crc32(w.encode()) % self.DIM] += 1
             n = float(np.linalg.norm(out[k]))
             if n:

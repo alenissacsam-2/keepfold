@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import datetime as dt
 import itertools
-import re
 from types import SimpleNamespace
 
 from keepfold import seams
 from keepfold.levels import GLYPH
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import VaultError
 
 from . import consts
@@ -205,7 +205,7 @@ class _FindMixin(FindHost):
                     "fts.id",
                 )
             }
-            words = [w.lower() for w in re.findall(r"\w+", query)]
+            words = [w.lower() for w in WORD_RE.findall(query)]
             ids = [
                 i
                 for i in ids

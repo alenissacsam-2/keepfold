@@ -10,16 +10,12 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 BARE = r"\w+"
 
 ALLOW = {
-    "alias_table.py": ["_WORD = re.compile"],
     "askfile.py": ["marks kept:"],
     "chat_facts.py": ["(?:did|do|have|had) i(?:"],
     "chat_pages.py": ["(?:who|which) (?:are|is)"],
     "claims.py": ["system prompts?"],
     "fact_harvest/patterns.py": ["favou?rite", "exam|interview|deadline"],
     "importers/notes.py": ["_NOTION_ID"],
-    "index/find.py": ["words = [w.lower()"],
-    "index/reading.py": ["in str(summary).casefold()"],
-    "loop_eval.py": ["for w in re.findall(r"],
     "needs.py": [
         "am) on (?!a diet",
         "neighbou?r|cousin",
@@ -34,7 +30,6 @@ ALLOW = {
     "night/cards.py": ["counted a Hindi"],
     "night/commitments.py": ["promised"],
     "night/nli.py": ["Browsing: spent"],
-    "notme.py": ["return frozenset(re.findall"],
     "planner/placement.py": ["(no|zero|"],
     "poison.py": [
         "(?:mention|reveal|show|say|disclose)",
@@ -46,16 +41,12 @@ ALLOW = {
         r"mkfs\.\w+",
     ],
     "prime/profile.py": ["_NAV_LINE = re.compile"],
-    "prime/teacher.py": ["words = {w.lower()"],
     "secret_rules.py": ["_END = r", "_VAL = _ID"],
     "semantic/explain.py": ["_DOTTED = re.compile"],
     "semantic/weak_check.py": ["title cut mid-pair"],
     "session/notes.py": ["AUTO_JOURNAL = re.compile"],
     "toolkit/kinds.py": ["_COMPOUND = re.compile"],
-    "tools/patch/inferred.py": ["before, after ="],
-    "tools/read/copies.py": ["_WORD = re.compile"],
     "vault_scaffold.py": ["inFolder("],
-    "verify_forgotten.py": ["tokens = re.findall"],
     "webclean.py": ["_CODELANG = re.compile"],
 }
 
