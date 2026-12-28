@@ -231,6 +231,46 @@ def ensure(store) -> None:
         log.info("graph fill waits (%s)", type(e).__name__)
 
 
+def ensure_once(index) -> None:
+    """`ensure` once per index generation: a query that asks for the graph twice (the E-S18 pair,
+    then the entity slot) counts the pending pages once; a page added makes a new generation."""
+    index.memo("graph_ensured", lambda: ensure(index._store))
+
+
+def step(store, stop: threading.Event) -> bool:
+    """One batch of the fill for the store's scan thread; True while pages are left. Never during
+    a tool call (a first query on a big store would share its GIL with 50k pages of keys), and
+    never opens a store that was let go (`_batch`'s `only_open`)."""
+    if stop.is_set() or callgate.busy():
+        return False
+    return _batch(store, only_open=True)[0] > 0
+
+
+def ready(index) -> bool:
+    """Are the name keys filled for every open page, for the E-S18 pair? Never waits on a fill:
+    up to INLINE pending pages are filled now (all of them with FILL_LATER off, as in the tests),
+    more are left to the scan thread's `step` (a store under BG_SCAN_PAGES: `fill_later`, started
+    here), and the pair then runs without partners (as `PAIR_ARM = "top"`). Kept per index
+    generation once True; a False is asked again (the fill ends without a new generation)."""
+    store = index._store
+    if getattr(index, "_graph_ready", None) == index.gen:
+        return True
+    gen = index.gen
+    try:
+        n = pending(store, INLINE + 1)
+        if n and (n <= INLINE or not FILL_LATER):
+            fill(store)
+            n = 0
+        elif n and not store.big():
+            fill_later(store)  # a big store's scan thread fills it, no thread starts in a query
+    except sqlite3.Error as e:
+        log.info("graph fill waits (%s)", type(e).__name__)
+        return False
+    if n == 0:
+        index._graph_ready = gen
+    return n == 0
+
+
 def _df(index, keys_: list[str]) -> dict[str, int]:
     """Key -> how many pages `index` shows hold it, counted up to DF_CAP + 1. Kept per store
     generation, graph fill and withheld set: a hub key costs its 51 index steps once."""

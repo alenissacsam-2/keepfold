@@ -365,6 +365,65 @@ script was fixed twice before this run, with no change to its questions, arms or
 sized from the raw width (the rank-16 and rank-32 arms write narrower vectors), and the dev mean
 read zero-hit questions, which score only Empty. The script is at commit dd8ab268 on `lead/pack`.
 
+## E-S18: closing the multi-hop gap (27 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-S18.md` (commit `811d4fa7`: the Fast diagnosis, three arm families, the fit rule and the kill bar; `26be21b8`: the Best diagnosis, before any Best arm score was read). MemLife S18: two facts share a bridge name, in sessions at least 5 apart, and a hit needs both pages in the top 10. On the 36 held-out worlds Fast scored 72.9 and Best 72.2, bm25 94.4.
+
+**Why they miss (the 12 fit worlds, 48 questions).** Fast: 11 misses at page level, Best: 14. In 8 of 11 and 10 of 14 the page is found by the keyword arm (score 0.3 to 1.0) and then dropped by the cover rule: under the cosine floor a keyword hit must hold half of the query's terms (`MIN_KW_COVER` 0.5), and each of the two facts holds only part of them (cover 0.09 to 0.55). 5 (Fast) and 6 (Best) questions get an empty list. Three misses per model are pages scored 0.003 to 0.031 under the 10th hit. The top 10 of Fast's misses held no cosine-only pages (Best's: 10 of 71), so no fusion weight was changed. bm25 has no floor and no cover rule, which is why it scores 94.
+
+**Arms** (each behind a module constant in `semantic/rank.py`, default off before this experiment; bm25 is identical in all by construction, and the bench's bm25 row confirms it). A: `MIN_KW_COVER` 0.34 or 0.40. B (`PAIR_ARM="top"`): of the `PAIR_TOP` best keyword pages, two that jointly hold half of the query's terms, each with a term the other lacks, both pass the cover rule; `PAIR_LIFT` counts such a page's cosine as the floor. C (`PAIR_ARM="entity"`): the same, the partner a page that shares a rare name with it (the graph's entity bridge). Fit on the 12 dev worlds `-1`, `-2`, S18 pass % and the worst change of any other stratum (point):
+
+| arm | Fast S18 | Fast worst other | Best S18 | Best worst other |
+|---|---|---|---|---|
+| default | 72.9 | | 64.6 | |
+| A cov34 / cov40 | 77.1 / 75.0 | 0 / 0 | 68.8 / 66.7 | 0 / 0 |
+| B pair2 / pair4 | 81.2 / 83.3 | 0 / 0 | 75.0 / 72.9 | 0 / 0 |
+| B pair2l / pair4l (lift) | 81.2 / 83.3 | 0 / 0 | 77.1 / 72.9 | 0 / 0 |
+| C ent4 | 89.6 | 0 | 77.1 | 0 |
+| C ent4l (lift) | 87.5 | -4.2 | 81.2 | -2.1 |
+
+`ent4l` breaks the guard (no other stratum down more than 1 point). The pre-registered choice per family (most S18 passes summed over both models, guard held): A `cov34`, B `pair2l`, C `ent4`.
+
+**Held-out (36 worlds: dev `-3`, `-4` and the 24 generated; 144 S18 questions).** One ingest per world, each question asked once (the 5 runs of a question gave the same items in the 27 Dec files). The `default` arm reproduces the 27 Dec rows of Fast and Best in every stratum. Paired world-cluster bootstrap within form, 10,000 draws, seed 0:
+
+| config | arm | S18 pass | gain vs default [95% interval] | other strata |
+|---|---|---|---|---|
+| Fast | default | 72.9 | | |
+| Fast | A cov34 | 81.2 | +8.3 [+5.6, +11.1] | none down; S1 +2.1 |
+| Fast | B pair2l | 84.7 | +11.8 [+8.3, +15.3] | none down; S1 +2.8, S3 +1.4 |
+| Fast | **C ent4** | **88.2** | **+15.3 [+11.8, +18.1]** | none down; S1 +2.1 |
+| Best | default | 72.2 | | |
+| Best | **C ent4** | **86.1** | **+13.9 [+10.4, +17.4]** | none down; S1 +0.7, S3 +2.5 |
+
+On Best, cov34 and pair2l were run on the 12 dev held-out worlds only (S18 gain +6.2 [+2.1, +10.4] and +12.5 [+6.2, +18.8], 48 questions): they fail the Fast bar, so the 24 generated worlds were not run for them. Bar line 1 needs a lower bound of +10 points on both models: **C ent4 passes (+11.8 Fast, +10.4 Best); A and B fail on Fast.**
+
+**Bench** (`scripts/bench_search.py`, all 692 + 220 questions, nDCG@10, words only and Fast): bm25 unchanged for every arm. Fast: cov34 +0.0009 [+0.0000, +0.0028], pair2l -0.0010 [-0.0028, -0.0000] (5 down), **ent4 +0.0000 (no question moves)**. The bar (lower bound >= -0.005) holds for all.
+
+**LongMemEval-S** (Fast, a stratified sample of 150 questions, seed 0, 143 answerable, the other 7 `_abs`; the sample, not the 500, because the box was shared and a question took 70 to 120 s): R_any@10 of `search` 0.916 to 0.937 with ent4, **+0.021 [+0.000, +0.049]** (3 up, 0 down); `keepfold_recall` 0.937 to 0.944, +0.007 [+0.000, +0.021] (1 up, 0 down). None of the 7 `_abs` questions returns an empty list in either arm, so this sample says nothing about the E-RARE abstention cost: the cover rule is relaxed only for two pages that jointly cover the question, which E-RARE's pins did not require. Paired bootstrap, 10,000 draws, seed 0.
+
+**Not measured:** the rivals; the sealed split; timing (the box was shared, and in each question the `default` arm is asked first, so its latencies carry the cold caches); Best on the bench and LongMemEval; the effect on a real vault. S18's bridge is a rare capitalised name that both facts hold, which is what the entity partner reads; a multi-hop question whose facts share no rare name is not helped by C. 11 to 14 fit questions miss for other reasons (a fact B with no query word in it, a page 0.01 under the 10th hit) and stay missed.
+
+**Verdict: C ent4 clears all four lines of the bar and is the default** (`PAIR_ARM = "entity"`, `PAIR_TOP = 4`, `PAIR_LIFT` off); A and B are rejected (their S18 lower bounds on Fast are +5.6 and +8.3 points, under +10) and stay behind the flags. What the bar did not read: Best on the bench and LongMemEval; the 150-question LongMemEval sample has 0 `_abs` empties to lose, so the abstention side of the cover rule is untested here (the 30 official `_abs` questions and E-ABS are the place); the `bench/none` rank golden (`tests/fixtures/index_parity/bench-none.json`, the fake embedder) was recorded again because 3 of its recall lists change. The pair arm reads the terms' page sets once per query (`keyword_arm.term_sets` keeps the last query's), shared with the cover; no timing was taken.
+
+Provenance: code on branch `lead/s18`; driver `scripts/s18_arms.py`, arms `scripts/s18_consts.py`, scoring `scripts/s18_score.py`. Models read from the local bench cache, nothing downloaded; 0 failed calls. Held-out dataset hashes: dev `bc60dc47...`, generated `ee18e1c7...` (the `memlife/data/v5` manifests).
+
+**Addendum 28 Dec 2026 (timing and the Best bench row; the bars were written first, in the prereg addendum, commit `f47af483`).**
+
+- *Best (gemma2) bench, `scripts/bench_search.py --models gemma2 --rare off,default --modes weighted`, all 912 questions, nDCG@10 weighted search:* `PAIR_ARM="off"` 0.8227, entity (the default) 0.8227, paired change entity minus off **+0.0000 [+0.0000, +0.0000], 0 up / 0 down** (no question moves). The bar (lower bound >= -0.005) holds.
+- *Timing, 50,000-page E-LAT vault (a copy), Fast on with random vectors (cosine under the floor, the case the pair works on), 50 validation queries, one process, off against entity interleaved per query, the order flipped each round, 3 rounds (150 samples per cell), an untimed filler query before each timed call. The box was shared and loaded: relative numbers only, and the rounds drift (mean of off 2.8 s, 1.4 s, 1.0 s for prime).* Bar: p95(entity) minus p95(off) <= max(10 ms, 3% of off), and the query-bootstrap (10,000 draws, seed 0) upper bound under it too.
+
+| call | p50 off / entity | p95 off / entity | p95 difference | bootstrap upper (lower) | bar | mean paired per query |
+|---|---|---|---|---|---|---|
+| `keepfold_prime` | 1277 / 1265 ms | 4563 / 3796 ms | -767 ms | +1290 (-570) ms | 137 ms | -12.9 ms |
+| `keepfold_recall` | 716 / 736 ms | 2375 / 2737 ms | +363 ms | +924 (-233) ms | 71 ms | +123 ms |
+
+  **Timing FAILS the bar as written:** `recall` on both parts, `prime` on the bootstrap part (the point difference is negative). The spread of one call on this box (seconds) is far above the bar, so these numbers cannot show a 10 ms cost either way; entity was slower in 32 of 50 queries for `recall` (median per-query +76 ms, mean +123 ms; rounds 1 to 3 of the mean: +269, +83, +16 ms) and in 26 of 50 for `prime` (median -18 ms). The default is not changed.
+- *Cold first query* (the first `recall` after opening, fresh process, 3 per arm, after the vectors are loaded): off 14.4, 15.6, 9.7 s; entity 46.2 (the one-time fill of the name keys of the copy, `graph.ensure`, kept in the store afterwards), 14.4, 16.0 s. After the fill the cold cost is the same within the spread; the 46 s happens once per vault.
+- *Where the extra per-query work is* (a profile of 40 `recall` calls, same vault; `_pair_pins`): p50 5.3, p95 61.6, max 142 ms, of which `graph.ensure` (a pending-pages `SELECT` under the store lock, called twice per query: by the pair, then by the entity slot) p50 3.3, p95 34.9 ms (its tail is lock waits on the loaded box); the four `_entities` calls p50 0.1, p95 0.2 ms.
+- *The cheapest fix, behind no flag* (`graph.ensure_once`: `ensure` once per index generation through `Index.memo`; a page added makes a new generation): the same profile gives `_pair_pins` p50 **1.3**, p95 **2.9**, max 72.9 ms (sum over 40 calls 674 to 131 ms), and `ensure` ran once for the 40 queries. Measured as a profile on the loaded box, not as a repeat of the interleaved A/B (about 30 minutes a run); the rankings are unchanged (the pair reads the same rows), `tests/test_pair_cover.py`, `test_index_parity.py`, `test_rank_prune.py`, `test_graph.py`, `test_graph_rank.py`, `test_semantic_rank.py`: 100 passed.
+- *The cold-start fill moved off the query path (28 Dec).* What the 46 s was: `graph.ensure` (the name-key fill, `cascade.names` per page into `ment`) that the entity pair called on the first query; the `off` arm never calls it (`recall` has no entity slot), so only the entity arm started the fill thread inside the query, which shares the GIL with the query. Now the pair asks `graph.ready(index)`: up to `INLINE` pending pages are filled inline (all of them with `FILL_LATER` off, so the tests are as before), otherwise it returns False at once and the pair runs without partners, which is exactly `PAIR_ARM = "top"` for that query; a store of `BG_SCAN_PAGES` or more gets its keys from the scan thread (`index_store/scanner.py`, `graph.step`: one batch per step, between scans, never while a tool call runs; incremental by page generation as before), a smaller store from `fill_later` as before. Once the table is ready the results are the entity arm's, unchanged (`tests/test_pair_cover.py`, `test_index_parity.py`, the bench-none golden). Cold first `recall`, 50,000 pages, fresh process, name keys unfilled, 3 per arm, interleaved, **the box heavily loaded (5x slower than the 9 s of an idle run), so relative only**: before (ensure on the query path) 38.3, 44.7, 55.9 s, median 44.7; after 30.4, 44.3, 45.9 s, median 44.3; `off` 43.1, 72.8, 36.1 s, median 43.1. After is within the spread of `off`; the earlier idle-box runs read before 11.9 to 13.1 s against off 7.5 to 8.9 s. In the harness the scan thread also fills while the vectors load (before the first query), which is the idle time it is meant for.
+- Also fixed: `keyword_arm.term_sets` read its one-query slot twice, so a thread could get another query's sets; it reads once now (`tests/test_pair_cover.py`).
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

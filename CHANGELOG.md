@@ -43,6 +43,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A single line sent to the brain's MCP socket can be at most 8 MiB (the largest legal call still fits).
 - The meaning-search library (fastembed) is pinned to its 0.x line.
 - A name lookup in web fetch stops after 5 seconds and says so in plain words.
+- A question whose answer is split over two notes now finds both. When two notes that share a rare name (a place, a person) between them hold half of what you asked, both pass the search's relevance check instead of being dropped. On a test set of questions that need two linked facts, the share answered went from 73% to 88% with Fast and from 72% to 86% with Best for meaning, with no other kind of question worse.
 
 ### Fixed
 

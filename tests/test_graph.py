@@ -252,6 +252,24 @@ def test_fill_later_thread_fills(mk, monkeypatch):
     assert graph.pending(st) == 0 and ("fenwick bay", "b") in rows(st)
 
 
+def test_ready_never_waits_on_a_big_fill(mk, monkeypatch):
+    """The pair's check: a few pending pages are filled inline, a lot are the scan thread's (no
+    thread starts in the query of a big store) and the pair then runs without partners."""
+    v, st, cat, _ = built(mk, a="Fenwick Bay one", b="Fenwick Bay two")
+    ix = Index(v, Catalog.load(v))
+    monkeypatch.setattr(graph, "FILL_LATER", True)
+    monkeypatch.setattr(graph, "INLINE", 1)
+    monkeypatch.setattr(ix._store, "big", lambda: True)
+    st = ix._store
+    ran = []
+    monkeypatch.setattr(graph, "fill_later", lambda s: ran.append(s))
+    assert not graph.ready(ix) and not rows(st) and not ran
+    assert graph.step(st, threading.Event())  # the scan thread's step fills a batch
+    assert graph.ready(ix) and rows(st)
+    monkeypatch.setattr(graph, "INLINE", 0)
+    assert graph.ready(ix)  # once ready, kept for the generation
+
+
 def view(tmp_path, withhold=None, **pages):
     """An Index (and so the registry's store) over `id=body` pages, the graph filled."""
     root = tmp_path / "nv"
