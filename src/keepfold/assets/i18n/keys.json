@@ -6928,6 +6928,15 @@
     ],
     "plural": true
   },
+  "Include images": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
   "Include private browsing pages in git history": {
     "where": [
       "app"

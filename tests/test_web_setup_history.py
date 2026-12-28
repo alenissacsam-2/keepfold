@@ -622,6 +622,9 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
         "Who may read its pages",
     ]  # the kind's own last choice
     assert v[5][0] == [
-        ["/api/import/watch/add", {"path": "D:\\Notes2", "source": "notes", "tier": "local"}]
+        [
+            "/api/import/watch/add",
+            {"path": "D:\\Notes2", "source": "notes", "tier": "local"},
+        ]
     ] and v[5][1] == ["Watching it: the first pass runs within 10 minutes."]
     assert v[6] == [["/api/import/watch/remove", {"path": evil}]]
