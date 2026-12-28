@@ -3,10 +3,11 @@
 
 The folder (the relay) holds public keys and encrypted files only; `keepfold.sync` has the rules and
 the flow. Pairing needs a person on both computers: the code shown on the new one is typed on the
-first one. No command prints a key.
+first one, only there, after the first one has answered the new one. No command prints a key.
 """
 
 import re
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -28,6 +29,17 @@ FolderOpt = Annotated[
 ]
 NameOpt = Annotated[
     str | None, typer.Option("--name", help="This computer's name (default: its host name).")
+]
+
+
+POLL_SECONDS = 2  # how often `pair` and `approve` look in the folder while they wait
+WaitOpt = Annotated[
+    int,
+    typer.Option(
+        "--wait",
+        min=0,
+        help="Seconds to keep waiting for the other computer (0: look once). Run again to go on.",
+    ),
 ]
 
 
@@ -254,21 +266,33 @@ def devices_pair_cmd(
     approver: Annotated[
         str | None, typer.Option("--approver", help="The id of the device that approves this one.")
     ] = None,
+    wait: WaitOpt = 1800,
 ) -> None:
-    """On the NEW computer: ask to join and show the 6-digit code.
+    """On the NEW computer: ask to join, wait for the first computer, then show the 6-digit code.
 
-    Nothing is written to any vault. Type the code on the first computer (`keepfold devices
-    approve`), wait for the folder to sync, then run `keepfold devices join`."""
+    Nothing is written to any vault. On the first computer run `keepfold devices approve`; when
+    the code appears here, type it there (only there), wait for the folder to sync, then run
+    `keepfold devices join`. Run this again before the code shows to keep waiting; after it
+    shows, running it again starts over."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
-    asked = pairing.request(relay.check_folder(folder, None), _name(name), approver)
-    typer.echo(f"Code: {asked['code']}")
+    where = relay.check_folder(folder, None)
+    asked = pairing.request(where, _name(name), approver)
+    who = asked["approver"]["name"]
     typer.echo(f"This computer's ID: {devicekeys.short_kid(asked['entry']['kid'])}")
-    typer.echo(
-        f"On {asked['approver']['name']}, run `keepfold devices approve` and type this code. "
-        "Keep this window's code to yourself until then."
-    )
+    typer.echo(f"Waiting for {who}. On it, run `keepfold devices approve`.")
+    deadline = time.monotonic() + wait
+    while "code" not in (shown := pairing.code(where)):
+        if time.monotonic() >= deadline:
+            typer.echo(
+                f"{who} has not answered yet. Run `keepfold devices approve` on it, then run this "
+                "again. If it has not updated Keepfold, update it first."
+            )
+            return
+        time.sleep(POLL_SECONDS)
+    typer.echo(f"Code: {shown['code']}")
+    typer.echo(f"Type this code only on {who}, in `keepfold devices approve`.")
 
 
 @devices_app.command("approve")
@@ -280,10 +304,13 @@ def devices_approve_cmd(
     ] = None,
     folder: FolderOpt = None,
     vault: VaultOpt = None,
+    wait: WaitOpt = 1800,
 ) -> None:
-    """On the FIRST computer: approve the waiting device with the code it shows.
+    """On the FIRST computer: answer the waiting device, then approve it with the code it shows.
 
-    A match adds the device and puts a full encrypted copy of the vault in the folder for it."""
+    The new computer shows its code once this computer has answered it. A match adds the device
+    and puts a full encrypted copy of the vault in the folder for it. After a wrong code, start
+    again on both computers."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
@@ -303,6 +330,14 @@ def devices_approve_cmd(
     label = next(
         (f"{w['name']} (ID {devicekeys.short_kid(kid)})" for w in mine if w["kid"] == kid), kid
     )
+    pairing.challenge(v, where, kid)  # the same request keeps its challenge
+    deadline = time.monotonic() + wait
+    while not any(w["kid"] == kid and w["ready"] for w in pairing.waiting(where)):
+        if time.monotonic() >= deadline:
+            return typer.echo(
+                f"Waiting for {label} to show its code. Run this again once it shows it."
+            )
+        time.sleep(POLL_SECONDS)
     record = pairing.approve(v, where, kid, code or typer.prompt(f"Code shown on {label}"))
     return typer.echo(
         f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"

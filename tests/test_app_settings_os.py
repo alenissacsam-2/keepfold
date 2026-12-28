@@ -118,29 +118,54 @@ def test_a_long_host_name_still_pairs(app, world, monkeypatch):
     monkeypatch.setattr("platform.node", lambda: "runner-" + "x" * 80 + ".local")
     with world["b"].on():
         st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
-    assert st == 200 and len(asked["code"]) == 6, asked
+    assert st == 200 and asked["waiting"] is True and "code" not in asked, asked
+
+
+def pair_and_answer(app, world) -> tuple[str, str]:
+    """B asks, A's waiting list answers it, B shows its code: (B's kid, the code)."""
+    with world["b"].on():
+        st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
+        assert st == 200 and asked["waiting"] is True and "code" not in asked
+        kid_b = dk.my_kid()
+        folder = {"folder": str(world["relay"])}
+        assert call(app, "POST", "/api/devices/pair/code", folder)[1].get("waiting") is True
+    with world["a"].on():
+        (w,) = call(app, "GET", "/api/devices")[1]["waiting"]
+        assert w["ready"] is False and w["v"] == 2 and len(w["ref"]) == 64
+        assert call(app, "POST", "/api/devices/challenge", {"kid": kid_b})[0] == 200
+        assert call(app, "POST", "/api/devices/challenge", {"kid": kid_b})[0] == 200  # a reload
+    with world["b"].on():
+        st, shown, _, _ = call(app, "POST", "/api/devices/pair/code", folder)
+        assert st == 200 and len(shown["code"]) == 6 and "waiting" not in shown
+        assert call(app, "POST", "/api/devices/pair/code", folder)[1]["code"] == shown["code"]
+    with world["a"].on():
+        assert call(app, "GET", "/api/devices")[1]["waiting"][0]["ready"] is True
+    return kid_b, shown["code"]
 
 
 def test_pair_approve_list_and_revoke(app, world):
     set_up(world)
     with world["a"].on():
         kid_a = dk.my_kid()
+    kid_b, code = pair_and_answer(app, world)
     with world["b"].on():
-        st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
         # the new computer sees the approver by its list label: the name stays on that device
-        assert st == 200 and len(asked["code"]) == 6 and asked["approver"] == dk.label(kid_a)
-        kid_b = dk.my_kid()
+        assert call(app, "POST", "/api/devices/pair/code", {"folder": str(world["relay"])})[1][
+            "approver"
+        ] == dk.label(kid_a)
     with world["a"].on():
         js = call(app, "GET", "/api/devices")[1]
         assert js["enrolled"] and [d["name"] for d in js["devices"]] == ["Laptop"]
         assert js["devices"][0]["this_device"] and [w["kid"] for w in js["waiting"]] == [kid_b]
-        wrong = "000000" if asked["code"] != "000000" else "111111"
+        wrong = "000000" if code != "000000" else "111111"
         st, err, _, _ = call(app, "POST", "/api/devices/approve", {"kid": kid_b, "code": wrong})
-        assert st == 400 and err["error"]  # a wrong code adds nothing
+        assert st == 400 and err["error"]  # a wrong code adds nothing and spends the attempt
         assert len(call(app, "GET", "/api/devices")[1]["devices"]) == 1
-        st, ok, _, _ = call(
-            app, "POST", "/api/devices/approve", {"kid": kid_b, "code": asked["code"]}
-        )
+        st, err, _, _ = call(app, "POST", "/api/devices/approve", {"kid": kid_b, "code": code})
+        assert st == 400 and "Start again" in err["error"]
+    kid_b, code = pair_and_answer(app, world)  # both start again
+    with world["a"].on():
+        st, ok, _, _ = call(app, "POST", "/api/devices/approve", {"kid": kid_b, "code": code})
         assert (st, ok["name"]) == (200, relay_name(world, kid_b))
         js = call(app, "GET", "/api/devices")[1]
         assert [d["name"] for d in js["devices"]] == ["Laptop", relay_name(world, kid_b)]
@@ -150,6 +175,7 @@ def test_pair_approve_list_and_revoke(app, world):
         after = call(app, "GET", "/api/devices")[1]["devices"]
         assert [d["revoked_at"] is not None for d in after] == [False, True]
         assert call(app, "POST", "/api/devices/revoke", {"kid": 7})[0] == 400
+        assert call(app, "POST", "/api/devices/challenge", {"kid": 7})[0] == 400
 
 
 def relay_name(w, kid):

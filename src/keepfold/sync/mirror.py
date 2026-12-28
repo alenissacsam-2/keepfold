@@ -10,9 +10,10 @@ Sizes are capped before reading, every read is checked against the size and sha2
 listed, and a link (symlink or junction) is never followed or written through.
 
 The rules, in order: (1) the device list is only adopted, never copied into a device's own relay;
-(2) pending entries; (3) the snapshot pair, `.age` first and `.sig` last; (4) acks; (5) bundles
-above the ack floor; (6) deletions. A device's own folder (`dst/<me>/`, when `dst_is_mine`) is
-written only by the engine: bundles and acks are never copied into it or deleted from it."""
+(2) pending entries, and the pairing challenges and reveals that go with them; (3) the snapshot
+pair, `.age` first and `.sig` last; (4) acks; (5) bundles above the ack floor; (6) deletions. A
+device's own folder (`dst/<me>/`, when `dst_is_mine`) is written only by the engine: bundles and
+acks are never copied into it or deleted from it."""
 
 from __future__ import annotations
 
@@ -43,13 +44,21 @@ UNBOUNDED = 1 << 62  # the ack floor of a device nobody else needs bundles from
 TMP_PREFIX = ".kfmirror-"
 _STALE_TMP = re.compile(
     r"\.(?:kfmirror-.*|(?:devices\.json|[0-9]+\.bundle|acks\.json|snapshot\.(?:age|sig)"
-    r"|[0-9a-f]{16}\.json)\..*)\.tmp"
+    r"|[0-9a-f]{16}(?:\.challenge|\.reveal)?\.json)\..*)\.tmp"
 )
-_PENDING = re.compile(r"([0-9a-f]{16})\.json")
+_PENDING = re.compile(r"([0-9a-f]{16})(?:\.(challenge|reveal))?\.json")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_PAIRING = (
+    "pending",
+    "challenge",
+    "reveal",
+)  # the pairing files in `pending/`, in the order of use
 _KIND_OF = {relay.ACKS: "acks", relay.SNAPSHOT: "age", relay.SNAPSHOT_SIG: "sig"}
 _CAP = {
     "list": relay.LIST_MAX,
     "pending": relay.SMALL_MAX,
+    "challenge": relay.SMALL_MAX,
+    "reveal": relay.SMALL_MAX,
     "acks": relay.SMALL_MAX,
     "sig": relay.SMALL_MAX,
     "bundle": relay.BUNDLE_MAX,
@@ -59,7 +68,8 @@ _HASHES: dict[tuple[str, int, int], str] = {}  # (path, size, mtime_ns) -> sha25
 
 
 class Name(NamedTuple):
-    """A relay path that is allowed: `kind` is list, pending, bundle, acks, age or sig."""
+    """A relay path that is allowed: `kind` is list, pending, challenge, reveal, bundle, acks, age
+    or sig."""
 
     kind: str
     kid: str = ""
@@ -118,7 +128,7 @@ def classify(path: object) -> Name | None:
 def _classify_in_folder(head: str, tail: str) -> Name | None:
     if head == relay.PENDING_DIR:
         match = _PENDING.fullmatch(tail)
-        return Name("pending", match[1]) if match else None
+        return Name(match[2] or "pending", match[1]) if match else None
     if not relay.KID.fullmatch(head):
         return None
     if match := relay.BUNDLE_NAME.fullmatch(tail):
@@ -307,17 +317,29 @@ class _Merge:
     # -- rule 2: pending entries
 
     def _pending(self) -> None:
-        for path, name in self._items("pending"):
-            if name.kid in self.known or path in self.have:
-                continue
-            if sum(p.startswith(relay.PENDING_DIR + "/") for p in self.have) >= PENDING_MAX:
-                return
-            data = self._fetch(path)
-            if data is None:
-                continue
-            if not _is_entry_of(data, name.kid):
-                self._refuse(f"A pending device entry ({name.kid}) is damaged.")
-                continue
+        """Pending entries and their challenges and reveals. A file that is here already is
+        replaced only by a copy with a later `at`, so a request that starts over (a new commitment)
+        travels, and an older copy coming back from another carrier never undoes it."""
+        for kind in _PAIRING:
+            for path, name in self._items(kind):
+                if name.kid in self.known or (path in self.have and self._same(path)):
+                    continue
+                if path not in self.have and self._pending_full():
+                    return
+                self._take_pairing(kind, path, name.kid)
+
+    def _pending_full(self) -> bool:
+        return sum(p.startswith(relay.PENDING_DIR + "/") for p in self.have) >= PENDING_MAX
+
+    def _take_pairing(self, kind: str, path: str, kid: str) -> None:
+        data = self._fetch(path)
+        if data is None:
+            return
+        if not _is_pairing_file(kind, data, kid):
+            self._refuse(f"A pending device {kind} ({kid}) is damaged.")
+        elif path not in self.have or _at(data) > _at(
+            relay.read_capped(self._target(path), relay.SMALL_MAX)
+        ):
             self._put(path, data)
 
     # -- rule 3: the snapshot pair
@@ -407,7 +429,7 @@ class _Merge:
         kid, kind = name.kid, name.kind
         if kid not in self.known:  # a device that is not on the list: its files are not ours
             return False
-        if kind == "pending":
+        if kind in _PAIRING:
             return True
         if kind in ("age", "sig") and kid in self.live:
             return self._joined(kid)
@@ -631,13 +653,29 @@ def _dominates(new: dict[str, int], old: dict[str, int]) -> bool:
     return all(new.get(kid, 0) >= seq for kid, seq in old.items())
 
 
-def _is_entry_of(data: bytes, kid: str) -> bool:
-    """Whether `data` is a pending file of device `kid` (checked as `pairing` checks it)."""
+def _is_pairing_file(kind: str, data: bytes, kid: str) -> bool:
+    """Whether `data` is a good pending file of `kind` for device `kid`: the entry of `kid` (checked
+    as `pairing` checks it), or a challenge or reveal with a commitment and a 32-byte number."""
     try:
         doc = relay.loads(data)
-        return isinstance(doc, dict) and dk.checked_entry(doc.get("entry"))["kid"] == kid
-    except ValueError, VaultError:
+        if not isinstance(doc, dict):
+            return False
+        if kind == "pending":
+            return dk.checked_entry(doc.get("entry"))["kid"] == kid
+        number = doc["nonce" if kind == "challenge" else "r"]
+        return all(isinstance(x, str) and _HEX64.fullmatch(x) for x in (doc["commit"], number))
+    except ValueError, VaultError, KeyError:
         return False
+
+
+def _at(data: bytes | None) -> str:
+    """The `at` time of a pairing file (a fixed-width UTC stamp, so it sorts as text); "" when
+    there is none."""
+    try:
+        at = relay.loads(data or b"").get("at")
+    except ValueError, AttributeError:
+        return ""
+    return at if isinstance(at, str) else ""
 
 
 def _rmdir_quiet(folder: Path) -> None:

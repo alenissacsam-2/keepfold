@@ -241,9 +241,15 @@ def test_a_forgotten_fact_leaks_into_no_answer_surface(root, home, monkeypatch):
     seen = _leaks(before, FACT)
     assert {"keepfold_recall", "keepfold_read", "events", "claims"} <= set(seen), seen
 
+    stems = {"chat": chat, "fact": got["fact"]["id"]}
+    notes_before = {p.stem for p in (root / "notes").glob("*.md")}
     cli("forget", f"me/profile^{line}", "--vault", root)
-    cli("forget", chat, "--vault", root)
-    cli("forget", got["fact"]["id"], "--vault", root)
+    # a forget renames each page whose id holds the forgotten words: forget those by their new ids
+    (stems["chat"],) = (p.stem for p in (root / "archive" / "chats").glob("*.md"))
+    (stems["fact"],) = {p.stem for p in (root / "notes").glob("*.md")} - notes_before
+    assert "blorptwist" not in stems["chat"] + stems["fact"]
+    cli("forget", stems["chat"], "--vault", root)
+    cli("forget", stems["fact"], "--vault", root)
 
     after = surfaces()
     assert _leaks(after, FACT) == [], _leaks(after, FACT)

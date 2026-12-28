@@ -3,15 +3,24 @@
 The flow, in order:
 1. First computer, `setup`: it enrols as the vault's first device and publishes the signed device
    list to the relay.
-2. New computer, `request`: reads that list, writes its public entry to `pending/<kid>.json`
-   (naming the device that must approve it) and shows a 6-digit code, made from both devices'
-   public keys.
-3. First computer, `approve`: the person types the code shown on the new computer. A match signs
-   the new device into the list, publishes the list, and seals a full copy of the vault to the new
-   device's seal key alone (`<kid>/snapshot.age`), signed by this device. A wrong code writes
-   nothing; five wrong codes for one entry delete it and lock it for half an hour.
-4. New computer, `join`: checks the list and the snapshot's signature, then opens the snapshot with
-   its own seal key into an empty folder.
+2. New computer, `request`: reads that list and writes its public entry to `pending/<kid>.json`
+   (naming the device that must approve it), with a commitment to the entry and a secret `r` it
+   keeps. It shows nothing yet.
+3. First computer, `challenge`: answers with a fresh random nonce in `pending/<kid>.challenge.json`
+   and keeps the nonce and the commitment in its own state (the folder's copy is never trusted
+   again). At most three challenges per half hour, for all requests together.
+4. New computer, `code`: reads the challenge, writes its reveal of `r` once
+   (`pending/<kid>.reveal.json`) and shows the 6-digit code, made from both devices' keys, the
+   nonce and `r`. Whoever speaks last has committed first, so a key made to fit the code cannot be
+   ground in advance (see `keepfold.devicekeys`).
+5. First computer, `approve`: the person types the code shown on the new computer, on this one. The
+   reveal must open the stored commitment; a match signs the new device into the list, publishes
+   the list, and seals a full copy of the vault to the new device's seal key alone
+   (`<kid>/snapshot.age`), signed by this device. A wrong code writes nothing and spends that
+   attempt (start again on both); five wrong codes for one entry delete it and lock it for half an
+   hour. A request without a commitment (the first version) is refused: it could be ground.
+6. New computer, `join`: checks the list (this device must be on it, added by the device it asked)
+   and the snapshot's signature, then opens the snapshot with its own seal key into an empty folder.
 
 `revoke` adds a signed revocation and publishes it. Every command first brings the vault's device
 list and the relay's together (`sync_list`), so a revocation made on one device reaches the others
@@ -19,11 +28,19 @@ and a rolled-back copy in the relay is healed.
 
 A pairing code guards against a swapped key, not against guessing (see `keepfold.devicekeys`): a
 pending entry is only approved by the device it names, within half an hour, with a code that
-matches, and it is removed once approved."""
+matches, and it is removed once approved. The code is not a secret: it only works against the
+nonce this device kept.
+
+Local state, never trusted from the folder (and tests patch `Path.home`): the host's
+`~/.keepfold/pairing-attempts.json` (per kid the tries, the lock, and the stored challenge; the
+issue times for the cap) and the new device's `~/.keepfold/pairing-request.json`."""
 
 from __future__ import annotations
 
+import hmac
 import json
+import re
+import secrets
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +55,9 @@ PENDING_TTL = 1800  # seconds a pending entry may be approved after it was writt
 CLOCK_SLACK = 300  # a pending entry dated this far ahead is another clock's, not a forgery
 MAX_TRIES = 5  # wrong codes for one entry before it is deleted and locked
 LOCK_SECONDS = 1800
+CHALLENGE_CAP = 3  # challenges this device issues per CHALLENGE_WINDOW, over all requests
+CHALLENGE_WINDOW = 1800
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 # ---- the device list, both ways ---------------------------------------------------------------
@@ -74,10 +94,35 @@ def _now_iso(now: float) -> str:
     return datetime.fromtimestamp(now, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _request_path() -> Path:
+    return Path.home() / ".keepfold" / "pairing-request.json"
+
+
+def _load_request() -> dict:
+    """This computer's own record of its request (`entry`, `target`, `commit`, `r`, and after the
+    reveal `revealed` and `nonce`); {} when there is none or it is damaged."""
+    try:
+        doc = relay.loads(atomic.read_text(_request_path()) or "{}")
+    except ValueError:
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _save_request(doc: dict | None) -> None:
+    path = _request_path()
+    if doc is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic.replace(path, json.dumps(doc, sort_keys=True))
+
+
 def request(folder: Path, name: str, approver: str | None = None, *, now: float | None = None):
-    """Write this device's pending entry into `folder` and return `{code, approver, entry}`: the
-    code to show on this screen and the device (`{kid, name}`) that must approve it. `approver`
-    is a kid; the oldest unrevoked device by default. Nothing is written to any vault."""
+    """Write this device's pending entry into `folder` and return `{waiting, approver, entry}`:
+    the device (`{kid, name}`) that must approve it and this device's entry. No code yet: it comes
+    from `code` once the approver's challenge has arrived. `approver` is a kid; the oldest unrevoked
+    device by default. Asking again for the same approver before the reveal keeps the same secret;
+    after it, a new request starts over. Nothing is written to any vault."""
     devs = dk.verify_list(relay.read_list(folder))
     live = [d for d in devs if d["revoked_at"] is None]
     if not live:
@@ -91,19 +136,70 @@ def request(folder: Path, name: str, approver: str | None = None, *, now: float 
     target = next((d for d in live if approver in (None, d["kid"])), None)
     if target is None:
         raise invalid("That device is not on the list, or it was revoked.")
+    keep = {k: target[k] for k in ("kid", "sign_pub", "seal_pub", "name")}
+    old = _load_request()
+    reuse = old.get("entry") == entry and old.get("target") == keep and not old.get("revealed")
+    if not reuse:
+        r = secrets.token_bytes(32)
+        old = {"entry": entry, "target": keep, "r": r.hex(), "commit": dk.pairing_commit(entry, r)}
+        _save_request(old)
+        for stale in (relay.challenge_path, relay.reveal_path):
+            stale(folder, entry["kid"]).unlink(missing_ok=True)
     doc = {
-        "v": 1,
+        "v": 2,
         "entry": entry,
         "to": target["kid"],
         "at": _now_iso(now or time.time()),
         "format": vault_format.CODE_FORMAT,  # the newest vault this computer can read
+        "commit": old["commit"],
     }
     relay.write_json(relay.pending_path(folder, entry["kid"]), doc)
     return {
-        "code": dk.pairing_code(entry, target),
+        "waiting": True,
         "approver": {"kid": target["kid"], "name": target["name"]},
         "entry": entry,
     }
+
+
+def code(folder: Path, *, now: float | None = None) -> dict:
+    """The new device's turn once its request is out: `{waiting, approver, entry}` until the
+    approver's challenge for this request is in `folder`, then `{code, approver, entry}`. The first
+    time it reads a good challenge it writes its reveal (once; a later challenge is ignored) and
+    keeps the nonce, so asking again shows the same code. Only a challenge that names this
+    request's commitment and comes from the device asked counts."""
+    st = _load_request()
+    try:
+        entry, target, commit, r = st["entry"], st["target"], st["commit"], bytes.fromhex(st["r"])
+    except KeyError, TypeError, ValueError:
+        raise invalid("This computer has not asked to join yet. Ask first.") from None
+    out = {"approver": {"kid": target["kid"], "name": target["name"]}, "entry": entry}
+    if st.get("revealed"):
+        nonce = bytes.fromhex(str(st.get("nonce", "")))
+    else:
+        nonce = _challenge_nonce(folder, entry["kid"], target["kid"], commit)
+        if nonce is None:
+            return {"waiting": True, **out}
+        reveal = {"v": 2, "commit": commit, "r": r.hex(), "at": _now_iso(now or time.time())}
+        relay.write_json(relay.reveal_path(folder, entry["kid"]), reveal)
+        _save_request({**st, "revealed": True, "nonce": nonce.hex()})
+    return {"code": dk.pairing_code2(entry, target, nonce, r), **out}
+
+
+def _challenge_nonce(folder: Path, kid: str, approver: str, commit: str) -> bytes | None:
+    """The nonce of the challenge in `folder` when it is for this request and from the approver."""
+    try:
+        doc = relay.read_json(relay.challenge_path(folder, kid), relay.SMALL_MAX)
+    except VaultError:
+        return None
+    ok = (
+        doc is not None
+        and doc.get("v") == 2
+        and doc.get("commit") == commit
+        and doc.get("from") == approver
+        and isinstance(doc.get("nonce"), str)
+        and _HEX64.fullmatch(doc["nonce"])
+    )
+    return bytes.fromhex(doc["nonce"]) if ok else None
 
 
 # ---- the first device approves ----------------------------------------------------------------
@@ -134,11 +230,35 @@ def _pending(folder: Path, kid: str, now: float) -> dict:
             "That pairing request is too old. Run `keepfold devices pair` on the new computer "
             "again.",
         )
-    return {"entry": entry, "to": doc.get("to"), "format": doc.get("format")}
+    commit = doc.get("commit")
+    return {
+        "entry": entry,
+        "to": doc.get("to"),
+        "format": doc.get("format"),
+        "v": doc.get("v"),
+        "commit": commit if isinstance(commit, str) and _HEX64.fullmatch(commit) else None,
+    }
+
+
+def _reveal(folder: Path, kid: str, commit: str) -> bytes | None:
+    """`r` from the reveal file when it names `commit`; None when missing or not a reveal of it."""
+    try:
+        doc = relay.read_json(relay.reveal_path(folder, kid), relay.SMALL_MAX)
+    except VaultError:
+        return None
+    ok = (
+        doc is not None
+        and doc.get("commit") == commit
+        and isinstance(doc.get("r"), str)
+        and _HEX64.fullmatch(doc["r"])
+    )
+    return bytes.fromhex(doc["r"]) if ok else None
 
 
 def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
-    """The devices waiting to be approved: `{kid, name, to}` for each valid pending entry."""
+    """The devices waiting to be approved: `{kid, name, to, v, commit, ready}` for each valid
+    pending entry; `v` is the request's version (2 is the only one that can be approved), `ready`
+    that its reveal has arrived."""
     now = now or time.time()
     out = []
     for kid in relay.pending_kids(folder):
@@ -146,7 +266,17 @@ def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
             p = _pending(folder, kid, now)
         except VaultError:
             continue
-        out.append({"kid": kid, "name": p["entry"]["name"], "to": p["to"]})
+        ready = p["commit"] is not None and _reveal(folder, kid, p["commit"]) is not None
+        out.append(
+            {
+                "kid": kid,
+                "name": p["entry"]["name"],
+                "to": p["to"],
+                "v": p["v"],
+                "commit": p["commit"],
+                "ready": ready,
+            }
+        )
     return out
 
 
@@ -169,7 +299,8 @@ def _save_tries(tries: dict) -> None:
 
 
 def _fail(folder: Path, kid: str, now: float) -> None:
-    """One more wrong code for `kid`; at the limit the pending entry is deleted and locked."""
+    """One more wrong code for `kid`: its stored challenge is spent (both start again); at the limit
+    the pending entry is deleted and locked."""
     tries = _tries()
     n = int((tries.get(kid) or {}).get("n", 0)) + 1
     tries[kid] = {"n": n, "until": now + LOCK_SECONDS if n >= MAX_TRIES else 0}
@@ -187,16 +318,91 @@ def _require_unlocked(kid: str, now: float) -> None:
         )
 
 
-def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | None = None) -> dict:
-    """Add the waiting device `kid` when `code` matches (see the module doc, step 3); its record.
-    A wrong code is `pairing_code` and nothing is added; an entry for another device, an old one,
-    or a locked one is refused before the code is looked at."""
-    now = now or time.time()
+def _restart(code_: str = "pairing_challenge") -> VaultError:
+    return VaultError(
+        code_,
+        "This request has no answer to check a code against, or it changed. Start again on both "
+        "computers, and do not bring your notes over on the new one.",
+    )
+
+
+def _for_me(vault: Vault, folder: Path, kid: str, now: float) -> tuple[str, dict]:
+    """This device's kid and the pending file of `kid`, once it names this device and is a v2
+    request (a first-version one has no commitment, so it could be ground: `pairing_version`)."""
     sync_list(vault, folder)
     me = dk.enrolled_kid(vault)
     pending = _pending(folder, kid, now)
     if pending["to"] != me:
         raise invalid("That device asked another computer to approve it; run this there.")
+    if pending["v"] != 2 or pending["commit"] is None:
+        raise VaultError(
+            "pairing_version",
+            "That computer asked in an older way that is not safe any more. Update Keepfold on "
+            "the new computer, then pair again.",
+        )
+    return me, pending
+
+
+def _stored(kid: str) -> dict:
+    return _tries().get(kid) or {}
+
+
+def _fresh(stored: dict, now: float) -> bool:
+    try:
+        return 0 <= now - float(stored["at"]) <= PENDING_TTL
+    except KeyError, TypeError, ValueError:
+        return False
+
+
+def challenge(vault: Vault, folder: Path, kid: str, *, now: float | None = None) -> dict:
+    """Answer the waiting device `kid` with a fresh nonce (module doc, step 3); `{issued}`. The same
+    request that already has a fresh stored challenge gets it back unchanged (a reload of the
+    screen makes no new number). `pairing_busy` after CHALLENGE_CAP challenges in
+    CHALLENGE_WINDOW, over all requests: that cap is what keeps an attacker's chance at a few in a
+    million. A request whose reveal is in already has had its attempt: start again."""
+    now = now or time.time()
+    me, pending = _for_me(vault, folder, kid, now)
+    _require_unlocked(kid, now)
+    tries, commit = _tries(), pending["commit"]
+    if (cur := tries.get(kid) or {}).get("commit") == commit and _fresh(cur, now):
+        return {"issued": False}
+    if _reveal(folder, kid, commit) is not None:
+        raise _restart()
+    issued = [
+        t
+        for t in tries.get("_issued", [])
+        if isinstance(t, int | float) and now - t < CHALLENGE_WINDOW
+    ]
+    if len(issued) >= CHALLENGE_CAP:
+        raise VaultError(
+            "pairing_busy",
+            "This computer has answered several pairing requests just now. Wait half an hour, "
+            "then ask again.",
+        )
+    nonce = secrets.token_bytes(32)
+    tries[kid] = {
+        "n": int(cur.get("n", 0)),
+        "until": 0,
+        "commit": commit,
+        "nonce": nonce.hex(),
+        "at": now,
+    }
+    tries["_issued"] = [*issued, now]
+    _save_tries(tries)  # kept first: a crash after this costs a challenge, never a free one
+    doc = {"v": 2, "from": me, "commit": commit, "nonce": nonce.hex(), "at": _now_iso(now)}
+    relay.write_json(relay.challenge_path(folder, kid), doc)
+    return {"issued": True}
+
+
+def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | None = None) -> dict:
+    """Add the waiting device `kid` when `code` matches (see the module doc, step 5); its record.
+    The code is checked against the nonce this device stored and the `r` the new device revealed
+    (which must open the commitment in its request), never against the folder's copy of the
+    challenge. A wrong code is `pairing_code` and nothing is added; an entry for another device, an
+    old one, a first-version one or a locked one is refused before the code is looked at;
+    `pairing_waiting` (no try counted) while the reveal has not arrived."""
+    now = now or time.time()
+    me, pending = _for_me(vault, folder, kid, now)
     newest = pending["format"]  # None for a request from a Keepfold that did not send it
     vault_n = vault_format.state(vault.root).vault_format
     if type(newest) is int and vault_n is not None and vault_n > newest:
@@ -205,8 +411,24 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
             f"format {vault_n}. Update Keepfold on the new computer, then pair again."
         )
     _require_unlocked(kid, now)
+    stored = _stored(kid)
+    if not stored.get("commit") or not _fresh(stored, now):
+        raise _restart()
+    if stored["commit"] != pending["commit"]:
+        raise _restart("pairing_changed")
+    r = _reveal(folder, kid, stored["commit"])
+    if r is None:
+        raise VaultError(
+            "pairing_waiting",
+            "The new computer has not shown its code yet. Wait for it, then try again.",
+        )
+    if not hmac.compare_digest(
+        dk.pairing_commit(pending["entry"], r).encode(), stored["commit"].encode()
+    ):
+        _save_tries({k: v for k, v in _tries().items() if k != kid})
+        raise _restart("pairing_changed")
     try:
-        record = dk.approve(vault, pending["entry"], code)
+        record = dk.approve(vault, pending["entry"], code, bytes.fromhex(stored["nonce"]), r)
     except VaultError as e:
         if e.code == "pairing_code":
             _fail(folder, kid, now)
@@ -215,8 +437,14 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
     relay.publish_list(folder, dk.list_records(vault))
     _flush(vault, folder, kid)
     _send_snapshot(vault, folder, pending["entry"], me)
-    relay.pending_path(folder, kid).unlink(missing_ok=True)
+    _drop_files(folder, kid)
     return record
+
+
+def _drop_files(folder: Path, kid: str) -> None:
+    """The request, challenge and reveal files of `kid`."""
+    for path in (relay.pending_path, relay.challenge_path, relay.reveal_path):
+        path(folder, kid).unlink(missing_ok=True)
 
 
 def _flush(vault: Vault, folder: Path, kid: str) -> None:
@@ -262,6 +490,21 @@ def join(folder: Path, dest: Path) -> Path:
             "This computer is not on the device list yet. Approve it on your first computer, "
             "wait for the folder to sync, then try again.",
         )
+    st = _load_request()
+    target = st.get("target") or {}  # the device this computer asked, as it saw it then
+    rec = next(d for d in devs if d["kid"] == me)
+    asked = next((d for d in devs if d["kid"] == target.get("kid")), None)
+    if (
+        (st.get("entry") or {}).get("kid") != me
+        or rec["added_by"] != target.get("kid")
+        or asked is None
+        or asked["sign_pub"] != target.get("sign_pub")
+    ):
+        raise VaultError(
+            "pairing_list",
+            "The device list was not signed by the computer this one asked, so it was not used. "
+            "Do not bring your notes over; start pairing again on both computers.",
+        )
     mine = folder / me
     sig_doc = relay.read_json(mine / relay.SNAPSHOT_SIG, relay.SMALL_MAX)
     if sig_doc is None or not (mine / relay.SNAPSHOT).is_file():
@@ -283,6 +526,7 @@ def join(folder: Path, dest: Path) -> Path:
     from . import engine
 
     engine.baseline(new)  # the copy is the start: none of it is a change to send back
+    _save_request(None)
     return dest
 
 
@@ -295,7 +539,8 @@ def revoke(vault: Vault, folder: Path, kid: str) -> dict:
     sync_list(vault, folder)
     record = dk.revoke(vault, kid)
     relay.publish_list(folder, dk.list_records(vault))
-    relay.pending_path(folder, kid).unlink(missing_ok=True)
+    _drop_files(folder, kid)
+    _save_tries({k: v for k, v in _tries().items() if k != kid})
     for name in (relay.SNAPSHOT, relay.SNAPSHOT_SIG):
         (folder / kid / name).unlink(missing_ok=True)
     return record

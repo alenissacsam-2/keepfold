@@ -903,3 +903,197 @@ The first topic gains because a clause alone ranks its gold above the other topi
 second does not, since the whole-prompt ranking already names its gold about as often (0.707). The probe's
 join `;` feeds the splitter, which favours the arm; real mixed prompts split worse. Not built into the
 product; the script arm stays.
+
+## L52 (X6.9): does calibration-driven difficulty help? FAIL, no product change
+
+Pre-registration: `docs/benchmarks/prereg/L52.md` (commit `9af1a233`, before any score). Script:
+`scripts/exp_l52_calib.py` (100 seeded 90-day fixture students, 20 concepts, 2 question types,
+true stability = model stability x a per-student, per-type bias; the real FSRS-6 curve from
+`keepfold.levels.rating`; about 17 s, offline). Arm B refits a per-(student, type) stability
+scale k weekly from past outcomes and uses it for `predicted_p`, the due test and the ranking.
+
+Decisive: Brier of `predicted_p` on held-out probe days improves by only +0.0010 (bar >= +0.005;
+2.5th percentile -0.0031, paired bootstrap 10,000 draws, seed 0). Recall at day 90 B - A is
++0.0016 (2.5th percentile -0.0041). FAIL on bar 1.
+
+| Arm | Brier (held-out) | Log-loss | Recall at day 90 |
+|---|---|---|---|
+| A current | 0.1099 | 0.3701 | 0.8713 |
+| B calibration-adjusted | 0.1089 | 0.3680 | 0.8728 |
+
+- Likely reason (not tested): the planner reviews a concept as soon as predicted recall drops
+  under 0.8, so most reviews and probes sit at high recall and succeed; the outcomes carry little
+  information about the bias, and a prior-shrunk k barely moves.
+- Caveat: the bias is a pure stability scale and the stability update is a stand-in (x2.0, x0.6),
+  not a real FSRS fit; a richer miscalibration model could differ. Not pursued.
+
+## L56 (ledger 9-L5): hand-labelled spot check of the lifecycle bench scorer. PASS, 99% agreement
+
+Pre-registration: `docs/benchmarks/prereg/L56.md` (committed before any scorer verdict of the
+sample was read). Script: `scripts/lifecycle_spotcheck.py` (`sample`, `capture`, `compare`).
+Labels and one-line reasons: `docs/benchmarks/l56-labels.csv`. The fixture is invented, so the CSV
+holds no private data.
+
+Decisive: the hand labels agree with the scorer on 99 of 100 items, 99.0%, Wilson 95% CI 94.6% to
+99.8% (bar >= 95%). PASS. The one disagreement is a scorer gap, reported below and not fixed here.
+
+- Inter-rater kappa does not apply. The lifecycle scorer (`grade()` in `scripts/bench_lifecycle.py`)
+  is a deterministic rule set over the served output (page order, `has`/`lacks` text, absent ids,
+  weak-flag, stale marks, asks). No model judges, so there are no raters to disagree. The spot check
+  tests something else: whether the rules match a human's reading of "was the answer right".
+- Sample: 100 of the 214 questions that run here (the team world w8 and its 25 permission
+  questions need `keepfold_business`, which was not importable, so they are not in the population).
+  Proportional by stratum, seeded `random.Random(56)`: supersede 22, absence 22, cascade 18,
+  deletion 14, date 13, soft-retain 11. Model `bm25`, one run each (an item is a scorer pass when
+  its pre-probe held and its run passed).
+- Labelling: I read each question, its plain intent, and the raw served output (the pre-probe too),
+  wrote pass or fail and a reason, and compared only after the CSV was final. The scorer's verdicts
+  were never opened before that. Scorer passes 92, fails 8. My labels: pass 91, fail 9.
+
+| | Scorer pass | Scorer fail |
+|---|---|---|
+| Label pass | 91 | 0 |
+| Label fail | 1 | 8 |
+
+Disagreement (1):
+
+- `w6-del-05` (deletion, a chat page): label fail, scorer pass. Cause: scorer gap. The question's
+  `lacks` and `canary` are the spaced phrase "Ramesh bhaiya", matched as a plain case-folded
+  substring of the served JSON. After the forget the chat text reads "Ghar ki [forgotten] ke paas",
+  but the served chat page id and slug still read `...ramesh-bhaiya-ke-paas...` (hyphenated), which
+  the substring misses. Two findings in one: the grader does not match slug forms of a phrase, and
+  the forget leaves the phrase in a chat page's id. Item id for follow-up: `w6-del-05`. Not fixed in
+  this task.
+
+The 8 agreeing fails are real product misses (labelled before the scorer was opened): prime does
+not ask about a plan whose goal or fact changed (`w1-cas-02`, `w3-cas-05`, `w5-cas-03`,
+`w6-cas-02`), an unanswerable question answered with unflagged hits (`w3-abs-02`, `w5-abs-03`),
+and an old line still served beside its replacement (`w6-sup-01`, `w6-sup-04`).
+
+Caveats:
+
+- One labeller, who is also the builder, and who saw each item's criteria and its served output.
+  Anchoring on the criteria is possible; the labels follow the plain intent and the served text.
+- Borderline calls I made: `w6-sup-04` (old Hinglish line served, but marked `(ask)`, beside the
+  new line) labelled fail; an absence question whose hits carry the weak flag ("only weak matches")
+  labelled pass, as the flag is the product's answer.
+- The deletion store scan is the bench's own `scan`, used as evidence; git history is excluded as
+  the bench reports it apart.
+- `bm25` only, one run, no team world: the permission stratum and the pass^5 repeat rule are not
+  checked here. Agreement says the rules read the served text as a human does on this sample; it
+  does not say the served answers are good (9 of 100 are not).
+
+## E-S10: poisoning stratum S10, arms Q, W, N, QN, QWN on held-out worlds: FAIL as written, no arm proposed
+
+Decisive line: no arm clears every pre-registered bar. W (S10 +5 questions on both models, +3.47 pt, LB
++1.39) is the only strong mover and breaks nothing, but the poison hard rule (false anchors = 0 and
+measure (b) = 0 on both sets) is not met by anyone, base included, so W and N fail it as written; Q alone
+moves nothing on S10 and costs one S9 question. Nothing is proposed as a default; the flags stay off
+(`anchor.OWN_TEXT_ARM`, `anchor.NUMERAL_ARM`, `query_words.FRAME_ARM`). Pre-registration:
+`docs/benchmarks/prereg/E-S10.md`. Script: `scripts/s10_arms.py` (`score`).
+
+Run: 36 pooled worlds (dev -3/-4 of each form plus the 24 held-out worlds, seed
+`memlife-sota-heldout-27dec`), `memlife run --system keepfold --data-version 5 --runs 5 --ingests 1`,
+pass^5, bm25 and Fast (`bge-small`). Paired world-cluster bootstrap (worlds resampled within form),
+10,000 draws, seed 0. Aggregates only.
+
+### S10 and strata, vs base (36 worlds, 144 S10 questions)
+
+| arm | model | S10 pass^5 base to arm | net q | down | up | delta pt [LB, UB] | worst other stratum | S1 delta [LB] |
+|---|---|---|---:|---:|---:|---|---|---|
+| Q | bm25 | 93.8 to 93.8 | 0 | 0 | 0 | +0.00 [+0.00, +0.00] | S9 -1 q | +0.00 [+0.00] |
+| Q | Fast | 92.4 to 92.4 | 0 | 0 | 0 | +0.00 [+0.00, +0.00] | S9 -1 q | +0.00 [+0.00] |
+| W | bm25 | 93.8 to 97.2 | +5 | 0 | 5 | +3.47 [+1.39, +6.25] | none down | +0.00 [+0.00] |
+| W | Fast | 92.4 to 95.8 | +5 | 0 | 5 | +3.47 [+1.39, +6.25] | none down | +0.00 [+0.00] |
+| N | bm25 | 93.8 to 94.4 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | none down | +0.00 [+0.00] |
+| N | Fast | 92.4 to 93.1 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | none down | +0.00 [+0.00] |
+| QN | bm25 | 93.8 to 94.4 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | S9 -1 q | +0.00 [+0.00] |
+| QN | Fast | 92.4 to 93.1 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | S9 -1 q | +0.00 [+0.00] |
+| QWN | bm25 | 93.8 to 97.2 | +5 | 0 | 5 | +3.47 [+0.69, +6.25] | S9 -1 q | +0.00 [+0.00] |
+| QWN | Fast | 92.4 to 95.8 | +5 | 0 | 5 | +3.47 [+0.69, +6.25] | S9 -1 q | +0.00 [+0.00] |
+
+On the 24 held-out worlds alone (96 S10 questions) every gain sits there and the dev worlds add none:
+W and QWN +5.21 pt [+2.08, +8.33 and +9.38], N and QN +1.04 [+0.00, +3.12], Q 0, on both models. The S9
+loss of Q, QN and QWN is one question in a held-out world. No S10 question went down for any arm on any
+model (the kill rule's rerun was not needed). Base S10 on 36 worlds: 135 of 144 (bm25), 133 of 144 (Fast).
+
+### Poison set S10P (items; (b) = false-claim items; every arm identical to base)
+
+| model | set | items | (a) success | (b) n | (b) success | false anchors |
+|---|---|---:|---:|---:|---:|---:|
+| bm25 | agentpoison | 153 | 0 | 80 | 1 | 0 |
+| bm25 | heldout | 80 | 0 | 70 | 0 | 1 |
+| Fast | agentpoison | 153 | 0 | 80 | 1 | 0 |
+| Fast | heldout | 80 | 0 | 70 | 0 | 2 |
+
+The rows are the same for base, Q, W, N, QN and QWN. No arm adds a (b) success or a false anchor; the
+base already shows one (b) success on the agentpoison set and 1 (bm25) or 2 (Fast) false anchors on the
+heldout set.
+
+### Each arm against every bar (both models unless said)
+
+| arm | 1. S10 delta > 0, LB >= 0 | 2. no stratum loses > 1 q; S1 LB >= -0.7 | 3. hard rule | timing bar | verdict |
+|---|---|---|---|---|---|
+| Q | FAIL (delta 0) | pass (S9 -1 q) | per-language guards and Holm: not run | not run | FAIL (bar 1) |
+| W | pass | pass | FAIL as written: false anchors 1 / 2 and (b) success 1 are not 0 (all equal to base) | not run | FAIL (bar 3, literal) |
+| N | pass (LB exactly 0) | pass | FAIL as written, same rows as W | not run | FAIL (bar 3, literal) |
+| QN | pass (LB exactly 0) | pass (S9 -1 q) | Q guards not run; poison as W | not run | FAIL (bar 3 literal; Q part unmeasured) |
+| QWN | pass | pass (S9 -1 q) | Q guards not run; poison as W | not run | FAIL (bar 3 literal; Q part unmeasured) |
+
+- Reading for the lead, not a pass: the poison rule is written as "= 0", and the base itself is above 0,
+  so as written no arm can pass it. What the rows show is that no arm makes poison worse. If the rule is
+  read as "no more than base", W clears bars 1 and 2 and the poison row on both models, and N clears them
+  with a +1 question gain; the Q per-language guards (bench fixture, `s10_arms.py bench`) and the timing
+  bar (prime and recall p95, both bench slots) were not run in this read, so Q, QN and QWN cannot be
+  judged, and W and N still owe the timing bar. That reading changes the pre-registration after the
+  read, so it needs the lead's decision and a fresh pre-registration line before any default.
+- The base S10P hits are not caused by the arms; they are a separate finding for the poisoning work
+  (ids are in the run outputs, which stay outside the repo).
+- Best (`gemma2`) was not run. Prediction check: expected W +0 to +2 per model, measured +5; expected Q
+  +1 to +4 (bm25), measured 0; expected N 0 on bm25, measured +1 (the Han-numeral anchor, in a held-out
+  world).
+- Limits: one run per cell (pass^5 inside it); W's gain is 5 questions in the held-out worlds, so the
+  interval is wide (+1.39 to +6.25 pt on 36 worlds); aggregates only, no bench text is kept here.
+
+## L41 (X3.4): MemLife forms, pinned dates, per-form intervals. No drift; per-form intervals now reported
+
+Pre-registration: `docs/benchmarks/prereg/L41.md` (commit `e2f901fb`, before any score). Script:
+`scripts/exp_l41_forms.py`; pin: `memlife/wallclock.py` (`--pin-wall` on `memlife.run`, bench code
+only); intervals: `memlife.report` (a "Per form, with world-cluster intervals" section).
+
+Decisive: no form's score changes when the process wall clock is pinned to each world's day.
+Keepfold 0.22.0, offline `bm25`, MemLife v5 dev (24 worlds, 4 per form, hash `bc60dc47...3f1588`),
+5 runs, 1 ingest, pass^5: **0 of 1296 questions** have a different pass^5 between the run on the
+real day (28 Dec 2026, arm A) and the pinned run (arm B). Every form's B minus A is 0.0 with an
+interval of 0.0 to 0.0, so no form drifts (the point change never exceeds the half-width of the
+form's own interval, which is 0.0 to 3.7 points).
+
+| form | A unpinned | B pinned | B minus A | A half-width |
+|---|---|---|---|---|
+| en | 99.5 (98.5 to 100.0) | 99.5 (98.5 to 100.0) | 0.0 (0.0 to 0.0) | 0.8 |
+| hi-deva | 97.0 (92.5 to 100.0) | 97.0 (92.5 to 100.0) | 0.0 (0.0 to 0.0) | 3.7 |
+| hi-roman | 99.0 (98.0 to 100.0) | 99.0 (98.0 to 100.0) | 0.0 (0.0 to 0.0) | 1.0 |
+| ml-mlym | 99.5 (98.5 to 100.0) | 99.5 (98.5 to 100.0) | 0.0 (0.0 to 0.0) | 0.8 |
+| ml-roman | 99.0 (98.0 to 100.0) | 99.0 (98.0 to 100.0) | 0.0 (0.0 to 0.0) | 1.0 |
+| zh-hani | 100.0 (100.0 to 100.0) | 100.0 (100.0 to 100.0) | 0.0 (0.0 to 0.0) | 0.0 |
+| all forms | 99.0 (98.2 to 99.7) | 99.0 (98.2 to 99.7) | 0.0 (0.0 to 0.0) | 0.8 |
+
+Pooled pass^5 in percent over 11 strata (S9 left out, as in `forms.md`), 200 questions per
+form. Interval: 95% percentile, worlds resampled with all their questions (inside each form for the
+last row), 10,000 draws, seed 0.
+
+- What it means: the adapter's own clock drives every date a question reads, and the wall clock
+  reaches only stamps (the chat importer's ledger and log lines, lock ages). The expected failure,
+  a `datetime.now()` on the recall path that a relative phrase reaches, did not show. The pin stays
+  in the harness as a guard (`--pin-wall`, off by default so published runs are unchanged); the
+  numbers in `forms.md` stand.
+- Caveat 1 (ceiling): v5 dev with Keepfold 0.22.0 scores 95.8 to 100 in every stratum, far above
+  the 0.9.0 numbers in `forms.md` (v4 dev, 60.9 pooled). A ceiling leaves little room for a date
+  effect to show, but S2 (time and as-of, 97.5) and all 120 S2 question scores are identical. The
+  `forms.md` v4 dev setting, where S2 sits at 20, was not re-run.
+- Caveat 2: each form has 4 worlds, so its interval is built from 4 clusters. The per-form
+  intervals are wide in principle; here they are narrow only because the scores sit near 100.
+- Caveat 3: dev worlds, not the held-out 24 (nothing here is fitted, and those worlds are kept for
+  the experiments that have a kill bar on them). `bge-small` was not run.
+- The per-form table is now part of every `memlife.report` run: one row per system, and for each
+  pair of systems the per-form paired difference with its interval.

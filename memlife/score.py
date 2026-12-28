@@ -304,6 +304,41 @@ def paired_bootstrap(a: list[float], b: list[float], seed: int = 0, resamples: i
     return sum(d) / n, lo, hi
 
 
+def _world_cells(a, b) -> dict[str, list[tuple[float, int]]]:
+    """{stratum key: [(sum of the score or paired difference, questions) per world]}."""
+    cells: dict[str, list[tuple[float, int]]] = {}
+    for key, worlds in sorted(a.items()):
+        for w, qa in sorted(worlds.items()):
+            d = [qa[i] - (b[key][w][i] if b else 0.0) for i in sorted(qa)]
+            if d:
+                cells.setdefault(key, []).append((sum(d), len(d)))
+    return cells
+
+
+def world_bootstrap(
+    a: dict[str, dict[str, dict[str, float]]],
+    b: dict[str, dict[str, dict[str, float]]] | None = None,
+    seed: int = 0,
+    draws: int = 10_000,
+) -> tuple[float, float, float] | None:
+    """World-cluster bootstrap of a question-weighted mean (or, with `b`, of the paired mean of
+    a - b over the same questions). `a[key][world_id]` is {question_id: score}: worlds are
+    resampled with replacement inside each key (the form), all their questions with them,
+    10,000 draws and a seeded 95% percentile interval. Returns (mean, low, high); None if empty."""
+    cells = _world_cells(a, b)
+    if not cells:
+        return None
+    flat = [c for ws in cells.values() for c in ws]
+    point = sum(s for s, _ in flat) / sum(n for _, n in flat)
+    r = random.Random(f"memlife-world-bootstrap/{seed}")
+    means = []
+    for _ in range(draws):
+        picks = [ws[_below(r, len(ws))] for ws in cells.values() for _ in ws]
+        means.append(sum(s for s, _ in picks) / sum(n for _, n in picks))
+    means.sort()
+    return point, means[int(0.025 * draws)], means[min(draws - 1, int(0.975 * draws))]
+
+
 def jaccard(pass_a: dict[str, bool], pass_b: dict[str, bool]) -> float:
     """Repeatability: Jaccard of the sets of questions that passed in each of two ingests."""
     a = {q for q, p in pass_a.items() if p}

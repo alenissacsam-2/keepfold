@@ -21,6 +21,8 @@ from keepfold.events import EventLog
 from keepfold.night import passes
 from keepfold.vault import Vault
 
+N, R = bytes(range(32)), bytes(range(32, 64))  # a fixed challenge nonce and reveal
+
 FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 NOON = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 
@@ -307,9 +309,9 @@ def test_a_checkpoint_from_a_paired_device_is_checked_with_its_public_key(vault,
         ea = dk.enrol(vault, "Laptop")
     with b.on():
         eb = dk.enrol(vault, "Phone")
-        code = dk.pairing_code(eb, ea)
+        code = dk.pairing_code2(eb, ea, N, R)
     with a.on():
-        dk.approve(vault, eb, code)
+        dk.approve(vault, eb, code, N, R)
         add(vault, 3)
         logchain.checkpoint(vault)
     with b.on():

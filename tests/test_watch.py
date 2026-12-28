@@ -316,6 +316,22 @@ def test_app_adds_lists_and_removes_a_watched_folder(server_app, tmp_path):
     assert call(server_app, "POST", "/api/import/watch/remove", {"path": str(d)})[0] == 400
 
 
+def test_app_watch_add_passes_the_images_choice_through(server_app, tmp_path):
+    d = _notes(tmp_path / "Scans", 1)
+
+    def add(extra):
+        return call(
+            server_app, "POST", "/api/import/watch/add", {"path": str(d), "source": "docs", **extra}
+        )
+
+    st, js, _, _ = add({})  # omitted: watch.add's default, no images
+    assert st == 200 and "images" not in js["watched"]["rows"][0]
+    assert add({"images": True})[1]["watched"]["rows"][0]["images"] is True
+    assert add({"images": False})[1]["watched"]["rows"][0].get("images") is None
+    for bad in ("yes", 1, None):
+        assert add({"images": bad})[0] == 400
+
+
 @pytest.mark.perf
 def test_an_unchanged_2000_file_folder_costs_a_stat_each(root_plain, tmp_path, monkeypatch):
     """The pass over a watched folder nothing changed in: a listing and a manifest compare,
