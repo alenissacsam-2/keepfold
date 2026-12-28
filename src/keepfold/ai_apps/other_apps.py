@@ -32,13 +32,14 @@ CLINE_ID = "saoudrizwan.claude-dev"  # Cline's VS Code extension id (publisher.n
 ROO_ID = "rooveterinaryinc.roo-cline"  # Roo Code's VS Code extension id
 
 
-def _vscode_user(app: str = "Code") -> Path:
-    """The user-data folder of VS Code, or of a fork with the same layout (Trae: app="Trae")."""
+def _vscode_user() -> Path:
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", app, "User")
+        return Path(
+            os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", "Code", "User"
+        )
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / app / "User"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", app, "User")
+        return Path.home() / "Library" / "Application Support" / "Code" / "User"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "Code", "User")
 
 
 def _zed_dir() -> Path:

@@ -75,7 +75,7 @@ VSCODE_HEAD = '---\napplyTo: "**"\n---\n'
 
 
 def _vscode_apps() -> list:
-    """Cline, Roo Code and Trae: the VS Code family (Cherry Studio has no config file)."""
+    """Cline and Roo Code in VS Code (Trae and Cherry Studio have no file Keepfold writes)."""
     return [
         # Cline in VS Code: globalStorage/<extension id>/settings/cline_mcp_settings.json, key
         # mcpServers: https://docs.cline.bot/mcp/configuring-mcp-servers and github.com/cline/cline
@@ -106,15 +106,6 @@ def _vscode_apps() -> list:
                 / "mcp_settings.json"
             ),
             home=lambda: other_apps._vscode_user() / "globalStorage" / ROO_ID,
-        ),
-        # Trae (ByteDance), a VS Code fork: user data in <AppData>/Trae/User. UNCONFIRMED: the
-        # global MCP file name mcp.json there is from memory, not from a doc available offline
-        # (project scope .trae/mcp.json is the documented one). Check on a device
-        JsonTarget(
-            "trae",
-            "Trae",
-            lambda: other_apps._vscode_user("Trae") / "mcp.json",
-            home=lambda: other_apps._vscode_user("Trae"),
         ),
         # Cherry Studio keeps its MCP servers in its own app database, not a config file, so it
         # has no target here: only a profile (profiles.py); the user imports the snippet in
