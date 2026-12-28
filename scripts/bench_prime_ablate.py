@@ -18,7 +18,7 @@ An arm is a switch applied around `Keepfold._prime_select` (never product code):
 (blocks headed A and B are not put: the budget they would have used stays free), `prune:T` (after
 selection, list lines whose lexical surprise is below T are dropped), `topics` (L33, prereg
 docs/benchmarks/prereg/L33.md: the Related ids lead with each clause's own top hit). One ingest per
-world serves every arm: each arm asks the dry prime (`_prime_select(save=False)`), which writes nothing.
+world serves every arm: each arm asks the dry prime (`_prime_select(save=False)`), no writes.
 
     uv run python scripts/bench_prime_ablate.py run --bench loop --split fit --out R.json
     uv run python scripts/bench_prime_ablate.py census --bench memlife --worlds DIR
@@ -140,30 +140,33 @@ def clauses(prompt: str) -> list[str]:
     return [c for c in parts if len(matching.stems(c)) >= 2][:MAX_CLAUSES]
 
 
-def _topic_ids(core, p, ids: list[str]) -> list[str]:
-    """`ids` led by the top eligible hit of each clause, cut to len(ids); `ids` when the prompt
-    has under 2 clauses."""
+def _lead(core, p, clause: str, leads: list[str]) -> str | None:
+    """The top hit of `clause` that Related could show and that does not lead yet."""
     from keepfold import semantic, topics
     from keepfold.tools.limits import PRIME_POOL
 
+    for h in semantic.search(core.index, clause, PRIME_POOL, 1, quiet=p.quiet, save=False)[0]:
+        n = p.notes.get(h["id"])
+        if (
+            n
+            and not topics.is_hub(n)
+            and n["kind"] != "me"
+            and h["id"] not in p.xs["mute"] | p.shown | set(leads)
+        ):
+            return h["id"]
+    return None
+
+
+def _topic_ids(core, p, ids: list[str]) -> list[str]:
+    """`ids` led by the top eligible hit of each clause, cut to len(ids); `ids` when the prompt
+    has under 2 clauses."""
     cl = clauses(p.prompt)
     if len(cl) < 2:
         return ids
     leads: list[str] = []
     for c in cl:
-        hits = semantic.search(core.index, c, PRIME_POOL, 1, quiet=p.quiet, save=False)[0]
-        for h in hits:
-            n = p.notes.get(h["id"])
-            if (
-                n
-                and not topics.is_hub(n)
-                and n["kind"] != "me"
-                and h["id"] not in p.xs["mute"]
-                and h["id"] not in p.shown
-                and h["id"] not in leads
-            ):
-                leads.append(h["id"])
-                break
+        if (lead := _lead(core, p, c, leads)) is not None:
+            leads.append(lead)
     return list(dict.fromkeys(leads + ids))[: len(ids)]
 
 
@@ -470,6 +473,18 @@ def compare(res: dict[str, dict], arm_name: str, key: str = "cov", lang: str | N
     }
 
 
+def _report_slices(res: dict, name: str) -> None:
+    """The probe's first-topic line and, per language of 10 or more units, the diff and its LB."""
+    pad = " " * 42
+    if "cov1" in res[name][next(iter(res[name]))]:
+        c = compare(res, name, "cov1")
+        print(f"{pad} cov1 diff {c['diff']:+.4f} [{c['lo']:+.4f},{c['hi']:+.4f}]")
+    for lg, n in sorted(Counter(r.get("lang") for r in res["full"].values()).items()):
+        if lg and n >= 10:
+            c = compare(res, name, lang=lg)
+            print(f"{pad} {lg:4s} n={n} diff {c['diff']:+.4f} [{c['lo']:+.4f}]")
+
+
 def report(paths: list[Path]) -> None:
     for path in paths:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -483,14 +498,7 @@ def report(paths: list[Path]) -> None:
                     f"cov {c['full_cov']:.3f}->{c['arm_cov']:.3f} chars {c['chars_change']:+.1%}"
                     + ("  NOOP" if c["lo"] >= -EQUIV and c["hi"] <= EQUIV else "")
                 )
-                if "cov1" in res[name][next(iter(res[name]))]:
-                    c = compare(res, name, "cov1")
-                    print(f"{'':42s} cov1 diff {c['diff']:+.4f} [{c['lo']:+.4f},{c['hi']:+.4f}]")
-                langs = Counter(r.get("lang") for r in res["full"].values())
-                for lg, n in sorted(langs.items()):
-                    if lg and n >= 10:
-                        c = compare(res, name, lang=lg)
-                        print(f"{'':42s} {lg:4s} n={n} diff {c['diff']:+.4f} [{c['lo']:+.4f}]")
+                _report_slices(res, name)
 
 
 def table(folder: Path) -> None:
