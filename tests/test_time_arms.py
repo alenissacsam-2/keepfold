@@ -107,3 +107,11 @@ def test_a_dated_page_with_no_content_term_stays_under_the_floor():
     pins = rank._time_pins(keyword, phonetic, lambda i: i in dated)
     assert pins == {"hit": 1.0, "sound": 0.4}
     assert "fuzzy" not in pins  # not dated in range: no bypass
+
+
+def test_time_pins_come_best_first_whatever_the_set_order():
+    # the pins are read "best first" (`_reserve_rare`); a set's order changes with the process
+    keyword = {f"p{i}": i / 10 for i in range(10)}
+    phonetic = {"q": 0.35, "r": 0.35}
+    pins = rank._time_pins(keyword, phonetic, lambda i: True)
+    assert list(pins) == [*(f"p{i}" for i in (9, 8, 7, 6, 5, 4)), "q", "r", "p3", "p2", "p1", "p0"]

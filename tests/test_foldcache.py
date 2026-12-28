@@ -477,3 +477,24 @@ def test_code_hash_covers_modules_and_is_stable():
     assert a != foldcache.code_hash(("keepfold.foldcache", "keepfold.tombstone"))
     with pytest.raises(ValueError):
         foldcache.code_hash(("keepfold.no_such_module_x",))
+
+
+def test_a_feed_that_raises_midway_leaves_no_half_advanced_state(lab):
+    class Flaky(Toy):
+        armed = True
+
+        def feed(self, s, ev):
+            if ev.get("verdict") == "boom" and Flaky.armed:
+                raise ValueError("malformed event")
+            super().feed(s, ev)
+
+    foldcache.register(SPEC, Flaky())
+    lab.append([grade(0, "2026-01-01T00:00:01Z"), grade(1, "2026-01-01T00:00:02Z")])
+    foldcache.get(lab.view(), SPEC, ctx(), "d")
+    lab.append([grade(2, "2026-01-01T00:00:03Z"), grade(3, "2026-01-01T00:00:04Z", "boom")])
+    with pytest.raises(ValueError, match="malformed"):
+        foldcache.get(lab.view(), SPEC, ctx(), "d")  # event 2 was fed, then 3 raised
+    Flaky.armed = False
+    out = foldcache.get(lab.view(), SPEC, ctx(), "d")
+    assert out["count"] == 4  # not 5: event 2 is not fed twice
+    assert out == toy_full(lab.fresh(), "d")
