@@ -258,3 +258,27 @@ def test_a_journal_line_without_b_is_unsound_not_a_wedge(vault):
         pass
     assert not (vault.root / TXN_DIR).exists() and snapshot(vault.root) == before
     assert len(list((vault.root / ".keepfold").glob("journal.jsonl.damaged-*"))) == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"p": "inbox.md", "b": 999, "m": 1},
+        {"p": "inbox.md", "b": -1, "m": 1},
+        {"p": "inbox.md", "b": 0, "m": 1},
+        {"p": "inbox.md", "b": True, "m": 1},
+        {"p": "inbox.md", "b": 1, "m": -5},
+        {"p": "inbox.md", "b": 1, "m": 1 << 70},
+    ],
+)
+def test_a_journal_line_with_a_field_out_of_range_is_unsound_not_a_wedge(vault, line):
+    """`b` 999 passed `_sound` (an int) though no such copy exists: `_roll_back` raised on every
+    open. Every field it uses is checked, and the line is set aside."""
+    before = snapshot(vault.root)
+    (vault.root / TXN_DIR).mkdir(parents=True)
+    (vault.root / TXN_DIR / "1.bin").write_bytes(b"x")
+    (vault.root / TXN_DIR / "journal.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    with vault.lock():
+        pass
+    assert not (vault.root / TXN_DIR).exists() and snapshot(vault.root) == before
+    assert len(list((vault.root / ".keepfold").glob("journal.jsonl.damaged-*"))) == 1

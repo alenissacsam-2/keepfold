@@ -71,10 +71,20 @@ def set_aside(root: Path, src: Path, *, keep: bool = False) -> None:
 
 def _sound(root: Path, e: object) -> bool:
     """Whether a journal line is one `_journal` writes: a path inside the vault, and for a saved
-    file its number and date as integers (the journal travels with a synced vault)."""
-    if not isinstance(e, dict) or paths.relative_in(root, e.get("p")) is None:
+    file its number (a copy in the folder) and its date, as integers in range (the journal
+    travels with a synced vault, so every field `_roll_back` uses is checked)."""
+    if not isinstance(e, dict) or paths.relative_in(root, e.get("p")) is None or "b" not in e:
         return False
-    return "b" in e and (e["b"] is None or (type(e["b"]) is int and type(e.get("m")) is int))
+    b, m = e["b"], e.get("m")
+    if b is None:
+        return True
+    return (
+        type(b) is int
+        and type(m) is int
+        and 1 <= b < 1 << 31
+        and 0 <= m < 1 << 62
+        and (root / TXN_DIR / f"{b}.bin").is_file()
+    )
 
 
 class TxnMixin(TxnHost):
