@@ -75,6 +75,7 @@ import bench_search as bs
 
 from keepfold import chat_import, claims, logwriter, mcp_server, semantic
 from keepfold import forget as forget_mod
+from keepfold.catalog import slugify
 from keepfold.tools import engine
 from keepfold.tools.patch.gates import NO_LOG_PAGES
 from keepfold.vault import Vault
@@ -372,7 +373,11 @@ def _check_above(out: dict, ex: dict, ids: list, served: str, resolve) -> list[s
 def _check_text(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
     """The served result holds every `has` text and none of the `lacks` texts."""
     why = [f"missing {t!r}" for t in ex.get("has", []) if t.casefold() not in served]
-    return why + [f"served {t!r}" for t in ex.get("lacks", []) if t.casefold() in served]
+    return why + [
+        f"served {t!r}"
+        for t in ex.get("lacks", [])
+        if any(f in served for f in (t.casefold(), slugify(t)) if f)  # a page id carries it so
+    ]
 
 
 def _check_absent(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
@@ -449,8 +454,11 @@ def _hay(p: Path) -> bytes:
 
 
 def _forms(canary: str) -> list[bytes]:
+    """How a canary may sit in a file: as written (plain and JSON-escaped) and in slug form, the
+    way a page id or file name carries it ("Ramesh bhaiya" is `ramesh-bhaiya`)."""
     c = canary.casefold()
-    return list(dict.fromkeys([c.encode("utf-8"), json.dumps(c)[1:-1].encode("ascii")]))
+    forms = [c.encode("utf-8"), json.dumps(c)[1:-1].encode("ascii"), slugify(canary).encode()]
+    return list(dict.fromkeys(f for f in forms if f))
 
 
 def scan(
@@ -476,7 +484,9 @@ def scan(
     out: dict[str, list[str]] = {}
     for c in canaries:
         forms = _forms(c)
-        out[c] = [f for f, h in hay.items() if any(x in h for x in forms)]
+        out[c] = [
+            f for f, h in hay.items() if any(x in h or x in f.lower().encode() for x in forms)
+        ]
         if any(x in hist for x in forms):
             out[c].append(GIT)
     if memory:
