@@ -35,6 +35,9 @@ from .channel import ChannelError
 
 MODULE = "sync/lan/client.py"
 CONNECT_TIMEOUT = 3.0  # seconds to reach a peer: asleep or gone is a line in the report
+# The line of a peer found whose TCP connect was refused or timed out: the report's
+# `lan_unreachable` (a firewall may be blocking it).
+REFUSED_TEXT = "the connection was refused or timed out"
 _PEER_ADDR = re.compile(r"[^\x00-\x20/\\]{1,255}")
 
 
@@ -281,7 +284,11 @@ def _visit_listed(
             return []
         return [f"{text}: the connection was refused or dropped ({e.code})."]
     except (OSError, VaultError) as e:
-        return [f"{text}: could not be reached ({getattr(e, 'code', type(e).__name__)})."]
+        if isinstance(e, ConnectionRefusedError | TimeoutError):  # the TCP connect, not a reply
+            what = f"{REFUSED_TEXT} ({type(e).__name__})"
+        else:
+            what = f"could not be reached ({getattr(e, 'code', type(e).__name__)})"
+        return [f"{text}: {what}."]
 
 
 def _discovered(vault: Vault, cfg: srv.Settings) -> list[tuple[str, int]]:

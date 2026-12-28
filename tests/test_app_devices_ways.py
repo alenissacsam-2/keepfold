@@ -18,6 +18,7 @@ from keepfold import taint
 from keepfold.sync import transports
 from keepfold.sync.lan import server
 from keepfold.sync.transports import Level, Line
+from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -151,3 +152,26 @@ def test_a_usb_drive_is_set_up_from_its_path(app, world, tmp_path):
         assert ways(app)["usb"]["state"] == "unplugged"  # set up, and not found as a drive
         inside = call(app, "POST", "/api/devices/usb/setup", {"path": str(world["vault"])})
     assert inside[0] == 400 and inside[1]["error"]
+
+
+def test_a_refused_connect_in_the_last_round_is_the_blocked_hint(app, world):
+    set_up(world)
+    with world["a"].on():
+        assert ways(app)["lan"]["blocked_hint"] is False
+        transports._save_last([Line("lan", Level.WARN, "x", "lan_unreachable")])
+        js = call(app, "GET", "/api/devices")[1]
+        assert js["ways"]["lan"]["blocked_hint"] is True
+        assert js["ways"]["lan"]["blocked_at"] == js["last_round"]["at"] > 0
+        clean = Line("lan", Level.INFO, "Same network (10.0.0.9): 1 files in, 0 out.")
+        transports._save_last([clean])
+        lan = ways(app)["lan"]
+        assert lan["blocked_hint"] is False and lan["blocked_at"] is None
+
+
+def test_a_drive_set_up_by_the_cli_reads_not_plugged_in(app, world, tmp_path):
+    set_up(world)
+    drive = tmp_path / "stick"
+    drive.mkdir()
+    with world["a"].on():
+        transports.set_up_usb(Vault(world["vault"]), drive, "Laptop")
+        assert ways(app)["usb"]["state"] == "unplugged"

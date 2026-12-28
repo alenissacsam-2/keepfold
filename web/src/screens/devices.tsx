@@ -15,7 +15,7 @@ import './devices.css';
    "How your computers meet" lists the ways the same files travel (the same network, a USB drive, the sync folder, a git remote) with one Sync now over all of them. The server sends a git remote as its host name only. */
 type Device = { kid: string; name: string; revoked_at?: string | null; this_device: boolean; last_sync?: number | null };
 type Waiting = { kid: string; name: string; short: string; v: number | null; ref: string | null; ready: boolean };
-type Lan = { listen: boolean; overlay: boolean; listening: boolean; addresses: string[]; window: { label: string; left: number } | null; peers: { name: string; last_sync?: number | null }[] };
+type Lan = { listen: boolean; overlay: boolean; listening: boolean; blocked_hint: boolean; blocked_at?: number | null; addresses: string[]; window: { label: string; left: number } | null; peers: { name: string; last_sync?: number | null }[] };
 type Usb = { state: 'plugged' | 'unplugged' | 'not_set_up'; label: string | null; foreign: boolean };
 type Ways = { lan: Lan; usb: Usb; folder: { path: string; exists: boolean; kind: string } | null; git: string | null };
 type Last = { at: number; ways: string[]; problem: { way: string; text: string; error: boolean } | null };
@@ -204,7 +204,8 @@ function Lan({ lan }: { lan: Lan }) {
     try { await api('/api/devices/lan/overlay', { on }); void reload(); } catch (e) { setError((e as Error).message); return false; }
     return true;
   };
-  const state = !lan.listen ? <State s="off" /> : lan.listening ? <State s="ok" word={t('Listening')} /> : <State s="warn" word={t('Not listening')} />;
+  const state = lan.blocked_hint ? <State s="warn" word={t('Windows may be blocking it')} />
+    : !lan.listen ? <State s="off" /> : lan.listening ? <State s="ok" word={t('Listening')} /> : <State s="warn" word={t('Not listening')} />;
   return (
     <>
       <SettingsRow id="dv-lan" label={t('Same network')} state={state} check={{ checked: lan.listen, switch: true, id: 'dv-lan-switch', quiet: true, onChange: turn }}

@@ -27,7 +27,7 @@ from typing import NamedTuple
 from keepfold import atomic, egress, taint
 from keepfold import devicekeys as dk
 from keepfold.sync import drives, engine, gitrelay, mirror, pairing, relay
-from keepfold.vault import Vault, VaultError
+from keepfold.vault import Vault, VaultError, invalid
 
 # Every switch that opens a socket or calls out is off until the person sets it up.
 DEFAULTS: dict[str, dict] = {
@@ -90,6 +90,26 @@ def ensure_local_relay(vault: Vault, name: str) -> tuple[Path, str]:
     return Path(folder), family
 
 
+def set_up_usb(vault: Vault, drive: Path, name: str) -> Path:
+    """Make this computer's first USB sync drive: a Keepfold Sync folder on `drive` (the drive or a
+    folder on it), and `sync.usb.set_up` marked so the Devices page reads "Not plugged in" once it
+    is out. The Devices route and `keepfold sync usb setup` both call this. Returns the folder."""
+    where = relay.check_folder(drive, vault.root)
+    _, family = ensure_local_relay(vault, name)
+    try:
+        folder = drives.setup_drive(where, family)
+    except ValueError as e:
+        raise invalid(str(e)) from None
+
+    def mark(cfg: dict) -> dict:
+        sync = cfg.get("sync") if isinstance(cfg.get("sync"), dict) else {}
+        usb = sync.get("usb") if isinstance(sync.get("usb"), dict) else {}
+        return {"sync": {**sync, "usb": {**usb, "set_up": True}}}
+
+    taint.write_config(mark)
+    return folder
+
+
 # -- the report ----------------------------------------------------------------------------------
 
 
@@ -103,6 +123,7 @@ class Line(NamedTuple):
     way: str  # "usb", "git", ...
     level: Level
     text: str  # plain words; never a credential
+    code: str = ""  # a machine code for the Devices page: "lan_unreachable", or ""
 
     @property
     def ok(self) -> bool:
@@ -130,6 +151,7 @@ class Done:
     text: str  # what was carried; empty: nothing to say
     problems: list[str] = field(default_factory=list)  # errors
     warnings: list[str] = field(default_factory=list)  # the way was not usable
+    code: str = ""  # the warning's machine code (`Line.code`)
 
 
 @dataclass(frozen=True)
@@ -266,7 +288,12 @@ def _lan(ctx: Ctx) -> Way | None:
             return Done("left off (Local model only is on, or settings cannot be read)")
         lines = client.sync_peers(c.vault, folder=c.local)
         gone = [ln for ln in lines if any(m in ln for m in _LAN_FAILED)]
-        return Done("; ".join(ln for ln in lines if ln not in gone), warnings=gone)
+        blocked = any(client.REFUSED_TEXT in ln for ln in gone)
+        return Done(
+            "; ".join(ln for ln in lines if ln not in gone),
+            warnings=gone,
+            code="lan_unreachable" if blocked else "",
+        )
 
     return Way("lan", pull, lambda c: Done(""))
 
@@ -301,7 +328,7 @@ def _attempt(way: str, step: Callable[[], Done]) -> list[Line]:
     if done.problems:
         lines.append(Line(way, Level.ERROR, "; ".join(done.problems)))
     if done.warnings:
-        lines.append(Line(way, Level.WARN, "; ".join(done.warnings)))
+        lines.append(Line(way, Level.WARN, "; ".join(done.warnings), done.code))
     if done.text and not lines:
         lines.append(Line(way, Level.INFO, done.text))
     return lines
@@ -350,7 +377,10 @@ def last_result() -> dict | None:
     """`{"at": UTC time, "lines": [Line, ...]}` of the last `sync_all` on this computer."""
     try:
         doc = json.loads(_last_path().read_text(encoding="utf-8"))
-        return {"at": str(doc["at"]), "lines": [Line(w, Level(lv), t) for w, lv, t in doc["lines"]]}
+        return {
+            "at": str(doc["at"]),
+            "lines": [Line(w, Level(lv), t, *code[:1]) for w, lv, t, *code in doc["lines"]],
+        }
     except OSError, ValueError, KeyError, TypeError:
         return None
 

@@ -3,6 +3,7 @@ usb|git` commands. Devices are temp homes (`sync_world`), each with its own loca
 drive is a temp folder with a marker; the git remote is a bare repository reached as `file://`.
 No real ~/.keepfold, no network."""
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -16,7 +17,7 @@ from keepfold import egress, routines, taint
 from keepfold.cli import app
 from keepfold.session.git_run import git_exe
 from keepfold.sync import drives, transports
-from keepfold.sync.transports import Level
+from keepfold.sync.transports import Level, Line
 from keepfold.vault import Vault, VaultError
 
 SECRET = "SECRETTOKEN-4f1c9"
@@ -312,6 +313,14 @@ def test_usb_setup_makes_the_marker_and_a_local_relay(root, tmp_path):
 
 
 @pytest.mark.usefixtures("home")
+def test_usb_setup_marks_the_drive_set_up_as_the_devices_page_does(root, tmp_path):
+    usb = tmp_path / "stick"
+    usb.mkdir()
+    assert run(root, "usb", "setup", str(usb)).exit_code == 0
+    assert taint.config()["sync"]["usb"]["set_up"] is True
+
+
+@pytest.mark.usefixtures("home")
 def test_usb_setup_refuses_a_drive_of_another_vault(root, tmp_path):
     usb = tmp_path / "stick"
     usb.mkdir()
@@ -425,6 +434,65 @@ def test_an_unreachable_lan_peer_is_a_warning(duo, monkeypatch):
     rep = duo.all("a")
     assert [(ln.way, ln.level) for ln in rep.lines] == [("lan", Level.WARN)]
     assert not rep.problems
+
+
+def test_a_refused_lan_connect_is_a_warning_with_the_blocked_code(duo, monkeypatch):
+    from keepfold.sync.lan import client
+
+    line = f"10.0.0.9:47616: {client.REFUSED_TEXT} (ConnectionRefusedError)."
+    monkeypatch.setattr(client, "sync_peers", lambda v, folder=None: [line])
+    with duo.w.on("a"):
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "lan": {"discover": True}}})
+    rep = duo.all("a")
+    assert [(ln.way, ln.level, ln.code) for ln in rep.lines] == [
+        ("lan", Level.WARN, "lan_unreachable")
+    ]
+    assert not rep.problems
+
+
+@pytest.mark.parametrize("exc", [ConnectionRefusedError, TimeoutError])
+def test_the_connect_itself_refused_or_timed_out_is_the_blocked_line(monkeypatch, exc):
+    from types import SimpleNamespace
+
+    from keepfold.sync.lan import client
+
+    def refused(*args, **kwargs):
+        raise exc("no answer")
+
+    monkeypatch.setattr(client, "connect", refused)
+    text = f"10.0.0.9:47616: {client.REFUSED_TEXT} ({exc.__name__})."
+    cfg = SimpleNamespace(port=47616)
+    lines = client._visit_listed(
+        None, "10.0.0.9:47616", cfg, where=Path("."), me="x", seen=set(), local=frozenset()
+    )
+    assert lines == [text]
+
+
+def test_any_other_connect_failure_is_not_the_blocked_line(monkeypatch):
+    from types import SimpleNamespace
+
+    from keepfold.sync.lan import client
+
+    def gone(*args, **kwargs):
+        raise OSError("no such host")
+
+    monkeypatch.setattr(client, "connect", gone)
+    cfg = SimpleNamespace(port=47616)
+    lines = client._visit_listed(
+        None, "10.0.0.9:47616", cfg, where=Path("."), me="x", seen=set(), local=frozenset()
+    )
+    assert len(lines) == 1 and "could not be reached" in lines[0]
+    assert client.REFUSED_TEXT not in lines[0]
+
+
+@pytest.mark.usefixtures("home")
+def test_the_last_result_keeps_the_code_and_reads_an_older_file():
+    lines = [Line("lan", Level.WARN, "x", "lan_unreachable"), Line("usb", Level.INFO, "E: 1")]
+    transports._save_last(lines)
+    assert transports.last_result()["lines"] == lines
+    old = {"at": "2026-12-29T10:00:00Z", "lines": [["usb", "info", "E: 1 copied"]]}
+    transports._last_path().write_text(json.dumps(old), encoding="utf-8")
+    assert transports.last_result()["lines"] == [Line("usb", Level.INFO, "E: 1 copied")]
 
 
 def lan(*args):

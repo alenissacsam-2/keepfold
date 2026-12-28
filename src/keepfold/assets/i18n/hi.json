@@ -2788,6 +2788,7 @@
   "Open it for 10 minutes so a new computer on this network can ask to join.": "इसे 10 मिनट के लिए खोलें, ताकि इस नेटवर्क का कोई नया कंप्यूटर जुड़ने के लिए कह सके।",
   "Plugged in ({label})": "लगा हुआ है ({label})",
   "Same network": "वही नेटवर्क",
+  "Windows may be blocking it": "Windows इसे रोक रहा हो सकता है",
   "Set up {drive} as a sync drive.": "{drive} को सिंक ड्राइव के रूप में सेट अप किया।",
   "Sync now": "अभी सिंक करें",
   "Sync with drive": "ड्राइव से सिंक करें",

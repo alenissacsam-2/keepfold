@@ -14715,6 +14715,15 @@
     ],
     "plural": false
   },
+  "Windows may be blocking it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Sat": {
     "where": [
       "app"

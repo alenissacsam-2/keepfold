@@ -197,16 +197,10 @@ def sync_usb_setup_cmd(
 
     `keepfold sync now` then carries to and from the drive whenever it is plugged in. The drive
     holds the same encrypted files a sync folder holds, nothing readable."""
-    from keepfold.sync import drives, relay, transports
-    from keepfold.vault import invalid
+    from keepfold.sync import transports
 
     v = open_vault(vault)
-    where = relay.check_folder(drive, v.root)
-    _, family = transports.ensure_local_relay(v, _name(name))
-    try:
-        folder = drives.setup_drive(where, family)
-    except ValueError as e:
-        raise invalid(str(e)) from None
+    folder = transports.set_up_usb(v, drive, _name(name))
     typer.echo(
         f"drive folder: {folder}\n"
         "`keepfold sync now` carries to and from it when it is plugged in. "

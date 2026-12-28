@@ -2787,6 +2787,7 @@
   "Open it for 10 minutes so a new computer on this network can ask to join.": "ഈ നെറ്റ്‌വർക്കിലെ ഒരു പുതിയ കമ്പ്യൂട്ടറിന് ചേരാൻ ആവശ്യപ്പെടാൻ ഇത് 10 മിനിറ്റ് തുറന്നിടുക.",
   "Plugged in ({label})": "പ്ലഗ് ചെയ്തിരിക്കുന്നു ({label})",
   "Same network": "ഒരേ നെറ്റ്‌വർക്ക്",
+  "Windows may be blocking it": "Windows ഇത് തടഞ്ഞിരിക്കാം",
   "Set up {drive} as a sync drive.": "{drive} സിങ്ക് ഡ്രൈവ് ആയി സെറ്റപ്പ് ചെയ്തു.",
   "Sync now": "ഇപ്പോൾ സിങ്ക് ചെയ്യുക",
   "Sync with drive": "ഡ്രൈവുമായി സിങ്ക് ചെയ്യുക",

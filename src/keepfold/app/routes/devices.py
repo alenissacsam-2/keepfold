@@ -87,15 +87,19 @@ def _usb_row(devs: list[dict]) -> dict:
     }
 
 
-def _lan_row(me: str | None, names: dict[str, str]) -> dict:
+def _lan_row(me: str | None, names: dict[str, str], last: dict | None) -> dict:
     from keepfold import devicekeys as dk
     from keepfold.sync.lan import client, server
 
     cfg, live = server.settings(), server.current()
     window = live is not None and live.limits.window_open()
+    # a peer was found but its connect was refused or timed out in the last round
+    blocked = bool(last and last["lan_blocked"])
     return {
         "listen": cfg.listen,
         "overlay": cfg.overlay,
+        "blocked_hint": blocked,
+        "blocked_at": last["at"] if blocked else None,
         "listening": live is not None,
         "addresses": server.local_addresses(live.port) if live else [],
         "window": {"label": dk.label(me), "left": round(live.limits.window_left())}
@@ -109,7 +113,9 @@ def _lan_row(me: str | None, names: dict[str, str]) -> dict:
     }
 
 
-def _ways(devs: list[dict], me: str | None, folder: Path | None, here: bool) -> dict:
+def _ways(
+    devs: list[dict], me: str | None, folder: Path | None, here: bool, last: dict | None
+) -> dict:
     """The row of each way, no key or address of a remote in it: a git remote is its host only."""
     from keepfold.sync import drives, transports
 
@@ -119,7 +125,7 @@ def _ways(devs: list[dict], me: str | None, folder: Path | None, here: bool) -> 
     except OSError:
         kind = "plain"
     return {
-        "lan": _lan_row(me, {d["kid"]: d["name"] for d in devs}),
+        "lan": _lan_row(me, {d["kid"]: d["name"] for d in devs}, last),
         "usb": _usb_row(devs),
         "folder": {"path": str(folder), "exists": here, "kind": kind} if folder else None,
         "git": transports.remote_host(remote) if remote else None,
@@ -149,6 +155,7 @@ def _last_round() -> dict | None:
         "problem": {"way": bad.way, "text": bad.text, "error": bad.level is Level.ERROR}
         if bad
         else None,
+        "lan_blocked": any(x.code == "lan_unreachable" for x in lines),
     }
 
 
@@ -180,12 +187,13 @@ class DevicesRoutes(AppHost):
         enrolled = any(d["kid"] == me and d["revoked_at"] is None for d in devs)
         here = folder is not None and folder.is_dir()
         waiting = pairing.waiting(folder) if enrolled and here else []
+        last = _last_round() if enrolled else None
         return {
             "folder": str(folder) if folder else None,
             "folder_exists": here,
             "enrolled": enrolled,
-            "ways": _ways(devs, me, folder, here) if enrolled else None,
-            "last_round": _last_round() if enrolled else None,
+            "ways": _ways(devs, me, folder, here, last) if enrolled else None,
+            "last_round": last,
             "last_ok": (st.load(v)["last_ok"] or None) if enrolled else None,
             "devices": [
                 {
@@ -354,27 +362,13 @@ class DevicesRoutes(AppHost):
         """{"path": the drive or a folder on it}: make a Keepfold Sync folder there with the marker
         (`keepfold sync usb setup`). A drive of another vault is refused."""
         from keepfold import devicekeys as dk
-        from keepfold import taint
-        from keepfold.sync import drives, relay, transports
+        from keepfold.sync import transports
 
         path = body.get("path")
         if not isinstance(path, str) or not path.strip():
             raise ValueError("path must be the drive or a folder on it")
-        v = self._vault()
-        where = relay.check_folder(path, v.root)
-        _, family = transports.ensure_local_relay(v, dk.host_name())
-        try:
-            drives.setup_drive(where, family)
-        except ValueError as e:
-            raise ValueError(str(e)) from None
-
-        def mark(cfg: dict) -> dict:
-            sync = cfg.get("sync") if isinstance(cfg.get("sync"), dict) else {}
-            usb = sync.get("usb") if isinstance(sync.get("usb"), dict) else {}
-            return {"sync": {**sync, "usb": {**usb, "set_up": True}}}
-
-        taint.write_config(mark)
-        return {"ok": True, "label": str(where)}
+        folder = transports.set_up_usb(self._vault(), Path(path), dk.host_name())
+        return {"ok": True, "label": str(folder.parent)}  # the drive the person named
 
     @_refuse
     def review_sync_copies(self, body: dict) -> dict:
