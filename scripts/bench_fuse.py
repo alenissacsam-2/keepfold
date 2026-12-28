@@ -2,9 +2,9 @@
 
     uv run python scripts/bench_fuse.py [--models bge-small,gemma2] [--n 10000]
 
-Pre-registered in docs/benchmarks/prereg/X2-4-FUSE.md. Needs `semantic/fuse_arms.py` (see the
-result in docs/benchmarks/ideas-1.0.md for the commit it was removed in); without it the script
-stops. Each model runs in a child process (as bench_e1.py): training = even ids picks the PPR
+Pre-registered in docs/benchmarks/prereg/X2-4-FUSE.md. Needs `semantic/fuse_arms.py` (commit
+0ef6da95; removed after the X2.4 result, see docs/benchmarks/ideas-1.0.md); without it the script
+stops. Each model runs in a child process (as bench_e1.py): training (even ids) picks the PPR
 weight, then A and all four arms run once on the judge questions (odd ids + heldout) and the
 no-answer set."""
 

@@ -21,7 +21,6 @@ from keepfold.index.scaled_hits import ScaledHits
 
 from . import (
     embedder,
-    fuse_arms,
     fusion_table,
     hit_slots,
     keyword_arm,
@@ -381,11 +380,7 @@ def _start_scoring(
         weight_of=weight_of,
         final_score=final_score,
         needs_all_cosines=explain is not None or fuse == "rrf",
-        can_prune=_PRUNE
-        and not use_cos
-        and explain is None
-        and fuse != "rrf"
-        and not fuse_arms.ARM,
+        can_prune=_PRUNE and not use_cos and explain is None and fuse != "rrf",
         rare_pins=rare,
         pair_pins=pair,
         rare_reserve=RARE_ARM == "C",
@@ -732,8 +727,6 @@ def _fused_scores(scoring: _Scoring, arms: _Arms) -> dict[str, float]:
     }
     if scoring.fuse == "rrf":
         score = _rrf_scores(score, arms)
-    if fuse_arms.ARM:
-        score = fuse_arms.fuse(scoring, arms, score)
     return score
 
 
