@@ -2,12 +2,14 @@
 (`Keepfold._graded`), the fold's verified/partial decision and the spot-check list, so they never
 disagree. Forgiving about form (case, punctuation, option labels, number spelling, a short
 sentence around the key), strict about content: a long free-text answer is never matched by
-containment, and a negated sentence is not either."""
+containment, and a negated sentence is not either. An algebra, Big-O or boolean key also matches
+an equivalent expression (`2x+2` = `2(x+1)`; see symkey.py)."""
 
 import re
 from fractions import Fraction
 
 from keepfold.events import norm_answer
+from keepfold.symkey import equivalent
 
 SHORT_ANSWER_WORDS = 12  # containment only for an answer this short; longer is free text
 _QUOTES = " \t\"'\u201c\u201d\u2018\u2019"
@@ -89,6 +91,7 @@ def key_matches(key: str, answer: str) -> bool:
     if option and _option_matches(option.group(1), norm_answer(answer)):
         return True  # a miss falls through: a key like "12" is also a number
     number = _number_parts(k)
-    if number:
-        return _number_matches(number, a)
-    return _contained(k, a)
+    if number and _number_matches(number, a):
+        return True
+    # last: the same algebra, Big-O or boolean expression written differently (symkey.py)
+    return (not number and _contained(k, a)) or equivalent(key, answer)

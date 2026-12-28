@@ -6,6 +6,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- An answer key written as algebra, Big-O or a boolean expression also matches an equivalent answer: `2x+2` = `2(x+1)`, `O(n log n)` = `O(nlogn)`, `a and not b` = `a & ~b`. It is a small parser (nothing is evaluated), and an answer it cannot read in full never matches. A match counts like any key match.
 - Quick capture has Keep, Close and Pin buttons, a character counter from 800 characters, and prefix chips.
 - `lint: {date_conflicts: true}` (off by default): `keepfold lint` flags dated statements in your notes that contradict each other.
 - Picking a local model applies at once with an Undo button; the Save choice button is gone.

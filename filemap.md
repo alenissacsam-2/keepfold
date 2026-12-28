@@ -54,6 +54,7 @@
 - `tests/test_sweep.py`: the `sweep` mode and the batch confidence nudge; `tests/test_mock.py`: the `mock` mode; `tests/test_eval_history.py`: `keepfold eval all` paired, numbers-only history rows
 - `journal/` (in a vault): one `YYYY-MM-DD.md` per day, `## Log` lines from `keepfold_log(kind="journal")` and session close; indexed, never in levels or planner
 - `tests/test_catalog_sync.py`: catalog sync (adopt, materialise, Obsidian edits, mtime gate) and polyhierarchy `areas`
+- `src/keepfold/symkey.py`: symbolic answer-key equivalence (algebra, Big-O, boolean): tokenizer plus recursive-descent parser to a normal form, no eval; `answer_key.key_matches` calls it last. `tests/test_symkey.py` (30 planted pairs from `scripts/exp_symkeys.py`, shapes, no-opinion cases, hypothesis properties)
 - `tests/test_bucket_b.py`: void, open event and sweep, text caps, answer_key normalisation, ready predicate, init gitignore
 - `tests/test_chats.py`: transcript parser, list order/since/limit/saved, read parts and redaction, path traversal
 - `tests/fixtures/chats/`: synthetic Claude Code transcripts (never real ones) for the chats tests

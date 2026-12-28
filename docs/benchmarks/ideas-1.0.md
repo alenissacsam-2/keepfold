@@ -530,3 +530,30 @@ writes pages and loops only (2,000 new notes reported, no card-by-card confirmat
 
 Test: `tests/test_import_prompts.py`. The 200-page test is in the quick loop; the 2,000-page
 test is `slow`. Result: 2,000 pages, prompts=1 bar=3, pass.
+
+## L29 (X5.2, B67): symbolic equivalence in answer keys: PASS
+
+Pre-registration: `docs/benchmarks/prereg/L29.md` (commit `316664e3`, pairs and bars written before
+the matcher existed). Script: `scripts/exp_symkeys.py`; code: `src/keepfold/symkey.py`, called last
+by `answer_key.key_matches`. No sympy in `uv.lock`, so a small own parser (tokenizer plus recursive
+descent to a normal form; nothing is evaluated).
+
+| line | result | bar |
+| --- | --- | --- |
+| 10 look-alike traps falsely matched (decisive) | 0 of 10 | 0 |
+| equivalents matched | 20 of 20 (8 algebra, 6 Big-O, 6 boolean) | >= 19 of 20 |
+
+One bug (the `+`/`-` operator was read after its right operand) made 9 equivalents miss on the
+first run; fixing it changed no trap result and no pair was edited. The traps include `log^2 n`
+vs `log n`, `a and b or c` vs `a and (b or c)`, `(x+1)^2` vs `x^2+1`, `x^2 = 4` vs `x = 2`.
+Extra checks in `tests/test_symkey.py` (not scored): a number-only key such as a date is never
+algebra, a sentence around the answer never matches, `1/2x` (ambiguous) and division by a sum are
+"no opinion", `__import__(...)` and `9**9**9` match nothing and finish at once, and hypothesis
+properties (algebra normal form idempotent, distributive and commutative laws, boolean
+double negation).
+
+Limits (also in the module docstring): algebra has no functions, roots or division by a sum;
+Big-O drops coefficients, ignores the log base and has no log of a sum; boolean keys have at most
+8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
+"under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
+in the owner's log, RESULTS-E5 X5.1/X5.2).
