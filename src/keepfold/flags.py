@@ -52,6 +52,12 @@ def ask_gate() -> bool:
     return _get(taint.config().get("prime"), "ask_gate") is True
 
 
+def date_conflicts() -> bool:
+    """`lint.date_conflicts`: the `date_conflict` lint finding (lint_dates). Off unless set to true:
+    its held-out check failed (docs/benchmarks/dates.md), so it stays opt-in."""
+    return _get(taint.config().get("lint"), "date_conflicts") is True
+
+
 def study_bisect() -> bool:
     """`study.bisect`: a failed item that rests on several concepts is followed by short probes
     on halves of that set, to name the weak one (planner.bisect). Off unless set to true."""

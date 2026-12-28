@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from keepfold import cascade, decay
+from keepfold import cascade, decay, flags
 from keepfold.catalog import inbox_key
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
@@ -198,7 +198,10 @@ def lint_report(
 
 
 def _check_date_conflicts(found: _Findings, notes: list) -> None:
-    """Dated statements that cannot all hold (a negative cycle, lint_dates), by their pages."""
+    """Dated statements that cannot all hold (a negative cycle, lint_dates), by their pages.
+    Off unless `lint.date_conflicts` is on (flags.date_conflicts)."""
+    if not flags.date_conflicts():
+        return
     texts = [
         (n.id, n.body)
         for n in notes

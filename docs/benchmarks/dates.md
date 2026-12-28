@@ -6,11 +6,37 @@ consistent with near-miss traps). Score: `uv run python scripts/bench_stn.py`.
 
 | Line | Bar | Result | Verdict |
 |---|---|---|---|
-| Planted conflicts found | >= 8 of 10 | 10 of 10 | PASS |
-| False conflicts | <= 2 | 0 | PASS |
+| Planted conflicts found (dev set, in-sample) | >= 8 of 10 | 10 of 10 | not a pass, see below |
+| False conflicts (dev set, in-sample) | <= 2 | 0 | not a pass, see below |
 
 By group: absolute vs absolute (English, Hindi, Malayalam), absolute vs relative, 3-note chains, an
 order cycle, same-day, a months interval, a relative phrase against a stated anchor: all found.
+
+## Held-out checks and the default (28 Dec 2026)
+
+Addendum to the pre-registration: `docs/benchmarks/prereg/E2-13.md` (commit `2652a0dc`, written before
+any held-out score). Two checks decide the default. Both bars were fixed before scoring.
+
+| Check | Bar | Result | Verdict |
+|---|---|---|---|
+| 1. Held-out STN set, 90 notes (10 planted groups, 40 consistent) | found >= 8 of 10 and false <= 2 | found 4 of 10 (missed c02, c03, c04, c06, c08, c09); false 2 | FAIL (found line) |
+| 2. False `date_conflict` on MemLife worlds | <= 1 false finding per 1,000 pages | 0 findings over 1,807 pages (36 worlds: v5 held-out 24, dev -3/-4 12): 0.00 per 1,000 | PASS |
+
+- Check 1 set: `tests/fixtures/dates_stn_heldout.jsonl`, SHA-256
+  `7c8893f149beb0fa44703db6b925243786b9fa2773cd8242ea8b32c21ef9d7a4`, written by a fresh Haiku subagent
+  from the format and conflict types only (commit `4e37220e`). Scored once with `scripts/bench_stn.py
+  <path>`. The two false conflicts were `c06-3` with `ok-03`, and `ok-35` alone. No bootstrap: counts on
+  a fixed set.
+- Check 2 method: one page per session's user turns, written as a note into a temp vault, then the
+  unchanged `lint_report`. Imported chat pages are skipped by the check (`_is_imported`), so importing
+  the worlds through the adapter would have measured nothing; that is why the user turns are notes.
+  Zero findings, so there was nothing to label true or false. A canary (two notes, "exam on 2026-03-10"
+  and "exam on 2026-03-12") raised one finding through the same harness, so the zero is not a dead
+  harness. Script and per-world output stayed outside the repo (not committed).
+- Decision: check 1 failed, so `date_conflict` is behind `lint.date_conflicts` (default off,
+  `src/keepfold/flags.py`). The extractor was not tuned on the held-out set. The 10 of 10 dev result is
+  in-sample and stays labelled so. The held-out set has now been read, so it can no longer serve as a
+  held-out test; any further work on the extractor needs a new set.
 
 ## What it is
 

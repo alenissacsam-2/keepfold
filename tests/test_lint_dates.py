@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from test_home import _note
 
+from keepfold import taint
 from keepfold.lint import lint_report
 from keepfold.lint_dates import conflicts
 from keepfold.vault import Vault
@@ -47,6 +48,13 @@ def test_a_note_can_disagree_with_itself():
 def test_lint_reports_the_conflict_and_escapes_ids(root):
     _note(root, "notes", "one", {"title": "One"}, "The exam is on 2026-03-10.\n")
     _note(root, "notes", "two", {"title": "Two"}, "The exam is on 2026-03-12.\n")
-    found = [f for f in lint_report(Vault(root))[0] if f["kind"] == "date_conflict"]
+    with taint.pinned({"lint": {"date_conflicts": True}}):
+        found = [f for f in lint_report(Vault(root))[0] if f["kind"] == "date_conflict"]
     assert len(found) == 1
     assert "[[" in found[0]["detail"]
+
+
+def test_the_finding_is_off_by_default(root):
+    _note(root, "notes", "one", {"title": "One"}, "The exam is on 2026-03-10.\n")
+    _note(root, "notes", "two", {"title": "Two"}, "The exam is on 2026-03-12.\n")
+    assert not [f for f in lint_report(Vault(root))[0] if f["kind"] == "date_conflict"]
