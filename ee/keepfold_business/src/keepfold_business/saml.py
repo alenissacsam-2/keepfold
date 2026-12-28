@@ -12,7 +12,7 @@ A provider is one `saml:` entry in team.yaml (config.py checks it):
         cert_file: server/saml-firm.pem  # the IdP's signing certificate (PEM, inside the team root)
         email_attribute: http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress
         groups_attribute: http://schemas.microsoft.com/ws/2008/06/identity/claims/groups
-        domains: [firm.example]          # optional: emails allowed at first bind
+        domains: [firm.example]          # required: emails allowed at first bind
         email_trusted: true              # the IdP's email attribute counts as verified
 
 **Flow.** SP-initiated only. `start` sends an AuthnRequest by HTTP-Redirect and keeps its id in

@@ -9,7 +9,7 @@ A provider is one `oidc:` entry in team.yaml:
         client_id: keepfold
         client_secret_file: server/oidc-secret.txt      # optional; relative to the team root
         name: Firm sign-in                              # optional, shown on the sign-in page
-        domains: [firm.example]                         # optional: emails allowed at first bind
+        domains: [firm.example]                         # required: emails allowed at first bind
         groups_claim: groups  # optional: group sync
 
 Every call out (discovery, JWKS, the code exchange) goes through `kb/egress.fetch`.

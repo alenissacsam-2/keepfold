@@ -838,6 +838,7 @@ GOOD = {
     "entity_id": "https://idp.test/saml",
     "sso_url": "https://idp.test/sso",
     "cert_file": "server/saml-idp.pem",
+    "domains": ["firm.test"],
 }
 
 
@@ -882,6 +883,30 @@ def test_saml_ids_must_be_unique_and_saml_must_be_a_list():
     with pytest.raises(cfgmod.ConfigError):  # a wildcard Host would pick the audience
         cfgmod.from_dict({"saml": [GOOD], "hosts": ["*"]})
     assert cfgmod.from_dict({"saml": [GOOD], "hosts": ["team.firm.test"]}).saml
+
+
+def test_a_provider_without_allowed_domains_is_refused_naming_the_key():
+    oidc = {"issuer": "https://idp.test", "client_id": "kf"}
+    why = r"entry 1 has no allowed email domains.*domains:"
+    for bad in (
+        {"saml": [{**GOOD, "domains": []}]},
+        {"oidc": [oidc]},
+        {"oidc": [{**oidc, "domains": []}]},
+    ):
+        with pytest.raises(cfgmod.ConfigError, match=why):
+            cfgmod.from_dict(bad)
+    assert cfgmod.from_dict({"oidc": [{**oidc, "domains": ["firm.test"]}]}).oidc
+    assert cfgmod.from_dict({"oidc": [{"issuer": "https://idp.test"}]})  # not a provider: skipped
+
+
+def test_doctor_fails_a_provider_without_allowed_domains(tmp_path):
+    from keepfold_business import root as rootmod
+
+    (tmp_path / "team.yaml").write_text(
+        "hosts: [team.firm.test]\noidc:\n  - issuer: https://idp.test\n    client_id: kf\n", "utf-8"
+    )
+    row = rootmod.doctor_rows(tmp_path)[0]
+    assert row[0] == "FAIL" and "no allowed email domains" in row[2]
 
 
 def test_the_authnrequest_is_deflated_not_gzipped_and_escapes_what_it_carries(rig, idp):

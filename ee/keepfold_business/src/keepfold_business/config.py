@@ -62,10 +62,28 @@ def _check(c: TeamConfig) -> TeamConfig:
 
     webhooks.validate(c.webhooks)
     _check_saml(c.saml)
+    _check_sign_in_domains(c)
     _check_kms(c.backup_kms)
     if c.saml and any("*" in h for h in c.hosts):  # SAML's audience and ACS come from Host
         raise ConfigError("team.yaml: with saml, hosts must be exact names (no *)")
     return c
+
+
+def _check_sign_in_domains(c: TeamConfig) -> None:
+    """Refuse a sign-in provider (oidc or saml) with no allowed email domains: without the list,
+    any account at the provider may join. There is no opt-out; users are still added by an admin."""
+    for kind, entries in (("oidc", c.oidc), ("saml", c.saml)):
+        for i, e in enumerate(entries):
+            if kind == "oidc" and not (
+                isinstance(e, dict) and e.get("issuer") and e.get("client_id")
+            ):
+                continue  # an unusable oidc entry is skipped, not a provider (oidc.providers)
+            if not e.get("domains"):
+                raise ConfigError(
+                    f"team.yaml: {kind} entry {i + 1} has no allowed email domains. Set "
+                    f"`domains: [firm.example]` on it, or any account at the sign-in provider "
+                    f"could join the team server."
+                )
 
 
 def _check_network(c: TeamConfig) -> None:
