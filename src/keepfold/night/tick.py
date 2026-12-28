@@ -17,6 +17,7 @@ import types
 from pathlib import Path
 
 from keepfold.night import passes
+from keepfold.secret_rules import log_where
 
 log = logging.getLogger("keepfold.night")
 THREAD = "keepfold-app-night-tick"  # tests/conftest.py joins every `keepfold-app-*` thread
@@ -54,7 +55,8 @@ def queue(root: Path) -> bool:
         threading.Thread(
             target=passes.run_new, args=(_app(Path(root)),), name=THREAD, daemon=True
         ).start()
-    except Exception:  # noqa: BLE001
-        log.exception("night tick not started")
+    except Exception as e:  # noqa: BLE001
+        # no traceback: it quotes source lines and local paths
+        log.error("night tick not started: %s", log_where(e))
         return False
     return True

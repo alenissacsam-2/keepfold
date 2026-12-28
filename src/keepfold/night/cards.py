@@ -51,6 +51,7 @@ from keepfold import render, topics
 from keepfold.catalog import page_slug
 from keepfold.events import local_day
 from keepfold.night import record
+from keepfold.secret_rules import log_where
 from keepfold.textnorm import WORD_RE
 from keepfold.vault import VaultError, is_private, scan_secrets
 
@@ -337,7 +338,7 @@ def propose(vault, idx, t: topics.Tree, cards: list[dict], now=None) -> int:
     try:
         vault.write_text(vault.root / TITLES, json.dumps(data, ensure_ascii=False))
     except (VaultError, OSError) as e:  # the cards show ids until the next pass
-        log.warning("chat card titles not saved: %s", e)
+        log.warning("chat card titles not saved: %s", log_where(e))
     return n
 
 
