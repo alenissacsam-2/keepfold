@@ -117,6 +117,30 @@ def test_a_revoked_device_gets_no_new_bundle_and_its_unapplied_ones_are_refused(
         assert e.value.code == "device_not_enrolled"
 
 
+def test_a_revoked_device_that_missed_the_revoke_cannot_get_a_bundle_in(w, monkeypatch):
+    """B never pulls the new list, so it still writes (to a stale list); A and C refuse it."""
+    w.add("c", "Tablet")
+    kid_b, kid_c = _kid(w, "b"), _kid(w, "c")
+    w.sync("b")  # B learns of C
+    with w.on("a"):
+        pairing.revoke(w.vault("a"), w.relay, kid_b)
+    with w.on("b"):
+        edit(w.vault("b"), "note", "zebra", lambda t: t + "late from b\n")
+        monkeypatch.setattr(pairing, "sync_list", lambda v, f: dk.devices(v))  # no list pull
+        assert engine.sync_now(w.vault("b"), w.relay).sent == 1
+        monkeypatch.undo()
+    assert relay.bundle_seqs(w.relay, kid_b) == [1]
+    with w.on("c"):
+        pairing.sync_list(w.vault("c"), w.relay)  # every round starts by pulling the list
+        with pytest.raises(VaultError) as e:
+            bundle.open_bundle(w.vault("c"), w.relay, kid_b, 1, kid_c)
+        assert e.value.code == "bundle_signer"
+    for who in ("a", "c"):
+        r = w.sync(who)
+        assert r.applied == 0 and "late from b" not in page_text(w, who)
+    assert relay.bundle_seqs(w.relay, kid_b) == []  # a live device removed it
+
+
 def test_a_bundle_signed_by_a_revoked_device_is_not_opened(w):
     w.add("c", "Tablet")
     kid_a, kid_b = _kid(w, "a"), _kid(w, "b")
