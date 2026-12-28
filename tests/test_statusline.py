@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -46,3 +47,15 @@ def test_setup_writes_nothing_when_a_status_line_exists_or_the_file_is_bad(tmp_p
     with pytest.raises(ValueError):
         sl.setup(f, True)
     assert f.read_text(encoding="utf-8") == "{ // comment"
+
+
+def test_the_command_setup_yes_writes_only_the_fixture_home_with_a_backup(tmp_path):
+    settings = Path.home() / ".claude" / "settings.json"
+    assert settings.resolve().is_relative_to(tmp_path.resolve())  # never the real ~/.claude
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{"model": "opus"}', encoding="utf-8")
+    r = CliRunner().invoke(app, ["statusline", "--setup", "--yes"])
+    assert r.exit_code == 0 and "backup" in r.output, r.output
+    data = json.loads(settings.read_text(encoding="utf-8"))
+    assert data == {"model": "opus", "statusLine": {"type": "command", "command": sl.COMMAND}}
+    assert len(list(settings.parent.glob("settings.json.keepfold-*.bak"))) == 1
