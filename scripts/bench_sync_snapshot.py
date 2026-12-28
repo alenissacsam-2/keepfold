@@ -23,6 +23,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 from unittest import mock
@@ -42,7 +43,7 @@ from keepfold.vault import Vault  # noqa: E402
 DAYS = 180
 EVENTS_PER_DAY = 20
 EDITS = 50
-WORK = Path(os.environ.get("TMP") or "D:/tmp/pt/tmp") / "l34"
+WORK = Path(tempfile.gettempdir()) / "keepfold-l34"
 
 
 @contextlib.contextmanager
