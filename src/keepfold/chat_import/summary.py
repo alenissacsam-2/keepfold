@@ -158,7 +158,10 @@ class Chat:
 
     def turn(self, ts: str, text: str) -> None:
         """Add one user turn: its //tags, its question sentences, its first-person sentences,
-        and the page text it keeps (`_keep`)."""
+        and the page text it keeps (`_keep`). Keepfold's own prime text in the turn is cut first
+        (`chats.strip_own`), and a turn of nothing else is no turn."""
+        if text.strip() and not (text := chats.strip_own(text)):
+            return
         turn = _redacted(text)
         shown = turn[: chats.LINE_CHARS + 1]  # redact, then cut
         self._note_tags(ts, turn)
