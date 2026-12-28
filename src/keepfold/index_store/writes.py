@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import json
 import sqlite3
+from typing import TYPE_CHECKING
 
 from keepfold import index_cols
 from keepfold.index_cols import Derived, plain
@@ -69,6 +70,11 @@ def _text_columns(note: Note, d: Derived | None, fields: dict | None) -> tuple:
 class _WritesMixin(ConnectionHost):
     """The write transaction and the two page writers, `_put_page` and `_drop_page`."""
 
+    if TYPE_CHECKING:  # the peer mixins' methods this one calls (host.py: calls the other way)
+
+        def _fold_pos(self) -> int | None: ...
+        def _row(self, id: str, kind: str, title, fields: dict | str | None, body: str) -> dict: ...
+
     @contextlib.contextmanager
     def _tx(self):
         """One write transaction; nested calls join the outer one. The row map changes only
@@ -118,6 +124,7 @@ class _WritesMixin(ConnectionHost):
             self._apply_files(files)
 
     def _apply_rows(self, pending: dict) -> None:
+        assert self._rows is not None  # `_apply` calls this only with the rows loaded
         for id, ch in pending.items():
             state = DROPPED if ch is None else ch[0]
             if state == DROPPED:
@@ -131,6 +138,7 @@ class _WritesMixin(ConnectionHost):
                 self._marks[id] = state
 
     def _apply_rowids(self) -> None:
+        assert self._id_of_rowid is not None  # `_apply` calls this only with the map loaded
         for rowid, id in self._pending_rowids.items():
             if id is None:
                 self._id_of_rowid.pop(rowid, None)
@@ -306,7 +314,9 @@ class _WritesMixin(ConnectionHost):
     def _write_row(self, old: tuple | None, vals: tuple) -> int:
         """Insert the `pages` row, or update the old one in place; returns its rowid."""
         if old is None:
-            return self.db.execute(_INSERT_PAGE, vals).lastrowid
+            rowid = self.db.execute(_INSERT_PAGE, vals).lastrowid
+            assert rowid is not None  # an INSERT always sets it
+            return rowid
         self.db.execute(_UPDATE_PAGE, (*vals, old[0]))
         return old[0]
 

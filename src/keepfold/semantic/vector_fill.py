@@ -153,13 +153,19 @@ class _Pass:
     only: set[str] | None
     save: bool
     newest: bool
-    key: object  # the `_MEM` key; None for `fill_later`'s thread, which never replaces the copy
+    key: (
+        Path | tuple[Path, str] | None
+    )  # the `_MEM` key; None for `fill_later`'s thread, which never replaces the copy
     out: dict | None
     store_stamp: object = None  # the store stamp the copy was read at
     cache: dict = field(default_factory=dict)  # id -> (manifest, full, chunk starts, vectors)
-    stack: object = None  # the copy stacked into one matrix, or None to stack it again
-    conn: object = None  # the open store; None for a dry run or a store that would not open
-    need: object = None  # work_order.Need of a `newest` pass, loaded when its queues are ordered
+    stack: tuple | None = None  # the copy stacked into one matrix, or None to stack it again
+    conn: sqlite3.Connection | None = (
+        None  # the open store; None for a dry run or a store that would not open
+    )
+    need: work_order.Need | None = (
+        None  # work_order.Need of a `newest` pass, loaded when its queues are ordered
+    )
 
 
 @dataclass

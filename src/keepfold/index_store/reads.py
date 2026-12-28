@@ -6,12 +6,15 @@ import json
 import logging
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from . import consts, lazy
 from .consts import OPEN
 from .host import WritesHost
 from .lazy import LazyRow
+
+if TYPE_CHECKING:
+    from . import IndexStore
 
 log = logging.getLogger(__name__)
 
@@ -29,11 +32,13 @@ class _ReadsMixin(WritesHost):
             assert self._rows is not None
             return self._rows
 
-    def _row(self, id: str, kind: str, title, fields: dict | str, body: str) -> dict:
+    def _row(self, id: str, kind: str, title, fields: dict | str | None, body: str) -> dict:
         """One open page's row for `rows()`: with its body, or a LazyRow without it (`fields`:
         the stored JSON text, which a LazyRow decodes on first use, or the decoded dict)."""
         if self._lazy:
-            return LazyRow(self, id, kind, title, fields)
+            return LazyRow(
+                cast("IndexStore", self), id, kind, title, fields
+            )  # the mixin is part of one
         return {"kind": kind, "title": title, "fields": fields, "body": body}
 
     def _load_rows(self) -> None:
@@ -294,6 +299,7 @@ class _ReadsMixin(WritesHost):
 
     def _reload_rows(self) -> set[str]:
         """Read every row again; the ids of the old and the new maps."""
+        assert self._rows is not None  # callers hold the rows loaded
         old = set(self._rows) | set(self._marks)
         self._rows = None
         self._load_rows()
@@ -302,6 +308,7 @@ class _ReadsMixin(WritesHost):
 
     def _poll_gone(self, seen: int) -> set[str]:
         """Drop the pages other processes dropped since generation `seen`."""
+        assert self._rows is not None  # callers hold the rows loaded
         changed: set[str] = set()
         for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
             changed.add(id)
@@ -318,6 +325,7 @@ class _ReadsMixin(WritesHost):
 
     def _poll_written(self, seen: int) -> set[str]:
         """Take in the pages other processes wrote since generation `seen`."""
+        assert self._rows is not None  # callers hold the rows loaded
         changed: set[str] = set()
         body_col = "''" if self._lazy else "body"
         for r in self.db.execute(

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-
-from ruamel.yaml.comments import CommentedMap
+from typing import Any
 
 __all__ = [
     "Note",
@@ -22,7 +21,7 @@ class Note:
     path: Path
     kind: str
     id: str
-    fields: CommentedMap
+    fields: dict[str, Any]  # CommentedMap from a file, a plain dict from the index
     body: str
 
 

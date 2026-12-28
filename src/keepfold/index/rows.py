@@ -38,7 +38,7 @@ class _Rows(Mapping):
             raise KeyError(id)
         return row
 
-    def get(self, id: str, default=None):
+    def get(self, id: object, default=None, /):
         """The row of `id`, or `default` when it is gone or withheld."""
         row = self._data().get(id)
         return default if row is None or id in self._ix._withheld else row

@@ -131,7 +131,7 @@ class _RankingMixin(ViewHost):
             ids, held = self._ids_of(fetched), self._withheld
             ranked = (
                 sorted(
-                    ((s, ids.get(r), r) for r, s in fetched if ids.get(r) not in held),
+                    ((s, ids[r], r) for r, s in fetched if ids[r] not in held),
                     key=lambda x: x[:2],
                 )
                 if all(r in ids for r, _ in fetched)

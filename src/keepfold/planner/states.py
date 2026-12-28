@@ -8,6 +8,7 @@ day, and the small rules several views share (what counts as due, ready or fresh
 from __future__ import annotations
 
 import time as clock
+from collections.abc import Mapping
 from datetime import date
 
 from keepfold import flags, levels
@@ -153,7 +154,7 @@ def is_due(st, day: str) -> bool:
     )
 
 
-def is_ready(state: str | None, concept, states: dict) -> bool:
+def is_ready(state: str | None, concept, states: Mapping) -> bool:
     """Ready to learn: not yet learned (not Solid, not Needs refresh) and every prerequisite
     of the catalog entry `concept` is Solid or has SOLID_PASS_DAYS pass days (unlocking needs
     "learned", not the gap-checked "retained", so the sprint never waits a week). Shared by

@@ -7,7 +7,9 @@ import logging
 import sqlite3
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from keepfold import callgate, seams
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault
@@ -20,6 +22,12 @@ log = logging.getLogger(__name__)
 
 class _ScannerMixin(ScannerHost):
     """The scan thread and the page-file listing."""
+
+    if TYPE_CHECKING:  # the sync mixin's method this one calls (host.py: calls the other way)
+
+        def sync(
+            self, catalog, paths: Iterable[Path] | None = None, outside: tuple | None = None
+        ) -> set[str]: ...
 
     # ---- the background scan for outside edits ----------------------------------------
 

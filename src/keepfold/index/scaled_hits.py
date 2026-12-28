@@ -43,7 +43,8 @@ class ScaledHits(Mapping):
         )
         self._top: float | None = None  # -bm25 of the best visible hit; 0.0 when there is none
         self._full: dict[str, float] | None = None
-        self._sorted_rows = self._at = None
+        self._sorted_rows: np.ndarray | None = None  # the rows sorted, and where each came from
+        self._at: np.ndarray | None = None
 
     # ---- the best hits first ---------------------------------------------------------------------
 
@@ -114,6 +115,7 @@ class ScaledHits(Mapping):
         if self._sorted_rows is None:
             order = np.argsort(self._rows, kind="stable")
             self._sorted_rows, self._at = self._rows[order], order
+        assert self._sorted_rows is not None and self._at is not None  # set just above
         k = int(np.searchsorted(self._sorted_rows, r))
         return int(self._at[k]) if k < len(self._rows) and self._sorted_rows[k] == r else None
 
@@ -125,9 +127,11 @@ class ScaledHits(Mapping):
         return -float(self._b[k]) / self.top
 
     def __contains__(self, page_id: object) -> bool:
+        if not isinstance(page_id, str):
+            return False
         try:
-            self[page_id]  # type: ignore[index]
-        except KeyError, TypeError:
+            self[page_id]
+        except KeyError:
             return False
         return True
 

@@ -6,6 +6,7 @@ other way round. Chat uses it to pull in related pages."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from keepfold import seams
 from keepfold.index import Index, aliases
@@ -32,7 +33,7 @@ MENTIONED_BY = 8  # the pages saying a page's name that count as linked, best BM
 _WORD = re.compile(rf"[\w{MARKS}-]+")
 
 
-def _names(id: str, title: str, also: list[str] = ()) -> list[tuple[str, ...]]:
+def _names(id: str, title: str, also: Sequence[str] = ()) -> list[tuple[str, ...]]:
     """The words a page is named by in other pages' text: its title without a trailing
     "(…)" ("Paper (PDF)" is said "Paper") and an id with a hyphen and a letter; a one-word
     name only of 5+ characters. A plain-name mention counts as a link: `also` (its `aliases:`) are
@@ -99,7 +100,7 @@ def _page_names(index: Index, page_id: str) -> list[tuple[str, ...]]:
     return _names(page_id, page["title"], aliases(page["fields"]))
 
 
-def _first_word(text: str) -> str:
+def _first_word(text: str) -> str | None:
     return (m := _WORD.search(text.lower())) and m[0]
 
 
