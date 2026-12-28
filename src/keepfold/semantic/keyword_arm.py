@@ -84,6 +84,8 @@ def _marks(text: str, loose: bool = False) -> str:
     text = normalize_for_search((text or "").lower())
     tokens = set(WORD_RE.findall(text))
     roman = len(_HINDUSTANI & tokens) >= (1 if loose else 2) or query_words.roman_urdu(tokens)
+    # one typed Latin word may be Hindustani too (its 3-letter key still needs a word no page has)
+    roman = roman or len(tokens) == 1 and text.isascii()
     marks = translit.KEY_MARK if roman else ""
     if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2:
         marks += translit.ARABIC_MARK
@@ -178,7 +180,7 @@ def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tu
     kept = [
         (m, k)
         for m, k in keys
-        if len(k) >= translit.KEY_SURE or len(k) == translit.KEY_MIN and unseen
+        if len(k) >= translit.KEY_SURE or len(k) == translit.KEY_MIN and (unseen or script)
     ]
     terms += [f'{PHON_SCRIPT} : "{m}{k}"' for m, k in kept if m == translit.KEY_MARK]
     arabic = [k for m, k in kept if m == translit.ARABIC_MARK]

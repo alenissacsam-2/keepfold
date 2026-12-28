@@ -47,8 +47,10 @@ def run(key: str) -> dict:
             bs.semantic.vectors(idx, embed, len(embed(["x"])[0]))
         rank(idx, "warm up", embed)
         return {
-            "q": {q["id"]: {"top": rank(idx, q["q"], embed), "rel": list(q["rel"]), "cat": q["cat"]}
-                  for q in queries},
+            "q": {
+                q["id"]: {"top": rank(idx, q["q"], embed), "rel": list(q["rel"]), "cat": q["cat"]}
+                for q in queries
+            },
             "t": {t["id"]: {"top": rank(idx, t["q"], embed), "decoy": t["decoy"]} for t in traps},
         }
 
@@ -72,9 +74,11 @@ def cmp(before: dict, after: dict, which: str) -> None:
         mean, lb, ub = boot(d)
         fb = sum(r["decoy"] in r["top"] for r in b["t"].values())
         fa = sum(r["decoy"] in r["top"] for r in a["t"].values())
-        print(f"{key} {which} n={len(ids)} R@5 {sum(hit(b, i) for i in ids)/len(ids):.3f} -> "
-              f"{sum(hit(a, i) for i in ids)/len(ids):.3f} gain {mean:+.3f} [{lb:+.3f}, {ub:+.3f}] "
-              f"traps {fb} -> {fa} ({fa - fb:+d}, all 20)")
+        print(
+            f"{key} {which} n={len(ids)} R@5 {sum(hit(b, i) for i in ids) / len(ids):.3f} -> "
+            f"{sum(hit(a, i) for i in ids) / len(ids):.3f} gain {mean:+.3f} [{lb:+.3f}, {ub:+.3f}] "
+            f"traps {fb} -> {fa} ({fa - fb:+d}, all 20)"
+        )
 
 
 if __name__ == "__main__":
@@ -86,6 +90,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.cmd == "run":
         Path(a.files[0]).write_text(
-            json.dumps({k: run(k) for k in a.models.split(",")}, ensure_ascii=False), "utf-8")
+            json.dumps({k: run(k) for k in a.models.split(",")}, ensure_ascii=False), "utf-8"
+        )
     else:
         cmp(*(json.loads(Path(f).read_text("utf-8")) for f in a.files[:2]), a.half)
