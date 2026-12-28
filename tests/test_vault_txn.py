@@ -3,6 +3,7 @@ after a crash, and the multi-page operations (relink, catalog merge and friends)
 
 import itertools
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -267,7 +268,7 @@ def test_a_journal_line_without_b_is_unsound_not_a_wedge(vault):
         {"p": "inbox.md", "b": -1, "m": 1},
         {"p": "inbox.md", "b": 0, "m": 1},
         {"p": "inbox.md", "b": True, "m": 1},
-        {"p": "inbox.md", "b": 1, "m": -5},
+        {"p": "inbox.md", "b": 1, "m": -(1 << 70)},
         {"p": "inbox.md", "b": 1, "m": 1 << 70},
     ],
 )
@@ -282,3 +283,55 @@ def test_a_journal_line_with_a_field_out_of_range_is_unsound_not_a_wedge(vault, 
         pass
     assert not (vault.root / TXN_DIR).exists() and snapshot(vault.root) == before
     assert len(list((vault.root / ".keepfold").glob("journal.jsonl.damaged-*"))) == 1
+
+
+@pytest.mark.parametrize("b", [None, 1])
+def test_a_journal_line_naming_a_folder_is_unsound_not_a_wedge(vault, b):
+    """SECREV7 M2: `{"p": "notes", "b": null}` passed `_sound`, and `_roll_back` could not remove
+    the folder on any lock: the vault stayed wedged. A folder, or a file as a parent, is no
+    page: the line is set aside."""
+    (vault.root / "notes").mkdir(exist_ok=True)
+    (vault.root / "inbox.md").write_text("x", encoding="utf-8")
+    before = snapshot(vault.root)
+    (vault.root / TXN_DIR).mkdir(parents=True)
+    (vault.root / TXN_DIR / "1.bin").write_bytes(b"x")
+    lines = [{"p": "notes", "b": b, "m": 1 if b else None}, {"p": "inbox.md/a.md", "b": None}]
+    (vault.root / TXN_DIR / "journal.jsonl").write_text(
+        "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+    )
+    with vault.lock():
+        pass
+    assert not (vault.root / TXN_DIR).exists() and snapshot(vault.root) == before
+    assert (vault.root / "notes").is_dir()
+    assert len(list((vault.root / ".keepfold").glob("journal.jsonl.damaged-*"))) == 1
+
+
+def test_a_page_dated_before_1970_is_restored(vault):
+    """SECREV7 L2: a negative saved date was unsound, so the half-written page stayed."""
+    page = vault.root / "inbox.md"
+    page.write_text("old", encoding="utf-8")
+    os.utime(page, ns=(-5_000_000_000, -5_000_000_000))
+    before = page.stat().st_mtime_ns
+    with pytest.raises(RuntimeError), vault.transaction():
+        vault._atomic_write(page, "new")
+        raise RuntimeError("crash")
+    assert page.read_text(encoding="utf-8") == "old"
+    assert page.stat().st_mtime_ns == before
+
+
+def test_a_journal_copy_that_is_a_link_is_not_followed(vault, tmp_path):
+    """SECREV7 L6: `1.bin` as a link to a file outside the vault was written into the page."""
+    secret = tmp_path / "secret.txt"
+    secret.write_text("secret", encoding="utf-8")
+    (vault.root / TXN_DIR).mkdir(parents=True)
+    try:
+        (vault.root / TXN_DIR / "1.bin").symlink_to(secret)
+    except OSError:
+        pytest.skip("no symlink right here")
+    (vault.root / "notes").mkdir(exist_ok=True)
+    (vault.root / "notes" / "a.md").write_text("mine", encoding="utf-8")
+    line = {"p": "notes/a.md", "b": 1, "m": 0}
+    (vault.root / TXN_DIR / "journal.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    with vault.lock():
+        pass
+    assert (vault.root / "notes" / "a.md").read_text(encoding="utf-8") == "mine"

@@ -25,10 +25,11 @@ log = logging.getLogger(__name__)
 
 # Bounds on what a note body can cost (it is untrusted text): a clause longer than MAX_CLAUSE
 # characters is no statement, a page gives its first MAX_EDGES edges, and a group of more than
-# MAX_NODES nodes is not searched for a cycle (V rounds over E edges).
+# MAX_NODES nodes or MAX_GROUP_EDGES edges is not searched for a cycle (V rounds over E edges).
 MAX_CLAUSE = 300
 MAX_EDGES = 200
 MAX_NODES = 1000
+MAX_GROUP_EDGES = 20_000  # edges of one group: V rounds over E, and E sums over every page
 
 _SENT = re.compile(r"(?<=\.)\s+|[\n;]+")
 _WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
@@ -150,7 +151,7 @@ def statements(page: str, body: str) -> list[tuple]:
 def _cycle(edges: list[tuple]) -> list[tuple] | None:
     """One negative cycle of `edges` (Bellman-Ford from a virtual source), or None."""
     nodes = {x for e in edges for x in e[:2]}
-    if len(nodes) > MAX_NODES:
+    if len(nodes) > MAX_NODES or len(edges) > MAX_GROUP_EDGES:
         log.info("lint_dates: a group of %d dated events is too big to check", len(nodes))
         return None
     dist = dict.fromkeys(nodes, 0)
@@ -203,3 +204,13 @@ def conflicts(notes: Iterable[tuple[str, str]]) -> list[list[str]]:
             out.append(sorted({e[3] for e in cyc}))
             group = [e for e in group if e is not cyc[0]]
     return sorted({tuple(c) for c in out})
+
+
+def test_a_group_with_too_many_edges_is_not_searched():
+    """SECREV7 L4: edges per group were unbounded (V rounds x E, summed over every page)."""
+    from keepfold import lint_dates
+
+    cycle = [("a", "b", -1, "p"), ("b", "a", 0, "p")]
+    assert lint_dates._cycle(cycle) is not None
+    many = cycle + [("a", "b", 5, "p")] * lint_dates.MAX_GROUP_EDGES
+    assert lint_dates._cycle(many) is None

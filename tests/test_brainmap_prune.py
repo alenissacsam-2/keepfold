@@ -107,6 +107,19 @@ def test_a_crowd_of_equal_rows_is_searched_dense(monkeypatch):
     _same(neighbours._knn(x, 4, pruned=True), _dense(x, 4), x)
 
 
+def test_a_big_stragglers_cell_does_not_turn_pruning_off(monkeypatch):
+    """SECREV7 L3: the stragglers' cell is 5% of the rows, over the cap from 82k rows on, which
+    sent every such vault to the dense path. It does not count, and `_merge` splits its
+    products to MERGE_ENTRIES, with the same neighbours."""
+    x = _clustered(6000, seed=2)
+    monkeypatch.setattr(prune, "STRAGGLE", 0.5)  # a stragglers' cell of 3000 rows
+    monkeypatch.setattr(neighbours, "PRUNE_MAX_CELL", 700)
+    monkeypatch.setattr(neighbours, "MERGE_ENTRIES", 100_000)
+    got = neighbours._knn_pruned(x, 4)
+    assert got is not None
+    _same(got, _dense(x, 4), x)
+
+
 def test_a_matrix_with_a_non_finite_entry_is_searched_dense(monkeypatch):
     x = _clustered(2000, seed=8)
     x[17, 3] = np.nan

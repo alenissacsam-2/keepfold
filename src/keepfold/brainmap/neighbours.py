@@ -68,6 +68,9 @@ def _knn_rows(
 CHUNK = 512  # columns a chunk of `_best`'s first pass
 PRUNE_MIN = 16384  # rows from which the pruned searches (near table, bridges) are tried
 PRUNE_MAX_CELL = 4096  # a pruned search with a bigger cell goes dense (a cell's product is cell^2)
+# the entries of one matrix product of a pruned search (64 MB of float32): `_merge` takes a big
+# cell, the stragglers' (5% of the rows), a block of rows at a time
+MERGE_ENTRIES = 1 << 24
 PRUNE_GIVE_UP = 0.6  # a pruned search that has to do more than this share of the dense one stops
 SPARSE = 0.05  # a block with more than this share of its entries at or above its rows' k-th best
 # is searched by k argmax passes, not entry by entry
@@ -238,7 +241,9 @@ def _knn_pruned(x: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray] | None:
     if not prune.usable(x):
         return None
     cells = prune.make_cells(x, _cell_count(n))
-    if cells.size.max() > PRUNE_MAX_CELL:  # a crowd of equal rows: one product would be cell^2
+    # a crowd of equal rows: one product would be cell^2. The last cell holds the stragglers, 5%
+    # of the rows at any size of vault: it does not count, `_merge` splits its products
+    if cells.size[:-1].max(initial=0) > PRUNE_MAX_CELL:
         return None
     xh, norm = prune.unit_rows(x)
     job = _Pruned(x[cells.order], xh, norm, cells, k)  # the rows by cell: a cell is a slice
@@ -315,6 +320,11 @@ def _merge(a, b, cols, at, best: tuple, *, same: bool, k: int) -> None:
     """Fold the best of `a @ b.T` (columns named `cols`, ascending) into the running best of the
     rows `at`; in the cell's own, a row is not its own neighbour. Of a block, a row can only take
     entries at or above its k-th best, so a block that has few is searched by entry."""
+    step = max(1, MERGE_ENTRIES // max(1, len(b)))
+    if len(a) > step:  # rows are independent: the same result a block at a time
+        for s in range(0, len(a), step):
+            _merge(a[s : s + step], b, cols, at[s : s + step], best, same=same, k=k)
+        return
     m = a @ b.T
     if same:
         m[np.arange(len(at)), at] = -np.inf
