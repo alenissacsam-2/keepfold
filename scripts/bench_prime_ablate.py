@@ -16,8 +16,9 @@ are present in the prime text):
 
 An arm is a switch applied around `Keepfold._prime_select` (never product code): `full`, `-A+B`
 (blocks headed A and B are not put: the budget they would have used stays free), `prune:T` (after
-selection, list lines whose lexical surprise is below T are dropped). One ingest per world serves
-every arm: each arm asks the dry prime (`_prime_select(save=False)`), which writes nothing.
+selection, list lines whose lexical surprise is below T are dropped), `topics` (L33, prereg
+docs/benchmarks/prereg/L33.md: the Related ids lead with each clause's own top hit). One ingest per
+world serves every arm: each arm asks the dry prime (`_prime_select(save=False)`), which writes nothing.
 
     uv run python scripts/bench_prime_ablate.py run --bench loop --split fit --out R.json
     uv run python scripts/bench_prime_ablate.py census --bench memlife --worlds DIR
@@ -56,7 +57,7 @@ EQUIV = 0.01  # a block whose removal moves coverage by less than this "changes 
 
 def parse_arm(spec: str) -> tuple[frozenset[str], float | None]:
     """`full`, `-Head+Head2` or `prune:T` as (heads removed, prune threshold)."""
-    if spec == "full":
+    if spec in ("full", "topics"):
         return frozenset(), None
     if spec.startswith("prune:"):
         return frozenset(), float(spec[6:])
@@ -75,6 +76,7 @@ class Switch:
 
     heads: frozenset[str] = frozenset()
     prune: float | None = None
+    topics: bool = False
     census: Counter = Counter()
 
 
@@ -125,15 +127,63 @@ def _pruned(parts: list[str], core, prompt: str, tau: float) -> list[str]:
     return out
 
 
+CLAUSE_RE = re.compile(r"[;?!\n\u0964\u06d4\u3002\u061f]+|\.\s+|\s+and\s+")
+MAX_CLAUSES = 3
+
+
+def clauses(prompt: str) -> list[str]:
+    """The prompt's topic clauses (L33): split at sentence breaks and ` and `; a clause with
+    fewer than 2 content stems is dropped; at most MAX_CLAUSES."""
+    from keepfold.prime import matching
+
+    parts = [c.strip() for c in CLAUSE_RE.split(prompt)]
+    return [c for c in parts if len(matching.stems(c)) >= 2][:MAX_CLAUSES]
+
+
+def _topic_ids(core, p, ids: list[str]) -> list[str]:
+    """`ids` led by the top eligible hit of each clause, cut to len(ids); `ids` when the prompt
+    has under 2 clauses."""
+    from keepfold import semantic, topics
+    from keepfold.tools.limits import PRIME_POOL
+
+    cl = clauses(p.prompt)
+    if len(cl) < 2:
+        return ids
+    leads: list[str] = []
+    for c in cl:
+        hits = semantic.search(core.index, c, PRIME_POOL, 1, quiet=p.quiet, save=False)[0]
+        for h in hits:
+            n = p.notes.get(h["id"])
+            if (
+                n
+                and not topics.is_hub(n)
+                and n["kind"] != "me"
+                and h["id"] not in p.xs["mute"]
+                and h["id"] not in p.shown
+                and h["id"] not in leads
+            ):
+                leads.append(h["id"])
+                break
+    return list(dict.fromkeys(leads + ids))[: len(ids)]
+
+
 def install() -> None:
     """Wrap `Keepfold._prime_select` and the budget putter (idempotent)."""
     from keepfold import prime
     from keepfold.prime import budget
+    from keepfold.tools import prime_blocks
     from keepfold.tools.keepfold import Keepfold
 
     if getattr(Keepfold, "_ablate_installed", False):
         return
     real_putter, real_select = budget.putter, Keepfold._prime_select
+    real_related = prime_blocks.related_ids
+
+    def related(core, p):
+        ids = real_related(core, p)
+        return _topic_ids(core, p, ids) if Switch.topics else ids
+
+    prime_blocks.related_ids = related
 
     def putter(parts, left):
         put = real_putter(parts, left)
@@ -163,10 +213,11 @@ def install() -> None:
 @contextlib.contextmanager
 def arm(spec: str):
     Switch.heads, Switch.prune = parse_arm(spec)
+    Switch.topics = spec == "topics"
     try:
         yield
     finally:
-        Switch.heads, Switch.prune = frozenset(), None
+        Switch.heads, Switch.prune, Switch.topics = frozenset(), None, False
 
 
 def ids_in(context: str) -> set[str]:
@@ -219,7 +270,33 @@ def _in_split(i: int, split: str) -> bool:
     return split == "all" or (i % 2 == 0) == (split == "fit")
 
 
-def run_bench(arms: list[str], split: str) -> dict[str, dict]:
+def pair_units(qs: list[dict]) -> list[dict]:
+    """L33's constructed two-topic probe: single-gold questions, per language sorted by id and
+    shuffled (seed 0), taken in consecutive pairs with distinct gold, prompt `a ; b`."""
+    by_lang: dict[str, list[dict]] = {}
+    for q in sorted(qs, key=lambda q: q["id"]):
+        gold = [i for i, r in q["rel"].items() if r == 2]
+        if len(gold) == 1:
+            by_lang.setdefault(q.get("lang", ""), []).append({**q, "gold": gold[0]})
+    rng, out = random.Random(0), []
+    for lang in sorted(by_lang):
+        xs = by_lang[lang]
+        rng.shuffle(xs)
+        for a, b in zip(xs[0::2], xs[1::2], strict=False):
+            if a["gold"] != b["gold"]:
+                out.append(
+                    {
+                        "id": f"{a['id']}+{b['id']}",
+                        "q": f"{a['q']} ; {b['q']}",
+                        "lang": lang,
+                        "g1": a["gold"],
+                        "g2": b["gold"],
+                    }
+                )
+    return out
+
+
+def run_bench(arms: list[str], split: str, pairs: bool = False) -> dict[str, dict]:
     """{arm: {unit: ...}} over the search bench vault, bm25 only."""
     import bench_search as bs
 
@@ -244,7 +321,7 @@ def run_bench(arms: list[str], split: str) -> dict[str, dict]:
             with bs.patched(None):
                 k = Keepfold(Vault(Path(tmp) / "vault"))
                 k.sessions.clock = lambda: bs.NOW
-                return _ask_all(k, qs, arms)
+                return _ask_pairs(k, pair_units(qs), arms) if pairs else _ask_all(k, qs, arms)
         finally:
             semantic.load_embedder = old
             del idx
@@ -258,7 +335,28 @@ def _ask_all(k, qs: list[dict], arms: list[str]) -> dict[str, dict]:
         for a in arms:
             with arm(a):
                 ctx = "\n\n".join(k._prime_select(q["q"], save=False)[0])
-            out[a][q["id"]] = {"cov": len(gold & ids_in(ctx)) / len(gold), "chars": len(ctx)}
+            out[a][q["id"]] = {
+                "cov": len(gold & ids_in(ctx)) / len(gold),
+                "chars": len(ctx),
+                "lang": q.get("lang", ""),
+            }
+    return out
+
+
+def _ask_pairs(k, units: list[dict], arms: list[str]) -> dict[str, dict]:
+    """Two-topic probe: cov = the second topic's gold named (decisive), cov1 = the first's."""
+    out: dict[str, dict] = {a: {} for a in arms}
+    for u in units:
+        for a in arms:
+            with arm(a):
+                ctx = "\n\n".join(k._prime_select(u["q"], save=False)[0])
+            named = ids_in(ctx)
+            out[a][u["id"]] = {
+                "cov": float(u["g2"] in named),
+                "cov1": float(u["g1"] in named),
+                "chars": len(ctx),
+                "lang": u["lang"],
+            }
     return out
 
 
@@ -350,18 +448,19 @@ def bootstrap(diffs: list[float]) -> tuple[float, float, float]:
     return statistics.fmean(diffs), means[int(0.025 * BOOT_DRAWS)], means[int(0.975 * BOOT_DRAWS)]
 
 
-def compare(res: dict[str, dict], arm_name: str) -> dict:
-    """`arm_name` against `full` on the units both have: coverage diff and its bounds, chars."""
+def compare(res: dict[str, dict], arm_name: str, key: str = "cov", lang: str | None = None) -> dict:
+    """`arm_name` against `full` on the units both have (of one language, if given): the `key`
+    diff and its bounds, chars."""
     a, f = res[arm_name], res["full"]
-    keys = sorted(set(a) & set(f))
-    d = [a[k]["cov"] - f[k]["cov"] for k in keys]
+    keys = sorted(k for k in set(a) & set(f) if lang is None or f[k].get("lang") == lang)
+    d = [a[k][key] - f[k][key] for k in keys]
     mean, lo, hi = bootstrap(d)
     chars_f = statistics.fmean(f[k]["chars"] for k in keys)
     chars_a = statistics.fmean(a[k]["chars"] for k in keys)
     return {
         "n": len(keys),
-        "full_cov": statistics.fmean(f[k]["cov"] for k in keys),
-        "arm_cov": statistics.fmean(a[k]["cov"] for k in keys),
+        "full_cov": statistics.fmean(f[k][key] for k in keys),
+        "arm_cov": statistics.fmean(a[k][key] for k in keys),
         "diff": mean,
         "lo": lo,
         "hi": hi,
@@ -384,6 +483,14 @@ def report(paths: list[Path]) -> None:
                     f"cov {c['full_cov']:.3f}->{c['arm_cov']:.3f} chars {c['chars_change']:+.1%}"
                     + ("  NOOP" if c["lo"] >= -EQUIV and c["hi"] <= EQUIV else "")
                 )
+                if "cov1" in res[name][next(iter(res[name]))]:
+                    c = compare(res, name, "cov1")
+                    print(f"{'':42s} cov1 diff {c['diff']:+.4f} [{c['lo']:+.4f},{c['hi']:+.4f}]")
+                langs = Counter(r.get("lang") for r in res["full"].values())
+                for lg, n in sorted(langs.items()):
+                    if lg and n >= 10:
+                        c = compare(res, name, lang=lg)
+                        print(f"{'':42s} {lg:4s} n={n} diff {c['diff']:+.4f} [{c['lo']:+.4f}]")
 
 
 def table(folder: Path) -> None:
@@ -422,6 +529,7 @@ def main(argv=None) -> int:
         p.add_argument("--worlds", type=Path, action="append", default=[])
         p.add_argument("--limit-worlds", type=int, default=0)
         p.add_argument("--arms", default="full")
+        p.add_argument("--pairs", action="store_true", help="bench: the L33 two-topic probe")
         p.add_argument("--out", type=Path)
     t = sub.add_parser("table")
     t.add_argument("folder", type=Path)
@@ -440,7 +548,7 @@ def main(argv=None) -> int:
     if args.bench == "loop":
         res = run_loop(arms, args.split)
     elif args.bench == "bench":
-        res = run_bench(arms, args.split)
+        res = run_bench(arms, args.split, args.pairs)
     else:
         res = run_memlife(arms, world_files(args.worlds, args.split, args.limit_worlds))
     if args.cmd == "census":
