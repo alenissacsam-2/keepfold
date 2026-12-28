@@ -10,6 +10,7 @@ import json
 import math
 import random
 import sys
+import tempfile
 from pathlib import Path
 
 THEMES = {
@@ -310,7 +311,7 @@ def report(d: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=["gen", "local", "blind", "report"])
-    ap.add_argument("--dir", default="D:/tmp/pt/l51")
+    ap.add_argument("--dir", default=str(Path(tempfile.gettempdir()) / "keepfold-l51"))
     a = ap.parse_args()
     dd = Path(a.dir)
     {"gen": gen, "local": local, "blind": blind, "report": report}[a.step](dd)
