@@ -431,3 +431,29 @@ After: the 2 flags are both false: a quiz option fragment in an imported chat, a
 Decision: PASS on the fixture bars and the false-flag-rate bar; the fix ships (product code, tests `tests/test_night_nli_machine.py`, one line in `docs/GUIDE.md`). Commits: fixture and prereg `9a513a1f`, fix `00cd1c72`, row labels `eff9fae4`.
 
 Deviations and limits: the rules were developed on this vault copy's own flags (no held-out vault), so the 0.36 is a development number. The plan-row category showed only on the first run that read every page (the first run stopped at its deadline with 1,055 pages unread); machine fixture cases for the vault shapes (hubs, link rows, quoted prompts, cut citations, plan rows, dated rows, tags; 25 of 47 pairs) and 2 true cases with a row label were added to the fixture after that run, so the fixture bar is the pre-registered one only for the first 22 machine pairs and 13 true pairs. One labeller, not the owner. Copy: browse, raw, private files, the capture inbox and `.keepfold` left out; previous contradiction events and clicks removed from the copy; caps lifted in memory by the driver; copies and samples deleted after, counts only here.
+## L19: loop fire rate, rule protocol, stale-answer probe (28 Dec 2026): PASS on all bars
+
+Pre-registered in `docs/benchmarks/prereg/L19.md`; run with `uv run pytest tests/exp_l19.py -n 0 -s`
+(fixtures only, `FakeEmbed`). No product code changed.
+
+| Part | Measure | Result | Bar |
+|---|---|---|---|
+| A2 loops | false fires on 50 unrelated prompts | 0 of 50 (0%) | <= 10%: PASS |
+| A2 loops | its own loop fires on a relevant prompt | 25 of 30 (83%) | >= 70% (mine, no source number): PASS |
+| A2 loops | loop-line precision, 80+20 prompts | 25 of 25 (100%), 0 wrong-loop lines | no bar |
+| A2 loops | 20 near-miss prompts (one shared word) | 0 fire | info |
+| M-1 rules | covered prompts correct (50) | 50 of 50 (100%) | >= 90%: PASS |
+| M-1 rules | ambiguous prompts UNKNOWN (50) | 48 of 50 (96%) | >= 90%: PASS |
+| M-1 rules | `moment` p95 / median | 0.02 ms / 0.012 ms | < 10 ms: PASS |
+| J-C stale | claimed cases (8 chat restatements, 1 revised goal, 1 superseded decision) with the old answer first | 0 of 10 on recall, 0 of 10 on prime | 0: PASS |
+
+Notes. The 5 missed loops (gym, dentist, scholarship, slides, mortgage) are prompts that hold fewer than
+two of the title's derived cue words ("my gym membership expires" lacks "renew"/"march"): the rule
+needs two cues by design. The two ambiguous prompts that got a moment ("hello, can you teach me
+sorting" is teach; "hello, I'm stuck" is clarify) are mixed greetings; the labels were set before the
+run and are kept. Stale probe: recall puts the newer own statement first in all 8 chat cases; prime
+does not serve chat pages, so those cells read "absent". The revised goal serves only the new line.
+The superseded decision shows in the same top recall hit as the new one, and prime lists the new
+decision before the old (330 before 430 characters in): the old one is not hidden. Unclaimed cases:
+a paraphrase ("I moved to Pune" vs "where do I stay") finds neither page; a newer AI-written page
+does not outrank the user's older line's page (the older chat page is second, not first-by-error).
