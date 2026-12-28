@@ -21,6 +21,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - `keepfold forget --dry-run` lists every place a forget would change and changes nothing.
 - The crash screen has a Copy crash report button.
 - `study: {bisect: true}` (off by default): a wrong answer on a question that rests on several concepts is narrowed to the one weak concept with a few short probe questions.
+- `study: {holdout: true}` (off by default): a memory holdout keeps some concepts out of Today and the due notice, and `keepfold study holdout` prints how well they are recalled against the scheduled ones.
+- Watched folders have an Include images option (off by default) for their documents.
+- Roo Code in VS Code is a connection target, next to Cline.
+- Date search reads last-year and month-ending words in Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Konkani, Gujarati and Sinhala, and month names in Thai, Burmese, Khmer and Arabic (machine drafts; corrections welcome).
 
 ### Changed
 
@@ -48,6 +52,9 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - `keepfold devices approve` refuses early when the joining computer runs an older Keepfold format than this vault, and says why.
 - Sync accepts a far-ahead device clock once and names the device, how far ahead it is and the command to fix it.
 - The Bot ends an idle review after 15 minutes; `//fact`, `//pref`, `//forget` lines and bare web addresses are notes, never answers.
+- Today's 5 orders contradiction pairs by how much each line's AI app is used (a tie-break inside the tier only).
+- The update check is off by default; a setting you saved is kept.
+- A background embedding run started by a search does not start on battery.
 - A single line sent to the brain's MCP socket can be at most 8 MiB (the largest legal call still fits).
 - The meaning-search library (fastembed) is pinned to its 0.x line.
 - A name lookup in web fetch stops after 5 seconds and says so in plain words.
@@ -72,10 +79,14 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A failed resume in the fold cache no longer double counts on the next call.
 - A study bisect retry neither skips a step it already consumed nor repeats its first probe lines.
 - After a forget, a question asked about the forgotten words no longer writes them back into the recall log (the Home feed showed it), and a turn said in an app chat no longer writes them into the live chat log; both now show `[forgotten]`.
+- A forgotten word no longer survives in a page name, on this computer or on the other one; a forget renames such a page and its links.
+- A sync conflict copy no longer travels to the other computer as a page.
+- `verify-forgotten` checks a multi-word string as a phrase, so the words appearing separately in the index no longer count as a copy.
 - The night harvests no longer read Keepfold's own prime text, a pasted block or its framing lines, as your words, so they cannot learn it back as facts about you.
 
 ### Security
 
+- Folder pairing uses a commit-reveal code, so a writer of the sync folder cannot grind a key to match it, and a device issues at most 3 pairing challenges per 30 minutes.
 - `keepfold restore` never unpacks a zip's git config, hooks or info folder; Keepfold writes its own, so a crafted backup cannot run code at the next commit.
 - The guard blocks a coding agent's shell from running `keepfold guard`, `backup`, `export` or `restore`.
 - The file guard reads a note's whole front matter (up to 1 MiB) before deciding it is private, so a late `private:` line counts; front matter that never closes counts as private.
