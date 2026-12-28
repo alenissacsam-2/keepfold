@@ -23,14 +23,21 @@ def main() -> None:
     ap.add_argument("--tokenizer", required=True, type=Path)
     ap.add_argument("--out-json", type=Path)
     a = ap.parse_args()
-    with tempfile.TemporaryDirectory(prefix="x214-") as d:
+    with tempfile.TemporaryDirectory(prefix="x214-", ignore_cleanup_errors=True) as d:
         res = measure(Path(d), a.tokenizer)
     for lang in ("en", "hi", "ml"):
         r = res[lang]
-        print(f"{lang}: chars {r['chars']} tokens {r['tokens']} tokens/char {r['tokens_per_char']:.3f}")
-    print(f"ratio hi/en {res['ratio']['hi']:.3f}  ml/en {res['ratio']['ml']:.3f}  (bar: < 1.5)")
+        print(
+            f"{lang}: chars {r['chars']} tokens {r['tokens']} "
+            f"tokens/char {r['tokens_per_char']:.3f}"
+        )
+    print(f"ratio hi/en {res['ratio']['hi']:.3f}  ml/en {res['ratio']['ml']:.3f} (bar: < 1.5)")
+    s = res["script_ratio"]
+    print(f"stress, script lines only: hi/en {s['hi']:.3f}  ml/en {s['ml']:.3f}")
     if a.out_json:
-        a.out_json.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        a.out_json.write_text(
+            json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":
