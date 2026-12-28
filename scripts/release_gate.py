@@ -5,6 +5,7 @@ Changes nothing (no bump, tag or upload). --ci also asks GitHub (gh) about the F
 Exit 0 unless a line says FAIL; WAIT means "not yet" and does not fail the gate.
 """
 
+import argparse
 import importlib.util
 import json
 import re
@@ -247,6 +248,19 @@ def gate(root, ci=False):
 
 def main(argv=None, root=ROOT):
     argv = sys.argv[1:] if argv is None else argv
+    parser = argparse.ArgumentParser(
+        prog="release_gate.py",
+        description=(
+            "Check the mechanical 1.0 release gate: version agreement, changelog, "
+            "classifier, user docs, uv.lock, the web build and the plugin skill copy. "
+            "Changes nothing. Exit 0 unless a line says FAIL; WAIT means not yet."
+        ),
+    )
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    parser.add_argument(
+        "--ci", action="store_true", help="also ask GitHub (gh) for the Full suite run on main"
+    )
+    parser.parse_known_args(argv)  # unknown args are ignored, as before
     results = gate(root, ci="--ci" in argv)
     todo = needs_a_person(root)
     ok = all(s != FAIL for s, _, _ in results)

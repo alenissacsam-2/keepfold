@@ -196,3 +196,14 @@ def test_json_shape(fake, capsys):
         "skills",
     }
     assert all(set(c) == {"status", "name", "message"} for c in data["checks"])
+
+
+def test_help_exits_zero_without_running_checks(fake, monkeypatch, capsys):
+    def boom(*_a, **_k):
+        raise AssertionError("checks ran")
+
+    monkeypatch.setattr(rg, "gate", boom)
+    with pytest.raises(SystemExit) as e:
+        rg.main(["--help"], root=fake)
+    assert e.value.code == 0
+    assert "--ci" in capsys.readouterr().out
