@@ -4,6 +4,7 @@ test_toolkit_battery and by the scripts that run the battery with a real model."
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import zlib
@@ -66,20 +67,7 @@ BATTERY = {
     "3D modelling": {"threejs-shaders", "hero-background-web"},
 }
 # tasks that need no skill, and vocabulary traps: nothing may be served for any of them
-PROBES = [
-    "rename this variable",
-    "what time is it in Tokyo",
-    "motion to dismiss the court case",
-    "render the invoice total",
-    "3D printing cost estimate",
-    "glass of water",
-    "deck of cards shuffle algorithm",
-    "secure the front door at night",
-    "test drive a car",
-    "I watched a film last night",
-    "post this letter at the post office",
-    "tell me a joke",
-]
+PROBES = json.loads((Path(__file__).parent / "fixtures" / "toolkit_probes.json").read_text("utf-8"))
 
 
 def scores(picked: list[str], truth: set[str]) -> tuple[float, float]:
