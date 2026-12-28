@@ -97,8 +97,10 @@ def _strong(text: str, m: re.Match) -> bool:
     w = m.group()
     if len(w) < 2 or w.isdigit() or w == w.lower():
         return False
-    before = text[: m.start()].rstrip()
-    first = not before or before[-1] in ".!?;:"
+    i = m.start()
+    while i and text[i - 1].isspace():  # the last non-space character before the word, in O(gap)
+        i -= 1
+    first = not i or text[i - 1] in ".!?;:"
     return not first or w.isupper() or w[1:] != w[1:].lower() or any(c.isdigit() for c in w)
 
 
@@ -116,7 +118,7 @@ def names(text: str) -> set[str]:
     if held and (codes := langpack.engaged([m.group().casefold() for m, _, _ in tokens])):
         out = _word_pairs(text, tokens, latin_not_name(codes))[0]
     for run in _capital_runs(text, tokens):
-        out |= _run_names(text, run)
+        out |= _run_names(run)
     return out | _han_names(text)
 
 
@@ -175,17 +177,22 @@ def _capital_runs(text: str, tokens: list) -> list[list]:
 RUN_WORDS = 8  # the most words in one name phrase; a longer stretch is a list or a table row
 
 
-def _run_names(text: str, run: list) -> set[str]:
+def _run_names(run: list) -> set[str]:
     """The name parts of one capitalised run: each stretch that holds a strong word and is
     two words or more, or one word of 3+ letters that is no month or weekday. A stretch has at
-    most RUN_WORDS words, so a long run costs linear time, not cubic."""
+    most RUN_WORDS words, so a long run costs linear time, not cubic. Only spaces lie between a
+    run's words, so a phrase is its words joined by one space."""
     out = set()
+    words = [m.group() for m, _ in run]
+    strong = [0]  # strong[k]: how many of the first k words are strong
+    for _, s in run:
+        strong.append(strong[-1] + bool(s))
     for i in range(len(run)):
         for j in range(i + 1, min(len(run), i + RUN_WORDS) + 1):
-            part = run[i:j]
-            p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
-            if any(s for _, s in part) and (j - i > 1 or len(p) >= 3 and p not in _MONTHS):
-                out.add(p)
+            if strong[j] > strong[i]:
+                p = " ".join(words[i:j])
+                if j - i > 1 or len(p) >= 3 and p not in _MONTHS:
+                    out.add(p)
     return out
 
 

@@ -4,6 +4,7 @@ neighbours with the df cap and the withheld filter."""
 
 # ruff: noqa: F811  (mk is a fixture, taken from _index_store_helpers)
 import hashlib
+import random
 import sqlite3
 import threading
 import time
@@ -29,8 +30,9 @@ pytestmark = pytest.mark.usefixtures("home")
 # (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4; Meitei
 # Mayek's vowel signs and apun iyek join a name's word characters: RULE 6; edited-citation
 # flags (stale_citation) join the cascade: `names` is unchanged, no bump; a name phrase holds at
-# most RUN_WORDS words, so one long line of capitals stays linear: RULE 7)
-CASCADE_SHA = "0c10394a0088b5f026271928c40d9289e1d880eeba35ac742b542e83639ac728"
+# most RUN_WORDS words, so one long line of capitals stays linear: RULE 7; `_strong` and
+# `_run_names` linear in line length, graph reads LINE_CHARS a line and PAGE_CHARS a page: RULE 8)
+CASCADE_SHA = "955c5f54ec9ec94cb4d44952245f6e169b361cf9eed29639f31d985384e8fca3"
 
 
 @pytest.fixture(autouse=True)
@@ -117,6 +119,77 @@ def test_keys_long_capitalised_line_is_linear():
     nums = graph.keys(" ".join(map(str, range(2000))))
     assert time.perf_counter() - t < 0.5
     assert words and all(k.count(" ") < cascade.RUN_WORDS for k in words | nums)
+
+
+def test_keys_one_megabyte_line_is_cheap():
+    """SECREV7 M1: one 1 MB line of short capitalised words took ~54 s per cascade.names call."""
+    t = time.perf_counter()
+    got = graph.keys("Ab " * 350_000)
+    assert time.perf_counter() - t < 1.5  # ~0.1 s alone; slack for a busy machine
+    assert got
+
+
+def test_keys_read_a_line_and_a_page_to_a_cap(monkeypatch):
+    seen = []
+    real = cascade.names
+    monkeypatch.setattr(cascade, "names", lambda s: seen.append(len(s)) or real(s))
+    graph.keys("Ab " * 100_000)
+    assert max(seen) <= graph.LINE_CHARS + 2  # the "x " the key pass puts before a segment
+    seen.clear()
+    graph.keys("\n".join(["Ab Cd " * 3000] * 100))  # 100 lines of 18,000 characters
+    assert sum(seen) <= 2 * graph.PAGE_CHARS + 2 * 100 * 2
+
+
+def test_cascade_names_scan_gives_the_same_phrases():
+    """SECREV7 M1: the linear `_strong` and `_run_names` change no phrase (old forms inline)."""
+
+    def strong(text, m):
+        w = m.group()
+        if len(w) < 2 or w.isdigit() or w == w.lower():
+            return False
+        before = text[: m.start()].rstrip()
+        first = not before or before[-1] in ".!?;:"
+        return not first or w.isupper() or w[1:] != w[1:].lower() or any(c.isdigit() for c in w)
+
+    def run_names(text, run):
+        out = set()
+        for i in range(len(run)):
+            for j in range(i + 1, min(len(run), i + cascade.RUN_WORDS) + 1):
+                part = run[i:j]
+                p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
+                if any(s for _, s in part) and (
+                    j - i > 1 or len(p) >= 3 and p not in cascade._MONTHS
+                ):
+                    out.add(p)
+        return out
+
+    rng = random.Random(7)
+    pool = [
+        "Ana",
+        "Maria",
+        "GATE",
+        "2027",
+        "the",
+        "of",
+        "May",
+        "NCLEX",
+        "uWorld",
+        "x",
+        ".",
+        ",",
+        "  ",
+    ]
+    for _ in range(300):
+        text = " ".join(rng.choice(pool) for _ in range(rng.randint(1, 30)))
+        toks = [(m, strong(text, m), m.group().isdigit()) for m in cascade._TOKEN.finditer(text)]
+        want = set()
+        for run in cascade._capital_runs(text, toks):
+            want |= run_names(text, run)
+        got = set()
+        for run in cascade._capital_runs(text, toks):
+            got |= cascade._run_names(run)
+        assert got == want, text
+        assert all(cascade._strong(text, m) == st for (m, st, _) in toks), text
 
 
 def test_keys_default_cap_bounds_one_page():

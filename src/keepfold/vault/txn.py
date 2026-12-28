@@ -69,22 +69,33 @@ def set_aside(root: Path, src: Path, *, keep: bool = False) -> None:
         (shutil.copyfile if keep else os.replace)(src, dst)
 
 
+# the bound on a saved date (ns): a page stamped before 1970 has a negative one, year 2116 is far
+_M_LIMIT = 1 << 62
+
+
+def _writable_shape(root: Path, rel: Path) -> bool:
+    """Whether `rel` can name a file to restore or remove: not a folder, and no file for a parent
+    (either one makes the undo fail on every lock)."""
+    return not (root / rel).is_dir() and not any((root / a).is_file() for a in rel.parents)
+
+
 def _sound(root: Path, e: object) -> bool:
-    """Whether a journal line is one `_journal` writes: a path inside the vault, and for a saved
-    file its number (a copy in the folder) and its date, as integers in range (the journal
-    travels with a synced vault, so every field `_roll_back` uses is checked)."""
-    if not isinstance(e, dict) or paths.relative_in(root, e.get("p")) is None or "b" not in e:
+    """Whether a journal line is one `_journal` writes: a path inside the vault that names a file
+    (not a folder), and for a saved file its number (a copy in the folder, not a link) and its
+    date, as integers in range (the journal travels with a synced vault, so every field
+    `_roll_back` uses is checked)."""
+    if not isinstance(e, dict) or "b" not in e:
+        return False
+    path = paths.relative_in(root, e.get("p"))
+    if path is None or not _writable_shape(root, path.relative_to(root)):
         return False
     b, m = e["b"], e.get("m")
     if b is None:
         return True
-    return (
-        type(b) is int
-        and type(m) is int
-        and 1 <= b < 1 << 31
-        and 0 <= m < 1 << 62
-        and (root / TXN_DIR / f"{b}.bin").is_file()
-    )
+    if not (type(b) is int and type(m) is int and 1 <= b < 1 << 31 and -_M_LIMIT < m < _M_LIMIT):
+        return False
+    saved = root / TXN_DIR / f"{b}.bin"
+    return saved.is_file() and not saved.is_symlink()
 
 
 class TxnMixin(TxnHost):

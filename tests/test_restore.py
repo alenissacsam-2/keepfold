@@ -268,3 +268,19 @@ def test_drop_git_code_removes_a_dot_git_file(tmp_path):
     (tmp_path / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
     _drop_git_code(tmp_path)
     assert not (tmp_path / ".git").exists()
+
+
+def test_drop_git_code_cleans_a_submodule_named_with_a_slash(tmp_path):
+    """SECREV7 L1: modules/a/b (submodule `a/b`) kept its config and hooks."""
+    from keepfold.backup.restoring import _drop_git_code
+
+    deep = tmp_path / ".git" / "modules" / "a" / "b"
+    (deep / "hooks").mkdir(parents=True)
+    (deep / "hooks" / "post-checkout").write_text("calc.exe", encoding="utf-8")
+    (deep / "config").write_text("[core]\n\tfsmonitor = calc.exe\n", encoding="utf-8")
+    (deep / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (deep / "refs" / "heads").mkdir(parents=True)
+    (deep / "refs" / "heads" / "config").write_text("abc\n", encoding="utf-8")
+    _drop_git_code(tmp_path)
+    assert sorted(p.name for p in deep.iterdir()) == ["HEAD", "refs"]
+    assert (deep / "refs" / "heads" / "config").is_file()  # a branch named config stays

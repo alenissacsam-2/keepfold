@@ -386,3 +386,14 @@ def test_a_store_stamped_by_an_equivalent_older_code_is_adopted_without_a_rebuil
     assert not {t for t in tables(st2) if t.endswith("_new")} and calls == []
     assert st2.integrity() and match(st2, '"uniq7"')
     st2.release()
+
+
+def test_a_fold_stamp_without_a_next_code_starts_over_not_asserts(tmp_path, mk):
+    """SECREV7 L7: `folds_last_rowid` without `folds_next` (a damaged index.db) made the swap
+    raise AssertionError."""
+    v, st, _ = mk(synth(tmp_path / "v", 5))
+    st._fold_begin(NEW)
+    with st.lock, st._tx():
+        st.db.execute("DELETE FROM meta WHERE k = 'folds_next'")
+        st._fold_swap()
+    assert meta(st, "folds_last_rowid") is None

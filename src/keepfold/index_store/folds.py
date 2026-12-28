@@ -130,7 +130,9 @@ class _FoldsMixin(WritesHost):
         new set that does not hold every open page (a process of another version wrote beside
         it) is not trusted: the one-transaction rebuild makes the tables instead."""
         c, want = self.db, self._meta("folds_next")
-        assert want is not None  # a swap follows `_fold_begin`, which sets it
+        if want is None:  # a tampered file: stamps with no `_fold_begin` behind them; start over
+            self._fold_abort()
+            return
         n = c.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
         if any(
             c.execute(f"SELECT count(*) FROM {t}{NEW}_docsize").fetchone()[0] != n

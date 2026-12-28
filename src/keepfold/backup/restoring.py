@@ -91,6 +91,15 @@ def _drop_git_code(staging: Path) -> None:
 
 
 _GIT_DROP = {"config", "config.worktree", "hooks", "info"}
+_GIT_OWN = {
+    "objects",
+    "refs",
+    "logs",
+    "hooks",
+    "info",
+    "modules",
+    "worktrees",
+}  # a git dir's folders
 _ALTERNATES = {"alternates", "http-alternates"}  # objects/info: a path (UNC too) git reads from
 
 
@@ -127,8 +136,19 @@ def _drop_children(git_dir: Path) -> None:
             _rm(e)
     _drop_alternates(git_dir)
     for modules in _subdirs(git_dir, "modules"):
-        for sub in _subdirs(modules):
-            _drop_children(sub)
+        _drop_modules(modules)
+
+
+def _drop_modules(folder: Path, in_git_dir: bool = False) -> None:
+    """`_drop_children` on every folder under `folder` at any depth: a submodule named `a/b` has
+    its git dir at modules/a/b. Inside a git dir its own folders (objects, refs, ...) are not
+    searched. shortcut: a folder that only groups names (modules/a) is cleaned like a git dir, so
+    a submodule named `a/config` loses its git dir too; the safe side, rare."""
+    for sub in _subdirs(folder):
+        if in_git_dir and sub.name.casefold() in _GIT_OWN:
+            continue
+        _drop_children(sub)
+        _drop_modules(sub, True)
 
 
 def _unpack(
