@@ -87,11 +87,17 @@ def apply_arm(arm: str, ws: list[dict]) -> None:
             loanwords.LOAN[normalize_for_search(w[lg])] = w["en"]
 
 
-def run(arm: str, model: str) -> dict:
+def run(arm: str, model: str, only: bool = False) -> dict:
     ws = words()
     apply_arm(arm, ws)
     docs, qs = docs_and_questions(ws)
-    base = [json.loads(x) for x in (bs.FIXTURE / "docs.jsonl").read_text("utf-8").splitlines() if x]
+    base = (
+        []
+        if only
+        else [
+            json.loads(x) for x in (bs.FIXTURE / "docs.jsonl").read_text("utf-8").splitlines() if x
+        ]
+    )
     name = bs.MODELS[model]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-loan-", ignore_cleanup_errors=True) as tmp:
         idx = bs.make_vault(Path(tmp) / "vault", base + docs)
@@ -136,13 +142,14 @@ def main() -> None:
     ap.add_argument("--arm", choices=("A", "B", "BP"))
     ap.add_argument("--model", default="bm25")
     ap.add_argument("--out")
+    ap.add_argument("--only", action="store_true", help="post-hoc diagnostic: no bench documents")
     ap.add_argument("--compare", nargs=2)
     a = ap.parse_args()
     if a.compare:
         x, y = (json.loads(Path(p).read_text("utf-8")) for p in a.compare)
         print(json.dumps({"A": summary(x), "B": summary(y), "paired": compare(x, y)}, indent=1))
         return
-    r = run(a.arm, a.model)
+    r = run(a.arm, a.model, a.only)
     Path(a.out).write_text(json.dumps(r, ensure_ascii=False), "utf-8")
     print(a.arm, a.model, json.dumps(summary(r), indent=1), flush=True)
 

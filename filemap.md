@@ -199,6 +199,7 @@
 - `docs/benchmarks/localllm.md`: E-GBNF (E1.8), the grammar-constrained answer results on a local model (the arm was removed; the code lives in an earlier commit)
 - `scripts/bench_urdu.py`, `docs/benchmarks/prereg/E-URDU.md`, `tests/fixtures/urdu/`: E-URDU, the fresh Hindustani Urdu-script set (60 pairs, 20 traps) and its bench against the pre-registered bar
 - `scripts/bench_pan.py`, `docs/benchmarks/prereg/E-PAN.md`, `tests/fixtures/pan/`: E2.12, the pan-phonemic arm and its synthetic cross-script set (FAIL on the gain line; not shipped)
+- `scripts/bench_loan.py`, `docs/benchmarks/prereg/X2.6.md`, `tests/fixtures/loanword/`: X2.6, the loanword list growth bench (99 words, hi and ml spellings; FAIL on the held-out line, not shipped) and the unrun abbreviation questions
 - `scripts/bench_e1.py`, `tests/test_bench_e1.py`, `docs/benchmarks/prereg/E1-1-CONFORMAL.md`, `docs/benchmarks/prereg/E1-2-HEAT.md`: E1.1 and E1.2, the conformal-floor and heat-kernel arms (both FAIL; their arm code was removed)
 - `scripts/bench_brainmap_quality.py`, `docs/benchmarks/prereg/R58C.md`: R58c, the brain-map layout quality check (overlaps, neighbour preservation, group ARI, determinism) and its pre-registration
 - `tests/test_toolkit_cli.py`: CLI and route coverage for the toolkit commands, `statusline --setup` and setup/index
