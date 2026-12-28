@@ -60,6 +60,11 @@ def pinned(data: dict):
         _PINNED.reset(token)
 
 
+def is_pinned() -> bool:
+    """Whether a `pinned` block is open: such a run never writes under ~/.keepfold."""
+    return _PINNED.get() is not None
+
+
 CONFIG_FIX = (
     "Fix that line (the file is YAML: `key: value` lines), or delete the file to start "
     "from the defaults. Deleting forgets every setting in it: the vault folder, the "

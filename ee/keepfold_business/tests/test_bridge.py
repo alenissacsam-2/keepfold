@@ -50,7 +50,7 @@ def live(team_root, member):
     while not srv.started and time.time() < deadline:
         time.sleep(0.02)
     assert srv.started
-    yield f"https://localhost:{srv.servers[0].sockets[0].getsockname()[1]}", m.ca
+    yield f"https://127.0.0.1:{srv.servers[0].sockets[0].getsockname()[1]}", m.ca
     srv.should_exit = True
     t.join(10)
 
