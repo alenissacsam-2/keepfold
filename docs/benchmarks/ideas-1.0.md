@@ -431,3 +431,11 @@ After: the 2 flags are both false: a quiz option fragment in an imported chat, a
 Decision: PASS on the fixture bars and the false-flag-rate bar; the fix ships (product code, tests `tests/test_night_nli_machine.py`, one line in `docs/GUIDE.md`). Commits: fixture and prereg `9a513a1f`, fix `00cd1c72`, row labels `eff9fae4`.
 
 Deviations and limits: the rules were developed on this vault copy's own flags (no held-out vault), so the 0.36 is a development number. The plan-row category showed only on the first run that read every page (the first run stopped at its deadline with 1,055 pages unread); machine fixture cases for the vault shapes (hubs, link rows, quoted prompts, cut citations, plan rows, dated rows, tags; 25 of 47 pairs) and 2 true cases with a row label were added to the fixture after that run, so the fixture bar is the pre-registered one only for the first 22 machine pairs and 13 true pairs. One labeller, not the owner. Copy: browse, raw, private files, the capture inbox and `.keepfold` left out; previous contradiction events and clicks removed from the copy; caps lifted in memory by the driver; copies and samples deleted after, counts only here.
+
+## L10: trigram or LIKE net for 1-2 character terms (INFO, not built)
+
+Question: do any hi/ml/zh bench questions get zero hits today because FTS5 misses a 1-2 character term? Source bar: none given, so the stop line was fewer than 5 such questions.
+
+Measurement (`scripts/exp_trigram.py`, words-only recall as the bm25 arm, limit 10, the 692 questions of `tests/fixtures/bench/questions.jsonl`, 566 with an answer). Zero-hit answerable questions: 1 in all languages (`q-te-06`, Telugu), none in hi, ml or zh, and that one has no 1-2 character term. Zero-hit questions with a short term: 0. For scale, 355 of 692 questions do hold a 1-2 character word; all still reach the index, because the query builder already uses a prefix term for each word and Han runs go through bigrams (one-character run as a bigram prefix).
+
+Result: INFO, 0 against the stop line of 5. No pre-registration, no net, no index growth (0%), nothing built; only the script and this note are kept.
