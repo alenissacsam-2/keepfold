@@ -485,6 +485,85 @@ Limits: Fast (`bge-small`) only; the findability probe is defined by each arm's 
 so the two arms probe different text; LongMemEval pages hold the user's turns only; 16 questions per
 split.
 
+## E1.1, 28 Dec 2026: split-conformal cosine floors (fails, no product change)
+
+Pre-registered in [prereg/E1-1-CONFORMAL.md](prereg/E1-1-CONFORMAL.md) (1b6d69f9) before any score of an
+arm was read; script `scripts/bench_e1.py conformal` (4df63415, fixes a7d25833 and e742e8c6, before the
+runs below). Fast = bge-small, Best = EmbeddingGemma 2, weighted fusion, `near`, limit 10, hops 1, as
+`keepfold_recall`. Training = the 330 even-id questions of `questions.jsonl` (327 with an answer, 3 with
+none); judge = the 577 answerable odd-id and held-out questions (plus 5 with no answer) read once;
+no-answer = those 5 and the 170 of `negatives-5dec.jsonl`. Floors, `low` and `MIN_KW_COVER` were read off
+the training cosines of the answering pages (242 pages for bge, 482 for gemma) at miscoverage 0.05, 0.10,
+0.20 and 0.30, in the four arms of the prereg. Paired bootstrap, 10,000 draws, seed 0.
+
+Training, 16 arms per model (the whole grid is in the script's report; A first):
+
+| model | A R@5 / nDCG@10 | best arm by R@5 | zero-hit answered, A -> arms |
+|---|---|---|---|
+| bge-small | 0.665 / 0.658 | F1(0.05) 0.698 / 0.684 | 1 -> 2 for all 16 arms |
+| gemma2 | 0.844 / 0.807 | F1c(0.20) 0.865 / 0.837 | 1 -> 0 or 1 for 14 arms, 3 for F1(0.05) / F1c(0.05) |
+
+The conformal floors are lower than the hand floors for bge (0.47 to 0.55 against 0.62; `low` 0.56)
+and around them for gemma (0.65 to 0.77 against 0.66).
+
+Judge, the arm each model's selection rule gives, paired against A:
+
+| model | arm | R@5 (A -> arm) | gain [95%] | nDCG@10 gain [95%] | no-answer answered (A -> arm) | verdict |
+|---|---|---|---|---|---|---|
+| bge-small | none kept: every arm answers a second zero-hit training question | not run | | | | FAIL |
+| gemma2 | F1c(0.20): floor 0.711, `MIN_KW_COVER` 0.2 | 0.902 -> 0.900 | -0.0027 [-0.0210, +0.0156] | +0.0055 [-0.0083, +0.0192] | 171/175 -> 164/175 | FAIL |
+
+Bar lines, gemma2 (the pre-registered pick): R@5 gain >= 0.01 FAIL (point -0.003); pooled slices FAIL
+(Latin script -0.071 [-0.136, -0.017]; all, retrieval, path LB below -0.005; non-Latin +0.015 [+0.002,
++0.028] passes); per language FAIL (km -0.092, en -0.071, mni -0.063 down more than 0.005; Holm largest p
+0.995); no-answer not above A PASS. bge-small fails line 1 for want of an arm; see the exploratory run.
+
+Exploratory, not the verdict (added to the script after the bge-small run found no arm kept, and
+read for bge-small only: the training best by R@5 with no false-present filter, F1(0.05)): R@5 0.752 ->
+0.765, +0.0130 [-0.0046, +0.0312], nDCG@10 +0.0087 [-0.0052, +0.0226]. The point gain clears 0.01 but its
+lower bound is below 0, Latin script is down 0.010, and answers to no-answer questions go from 161/175
+to 174/175: the floor at 0.47 lets nearly every question have a hit. That is the likeliest failure the
+prereg named: a coverage quantile of the answering pages knows nothing of the pages that do not answer.
+
+Kill bar: R@5 gain under 0.01 on gemma2 (point -0.003), so the idea is killed on that line alone; bge-small
+fails its false-present line in training and again in the exploratory run. No `FUSION` or `MIN_KW_COVER`
+change. Two things stand for a later try: the bench has grown to 34 languages since the hand floors were
+fitted on 116 questions, and on the training half the hand floor is not at the optimum (bge F1(0.05) +0.033,
+gemma F1c(0.20) +0.021 R@5), which did not carry to the judge half; and the no-answer set is answered 92
+to 98% of the time already (A, 161/175 and 171/175), so a floor is not what abstains here (E-ABS).
+Deviations from the prereg: the first full run died in the judge step (an arm's context manager was
+entered twice) and lost its output, so both models were rerun; the arms, grid, bars and rules did not
+change. The exploratory arm is the only addition.
+
+## E1.2, 28 Dec 2026: heat-kernel diffusion for the graph slots (fails, code removed)
+
+Pre-registered in [prereg/E1-2-HEAT.md](prereg/E1-2-HEAT.md) (b68120c4) before any score of an arm was
+read; the arm was `hit_slots.HEAT_T` (commit da64cbe6, removed after this result), run by
+`scripts/bench_e1.py heat`. Fast = bge-small and Best = EmbeddingGemma 2, same questions, split and bars
+as E1.1 (training 330, judge 582, no-answer 175). Arms: A, the flat 0.5 per hop, and H(t) for t in 0.1,
+0.25, 0.4, 0.5, 0.75, 1.0, a neighbour weighing the seed's score x t^h / h! x the random-walk probability of
+reaching it. `keepfold eval recall` replays one real vault's recall log, which is owner data, so it does
+not apply; the bench is the replay.
+
+Training, both models: **no t moved any of the 330 lists** (moved 0 for every t), so every arm equals A
+(bge-small R@5 0.665, nDCG@10 0.658; gemma2 0.844, 0.807). The pre-registered tie rule picked H(0.5), the
+control that must equal A, and the judge half confirms it: R@5 and nDCG@10 gain +0.0000 [+0.0000,
++0.0000] on both models, every slice and language +0.0000, no-answer 161/175 and 171/175 unchanged.
+
+Why: on this bench the graph never feeds a slot. The vault's graph is 95 `mentions` pairs (190 pages with
+one edge, 828 with none; no degree above 1, no two-hop path), and a keyword-only probe found no
+question, of the 330 training and 752 judge and no-answer questions, whose top-8 seeds have a neighbour
+that is not already a hit. The heat kernel's two effects, a hub sharing its weight and the shape over
+several hops, cannot show here; the only thing t could change is the one-hop weight, and that moves no list.
+
+Kill bar: R@5 and nDCG@10 gain under 0.01 on both models (both exactly 0), so the idea is killed on
+this data; the other lines pass only because nothing moved. This is a fail of "this bench can show it",
+not evidence that diffusion is worse than the flat decay on a graph with hubs. A test needs a labelled
+corpus whose graph reaches the slots (a vault with `[[links]]` between relevant pages); none exists
+offline today. The kernel's arithmetic was checked on a made-up graph (star and hub, two hops) before the
+run. The code is removed (`hit_slots.py` is as before E1.2); `bench_e1.py heat` stays and needs commit
+da64cbe6's `HEAT_T` to run.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
