@@ -34,6 +34,8 @@ the package (as the tests do) lands on the module that owns the name, so the cod
 sees the patch (`keepfold.pkgforward`).
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 from keepfold.browse.store import (
     database,
@@ -44,5 +46,79 @@ from keepfold.browse.store import (
     site_pages,
     visits,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .database import (  # noqa: F401
+        _DDL,
+        _INDEXES,
+        BACKUPS,
+        IN_CHUNK,
+        PATH,
+        _chunks,
+        bulk,
+        connect,
+        exists,
+        get_meta,
+        indexes,
+        set_meta,
+        version,
+    )
+    from .erase import _goes, forget_rows, forget_zips  # noqa: F401
+    from .marks import (  # noqa: F401
+        _DAY,
+        browsing_days,
+        by_day,
+        clean,
+        day_ok,
+        days,
+        dirty,
+        first_fill_partial,
+        hub_weeks,
+        mark,
+        mark_unsummarised,
+        partial,
+        pending,
+        put_hub_days,
+        put_verdicts,
+        unsummarised,
+        verdicts,
+    )
+    from .page_move import (  # noqa: F401
+        _HOST_LINE,
+        _PRIVATE_LINE,
+        MIGRATE_STEPS,
+        _page_site,
+        _prune_dirs,
+        _site_page_files,
+        _zip,
+        migrate,
+        migrated,
+    )
+    from .site_days import _replace_days, day_rows, migrate_days, put_days  # noqa: F401
+    from .site_pages import _SITES_CACHE, pages_for_lists, put_pages, site_rows, unprofiled  # noqa: F401
+    from .visits import (  # noqa: F401
+        _COLS,
+        _NEUTRAL,
+        _UPSERT,
+        CHUNK,
+        EXT,
+        SEEN_CAP,
+        _host,
+        _kept,
+        _lists_hash,
+        _memo,
+        _memo_key,
+        _settle,
+        cursor,
+        file_stat,
+        ingest,
+        ingest_files,
+        items,
+        memo_version,
+        native_of,
+        set_cursor,
+        text_of,
+    )
 
 pkgforward.install(__name__, (database, visits, marks, site_pages, site_days, page_move, erase))

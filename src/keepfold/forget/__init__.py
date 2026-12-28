@@ -76,6 +76,8 @@ finished), `resweep` (the ledger applied again), `receipt` (the receipt) and `en
 points).
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 
 from . import (
@@ -104,4 +106,140 @@ _SUBMODULES = (
     receipt,
     entry,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .applied import APPLIED, _applied, mark_applied  # noqa: F401
+    from .chat_stores import (  # noqa: F401
+        NIGHT,
+        STATE,
+        _chat_lock,
+        _db,
+        _drop_chats,
+        _drop_night,
+        _drop_state,
+        _ledger_pages,
+        _scrub_state,
+        _sweep_transcript,
+        _sweep_transcripts,
+        _transcripts,
+    )
+    from .entry import (  # noqa: F401
+        _flow,
+        _pages,
+        batch,
+        browse,
+        claim,
+        dry_run,
+        due,
+        forget,
+        page,
+        retire_of,
+        run_due,
+        waiting,
+    )
+    from .matching import (  # noqa: F401
+        CALENDAR,
+        CJK,
+        EDGE,
+        MIN_CHAT,
+        MIN_TEXT,
+        TITLES,
+        WORD,
+        _edge,
+        _known,
+        _needles,
+        _pattern,
+        _phrases,
+        _seen,
+        _texts,
+    )
+    from .receipt import (  # noqa: F401
+        _SYNC,
+        APPS_KEEP,
+        RAW_EXPORTS,
+        REMOVED,
+        STUCK_INDEX,
+        SYNC_TTL_S,
+        TOMBSTONED,
+        _backup_left,
+        _claude_code_left,
+        _git_left,
+        _mentions,
+        _mentions_left,
+        _quoted_list,
+        _receipt,
+        _redaction_notes,
+        _refresh_rules,
+        _relay_left,
+        _rule_files,
+        _rules_files_left,
+        _rules_left,
+        _short_left,
+        _sweep_rule_backups,
+        _sync_left,
+        _sync_service,
+        _watch_left,
+        dry_lines,
+        lines,
+    )
+    from .resweep import (  # noqa: F401
+        SWEEP_LOCK,
+        _drop_chats_left,
+        _drop_lines,
+        _drop_pages,
+        _forgotten_pages,
+        _Gone,
+        _reapply_due,
+        reapply,
+        reapply_due,
+        sweep_synced,
+    )
+    from .scope import (  # noqa: F401
+        CLAIM_RE,
+        NOT_PAGES,
+        Forgotten,
+        _chat_ledgers,
+        _claim_rows,
+        _page,
+        _page_hashes,
+        _pages_named,
+        check,
+    )
+    from .scrub import FOLD, KEEP, MARK, _cache_fix, _line, _lines, _rewrite, _scrub, _would, _write  # noqa: F401
+    from .stores import (  # noqa: F401
+        BROWSE_DBS,
+        CACHES,
+        DBS,
+        TRUNCATE_TRIES,
+        VECTOR_DBS,
+        _brain_compact,
+        _compact,
+        _compact_vectors,
+        _finish,
+        _scrub_store,
+        _stores,
+        _truncate,
+        cache_files,
+    )
+    from .sweep import (  # noqa: F401
+        OWN_DIRS,
+        OWN_FILES,
+        SKIP_CACHE,
+        UNSWEPT,
+        _event_fix,
+        _phrases_first,
+        _sweep,
+        _sweep_caches,
+        _sweep_chats,
+        _sweep_events,
+        _sweep_json,
+        _sweep_orphans,
+        _sweep_own_pages,
+        _sweep_page,
+        _sweep_queued_rows,
+        _Targets,
+        _walk,
+    )
+
 pkgforward.install(__name__, _SUBMODULES)

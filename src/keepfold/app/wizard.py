@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit
 
 from keepfold import ai_apps, egress, pkgforward, session, update
@@ -1107,6 +1108,21 @@ def test_and_save(job, id: str, runner: str) -> dict:
     job.say(f"saved: localllm on, {name} ({runner})")
     return {**out, "lines": [*out["lines"], f"saved: local model on, {name}"]}
 
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .hardware_probe import _amd_vram_gb, _ram_gb, _vram_gb, hardware, hardware_label  # noqa: F401
+    from .restart_helper import (  # noqa: F401
+        _PS,
+        CLOSE_ASK_S,
+        RESTART,
+        RESTART_WAIT_S,
+        _apps_running,
+        _image_paths,
+        _wait,
+        restart,
+        running,
+    )
 
 # The hardware probe and the Restart helper live in their own modules; every name they own is
 # still read and patched as `wizard.X` (`keepfold.pkgforward`).

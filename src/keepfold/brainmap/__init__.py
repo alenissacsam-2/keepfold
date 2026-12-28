@@ -66,6 +66,7 @@ reading X gives the owner module's value, and setting or deleting X changes the 
 """
 
 import time  # noqa: F401  (tests patch `brainmap.time.monotonic`)
+from typing import TYPE_CHECKING
 
 from keepfold import pkgforward, semantic  # noqa: F401  (tests read `brainmap.semantic`)
 
@@ -119,4 +120,208 @@ _MODULES = (
     stem,
     layout_quality,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .blob_build import build  # noqa: F401
+    from .blob_out import JITTER, LEGEND, N_TRACTS, PULL, RECENT, assemble, node_weight  # noqa: F401
+    from .bridges import (  # noqa: F401
+        BRIDGE_MIN,
+        CSLS_K,
+        MAX_AUTO,
+        N_BRIDGES,
+        N_NEAR,
+        N_SIMILAR,
+        SIMILAR_Q,
+        NearTable,
+        _bridge_hits,
+        _bridge_hits_kept,
+        _bridges,
+        cached_bridges,
+        near_table,
+        pick_fibres,
+        similar_pairs,
+    )
+    from .colours import (  # noqa: F401
+        _D,
+        DARK,
+        LIGHT,
+        SLOT_BUDGET,
+        SLOT_DE,
+        SLOT_FLOOR,
+        SLOT_GOAL,
+        SLOT_RING,
+        SLOT_ROUNDS,
+        _hex,
+        _improve,
+        _shade,
+        _slots,
+        _slots_once,
+        _worth,
+    )
+    from .inlobe import (  # noqa: F401
+        EPOCHS,
+        FILL_OT,
+        FIT,
+        KNN,
+        NEG,
+        _affinity,
+        _embed,
+        _embed_many,
+        _fill,
+        _fit,
+        _msqrt,
+    )
+    from .layout_quality import preservation  # noqa: F401
+    from .lobe_geometry import _b64, _geometry, _mesh_b64, _rounded, _sited, cached_geometry  # noqa: F401
+    from .lobe_groups import (  # noqa: F401
+        GROUP_AGREE,
+        GROUP_GAP,
+        GROUP_JACCARD,
+        GROUP_MAX,
+        GROUP_MIN,
+        GROUP_ROUNDS,
+        GROUP_SEEDS,
+        _groups,
+        _kmeans,
+        _labels,
+        _stable,
+        _words,
+        page_groups,
+    )
+    from .lobe_regions import (  # noqa: F401
+        ARCHIVE,
+        AREA_EXP,
+        FILL,
+        FRONTAL,
+        GAP,
+        LLOYD,
+        LLOYD_STEP,
+        ROUTINES,
+        SPREAD,
+        TIE_PULL,
+        TIES,
+        TOUCH,
+        _adjacent,
+        _assign,
+        _capacity,
+        _level,
+        _lloyd,
+        _mds,
+        _regions,
+        _sites,
+        _spread,
+    )
+    from .nearest import NEAR_DENSE, _cells, _clearest, _grid, _near2, _nearest, _scan, _spots  # noqa: F401
+    from .neighbours import CHUNK, _best, _digests, _knn, _knn_rows, _near, _patch, _top  # noqa: F401
+    from .page_room import (  # noqa: F401
+        _NX,
+        _NY,
+        APART_ROUNDS,
+        APART_SLACK,
+        APART_SPOTS,
+        CROWD_MIN,
+        DOT,
+        DRAWN_PX,
+        HUB_SHARE,
+        RELAX,
+        RELAX_ROUNDS,
+        REPAIR,
+        ROOM,
+        ROOM_ROUNDS,
+        TIGHT,
+        _apart,
+        _apart_many,
+        _hashed,
+        _hashed_seg,
+        _pairs,
+        _pairs_seg,
+        _radii,
+        _room,
+        _room_many,
+    )
+    from .page_table import Table, read_table  # noqa: F401
+    from .placement import N_BEACONS, Placer  # noqa: F401
+    from .seeded import _u, _unit  # noqa: F401
+    from .settling import apart_pass, room_pass  # noqa: F401
+    from .stem import (  # noqa: F401
+        _CATS,
+        HUB_SITES,
+        STEM_COL,
+        STEM_LINKS,
+        STEM_R,
+        STEM_TUBE,
+        _stem_links,
+        site_color,
+        stem_order,
+        stem_tube,
+        stem_xyz,
+        with_stem,
+    )
+    from .store import (  # noqa: F401
+        _CODE,
+        _PART,
+        ADDED_DAYS,
+        BLOB,
+        BORN0,
+        LAYOUT,
+        MEMO,
+        PARAMS_HASH,
+        REVISION,
+        VERSION,
+        _blob_key,
+        _born_days,
+        _day,
+        _first_seen,
+        _if_current,
+        _knn_json,
+        _knn_load,
+        _memo_knn,
+        _memo_text,
+        _now,
+        _num,
+        _parse_layout,
+        _put_memo,
+        _read_blob,
+        _read_layout,
+        _read_memo,
+        _recent,
+        _stamp_born,
+        _write_blob,
+        _write_memo,
+        refresh,
+    )
+    from .stored_layout import RELAYOUT_SHARE, Old, read_old, save_layout, start_layout  # noqa: F401
+    from .vectors import _heads, _stamp, _vectors  # noqa: F401
+    from .volume import (  # noqa: F401
+        BOX,
+        CEREBELLUM,
+        FOLD,
+        GRID,
+        GROOVE,
+        HEMI,
+        MARGIN,
+        PARTS,
+        RING_R,
+        RING_W,
+        RING_Y,
+        SAMPLES,
+        SMOOTH,
+        STEM,
+        TEMPORAL,
+        _capsule,
+        _ellipsoids,
+        _field,
+        _field_in,
+        _grad,
+        _len3,
+        _lower,
+        _mesh,
+        _parts,
+        _pool,
+        _samples,
+        _waves,
+        inside,
+    )
+
 pkgforward.install(__name__, _MODULES)

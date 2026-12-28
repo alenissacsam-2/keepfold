@@ -74,6 +74,8 @@ imports` and `chat: <page id>`. All saves of a pass share one background session
 whole pass back. me/core and me/setup are never written.
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 
 from . import (
@@ -89,6 +91,159 @@ from . import (
     saving,
     scoring,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .checks import _backed, _line_unsafe, _norm, check, planted, said  # noqa: F401
+    from .clauses import (  # noqa: F401
+        _checked_objects,
+        _clean,
+        _fact,
+        _fill,
+        _gerund,
+        _groups,
+        _my_noun_refused,
+        _object,
+        _object_refused,
+        _open_verb_refused,
+        _proposal,
+        _quit,
+        _quote_end,
+        _route,
+        _style,
+        _third,
+        _vet,
+        _words,
+    )
+    from .consts import (  # noqa: F401
+        _ASK,
+        _END,
+        _FIRST,
+        BUSY,
+        CONTAINS,
+        KEEP_DAYS,
+        LINE_CHARS,
+        LOCK,
+        MAX_CHATS,
+        MIN_QUOTE,
+        MODEL_CHARS,
+        PAGES,
+        PASSES,
+        PASSES_MAX,
+        PER_CHAT,
+        PRODUCER,
+        QUOTE_CHARS,
+        STATE,
+        SYSTEM,
+    )
+    from .mixed import (  # noqa: F401
+        _MIXED,
+        _MX_AANU,
+        _MX_ADV,
+        _MX_FUNC,
+        _MX_HAI,
+        _MX_HOON,
+        _MX_I,
+        _MX_KEY,
+        _MX_KIN,
+        _MX_SUBJECT,
+        _MX_VERB,
+        _MX_X,
+        _mixed,
+        _mixed_line,
+        _mixed_part,
+    )
+    from .model import ask_model  # noqa: F401
+    from .pass_ledger import ledger, paused, pending  # noqa: F401
+    from .passes import (  # noqa: F401
+        PIGGY_S,
+        PIGGY_WAIT_S,
+        _pages_to_read,
+        _Reader,
+        _remember_pass,
+        _save_found,
+        after_chat,
+        auto,
+        cli_runner,
+        run,
+    )
+    from .patterns import (  # noqa: F401
+        _ADV,
+        _AND,
+        _BLOCKQUOTE,
+        _CAN,
+        _CHAT_NOUN,
+        _CLAUSE,
+        _CLOSED_V,
+        _CODE,
+        _CUT,
+        _DATE,
+        _DECIDE_MORE,
+        _DEICTIC,
+        _DIET,
+        _HABIT,
+        _HAVE_BAD,
+        _HAVE_NOUN,
+        _HYPO,
+        _IF,
+        _IM,
+        _IMPER,
+        _IVE,
+        _JOKE,
+        _KIN,
+        _LEAD,
+        _LIFE,
+        _META,
+        _MONTH,
+        _MYK,
+        _MYX,
+        _NEGS,
+        _NOUN,
+        _NOW,
+        _ONE_OFF,
+        _ONE_TH,
+        _OTHER,
+        _PAST_IRR,
+        _PLACE,
+        _PLEASE,
+        _POINT,
+        _PROJECT,
+        _QUIT,
+        _QUOTED,
+        _REACTION,
+        _REL,
+        _ROLE,
+        _ROLES,
+        _ROUTE,
+        _SENTENCE,
+        _SKILL,
+        _STOPV,
+        _STOPV_NEG,
+        _STYLE,
+        _STYLE_V,
+        _TASKN,
+        _TEMPLATES,
+        _THAT,
+        _TRAIL,
+        _TRAIT,
+        _VAGUE,
+        _VERBS,
+        _WE,
+        MAX_WORDS,
+        PROJECT_WORDS,
+        STYLE,
+    )
+    from .rules import (  # noqa: F401
+        _add_new,
+        _clauses,
+        _from_templates,
+        _read_clause,
+        _read_sentence,
+        _template_line,
+        tier0,
+    )
+    from .saving import _append_line, _propose_for_review, _save, _save_one  # noqa: F401
+    from .scoring import TARGETS, UNREAL, evaluate, meets  # noqa: F401
 
 pkgforward.install(
     __name__,

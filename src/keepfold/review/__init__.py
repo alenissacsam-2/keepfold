@@ -53,6 +53,8 @@ accept/reject ledger), `contra_flags` and `board` (the view), `sync_card` (the s
 which the app's Review adds), `cached` (the fold memos).
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 
 from . import (
@@ -97,4 +99,186 @@ _SUBMODULES = (
     board,
     cached,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .aging import _CONFIRMED, _Cards, _clicked_retires, _reconfirmed, quoted, stale  # noqa: F401
+    from .board import _BOARD_ORDER, _Context, _today, tag_groups, view  # noqa: F401
+    from .cached import (  # noqa: F401
+        _MODULES,
+        KNOWN_SPEC,
+        OUTSIDE_SPEC,
+        REINFORCED_SPEC,
+        SOURCES,
+        UNSAFE_SPEC,
+        USE_KINDS,
+        cached_known_texts,
+        cached_outside_lines,
+        cached_reinforced,
+        cached_unsafe_lines,
+        cached_use,
+        guard_ctx,
+        warm_key,
+    )
+    from .changes import (  # noqa: F401
+        _dismisses,
+        _payload,
+        _voided,
+        claim_ids,
+        clicked_sessions,
+        days_before,
+        dismissal_hashes,
+        dismissed,
+        dismissed_hashes,
+        live_changes,
+        text_hash,
+    )
+    from .claim_rows import _private, _shown, known_texts, live_rows, xray_ids  # noqa: F401
+    from .contra_flags import contra_asks, contra_cards  # noqa: F401
+    from .facts import (  # noqa: F401
+        _CMP,
+        _COMPARE,
+        _ENDED,
+        _NEG,
+        _NEG_PHRASE,
+        _NUM,
+        _POLE,
+        _STOP,
+        _SUFFIX,
+        _bag,
+        _facts,
+        _past,
+        _stem,
+        _swapped,
+        _word,
+        _words,
+        apart,
+        ended,
+        negated,
+        opposed,
+        opposed_key,
+        same_facts,
+        since_for,
+    )
+    from .guarded import (  # noqa: F401
+        GUARD_FILE,
+        GUARDED,
+        OUTSIDE,
+        _baseline,
+        _written_by_app,
+        guard,
+        guarded_lines,
+        line_hash,
+        line_key,
+        logged_baseline,
+        outside_lines,
+        record_baseline,
+        unsafe_lines,
+    )
+    from .inbox import (  # noqa: F401
+        _page_of,
+        _parse_proposal,
+        _Proposal,
+        _proposal_key,
+        _proposals,
+        _unconfirmed_lines,
+        pending,
+        producer_of,
+        sightings,
+    )
+    from .limits import (  # noqa: F401
+        CONTRA,
+        CONTRA_BY,
+        CONTRA_ORIGIN,
+        COS,
+        CROWD_MIN,
+        GOAL,
+        GOAL_ASK,
+        INFERRED,
+        INTERVIEW_BELOW,
+        JACCARD,
+        KEEP_DAYS,
+        LEGACY_DISMISS,
+        MARGIN,
+        NIGHT,
+        PAGES,
+        PAUSE_AFTER,
+        PLAYBOOK_TAG,
+        PRIMES,
+        PRODUCERS,
+        PROMOTE,
+        PROMOTE_APPS,
+        PROMOTE_PROOFS,
+        PROMOTE_QUIET,
+        PROMOTE_SERVED,
+        PROMOTE_TOP,
+        QUOTED_DAYS,
+        REINFORCE,
+        REJECT_OVER,
+        REJECT_SHARE,
+        RULE,
+        SHOWN,
+        SHOWN_PAIRS,
+        SIGHTINGS,
+        SINGLE_DAYS,
+        SPARE_CARDS,
+        STALE_DAYS,
+        STALE_PER_MONTH,
+        TIDY_MAX,
+        TODAY_CARDS,
+        TODAY_MAX,
+        UNDO_RUN,
+        UNUSED_DAYS,
+        WINDOW,
+    )
+    from .monthly_cap import (  # noqa: F401
+        _first_call_day,
+        _idle_playbooks,
+        _is_playbook,
+        _playbook_card,
+        _spare_left,
+        crowded,
+        unhealthy,
+        unused,
+    )
+    from .near_copies import (  # noqa: F401
+        _Settling,
+        collapse,
+        conflicts,
+        copies,
+        group,
+        kept_cover,
+        merged,
+        owned,
+        pair_key,
+        rank,
+        settle,
+    )
+    from .pin_core import _eligible, _served_near_top, promote  # noqa: F401
+    from .producers import _guess, answered_today, ledger  # noqa: F401
+    from .repeats import (  # noqa: F401
+        _merge,
+        _retires_a_copy,
+        _same_facts_in,
+        _served_days,
+        _Sightings,
+        _yes_reconfirms,
+        reinforce,
+        reinforced,
+        served_first,
+        use,
+    )
+    from .siblings import HUB_SESSIONS, MAX_SHOWN, kept_keys, of_flagged, sibling_key  # noqa: F401
+    from .similarity import (  # noqa: F401
+        _VECS,
+        _VECS_OF,
+        _by_meaning,
+        _updates,
+        _warm,
+        collision,
+        scorer,
+        still_guessed,
+    )
+    from .sync_card import COPIES_SHOWN, sync_cards  # noqa: F401
+
 pkgforward.install(__name__, _SUBMODULES)

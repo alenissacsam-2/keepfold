@@ -20,7 +20,7 @@ import sqlite3
 import threading
 import weakref
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from keepfold import pkgforward
 from keepfold.index_cols import (  # noqa: F401  (the names other modules import from here)
@@ -97,5 +97,55 @@ class Index(_ReadMixin, _FindMixin, _GraphMixin, _RankingMixin, _ViewMixin):
             self._store.rows()
             self._opened_gen = self._store.gen
 
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .consts import (  # noqa: F401
+        BM25,
+        GLYPHS,
+        MAX_HITS,
+        NOTE_KINDS,
+        OUTLINE,
+        PHON_BM25,
+        PHON_SCRIPT,
+        PHW_BM25,
+        READ_CAP_CHARS,
+        SNAPSHOT,
+        SNAPSHOT_MIN,
+        SNAPSHOT_SCHEMA,
+        SNIP,
+        SNIP_MARK,
+        SNIPPET,
+        STATE_KINDS,
+        TIE_SPARE,
+        TIE_WIDE,
+        TRUNCATED,
+        WINDOW_MIN,
+    )
+    from .fts_match import (  # noqa: F401
+        _SYNTAX,
+        _W,
+        STOPWORDS,
+        _fts_ok,
+        _once,
+        _word,
+        fts_excluded,
+        fts_query,
+        han_terms,
+    )
+    from .reading import _offset, _one_line, _preview, _rest, _shown  # noqa: F401
+    from .snapshot import _snap_note, snapshot_lookup  # noqa: F401
+    from .untrusted import (  # noqa: F401
+        _BLANKS,
+        _FOLD,
+        _LT,
+        _LT_RE,
+        _SKIP_CATS,
+        _TAGS,
+        _key,
+        _neutralise,
+        _tag_follows,
+        _wrap,
+    )
 
 pkgforward.install(__name__, (consts, untrusted, reading, fts_match, snapshot, rows))
