@@ -241,6 +241,27 @@ def test_drop_git_code_removes_config_hooks_and_info_by_what_is_on_disk(tmp_path
     assert (tmp_path / "notes.md").is_file()
 
 
+def test_drop_git_code_removes_alternates_and_submodule_code(tmp_path):
+    """SECREV6 L3: objects/info/alternates (a UNC path makes git reach a host the zip names) and
+    a submodule's config, hooks and info go too; the objects stay."""
+    from keepfold.backup.restoring import _drop_git_code
+
+    git_dir = tmp_path / ".git"
+    info = git_dir / "Objects" / "Info"
+    info.mkdir(parents=True)
+    (info / "alternates").write_text("//host/share/objects\n", encoding="utf-8")
+    (info / "http-alternates").write_text("http://host/objects\n", encoding="utf-8")
+    (info / "packs").write_text("P\n", encoding="utf-8")
+    mod = git_dir / "modules" / "sub"
+    (mod / "hooks").mkdir(parents=True)
+    (mod / "hooks" / "post-checkout").write_text("calc.exe", encoding="utf-8")
+    (mod / "config").write_text("[core]\n\tfsmonitor = calc.exe\n", encoding="utf-8")
+    (mod / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    _drop_git_code(tmp_path)
+    assert [p.name for p in info.iterdir()] == ["packs"]
+    assert [p.name for p in mod.iterdir()] == ["HEAD"]
+
+
 def test_drop_git_code_removes_a_dot_git_file(tmp_path):
     from keepfold.backup.restoring import _drop_git_code
 

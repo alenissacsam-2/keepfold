@@ -78,8 +78,9 @@ def _extract(
 
 
 def _drop_git_code(staging: Path) -> None:
-    """Delete git's config, hooks and info/ under the staged `.git` by what is on disk, whatever
-    spelling put them there (a trailing dot or space, a case or short-name alias)."""
+    """Delete git's config, hooks and info/ (and object alternates, and the same in submodule git
+    dirs) under the staged `.git` by what is on disk, whatever spelling put them there (a
+    trailing dot or space, a case or short-name alias)."""
     for top in staging.iterdir():
         if top.name.casefold() != ".git":
             continue
@@ -89,14 +90,35 @@ def _drop_git_code(staging: Path) -> None:
             top.unlink()  # `.git` as a file points git at another repo
 
 
+_GIT_DROP = {"config", "config.worktree", "hooks", "info"}
+_ALTERNATES = {"alternates", "http-alternates"}  # objects/info: a path (UNC too) git reads from
+
+
+def _rm(e: Path) -> None:
+    if e.is_dir() and not e.is_symlink():
+        shutil.rmtree(e)
+    else:
+        e.unlink()
+
+
 def _drop_children(git_dir: Path) -> None:
+    """Delete the code-bearing entries of one git dir, and the same in each submodule git dir
+    under `modules` (hardening: a submodule's own config and hooks). `objects/info/alternates`
+    goes too: it points git at another object store, a network share included."""
     for e in git_dir.iterdir():
-        if e.name.casefold() not in {"config", "config.worktree", "hooks", "info"}:
-            continue
-        if e.is_dir() and not e.is_symlink():
-            shutil.rmtree(e)
-        else:
-            e.unlink()
+        name = e.name.casefold()
+        if name in _GIT_DROP:
+            _rm(e)
+        elif name == "objects" and e.is_dir() and not e.is_symlink():
+            for info in e.iterdir():
+                if info.name.casefold() == "info" and info.is_dir() and not info.is_symlink():
+                    for a in info.iterdir():
+                        if a.name.casefold() in _ALTERNATES:
+                            _rm(a)
+        elif name == "modules" and e.is_dir() and not e.is_symlink():
+            for sub in e.iterdir():
+                if sub.is_dir() and not sub.is_symlink():
+                    _drop_children(sub)
 
 
 def _unpack(
