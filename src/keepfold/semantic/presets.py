@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -31,6 +32,7 @@ __all__ = [
     "model_files",
     "MISMATCH",
     "downloaded",
+    "forget_downloaded",
     "store_rel",
     "model_of",
     "_SERVED",
@@ -220,15 +222,39 @@ MISMATCH = (
 )
 
 
+_UNMARKED: dict[Path, tuple[int, bool]] = {}  # models_dir -> (its mtime_ns, `_unmarked_whole`)
+_SETTLED_NS = 1_000_000_000  # a folder changed less than this long ago is read again, not cached
+
+
+def forget_downloaded() -> None:
+    """A model download or removal ended in this process: `downloaded` reads the folder again."""
+    _UNMARKED.clear()
+
+
 def downloaded(preset: str) -> bool:
     """`preset`'s model is whole: its download finished (`marker`). The fast preset's older
     downloads have no marker; they count when models_dir() holds files of it, none left
-    half-written (Hugging Face's `*.incomplete`); another preset's files do not count."""
+    half-written (Hugging Face's `*.incomplete`); another preset's files do not count.
+    A prime asks 4 times; the marker is one stat, but the unmarked folder walk (up to a quarter of
+    a prime) is kept per process while the folder's mtime stays and it has settled: a download
+    or removal that ends here (`forget_downloaded`) or adds or removes an entry of the folder
+    changes the answer."""
     d = models_dir()
     if (d / marker(preset)).is_file():
         return True
     if preset != DEFAULT or not d.is_dir():
         return False
+    mtime = d.stat().st_mtime_ns  # read before the walk: a change during it is read again next time
+    got = _UNMARKED.get(d)
+    if got is not None and got[0] == mtime:
+        return got[1]
+    whole = _unmarked_whole(d)
+    if time.time_ns() - mtime > _SETTLED_NS:  # same-tick edits (coarse timestamps) are not trusted
+        _UNMARKED[d] = (mtime, whole)
+    return whole
+
+
+def _unmarked_whole(d: Path) -> bool:
     others = {
         n for p, s in PRESETS.items() if p != DEFAULT for n in (marker(p), _folder(s["model"]))
     }

@@ -269,6 +269,7 @@ if TYPE_CHECKING:
         chosen,
         complete,
         downloaded,
+        forget_downloaded,
         marker,
         model_files,
         model_of,

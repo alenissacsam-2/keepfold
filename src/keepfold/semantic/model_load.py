@@ -88,6 +88,7 @@ def seal(preset: str) -> None:
     (presets.models_dir() / presets.marker(preset)).write_text(
         json.dumps({"revision": s["revision"], "sha256": s["sha256"]}) + "\n", encoding="utf-8"
     )
+    presets.forget_downloaded()
 
 
 # Import stays light: heavy libraries load at first use. The fast preset loads without

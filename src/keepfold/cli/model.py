@@ -275,6 +275,7 @@ def _fetch_search_model(p: str, models_dir: Path):
 
     if p == semantic.DEFAULT:
         (models_dir / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
+        semantic.forget_downloaded()
         typer.echo(f"model {semantic.MODEL}: downloading if missing into {models_dir} ...")
         semantic.prefetch(p)  # the pinned revision first
         embed = (
@@ -291,6 +292,7 @@ def _fetch_search_model(p: str, models_dir: Path):
         + (f"; use under {s['policy']} ({s['policy_url']})" if s.get("policy") else "")
     )
     (models_dir / semantic.marker(p)).unlink(missing_ok=True)
+    semantic.forget_downloaded()
     typer.echo(f"downloading if missing into {models_dir} ...")
     semantic.prefetch(p)
     embed = semantic.embedder_for(p, download=True)
@@ -708,6 +710,7 @@ def model_prune(
     """Delete the search models you did not choose, with their indexes.
 
     Deletes the indexes and the downloaded files, never those of the one search uses now."""
+    from keepfold import semantic
     from keepfold.vault import VaultError
 
     try:
@@ -728,4 +731,5 @@ def model_prune(
         v.remove(f)  # under the vault's lock
     for f in models:
         shutil.rmtree(f) if f.is_dir() else f.unlink()
+    semantic.forget_downloaded()
     typer.echo(f"freed {mb:.0f} MB")
