@@ -765,19 +765,28 @@ def two_projects(root, monkeypatch, tmp_path):
     return a, b, lambda cwd: SessionManager(Vault(root), cwd=str(cwd))
 
 
-def test_a_web_read_in_one_chat_leaves_a_chat_in_another_folder_clean(two_projects):
+def _after_start(marker):
+    # Windows file times can trail time.time() by a timer tick: a marker written in the same tick
+    # as the server's start would look older than it, so move it clearly after
+    soon = time.time() + 60
+    os.utime(marker, (soon, soon))
+
+
+def test_a_web_read_in_one_chat_leaves_a_chat_in_another_folder_clean(two_projects, root):
     a, b, server = two_projects
     in_a, in_b = server(a), server(b)
     assert taint.run(call("WebFetch", a, url="https://example.test"))
+    _after_start(chat_marker(root))
     assert in_a.require("patch").exposed
     assert not in_b.require("patch").exposed
 
 
-def test_a_chat_that_moved_into_a_subfolder_still_exposes_its_project(two_projects):
+def test_a_chat_that_moved_into_a_subfolder_still_exposes_its_project(two_projects, root):
     a, _b, server = two_projects
     (a / "sub").mkdir()
     mgr = server(a)
     assert taint.run(call("WebFetch", a / "sub", url="https://example.test"))
+    _after_start(chat_marker(root))
     assert mgr.require("patch").exposed
 
 
