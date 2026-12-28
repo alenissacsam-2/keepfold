@@ -35,9 +35,10 @@ from .channel import ChannelError
 
 MODULE = "sync/lan/client.py"
 CONNECT_TIMEOUT = 3.0  # seconds to reach a peer: asleep or gone is a line in the report
-# The line of a peer found whose TCP connect was refused or timed out: the report's
-# `lan_unreachable` (a firewall may be blocking it).
-REFUSED_TEXT = "the connection was refused or timed out"
+# The line of a peer whose TCP connect got no answer: the report's `lan_unreachable`. Windows
+# Firewall drops a blocked connection without a reply, so only a connect timeout is this line:
+# a refusal means the computer answered (nothing listens there), a later timeout came mid-talk.
+REFUSED_TEXT = "the connection got no answer"
 _PEER_ADDR = re.compile(r"[^\x00-\x20/\\]{1,255}")
 
 
@@ -107,6 +108,11 @@ def format_hostport(host: str, port: int) -> str:
 # ---- connecting --------------------------------------------------------------------------------
 
 
+class ConnectTimeout(TimeoutError):
+    """The TCP connect itself got no answer: the computer is asleep or gone, or its firewall
+    drops the connection."""
+
+
 def connect(host: str, port: int, cfg: srv.Settings, *, pairing: bool = False) -> socket.socket:
     """A TCP connection to `host`: it is resolved once, every address must pass the gate, and the
     connection goes to one of those addresses. PermissionError when one does not."""
@@ -121,7 +127,7 @@ def connect(host: str, port: int, cfg: srv.Settings, *, pairing: bool = False) -
             sock.connect(sockaddr)
         except OSError as e:
             sock.close()
-            error = e
+            error = ConnectTimeout(*e.args) if isinstance(e, TimeoutError) else e
         else:
             return sock
     raise error
@@ -284,8 +290,8 @@ def _visit_listed(
             return []
         return [f"{text}: the connection was refused or dropped ({e.code})."]
     except (OSError, VaultError) as e:
-        if isinstance(e, ConnectionRefusedError | TimeoutError):  # the TCP connect, not a reply
-            what = f"{REFUSED_TEXT} ({type(e).__name__})"
+        if isinstance(e, ConnectTimeout):  # the TCP connect, not a reply
+            what = REFUSED_TEXT
         else:
             what = f"could not be reached ({getattr(e, 'code', type(e).__name__)})"
         return [f"{text}: {what}."]

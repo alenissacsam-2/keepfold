@@ -439,7 +439,7 @@ def test_an_unreachable_lan_peer_is_a_warning(duo, monkeypatch):
 def test_a_refused_lan_connect_is_a_warning_with_the_blocked_code(duo, monkeypatch):
     from keepfold.sync.lan import client
 
-    line = f"10.0.0.9:47616: {client.REFUSED_TEXT} (ConnectionRefusedError)."
+    line = f"10.0.0.9:47616: {client.REFUSED_TEXT}."
     monkeypatch.setattr(client, "sync_peers", lambda v, folder=None: [line])
     with duo.w.on("a"):
         taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "lan": {"discover": True}}})
@@ -450,31 +450,61 @@ def test_a_refused_lan_connect_is_a_warning_with_the_blocked_code(duo, monkeypat
     assert not rep.problems
 
 
-@pytest.mark.parametrize("exc", [ConnectionRefusedError, TimeoutError])
-def test_the_connect_itself_refused_or_timed_out_is_the_blocked_line(monkeypatch, exc):
+def test_a_connect_with_no_answer_is_the_blocked_line(monkeypatch):
     from types import SimpleNamespace
 
     from keepfold.sync.lan import client
 
-    def refused(*args, **kwargs):
-        raise exc("no answer")
+    def silent(*args, **kwargs):
+        raise client.ConnectTimeout("timed out")
 
-    monkeypatch.setattr(client, "connect", refused)
-    text = f"10.0.0.9:47616: {client.REFUSED_TEXT} ({exc.__name__})."
+    monkeypatch.setattr(client, "connect", silent)
     cfg = SimpleNamespace(port=47616)
     lines = client._visit_listed(
         None, "10.0.0.9:47616", cfg, where=Path("."), me="x", seen=set(), local=frozenset()
     )
-    assert lines == [text]
+    assert lines == [f"10.0.0.9:47616: {client.REFUSED_TEXT}."]
 
 
-def test_any_other_connect_failure_is_not_the_blocked_line(monkeypatch):
+def test_connect_turns_only_a_connect_timeout_into_connect_timeout(monkeypatch):
+    import socket
+
+    from keepfold.sync.lan import client
+
+    class Sock:
+        def __init__(self, *a):
+            pass
+
+        def settimeout(self, t):
+            pass
+
+        def close(self):
+            pass
+
+        def connect(self, addr):
+            raise self.exc
+
+    monkeypatch.setattr(client.srv, "address_ok", lambda *a, **k: True)  # cfg is never read
+    monkeypatch.setattr(socket, "socket", Sock)
+    Sock.exc = TimeoutError("timed out")
+    with pytest.raises(client.ConnectTimeout):
+        client.connect("127.0.0.1", 47616, None)
+    Sock.exc = ConnectionRefusedError("refused")
+    with pytest.raises(ConnectionRefusedError) as got:
+        client.connect("127.0.0.1", 47616, None)
+    assert not isinstance(got.value, client.ConnectTimeout)
+
+
+@pytest.mark.parametrize(
+    "exc", [ConnectionRefusedError("refused"), TimeoutError("mid-talk"), OSError("no such host")]
+)
+def test_any_other_connect_failure_is_not_the_blocked_line(monkeypatch, exc):
     from types import SimpleNamespace
 
     from keepfold.sync.lan import client
 
     def gone(*args, **kwargs):
-        raise OSError("no such host")
+        raise exc
 
     monkeypatch.setattr(client, "connect", gone)
     cfg = SimpleNamespace(port=47616)
