@@ -6,13 +6,13 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sync_world import commit, edit, event_ids, pages, pair
+from sync_world import commit, edit, event_ids, log_event, pages, pair
 
 from keepfold import devicekeys as dk
-from keepfold import eventclock, sync_resolve
+from keepfold import eventclock, forget, sync_resolve
 from keepfold.events import EventLog
 from keepfold.levels import replay
-from keepfold.sync import engine
+from keepfold.sync import engine, evtail
 from keepfold.vault import Vault
 
 TODAY = "2099-01-01"  # after every stamp, so both folds read the same day
@@ -91,10 +91,6 @@ def assert_same_world(w, sent):
     assert "zebra" in fold_of(w, "a") and fold_of(w, "a") == fold_of(w, "b")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="L15: events stamped before B's join cursor (engine._send ts >= cursor) never travel",
-)
 def test_a_clock_three_hours_behind_loses_nothing_and_keeps_the_senders_stamps(w, monkeypatch):
     sent = grade(w, "a", 3)
     with shifted(monkeypatch, timedelta(hours=-3)):
@@ -180,3 +176,41 @@ def test_a_week_apart_surfaces_every_conflicting_page_and_overwrites_nothing(w, 
         out = sync_resolve.resolve(w.vault("a"))
     assert out["counts"]["conflict"] == 1
     assert "A two" in w.vault("a").path_for("note", "zebra").read_text("utf-8")
+
+
+def test_a_forget_sweep_that_rewrites_the_log_sends_nothing_twice_and_loses_nothing(w):
+    with w.on("a"):
+        log_event(w.vault("a"), "Royal Enfield Hunter")
+    rounds(w)
+    assert w.sync("a").sent == 0 and w.sync("b").sent == 0  # settled
+    with w.on("a"):
+        forget.forget(w.vault("a"), "mine", also=("Royal Enfield Hunter",))  # rewrites the file
+    w.sync("a")  # the forget's own ledger event and page go out here
+    assert w.sync("a").sent == 0, "an event repeated after the rewrite"
+    sent = grade(w, "a", 1) + grade(w, "b", 1)
+    rounds(w)
+    assert_same_world(w, sent)
+
+
+def test_marks_follow_the_files_append_order_and_read_a_lost_mark_whole(root, tmp_path):
+    v = Vault(root)
+    log = EventLog(v)
+    first = [log_event(v, f"t{i}")["id"] for i in range(3)]
+    fresh, marks = evtail.read(v, None)
+    assert set(first) <= fresh  # no marks: every line is new
+    assert evtail.read(v, marks) == (set(), marks)
+    late = log.append(
+        session="cli",
+        kind="log",
+        source="self",
+        fields={"payload": {"kind": "touch", "topic": "x"}},
+        now=datetime(2026, 12, 1, tzinfo=UTC),  # stamped long before the others
+    )
+    got, marks2 = evtail.read(v, marks)
+    assert got == {late["id"]}  # a stamp below every earlier one is still new
+    path = root / "events" / "2026" / "12" / "cli.jsonl"
+    path.write_text(path.read_text("utf-8").replace("t1", "scrubbed"), "utf-8")  # same lines
+    assert evtail.read(v, marks2)[0] == set()
+    path.write_text("".join(path.read_text("utf-8").splitlines(True)[:2]), "utf-8")  # last id gone
+    gone, _ = evtail.read(v, marks2)
+    assert gone == set(first[:2])

@@ -32,19 +32,18 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import devicekeys as dk
 from keepfold import forget, session, sync_resolve, tombstone
-from keepfold.events import EventLog, parse_ts
+from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError
 
-from . import apply, bundle, crashpoint, pages, pairing, relay
+from . import apply, bundle, crashpoint, evtail, pages, pairing, relay
 from . import state as st
 
 LOCK = ".keepfold/sync.lock"
-EVENT_SLACK_S = 600  # events this close to the newest are looked at again (clocks, two writers)
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 ROUTINE = {"id": "sync", "trigger": "every 10m", "action": "sync", "on": True}
 
@@ -102,7 +101,7 @@ def baseline(vault: Vault) -> None:
     state = st.blank()
     pages.scan(vault, state)
     pages.settle_all(state)
-    _settle_events(state, list(EventLog(vault).iter_events()))
+    _settle_events(state, evtail.read(vault, None)[1])
     for d in dk.devices(vault):  # the devices already on the list have all of this: no catch-up
         if d["revoked_at"] is None:
             state["last_to"][d["kid"]] = 0
@@ -228,10 +227,11 @@ def _send(
     vault: Vault, folder: Path, state: dict, *, me: str, live: list[str], report: Report
 ) -> None:
     pages.scan(vault, state)
+    unsettled, marks = evtail.read(vault, state["ev_files"])  # before the log: see `evtail`
     events = list(EventLog(vault).iter_events())
     if len(live) < 2:  # nobody to send to: what is here now is the start
         pages.settle_all(state)
-        _settle_events(state, events)
+        _settle_events(state, marks)
         return
     if fresh := [k for k in live if k != me and k not in state["last_to"]]:
         everything = pages.pending(vault, state, tombstone.read(vault), everything=True)
@@ -245,10 +245,7 @@ def _send(
             what=(events, everything),
             report=report,
         )
-    cursor, recent = state["ev_cursor"], state["ev_recent"]
-    todo_events = [
-        e for e in events if (cursor is None or e["ts"] >= cursor) and e["id"] not in recent
-    ]
+    todo_events = [e for e in events if e["id"] in unsettled and e["id"] not in state["ev_recent"]]
     todo_pages = pages.pending(vault, state, tombstone.read(vault))
     _emit(
         vault,
@@ -260,7 +257,7 @@ def _send(
         what=(todo_events, todo_pages),
         report=report,
     )
-    _settle_events(state, events)
+    _settle_events(state, marks)
 
 
 def _emit(
@@ -320,15 +317,11 @@ def _record_sent(state: dict, out: bundle.Bundle, live: list[str]) -> None:
         pages.mark_sent(state, out.pages)
 
 
-def _settle_events(state: dict, events: list[dict]) -> None:
-    """Every event here is settled (sent, received or old): move the cursor to just below the
-    newest and keep the ids from there on."""
-    if not events:
-        return
-    newest = parse_ts(max(e["ts"] for e in events))
-    cursor = (newest - timedelta(seconds=EVENT_SLACK_S)).strftime(TIME_FORMAT)
-    state["ev_cursor"] = cursor
-    state["ev_recent"] = {e["id"]: e["ts"] for e in events if e["ts"] >= cursor}
+def _settle_events(state: dict, marks: dict) -> None:
+    """Every event line here is settled (sent, received or old): the marks move to the end of each
+    file, and the ids a bundle brought in (kept so they are not sent back) are forgotten."""
+    state["ev_files"] = marks
+    state["ev_recent"] = {}
 
 
 def _adopt_own(vault: Vault, folder: Path, state: dict, me: str, devs: list[dict]) -> None:

@@ -9,8 +9,9 @@ never page or event text.
                  with no key here is new to this one, and gets a catch-up bundle (`engine`)
     peers        {kid: seq} the last bundle of that device applied here (replays and old bundles
                  are refused by it)
-    ev_cursor    events dated before this are settled: sent, received, or older than the start
-    ev_recent    {id: ts} of the events at or after the cursor that are settled too
+    ev_files     {event file: [size, id of its last settled line]}: lines after that id are not
+                 settled yet, whatever their `ts` (`evtail`); None sends every event
+    ev_recent    {id: ts} of events a bundle brought in since the last settle (not sent back)
     pages        {"<kind>:<id>": {m, s, h, k}} mtime_ns and size of the page file, its hash with
                  the derived status lines left out, and the hash last agreed with the relay
     deleted      {"<kind>:<id>": hash} pages gone from here that were agreed at that hash and
@@ -53,7 +54,7 @@ def blank() -> dict:
         "seq": 0,
         "last_to": {},
         "peers": {},
-        "ev_cursor": None,
+        "ev_files": None,
         "ev_recent": {},
         "pages": {},
         "deleted": {},
