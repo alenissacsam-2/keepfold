@@ -190,11 +190,13 @@ function Watched({ wd }: { wd: D }) {
       <div className="pad">
         <Field id="w-path" label={t('Watch a folder (its full path)')} help={t('For Zotero, leave the path empty to use the library on this computer, or paste its data folder.')}>
           <TextInput id="w-path" placeholder="C:\Users\you\Documents\Papers" value={path} onChange={(e) => setPath(e.target.value)} />
-          <label><Box checked={images} onChange={setImages} /><span>{t('Include images')}</span></label>
+          {kind === 'docs' && (
+            <div style={{ flexBasis: '100%' }}><label><Box checked={images} onChange={setImages} /><span>{t('Include images')}</span></label></div>
+          )}
           <Pick id="w-source" name={t('What the folder holds')} value={kind} options={Object.entries(WATCH_KINDS).map(([value, label]) => ({ value, label }))}
             onChange={(v) => { setKind(v); setTier(wd.tiers[v] || 'cloud'); }} />
           <Pick id="w-tier" name={t('Who may read its pages')} value={tier} options={aud} onChange={setTier} />
-          <Button onClick={async () => { if (await post('/api/import/watch/add', { path, source: kind, tier, images })) { toast.ok(t('Watching it: the first pass runs within 10 minutes.')); await reload(); } }}>{t('Watch')}</Button>
+          <Button onClick={async () => { if (await post('/api/import/watch/add', { path, source: kind, tier, ...(kind === 'docs' ? { images } : {}) })) { toast.ok(t('Watching it: the first pass runs within 10 minutes.')); await reload(); } }}>{t('Watch')}</Button>
         </Field>
       </div>
     </>
