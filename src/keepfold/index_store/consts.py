@@ -38,6 +38,7 @@ FOLDS_SAME = frozenset(
         "cf23b9d88780479c",  # before READ5 split textnorm.normalize_for_search (same rows)
         "6da4762de5b28765",  # E-TIME arms B-D (fb3382ea) reverted; arm A rows identical (same rows)
         "6a467bce86d79d05",  # before loanwords.py joined the hash (same rows, list unchanged)
+        "232c7f4ed1a602b2",  # before langpack.py and pack markers/scripts joined (same rows)
     }
 )
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)

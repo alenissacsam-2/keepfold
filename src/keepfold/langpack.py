@@ -30,11 +30,12 @@ from pathlib import Path
 from typing import Any
 
 DIR = Path(__file__).parent / "assets" / "lang"
-# Fields that change what is stored in the index: an edit must re-derive old indexes.
-INDEX_FIELDS = ("script", "fold", "loanwords")
+# Fields that change what is stored in the index: an edit must re-derive old indexes. `markers` of
+# every pack, not only the gated ones: `engaged` reads all of them (a Latin marker that another
+# pack also holds is dropped), and `engaged` decides which rules `reldates` reads for a page.
+INDEX_FIELDS = ("script", "fold", "loanwords", "markers")
 # Fields only the query side reads: an edit changes no stored row, so they stay out of FOLDS.
 QUERY_FIELDS = (
-    "markers",
     "stopwords",
     "frames",
     "dates",
@@ -144,9 +145,9 @@ def load(code: str) -> Pack:
 
 def index_fields() -> dict[str, dict[str, Any]]:
     """For every shipped pack, the fields that change the index (absent ones left out): the
-    INDEX_FIELDS and the INDEX_DATES keys of `dates`, and for a Latin pack its `markers` too (they
-    decide which texts `reldates` reads while a page is derived), under "@gate" with the rule that
-    counts them."""
+    INDEX_FIELDS and the INDEX_DATES keys of `dates`, and for a gated pack the roman markers it
+    shares. Under "@gate": the gate's rules and every pack's `@meta.scripts`, which decide whether
+    a pack is Latin, Arabic or gated (so which of its words `engaged` reads)."""
     out: dict[str, dict[str, Any]] = {}
     latin = gated_codes()
     for code in codes():
@@ -154,8 +155,6 @@ def index_fields() -> dict[str, dict[str, Any]]:
         got = {k: pack[k] for k in INDEX_FIELDS if k in pack}
         if dates := {k: v for k, v in pack.get("dates", {}).items() if k in INDEX_DATES}:
             got["dates"] = dates
-        if code in latin:
-            got["markers"] = pack.get("markers", [])
         if code in ROMAN_SHARED:
             got["roman_own"] = sorted(roman_own(code))
         out[code] = got
@@ -167,6 +166,7 @@ def index_fields() -> dict[str, dict[str, Any]]:
             "beng": [BENG_MIN, *BENG_GATED],
             "letters": {c: v for c, v in OWN_LETTERS.items() if c in out},
             "collisions": sorted(COLLISIONS),
+            "scripts": {c: load(c)["@meta"]["scripts"] for c in out},
         }
     return out
 

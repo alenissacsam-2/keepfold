@@ -7,16 +7,16 @@ import ast
 import hashlib
 from pathlib import Path
 
-from keepfold import dates, index_cols, loanwords, reldates, textnorm, translit, zawgyi
+from keepfold import dates, index_cols, langpack, loanwords, reldates, textnorm, translit, zawgyi
 
-RECORDED = "232c7f4ed1a602b2"  # index_cols.FOLDS
-RECORDED_AST = "2d2233eefd1bf72e"  # `_ast_hash()`: what `derive` runs, with no text layout
+RECORDED = "e983e8c04990fd5d"  # index_cols.FOLDS
+RECORDED_AST = "a5ca47445f5fccbf"  # `_ast_hash()`: what `derive` runs, with no text layout
 
-SOURCES = (index_cols, dates, reldates, textnorm, translit, loanwords, zawgyi)
+SOURCES = (index_cols, dates, reldates, textnorm, translit, loanwords, langpack, zawgyi)
 
 
 def _ast_hash() -> str:
-    """The seven sources FOLDS hashes, as trees with their docstrings cut (a comment or a line
+    """The eight sources FOLDS hashes, as trees with their docstrings cut (a comment or a line
     break never reaches a tree), plus the bytes of the Han table and the Zawgyi model and rules."""
     h = hashlib.sha256()
     for mod in SOURCES:

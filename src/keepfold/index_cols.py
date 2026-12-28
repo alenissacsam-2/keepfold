@@ -202,8 +202,9 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
 
 def _folds() -> str:
     """A hash of the sources that decide `derive`: this module, dates, reldates, textnorm,
-    translit, loanwords, zawgyi and its assets, the Han table and the index fields of every
-    language pack. Random when one cannot be read, so such a build never trusts its rows."""
+    translit, loanwords, langpack (its code), zawgyi and its assets, the Han table and the index
+    fields of every language pack. Random when one cannot be read, so such a build never trusts
+    its rows."""
     from keepfold import langpack, loanwords, textnorm
 
     h = hashlib.sha256()
@@ -216,6 +217,7 @@ def _folds() -> str:
             textnorm.__file__,
             translit.__file__,
             loanwords.__file__,
+            langpack.__file__,
             Path(textnorm.__file__).parent / "assets" / "han_t2s.txt",
             zawgyi.__file__,
             Path(zawgyi.__file__).parent / "assets" / "zawgyi_model.dat",

@@ -129,9 +129,13 @@ def test_the_index_fields_change_folds_and_the_query_fields_do_not(lang_dir):
         folds_with(lang_dir, fold={"chars": {"ṭ": "t"}}, script={"ranges": ["0980-09FF"]}) != base
     )
     assert folds_with(lang_dir, fold={"chars": {}}, script={"ranges": ["0900-097F"]}) != base
+    # every pack's markers are read by `engaged` while a page is derived, so they are index fields
+    assert (
+        folds_with(lang_dir, fold={"chars": {}}, script={"ranges": ["0980-09FF"]}, markers=["ami"])
+        != base
+    )
     for field, value in {
         "stopwords": {"script": ["এবং"], "roman": []},
-        "markers": ["ami"],
         "dates": {"n_days_ago": ["{n} din age"], "today": ["aaj"]},
         "digits": "0123456789",
         "negators": ["na"],
