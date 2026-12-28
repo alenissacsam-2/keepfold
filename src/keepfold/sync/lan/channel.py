@@ -86,7 +86,7 @@ class ChannelError(Exception):
     """The one error of this module. `code` is local diagnosis only (never sent to the peer and
     never carries peer data): `timeout`, `closed`, `io`, `handshake` (malformed or wrong message),
     `not_enrolled`, `unknown_peer`, `revoked`, `bad_signature`, `bad_tag`, `no_window`, `frame`,
-    `too_big`, `exhausted`."""
+    `too_big`, `exhausted`, `self` (the peer is this device: a reflection, not an error)."""
 
     def __init__(self, code: str):
         super().__init__(code)
@@ -271,8 +271,8 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
     if not _KID.fullmatch(kid):
         raise ChannelError("handshake")
     name = kid.decode("ascii")
-    if name == ident.kid:  # our own kid played back at us
-        raise ChannelError("handshake")
+    if name == ident.kid:  # our own kid played back at us: this computer reached itself
+        raise ChannelError("self")
     if name in ident.revoked:
         raise ChannelError("revoked")
     listed = ident.live.get(name)

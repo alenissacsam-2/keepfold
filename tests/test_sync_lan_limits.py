@@ -385,9 +385,23 @@ def test_both_screens_show_the_same_session_code(host):
 
 def test_a_device_reaching_itself_is_skipped_as_a_reflection(host):
     addr = f"127.0.0.1:{host.server.port}"
-    # the channel itself refuses its own kid played back (handshake): one warning line, no sync
-    lines = client.sync_peers(host.vault, folder=host.folder, addrs=[addr])
-    assert len(lines) == 1 and "refused or dropped (handshake)" in lines[0]
+    assert client.sync_peers(host.vault, folder=host.folder, addrs=[addr]) == []
+
+
+def test_a_reflection_the_address_check_misses_is_still_no_line(host, monkeypatch):
+    # with the address check off, the channel's "self" code is what keeps the report quiet
+    monkeypatch.setattr(discover, "is_own", lambda *_: False)
+    addr = f"127.0.0.1:{host.server.port}"
+    assert client.sync_peers(host.vault, folder=host.folder, addrs=[addr]) == []
+
+
+def test_is_own_matches_loopback_and_local_addresses_on_our_port_only():
+    local = frozenset({discover._ip("10.0.0.5")})
+    assert discover.is_own("127.0.0.1", 7, 7, frozenset())
+    assert discover.is_own("10.0.0.5", 7, 7, local)
+    assert not discover.is_own("10.0.0.5", 8, 7, local)  # another port: not our listener
+    assert not discover.is_own("10.0.0.6", 7, 7, local)  # another computer
+    assert not discover.is_own("example.test", 7, 7, local)  # a name: left to the handshake
 
 
 def test_unenrolled_or_unconfigured_clients_report_nothing(tmp_path):

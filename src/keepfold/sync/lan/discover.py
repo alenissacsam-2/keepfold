@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import hmac
+import ipaddress
 import os
 import socket
 import threading
@@ -93,6 +94,30 @@ def pair_answer_parts(nonce: bytes, packet: bytes) -> tuple[int, str] | None:
 
 
 # ---- asking ------------------------------------------------------------------------------------
+
+
+def _ip(text: str):
+    try:
+        return ipaddress.ip_address(text.split("%", 1)[0])  # drop an IPv6 zone id
+    except ValueError:
+        return None
+
+
+def local_ips() -> frozenset:
+    """The addresses this PC's hostname resolves to (one lookup per pass)."""
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None)
+    except OSError:
+        return frozenset()
+    return frozenset(ip for i in infos if (ip := _ip(str(i[4][0]))) is not None)
+
+
+def is_own(host: str, port: int, own_port: int, local: frozenset) -> bool:
+    """True for this computer's own listener: a loopback or local interface address on our port.
+    Checked before connecting, so a probe or a remembered address that leads back here costs no
+    handshake. Only literal addresses are matched; a name is left to the handshake."""
+    ip = _ip(host)
+    return ip is not None and port == own_port and (ip.is_loopback or ip in local)
 
 
 def broadcast_targets() -> list[str]:
