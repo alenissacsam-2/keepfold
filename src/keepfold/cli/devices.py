@@ -148,7 +148,7 @@ def sync_accept_clock_cmd(
 def sync_status_cmd(
     as_json: JsonOpt = False, folder: FolderOpt = None, vault: VaultOpt = None
 ) -> None:
-    """Show the sync folder, the devices, how many bundles wait, the ways and the last result."""
+    """Show the sync folder, devices, waiting bundles, ways and the last result."""
     from datetime import datetime
 
     from keepfold.sync import engine, transports
@@ -274,7 +274,7 @@ def _set_lan(**values: bool) -> None:
 @lan_app.command("on")
 @cli_command
 def sync_lan_on_cmd() -> None:
-    """Let your other computers sync with this one over the network (turns `sync.lan.listen` on)."""
+    """Let your other computers sync with this one on your network (sync.lan.listen)."""
     _set_lan(listen=True)
     typer.echo("This computer answers your paired computers on this network while the app runs.")
 
@@ -309,7 +309,7 @@ def sync_serve_cmd(
     port: Annotated[int | None, typer.Option("--port", help="The port (default: 47616).")] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Answer your paired computers on this network until Ctrl-C (a listener in this window)."""
+    """Answer your paired computers on this network until Ctrl-C."""
     from keepfold.sync.lan import server
 
     v = open_vault(vault)
