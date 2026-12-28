@@ -29,6 +29,8 @@ This page lists, for each feature, what can reach Keepfold from the network (inb
 | Phone bot (Telegram) | None (the app polls outward; no port opens) | api.telegram.org | Your messages to your bot and its replies: the due list, the questions and answers of a review, a due reminder's title, and the title and first line of each note `/ask` finds. The bot's token is part of every address, as Telegram requires. Private notes and browsing are never in a reply. | Only while the phone bot is on (Settings, Phone, or `keepfold bot on`), which it is not until you set it up. It asks for new messages about every 25 seconds; when it is off nothing is sent. |
 | Claude Code plugin | None | github.com, through Claude Code | Nothing about you. Claude Code downloads the plugin. | Only when you connect Claude Code or say yes in setup. |
 | Installing and upgrading | None | pypi.org, files.pythonhosted.org, github.com, through uv | Nothing about you. | When you install or apply an update. |
+| Sync through a git repository (`keepfold sync git setup`) | None | The git remote you choose (for example a private repository on GitHub, GitLab or Codeberg, or your own server), through your own git | Encrypted, signed sync bundles, the public device list and signed acknowledgements. The host sees how many devices you have, file sizes and times, and your IP address; it never sees note text. | Only after you set a remote; every 10 minutes and when you click Sync now. |
+| Sync with a USB drive (`keepfold sync usb setup`) | None | None | Nothing goes over a network. The drive holds the same encrypted files as a sync folder. | When a Keepfold sync drive is plugged in. |
 
 ## Business edition
 
