@@ -278,6 +278,7 @@ if TYPE_CHECKING:
     )
     from .query_words import QUESTION_WORDS, ZH_QUESTION, _quoted, _terms, _words, roman_urdu  # noqa: F401
     from .rank import (  # noqa: F401
+        _PRE_KEEP,
         _PRUNE,
         MAX_LIMIT,
         RANK_K,
@@ -285,6 +286,7 @@ if TYPE_CHECKING:
         _own_pages,
         _rank,
         _top_ids,
+        prefetch_queries,
         recall,
         search,
     )
@@ -336,6 +338,7 @@ if TYPE_CHECKING:
         fill_later,
         indexing,
         query_vector,
+        query_vectors,
         search_vectors,
         vectors,
     )

@@ -36,6 +36,7 @@ __all__ = [
     "MAX_LIMIT",
     "recall",
     "RANK_K",
+    "_PRE_KEEP",
     "_PRUNE",
     "RARE_ARM",
     "PAIR_ARM",
@@ -45,6 +46,7 @@ __all__ = [
     "_own_pages",
     "_rank",
     "search",
+    "prefetch_queries",
 ]
 
 MAX_LIMIT = 20
@@ -891,6 +893,21 @@ def _add_near_misses(scoring: _Scoring, scored: _Scored, hits: dict[str, hit_slo
     last, top = min(v[0] for v in hits.values()), max(rest.values(), default=1.0)
     for i in sorted(rest, key=lambda i: (-rest[i], i))[: limit - len(hits)]:
         hits[i] = (last * hit_slots.DECAY * rest[i] / top, "near", None)
+
+
+def prefetch_queries(index: Index, embed, queries, bare=()) -> None:
+    """Embed in one batch the query vectors `recall` of each of `queries` will ask for (the text
+    after `alias_table.expanded`, with the query prefix; none for one whose cosine does not count)
+    and the `bare` texts the topic hub embeds, so the calls that follow read them from
+    `query_vector`'s LRU. A prime's prompt, keyphrase and hub text: one run of the model."""
+    if embed is None or not seams.allowed(index.vault.root, "read"):
+        return
+    texts = []
+    for q in queries:
+        q = alias_table.expanded(index, q)
+        if q.strip() and fusion_table.cosine_counts(q, embed):
+            texts.append(presets.QUERY_PREFIX + q)
+    vector_fill.query_vectors(embed, [*texts, *bare])
 
 
 def search(

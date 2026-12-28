@@ -46,6 +46,7 @@ __all__ = [
     "_QUERIES",
     "_QUERIES_LOCK",
     "query_vector",
+    "query_vectors",
     "embed_all",
     "vectors",
     "_newest",
@@ -114,6 +115,27 @@ def query_vector(embed, text: str) -> np.ndarray:
         while len(_QUERIES) > QUERY_LRU:
             _QUERIES.popitem(last=False)
     return v
+
+
+def query_vectors(embed, texts) -> None:
+    """Embed the `texts` that `query_vector` has not kept in ONE `embed` call and keep them there,
+    so the `query_vector` calls that follow find them (a prime's prompt, its keyphrase and the hub
+    text cost one batch, not three runs of the model). The vectors are the ones `embed([text])[0]`
+    gives: a batch pads to its longest text and the attention mask hides the padding. Fewer than two
+    missing texts, or no LRU (the tests' QUERY_LRU 0, which count what each call embeds): nothing,
+    the later call embeds its one."""
+    with _QUERIES_LOCK:
+        todo = list(dict.fromkeys(t for t in texts if (embed, t) not in _QUERIES))
+    if len(todo) < 2 or QUERY_LRU <= 0:
+        return
+    got = embed(todo)
+    with _QUERIES_LOCK:
+        for t, row in zip(todo, got, strict=True):
+            v = np.array(row, dtype=np.float32)
+            v.flags.writeable = False  # shared by every caller
+            _QUERIES[(embed, t)] = v
+        while len(_QUERIES) > QUERY_LRU:
+            _QUERIES.popitem(last=False)
 
 
 def embed_all(

@@ -242,12 +242,12 @@ def search(core, p: Pick, semantic, topics) -> None:
     """Recall the pages the prompt is about and the topic hub, then keep what the blocks read."""
     p.quiet = core._quiet()
     p.notes = core.index._notes  # no private or hidden page, so none can be served below
+    phrase, embed = keyphrase(p.prompt), semantic.embedder_at(core.vault.root)
+    semantic.prefetch_queries(core.index, embed, [p.prompt, phrase], bare=[p.prompt])
     p.hits = semantic.search(core.index, p.prompt, PRIME_POOL, 1, quiet=p.quiet, save=p.save)[0]
-    hub = topics.prompt_hub(
-        core.index, semantic.embedder_at(core.vault.root), p.prompt, p.hits, p.save
-    )
+    hub = topics.prompt_hub(core.index, embed, p.prompt, p.hits, p.save)
     p.hub = None if hub in p.xs["mute"] else hub
-    if phrase := keyphrase(p.prompt):  # the typed pages a chat about the message may outrank
+    if phrase:  # the typed pages a chat about the message may outrank
         typed = semantic.search(
             core.index, phrase, PRIME_POOL, 1, quiet=p.quiet, save=p.save, keep=_typed_ids(core, p)
         )[0]
