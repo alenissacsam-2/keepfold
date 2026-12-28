@@ -81,10 +81,10 @@ Windows may say it "protected your PC", because the installer is not code-signed
 > **0.8.0 rebuilt search.** Keepfold reads the dates ("last week", "in May", "the first time"), sites ("on YouTube") and lists or counts in a question before it searches, in English, Hindi and Malayalam, typed in their own script or in English letters. You can also choose the search model in Setup: **Fast** (the default, English first) or **Best for meaning** (better at meaning and at Hindi and Malayalam, with a bigger download). The numbers are in [Search quality](#search-quality), and a [one-minute film](https://youtu.be/QB6aCrqcx60) shows how it all fits together.
 >
 > **Known issues:**
-> - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो". *(0.9.0)* 92 common loanwords such as "radio" also find their Hindi and Malayalam spellings, but a word not on that list, like "keyboard", does not find "कीबोर्ड". When your notes have both "biryani" and "biriyani", each spelling finds only its own pages.
+> - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो". *(0.9.0)* 93 common loanwords such as "radio" also find their Hindi and Malayalam spellings, but a word not on that list, like "keyboard", does not find "कीबोर्ड". When your notes have both "biryani" and "biriyani", each spelling finds only its own pages.
 > - *(0.11.0)* Thai, Lao, Khmer and Burmese text is matched by letter pairs, not real word breaks, so a word inside a longer run is found, but a short word can also match inside a longer one. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
 > - Search by meaning skips pages that score under its floor, so a question whose answer scores low and that matches nothing else comes back empty. *(0.9.0)* A search over chats that finds at least one page fills the rest of its list with the closest pages ([Long chat histories](#long-chat-histories)).
-> - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is the MCP library's own import ([Start-up and indexing](#start-up-and-indexing)).
+> - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is Keepfold's own imports ([Start-up and indexing](#start-up-and-indexing)).
 > - Keepfold's developer wrote the search benchmark's questions, so your own data will score differently.
 
 *Keepfold was called Cortex before 0.6.2. Version 0.6.2 moves your settings, your vault folder and your AI-app connections over by itself the first time it runs; see [Coming from Cortex](docs/INSTALL.md#coming-from-cortex).*
@@ -285,7 +285,7 @@ For Ubuntu 24.04 or later on a 64-bit Intel or AMD PC.
 2. **Open it** with App Center and click **Install** (it asks for your password), or in a terminal run `sudo apt install ./keepfold_*.deb` in the folder you saved it to.
 3. **Open Keepfold** from the app menu. A welcome guide walks you through the rest.
 
-**Updating on a Mac or Ubuntu:** click **Update now** under **Status** → **Updates** when a new version is out. The Mac and Ubuntu files are attached to a release about half an hour after it appears; until then Keepfold says to check again soon. **Uninstalling:** click **Uninstall Keepfold…** under **Status** → **Updates**. Your vault and `~/.keepfold` settings are kept. [docs/INSTALL.md](docs/INSTALL.md) has the details.
+**Updating on a Mac or Ubuntu:** click **Update now** under **Status** → **Updates** when a new version is out. The Mac and Ubuntu files are attached to a release about half an hour after it appears; until then Keepfold says to check again soon. **Uninstalling:** press and hold the **Hold to uninstall Keepfold** button under **Status** → **Updates**. Your vault and `~/.keepfold` settings are kept. [docs/INSTALL.md](docs/INSTALL.md) has the details.
 
 Without the app, or as a developer: see [Install on macOS and Linux](#install-on-macos-and-linux).
 
@@ -303,7 +303,7 @@ The Windows installer is not signed yet. Keepfold plans to apply to SignPath Fou
 
 **Is my data private?** Yes, by default. Everything stays in your folder and in `~/.keepfold/` on your computer. An AI app you connect sees only what Keepfold hands it (for Claude, that goes to Anthropic like the rest of your chat). Notes you mark private stay out of it, except a person's page that an app asks for by name. [The details.](#privacy)
 
-**Will it slow my PC?** In our measurement on a vault of 1,000 made-up pages, a long-running Keepfold process used about 510 MB of memory with its search models loaded, and about 190 MB after 10 idle minutes, when it lets the models go ([how we measured](docs/benchmarks/memory.md)). An optional local model needs more while it runs.
+**Will it slow my PC?** In our measurement before 0.9.0, on a vault of 1,000 made-up pages (with a reranker that no longer ships), a long-running Keepfold process used about 512 MB of memory with its search models loaded, and about 186 MB after 10 idle minutes, when it lets the models go ([how we measured](docs/benchmarks/memory.md)). An optional local model needs more while it runs.
 
 **Mac or Linux?** The installer is for Windows only, and Keepfold is tested most on Windows; its tests also run on macOS and Linux on every change. From Keepfold 0.7.0 there is an app for Apple silicon Macs and for Ubuntu ([On a Mac](#on-a-mac-from-keepfold-070), [On Ubuntu](#on-ubuntu-from-keepfold-070)). On other Linux systems, or without the app, install it with one `uv` command: see [Install on macOS and Linux](#install-on-macos-and-linux).
 
@@ -513,7 +513,7 @@ Search by meaning scores every chunk of every page against your question. Adding
 
 ### Search quality
 
-How often does search put the right pages first? The benchmark has 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers: in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores. *n/a* marks a score whose per-language run was not kept.
+How often does search put the right pages first? On the 4-5 Dec snapshot, the benchmark had 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers (the fixture has grown since: [docs/benchmarks/search.md](docs/benchmarks/search.md)): in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores. *n/a* marks a score whose per-language run was not kept.
 
 | Search | All 116 | English (53) | Hindi (30) | Malayalam (31) | Time per question (median) |
 |---|---|---|---|---|---|
@@ -527,11 +527,11 @@ How often does search put the right pages first? The benchmark has 343 made-up n
 
 On the 23 Chinese questions, 0.9.0 scores 0.947 with Fast, 0.975 with Best for meaning and 0.952 with words only.
 
-38 more questions, written after the 0.8.0 tuning, score about the same (Fast 0.771, Best for meaning 0.891 in 0.9.0). Their scores were read while choosing 0.9.0's word list, so they are no longer fully held out. [docs/benchmarks/search.md](docs/benchmarks/search.md) has them, the scores as an AI app and Chat get them, what the benchmark does not show, and how to run it on your own tool.
+On main on 2 Dec, 38 more questions, written after the 0.8.0 tuning, score Fast 0.771, Best for meaning 0.891. Their scores were read while choosing 0.9.0's word list, so they are no longer fully held out. [docs/benchmarks/search.md](docs/benchmarks/search.md) has them, the scores as an AI app and Chat get them, what the benchmark does not show, and how to run it on your own tool.
 
 What changes in 0.9.0:
 - Hindi and Malayalam words like "की" (of) and "എന്തൊക്കെ" (what all) no longer count as search words, so a page that shares only them is no longer a match.
-- 92 common loanwords (radio, bus, camera and others) meet their Hindi and Malayalam spellings, and words students write in Hindi or Malayalam script, such as इंटरव्यू and അൽഗോരിതം, find English notes on the same thing.
+- 93 common loanwords (radio, bus, camera and others) meet their Hindi and Malayalam spellings, and words students write in Hindi or Malayalam script, such as इंटरव्यू and അൽഗോരിതം, find English notes on the same thing.
 - "My most recent mock interview" puts the pages clearly about it first. Before, every match was sorted by date, so a weak match from last week came first. "The first show I watched on JioHotstar" lists that service's pages oldest first.
 - For `keepfold_recall`, a date in a question is a soft range: pages from that range come first, and pages from other days follow, marked as outside it. Chat stays strict: a question about a day shows only that day's pages, or says it found none.
 - Chinese: a word is found inside a longer run of characters (数据库 finds 关系型数据库的索引), Traditional and Simplified characters find each other, and full-width letters and digits search as plain ones. On 17 Chinese questions, words only went from 0.329 to 0.947, Fast from 0.380 to 0.940 and Best for meaning reached 0.966.
@@ -551,7 +551,7 @@ To choose a search model, open the app's Setup → Search model and click **Use 
 |---|---|---|
 | Model | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | EmbeddingGemma 2 ([onnx-community/embeddinggemma-2-ONNX](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX)) |
 | Download | about 65 MB | about 200 MB |
-| Peak memory in the benchmark | about 0.5 GB | more than Fast, see [docs/benchmarks/memory.md](docs/benchmarks/memory.md) |
+| Peak memory in the benchmark | not measured on its own | more than Fast, see [docs/benchmarks/memory.md](docs/benchmarks/memory.md) |
 | Languages | English | many, Hindi and Malayalam among them |
 | Licence | MIT | [Apache 2.0](https://ai.google.dev/gemma/docs/gemma_4_license), with Gemma's prohibited use policy |
 
@@ -827,7 +827,7 @@ Always run Python through `uv run`. Tests use only synthetic data in `tests/fixt
 - **The `/keepfold` skill:** edit `skills/keepfold/`, then run `uv run python scripts/build_skills.py` to refresh the plugin copy and `dist/keepfold-skill.zip`.
 - **A demo vault:** `uv run keepfold init <folder>` then `uv run python scripts/make_demo_vault.py <folder>` fills a throwaway vault with Sam, the made-up student, and made-up study history, as in the screenshots. Never point it at a real vault.
 
-Layout in brief: `src/keepfold/` is the Python package (`vault.py` for every write, `events.py` for the log, `levels.py` for the folds, `planner/` for Today, `tools/` for the tools (`mcp_server.py` serves them), `cli/` for the commands, `app/` for the Keepfold app, `browse/` for browsing); `src/keepfold/assets/` holds the dashboard and app pages; `plugin/` is the Claude Code plugin.
+Layout in brief: `src/keepfold/` is the Python package (`vault/` for every write, `events.py` for the log, `levels/` for the folds, `planner/` for Today, `tools/` for the tools (`mcp_server.py` serves them), `cli/` for the commands, `app/` for the Keepfold app, `browse/` for browsing); `src/keepfold/assets/` holds the dashboard and app pages; `plugin/` is the Claude Code plugin.
 
 ## Found a problem?
 
