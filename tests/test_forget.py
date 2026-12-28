@@ -1067,3 +1067,16 @@ def test_a_forget_leaves_the_forgotten_id_in_no_research_row(root):
     for p in (month, root / retrieval.FILE):
         assert "lc-1" not in p.read_text("utf-8"), p
     assert "lc-2" in month.read_text("utf-8")  # the rest of the research stays
+
+
+def test_a_forget_redacts_an_own_page_that_already_holds_a_key_like_string(root):
+    """L21: a redaction only removes text, so the secret scan must not stop it; before, the
+    refused rewrite aborted the forget and left the events, caches and index unswept."""
+    index = root / "index.md"
+    index.write_text("# Index\n\nTwo Sum, saved with ghp_" + "a1" * 12 + "\n", encoding="utf-8")
+
+    forget.forget(Vault(root), "lc-1")
+
+    text = index.read_text(encoding="utf-8")
+    assert "Two Sum" not in text
+    assert "ghp_" in text  # only the forgotten phrase goes; the owner's other text is kept

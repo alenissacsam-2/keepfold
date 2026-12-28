@@ -435,16 +435,23 @@ class WriteMixin(WriteHost):
             self.remove(src)
 
     def update_text(
-        self, path: Path, change: Callable[[str], str], default: str = "", cap: bool = True
+        self,
+        path: Path,
+        change: Callable[[str], str],
+        default: str = "",
+        cap: bool = True,
+        scan: bool = True,
     ) -> bool:
         """Read-modify-write a page the owner may edit at the same time: `change` (which
         may run more than once) gets the text, or `default` if the file is missing, and an
-        outside edit made meanwhile is reread instead of overwritten. False: nothing changed."""
+        outside edit made meanwhile is reread instead of overwritten. False: nothing changed.
+        `scan` False: the secret scan is skipped, for a change that only removes text (a forget:
+        a page that already held a key-like string must still be redacted)."""
         p = self._contained(path)
 
         def scanned(text: str) -> str:
             new = change(text)
-            if new != text:
+            if scan and new != text:
                 scan_secrets(new)
             return new
 
