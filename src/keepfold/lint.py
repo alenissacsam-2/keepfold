@@ -18,7 +18,6 @@ from keepfold import cascade, decay, flags
 from keepfold.catalog import inbox_key
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
-from keepfold.lint_dates import conflicts as date_conflicts
 from keepfold.lint_facts import KINDS, series_gaps, undated_fact
 from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
@@ -202,12 +201,14 @@ def _check_date_conflicts(found: _Findings, notes: list) -> None:
     Off unless `lint.date_conflicts` is on (flags.date_conflicts)."""
     if not flags.date_conflicts():
         return
+    from keepfold.lint_dates import conflicts  # lazy: no date rules at MCP start (test_budgets)
+
     texts = [
         (n.id, n.body)
         for n in notes
         if n.kind in KINDS and not is_private(n) and not _is_imported(n)
     ]
-    for ids in date_conflicts(texts):
+    for ids in conflicts(texts):
         others = ", ".join(f"[[{plain(i, 60)}]]" for i in ids[1:])
         found.add(
             "date_conflict",
