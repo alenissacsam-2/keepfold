@@ -118,11 +118,13 @@ def restore_process_state(before: dict) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_leaked_process_state(request):
+def _aa_no_leaked_process_state(request):
     """Fails the test that leaves the clock, zone, pinned config, shared view or `local_day`
     changed, and puts them back: an xdist worker runs many tests in one process, and a leak
     would otherwise fail some later test (test_planner's failed-assessment boost, 28 Dec).
-    Set up before the other function fixtures, so it is torn down after their monkeypatches undo."""
+    pytest sets up a conftest's autouse fixtures in name order, so the `_aa` prefix puts this
+    one before `_keep_model_settings` and the others that create `monkeypatch`: it is then torn
+    down after `monkeypatch` undoes the test's patches (CI 52399482525: 179 false failures)."""
     before = process_state()
     yield
     now = process_state()

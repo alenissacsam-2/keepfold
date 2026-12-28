@@ -1,4 +1,4 @@
-"""The guard in conftest (`_no_leaked_process_state`) sees a clock, zone, pinned config or
+"""The guard in conftest (`_aa_no_leaked_process_state`) sees a clock, zone, pinned config or
 shared view a test leaves behind, and `restore_process_state` puts them back."""
 
 import datetime as dt
