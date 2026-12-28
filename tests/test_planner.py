@@ -374,8 +374,15 @@ def test_failed_assessment_boosts_tested_concepts(v):
         now=at(10),
     )
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
-    items = plan(v, states, catalog, events=list(EventLog(v).iter_events()))
-    assert [i["id"] for i in items if i["kind"] == "refresh"][0] == "heaps"
+    evs = list(EventLog(v).iter_events())
+    items = plan(v, states, catalog, events=evs)
+    # what a CI-only failure needs to be read from its log (it passed alone and in file order)
+    why = (
+        f"items={[(i['kind'], i['id']) for i in items]} "
+        f"boost={planner.daily._weak_boost(v, catalog, evs, NOW.date())} "
+        f"hidden={sorted(planner.daily.hidden(v, catalog))} events={evs}"
+    )
+    assert [i["id"] for i in items if i["kind"] == "refresh"][0] == "heaps", why
 
 
 # ---- confident miss -----------------------------------------------------------------------
