@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from keepfold.vault import Vault
 
@@ -81,7 +81,7 @@ def _known(vault: Vault) -> set[str]:
     return out
 
 
-def _seen(texts, known) -> set[str]:
+def _seen(texts: Iterable[object], known: Iterable[str]) -> set[str]:
     """The names in `known` that `texts` hold whole, in any case or script: a chat that wrote
     "ramesh bhaiya" or "रमेश शर्मा" names the same person as the page that says so. Capitalised
     names are `_phrases`'s; these are the ones it cannot see."""
@@ -90,7 +90,8 @@ def _seen(texts, known) -> set[str]:
         n
         for n in known
         if any(n.casefold() in t for t in flat)
-        and any(re.search(_pattern([n]).pattern, t, re.IGNORECASE) for t in flat)
+        and (pat := _pattern([n])) is not None  # never None: `n` is one phrase
+        and any(re.search(pat.pattern, t, re.IGNORECASE) for t in flat)
     }
 
 
@@ -202,7 +203,9 @@ def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
     return re.compile("|".join(alts), re.IGNORECASE) if alts else None
 
 
-def _needles(texts, refs=(), hashes=()) -> list[str] | None:
+def _needles(
+    texts: Iterable[str], refs: Iterable[str] = (), hashes: Iterable[str] = ()
+) -> list[str] | None:
     """Casefolded words one of which every match holds as written in a file, so a file without
     any is skipped unread (JSON escapes only quotes, backslashes, control and, from some
     writers, non-ASCII characters); None (read every file) when a text has no such word."""

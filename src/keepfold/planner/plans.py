@@ -29,7 +29,8 @@ DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first o
 def _subject(catalog, id: str | None, pcs: dict | None = None) -> str | None:
     """The subject an id belongs to: a catalog entry's domain, a problem's first concept's
     domain (`pcs`: levels.problem_concepts), else the id itself."""
-    if id in (pcs or {}) and pcs[id]:
+    pcs = pcs or {}
+    if id in pcs and pcs[id]:
         cs = pcs[id]
         id = cs if isinstance(cs, str) else cs[0]
     e = catalog.entries.get(id) if id else None
@@ -143,7 +144,9 @@ def _plan_subject(catalog, track, links: list[str], pcs: dict) -> str:
     subject = _subject(catalog, ids[0]) if ids else None
     if subject is not None:
         return subject
-    subjects = [s for t in links if (s := _subject(catalog, t, pcs)) in catalog.entries]
+    subjects = [
+        s for t in links if (s := _subject(catalog, t, pcs)) is not None and s in catalog.entries
+    ]
     return max(dict.fromkeys(subjects), key=subjects.count) if subjects else track.id
 
 

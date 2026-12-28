@@ -36,7 +36,8 @@ class Route(NamedTuple):
 
 
 def _is_miss(ev: dict) -> bool:
-    payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    raw = ev.get("payload")
+    payload: dict = raw if isinstance(raw, dict) else {}
     if ev.get("kind") == "grade":
         return ev.get("verdict") in MISS
     if ev.get("kind") != "log":

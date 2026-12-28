@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from typing import cast
 
 from fsrs import Card
 
@@ -99,7 +100,8 @@ def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: boo
 
 def _could_be_solid(st: ConceptState, *, last_graded: str | None) -> bool:
     return bool(
-        st.stability >= SOLID_STABILITY
+        st.stability is not None
+        and st.stability >= SOLID_STABILITY
         and st.pass_days >= SOLID_PASS_DAYS
         and last_graded is not None
         and st.last_pass_day == last_graded
@@ -110,6 +112,7 @@ def _could_be_solid(st: ConceptState, *, last_graded: str | None) -> bool:
 def _solid_state(st: ConceptState, rec: dict, asof: _AsOf) -> None:
     """Solid is shown after a real gap, not only predicted; before it the label waits
     for the check, and the check is due on `solid_after`."""
+    assert st.next_due is not None  # a schedule set it before the state is judged
     if st.gap_pass:
         st.state = "solid" if asof.day <= date.fromisoformat(st.next_due) else "needs_refresh"
         return
@@ -173,7 +176,7 @@ class _Acc:
         return cell
 
     def _add(self, cell: _Cell, day: str | None, t: tuple) -> None:
-        cell.days.setdefault(day, []).append(t)
+        cell.days.setdefault(cast(str, day), []).append(t)  # day: stamped by the server
         cell.key = _chain(cell.key, day, t)
 
     def _settle(self, ref) -> None:
@@ -259,7 +262,7 @@ class _Acc:
             return
         if c is not None:
             self.evidence.add(c)
-            if it.taught:
+            if it.taught and cell is not None:
                 cell.taught_n, cell.last_taught_day = n, day
         if it.verdict is None:
             self._stuck(it)
@@ -369,6 +372,7 @@ class _Acc:
         if st.id in self.live or self.first_live is None:
             return
         due = date.fromisoformat(self.first_live) + timedelta(days=_import_offset(st.id))
+        assert st.next_due is not None  # the schedule is already set
         if due.isoformat() > st.next_due:
             st.next_due = due.isoformat()
             st.interval_days = (due - date.fromisoformat(rec["last"])).days

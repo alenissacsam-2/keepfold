@@ -260,6 +260,8 @@ def _shred_folder(root: Path, d: Path, before: date, out: dict) -> None:
     cand: list[Path] = []
     for zp in paths.zips(d):
         m = paths.ZIP_RE.fullmatch(zp.name)
+        if m is None:  # `paths.zips` yields only names that match
+            continue
         if datetime.strptime(m[1][:8], "%Y%m%d").date() >= before:
             continue
         if not m[3]:

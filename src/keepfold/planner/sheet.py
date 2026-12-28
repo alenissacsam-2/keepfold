@@ -22,7 +22,7 @@ def _step(line: str, problems: dict) -> tuple[str, bool] | None:
         return None
     link = LINK_RE.search(line)
     pid = link[1].strip() if link else None
-    return (pid, ticked) if pid in problems else None
+    return (pid, ticked) if pid is not None and pid in problems else None
 
 
 def fold(body: str, problems: dict[str, str | None]) -> dict | None:

@@ -50,7 +50,7 @@ def fold_last_questions(
     events: Iterable[dict],
     today: str,
     problem_concepts: Mapping[str, str | list[str]] | None = None,
-    high_retention: set[str] | None = None,
+    high_retention: frozenset[str] | set[str] | None = None,
 ) -> tuple[dict[str, ConceptState], dict[str, MistakeState], dict[str, str]]:
     """`fold`, and the last question asked on each concept (what `cached.last_questions` reads)."""
     acc = _replayed(events, problem_concepts, FOLD_VERSION)

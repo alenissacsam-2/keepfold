@@ -25,7 +25,7 @@ from datetime import date
 from typing import NamedTuple
 
 from keepfold import levels, loops, pending
-from keepfold.catalog import page_slug
+from keepfold.catalog import Catalog, page_slug
 from keepfold.events import EventLog
 from keepfold.index_cols import EDGE_KEYS, edge_targets, link_targets
 from keepfold.planner import coursework, path_concepts, sheet
@@ -122,7 +122,7 @@ class _Group:
 
 @dataclass
 class _Ctx:
-    catalog: object
+    catalog: Catalog
     pcs: dict
     hide: set
     today: date

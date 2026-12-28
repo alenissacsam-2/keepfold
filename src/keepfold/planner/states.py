@@ -8,6 +8,7 @@ day, and the small rules several views share (what counts as due, ready or fresh
 from __future__ import annotations
 
 import time as clock
+from collections.abc import Set as AbstractSet
 from datetime import date
 
 from keepfold import flags, levels
@@ -103,7 +104,7 @@ def next_question(
     day: str,
     events: list[dict] | None = None,
     *,
-    prefer: set[str] = frozenset(),
+    prefer: AbstractSet[str] = frozenset(),
 ) -> dict | None:
     """The Student layer's one next retrieval question: a confident miss first, else the most
     overdue concept, that has a past question (last_questions) and is not hidden. {id, title,

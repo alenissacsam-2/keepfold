@@ -148,4 +148,6 @@ class MistakeState:
     count: int = 0
     last_day: str | None = None
     concepts: list[str] = field(default_factory=list)
-    exposures: list[str] = field(default_factory=list, repr=False)  # days since last occurrence
+    exposures: list[str | None] = field(
+        default_factory=list, repr=False
+    )  # days since last occurrence

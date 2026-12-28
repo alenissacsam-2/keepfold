@@ -6,10 +6,9 @@ from __future__ import annotations
 
 import json
 import math
-import re
 import time
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from keepfold import cachedir, localstate, logwriter, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
@@ -55,12 +54,20 @@ UNSWEPT = (  # the checkpoints hold hashes, no text; the local-state folder's tw
 ORPHAN_AGE_S = 600  # a temp file younger than this may be a writer running now
 
 
+class Matcher(Protocol):
+    """What a sweep needs of its pattern: a compiled regex, or `resweep._Gone` (a tombstone)."""
+
+    def sub(self, repl: str, string: str, /) -> str: ...
+
+    def search(self, string: str, /) -> object: ...
+
+
 class _Targets(NamedTuple):
     """What a sweep looks for: the pattern for Keepfold's own files and the one for chats (None:
     nothing to match), the hashes to drop and the needles that let a file be skipped unread."""
 
-    pat: re.Pattern | None
-    chat_pat: re.Pattern | None
+    pat: Matcher | None
+    chat_pat: Matcher | None
     hashes: frozenset
     needles: list[str] | None
     chat_needles: list[str] | None
@@ -213,7 +220,7 @@ def _tmp_files(root: Path):
             yield path, path in old
 
 
-def _holds(path: str, pats: list[re.Pattern]) -> bool:
+def _holds(path: str, pats: list[Matcher]) -> bool:
     try:
         text = Path(path).read_bytes().decode("utf-8", errors="replace")
     except OSError:  # removed meanwhile
@@ -287,7 +294,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     return {k: n for k, n in out.items() if n}
 
 
-def _sweep_page(vault: Vault, p: Path, pat: re.Pattern, plan: list | None = None) -> bool:
+def _sweep_page(vault: Vault, p: Path, pat: Matcher, plan: list | None = None) -> bool:
     """One page Keepfold wrote: each copy replaced; an inbox line holding one goes whole."""
 
     def change(text: str) -> str:

@@ -215,7 +215,7 @@ def read_acks(folder: Path, kid: str, devs: list[dict]) -> dict[str, int]:
         relay.read_json(folder / kid / relay.ACKS, relay.SMALL_MAX) if _KID.fullmatch(kid) else None
     )
     acks = doc.get("acks") if doc else None
-    if not isinstance(acks, dict) or doc.get("v") != 1:
+    if not doc or not isinstance(acks, dict) or doc.get("v") != 1:
         return {}
     acks = {k: v for k, v in acks.items() if _KID.fullmatch(k) and type(v) is int and v >= 0}
     try:

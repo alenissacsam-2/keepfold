@@ -234,6 +234,7 @@ def _is_gap_pass(day: str, first_pass: str | None, last_graded: str | None) -> b
     """A gap pass: >= 7 days after the first pass day and >= 3 days off before it."""
     if first_pass is None:
         return False
+    assert last_graded is not None  # a first pass day implies a graded one
     d = date.fromisoformat(day)
     return (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS and (
         d - date.fromisoformat(last_graded)
