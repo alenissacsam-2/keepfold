@@ -346,6 +346,33 @@ function RestartRow({ x }: { x: D }) {
       : <><StartButton onClick={go}>{t('Restart {name}', { name: x.label })}</StartButton><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, x.id] })}>{t('I’ll do it')}</Button></>} />
   );
 }
+/** S8: what Claude may read over MCP. Every scope starts ticked (the default profile is "all"); a change saves at once through /api/profiles, as Connect's profile table does. All ticked is stored as "all". */
+const WG_SCOPES: [string, string][] = [
+  ['core', t('Your pinned lines')], ['projects', t('Your project pages')], ['learning', t('Study notes and the teaching contract')],
+  ['coding', t('Your preferences for coding')], ['communication', t('Your preferences for how it writes to you')], ['environment', t('Your preferences about your tools and setup')],
+  ['career', t('Your preferences about your career')], ['personal', t('Your profile, goals, journal, people and past chats')],
+];
+function ClaudeScopes({ d }: { d: D }) {
+  const p = d.profiles, mine = p && (p.profiles as D[]).find((x) => x.match === 'claude');
+  const [on, setOn] = useState<string[] | null>(null);
+  if (!p || !d.vault.done) return null;
+  const all = WG_SCOPES.map(([k]) => k);
+  const cur: string[] = on ?? (!mine || mine.scopes.includes('all') ? all : mine.scopes);
+  const change = async (k: string, tick: boolean) => {
+    const next = all.filter((x) => (x === k ? tick : cur.includes(x)));
+    const scopes = next.length === all.length ? ['all'] : next;
+    const rule = { ...(mine ?? { match: 'claude' }), scopes };
+    const profiles = mine ? (p.profiles as D[]).map((x) => (x === mine ? rule : x)) : [...p.profiles, rule];
+    setOn(next);
+    if (!(await post('/api/profiles', { ...p, profiles }))) setOn(cur);
+  };
+  return (
+    <Panel level={3} id="wg-scopes" title={t('What may Claude read?')} note={cur.length === all.length ? t('everything except private') : t('{n} of {total} kinds', { n: cur.length, total: all.length })}>
+      <p className="help pad">{t('Claude can read all of these now. Leave them as they are, or untick what you do not want it to read. Private pages are never shared. You can change this later under Connect AI apps, Advanced.')}</p>
+      {WG_SCOPES.map(([k, label]) => <Tick key={k} id={`wg-scope-${k}`} label={label} checked={cur.includes(k)} onChange={(v) => void change(k, v)} />)}
+    </Panel>
+  );
+}
 function StepConnect({ d, pin }: { d: D; pin: boolean }) {
   const s = useStore(wg);
   const apps: D[] = d.connect.filter((x: D) => x.detected || x.connected);
@@ -358,7 +385,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
     return (
       <>
         <SettingsRow label={t('No AI app found yet')} detail={t('Open one you use once, then Check again.')} actions={<Button onClick={() => void wgLoad()}>{t('Check again')}</Button>} />
-        {copy}<WgJob step={2} />
+        {copy}<ClaudeScopes d={d} /><WgJob step={2} />
       </>
     );
   }
@@ -373,7 +400,7 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
       </Panel>
       <p className="help wg-later">{t('Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.')}</p>
       
-      <ClaudeSteps d={d} /><WgJob step={2} />
+      <ClaudeSteps d={d} /><ClaudeScopes d={d} /><WgJob step={2} />
     </>
   );
 }

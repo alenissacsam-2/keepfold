@@ -28,7 +28,7 @@ def test_update_state_and_status_ask_no_one(app, monkeypatch):
 
     monkeypatch.setattr(update, "latest", lambda: pytest.fail("a GET went to GitHub"))
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
-    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": True, "previous": None}
+    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": False, "previous": None}
     assert call(app, "GET", "/api/update")[1] == want
     assert call(app, "GET", "/api/status")[1]["update"] == want
 
@@ -126,6 +126,9 @@ def test_update_quietly_app_mode_never_downloads(app, github, monkeypatch):
     """On Mac and Linux the background check only notifies; nothing downloads unasked."""
     from types import SimpleNamespace
 
+    from keepfold.app import desktop
+
+    desktop._merge_app(lambda a: {**a, "update_check": True})  # off until set (28 Dec)
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded in the background"))
     notes = []

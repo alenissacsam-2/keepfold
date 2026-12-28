@@ -124,7 +124,7 @@ def update_off(e):
 
 
 def update_on(e):
-    _config("")
+    _config("app:\n  update_check: true\n")
     with contextlib.suppress(update.UpdateError):  # offline: "Could not reach GitHub"
         e.app.update_quietly()
 
@@ -307,10 +307,12 @@ def test_switch_off_means_no_attempt_and_on_means_one(module, env, monkeypatch):
 
 @pytest.mark.gate("G19")
 def test_allowed_reads_each_switch_and_fails_closed(env):
-    assert egress.allowed("update.py") and not egress.allowed("cloudllm.py")  # the defaults
+    assert not egress.allowed("update.py") and not egress.allowed("cloudllm.py")  # defaults: off
     assert not egress.allowed("app/wizard.py")  # a click entry never runs by itself
     assert not egress.allowed("webfetch.py")  # web.agent_fetch is off until it is true
     assert egress.allowed("localllm.py")  # loopback: nothing leaves
+    _config("app:\n  update_check: true\n")
+    assert egress.allowed("update.py") and not egress.allowed("cloudllm.py")
     _config("app:\n  update_check: false\nbrowse:\n  cloud_processing: true\n")
     assert not egress.allowed("update.py") and egress.allowed("cloudllm.py")
     _config("app: [unclosed\n")  # unreadable: every switch off
@@ -323,7 +325,7 @@ def test_allowed_reads_each_switch_and_fails_closed(env):
 
 
 def test_last_run_is_kept_per_machine_atomically_never_in_the_vault(env, root):
-    _config("")
+    _config("app:\n  update_check: true\n")
     assert egress.allowed("update.py", stamp=True)
     runs = egress.last_runs()
     assert set(runs) == {"update.py"} and runs["update.py"].endswith("Z")
@@ -346,7 +348,7 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
     view = app.get["/api/egress"]()
     assert [r["module"] for r in view["rows"]] == [e.module for e in egress.REGISTRY]
     by = {r["module"]: r for r in view["rows"]}
-    assert by["update.py"]["on"] is True and by["cloudllm.py"]["on"] is False
+    assert by["update.py"]["on"] is False and by["cloudllm.py"]["on"] is False
     assert by["app/wizard.py"]["on"] is False and by["localllm.py"]["on"] is None
     assert all(r["last_run"] is None for r in view["rows"]) and view["apps"] == 0
     status.forget()
@@ -418,6 +420,7 @@ def test_the_windows_quiet_check_tells_and_update_now_downloads(env, monkeypatch
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "latest", _release)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
+    _config("app:\n  update_check: true\n")
     notes = []
     app = env.app
     app.desktop = SimpleNamespace(notify=notes.append, win=None)
@@ -451,6 +454,7 @@ def test_the_mac_and_linux_quiet_check_is_unchanged(env, monkeypatch):
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(update, "latest", _release)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
+    _config("app:\n  update_check: true\n")
     notes = []
     env.app.desktop = SimpleNamespace(notify=notes.append, win=None)
     env.app.update_quietly()

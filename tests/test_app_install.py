@@ -21,7 +21,7 @@ from _app_helpers import github as github
 from _app_helpers import vault as vault
 
 from keepfold import ai_apps, update
-from keepfold.app import actions, server, status, wizard
+from keepfold.app import actions, desktop, server, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -35,8 +35,8 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(app, g
     from types import SimpleNamespace
 
     from keepfold import update
-    from keepfold.app import desktop
 
+    desktop._merge_app(lambda a: {**a, "update_check": True})  # off until set (28 Dec)
     got = []
 
     def download(info, dest, on_progress, cancel):
@@ -73,6 +73,7 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(app, g
 def test_quiet_update_in_a_dev_install_notes_the_command(app, github, monkeypatch):
     from keepfold import update
 
+    desktop._merge_app(lambda a: {**a, "update_check": True})  # off until set (28 Dec)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("a dev install downloaded"))
     app.update_quietly()
     assert app.update_ready["command"] == update.command("v9.0.0") and github == []
@@ -84,7 +85,7 @@ def test_quiet_update_in_a_dev_install_notes_the_command(app, github, monkeypatc
 
 def test_quiet_update_skipped_while_the_setting_is_off(app, github, monkeypatch):
     """app.update_check false: no GitHub request and no download, read again each pass; the
-    Check for updates button still asks. Missing or true: the pass runs."""
+    Check for updates button still asks. Missing (the default) or false: no pass; true: it runs."""
     from keepfold import update
 
     asked = []
@@ -93,7 +94,7 @@ def test_quiet_update_skipped_while_the_setting_is_off(app, github, monkeypatch)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded while off"))
     for bad in ({"enabled": "no"}, {}, {"enabled": False, "extra": 1}):
         assert call(app, "POST", "/api/app/update-check", bad)[0] == 400
-    assert call(app, "GET", "/api/update")[1]["auto"] is True  # missing: on
+    assert call(app, "GET", "/api/update")[1]["auto"] is False  # missing: off
     assert call(app, "POST", "/api/app/update-check", {"enabled": False})[1] == {"enabled": False}
     assert call(app, "GET", "/api/status")[1]["update"]["auto"] is False
     app.update_quietly()

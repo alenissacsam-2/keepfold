@@ -370,7 +370,7 @@ class SetupRoutes(AppHost):
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
         st["embed"]["presets"] = _preset_text(st["embed"]["presets"])
         st["embed"]["languages"] = _language_card()
-        from keepfold import flags, intent, packs, taint
+        from keepfold import access, flags, intent, packs, profiles, taint
         from keepfold.vault import Vault
 
         cfg = desktop._app_cfg()
@@ -408,6 +408,9 @@ class SetupRoutes(AppHost):
             "guides": {**chats.GUIDES, **importers.GUIDES},
             "imports": status.imports(self.root if self.entry() else None),
             "watched": self._watched(),
+            # the welcome's Claude-scopes question (saved through /api/profiles)
+            "profiles": profiles.load(Vault(self.root)) if self.entry() else None,
+            "scopes": list(access.SCOPES),
         }
 
     def _want(self, body: dict) -> dict:
