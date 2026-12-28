@@ -130,6 +130,29 @@ REGISTRY: tuple[Egress, ...] = (
         switch="bot.enabled",
     ),
     Egress(
+        "sync/lan/server.py",
+        "your paired devices on your own network",
+        "encrypted sync bundles and the public device list, inside an encrypted connection",
+        "only while Sync on this network is on",
+        switch="sync.lan.listen",
+    ),
+    Egress(
+        "sync/lan/client.py",
+        "your paired devices on your own network or overlay, and a broadcast on your network",
+        "encrypted sync bundles and the public device list, inside an encrypted connection; "
+        "the broadcast is a probe only your own devices can recognise",
+        "every 10 minutes and when you click Sync now, only while looking for your devices "
+        "on this network is on or you gave an address by hand",
+        switch="sync.lan.discover",
+    ),
+    Egress(
+        "sync/lan/discover.py",
+        "your paired devices on your own network or overlay, and a broadcast on your network",
+        "a broadcast probe only your own devices can recognise, and their short answer",
+        "only while looking for your devices on this network is on",
+        switch="sync.lan.discover",
+    ),
+    Egress(
         "localllm.py",
         "localhost (Ollama or LM Studio)",
         "your question and the notes it needs, to the local model on this PC",
@@ -186,8 +209,10 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
 
     if taint.config_error() or taint.local_model_only():  # local model only: loopback entries only
         return False
-    section, key = e.switch.split(".")
-    s = taint.config().get(section)
+    *path, key = e.switch.split(".")  # "sync.lan.listen" reads sync: lan: listen:
+    s = taint.config()
+    for part in path:
+        s = s.get(part) if isinstance(s, dict) else None
     v = s.get(key) if isinstance(s, dict) else None
     on = v is True  # every switch is off unless set to true (app.update_check too, since 28 Dec)
     if on and stamp:

@@ -1,0 +1,54 @@
+"""A LAN peer in a process of its own, for test_sync_lan_two_process.py:
+
+    lan_peer.py <home> <vault> <relay>
+
+Runs as the device whose keys are in <home> (a temp home with the file credential store, patched
+in as `Path.home`; never the real one), listens on 127.0.0.1 with a free port and prints `PORT <n>`.
+Then reads one command per line on stdin and answers each with `OK` or `ERR <code>`:
+    window                  open the pairing window
+    idle                    wait until no round of this vault is running
+    approve <kid> <code>    approve a waiting device (`pairing.approve`)
+    revoke <kid>            revoke a device (`pairing.revoke`)
+    quit                    stop"""
+
+import sys
+from pathlib import Path
+
+
+def main(home: Path, vault_path: Path, relay_path: Path) -> None:
+    Path.home = classmethod(lambda cls: home)  # type: ignore[method-assign]
+    from keepfold import credstore
+    from keepfold.sync import engine, pairing
+    from keepfold.sync.lan import server as srv
+    from keepfold.vault import Vault, VaultError
+
+    credstore.use(None)
+    assert credstore.is_file()
+    srv.ROUND_DELAY = 0.3  # the round after a visit, quick
+    srv.GUEST_GAP = 0.0  # the test pairs a guest in a few steps
+    vault = Vault(vault_path)
+    server = srv.Server(vault, port=0, host="127.0.0.1", folder=relay_path).start()
+    print(f"PORT {server.port}", flush=True)
+    for line in sys.stdin:
+        cmd, *args = line.split()
+        try:
+            if cmd == "window":
+                server.open_pair_window()
+            elif cmd == "idle":  # wait until no round of this vault is running
+                with vault.job_lock(engine.LOCK, 120.0, "busy"):
+                    pass
+            elif cmd == "approve":
+                pairing.approve(vault, relay_path, args[0], args[1])
+            elif cmd == "revoke":
+                pairing.revoke(vault, relay_path, args[0])
+            elif cmd == "quit":
+                print("OK", flush=True)
+                break
+            print("OK", flush=True)
+        except VaultError as e:
+            print(f"ERR {e.code}", flush=True)
+    server.stop()
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

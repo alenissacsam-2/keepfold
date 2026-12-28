@@ -232,6 +232,13 @@ def signer(vault: Vault) -> tuple[Ed25519PrivateKey, str] | None:
     return sign, kid
 
 
+def own_sign_key() -> Ed25519PrivateKey:
+    """This device's sign key, made if missing. A new device has no enrolment yet, so `signer` is
+    None for it; it uses this key to ask to be paired over the LAN channel (`sync.lan.channel`
+    mode 1), and `my_entry` puts the same key in its pending entry."""
+    return _keys()[0]
+
+
 def sign_keys(vault: Vault) -> dict[str, Ed25519PublicKey]:
     """{kid: public sign key} of every device on the vault's list, revoked ones too (revocation
     does not reach back: a revoked device's old signatures still count). Empty when there is no
