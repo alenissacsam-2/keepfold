@@ -283,7 +283,6 @@ if TYPE_CHECKING:
         _PRUNE,
         MAX_LIMIT,
         RANK_K,
-        RARE_ARM,
         _own_pages,
         _rank,
         _top_ids,

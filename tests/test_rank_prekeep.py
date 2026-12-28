@@ -92,10 +92,8 @@ def test_a_keep_that_refuses_most_hits_leaves_the_same_few(idx, monkeypatch):
     assert new == old and 0 < len(new) < 8
 
 
-@pytest.mark.parametrize("arm", ["B", "C"])
 @pytest.mark.parametrize("pair", ["top", "entity"])
-def test_the_pins_pick_the_same_pages(idx, monkeypatch, arm, pair):
-    monkeypatch.setattr(rank, "RARE_ARM", arm)
+def test_the_pins_pick_the_same_pages(idx, monkeypatch, pair):
     monkeypatch.setattr(rank, "PAIR_ARM", pair)
     for q in ("alpha gamma", "theta eps zeta delta"):
         old, new = both(idx, monkeypatch, q, keep=_crc(0.3), limit=6, hops=1)

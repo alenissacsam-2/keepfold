@@ -531,3 +531,24 @@ Section 0a of `docs/design/v12/SEARCH-SOTA-27DEC.md` asks for the full power run
 **To finish (resume on a quiet box).** Run `scripts/bench_abstain.py --run power` with the LongMemEval-S file, `--power-dir scripts/abstain_power`, the default models, and `--models-dir` set to the cross-encoder's cache folder (the one that holds `models--Xenova--ms-marco-MiniLM-L-6-v2`), not to the default `~/.keepfold/models`, which must not be read. The collector reports `power n/275` per group. Then rerun the per-slice table on the completed `power.jsonl`.
 
 **Notes.** The embedding load printed fastembed's "Local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5`; the model loaded from the local folder and nothing was fetched, but the cached files should be checked against the pinned hashes before the full run is trusted. Timing was measured on a loaded box and is not reported.
+
+## E-ABS full LongMemEval run: the joint RARE-B + gate reading (28 Dec 2026)
+
+Pre-registered in `docs/benchmarks/prereg/E-ABS.md` (the joint condition, fixed before any score). The run the 27 Dec section above could not finish: all 500 LongMemEval-S haystacks (470 answerable, 30 official `_abs`), Fast (`bge-small`, local bench model, `--no-probes`), each hit list with the rare-word pin off (`bge-small`) and on (`bge-small/rareB`), 1,000 rows, collected by `scripts/bench_abstain.py` on the commit that held arm B (`566b9c6b`), 27,538 s. Scored by `scripts/abstain_study.py --modes bge-small,bge-small/rareB` (5 x 20 grouped CV, 10,000 paired draws). The 200 English entity-swap items were **not** in this run, so the "English 200" columns are empty and the power-set gain bar (LB >= +0.08) is **not measured**; with it unmeasured, "every E-ABS line" cannot pass.
+
+**Verdict: FAIL. `RARE_ARM` is not flipped to `"B"`; arms B and C are removed from the product code** (the E-RARE kill rule: a failed arm's code is not merged; it lives in commit `566b9c6b` and earlier).
+
+| Line (joint reading, `E-ABS.md`) | Number | Bar | Verdict |
+|---|---|---|---|
+| 1. Official-30 absent on the B lists, best gate (count; today 6, Empty alone) | tier 0 1.3, ce 1.2, fam 1.3, qpp 1.4, pent 1.3, eras 1.3, combo 1.4 | >= 5 | FAIL, every group |
+| 2a. Answerable no-hit share, B against off | 1.49% against 6.60% | not up | pass |
+| 2b. Total false-absent on B (empty + gate-added) against today's Fast | 2.15% (tier 0) to 2.40% (combo) against 7.11% (gate on off) | no higher | pass |
+| 3a. Held-out false-absent point on B | 0.64% to 0.91% (tier 0 0.66% [UB 1.40%]) | <= 0.5% | FAIL, every group |
+| 3b. Held-out false-absent UB on B | 1.34% to 1.67% | <= 1.0% | FAIL, every group |
+| 3c. Paired gain over tier 0 on the English 200, LB | not measured (no English-200 rows) | >= +0.08 | not met |
+| 3d. Official-30 point on B (Fast) | 0.043 to 0.047 | >= 0.200 | FAIL |
+| Inherited from E-RARE (not re-run): bench rare-slice gain, Punjabi guard | failed in E-RARE | | FAIL |
+
+On the off lists (today's default) the best gate reads held-out false-absent 0.51% [UB 1.03%] (tier 0), just over both lines, official-30 0.307; no group beats tier 0 (gain +0.000 everywhere, the English-200 column being empty). P-ENT p95 12.98 ms (B) and 40.06 ms (off) against the 2 ms bar; ERAS p95 166 to 188 ms against 40 ms (loaded box). Best single features: `fam_top_all` AUC 0.69 (off) and 0.72 (B), `ce_max` 0.63 / 0.66, `pent_cover` 0.60 / 0.59.
+
+Reading. The 27 Dec partial run (149 answerable) suggested a gate restored the official-30 (7.4 of 30 on the pinned lists); on the full 470 the fitted gates restore 1.2 to 1.4 of 30, so that did not carry over. The pin does what E-RARE said (no-hit 6.60% down to 1.49%) and still empties the entity-swapped no-answer questions of their "not found" (Empty 6 down to 1); no gate recovers it inside the false-absent budget.

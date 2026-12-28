@@ -299,18 +299,15 @@ def patched(name: str | None, floor: float | None = None):
 
 @contextlib.contextmanager
 def rare_arm(arm: str):
-    """E-RARE's arm ("off", "B", "C") or an E-S18 arm (scripts/s18_consts.py), for the queries."""
-    from keepfold.semantic import rank
-
+    """An E-S18 arm (scripts/s18_consts.py) for the queries; "off" is today. E-RARE's arms B and C
+    are gone (failed, removed: docs/benchmarks/search.md)."""
     if arm in s18_consts.ARMS:
         with s18_consts.applied(arm):
             yield
         return
-    old, rank.RARE_ARM = rank.RARE_ARM, arm
-    try:
-        yield
-    finally:
-        rank.RARE_ARM = old
+    if arm != "off":
+        raise SystemExit(f"arm {arm!r}: E-RARE's arms B and C were removed (kill rule)")
+    yield
 
 
 def arm_label(mode: str, arm: str) -> str:
