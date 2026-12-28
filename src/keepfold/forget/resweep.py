@@ -116,12 +116,20 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     _drop_pages(vault, tomb, out)
     _drop_lines(vault, tomb, out)
     _drop_chats_left(vault, tomb, out)
-    gone = sweep._Targets(_Gone(tomb, False), _Gone(tomb, True), frozenset(), None, None)
-    out.update(
-        sweep._walk(
-            vault, lambda ev: tomb.event(ev) if isinstance(ev, dict) else tomb.redact(ev), gone
-        )
-    )
+    # the pages whose id holds a forgotten phrase get the id a forget on another device gave them
+    moves = sweep._moves(vault, lambda i: tomb.holds(i), lambda i: tomb.holds(i, chat=True))
+    pat, chat_pat = _Gone(tomb, False), _Gone(tomb, True)
+    if moves:
+        pat, chat_pat = sweep._Renaming(pat, moves), sweep._Renaming(chat_pat, moves)
+    gone = sweep._Targets(pat, chat_pat, frozenset(), None, None, moves)
+
+    def event(ev):
+        if moves and not (isinstance(ev, dict) and ev.get("kind") == tombstone.KIND):
+            # the new ids first: the ledger redacts an id that holds a phrase
+            ev = scrub._scrub(ev, sweep._Renaming(None, moves), frozenset(), scrub.FOLD)
+        return tomb.event(ev) if isinstance(ev, dict) else tomb.redact(ev)
+
+    out.update(sweep._walk(vault, event, gone))
     fin = stores._finish(vault, mark=False, full=True, build=False)  # a restore changed files
     fin.pop("index_left")
     fin.pop("index").release()  # the file closed (opened again on use): a restore moves this folder

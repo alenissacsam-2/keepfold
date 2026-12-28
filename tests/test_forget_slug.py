@@ -105,3 +105,17 @@ def test_verify_finds_a_phrase_in_slug_form(tmp_path):
     assert verify_forgotten.forms("Ramesh") != [] and not any(
         label == "slug" for _, label, _ in verify_forgotten.forms("Ramesh")
     )
+
+
+def test_a_renamed_note_names_itself_and_its_links_by_the_new_id(root):
+    v = Vault(root)
+    v.create_note("note", "bike", {"title": "Bike"}, "# Bike\n\nI ride a Royal Enfield Hunter.\n")
+    v.create_note("note", "royal-enfield-hunter-service", {"title": "S"}, "# S\n\nOil.\n")
+    v.create_note("note", "zebra", {"title": "Z"}, "# Z\n\nSee [[royal-enfield-hunter-service]].\n")
+    forget.forget(v, "bike", also=("Royal Enfield Hunter",))
+    (new,) = [p.stem for p in (root / "notes").glob("page-*.md")]
+    assert f'id: "{new}"' in (root / "notes" / f"{new}.md").read_text("utf-8")
+    assert f"[[{new}]]" in (root / "notes" / "zebra.md").read_text("utf-8")
+    rep = verify_forgotten.verify(root, "Royal Enfield Hunter", home=root.parent / "nohome")
+    assert rep["found"] == [], rep["found"]
+    assert v.read("note", new).id == new

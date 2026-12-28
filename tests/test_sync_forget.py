@@ -172,3 +172,67 @@ def test_event_files_hold_each_event_once_after_a_forget_round_trip(w):
     for who in ("a", "b"):
         ids = event_ids(w.paths[who])
         assert len(ids) == len(set(ids))
+
+
+def test_a_forget_on_a_renames_the_slug_id_page_on_b_to_the_same_new_id(tmp_path, root):
+    """A page whose id holds the forgotten words (`royal-enfield-hunter-service`) is renamed by
+    the forget on A to a neutral id; B applying the ledger renames its copy to the same id (a
+    hash of the old one), so the two agree and the old id is nowhere on B."""
+    v = Vault(root)
+    v.create_note("note", "bike", {"title": "Bike"}, BIKE)
+    v.create_note(
+        "note", "royal-enfield-hunter-service", {"title": "Service"}, "# Service\n\nOil.\n"
+    )
+    v.create_note(
+        "note", "zebra", {"title": "Zebra"}, "# Zebra\n\nSee [[royal-enfield-hunter-service]].\n"
+    )
+    commit(root)
+    world = pair(tmp_path / "world", root)
+    commit(world.paths["b"])
+    old = "royal-enfield-hunter-service"
+    with world.on("a"):
+        forget.forget(world.vault("a"), "bike", also=(PHRASE,))
+    (new,) = [p.stem for p in (world.paths["a"] / "notes").glob("page-*.md")]
+    world.sync("a")
+    world.sync("b")
+    b = world.paths["b"]
+    assert sorted(p.stem for p in (b / "notes").glob("*.md")) == sorted(["zebra", new])
+    assert f"[[{new}]]" in (b / "notes" / "zebra.md").read_text("utf-8")
+    assert clean(world, "b")["exit"] == 0, clean(world, "b")["found"]
+    raw = b"".join(
+        p.read_bytes() for p in b.rglob("*") if p.is_file() and ".git" not in p.relative_to(b).parts
+    )
+    assert old.encode() not in raw
+    world.sync("a")  # and a later round brings neither id back on either device
+    for who in "ab":
+        assert sorted(p.stem for p in (world.paths[who] / "notes").glob("*.md")) == sorted(
+            ["zebra", new]
+        )
+
+
+def test_a_page_b_edited_meanwhile_gets_the_new_id_too(tmp_path, root):
+    """B edited the slug-id page before it applied the forget, so A's deletion of the old id does
+    not apply there: the ledger's apply renames it (or drops it where A's copy of the new id
+    arrived), and the old id never goes back to A."""
+    v = Vault(root)
+    v.create_note("note", "bike", {"title": "Bike"}, BIKE)
+    v.create_note("note", "royal-enfield-hunter-service", {"title": "S"}, "# Service\n\nOil.\n")
+    commit(root)
+    world = pair(tmp_path / "world", root)
+    commit(world.paths["b"])
+    with world.on("b"):
+        edit(world.vault("b"), "note", "royal-enfield-hunter-service", lambda t: t + "More oil.\n")
+    with world.on("a"):
+        forget.forget(world.vault("a"), "bike", also=(PHRASE,))
+    (new,) = [p.stem for p in (world.paths["a"] / "notes").glob("page-*.md")]
+    for who in "abab":
+        world.sync(who)
+    for who in "ab":
+        root_ = world.paths[who]
+        assert [p.stem for p in (root_ / "notes").glob("*.md")] == [new], who
+        raw = b"".join(
+            p.read_bytes()
+            for p in root_.rglob("*")
+            if p.is_file() and ".git" not in p.relative_to(root_).parts
+        )
+        assert b"royal-enfield-hunter-service" not in raw, who

@@ -506,6 +506,11 @@ class Tombstone:
             text = text[:a] + MARK + text[b:]
         return text
 
+    def holds(self, text: str, chat: bool = False) -> bool:
+        """Does `text` (a page id: its dashes part the words) hold a forgotten phrase? The page
+        whose id does is renamed by a forget (`forget.sweep._moves`)."""
+        return bool(self.keys and any(self.sizes.values()) and self._phrase_spans(text, chat))
+
     @staticmethod
     def _whole_ids(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
         """`spans` without those that lie inside the id of a link or a path in `text` and do
