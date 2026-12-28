@@ -478,6 +478,72 @@ round), the snap-back loop, the relaxation (a fixed 100 rounds, 7 s of 75), the 
 so it was not touched). Early stopping the relaxation or the overlap rounds would move
 positions, and was left out because the golden tests demand the same ones.
 
+#### Round 3 (R58c): positions may move once; the bar is still missed
+
+The lead allowed the layout to change once, if the map's quality held. The pre-registration is
+`docs/benchmarks/prereg/R58C.md` (written before any change); the measure is
+`scripts/bench_brainmap_quality.py` (the bench's vault, `relayout=True`, one BLAS thread, CPU
+seconds of the build; overlaps, neighbour preservation, lobe and group labels, determinism).
+Old = `lead/r58b`. Box at full load (28 Dec 2026), so the CPU seconds carry a few seconds of noise:
+old was run once at 50k, new twice.
+
+What was kept (one commit): `settling.snap_back` puts the pages it snapped back all at once
+(`nearest._clearest`, the crowd path, no two on one sample) from `SNAP_BATCH` = 3 snapped pages of
+a region, not only from `CROWD_MIN` pages in the region. Before, each snapped page was a search
+of its own (18,500 of them at 50k, 0.65 ms each). A page's spot is chosen against the pages as they
+were, not after each earlier snap, so positions move: at 10k 0.06 % of the pages (a region
+rarely has 3 snapped pages in a round), at 50k 79 % (the change is chaotic: a different snap in
+round 5 shifts later pushes; the median move is 0.009 layout units).
+
+| line | 10k old | 10k new | 50k old | 50k new |
+|---|---|---|---|---|
+| 1 overlapping page discs after the overlap pass | 0 | 0 | 427 | 123 |
+| 2 neighbour preservation (10 by vector in 30 on the map, 4,000 pages, mean) | 0.6277 | 0.6278 | 0.2237 | 0.2275 |
+| 2 paired delta (new - old), bar -0.01 | | +0.0001 | | +0.0038 |
+| 3 lobe labels equal / group ARI (bar 0.98) | | yes / 1.0 | | yes / 1.0 |
+| 4 same positions twice (same process, same seed) | yes | yes | not run | yes |
+| CPU seconds of the first build | 11.4 | 10.1, 11.0 | 65.2 | 61.5, 62.9 |
+
+All four lines hold. The cProfile of the 50k build (CPU clock, one BLAS thread) went from 80.7 s
+to 73.2 s: `apart_pass` 29.3 to 23.2, `snap_back` 12.4 to 8.7 (`_clearest` is 5 ms a call:
+it builds a grid of the region's pages each time). Golden tests changed: **none** (every golden
+and parity fixture is small enough that no region has 3 snapped pages in a round; the 169 tests of
+the brain suites pass). New test: `tests/test_brainmap_crowd.py`, `snap_back` takes `_clearest`
+from `SNAP_BATCH` snapped pages and not below, and lands each on a sample of its own. The stored
+layout's parameter hash is not changed, so a stored layout stays as it is; only a first layout or
+a relayout takes the new snaps.
+
+Tried and **not kept** (numbers measured, no quality line failed except where said):
+
+- **Early stop of the relaxation** (`inlobe._relax`, a lobe stops when no page moves more than
+  EPS, each lobe as it would alone, so a block's result does not depend on the others). The largest
+  step of a round in a lobe is the learning rate `(1 - e/100)` times forces clipped at 4, and the
+  random repelling pages keep it large: 2.3, 2.0, 0.9, 0.6, 0.16, 0.014 at rounds 10, 30, 50, 70,
+  90, 99. There is no point at which the movement is small before the schedule ends. At 10k
+  (neighbour preservation, paired delta against old): EPS 0.5 gives -0.0405, 0.25 gives -0.0219
+  (both fail line 2), 0.1 gives -0.0027, 0.05 gives -0.0024 (hold, but stop only in the 90s of 100
+  rounds: about 6 % of the relaxation, 0.6 % of the build), while every page moves a little. Moving
+  every position for 0.6 % is not worth it.
+- **A prefilter in the pair search** (`_pairs_seg` hashes only the points near the queries when
+  they are under a sixth of the points; exact, the 50k layout stays `a8e97f46a2dd0bad`): the hash
+  fell from 7.1 to 3.4 s of the profile and the filter cost 4.2 s; the 50k CPU was 72.2 s against
+  65.2. The same filter once a round, in `_apart_many` (the bigs kept, the near points of each
+  asked page at its own radius): the layout is the same again, CPU 66.7 s, profile 78.3 against
+  80.7 s. The pair search's cost is not the hash: it is the candidate pairs of the bigs' wide tier
+  searches, which both versions still make.
+- **Fewer overlap rounds** (`APART_ROUNDS` 60 to 40 and 45, with the snap change): CPU 59.6 and
+  61.1 s, but overlaps 455 and 479 against old's 427 (line 1 fails), while at 60 rounds the same
+  code leaves 123. How many discs are left at a cap moves erratically from one change to the next,
+  so a cap lower than 60 was not kept. At 50k the overlap passes never reach "no overlap left"
+  inside the cap, so there is no earlier stop to take.
+
+Result: **30 s is not reached**. 50k first build, CPU, one BLAS thread: 65 s before this round,
+about 62 s after (a box at full load; the best case seen was 59.6 s with a cap that fails line 1).
+The profile is flat (the overlap pass 23 s of 73, the placement 14, the fibres 12, the room pass
+10, the relaxation 6, the lobe groups 3.5); the next gain is a persistent pair
+structure across rounds or a different overlap algorithm (a sweep, not a hash rebuilt each round),
+which is a rewrite, not a cut.
+
 ### The page walk at 50k (R58 T8d)
 
 The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`
