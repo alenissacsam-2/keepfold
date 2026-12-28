@@ -235,3 +235,113 @@ Kill rule applied: the MODE switch, the pool code and the bench arms are removed
 `src/keepfold/prime/pack.py`, its test, `scripts/bench_pack.py` and the `prime_blocks.py` change
 are gone from the branch, so the shipped default is unchanged. They can be recovered from the
 build commit 43a17e1e and the bench commit 17d18463 if the packer is ever revisited.
+
+## E1.4, 28 Dec 2026: prime block ablation and a lexical pruning arm, verdict: pruning fails; four blocks change no fact coverage
+
+Pre-registered in [prereg/E1-4.md](prereg/E1-4.md) (`bd9980a3`, before any ablation or pruning score
+was read; only a per-block census of the shipped prime came before it). Bench script:
+`scripts/bench_prime_ablate.py`. The switch is a wrapper round `Keepfold._prime_select` and the
+budget putter, all in the script; no product code changed.
+
+**What was measured.** No model reads the prime, so "adherence" is fact coverage: the planted facts
+or gold page ids present in the prime text. Three benches, bm25 only (no embedder, so what a model
+adds to Related is not seen): `loop` (`tests/fixtures/loop`, the made-up student vault, planted
+`must` facts plus expected related ids, 20 prompts x 2 vaults; even case index = fit, odd =
+held-out), `bench` (the 1,018-document search fixture, gold = `rel` 2, answerable questions; even
+index = fit, odd + `heldout.jsonl` = held-out) and `memlife` (v5, GoldRecall over the whole prime;
+dev `-1`, `-2` = fit; dev `-3`, `-4` + the 24 held-out worlds = held-out). Every arm asks the dry
+prime (`_prime_select(save=False)`: no X-ray row), one ingest per world. Paired bootstrap over
+units, 10,000 draws, seed 0.
+
+Coverage difference of "block off" minus today's prime, 95% bounds, and the change in prime
+characters. NOOP = both bounds inside +-0.01 (the prereg's "changes nothing").
+
+Fit (loop 20 units, bench 344, memlife 132):
+
+| block off | loop | bench | memlife |
+|---|---|---|---|
+| Core | -0.125 [-0.275, +0.013], +0% ch | 0 (NOOP) | 0 (NOOP) |
+| Always | -0.075 [-0.225, +0.050], +1% ch | 0 (NOOP) | 0 (NOOP) |
+| Profile | -0.150 [-0.300, -0.025], -20% ch | 0 (NOOP) | 0 (NOOP) |
+| How to read the claims | 0 (NOOP), -6% ch | 0 (NOOP) | 0 (NOOP) |
+| Preferences | -0.192 [-0.283, -0.104], -32% ch | 0 (NOOP) | 0 (NOOP) |
+| Related | -0.196 [-0.325, -0.079], -14% ch | -0.699 [-0.747, -0.652], -56% ch | -0.432 [-0.515, -0.352], -55% ch |
+| Coverage | 0 (NOOP), -10% ch | 0 (NOOP), -45% ch | 0 (NOOP), -21% ch |
+| Learned lately (ask) | 0 (NOOP) | 0 (NOOP) | 0 (NOOP) |
+| Teaching contract (core) | 0 (NOOP) | 0 (NOOP) | 0 (NOOP), -17% ch |
+| Playbooks | 0 (NOOP) | 0 (NOOP) | 0 (NOOP), -9% ch |
+
+Held-out (loop 20 units, bench 560, memlife 396; read once, at the end):
+
+| block off | loop | bench | memlife |
+|---|---|---|---|
+| Core | -0.058 [-0.225, +0.075], +0% ch | 0 (NOOP) | 0 (NOOP) |
+| Always | +0.042 [0.000, +0.108], -0% ch | 0 (NOOP) | 0 (NOOP) |
+| Profile | -0.150 [-0.258, -0.050], -19% ch | 0 (NOOP) | 0 (NOOP) |
+| How to read the claims | 0 (NOOP), -5% ch | 0 (NOOP) | 0 (NOOP) |
+| Preferences | -0.133 [-0.267, -0.033], -32% ch | 0 (NOOP) | 0 (NOOP) |
+| Related | -0.117 [-0.200, -0.042], -15% ch | -0.734 [-0.769, -0.698], -55% ch | -0.458 [-0.508, -0.409], -54% ch |
+| Coverage | 0 (NOOP), -9% ch | 0 (NOOP), -45% ch | 0 (NOOP), -22% ch |
+| Learned lately (ask) | 0 (NOOP), -1% ch | 0 (NOOP) | 0 (NOOP) |
+| Teaching contract (core) | 0 (NOOP) | 0 (NOOP) | 0 (NOOP), -17% ch |
+| Playbooks | 0 (NOOP) | 0 (NOOP) | -0.003 [-0.008, 0.000] (NOOP), -9% ch |
+
+(0 = exactly 0, bounds 0 and 0.) A block shows 0 on a bench that never produces it: those cells
+carry no information. The census of the shipped prime, counted before the prereg: loop (40 primes)
+Core, Always, Profile, legend, Preferences, Coverage 40 each, Related 29, Learned lately 2; bench
+(904) Related 892, Coverage 904; memlife fit (132) Teaching contract 132, Coverage 132, Related 126,
+Playbooks 20.
+
+**Verdicts against the prereg bar** (exercised = at least 5 primes of the full arm on that bench;
+proposed for deletion = exercised and NOOP on every bench where exercised, on both splits):
+
+| block | exercised on | result | note |
+|---|---|---|---|
+| Related | loop, bench, memlife | carries facts (LB far below -0.01 on all three, both splits) | keep |
+| Profile | loop | carries (-0.150 fit and held) | keep |
+| Preferences | loop | carries (-0.19 fit, -0.13 held) | keep |
+| Core | loop | inconclusive: bounds straddle zero and exceed 0.01 (n = 20) | keep, needs a bigger loop bench |
+| Always | loop | inconclusive; removal helps a little on held-out (+0.042, LB 0.000) | keep, same |
+| How to read the claims | loop | NOOP, costs about 5% of the prime | **proposed for deletion, metric-blind** |
+| Coverage | loop, bench, memlife | NOOP on all three, costs 9% to 45% of the prime | **proposed for deletion, metric-blind** |
+| Teaching contract (core) | memlife | NOOP, costs 17% of the prime | **proposed for deletion, metric-blind** |
+| Playbooks | memlife | NOOP (-0.003 held-out), costs 9% of the prime | **proposed for deletion, metric-blind** |
+| Learned lately (ask) | loop (2 primes) | not exercised (under 5 primes): no verdict | |
+
+"Metric-blind": the benches count facts, and these four blocks do not supply a fact. The legend
+explains the claim marks, Coverage says "no result means not recorded, not that it never happened"
+(an abstention cue), the teaching contract is a style instruction and Playbooks hold lessons to
+follow, not facts to repeat. A coverage number cannot see what they change in an answer, so the
+lead decides; nothing was deleted. A coverage-only reading would also not see a Playbooks benefit
+that shows only when a model follows a lesson. Blocks no bench produced (Goals, Attempt first,
+Toolkit, Teacher, Today, Back after a break, Since you last looked, Lately, Visits, mistakes, Chat
+capture, Pending intentions, Left by another app, the morning letter) have no number here.
+
+Freed budget did not buy coverage: removing a block saves characters (Coverage alone is 45% of the
+bench's prime, which is Related plus Coverage) but no other block grows into the room, because each
+block has its own cap and Related keeps a fixed 560 characters.
+
+**Pruning arm** (drop list lines whose IDF mass of words not in the prompt is below T, T in
+{1, 2, 3, 4, 6}), fit split, coverage difference and characters:
+
+| T | loop | bench | memlife |
+|---|---|---|---|
+| 1 | 0, 0% ch | -0.006 [-0.015, 0.000], -0.1% ch | 0, 0% ch |
+| 2 | -0.050 [-0.125, 0.000], -2% ch | -0.102 [-0.134, -0.070], -2% ch | 0, 0% ch |
+| 3 | -0.083 [-0.167, -0.017], -2% ch | -0.102 [-0.134, -0.070], -2% ch | -0.049 [-0.087, -0.015], -3% ch |
+| 4 | -0.271 [-0.450, -0.108], -16% ch | -0.102 [-0.134, -0.070], -2% ch | -0.159 [-0.220, -0.102], -12% ch |
+| 6 | -0.546 [-0.692, -0.400], -39% ch | -0.116 [-0.151, -0.084], -3% ch | -0.341 [-0.420, -0.265], -32% ch |
+
+The bar fits T as the largest value whose coverage difference has LB >= -0.01 on every bench. On
+`bench` even T = 1 gives LB -0.0145, so no T qualifies: the arm fails at the fit and the held-out
+splits were not read for it. Pruning is post-hoc and cannot add coverage, so the "+10 points" route
+was out of reach by construction; the characters route needs -25%, and the only T that gets near it
+(6, -39% on loop, -32% on memlife) loses 0.34 to 0.55 of coverage. The lines that echo the prompt are
+the lines that match it, which is the failure the prereg named: Related's lines drop first.
+
+Kill rule applied: nothing was merged (the arm was never product code); the script stays as
+`scripts/bench_prime_ablate.py` with its `prune:T` arm.
+
+Limits: bm25 only (an embedder changes Related); fact coverage, not a model's answers; the loop
+bench has 20 prompts per split, so its bounds are wide and Core and Always stay inconclusive; the
+dry prime does not exercise chat-to-chat dedupe.
