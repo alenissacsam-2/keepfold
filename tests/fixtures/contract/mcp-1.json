@@ -1,5 +1,6 @@
 {
  "errors": [
+  "already_harvested",
   "ask_first",
   "disk_full",
   "duplicate_suggested",
@@ -18,6 +19,7 @@
   "secret_detected",
   "unknown_concept",
   "unknown_id",
+  "untrusted_app",
   "vault_locked",
   "vault_needs_upgrade",
   "vault_too_new",
@@ -189,6 +191,12 @@
         "harvest"
        ],
        "type": "string"
+      },
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "as_of": {
        "type": "string"
@@ -668,6 +676,12 @@
         "harvest"
        ],
        "type": "string"
+      },
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "as_of": {
        "type": "string"
@@ -1447,6 +1461,12 @@
     },
     "inputSchema": {
      "properties": {
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "as_of": {
        "type": "string"
       },
@@ -2134,6 +2154,12 @@
     },
     "inputSchema": {
      "properties": {
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "as_of": {
        "type": "string"
       },
@@ -2800,6 +2826,12 @@
     },
     "inputSchema": {
      "properties": {
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
       "as_of": {
        "type": "string"
       },
@@ -3203,6 +3235,12 @@
         "harvest"
        ],
        "type": "string"
+      },
+      "also": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
       },
       "as_of": {
        "type": "string"

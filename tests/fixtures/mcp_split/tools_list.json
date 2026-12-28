@@ -218,11 +218,17 @@
     "readOnlyHint": true,
     "title": null
    },
-   "description": "What the user knows or thinks about something: pages by meaning; imports rank lower unless chats=true. since/until, source as in keepfold_find. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. Top 3 carry `at` and a passage.",
+   "description": "What the user knows or thinks about something: pages by meaning; imports rank lower unless chats=true. since/until, source as in keepfold_find. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. also: up to 3 other phrasings (an English rewrite of a non-English question), each searched too. Top 3 carry `at` and a passage.",
    "execution": null,
    "icons": null,
    "inputSchema": {
     "properties": {
+     "also": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
      "as_of": {
       "type": "string"
      },

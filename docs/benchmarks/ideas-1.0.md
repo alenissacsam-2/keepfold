@@ -456,3 +456,27 @@ test_fold_kinds.py and test_replay_cache.py were run (clean: 172 passed, 2 skipp
 Bar (all three caught): met after adding one test. It fails on M3 and passes on clean code.
 
 ```diff
+## L17 (X2.5 `also`): caller phrasings on keepfold_recall: PASS
+
+Pre-registration `prereg/L17-also.md` (commit 705f6ad8: arms, bars and the 87-line hand-written
+`tests/fixtures/bench/also.jsonl`, all before any score). `scripts/exp_also.py`; bench
+`tests/fixtures/bench`, hi+ml retrieval questions of questions.jsonl and heldout.jsonl that have a
+relevant page (n=74; date and watch questions run through the date paths and are not scored), mode
+weighted, paired bootstrap 10,000 draws seed 0. The rewrite is the question translated into English
+from its text alone. Arm M (shipped): a page keeps its best score over the question's and each
+phrasing's recall. Arm C (reference): one recall over the question and the phrasing joined.
+
+| model | A (query alone) | M | M - A (95%) | C - A (95%) |
+|---|---|---|---|---|
+| bge-small (Fast) | .8101 | .8560 | +0.0458 [+0.0215, +0.0727] | +0.0171 [-0.0425, +0.0747] |
+| gemma2 (Best) | .9054 | .9274 | +0.0220 [+0.0020, +0.0445] | +0.0392 [+0.0152, +0.0678] |
+
+bge-small by half: dev (even ids, n=32) +0.0542 [+0.0109, +0.1047]; judge (odd + heldout, n=42)
++0.0395 [+0.0124, +0.0690]. hi +0.0411, ml +0.0591. Bars: decisive line (>= +0.03, bound above 0)
+met; gemma2 did not fall (+0.0220 >= +0.005); English questions pass no `also` and run the same code
+path as before (test). C is better than M on gemma2 only; M was the registered arm and ships.
+Caveat: the rewrites are perfect translations written by the builder; a calling model's rewrites
+will be noisier, so the field gain is likely lower.
+
+Built: `also` (list of up to 3 phrasings, 300 characters each) on `keepfold_recall`, in
+`tools/read/recall.py`; docs/tools.md row, contract snapshot (a new optional property).
