@@ -349,10 +349,15 @@ def _start_scoring(
         cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks, plain=plain)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
     arms = (keyword_raw, phonetic_raw, marks)
-    rare, pair = _pins(index, plain or query, arms, timed) if use_cos else ({}, frozenset())
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
     shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
+    final_score = _make_final_score(shown, keep, weight_of)
+
+    def usable(i: str) -> bool:  # a page the filters drop would only take a pin slot
+        return final_score(i, 1.0) > 0
+
+    rare, pair = _pins(index, plain or query, arms, usable, timed) if use_cos else ({}, frozenset())
     return _Scoring(
         index=index,
         embed=embed,
@@ -377,7 +382,7 @@ def _start_scoring(
         older_ids=older_ids,
         shown=shown,
         weight_of=weight_of,
-        final_score=_make_final_score(shown, keep, weight_of),
+        final_score=final_score,
         needs_all_cosines=explain is not None or fuse == "rrf",
         can_prune=_PRUNE and not use_cos and explain is None and fuse != "rrf",
         rare_pins=rare,
@@ -386,25 +391,30 @@ def _start_scoring(
     )
 
 
-def _pins(index: Index, query: str, arms: tuple, timed):
+def _pins(index: Index, query: str, arms: tuple, usable, timed):
     """(E-RARE and E-TIME pinned page -> score, E-S18 pair pages) for a query whose cosine counts:
     the pages the cosine floor's cover rule lets by without covering the query. `arms` is
-    (keyword_raw, phonetic_raw, marks)."""
+    (keyword_raw, phonetic_raw, marks); `usable(id)` is False for a page the filters (since,
+    until, source, -word, quiet) drop, which would only take a pin slot."""
     keyword_raw, phonetic_raw, marks = arms
     rare = (
-        keyword_arm.rare_pages(index, query, marks, fusion_table.W_PHON)
+        keyword_arm.rare_pages(index, query, marks, fusion_table.W_PHON, usable)
         if RARE_ARM in ("B", "C")
         else {}
     )
     if timed is not None:  # E-TIME C/D: merged into the pins, so the floor lets them by
         rare = {**rare, **_time_pins(keyword_raw, phonetic_raw, timed)}
-    pair = _pair_pins(index, query, keyword_raw) if PAIR_ARM != "off" else frozenset()
+    pair = _pair_pins(index, query, keyword_raw, usable) if PAIR_ARM != "off" else frozenset()
     return rare, pair
 
 
-def _pair_pins(index: Index, query: str, keyword_raw: Mapping[str, float]) -> frozenset[str]:
-    """E-S18: the best PAIR_TOP keyword pages that pass the cover rule with a partner."""
-    best = [i for i, _ in itertools.islice(_best_first(keyword_raw), PAIR_TOP)]
+def _pair_pins(
+    index: Index, query: str, keyword_raw: Mapping[str, float], usable
+) -> frozenset[str]:
+    """E-S18: the best PAIR_TOP keyword pages (of those `usable`) that pass the cover rule with a
+    partner."""
+    top = (i for i, _ in _best_first(keyword_raw) if usable(i))
+    best = list(itertools.islice(top, PAIR_TOP))
     partners = None
     if PAIR_ARM == "entity" and best and graph.ready(index):  # keys not filled yet: as "top"
         # one seed at a time: `_entities` never returns another seed of the same call
@@ -607,7 +617,8 @@ def _time_pins(keyword_raw, phonetic_raw, timed) -> dict[str, float]:
     range (`timed`) that hold a content term of the query, exact or phonetic, keep their place past
     the floor. A page with no content-term match stays under it."""
     ids = set(keyword_raw) | set(phonetic_raw)
-    return {i: max(keyword_raw.get(i, 0.0), phonetic_raw.get(i, 0.0)) for i in ids if timed(i)}
+    pins = {i: max(keyword_raw.get(i, 0.0), phonetic_raw.get(i, 0.0)) for i in ids if timed(i)}
+    return dict(sorted(pins.items(), key=lambda kv: (-kv[1], kv[0])))  # best first, same each run
 
 
 def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:

@@ -361,12 +361,15 @@ def rare_terms(index: Index, query: str) -> list[str]:
     return [w for w in words if 1 <= df.get(w, 0) <= cut]
 
 
-def rare_pages(index: Index, query: str, marks: str | None, w_phon: float) -> dict[str, float]:
+def rare_pages(
+    index: Index, query: str, marks: str | None, w_phon: float, usable=None
+) -> dict[str, float]:
     """The pages E-RARE's arms B and C pin, {page id: score} best first (ties by id): per rare
     term (`rare_terms`) its top RARE_PER_TERM pages by exact BM25 (scaled so the term's best is
     1) or phonetic BM25 (scaled the same, x `w_phon`), each page keeping its better score. A page
     counts only when it also holds another content term of the query, or the query has at most
-    2 content terms. A page two terms pin keeps the higher score. `w_phon`: fusion_table.W_PHON."""
+    2 content terms. A page two terms pin keeps the higher score. `w_phon`: fusion_table.W_PHON.
+    `usable(id)`: False for a page the query's filters drop; it takes none of the term's slots."""
     rare = rare_terms(index, query)
     if not rare:
         return {}
@@ -378,7 +381,8 @@ def rare_pages(index: Index, query: str, marks: str | None, w_phon: float) -> di
         score = {i: -b / top for i, b in got} if top > 0 else {}
         for i, v in _phonetic(index, t, marks).items():
             score[i] = max(score.get(i, 0.0), w_phon * v)
-        best = sorted(score, key=lambda i: (-score[i], i))[:RARE_PER_TERM]
+        ranked = sorted(score, key=lambda i: (-score[i], i))
+        best = [i for i in ranked if usable is None or usable(i)][:RARE_PER_TERM]
         if len(words) > 2 and (others := [w for w in words if w != t]):
             holds = set(index.fts_ids(" OR ".join(query_words._quoted(others))))
             best = [i for i in best if i in holds]

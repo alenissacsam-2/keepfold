@@ -190,3 +190,17 @@ def test_a_rank_dump_changes_only_for_queries_with_a_rare_term(tmp_path):
         if runs[0] != runs[1]:
             moved.append(q["id"])
     assert set(moved) <= tagged, sorted(set(moved) - tagged)
+
+
+def test_rare_pages_the_filters_drop_take_no_slot(tmp_path):
+    """The rare term's RARE_PER_TERM slots go to pages the query's filters leave."""
+    root = tmp_path / "vault"
+    root.mkdir()
+    for i in range(keyword_arm.RARE_PER_TERM):  # these rank first by BM25, and are refused
+        note(root, f"notes/old{i}.md", f"title: old{i}\n", "# o\n\n" + "INV-2231 " * 4 + FILLER)
+    note(root, "notes/new.md", "title: new\n", "# n\n\nINV-2231 " + FILLER)
+    v = Vault(root)
+    idx = Index(v, Catalog.load(v))
+    assert "new" not in keyword_arm.rare_pages(idx, "INV-2231", "", 0.5)  # without a filter
+    got = keyword_arm.rare_pages(idx, "INV-2231", "", 0.5, lambda i: not i.startswith("old"))
+    assert set(got) == {"new"}

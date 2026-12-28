@@ -337,6 +337,7 @@ class Engine:
     def _reset(self) -> None:
         self.pending: set[str] = set()  # ask ids of this session not graded yet
         self.bisect: Bisect | None = None  # `study.bisect`: the failed item being narrowed
+        self.bisect_seen: tuple[str, dict, str] | None = None  # the last grade it ran for
         self.taught: dict[str, str] = {}  # concept -> title, taught and not re-tested
         self.new_mistakes: list[str] = []
         self.touched: set[str] = set()  # pages a `touch` log named in this session

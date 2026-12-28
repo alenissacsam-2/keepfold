@@ -140,3 +140,21 @@ def test_flag_on_probe_never_names_a_concept_the_client_may_not_see(root, monkey
         run(root, body)
     assert "arrays-basics" not in json.dumps(out["grade"])
     assert "bisect_probe" not in out["grade"]  # one visible concept left: nothing to narrow
+
+
+def test_a_keyed_grade_retry_repeats_the_probe_and_does_not_step_again(root):
+    """A keyed retry that reaches the hook (the app and the CLI call it directly: no MCP replay
+    cache) returns the first event: the step must not run twice, and the reply keeps its lines."""
+    from keepfold.vault import Vault
+
+    with taint.pinned({"study": {"bisect": True}}):
+        k = Keepfold(Vault(root))
+        k.keepfold_start(model="m", mode="learn")
+        item = {"item_type": "recall", "question": "q", "learner_answer": "x", "verdict": "wrong"}
+        first = k.keepfold_grade(concept="two-pointers", also=["arrays-basics"], key="k1", **item)
+        probe = {"concept": first["bisect_probe"][0], "key": "k2", **item}
+        done = k.keepfold_grade(**probe)
+        retry = k.keepfold_grade(**probe)
+    assert done["bisect_culprit"] == "two-pointers"
+    assert retry["bisect_culprit"] == "two-pointers"  # the first reply's lines, not a lost probe
+    assert retry["next"] == done["next"]

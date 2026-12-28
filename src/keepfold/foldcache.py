@@ -326,7 +326,11 @@ def get(view, spec: Spec, ctx, today: str | None = None, vault=None):
         ):
             out = slot.result[1]
         else:
-            s = _resume(view, spec, impl, slot, ctx, vault)
+            try:
+                s = _resume(view, spec, impl, slot, ctx, vault)
+            except BaseException:
+                slot.state = None  # `_advance` fed it in place: half-advanced, so rebuild it
+                raise
             slot.state, slot.token, slot.n = s, view.token, view.n
             slot.prefix = view.digest(view.n)
             slot.result = None  # a finish that raises must not leave the last view's result

@@ -627,7 +627,7 @@ class StudyTools(ToolHost):
         out |= self._released(problem_ref)
         res = self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
         if covered and self.live_session.mode != "mock":
-            self._bisect_step(res, covered, ev["verdict"])
+            self._bisect_step(res, covered, ev["verdict"], ev["id"])
         return res
 
     def _bisect_items(self, item_id, concept, also) -> list[str]:
@@ -641,27 +641,42 @@ class StudyTools(ToolHost):
             return [f"concept:{self._concept(c, hide)}" for c in [concept, *(also or [])]]
         return []
 
-    def _bisect_step(self, out: dict, items: list[str], verdict: str) -> None:
+    def _bisect_step(self, out: dict, items: list[str], verdict: str, ev_id: str) -> None:
         """`study.bisect`: a wrong answer on a several-concept item starts a narrowing; a grade
-        on the probe's concepts feeds it. The next probe or the weak concept goes on `out`."""
+        on the probe's concepts feeds it. The next probe or the weak concept goes on `out`. A
+        keyed retry returns the first event: its step is not run twice, its lines are repeated."""
+        if (seen := self.bisect_seen) and seen[0] == ev_id:
+            out.update(seen[1])
+            out["next"] += seen[2]
+            return
+        extra, tail = self._bisect_lines(items, verdict)
+        self.bisect_seen = (ev_id, extra, tail)
+        out.update(extra)
+        out["next"] += tail
+
+    def _bisect_lines(self, items: list[str], verdict: str) -> tuple[dict, str]:
+        """Run the grade through the state machine: (the reply's new fields, the `next` text)."""
         b = self.bisect
         if b and b.probe and sorted(items) == sorted(f"concept:{c}" for c in b.probe):
             b.record(verdict == "correct")
         elif verdict == "wrong" and len(items) > 1:
             b = self.bisect = Bisect([i.partition(":")[2] for i in items])
         else:
-            return
+            return {}, ""
         if b.culprit:
-            out["bisect_culprit"] = b.culprit
-            out["next"] += f" Weak concept found by probing: {b.culprit}. Teach it, then re-test."
-        elif (probe := b.probe) is not None:  # no culprit yet, so the next probe is set
+            return (
+                {"bisect_culprit": b.culprit},
+                f" Weak concept found by probing: {b.culprit}. Teach it, then re-test.",
+            )
+        if (probe := b.probe) is not None:  # no culprit yet, so the next probe is set
             first, *rest = probe
-            out["bisect_probe"] = probe
-            out["next"] += (
+            return (
+                {"bisect_probe": probe},
                 f" Several concepts sat behind this miss. Ask one short probe over only "
                 f"{', '.join(probe)} (keepfold_ask concept={first}"
-                f"{', also=' + str(rest) if rest else ''}), then grade it."
+                f"{', also=' + str(rest) if rest else ''}), then grade it.",
             )
+        return {}, ""
 
     def _graded_item(
         self, item_id, *, concept, question, item_type, problem, also

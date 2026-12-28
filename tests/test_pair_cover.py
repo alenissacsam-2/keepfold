@@ -135,3 +135,27 @@ def test_term_sets_alternating_queries_each_get_their_own(idx):
     for q in (Q, q2, Q, q2, Q):
         got = keyword_arm.term_sets(idx, q)
         assert got == own[q] and len(got) == len(own[q])
+
+
+@pytest.mark.parametrize("arm", ["top", "entity"])
+def test_pages_the_filters_drop_take_no_pair_slot(tmp_path, monkeypatch, arm):
+    """The pair pins read the best pages the filters leave (since, source, -word): two older pages
+    that top the BM25 rank and are then refused must not use the slots of PAIR_TOP."""
+    idx = make(tmp_path, monkeypatch, ["a", "b"])
+    for name in ("x1", "x2"):
+        note(
+            idx.vault.root,
+            f"notes/{name}.md",
+            f"title: {name}\n",
+            f"# {name}\n\n{(Q + '. ') * 3}{FILLER}",
+        )
+    idx = Index(idx.vault, Catalog.load(idx.vault))
+    monkeypatch.setattr(rank, "PAIR_ARM", arm)
+    monkeypatch.setattr(rank, "PAIR_TOP", 2)
+    got = {h["id"].rsplit("/", 1)[-1] for h in semantic.recall(idx, Q, embed, 20, 0)}
+    assert {"x1", "x2"} <= got  # the decoys outrank a and b by BM25 ...
+    left = {
+        h["id"].rsplit("/", 1)[-1]
+        for h in semantic.recall(idx, Q, embed, 20, 0, keep=lambda i: not i.endswith(("x1", "x2")))
+    }
+    assert {"a", "b"} <= left  # ... and once refused they leave the slots to the pair
