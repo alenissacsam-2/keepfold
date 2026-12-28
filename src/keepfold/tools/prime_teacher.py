@@ -97,11 +97,15 @@ def _checked_days(st, today: str) -> int | None:
     return None if last is None else (date.fromisoformat(today) - last.date()).days
 
 
-def _style(core, today: str) -> str:
-    """The learning style the student likes, from the fold-cached claim rows."""
+def _style(core, today: str, prompt: str = "", xr: dict | None = None) -> str:
+    """The learning style lines the student likes (teacher.style_slots, from the fold-cached claim
+    rows), joined; the dropped ones go to `xr["style"]` (then `teach.style_dropped`) as
+    claim ids with their reasons."""
     rows = claims.cached_tiers(core.log.view(), fold_ctx(core.vault, today, core.sessions.client))
-    line = teacher.style_line(rows, lambda r: origin.claim(r) == origin.YOU)
-    return _text(claims.strip_since(line), 100)
+    kept, drops = teacher.style_slots(rows, lambda r: origin.claim(r) == origin.YOU, prompt)
+    if xr is not None and drops:
+        xr["style"] = [{"id": r["id"], "why": why} for r, why in drops]
+    return "; ".join(_text(claims.strip_since(r["text"]), 50) for r in kept)
 
 
 def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
@@ -131,7 +135,7 @@ def facts(core, cid: str, p, *, full: bool) -> teacher.Facts:
         f.taught = (last[0], _text(last[1], SUMMARY_MAX, origin.AI) or "(no summary)")
     f.times = times if getattr(st, "unchecked", False) else 0
     f.checked_ever = bool(getattr(st, "attempts", 0))
-    f.style = _style(core, p.today)
+    f.style = _style(core, p.today, getattr(p, "prompt", ""), getattr(p, "xr", None))
     return f
 
 
@@ -147,8 +151,9 @@ def put_teacher(core, p) -> None:
         text = teacher.card(facts(core, cid, p, full=full), full, p.left[0])
         if text:
             p.put("Teacher", text, "teacher", teacher.CARD_MAX)
+    dropped = p.xr.pop("style", [])  # written by _style while the card was built
     if field := teach_field(core, m, cid):
-        p.xr["teach"] = field
+        p.xr["teach"] = {**field, **({"style_dropped": dropped} if dropped else {})}
 
 
 def put_energy_offer(core, p) -> None:
