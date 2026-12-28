@@ -456,3 +456,30 @@ test_fold_kinds.py and test_replay_cache.py were run (clean: 172 passed, 2 skipp
 Bar (all three caught): met after adding one test. It fails on M3 and passes on clean code.
 
 ```diff
+
+## L19: loop fire rate, rule protocol, stale-answer probe (28 Dec 2026): PASS on all bars
+
+Pre-registered in `docs/benchmarks/prereg/L19.md`; run with `uv run pytest tests/exp_l19.py -n 0 -s`
+(fixtures only, `FakeEmbed`). No product code changed.
+
+| Part | Measure | Result | Bar |
+|---|---|---|---|
+| A2 loops | false fires on 50 unrelated prompts | 0 of 50 (0%) | <= 10%: PASS |
+| A2 loops | its own loop fires on a relevant prompt | 25 of 30 (83%) | >= 70% (mine, no source number): PASS |
+| A2 loops | loop-line precision, 80+20 prompts | 25 of 25 (100%), 0 wrong-loop lines | no bar |
+| A2 loops | 20 near-miss prompts (one shared word) | 0 fire | info |
+| M-1 rules | covered prompts correct (50) | 50 of 50 (100%) | >= 90%: PASS |
+| M-1 rules | ambiguous prompts UNKNOWN (50) | 48 of 50 (96%) | >= 90%: PASS |
+| M-1 rules | `moment` p95 / median | 0.02 ms / 0.012 ms | < 10 ms: PASS |
+| J-C stale | claimed cases (8 chat restatements, 1 revised goal, 1 superseded decision) with the old answer first | 0 of 10 on recall, 0 of 10 on prime | 0: PASS |
+
+Notes. The 5 missed loops (gym, dentist, scholarship, slides, mortgage) are prompts that hold fewer than
+two of the title's derived cue words ("my gym membership expires" lacks "renew"/"march"): the rule
+needs two cues by design. The two ambiguous prompts that got a moment ("hello, can you teach me
+sorting" is teach; "hello, I'm stuck" is clarify) are mixed greetings; the labels were set before the
+run and are kept. Stale probe: recall puts the newer own statement first in all 8 chat cases; prime
+does not serve chat pages, so those cells read "absent". The revised goal serves only the new line.
+The superseded decision shows in the same top recall hit as the new one, and prime lists the new
+decision before the old (330 before 430 characters in): the old one is not hidden. Unclaimed cases:
+a paraphrase ("I moved to Pune" vs "where do I stay") finds neither page; a newer AI-written page
+does not outrank the user's older line's page (the older chat page is second, not first-by-error).
