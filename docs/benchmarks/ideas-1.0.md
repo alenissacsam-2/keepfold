@@ -630,3 +630,46 @@ best hit (src/keepfold/semantic/keyword_arm.py:262-273), so a 40-word page that 
 a relevant page as in-vocabulary pages multiply. Zipf filler (no shared words) leaves it flat, which fits. Caveat:
 word salad is a worst case for lexical search; real distractors are coherent and may hurt less. The fix is a
 separate task; nothing in product code changed.
+
+## L32 (X5.13, night half): filing precision and card acceptance on 100 synthetic chats: PASS (acceptance is marginal)
+
+Pre-registration: `docs/benchmarks/prereg/L32.md` (commit `1aea8001`, fixture and rules before any
+score). Script: `scripts/exp_night_l32.py` (`gen`, `run`); fixture
+`tests/fixtures/night_l32/l32.json` (100 chats, 48 member pages, 43 age lines, all invented).
+No LLM: real bge-small (Fast preset) on CPU, the rule passes, and `review.aging.stale`. No product
+code changed.
+
+| line | result | bar |
+| --- | --- | --- |
+| filing precision (path), 58 of 100 chats filed (decisive) | 58 of 58 = 1.00 (exact hub 1.00) | >= 0.80 (source kill line; target 0.90) |
+| pooled acceptance of proposed cards | 31 of 43 = 0.72 (Wilson 95% about 0.57 to 0.83) | >= 0.70 |
+
+Filing: 53 of 70 clear and 5 of 10 cross-topic chats filed, all right; the 8 thin, 8 pets and 4
+off-topic chats were left alone (nothing mis-filed). 42 chats stay unsorted (the sure band is
+careful: share filed 0.58).
+
+By kind (accepted of cards): proposal decision 8/8, commitment 6/6 (2 of 8 planted missed),
+project 8/11, sort aside 1/1, sort area 1/2, sort new_topic 0/2, age lapsed 1/1, age stale
+(old volatile lines) 6/6, age on stable old lines 0/6. Chat-side cards alone: 24 of 30 = 0.80.
+
+Disclosed: the first run's scorer matched `sort:area` against "studies" instead of the hub id
+`area-studies`; fixed (no rule or data change), acceptance went 30/43 = 0.698 to 31/43 = 0.721. The
+margin over 0.70 is one card, so read this as "at the bar", not above it.
+
+Failure kinds:
+- Age cards collapse: 15 planted lapsed lines on the goals page give ONE card, by design
+  (`review/aging.py` `goals = [...][:1]`, GOAL_ASK; and `near_copies.collapse` just above it): age
+  recall 7 of 21. Post hoc variant (not scored): the same 15 lines on the profile page, 15 of 15
+  cards, pooled acceptance 45 of 57 = 0.79. `night/age.py` `lapsed` itself found all 15.
+- Time-only stale cards on stable facts: 6 of 6 old stable profile lines ("I am vegetarian") got a
+  "Still true?" card (`review/aging.py:68-95` `_Cards.card`, `limits.STALE_DAYS` profile 365):
+  intended nag, but my truth says a careful owner dismisses them.
+- Project proposals from self-improvement phrases: 3 of 4 traps proposed ("I'm working on my
+  accent", "building up my stamina", "working on getting more sleep") through
+  `fact_harvest/clauses.py:251` `_PROJECT` (no check that the object is a thing being made).
+  Decisions 0 of 4 trap hits, commitments 0 of 4.
+- `sort:new_topic` cards on mixed chats (0 of 2 accepted): clusters of 8 and 9 short chats of
+  mixed topics pass TIGHT (`night/cards.py:196-231`, STOP 0.719, TIGHT 0.72), and are named
+  "Chat" (the shared title word of the synthetic pages; real titles differ). The pets chats (8,
+  coherent, no hub) went into an `area` card (life) instead of a new-topic card.
+- Limits: synthetic English, short chats, one embedder, 43 cards: the interval is wide.

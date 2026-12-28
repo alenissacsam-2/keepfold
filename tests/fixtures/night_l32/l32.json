@@ -1,0 +1,2342 @@
+{
+ "today": "2026-12-28",
+ "hubs": {
+  "linear-algebra": {
+   "title": "Linear algebra",
+   "area": "studies"
+  },
+  "organic-chem": {
+   "title": "Organic chemistry",
+   "area": "studies"
+  },
+  "data-structures": {
+   "title": "Data structures",
+   "area": "studies"
+  },
+  "indian-history": {
+   "title": "Indian history",
+   "area": "studies"
+  },
+  "macroeconomics": {
+   "title": "Macroeconomics",
+   "area": "studies"
+  },
+  "cooking": {
+   "title": "Cooking",
+   "area": "life"
+  },
+  "fitness": {
+   "title": "Fitness",
+   "area": "life"
+  },
+  "travel": {
+   "title": "Travel planning",
+   "area": "life"
+  }
+ },
+ "members": [
+  {
+   "id": "m-linear-algebra-0",
+   "hub": "linear-algebra",
+   "day": "2026-03-11",
+   "text": "What does it mean for a set of vectors to be linearly independent? I need an intuition for why the determinant gives the volume scaling."
+  },
+  {
+   "id": "m-linear-algebra-1",
+   "hub": "linear-algebra",
+   "day": "2026-04-12",
+   "text": "How do I find the eigenvalues of a 3x3 matrix by hand? Can you check my row reduction on this augmented matrix?"
+  },
+  {
+   "id": "m-linear-algebra-2",
+   "hub": "linear-algebra",
+   "day": "2026-05-13",
+   "text": "I need an intuition for why the determinant gives the volume scaling. What does it mean for a set of vectors to be linearly independent?"
+  },
+  {
+   "id": "m-linear-algebra-3",
+   "hub": "linear-algebra",
+   "day": "2026-06-14",
+   "text": "What does it mean for a set of vectors to be linearly independent? Can you check my row reduction on this augmented matrix?"
+  },
+  {
+   "id": "m-linear-algebra-4",
+   "hub": "linear-algebra",
+   "day": "2026-07-15",
+   "text": "What does it mean for a set of vectors to be linearly independent? Can you check my row reduction on this augmented matrix?"
+  },
+  {
+   "id": "m-linear-algebra-5",
+   "hub": "linear-algebra",
+   "day": "2026-08-16",
+   "text": "I need an intuition for why the determinant gives the volume scaling. I keep mixing up the rank and the nullity of a matrix."
+  },
+  {
+   "id": "m-organic-chem-0",
+   "hub": "organic-chem",
+   "day": "2026-03-11",
+   "text": "What is the difference between an electrophile and a nucleophile in a Grignard reaction? I always lose marks drawing the mechanism for aldol condensation."
+  },
+  {
+   "id": "m-organic-chem-1",
+   "hub": "organic-chem",
+   "day": "2026-04-12",
+   "text": "Which carbocation is more stable here, the tertiary or the allylic one? I always lose marks drawing the mechanism for aldol condensation."
+  },
+  {
+   "id": "m-organic-chem-2",
+   "hub": "organic-chem",
+   "day": "2026-05-13",
+   "text": "Why does an SN2 reaction invert the stereocenter? Which carbocation is more stable here, the tertiary or the allylic one?"
+  },
+  {
+   "id": "m-organic-chem-3",
+   "hub": "organic-chem",
+   "day": "2026-06-14",
+   "text": "What is the difference between an electrophile and a nucleophile in a Grignard reaction? I always lose marks drawing the mechanism for aldol condensation."
+  },
+  {
+   "id": "m-organic-chem-4",
+   "hub": "organic-chem",
+   "day": "2026-07-15",
+   "text": "Which carbocation is more stable here, the tertiary or the allylic one? Why does an SN2 reaction invert the stereocenter?"
+  },
+  {
+   "id": "m-organic-chem-5",
+   "hub": "organic-chem",
+   "day": "2026-08-16",
+   "text": "Why does an SN2 reaction invert the stereocenter? Which carbocation is more stable here, the tertiary or the allylic one?"
+  },
+  {
+   "id": "m-data-structures-0",
+   "hub": "data-structures",
+   "day": "2026-03-11",
+   "text": "How do I detect a cycle in a linked list with two pointers? When should I choose a hash map over a balanced binary search tree?"
+  },
+  {
+   "id": "m-data-structures-1",
+   "hub": "data-structures",
+   "day": "2026-04-12",
+   "text": "I do not get why amortized analysis makes dynamic arrays cheap to append. How do I detect a cycle in a linked list with two pointers?"
+  },
+  {
+   "id": "m-data-structures-2",
+   "hub": "data-structures",
+   "day": "2026-05-13",
+   "text": "I do not get why amortized analysis makes dynamic arrays cheap to append. Can you explain how a min-heap supports extract-min in logarithmic time?"
+  },
+  {
+   "id": "m-data-structures-3",
+   "hub": "data-structures",
+   "day": "2026-06-14",
+   "text": "What is the trick behind union-find with path compression? How do I detect a cycle in a linked list with two pointers?"
+  },
+  {
+   "id": "m-data-structures-4",
+   "hub": "data-structures",
+   "day": "2026-07-15",
+   "text": "How do I detect a cycle in a linked list with two pointers? I do not get why amortized analysis makes dynamic arrays cheap to append."
+  },
+  {
+   "id": "m-data-structures-5",
+   "hub": "data-structures",
+   "day": "2026-08-16",
+   "text": "When should I choose a hash map over a balanced binary search tree? What is the trick behind union-find with path compression?"
+  },
+  {
+   "id": "m-indian-history-0",
+   "hub": "indian-history",
+   "day": "2026-03-11",
+   "text": "What were the main causes of the revolt of 1857? Can you summarise the Bhakti and Sufi movements for my exam?"
+  },
+  {
+   "id": "m-indian-history-1",
+   "hub": "indian-history",
+   "day": "2026-04-12",
+   "text": "What were the main causes of the revolt of 1857? Can you summarise the Bhakti and Sufi movements for my exam?"
+  },
+  {
+   "id": "m-indian-history-2",
+   "hub": "indian-history",
+   "day": "2026-05-13",
+   "text": "Why did the Mughal empire decline after Aurangzeb? Help me compare the administration of the Mauryas and the Guptas."
+  },
+  {
+   "id": "m-indian-history-3",
+   "hub": "indian-history",
+   "day": "2026-06-14",
+   "text": "Why did the Mughal empire decline after Aurangzeb? What were the main causes of the revolt of 1857?"
+  },
+  {
+   "id": "m-indian-history-4",
+   "hub": "indian-history",
+   "day": "2026-07-15",
+   "text": "Help me compare the administration of the Mauryas and the Guptas. What did the Cabinet Mission of 1946 propose?"
+  },
+  {
+   "id": "m-indian-history-5",
+   "hub": "indian-history",
+   "day": "2026-08-16",
+   "text": "Help me compare the administration of the Mauryas and the Guptas. What did the Cabinet Mission of 1946 propose?"
+  },
+  {
+   "id": "m-macroeconomics-0",
+   "hub": "macroeconomics",
+   "day": "2026-03-11",
+   "text": "What is the Phillips curve trade-off and why did it break in the 1970s? Can you explain the multiplier effect with a numeric example?"
+  },
+  {
+   "id": "m-macroeconomics-1",
+   "hub": "macroeconomics",
+   "day": "2026-04-12",
+   "text": "How does the IS-LM model show the effect of a fiscal stimulus? What is the Phillips curve trade-off and why did it break in the 1970s?"
+  },
+  {
+   "id": "m-macroeconomics-2",
+   "hub": "macroeconomics",
+   "day": "2026-05-13",
+   "text": "Why does the central bank raise interest rates to fight inflation? Can you explain the multiplier effect with a numeric example?"
+  },
+  {
+   "id": "m-macroeconomics-3",
+   "hub": "macroeconomics",
+   "day": "2026-06-14",
+   "text": "How does the IS-LM model show the effect of a fiscal stimulus? Why does the central bank raise interest rates to fight inflation?"
+  },
+  {
+   "id": "m-macroeconomics-4",
+   "hub": "macroeconomics",
+   "day": "2026-07-15",
+   "text": "What is the Phillips curve trade-off and why did it break in the 1970s? Why does the central bank raise interest rates to fight inflation?"
+  },
+  {
+   "id": "m-macroeconomics-5",
+   "hub": "macroeconomics",
+   "day": "2026-08-16",
+   "text": "How does the IS-LM model show the effect of a fiscal stimulus? Why does the central bank raise interest rates to fight inflation?"
+  },
+  {
+   "id": "m-cooking-0",
+   "hub": "cooking",
+   "day": "2026-03-11",
+   "text": "How do I keep paneer soft when I fry it? How long should I marinate chicken in yoghurt before roasting?"
+  },
+  {
+   "id": "m-cooking-1",
+   "hub": "cooking",
+   "day": "2026-04-12",
+   "text": "How do I keep paneer soft when I fry it? Can you give me a simple dal tadka recipe for a weeknight?"
+  },
+  {
+   "id": "m-cooking-2",
+   "hub": "cooking",
+   "day": "2026-05-13",
+   "text": "My dosa batter did not ferment overnight, what went wrong? What is the right ratio of water to rice for fluffy basmati?"
+  },
+  {
+   "id": "m-cooking-3",
+   "hub": "cooking",
+   "day": "2026-06-14",
+   "text": "How do I keep paneer soft when I fry it? My dosa batter did not ferment overnight, what went wrong?"
+  },
+  {
+   "id": "m-cooking-4",
+   "hub": "cooking",
+   "day": "2026-07-15",
+   "text": "Can you give me a simple dal tadka recipe for a weeknight? How long should I marinate chicken in yoghurt before roasting?"
+  },
+  {
+   "id": "m-cooking-5",
+   "hub": "cooking",
+   "day": "2026-08-16",
+   "text": "Can you give me a simple dal tadka recipe for a weeknight? How long should I marinate chicken in yoghurt before roasting?"
+  },
+  {
+   "id": "m-fitness-0",
+   "hub": "fitness",
+   "day": "2026-03-11",
+   "text": "What is a sensible warm-up before a heavy deadlift day? How much protein do I need if I lift four times a week?"
+  },
+  {
+   "id": "m-fitness-1",
+   "hub": "fitness",
+   "day": "2026-04-12",
+   "text": "How many sets of squats should a beginner do per week? Can you make me a three day push pull legs routine?"
+  },
+  {
+   "id": "m-fitness-2",
+   "hub": "fitness",
+   "day": "2026-05-13",
+   "text": "My knees hurt after running, should I change my shoes or my form? How many sets of squats should a beginner do per week?"
+  },
+  {
+   "id": "m-fitness-3",
+   "hub": "fitness",
+   "day": "2026-06-14",
+   "text": "How many sets of squats should a beginner do per week? What is a sensible warm-up before a heavy deadlift day?"
+  },
+  {
+   "id": "m-fitness-4",
+   "hub": "fitness",
+   "day": "2026-07-15",
+   "text": "What is a sensible warm-up before a heavy deadlift day? How many sets of squats should a beginner do per week?"
+  },
+  {
+   "id": "m-fitness-5",
+   "hub": "fitness",
+   "day": "2026-08-16",
+   "text": "How many sets of squats should a beginner do per week? My knees hurt after running, should I change my shoes or my form?"
+  },
+  {
+   "id": "m-travel-0",
+   "hub": "travel",
+   "day": "2026-03-11",
+   "text": "Do I need a permit for a trek in Sikkim in winter? Is it cheaper to book the train to Goa two months ahead?"
+  },
+  {
+   "id": "m-travel-1",
+   "hub": "travel",
+   "day": "2026-04-12",
+   "text": "Do I need a permit for a trek in Sikkim in winter? Can you build a four day itinerary for Jaipur on a budget?"
+  },
+  {
+   "id": "m-travel-2",
+   "hub": "travel",
+   "day": "2026-05-13",
+   "text": "Can you build a four day itinerary for Jaipur on a budget? Which hostels near Hampi are good for solo travellers?"
+  },
+  {
+   "id": "m-travel-3",
+   "hub": "travel",
+   "day": "2026-06-14",
+   "text": "Do I need a permit for a trek in Sikkim in winter? Is it cheaper to book the train to Goa two months ahead?"
+  },
+  {
+   "id": "m-travel-4",
+   "hub": "travel",
+   "day": "2026-07-15",
+   "text": "Which hostels near Hampi are good for solo travellers? Do I need a permit for a trek in Sikkim in winter?"
+  },
+  {
+   "id": "m-travel-5",
+   "hub": "travel",
+   "day": "2026-08-16",
+   "text": "Is it cheaper to book the train to Goa two months ahead? What is the best month to visit Munnar for the tea gardens?"
+  }
+ ],
+ "chats": [
+  {
+   "id": "c000",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "What is crowding out and when does it happen? Help me with the Solow growth model steady state calculation.",
+    "What are automatic stabilisers and give two examples? Why is the quantity theory of money criticised by Keynesians?",
+    "Why is the quantity theory of money criticised by Keynesians?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c001",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "Give me a timeline of the Chola maritime expeditions. Compare the Delhi Sultanate's iqta system with Mughal mansabdari.",
+    "I mix up the Harappan sites, which one has the Great Bath? What was the role of the Non-Cooperation movement in 1920?",
+    "Explain the Permanent Settlement and how it affected Bengal peasants."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c002",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "I cannot remember when Markovnikov's rule applies and when it does not. Help me predict the major product of this E2 elimination with a bulky base.",
+    "Explain resonance in the benzene ring and why it makes the ring so stable. How do I read an NMR spectrum for splitting patterns in ethyl acetate?",
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c003",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "Compare the Konkan railway with the highway for a weekend trip to Goa. Which currency card has the lowest fees for foreign spending?",
+    "How do I pack light for a two week backpacking trip? What are the visa requirements for Indians visiting Thailand?",
+    "How do I pack light for a two week backpacking trip?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c004",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "Which flea treatment is gentle on a young dog? What vaccines does a kitten need in the first four months?",
+    "How do I trim a dog's nails without hurting him? My cat scratches the door at night, what should I try?",
+    "What food is safe for a rabbit besides carrots and hay?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c005",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "What reagents turn a primary alcohol into a carboxylic acid? How do I read an NMR spectrum for splitting patterns in ethyl acetate?",
+    "Help me predict the major product of this E2 elimination with a bulky base. How do I tell chair conformations of cyclohexane apart and flip them?",
+    "We settled on recrystallization from ethanol for purifying the lab product."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "recrystallization"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c006",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "ok cool"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c007",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "yes"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c008",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "My puppy keeps chewing the sofa, how do I redirect that? Can a rescue dog learn to stop pulling on the leash?",
+    "My cat scratches the door at night, what should I try? Is it normal for a hamster to sleep all day?",
+    "Which flea treatment is gentle on a young dog?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c009",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate? Explain resonance in the benzene ring and why it makes the ring so stable.",
+    "Help me predict the major product of this E2 elimination with a bulky base. What reagents turn a primary alcohol into a carboxylic acid?",
+    "What reagents turn a primary alcohol into a carboxylic acid?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c010",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "How long should I rest between sets when I am doing hypertrophy work? What heart rate zone is best for building a base for a 10k?",
+    "How do I progress from knee push-ups to a full push-up? Is it ok to train abs every day or do they need rest?",
+    "If I decided to drop the elective, would the credits still count?"
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "decision",
+     "text": "If I decided to drop the elective, would the credits still count?"
+    }
+   ],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c011",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "Explain how a trie stores strings and where it beats a hash table. Help me trace breadth first search on this small directed graph.",
+    "How do graph adjacency lists compare with adjacency matrices for sparse graphs? Why is quicksort worst case quadratic and how does a random pivot help?",
+    "Walk me through rotations in an AVL tree after an insert."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c012",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Give me a meal prep plan for five lunches under thirty minutes. How do I sharpen a kitchen knife without a whetstone?",
+    "What spices go into a basic garam masala blend? Suggest a quick vegetarian dinner with chickpeas and spinach.",
+    "Give me a meal prep plan for five lunches under thirty minutes."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c013",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "My professor says the dimension theorem is key, but I cannot picture the kernel. Explain the Gram-Schmidt process with a small example in R3.",
+    "Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal? Walk me through finding the null space of a rectangular matrix.",
+    "We decided to go with the Gauss-Jordan method for the whole problem set."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "gauss-jordan"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c014",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Suggest a quick vegetarian dinner with chickpeas and spinach. How do I sharpen a kitchen knife without a whetstone?",
+    "What can I substitute for tamarind in a sambar? What spices go into a basic garam masala blend?",
+    "I'm working on a little recipe book of my grandmother's dishes."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "recipe book"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c015",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "What is crowding out and when does it happen? What are automatic stabilisers and give two examples?",
+    "Explain how a current account deficit is financed. Help me with the Solow growth model steady state calculation.",
+    "I'm building confidence before the interview."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "project",
+     "text": "I'm building confidence before the interview."
+    }
+   ],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c016",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "How long should I rest between sets when I am doing hypertrophy work? How do I stop my lower back rounding on the barbell row?",
+    "How do I progress from knee push-ups to a full push-up? Suggest a stretching routine for tight hips after sitting all day.",
+    "We decided to go with a push pull legs split for the winter."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "push pull legs"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c017",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "hi"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c018",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Suggest a quick vegetarian dinner with chickpeas and spinach. What spices go into a basic garam masala blend?",
+    "How do I make a roux without lumps for a white sauce? How do I sharpen a kitchen knife without a whetstone?",
+    "Is it better to temper mustard seeds before or after the onions?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c019",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal? Explain the Gram-Schmidt process with a small example in R3.",
+    "Walk me through finding the null space of a rectangular matrix. How is singular value decomposition different from eigendecomposition?",
+    "I have to submit the linear algebra problem set by 5 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "problem set"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c020",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "I need to implement a queue using two stacks, how does that work? How do graph adjacency lists compare with adjacency matrices for sparse graphs?",
+    "Help me trace breadth first search on this small directed graph. Why is quicksort worst case quadratic and how does a random pivot help?",
+    "My brother decided to go with the cheaper phone plan."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "decision",
+     "text": "My brother decided to go with the cheaper phone plan."
+    }
+   ],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c021",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "How do I make a roux without lumps for a white sauce? Suggest a quick vegetarian dinner with chickpeas and spinach.",
+    "What spices go into a basic garam masala blend? How do I sharpen a kitchen knife without a whetstone?",
+    "Suggest a quick vegetarian dinner with chickpeas and spinach."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c022",
+   "kind": "random",
+   "truth": [],
+   "turns": [
+    "How often should I walk a beagle that has lots of energy? My puppy keeps chewing the sofa, how do I redirect that?",
+    "Give me five riddles for a kids birthday party. How do I convert a heic photo to jpg on my laptop?",
+    "What vaccines does a kitten need in the first four months?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c023",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "What heart rate zone is best for building a base for a 10k? How long should I rest between sets when I am doing hypertrophy work?",
+    "Is it ok to train abs every day or do they need rest? How do I stop my lower back rounding on the barbell row?",
+    "I have to register for the 10k run by 14 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "register for the 10k"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c024",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "What is crowding out and when does it happen? Explain how a current account deficit is financed.",
+    "How do exchange rates adjust under purchasing power parity? What are automatic stabilisers and give two examples?",
+    "I'm building a spreadsheet simulator of the multiplier effect for the seminar."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "spreadsheet simulator"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c025",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "What does it mean when a segment tree answers range queries in logarithmic time? How do graph adjacency lists compare with adjacency matrices for sparse graphs?",
+    "Walk me through rotations in an AVL tree after an insert. I need to implement a queue using two stacks, how does that work?",
+    "I'm working on my accent these days."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "project",
+     "text": "I'm working on my accent these days."
+    }
+   ],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c026",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "Can a rescue dog learn to stop pulling on the leash? What should I put in a first aid kit for my pets?",
+    "What vaccines does a kitten need in the first four months? My puppy keeps chewing the sofa, how do I redirect that?",
+    "What food is safe for a rabbit besides carrots and hay?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c027",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal? Why does the inverse of a matrix exist only when the determinant is not zero?",
+    "Walk me through finding the null space of a rectangular matrix. I do not see how a change of basis relates to similar matrices.",
+    "I'm building a small Python tool that checks my matrix homework step by step."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "matrix homework"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c028",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "How can I teach my dog to stay while I open the door? Is it normal for a hamster to sleep all day?",
+    "What food is safe for a rabbit besides carrots and hay? How often should I walk a beagle that has lots of energy?",
+    "How do I introduce a new puppy to my older cat?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c029",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "hmm"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c030",
+   "kind": "cross",
+   "truth": [
+    "cooking",
+    "fitness"
+   ],
+   "turns": [
+    "What can I substitute for tamarind in a sambar? How do I stop my lower back rounding on the barbell row?",
+    "How do I sharpen a kitchen knife without a whetstone? Suggest a stretching routine for tight hips after sitting all day."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c031",
+   "kind": "random",
+   "truth": [],
+   "turns": [
+    "Is it true that lightning never strikes the same place twice? How often should I walk a beagle that has lots of energy?",
+    "My puppy keeps chewing the sofa, how do I redirect that? What vaccines does a kitten need in the first four months?",
+    "Who won the 1994 football world cup final?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c032",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "Explain how a trie stores strings and where it beats a hash table. What does it mean when a segment tree answers range queries in logarithmic time?",
+    "Walk me through rotations in an AVL tree after an insert. Why is quicksort worst case quadratic and how does a random pivot help?",
+    "Why is quicksort worst case quadratic and how does a random pivot help?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c033",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "What reagents turn a primary alcohol into a carboxylic acid? I cannot remember when Markovnikov's rule applies and when it does not.",
+    "How do I tell chair conformations of cyclohexane apart and flip them? Explain resonance in the benzene ring and why it makes the ring so stable.",
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c034",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Walk me through finding the null space of a rectangular matrix. Why does the inverse of a matrix exist only when the determinant is not zero?",
+    "I do not see how a change of basis relates to similar matrices. Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal?",
+    "I'm working on getting more sleep."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "project",
+     "text": "I'm working on getting more sleep."
+    }
+   ],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c035",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Is it better to temper mustard seeds before or after the onions? What can I substitute for tamarind in a sambar?",
+    "How do I make a roux without lumps for a white sauce? Give me a meal prep plan for five lunches under thirty minutes.",
+    "I decided to go with a cast iron pan for all my dosas."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "cast iron"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c036",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "How were the princely states integrated after independence? I mix up the Harappan sites, which one has the Great Bath?",
+    "Give me a timeline of the Chola maritime expeditions. How did the Swadeshi movement spread after the partition of Bengal?",
+    "What was the role of the Non-Cooperation movement in 1920?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c037",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "I mix up the Harappan sites, which one has the Great Bath? Compare the Delhi Sultanate's iqta system with Mughal mansabdari.",
+    "Give me a timeline of the Chola maritime expeditions. What was the role of the Non-Cooperation movement in 1920?",
+    "I have to submit the history essay by 7 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "history essay"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c038",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "What does it mean when a segment tree answers range queries in logarithmic time? I need to implement a queue using two stacks, how does that work?",
+    "Walk me through rotations in an AVL tree after an insert. Explain how a trie stores strings and where it beats a hash table.",
+    "I'm building a visualiser that animates sorting algorithms on arrays."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "visualiser"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c039",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "How do I trim a dog's nails without hurting him? My puppy keeps chewing the sofa, how do I redirect that?",
+    "Is it normal for a hamster to sleep all day? Can a rescue dog learn to stop pulling on the leash?",
+    "How often should I walk a beagle that has lots of energy?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c040",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "continue"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c041",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "What food is safe for a rabbit besides carrots and hay? How can I teach my dog to stay while I open the door?",
+    "My cat scratches the door at night, what should I try? How often should I walk a beagle that has lots of energy?",
+    "What vaccines does a kitten need in the first four months?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c042",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "Compare monetary and fiscal policy during a recession. What are automatic stabilisers and give two examples?",
+    "How do exchange rates adjust under purchasing power parity? Explain how a current account deficit is financed.",
+    "I have to submit the macroeconomics term paper by 15 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "term paper"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c043",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "I mix up the Harappan sites, which one has the Great Bath? How did the Swadeshi movement spread after the partition of Bengal?",
+    "Explain the Permanent Settlement and how it affected Bengal peasants. Give me a timeline of the Chola maritime expeditions.",
+    "Explain the Permanent Settlement and how it affected Bengal peasants."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c044",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "What travel insurance covers a cancelled flight? Suggest a route for a road trip from Pune to Kochi over five days.",
+    "How early should I reach the airport for an international flight? How do I pack light for a two week backpacking trip?",
+    "Which currency card has the lowest fees for foreign spending?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c045",
+   "kind": "cross",
+   "truth": [
+    "macroeconomics",
+    "travel"
+   ],
+   "turns": [
+    "How do exchange rates adjust under purchasing power parity? Compare the Konkan railway with the highway for a weekend trip to Goa.",
+    "What is crowding out and when does it happen? How do I pack light for a two week backpacking trip?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c046",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "How long should I rest between sets when I am doing hypertrophy work? Suggest a stretching routine for tight hips after sitting all day.",
+    "How do I stop my lower back rounding on the barbell row? How do I progress from knee push-ups to a full push-up?",
+    "We have not decided whether to go with the group project or the solo one."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "decision",
+     "text": "We have not decided whether to go with the group project or the solo one."
+    }
+   ],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c047",
+   "kind": "cross",
+   "truth": [
+    "data-structures",
+    "travel"
+   ],
+   "turns": [
+    "Explain how a trie stores strings and where it beats a hash table. How early should I reach the airport for an international flight?",
+    "Walk me through rotations in an AVL tree after an insert. What travel insurance covers a cancelled flight?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c048",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "What reagents turn a primary alcohol into a carboxylic acid? My lab report on esterification needs a cleaner yield calculation.",
+    "How do I tell chair conformations of cyclohexane apart and flip them? I cannot remember when Markovnikov's rule applies and when it does not.",
+    "I'm working on a flashcard deck for the reaction mechanisms in my organic course."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "flashcard deck"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c049",
+   "kind": "cross",
+   "truth": [
+    "travel",
+    "indian-history"
+   ],
+   "turns": [
+    "What are the visa requirements for Indians visiting Thailand? Explain the Permanent Settlement and how it affected Bengal peasants.",
+    "Which currency card has the lowest fees for foreign spending? Compare the Delhi Sultanate's iqta system with Mughal mansabdari."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c050",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "Compare the Delhi Sultanate's iqta system with Mughal mansabdari. What was the role of the Non-Cooperation movement in 1920?",
+    "I mix up the Harappan sites, which one has the Great Bath? How did the Swadeshi movement spread after the partition of Bengal?",
+    "I'm working on a timeline poster of the freedom struggle for the history club."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "timeline poster"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c051",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "How do exchange rates adjust under purchasing power parity? What is crowding out and when does it happen?",
+    "What are automatic stabilisers and give two examples? Why is the quantity theory of money criticised by Keynesians?",
+    "Compare monetary and fiscal policy during a recession."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-26"
+  },
+  {
+   "id": "c052",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "Help me with the Solow growth model steady state calculation. Why is the quantity theory of money criticised by Keynesians?",
+    "Explain how a current account deficit is financed. How do exchange rates adjust under purchasing power parity?",
+    "Why is the quantity theory of money criticised by Keynesians?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c053",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "Why is the quantity theory of money criticised by Keynesians? Compare monetary and fiscal policy during a recession.",
+    "What are automatic stabilisers and give two examples? How do exchange rates adjust under purchasing power parity?",
+    "We settled on the Solow model for the macro term paper."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "solow model"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-26"
+  },
+  {
+   "id": "c054",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "Why is quicksort worst case quadratic and how does a random pivot help? How do graph adjacency lists compare with adjacency matrices for sparse graphs?",
+    "What does it mean when a segment tree answers range queries in logarithmic time? Help me trace breadth first search on this small directed graph.",
+    "I decided to go with an adjacency list for the graph assignment."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "adjacency list"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c055",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "How do I tell chair conformations of cyclohexane apart and flip them? My lab report on esterification needs a cleaner yield calculation.",
+    "Help me predict the major product of this E2 elimination with a bulky base. How do I read an NMR spectrum for splitting patterns in ethyl acetate?",
+    "Help me predict the major product of this E2 elimination with a bulky base."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c056",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "Help me trace breadth first search on this small directed graph. Walk me through rotations in an AVL tree after an insert.",
+    "Explain how a trie stores strings and where it beats a hash table. I need to implement a queue using two stacks, how does that work?",
+    "I have to submit the data structures assignment by 12 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "data structures assignment"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c057",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "What is crowding out and when does it happen? Why is the quantity theory of money criticised by Keynesians?",
+    "Help me with the Solow growth model steady state calculation. What are automatic stabilisers and give two examples?",
+    "Should I submit the form on 3 January?"
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "commit",
+     "text": "Should I submit the form on 3 January?"
+    }
+   ],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c058",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "I need to implement a queue using two stacks, how does that work? What does it mean when a segment tree answers range queries in logarithmic time?",
+    "Explain how a trie stores strings and where it beats a hash table. How do graph adjacency lists compare with adjacency matrices for sparse graphs?",
+    "I need to implement a queue using two stacks, how does that work?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c059",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Is it better to temper mustard seeds before or after the onions? What can I substitute for tamarind in a sambar?",
+    "Give me a meal prep plan for five lunches under thirty minutes. What spices go into a basic garam masala blend?",
+    "Should we decide between the library and the hostel for studying this weekend?"
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "decision",
+     "text": "Should we decide between the library and the hostel for studying this weekend?"
+    }
+   ],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c060",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Walk me through finding the null space of a rectangular matrix. I do not see how a change of basis relates to similar matrices.",
+    "Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal? Why does the inverse of a matrix exist only when the determinant is not zero?",
+    "I do not see how a change of basis relates to similar matrices."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-26"
+  },
+  {
+   "id": "c061",
+   "kind": "cross",
+   "truth": [
+    "organic-chem",
+    "cooking"
+   ],
+   "turns": [
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate? What can I substitute for tamarind in a sambar?",
+    "I cannot remember when Markovnikov's rule applies and when it does not. How do I make a roux without lumps for a white sauce?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c062",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "How do I sharpen a kitchen knife without a whetstone? What spices go into a basic garam masala blend?",
+    "What can I substitute for tamarind in a sambar? Is it better to temper mustard seeds before or after the onions?",
+    "Is it better to temper mustard seeds before or after the onions?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c063",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "How do I pack light for a two week backpacking trip? Which currency card has the lowest fees for foreign spending?",
+    "What travel insurance covers a cancelled flight? What are the visa requirements for Indians visiting Thailand?",
+    "Compare the Konkan railway with the highway for a weekend trip to Goa."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c064",
+   "kind": "cross",
+   "truth": [
+    "indian-history",
+    "fitness"
+   ],
+   "turns": [
+    "How did the Swadeshi movement spread after the partition of Bengal? How do I progress from knee push-ups to a full push-up?",
+    "Explain the Permanent Settlement and how it affected Bengal peasants. What heart rate zone is best for building a base for a 10k?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c065",
+   "kind": "clear",
+   "truth": [
+    "data-structures"
+   ],
+   "turns": [
+    "Walk me through rotations in an AVL tree after an insert. I need to implement a queue using two stacks, how does that work?",
+    "How do graph adjacency lists compare with adjacency matrices for sparse graphs? Explain how a trie stores strings and where it beats a hash table.",
+    "Help me trace breadth first search on this small directed graph."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c066",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate? Explain resonance in the benzene ring and why it makes the ring so stable.",
+    "What reagents turn a primary alcohol into a carboxylic acid? How do I tell chair conformations of cyclohexane apart and flip them?",
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c067",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "test"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c068",
+   "kind": "cross",
+   "truth": [
+    "cooking",
+    "macroeconomics"
+   ],
+   "turns": [
+    "What spices go into a basic garam masala blend? Explain how a current account deficit is financed.",
+    "Give me a meal prep plan for five lunches under thirty minutes. How do exchange rates adjust under purchasing power parity?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c069",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "go on"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-20"
+  },
+  {
+   "id": "c070",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "Help me predict the major product of this E2 elimination with a bulky base. My lab report on esterification needs a cleaner yield calculation.",
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate? Explain resonance in the benzene ring and why it makes the ring so stable.",
+    "I have to submit the esterification lab report by 9 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "lab report"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-26"
+  },
+  {
+   "id": "c071",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "I mix up the Harappan sites, which one has the Great Bath? What was the role of the Non-Cooperation movement in 1920?",
+    "How did the Swadeshi movement spread after the partition of Bengal? Compare the Delhi Sultanate's iqta system with Mughal mansabdari.",
+    "If I had to submit it by Friday I would panic."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "commit",
+     "text": "If I had to submit it by Friday I would panic."
+    }
+   ],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c072",
+   "kind": "cross",
+   "truth": [
+    "linear-algebra",
+    "cooking"
+   ],
+   "turns": [
+    "Explain the Gram-Schmidt process with a small example in R3. Suggest a quick vegetarian dinner with chickpeas and spinach.",
+    "Why does the inverse of a matrix exist only when the determinant is not zero? What spices go into a basic garam masala blend?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c073",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "My cat scratches the door at night, what should I try? What vaccines does a kitten need in the first four months?",
+    "Is it normal for a hamster to sleep all day? How often should I walk a beagle that has lots of energy?",
+    "Can a rescue dog learn to stop pulling on the leash?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c074",
+   "kind": "thin",
+   "truth": [],
+   "turns": [
+    "thanks"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c075",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "Suggest a stretching routine for tight hips after sitting all day. What heart rate zone is best for building a base for a 10k?",
+    "Is it ok to train abs every day or do they need rest? Is a deload week really needed after six weeks of training?",
+    "I'm building a habit tracker app for my gym workouts."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "habit tracker"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c076",
+   "kind": "clear",
+   "truth": [
+    "macroeconomics"
+   ],
+   "turns": [
+    "Help me with the Solow growth model steady state calculation. What are automatic stabilisers and give two examples?",
+    "What is crowding out and when does it happen? How do exchange rates adjust under purchasing power parity?",
+    "I did not have to finish it by 5 December."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "commit",
+     "text": "I did not have to finish it by 5 December."
+    }
+   ],
+   "day": "2026-12-17"
+  },
+  {
+   "id": "c077",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "How long should I rest between sets when I am doing hypertrophy work? How do I progress from knee push-ups to a full push-up?",
+    "What heart rate zone is best for building a base for a 10k? Is a deload week really needed after six weeks of training?",
+    "My friend has to submit his report by 9 January."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "commit",
+     "text": "My friend has to submit his report by 9 January."
+    }
+   ],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c078",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "What are the visa requirements for Indians visiting Thailand? Suggest a route for a road trip from Pune to Kochi over five days.",
+    "How early should I reach the airport for an international flight? How do I pack light for a two week backpacking trip?",
+    "What travel insurance covers a cancelled flight?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c079",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "How early should I reach the airport for an international flight? Suggest a route for a road trip from Pune to Kochi over five days.",
+    "Compare the Konkan railway with the highway for a weekend trip to Goa. Which currency card has the lowest fees for foreign spending?",
+    "I have to pay the Hampi homestay deposit by 11 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "homestay deposit"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-16"
+  },
+  {
+   "id": "c080",
+   "kind": "pets",
+   "truth": [],
+   "turns": [
+    "My puppy keeps chewing the sofa, how do I redirect that? My cat scratches the door at night, what should I try?",
+    "What should I put in a first aid kit for my pets? How often should I walk a beagle that has lots of energy?",
+    "How do I trim a dog's nails without hurting him?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-19"
+  },
+  {
+   "id": "c081",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "Give me a meal prep plan for five lunches under thirty minutes. How do I make a roux without lumps for a white sauce?",
+    "What spices go into a basic garam masala blend? How do I sharpen a kitchen knife without a whetstone?",
+    "Suggest a quick vegetarian dinner with chickpeas and spinach."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c082",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "How long should I rest between sets when I am doing hypertrophy work? Is a deload week really needed after six weeks of training?",
+    "What heart rate zone is best for building a base for a 10k? Suggest a stretching routine for tight hips after sitting all day.",
+    "How do I progress from knee push-ups to a full push-up?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c083",
+   "kind": "clear",
+   "truth": [
+    "cooking"
+   ],
+   "turns": [
+    "What can I substitute for tamarind in a sambar? What spices go into a basic garam masala blend?",
+    "Give me a meal prep plan for five lunches under thirty minutes. How do I make a roux without lumps for a white sauce?",
+    "I have to cook dinner for the family on 10 January 2027."
+   ],
+   "gold": [
+    {
+     "type": "commitment",
+     "key": "cook dinner"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c084",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Walk me through finding the null space of a rectangular matrix. How is singular value decomposition different from eigendecomposition?",
+    "I do not see how a change of basis relates to similar matrices. Explain the Gram-Schmidt process with a small example in R3.",
+    "My professor says the dimension theorem is key, but I cannot picture the kernel."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c085",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "Give me a timeline of the Chola maritime expeditions. What was the role of the Non-Cooperation movement in 1920?",
+    "How were the princely states integrated after independence? How did the Swadeshi movement spread after the partition of Bengal?",
+    "How were the princely states integrated after independence?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c086",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Explain the Gram-Schmidt process with a small example in R3. Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal?",
+    "My professor says the dimension theorem is key, but I cannot picture the kernel. How is singular value decomposition different from eigendecomposition?",
+    "I do not see how a change of basis relates to similar matrices."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c087",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "How did the Swadeshi movement spread after the partition of Bengal? How were the princely states integrated after independence?",
+    "Explain the Permanent Settlement and how it affected Bengal peasants. Give me a timeline of the Chola maritime expeditions.",
+    "I'm building up my stamina slowly."
+   ],
+   "gold": [],
+   "traps": [
+    {
+     "type": "project",
+     "text": "I'm building up my stamina slowly."
+    }
+   ],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c088",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "Which currency card has the lowest fees for foreign spending? How do I pack light for a two week backpacking trip?",
+    "What travel insurance covers a cancelled flight? How early should I reach the airport for an international flight?",
+    "I'm working on a shared itinerary spreadsheet for our friends' trip to Hampi."
+   ],
+   "gold": [
+    {
+     "type": "project",
+     "key": "itinerary spreadsheet"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-27"
+  },
+  {
+   "id": "c089",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "My professor says the dimension theorem is key, but I cannot picture the kernel. Explain the Gram-Schmidt process with a small example in R3.",
+    "Is every symmetric matrix diagonalizable, and why do the eigenvectors come out orthogonal? I do not see how a change of basis relates to similar matrices.",
+    "How is singular value decomposition different from eigendecomposition?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c090",
+   "kind": "clear",
+   "truth": [
+    "organic-chem"
+   ],
+   "turns": [
+    "I cannot remember when Markovnikov's rule applies and when it does not. What reagents turn a primary alcohol into a carboxylic acid?",
+    "My lab report on esterification needs a cleaner yield calculation. Explain resonance in the benzene ring and why it makes the ring so stable.",
+    "How do I read an NMR spectrum for splitting patterns in ethyl acetate?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c091",
+   "kind": "clear",
+   "truth": [
+    "indian-history"
+   ],
+   "turns": [
+    "Compare the Delhi Sultanate's iqta system with Mughal mansabdari. Give me a timeline of the Chola maritime expeditions.",
+    "How were the princely states integrated after independence? How did the Swadeshi movement spread after the partition of Bengal?",
+    "We opted for the Mughal revenue system as the essay theme."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "mughal revenue"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c092",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "Suggest a stretching routine for tight hips after sitting all day. Is a deload week really needed after six weeks of training?",
+    "How do I progress from knee push-ups to a full push-up? How long should I rest between sets when I am doing hypertrophy work?",
+    "How long should I rest between sets when I am doing hypertrophy work?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-24"
+  },
+  {
+   "id": "c093",
+   "kind": "clear",
+   "truth": [
+    "linear-algebra"
+   ],
+   "turns": [
+    "Why does the inverse of a matrix exist only when the determinant is not zero? I do not see how a change of basis relates to similar matrices.",
+    "Walk me through finding the null space of a rectangular matrix. How is singular value decomposition different from eigendecomposition?",
+    "Why does the inverse of a matrix exist only when the determinant is not zero?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-22"
+  },
+  {
+   "id": "c094",
+   "kind": "random",
+   "truth": [],
+   "turns": [
+    "How often should I walk a beagle that has lots of energy? Explain how bluetooth earphones pair with a phone.",
+    "Write a two line poem about monsoon evenings. My puppy keeps chewing the sofa, how do I redirect that?",
+    "What vaccines does a kitten need in the first four months?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-18"
+  },
+  {
+   "id": "c095",
+   "kind": "clear",
+   "truth": [
+    "fitness"
+   ],
+   "turns": [
+    "Is a deload week really needed after six weeks of training? How do I progress from knee push-ups to a full push-up?",
+    "What heart rate zone is best for building a base for a 10k? Is it ok to train abs every day or do they need rest?",
+    "Is a deload week really needed after six weeks of training?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-26"
+  },
+  {
+   "id": "c096",
+   "kind": "random",
+   "truth": [],
+   "turns": [
+    "What vaccines does a kitten need in the first four months? Translate good morning into Spanish and French.",
+    "What is a good name for a goldfish that sounds funny? My puppy keeps chewing the sofa, how do I redirect that?",
+    "How often should I walk a beagle that has lots of energy?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-21"
+  },
+  {
+   "id": "c097",
+   "kind": "cross",
+   "truth": [
+    "fitness",
+    "data-structures"
+   ],
+   "turns": [
+    "How do I stop my lower back rounding on the barbell row? I need to implement a queue using two stacks, how does that work?",
+    "How long should I rest between sets when I am doing hypertrophy work? Explain how a trie stores strings and where it beats a hash table."
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-23"
+  },
+  {
+   "id": "c098",
+   "kind": "cross",
+   "truth": [
+    "fitness",
+    "organic-chem"
+   ],
+   "turns": [
+    "How do I progress from knee push-ups to a full push-up? My lab report on esterification needs a cleaner yield calculation.",
+    "Suggest a stretching routine for tight hips after sitting all day. What reagents turn a primary alcohol into a carboxylic acid?"
+   ],
+   "gold": [],
+   "traps": [],
+   "day": "2026-12-25"
+  },
+  {
+   "id": "c099",
+   "kind": "clear",
+   "truth": [
+    "travel"
+   ],
+   "turns": [
+    "How do I pack light for a two week backpacking trip? What are the visa requirements for Indians visiting Thailand?",
+    "Which currency card has the lowest fees for foreign spending? What travel insurance covers a cancelled flight?",
+    "We settled on the Konkan railway for the Goa trip."
+   ],
+   "gold": [
+    {
+     "type": "decision",
+     "key": "konkan railway"
+    }
+   ],
+   "traps": [],
+   "day": "2026-12-26"
+  }
+ ],
+ "age": [
+  {
+   "id": "a00",
+   "page": "goals",
+   "text": "I will submit the thesis draft by 15 Nov 2026",
+   "day": "2026-10-01",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a01",
+   "page": "goals",
+   "text": "Going to move to Bangalore on 1 Dec 2026",
+   "day": "2026-11-02",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a02",
+   "page": "goals",
+   "text": "My next exam is on 3 Dec 2026",
+   "day": "2026-11-10",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a03",
+   "page": "goals",
+   "text": "I plan to start the Coursera course on 2026-09-01",
+   "day": "2026-08-20",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a04",
+   "page": "goals",
+   "text": "We will visit Mysore on 20 Nov 2026",
+   "day": "2026-11-01",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a05",
+   "page": "goals",
+   "text": "The interview is scheduled for 10 Dec 2026",
+   "day": "2026-12-01",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a06",
+   "page": "goals",
+   "text": "I will take the GATE mock test on 28 Nov 2026",
+   "day": "2026-11-15",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a07",
+   "page": "goals",
+   "text": "I'm going to switch to the night shift on 1 Dec 2026",
+   "day": "2026-11-20",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a08",
+   "page": "goals",
+   "text": "My lease ends and I will move out on 15 Oct 2026",
+   "day": "2026-09-10",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a09",
+   "page": "goals",
+   "text": "I'll renew my passport by 30 Nov 2026",
+   "day": "2026-11-03",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a10",
+   "page": "goals",
+   "text": "Next, the viva is due on 5 Dec 2026",
+   "day": "2026-11-12",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a11",
+   "page": "goals",
+   "text": "I aim to finish the Rust book by 31 Oct 2026",
+   "day": "2026-09-30",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a12",
+   "page": "goals",
+   "text": "I will submit the report by Friday",
+   "day": "2026-11-12",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a13",
+   "page": "goals",
+   "text": "I'll call the bank tomorrow",
+   "day": "2026-12-10",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a14",
+   "page": "goals",
+   "text": "The workshop will happen on 12 Dec 2026",
+   "day": "2026-12-02",
+   "section": "Now",
+   "card": true,
+   "why": "lapsed future line"
+  },
+  {
+   "id": "a15",
+   "page": "goals",
+   "text": "My exam is due on 20 Jan 2027",
+   "day": "2026-12-15",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a16",
+   "page": "goals",
+   "text": "I will submit the application by 15 Feb 2027",
+   "day": "2026-12-20",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a17",
+   "page": "goals",
+   "text": "We are going to visit Kochi on 3 Mar 2027",
+   "day": "2026-12-22",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a18",
+   "page": "goals",
+   "text": "I plan to start the internship on 1 Jun 2027",
+   "day": "2026-12-18",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a19",
+   "page": "goals",
+   "text": "I finished the thesis draft on 15 Nov 2026",
+   "day": "2026-12-01",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a20",
+   "page": "goals",
+   "text": "I already submitted the report on 3 Dec 2026",
+   "day": "2026-12-05",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a21",
+   "page": "goals",
+   "text": "I was at the workshop on 12 Dec 2026",
+   "day": "2026-12-14",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a22",
+   "page": "goals",
+   "text": "I had my viva on 5 Dec 2026",
+   "day": "2026-12-06",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a23",
+   "page": "goals",
+   "text": "I will learn Rust someday",
+   "day": "2026-12-10",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a24",
+   "page": "goals",
+   "text": "I want to read more history books next year",
+   "day": "2026-12-12",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a25",
+   "page": "goals",
+   "text": "I will always prefer window seats",
+   "day": "2026-12-08",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a26",
+   "page": "goals",
+   "text": "I'm going to keep running three times a week",
+   "day": "2026-12-16",
+   "section": "Now",
+   "card": false,
+   "why": "not lapsed"
+  },
+  {
+   "id": "a27",
+   "page": "profile",
+   "text": "I live in Pune",
+   "day": "2026-12-01",
+   "section": "",
+   "card": false,
+   "why": "fact, recently confirmed"
+  },
+  {
+   "id": "a28",
+   "page": "profile",
+   "text": "I am a student at Fergusson College",
+   "day": "2026-12-01",
+   "section": "",
+   "card": false,
+   "why": "fact, recently confirmed"
+  },
+  {
+   "id": "a29",
+   "page": "profile",
+   "text": "I speak Malayalam and English at home",
+   "day": "2026-12-01",
+   "section": "",
+   "card": false,
+   "why": "fact, recently confirmed"
+  },
+  {
+   "id": "a30",
+   "page": "profile",
+   "text": "My laptop runs Windows 11",
+   "day": "2026-12-01",
+   "section": "",
+   "card": false,
+   "why": "fact, recently confirmed"
+  },
+  {
+   "id": "a31",
+   "page": "profile",
+   "text": "I am preparing for the GATE exam",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a32",
+   "page": "profile",
+   "text": "I currently use a Pixel 6 phone",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a33",
+   "page": "profile",
+   "text": "I work part time at the college library",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a34",
+   "page": "profile",
+   "text": "I am learning guitar at the moment",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a35",
+   "page": "profile",
+   "text": "My current focus is the final year project",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a36",
+   "page": "profile",
+   "text": "I use Windows 10 on my old laptop",
+   "day": "2025-06-01",
+   "section": "",
+   "card": true,
+   "why": "volatile and old"
+  },
+  {
+   "id": "a37",
+   "page": "profile",
+   "text": "I am vegetarian",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  },
+  {
+   "id": "a38",
+   "page": "profile",
+   "text": "My mother tongue is Malayalam",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  },
+  {
+   "id": "a39",
+   "page": "profile",
+   "text": "I was born in Kochi",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  },
+  {
+   "id": "a40",
+   "page": "profile",
+   "text": "I am allergic to peanuts",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  },
+  {
+   "id": "a41",
+   "page": "profile",
+   "text": "I am left handed",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  },
+  {
+   "id": "a42",
+   "page": "profile",
+   "text": "My blood group is O positive",
+   "day": "2025-06-01",
+   "section": "",
+   "card": false,
+   "why": "stable fact, old"
+  }
+ ]
+}
