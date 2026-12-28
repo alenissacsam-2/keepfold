@@ -504,7 +504,7 @@ def _rewind(prev: View, lp: int) -> tuple[list, bytes, dict, dict, int]:
     is inserted: (marks, head, pos, sums, start), for `_index` to continue from `start`. The
     events before `start` are the same, so their marks and positions stay; the kind sums drop the
     events from `start` on, which `_index` adds again."""
-    j = lp // _STEP
+    j = min(lp, len(prev.events) - 1) // _STEP  # lp == len (a copy of the last): no mark there
     start = j * _STEP
     pos = {k: v[: bisect.bisect_left(v, start)] for k, v in prev._pos.items()}
     sums = dict(prev._sum)

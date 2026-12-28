@@ -3,6 +3,7 @@
 The oracle for the log's content is the old way (`_merged` + sort over every file); the oracles for
 the digests and the kind sub-sequences are plain recomputes."""
 
+import bisect
 import hashlib
 import json
 import os
@@ -528,3 +529,25 @@ def test_view_and_iter_events_after_an_append_at_50k(tmp_path):
     )
     assert statistics.median(views) < 0.020
     assert statistics.median(iters) < 0.283
+
+
+@pytest.mark.parametrize("n", [255, 256, 257, 512])
+def test_a_copy_of_the_last_event_rewinds_at_a_digest_block_edge(n):
+    """SECREV6 L2: with len(log) a multiple of _STEP the copy's position is len, past the last
+    mark: `_rewind` raised IndexError on every view. The rewound index equals a fresh one."""
+    evs = [
+        {"id": f"e{i:04d}", "ts": f"2026-01-01T00:{i // 60:02d}:{i % 60:02d}", "kind": "ask"}
+        for i in range(n)
+    ]
+    evs.sort(key=events._ev_key)
+    marks, pos, sums = [], {}, {}
+    head = events._index(evs, 0, marks, events._H0, pos, sums)
+    prev = events.View(evs, 0, "", "u", (), marks, head, pos, sums, None)
+    dup = dict(evs[-1])
+    lp = bisect.bisect_right(evs, events._ev_key(dup), key=events._ev_key)
+    new = evs[:lp] + sorted(evs[lp:] + [dup], key=events._ev_key)
+    marks2, head2, pos2, sums2, start = events._rewind(prev, lp)
+    got = events._index(new, start, marks2, head2, pos2, sums2)
+    want_marks, want_pos, want_sums = [], {}, {}
+    want = events._index(new, 0, want_marks, events._H0, want_pos, want_sums)
+    assert (got, marks2, pos2, sums2) == (want, want_marks, want_pos, want_sums)
