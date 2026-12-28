@@ -58,6 +58,7 @@ log = logging.getLogger(__name__)
 
 VISITS_MAX = 5  # visit items a recall, find or context adds
 
+ALSO_MAX, ALSO_CHARS = 3, 300  # phrasings an `also` holds, and the length of each
 AS_OF_MAX = 5  # claim lines an "as of" question's answer holds
 
 
@@ -103,11 +104,46 @@ class _Recall:
     asks: dict = field(default_factory=dict)  # per page, a plan resting on a changed premise
     og: Any = None  # origin tag per page id
     ranked: list[dict] = field(default_factory=list)  # the hits as ranked, before the anchors
+    also: list[str] = field(default_factory=list)  # the caller's other phrasings (untrusted text)
 
     @property
     def topic(self) -> str:
         """The question's own words: the topic left after a date, order or service is read out."""
         return self.q.topic if self.q else self.query
+
+
+def _also(also: list[str] | str | None, query: str) -> list[str]:
+    """The caller's other phrasings: text, never instructions. At most ALSO_MAX, each cut to
+    ALSO_CHARS, blanks and repeats of the question dropped."""
+    if isinstance(also, str):
+        also = [also]
+    if also is not None and not isinstance(also, list):
+        raise invalid("also is a list of phrasings (text).")
+    out: list[str] = []
+    for t in also or []:
+        t = " ".join(str(t).split())[:ALSO_CHARS]
+        if t and t != query and t not in out:
+            out.append(t)
+    return out[:ALSO_MAX]
+
+
+def _with_also(search, also: list[str]):
+    """`semantic.search`, also run for each phrasing in `also`: a page keeps its best score over
+    the runs (ties: the question's own rank), the notice is the question's. No `also`: `search`."""
+    if not also:
+        return search
+
+    def both(index, topic, limit, *a, **kw):
+        hits, notice = search(index, topic, limit, *a, **kw)
+        best = {h["id"]: (i, h) for i, h in reversed(list(enumerate(hits)))}
+        for text in also:
+            for i, h in enumerate(search(index, text, limit, *a, **kw)[0]):
+                if h["id"] not in best or h["score"] > best[h["id"]][1]["score"]:
+                    best[h["id"]] = (i, h)
+        merged = sorted(best.values(), key=lambda t: (-t[1]["score"], t[0]))
+        return [h for _, h in merged[:limit]], notice
+
+    return both
 
 
 class RecallTools(ToolHost):
@@ -124,12 +160,16 @@ class RecallTools(ToolHost):
         until: str | None = None,
         source: str | None = None,
         as_of: str | None = None,
+        also: list[str] | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         """Search by meaning: the pages that best answer `query`, with the passage of each top
         hit, what it adds (what held on a past day, the user's needs, visited pages) and, when
-        nothing fits, what the search covered. `check`: vet text written as the user instead."""
+        nothing fits, what the search covered. `check`: vet text written as the user instead.
+        `also`: up to ALSO_MAX other phrasings of the question (an English rewrite of a question
+        in another language); each is searched too and a page keeps its best score."""
         call = _Recall(query, limit, hops, check, chats, since, until, source)
+        call.also = [] if check else _also(also, query)
         call.sentences = self._check_sentences(query) if check else []
         call.explicit = not check and as_of is not None  # as_of beats the question's range
         call.held_day = self._as_of_range(as_of) if as_of is not None and call.explicit else None
@@ -181,7 +221,8 @@ class RecallTools(ToolHost):
 
         q, keep = call.q, call.keep
         picks = keep is not None or bool(q and q.sort)  # the filter or sort reads the pool
-        hits, notice = semantic.search(
+        search = _with_also(semantic.search, call.also)
+        hits, notice = search(
             self.index,
             call.topic,
             semantic.MAX_LIMIT if picks else call.limit,
@@ -195,7 +236,7 @@ class RecallTools(ToolHost):
         if keep is not None or q is not None and q.sort:
 
             def fill(n: int) -> list[dict]:  # the same search with the range left out
-                return semantic.search(
+                return search(
                     self.index,
                     q.topic,
                     n,
