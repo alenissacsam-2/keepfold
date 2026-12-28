@@ -334,14 +334,19 @@ def test_a_tick_that_cannot_start_logs_place_and_type_never_the_message(vault, m
     from keepfold import flags
     from keepfold.night import tick
 
-    def cannot_start(*a, **k):
-        raise RuntimeError(SECRET)
+    class CannotStart:
+        """The real threading module, except that a thread cannot start."""
+
+        def __getattr__(self, name):
+            return getattr(threading, name)
+
+        @staticmethod
+        def Thread(*a, **k):
+            raise RuntimeError(SECRET)
 
     monkeypatch.setattr(flags, "night", lambda: True)
     monkeypatch.setattr(tick, "_calm", lambda: True)
-    monkeypatch.setattr(
-        tick, "threading", types.SimpleNamespace(Event=threading.Event, Thread=cannot_start)
-    )
+    monkeypatch.setattr(tick, "threading", CannotStart())
     with caplog.at_level(logging.ERROR, logger="keepfold.night"):
         assert tick.queue(vault) is False
     (rec,) = [r for r in caplog.records if "night tick not started" in r.getMessage()]
