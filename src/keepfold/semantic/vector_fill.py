@@ -503,10 +503,66 @@ def _embed_tails(fill_pass: _Pass, changes: _Changes, pending: list[str]) -> Non
     total, work = _count_tail_work(fill_pass, pending)
     started = changes.last_save = time.monotonic()
     run = _TailRun(started, BATCH if fill_pass.budget is None else TAIL_BATCH, total, work)
+    if fill_pass.budget is None:  # a build or import: full batches across pages
+        _embed_tails_packed(fill_pass, changes, run, pending)
+        return
     for i in callgate.paced(pending, 8):
         _embed_page_tail(fill_pass, changes, run, i)
         if fill_pass.budget is not None and time.monotonic() - started >= fill_pass.budget:
             break
+
+
+def _embed_tails_packed(
+    fill_pass: _Pass, changes: _Changes, run: _TailRun, pending: list[str]
+) -> None:
+    """The unbudgeted tails: the chunks of several pages share one embed call of `run.step`
+    chunks (a page has 1.5 on average, so one call per page ran the model nearly empty). Each
+    chunk goes back to its own page, in order; a page reads full only in the flush that holds
+    its last chunk, and nothing of a flush is stored before its embed returns."""
+    buf: list[tuple[str, int, str, bool]] = []  # (page id, chunk start, text, its page's last)
+    for i in callgate.paced(pending, 8):
+        meta, _, have, vecs = fill_pass.cache[i]
+        built = set(have.tolist())
+        rest = [
+            c
+            for c in run.work.pop(i, None) or chunking._chunks(fill_pass.index._notes[i])
+            if c[0] not in built
+        ]
+        if not rest:  # short page: chunk 0 is all of it
+            fill_pass.cache[i], changes.dirty = (meta, True, have, vecs), True
+            changes.changed.add(i)
+        buf += [(i, s, t, k == len(rest) - 1) for k, (s, t) in enumerate(rest)]
+        while len(buf) >= run.step:
+            _flush_tails(fill_pass, changes, run, buf[: run.step])
+            del buf[: run.step]
+    if buf:
+        _flush_tails(fill_pass, changes, run, buf)
+
+
+def _flush_tails(fill_pass: _Pass, changes: _Changes, run: _TailRun, part: list) -> None:
+    callgate.yield_now()
+    rows = _embed(fill_pass.embed, [t for _, _, t, _ in part])  # raises before any page changes
+    pos = 0
+    while pos < len(part):
+        page_id = part[pos][0]
+        end = pos
+        while end < len(part) and part[end][0] == page_id:
+            end += 1
+        meta, _, have, vecs = fill_pass.cache[page_id]
+        starts = np.array([c[1] for c in part[pos:end]], np.int32)
+        fill_pass.cache[page_id] = (
+            meta,
+            part[end - 1][3],
+            np.concatenate([have, starts]),
+            np.concatenate([vecs, rows[pos:end]]),
+        )
+        changes.changed.add(page_id)
+        pos = end
+    changes.dirty, run.done = True, run.done + len(part)
+    if fill_pass.progress:
+        fill_pass.progress(run.done, run.total)
+    if _due_for_save(fill_pass, changes):
+        _save_now(fill_pass, changes)
 
 
 def _embed_page_tail(fill_pass: _Pass, changes: _Changes, run: _TailRun, page_id: str) -> None:

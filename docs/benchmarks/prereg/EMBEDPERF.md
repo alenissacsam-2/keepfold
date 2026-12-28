@@ -14,8 +14,9 @@ chunks of a 3 MB chat export at 6.6 chunks/s with a 2.35 GB peak; expected 30 to
    ("1.4x faster"); the vault build path did not. FIX (committed): sort by length inside windows of
    `HEAD_WINDOW` (8) batches, vectors unchanged.
 3. Tail chunks (`_embed_page_tail`) are embedded per page: with 1.5 chunks per page, most calls hold 1
-   text, so the model runs about 185 near-empty batches. NOT changed (needs a cross-page batching rework of
-   the budget and save logic). Candidate fix 2, expected up to 2x on the tail share.
+   text, so the model runs about 185 near-empty batches. FIX (committed, arm A3): the unbudgeted pass
+   (`_embed_tails_packed`) packs chunks of several pages into calls of `BATCH` chunks; the budgeted pass
+   (TAIL_BATCH 8, page order, save points) is untouched. Expected up to 2x on the tail share.
 4. Batch 64 x 512 tokens x 12 heads x 4 bytes is about 800 MB per attention tensor: the main memory cost.
    `BATCH` 32 or 16 would cut the peak roughly in proportion at small speed cost. NOT changed; arm below.
 5. The GPU provider is never used on the CPU path (`PROVIDERS` stays CPU unless the GPU worker sets it).
@@ -25,7 +26,8 @@ chunks of a 3 MB chat export at 6.6 chunks/s with a 2.35 GB peak; expected 30 to
 
 - A0: main before the change, product loader.
 - A1: this branch (length-sorted head windows).
-- A2 (only if A1 misses both bars): A1 with `vector_fill.BATCH` = 16, set by the script, not committed.
+- A3: A1 plus packed tails (this branch's head).
+- A2 (only if A3 misses both bars): A3 with `vector_fill.BATCH` = 16 (and a 32 run), set by the script, not committed.
 
 Measure with the product loader (fix the bench loader to the product `_Light` path first, or run with the
 model folder copied so the pinned-size check passes). Three runs each, fresh temp vault, both bench slots held.
@@ -39,5 +41,5 @@ Report median chunks/s (embed phase, model load apart) and `PeakWorkingSetSize` 
 
 ## Expected
 
-A1: 1.3 to 2x faster on heads, little memory change; A2: peak 0.4 to 0.6 x. Likeliest failure: bge-small
+A1: 1.3 to 2x faster on heads; A3 adds up to 2x on tails, little memory change; A2: peak 0.4 to 0.6 x. Likeliest failure: bge-small
 dynamic quantised ONNX is compute-bound at about 400 tokens, so sorting gains under 1.3x.
