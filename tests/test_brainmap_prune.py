@@ -184,3 +184,24 @@ def test_whole_build_is_the_same_with_the_pruned_searches(made, monkeypatch):  #
     assert dense["nodes"]["xyz"] == pruned["nodes"]["xyz"]
     assert dense["near"] == pruned["near"]
     assert dense["fibres"] == pruned["fibres"]
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_merge_sort_key_orders_like_the_lexsort(seed):
+    """`_by_row_best` is `np.lexsort((idx, -score, row))` bit for bit: ties by index, -inf with
+    index -1, -0.0 against 0.0, negative scores; the lexsort comes back for float64 or NaN."""
+    rng = np.random.default_rng(seed)
+    n = 3000
+    row = rng.integers(0, 40, n)
+    score = rng.choice(np.array([-np.inf, -0.0, 0.0, -1.5, 0.25, 0.5, 0.75, 1.0], np.float32), n)
+    score[: n // 2] = rng.normal(size=n // 2).astype(np.float32)
+    idx = rng.integers(-1, 70_000, n)
+    idx[score == -np.inf] = -1
+    want = np.lexsort((idx, -score, row))
+    got = neighbours._by_row_best(row, score, idx, 40)
+    assert (row[got] == row[want]).all() and (idx[got] == idx[want]).all()
+    assert (score[got] == score[want]).all()
+    s64 = score.astype(np.float64)
+    assert (neighbours._by_row_best(row, s64, idx, 40) == np.lexsort((idx, -s64, row))).all()
+    score[5] = np.nan
+    assert (neighbours._by_row_best(row, score, idx, 40) == np.lexsort((idx, -score, row))).all()

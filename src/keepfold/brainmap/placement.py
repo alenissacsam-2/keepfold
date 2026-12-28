@@ -246,21 +246,36 @@ class Placer:
         return crowd
 
     def _place_by_links(self, later: list[int], crowd: set) -> None:
-        """Pages with no vector: by their placed links (best linked first), else a seeded spot."""
+        """Pages with no vector: by their placed links (best linked first), else a seeded spot.
+        A page reads only the places of pages before it in that order, so the pages with no such
+        link between them (a wave, `_link_waves`) are placed in one go: the same places as one at
+        a time, a thousand fewer settle calls."""
         t, pos = self.t, self.pos
-        for r in sorted(later, key=lambda r: (-t.deg[r], t.ids[r])):
-            k = t.pl[r]
-            placed = [x for x in t.nbrs[r] if not np.isnan(pos[x, 0])]
-            if placed:
-                pt = pos[placed].mean(0) + self.jitter([r], "link", 0.5 * self.spacing(k))[0]
-            else:
-                q = self.regions[k][4]
-                spot = int(seeded._u(f"seed:{t.ids[r]}", 1)[0] * len(q))
-                pt = q[spot] + self.jitter([r], "seed", 0.5 * lobe_regions.GAP)[0]
-            if k in crowd:  # (a place to sort by: `_level` and the settle below take it from here)
-                pos[r] = np.round(pt, 5)
-            else:
-                self.settle(k, pt[None], [r])
+        for wave in _link_waves(t, sorted(later, key=lambda r: (-t.deg[r], t.ids[r]))):
+            pts = []
+            for r in wave:  # every page of a wave reads `pos` as it stood before the wave
+                k = t.pl[r]
+                placed = [x for x in t.nbrs[r] if not np.isnan(pos[x, 0])]
+                if placed:
+                    pt = pos[placed].mean(0) + self.jitter([r], "link", 0.5 * self.spacing(k))[0]
+                else:
+                    q = self.regions[k][4]
+                    spot = int(seeded._u(f"seed:{t.ids[r]}", 1)[0] * len(q))
+                    pt = q[spot] + self.jitter([r], "seed", 0.5 * lobe_regions.GAP)[0]
+                pts.append(pt)
+            # (a crowd's page keeps its point as it is: `_level` and the settle below take it
+            # from here); each other page is a region of its own, so it settles as it would alone
+            lone = [i for i, r in enumerate(wave) if t.pl[r] not in crowd]
+            for i in set(range(len(wave))) - set(lone):
+                pos[wave[i]] = np.round(pts[i], 5)
+            if lone:
+                self.settle_rows(
+                    [t.pl[wave[i]] for i in lone],
+                    np.array([pts[i] for i in lone]),
+                    [wave[i] for i in lone],
+                    np.arange(len(lone) + 1),
+                    crowds=[False] * len(lone),
+                )
 
     def _level_crowds(self, later: list[int]) -> None:
         """A crowd of pages with no vector is spread over its region's samples, rank for rank."""
@@ -276,3 +291,19 @@ class Placer:
                     rr, "level", 0.5 * self.spacing(ks[0])
                 )
                 self.settle(ks[0], spread, rr, True)
+
+
+def _link_waves(t, order: list[int]) -> list[list[int]]:
+    """`order` (pages in the order they are placed) cut into waves: a page's wave is one after
+    the latest wave of a linked page that comes before it, so a wave's pages do not read each
+    other's places. Each wave keeps the order."""
+    rank = {r: i for i, r in enumerate(order)}
+    wave: dict[int, int] = {}
+    out: list[list[int]] = []
+    for r in order:
+        w = 1 + max((wave[x] for x in t.nbrs[r] if rank.get(x, len(order)) < rank[r]), default=-1)
+        wave[r] = w
+        if w == len(out):
+            out.append([])
+        out[w].append(r)
+    return out

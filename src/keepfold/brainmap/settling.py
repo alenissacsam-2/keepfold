@@ -256,15 +256,12 @@ def _clearance(c: np.ndarray, cc: np.ndarray, row: int, reach: float) -> np.ndar
     the pages in a box round the spots: exact where under 0.99 x `reach`, and more than that where
     not (when two are, the pages are all measured)."""
     lo, hi = c.min(0) - reach, c.max(0) + reach
-    box = (
-        (cc[0] >= lo[0])
-        & (cc[0] <= hi[0])
-        & (cc[1] >= lo[1])
-        & (cc[1] <= hi[1])
-        & (cc[2] >= lo[2])
-        & (cc[2] <= hi[2])
-    )
-    box[row] = False
+    # the columns of the box, ascending: the first axis cuts the pages down, the others test
+    # only what is left (a test of every page on all three axes was a quarter of a snap's time)
+    box = np.flatnonzero((cc[0] >= lo[0]) & (cc[0] <= hi[0]))
+    for a in (1, 2):
+        box = box[(cc[a, box] >= lo[a]) & (cc[a, box] <= hi[a])]
+    box = box[box != row]
     clear = nearest._near2(c, cc[:, box]).min(1, initial=np.inf)
     far = clear > (0.99 * reach) ** 2
     if far.sum() > 1:
