@@ -18,6 +18,7 @@ from keepfold import cascade, decay
 from keepfold.catalog import inbox_key
 from keepfold.events import DAY_ROLLOVER, EventLog
 from keepfold.index import EDGE_KEYS, STOPWORDS, _edge_targets
+from keepfold.lint_dates import conflicts as date_conflicts
 from keepfold.lint_facts import KINDS, series_gaps, undated_fact
 from keepfold.people import PREFIX
 from keepfold.relink import TOKEN_RE, _tgt
@@ -33,6 +34,7 @@ SEVERITY = (
     "missing_link",
     "expired_claim",
     "contradiction",
+    "date_conflict",
     "merged_related",
     "orphan",
     "no_summary",
@@ -191,7 +193,24 @@ def lint_report(
     _check_old_fleeting(found, vault, now)
     for page, detail in series_gaps(n for n in notes if not is_private(n)):
         found.add("series_gap", page, detail)
+    _check_date_conflicts(found, notes)
     return found.report()
+
+
+def _check_date_conflicts(found: _Findings, notes: list) -> None:
+    """Dated statements that cannot all hold (a negative cycle, lint_dates), by their pages."""
+    texts = [
+        (n.id, n.body)
+        for n in notes
+        if n.kind in KINDS and not is_private(n) and not _is_imported(n)
+    ]
+    for ids in date_conflicts(texts):
+        others = ", ".join(f"[[{plain(i, 60)}]]" for i in ids[1:])
+        found.add(
+            "date_conflict",
+            ids[0],
+            f"its dates cannot all hold with {others}" if others else "its own dates disagree",
+        )
 
 
 @dataclass

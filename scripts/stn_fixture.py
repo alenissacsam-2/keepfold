@@ -33,11 +33,11 @@ CONFLICTS = {
         ("Final review is on 2026-05-03.", 0),
     ],
     "c04": [  # pure ordering cycle
-        ("Essay is before the exam.", 1),
-        ("Exam is before the viva.", 1),
-        ("Viva is before the essay.", 1),
+        ("Essay is before the finals.", 1),
+        ("Finals is before the oral.", 1),
+        ("Oral is before the essay.", 1),
         ("Essay is on 2026-02-01.", 0),
-        ("Exam is on 2026-02-10.", 0),
+        ("Finals is on 2026-02-10.", 0),
     ],
     "c05": [  # ordering against a date
         ("Quiz is after the chemistry test.", 1),
@@ -86,8 +86,8 @@ CONFLICTS = {
 # 40 consistent notes: (body); several are deliberate near-miss traps
 CONSISTENT = [
     # same event, same day, different forms
-    "The seminar is on 2026-08-04.",
-    "Seminar: the seminar is on 4 August 2026.",
+    "The guest talk is on 2026-08-04.",
+    "Guest talk: the guest talk is on 4 August 2026.",
     "The thesis defence is on 2026-09-01. The thesis defence is on September 1, 2026.",
     "Quiz one is on 2026-03-03.",
     "Quiz one is on 3 March 2026 in room 5.",
@@ -101,9 +101,9 @@ CONSISTENT = [
     "Rehearsal is 2 days before the poster.",
     "Rehearsal is on 2026-11-11.",
     # satisfiable ordering
-    "Draft is before the review.",
-    "Review is before the release.",
-    "Draft is on 2026-01-05. Release is on 2026-01-30.",
+    "Alpha draft is before the alpha review.",
+    "Alpha review is before the alpha release.",
+    "Alpha draft is on 2026-01-05. Alpha release is on 2026-01-30.",
     # months, inside the 28..31 per month range
     "Follow-up is 1 month after the clinic visit.",
     "Clinic visit is on 2026-04-02.",
@@ -111,8 +111,8 @@ CONSISTENT = [
     # ambiguous bare weekdays, no anchor: no constraint
     "Standup is on Friday.",
     "Standup is on Monday.",
-    "The review is next Friday.",
-    "The review is on 2026-05-22.",
+    "The sprint review is next Friday.",
+    "The sprint review is on 2026-05-22.",
     # next Friday with a stated anchor (2026-03-02 is a Monday)
     "Written on 2026-03-02. Demo is next Friday.",
     "Demo is on 2026-03-06.",
@@ -125,10 +125,10 @@ CONSISTENT = [
     "Quiz two is on Friday 2026-03-06.",
     "Quiz two is on 2026-03-06.",
     # Hindi and Malayalam duplicates
-    "परीक्षा 12 अप्रैल 2026",
-    "परीक्षा 12 अप्रैल 2026 को होगी",
-    "പരീക്ഷ 12 ഏപ്രിൽ 2026",
-    "പരീക്ഷ 12 ഏപ്രിൽ 2026",
+    "प्रवेश परीक्षा 12 अप्रैल 2026",
+    "प्रवेश परीक्षा 12 अप्रैल 2026 को होगी",
+    "പ്രവേശന പരീക്ഷ 12 ഏപ്രിൽ 2026",
+    "പ്രവേശന പരീക്ഷ 12 ഏപ്രിൽ 2026",
     # shared words, different events
     "Exam one is on 2026-06-01.",
     "Exam two is on 2026-06-15.",
@@ -152,7 +152,5 @@ def rows() -> list[dict]:
 
 if __name__ == "__main__":
     data = rows()
-    OUT.write_bytes(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data).encode("utf-8")
-    )
+    OUT.write_bytes("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data).encode("utf-8"))
     print(len(data), "notes")
