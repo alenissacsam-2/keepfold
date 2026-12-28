@@ -41,6 +41,45 @@ const FLOOR = 0.0001; // an exponential ramp cannot reach 0
 
 type Io = { make: () => AudioContext; hidden: () => boolean; mode: () => SoundMode; volume?: () => number; plays?: (name: SoundName) => boolean };
 
+/** The shared output: a master gain into a compressor, and a short buffer of noise for the hiss voices. */
+function buildBus(ctx: AudioContext) {
+  const master = ctx.createGain();
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 12;
+  comp.ratio.value = 4;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.12;
+  master.connect(comp);
+  comp.connect(ctx.destination);
+  const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.2), ctx.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return { master, noise };
+}
+
+/** A voice's source (an oscillator, or noise through a band filter) wired into `amp`, its pitch gliding from `v.from` to `v.to`. */
+function connectSource(c: AudioContext, v: Voice, amp: GainNode, noise: AudioBuffer, start: number, end: number) {
+  if (v.kind === 'tone') {
+    const o = c.createOscillator();
+    o.type = v.wave ?? 'sine';
+    o.frequency.setValueAtTime(v.from, start);
+    if (v.to !== v.from) o.frequency.exponentialRampToValueAtTime(v.to, end);
+    o.connect(amp);
+    return o;
+  }
+  const n = c.createBufferSource();
+  n.buffer = noise;
+  const band = c.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 1.2;
+  band.frequency.setValueAtTime(v.from, start);
+  if (v.to !== v.from) band.frequency.exponentialRampToValueAtTime(v.to, end);
+  n.connect(band);
+  band.connect(amp);
+  return n;
+}
+
 export function createEngine(io: Io) {
   let ctx: AudioContext | null = null;
   let master: GainNode;
@@ -51,44 +90,14 @@ export function createEngine(io: Io) {
   const ensure = () => {
     if (ctx) return ctx;
     ctx = io.make();
-    master = ctx.createGain();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
-    comp.knee.value = 12;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.12;
-    master.connect(comp);
-    comp.connect(ctx.destination);
-    noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.2), ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ({ master, noise } = buildBus(ctx));
     return ctx;
   };
 
   const voice = (c: AudioContext, v: Voice, t0: number) => {
     const start = t0 + v.at, end = start + v.dur;
     const amp = c.createGain();
-    let src: OscillatorNode | AudioBufferSourceNode;
-    if (v.kind === 'tone') {
-      const o = c.createOscillator();
-      o.type = v.wave ?? 'sine';
-      o.frequency.setValueAtTime(v.from, start);
-      if (v.to !== v.from) o.frequency.exponentialRampToValueAtTime(v.to, end);
-      o.connect(amp);
-      src = o;
-    } else {
-      const n = c.createBufferSource();
-      n.buffer = noise;
-      const band = c.createBiquadFilter();
-      band.type = 'bandpass';
-      band.Q.value = 1.2;
-      band.frequency.setValueAtTime(v.from, start);
-      if (v.to !== v.from) band.frequency.exponentialRampToValueAtTime(v.to, end);
-      n.connect(band);
-      band.connect(amp);
-      src = n;
-    }
+    const src = connectSource(c, v, amp, noise, start, end);
     amp.gain.setValueAtTime(FLOOR, start);
     amp.gain.exponentialRampToValueAtTime(v.peak, start + Math.min(ATTACK, v.dur / 2));
     amp.gain.exponentialRampToValueAtTime(FLOOR, end);

@@ -21,8 +21,8 @@ const BOTH_MANY = t('Kept both for {n} pairs.');
 export const chats = (n: number) => tn(n, '{n} chat', '{n} chats');
 const openPage = (path: string) => post('/api/open', { what: 'page', path });
 
-/** The makers for one screen: `cx.commit(view)` draws the answer of a POST. */
-export function makers(cx: Cx) {
+/** The small makers every card shares: an action's button, and the Yes/No pair of a line about the learner. `cx.commit(view)` draws the answer of a POST. */
+function helpers(cx: Cx) {
   // Y approves / keeps (the slip flies), N dismisses (drops), R retires (folds): see cards.act
   // many: the words when two or more such answers finish together ({n})
   const go = (kind: 'keep' | 'dismiss' | 'retire', path: string, body: unknown, said: string, many?: string, hold?: boolean) => (el: HTMLElement | null) => act(cx, el, kind, path, body, said, many, hold);
@@ -38,6 +38,13 @@ export function makers(cx: Cx) {
     ? a(t('Yes, right'), t('Yes, right: {text}', { text }), 'y', go('keep', path, body, said))
     : a(t('Approve'), t('Approve: {text}', { text: text }), 'y', go('keep', path, body, said));
 
+  return { go, a, open, retire, rel, dismiss, approve };
+}
+type Helpers = ReturnType<typeof helpers>;
+
+/** Cards about a line: waiting for a yes, clashes, repeated corrections, lines that may steer an AI, and lines changed outside Keepfold. */
+function lineCards(h: Helpers) {
+  const { go, a, open, retire, rel, dismiss, approve } = h;
   const pending = (p: X, skip?: string): CardSpec => ({
     id: `pending:${p.key}`, skip, kind: t('Waiting for your approval'), where: where(p), title: p.text, guess: !!p.guess,
     sub: p.since ? t('Suggested {since}', { since: p.since }) : null, since: p.since, related: rel(p),
@@ -105,6 +112,12 @@ export function makers(cx: Cx) {
     acts: [a(t('Keep'), t('Keep: {text}', { text: x.text }), 'y', go('keep', '/api/review/outside/keep', { key: x.key }, t('Kept. AI apps get the line from now on.'))),
       a(t('Remove'), t('Remove: {text}', { text: x.text }), 'r', go('retire', '/api/review/outside/remove', { key: x.key }, t('Removed. AI apps do not get it.')))],
   });
+  return { pending, conflict, contra, rule, unsafe, sibling, outside };
+}
+
+/** Cards about age and use: a goal or line to confirm again, ended lines, crowded lines, playbooks, a line to pin, and decisions. */
+function ageCards(h: Helpers) {
+  const { go, a, open, retire, rel, dismiss, approve } = h;
   // PLAN 13.2 1b: a goal unchanged for a month, asked in Today's 5 with the Still true? board's buttons
   const stillActs = (x: X): Act[] => [a(t('Still true'), t('Still true: {text}', { text: x.text }), 'y', go('keep', '/api/review/still', { id: x.id }, t('Kept.'))), retire(x)];
   const sinceText = (x: X) => (x.guess ? t('Saved {since}', { since: x.since }) : t('Last confirmed {since}', { since: x.since }));
@@ -147,6 +160,12 @@ export function makers(cx: Cx) {
     why: t('A commit message in an imported repository reads like a decision.'), change: t('Approve saves it as a decision page. Dismiss drops it.'),
     acts: [approve(x.subject, '/api/review/decision/approve', { key: x.key }, t('Saved as a decision.')), dismiss(x.subject, '/api/review/decision/dismiss', { key: x.key })],
   });
+  return { goal, stale, expired, crowded, unhealthy, unused, promote, decision };
+}
+
+/** Cards about forgetting, retiring, an import beside your edit, and sync copies. */
+function askCards(h: Helpers) {
+  const { go, a, rel, dismiss } = h;
   const forget = (x: X): CardSpec[] => [
     { id: `forget:${x.key}`, title: `//forget: ${x.text}`, where: x.candidates.length ? t('Retire the line you meant') : t('No line matched'),
       why: t('You wrote a //forget line that matched no line, or several.'), change: t('Dismiss changes nothing.'),
@@ -199,6 +218,12 @@ export function makers(cx: Cx) {
     change: t('Settle adds the new lines of a copy to its page and removes the copy, or only removes a copy with the same text. A copy with other changes stays: open both, keep what you want in the original, and delete the copy.'),
     acts: [a(t('Settle'), t('Settle the sync copies'), 'y', go('keep', '/api/review/sync-copies', { answer: 'settle' }, t('Settled.')))],
   });
+  return { forget, forgetting, retireAsk, forgetAsk, imported, syncCopies };
+}
+
+/** A night proposal as a diff card, and the "about you" interview. */
+function nightCards(h: Helpers, cx: Cx) {
+  const { go, a } = h;
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
   const NIGHT_ASK: Record<string, string> = { decision: t('Save this decision from your chats?'), project: t('Start this project from your chats?'),
     syllabus_topic: t('Add this topic from your syllabus?'), syllabus_assessment: t('Add this date from your syllabus?'),
@@ -241,7 +266,13 @@ export function makers(cx: Cx) {
       ],
     };
   };
-  return { pending, conflict, contra, rule, unsafe, sibling, outside, goal, stale, expired, crowded, unhealthy, unused, promote, decision, forget, forgetting, retireAsk, forgetAsk, imported, syncCopies, night, interview, cx };
+  return { night, interview };
+}
+
+/** The makers for one screen: `cx.commit(view)` draws the answer of a POST. */
+export function makers(cx: Cx) {
+  const h = helpers(cx);
+  return { ...lineCards(h), ...ageCards(h), ...askCards(h), ...nightCards(h, cx), cx };
 }
 type Makers = ReturnType<typeof makers>;
 

@@ -3,7 +3,7 @@ import { AppLogo } from '../logos';
 import { Progress } from '@base-ui/react/progress';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChoiceCard, Input, ProgressBtn, State, Tile, Row as SettingsRow } from '../kit';
 import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
@@ -109,23 +109,65 @@ function Background({ value, opts, set }: { value: string; opts: Opt[]; set: (v:
   );
 }
 
-function Model({ d }: { d: Data }) {
-  const ollama = d.ollama ?? [], lms = d.models ?? [];
-  // every chat model already installed, in either runner (embedding models left out by the server)
-  const choices: (Choice & { size: string })[] = [
-    ...ollama.map((n) => ({ model: n, runner: 'ollama' as const, size: (d.sizes ?? []).find((o) => o.ollama === n)?.size ?? '' })),
-    ...lms.map((m) => ({ model: m.key, runner: 'lmstudio' as const, size: about(m.size) })),
+type ModelChoice = Choice & { size: string };
+
+/** Every chat model already installed, in either runner (embedding models left out by the server). */
+function installedChoices(d: Data): ModelChoice[] {
+  return [
+    ...(d.ollama ?? []).map((n) => ({ model: n, runner: 'ollama' as const, size: (d.sizes ?? []).find((o) => o.ollama === n)?.size ?? '' })),
+    ...(d.models ?? []).map((m) => ({ model: m.key, runner: 'lmstudio' as const, size: about(m.size) })),
   ];
-  const at = (() => {
-    const i = choices.findIndex((c) => c.model === d.model && c.runner === d.runner);
-    return i < 0 ? choices.findIndex((c) => c.model === d.model) : i;
-  })();
+}
+
+/** The index of the model in use: matched by runner too, else by name alone; -1 when none is installed. */
+function runningAt(choices: ModelChoice[], d: Data): number {
+  const i = choices.findIndex((c) => c.model === d.model && c.runner === d.runner);
+  return i < 0 ? choices.findIndex((c) => c.model === d.model) : i;
+}
+
+/** The radio list of installed models, each with its state, and a card for a download that is under way. */
+function modelCards(d: Data, choices: ModelChoice[], sel: string, at: number, pull: ReturnType<typeof pulling>, acts: ReactNode, pick: (v: string) => void) {
+  const pullName = pull ? pull.name.slice('Downloading '.length) : '';
+  return (
+    <RadioGroup id="llm-model" className="lm-group" aria-label={t('Model')} value={sel} onValueChange={(v) => pick(v as string)}>
+      {choices.map((c, i) => {
+        const on = sel === String(i), inUse = i === at;
+        return (
+          <div key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
+            <ChoiceCard value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={lm('n', i)} aria-describedby={(c.size ? [lm('s', i), lm('t', i)] : [lm('t', i)]).join(' ')}>
+              <span className="lm-top">
+                <span className="lm-name" id={lm('n', i)}>{c.model}</span>
+                {c.size && <span className="callno" id={lm('s', i)}>{c.size}</span>}
+              </span>
+              <span className="lm-state" id={lm('t', i)}>
+                <span className="lm-dl">{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
+                {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
+              </span>
+            </ChoiceCard>
+            {pull && pullName === c.model && <PullBar j={pull} name={pullName} />}
+            {on && <div className="lm-acts">{acts}</div>}
+          </div>
+        );
+      })}
+      {pull && !choices.some((c) => c.model === pullName) && (
+        <Tile className="lm-card">
+          <div className="lm-top"><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>
+          <PullBar j={pull} name={pullName} />
+        </Tile>
+      )}
+    </RadioGroup>
+  );
+}
+
+function Model({ d }: { d: Data }) {
+  const choices = installedChoices(d);
+  const at = runningAt(choices, d);
   const [sel, setSel] = useState(at < 0 ? '' : String(at));
   const [bg, setBg] = useState(d.background_model ?? '');
   useEffect(() => setSel(at < 0 ? '' : String(at)), [at]);
   useEffect(() => setBg(d.background_model ?? ''), [d.background_model]);
   const view = useStore(jobs).view;
-  const pull = pulling(view), pullName = pull ? pull.name.slice('Downloading '.length) : '';
+  const pull = pulling(view);
   const chosen = sel === '' ? null : choices[Number(sel)] ?? null;
   const none = !chosen;
   // a picked model applies at once, with Undo in the toast (as the background model does); a refused pick puts the old one back
@@ -164,35 +206,7 @@ function Model({ d }: { d: Data }) {
   );
   return (
     <>
-      {choices.length > 0 && (
-        <RadioGroup id="llm-model" className="lm-group" aria-label={t('Model')} value={sel} onValueChange={(v) => void pickModel(v as string)}>
-          {choices.map((c, i) => {
-            const on = sel === String(i), inUse = i === at;
-            return (
-              <div key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
-                <ChoiceCard value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={lm('n', i)} aria-describedby={(c.size ? [lm('s', i), lm('t', i)] : [lm('t', i)]).join(' ')}>
-                  <span className="lm-top">
-                    <span className="lm-name" id={lm('n', i)}>{c.model}</span>
-                    {c.size && <span className="callno" id={lm('s', i)}>{c.size}</span>}
-                  </span>
-                  <span className="lm-state" id={lm('t', i)}>
-                    <span className="lm-dl">{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
-                    {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
-                  </span>
-                </ChoiceCard>
-                {pull && pullName === c.model && <PullBar j={pull} name={pullName} />}
-                {on && <div className="lm-acts">{acts}</div>}
-              </div>
-            );
-          })}
-          {pull && !choices.some((c) => c.model === pullName) && (
-            <Tile className="lm-card">
-              <div className="lm-top"><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>
-              <PullBar j={pull} name={pullName} />
-            </Tile>
-          )}
-        </RadioGroup>
-      )}
+      {choices.length > 0 && modelCards(d, choices, sel, at, pull, acts, (v) => void pickModel(v))}
       <Panel title={t('Model settings')} id="llm-model-board" note={d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')}>
         {d.error && <SettingsRow label={<span className="taken"><Alert />{t('Not used: {error}', { error: d.error })}</span>} />}
         {choices.length === 0 && <SettingsRow label={t('No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.')} />}

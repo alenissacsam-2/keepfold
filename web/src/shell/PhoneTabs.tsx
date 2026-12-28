@@ -20,6 +20,20 @@ type Props = {
   extra?: ReactNode;
 };
 
+/** Slide the lit pill under the active tab (or hide it when none is active); `snap` jumps it with no glide. */
+function placeLens(box: HTMLElement | null, l: HTMLElement | null, placed: { current: boolean }, glide: boolean) {
+  const on = box?.querySelector<HTMLElement>('.ks-tab[aria-current]');
+  if (!box || !l) return;
+  l.toggleAttribute('data-off', !on);
+  if (!on) return;
+  const snap = !glide || !placed.current || !canMove();
+  l.toggleAttribute('data-snap', snap);
+  l.style.setProperty('--lens-x', `${on.offsetLeft}px`);
+  l.style.setProperty('--lens-w', `${on.offsetWidth}px`);
+  placed.current = true;
+  if (snap) requestAnimationFrame(() => requestAnimationFrame(() => l.removeAttribute('data-snap')));
+}
+
 /** The phone's glass tab bar (under 768 px): Home, Brain, +, Chat and More, in both editions. + opens quick capture; More opens a sheet with the rest of
  *  the sidebar, Study (the student edition's) first. */
 export default function PhoneTabs({ edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
@@ -44,19 +58,7 @@ export default function PhoneTabs({ edition, current, onNavigate, onSearch, revi
   const bar = useRef<HTMLElement>(null);
   const lens = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
-  const place = (glide: boolean) => {
-    const box = bar.current, l = lens.current;
-    const on = box?.querySelector<HTMLElement>('.ks-tab[aria-current]');
-    if (!box || !l) return;
-    l.toggleAttribute('data-off', !on);
-    if (!on) return;
-    const snap = !glide || !placed.current || !canMove();
-    l.toggleAttribute('data-snap', snap);
-    l.style.setProperty('--lens-x', `${on.offsetLeft}px`);
-    l.style.setProperty('--lens-w', `${on.offsetWidth}px`);
-    placed.current = true;
-    if (snap) requestAnimationFrame(() => requestAnimationFrame(() => l.removeAttribute('data-snap')));
-  };
+  const place = (glide: boolean) => placeLens(bar.current, lens.current, placed, glide);
   useLayoutEffect(() => place(true), [current, youOn, !!capture, live, edition]);
   useEffect(() => {
     const ro = new ResizeObserver(() => place(false));

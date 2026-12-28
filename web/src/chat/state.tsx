@@ -322,6 +322,39 @@ export async function send() {
   });
 }
 
+/** A non-2xx answer from the app: throw its message (a 401 also says the page lost its key). */
+async function refuse(r: Response): Promise<never> {
+  let data: { error?: string } = {};
+  try {
+    data = await r.json();
+  } catch {
+    /* no body */
+  }
+  if (r.status === 401) gone(t('This page lost its key.') + ' ' + reopen());
+  throw new Error(data.error || t('The app answered {status}.', { status: String(r.status) }));
+}
+
+type Sent = { failed: Fail | null; remembers?: number };
+
+/** One line of the answer stream: draw what it carries; an error or the remembered count go to `out`. */
+function applyEvent(ev: any, draw: (p: Partial<Msg>) => void, text: string, out: Sent) {
+  if (ev.id) cs.set({ id: ev.id });
+  if (ev.t === 'start') draw({ model: ev.model });
+  else if (ev.t === 'step') draw({ step: ev.s });
+  else if (ev.t === 'done') {
+    draw({ seconds: ev.seconds, done: true });
+    if (ev.remembers != null) out.remembers = ev.remembers;
+  } else if (ev.t === 'think') draw({ thinking: true });
+  else if (ev.t === 'saved') draw({ saved: ev.saved });
+  else if (ev.t === 'tok') draw({ text: text + ev.s });
+  else if (ev.t === 'text') draw({ text: ev.s });
+  else if (ev.t === 'facts') draw({ facts: ev.facts });
+  else if (ev.t === 'src') {
+    draw({ sources: ev.sources, searched: ev.searched || [], coverage: ev.coverage, unquoted: ev.unquoted || [], certainty: ev.certainty,
+      horizon: ev.horizon, conflicts: ev.conflicts || [], off: ev.model_off });
+  } else if (ev.t === 'err') out.failed = ev;
+}
+
 async function sendNow(choice?: 'unlock' | 'skip') {
   const s0 = st();
   if (s0.busy) return;
@@ -339,23 +372,15 @@ async function sendNow(choice?: 'unlock' | 'skip') {
   input()?.focus();
   pkClose();
   pk.set({ shut: -1 });
-  let failed: Fail | null = null, remembers: number | undefined, scanning = true;
+  const out: Sent = { failed: null };
+  let scanning = true;
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: s0.id, text, ...(choice ? { private: choice } : {}), ...(files.length ? { files: files.map((f) => f.id) } : {}), ...(pages.length ? { pages: pages.map((p) => p.id) } : {}) }),
       signal: ctrl.signal,
     });
-    if (!r.ok) {
-      let data: { error?: string } = {};
-      try {
-        data = await r.json();
-      } catch {
-        /* no body */
-      }
-      if (r.status === 401) gone(t('This page lost its key.') + ' ' + reopen());
-      throw new Error(data.error || t('The app answered {status}.', { status: String(r.status) }));
-    }
+    if (!r.ok) await refuse(r);
     const reader = r.body!.getReader(), dec = new TextDecoder();
     let buf = '';
     for (;;) {
@@ -369,21 +394,7 @@ async function sendNow(choice?: 'unlock' | 'skip') {
         if (!line) continue;
         const ev = JSON.parse(line);
         if (ev.t === 'wait') continue; // the server's keepalive while the model is quiet
-        if (ev.id) cs.set({ id: ev.id });
-        if (ev.t === 'start') draw({ model: ev.model });
-        else if (ev.t === 'step') draw({ step: ev.s });
-        else if (ev.t === 'done') {
-          draw({ seconds: ev.seconds, done: true });
-          if (ev.remembers != null) remembers = ev.remembers;
-        } else if (ev.t === 'think') draw({ thinking: true });
-        else if (ev.t === 'saved') draw({ saved: ev.saved });
-        else if (ev.t === 'tok') draw({ text: m.text + ev.s });
-        else if (ev.t === 'text') draw({ text: ev.s });
-        else if (ev.t === 'facts') draw({ facts: ev.facts });
-        else if (ev.t === 'src') {
-          draw({ sources: ev.sources, searched: ev.searched || [], coverage: ev.coverage, unquoted: ev.unquoted || [], certainty: ev.certainty,
-            horizon: ev.horizon, conflicts: ev.conflicts || [], off: ev.model_off });
-        } else if (ev.t === 'err') failed = ev;
+        applyEvent(ev, draw, m.text, out);
         if (m.text && scanning) {
           scanning = false;
           setRecall(false); // the first text ends the recall
@@ -392,9 +403,10 @@ async function sendNow(choice?: 'unlock' | 'skip') {
     }
   } catch (e) {
     if ((e as Error).name === 'AbortError') m = { ...m, stopped: true };
-    else failed = { code: 'app', message: (e as Error).name === 'TypeError' ? t('The app is not answering.') : (e as Error).message };
+    else out.failed = { code: 'app', message: (e as Error).name === 'TypeError' ? t('The app is not answering.') : (e as Error).message };
   }
   setRecall(false);
+  const { failed, remembers } = out;
   if (failed) {
     // these three: the question was not kept; it goes back in the box with its pages, to send again
     const back = ['app', 'not_set_up', 'no_local_model'].includes(failed.code);

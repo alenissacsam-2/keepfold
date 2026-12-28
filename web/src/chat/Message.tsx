@@ -264,6 +264,37 @@ function SavedCard({ saved }: { saved: Saved[] }) {
   );
 }
 
+/** The passage a source points at, or the error that stopped it. */
+async function fetchPassage(s: Src): Promise<Pv> {
+  try {
+    return { data: await api(`/api/chat/passage?path=${encodeURIComponent(s.path)}&at=${s.at || 0}&len=${s.len || 0}`) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** The line above an answer: who said it (the model, or "from your data") and how long it took. */
+function whoLine(m: Msg, live: boolean) {
+  return (
+    <div className="who">
+      <span className="visually-hidden">Keepfold</span>
+      {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
+      {!live && Math.round(m.seconds ?? 0) >= 1 ? <span>{t('{n} s', { n: String(Math.round(m.seconds ?? 0)) })}</span> : null}
+    </div>
+  );
+}
+
+/** The buttons under a finished answer. */
+function msgActs(m: Msg, hasPages: boolean) {
+  return (
+    <div className="msg-acts">
+      <CopyButton text={() => plain(m.text)} />
+      <Btn variant="ghost" sm onClick={() => keepNote(plain(m.text))}><Icon icon={NotebookPen} size={16} />{t('Keep as a note')}</Btn>
+      {hasPages && <Btn variant="ghost" sm onClick={showPages}>{t('Show the pages')}</Btn>}
+    </div>
+  );
+}
+
 /** An answer: `live` while it streams (a caret, no Copy, no evidence yet). */
 export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const [shown, setShown] = useState<Src | null>(null);
@@ -282,12 +313,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
     req.current = mine;
     setShown(s);
     setP({});
-    let r: Pv;
-    try {
-      r = { data: await api(`/api/chat/passage?path=${encodeURIComponent(s.path)}&at=${s.at || 0}&len=${s.len || 0}`) };
-    } catch (e) {
-      r = { error: (e as Error).message };
-    }
+    const r = await fetchPassage(s);
     if (req.current === mine) setP(r);
   };
   const cite = (n: string) => {
@@ -315,11 +341,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
     <div className="msg bot">
       <span className="av" aria-hidden="true"><Mascot state="idle" crop="eyes" size={26} /></span>
       <div className="ans">
-        <div className="who">
-          <span className="visually-hidden">Keepfold</span>
-          {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
-          {!live && Math.round(m.seconds ?? 0) >= 1 ? <span>{t('{n} s', { n: String(Math.round(m.seconds ?? 0)) })}</span> : null}
-        </div>
+        {whoLine(m, live)}
         {m.off && !live && <OffLine o={m.off} />}
         {m.facts && <FactsBox f={m.facts} />}
         {m.saved && m.saved.length > 0 && <SavedCard saved={m.saved} />}
@@ -340,13 +362,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
             <div className="chat-src"><span className="visually-hidden">{t('Sources')}</span>{srcs.map((s, i) => pill(s, s.title || s.path, i))}</div>
           )}
         </Tile>
-        {!live && m.text && (
-          <div className="msg-acts">
-            <CopyButton text={() => plain(m.text)} />
-            <Btn variant="ghost" sm onClick={() => keepNote(plain(m.text))}><Icon icon={NotebookPen} size={16} />{t('Keep as a note')}</Btn>
-            {(srcs.length > 0 || searched.length > 0) && <Btn variant="ghost" sm onClick={showPages}>{t('Show the pages')}</Btn>}
-          </div>
-        )}
+        {!live && m.text && msgActs(m, srcs.length > 0 || searched.length > 0)}
         <Evidence m={m} live={live} nSources={srcs.length} pageLink={pageLink} />
       </div>
     </div>

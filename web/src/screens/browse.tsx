@@ -97,6 +97,33 @@ function DomainLists({ lists, set, save }: { lists: Record<ListKey, string>; set
   );
 }
 
+/** Post the whole privacy form (the server holds it all at once, so every post carries every field). */
+const saveSettings = (cats: string[], n: Priv) => post('/api/browse/settings', {
+  visible_to_claude: n.vis, private_mcp: n.local, audience: Object.fromEntries(cats.map((c) => [c, n.aud[c]])),
+  deny: n.lists.deny, allow: n.lists.allow, private: n.lists.private,
+});
+
+/** A change that lets cloud AI apps read more of the browsing waits for a yes (instant apply with Undo would already have shared it); narrowing applies at once. */
+function widen(go: () => Promise<boolean>) {
+  confirmDialog({
+    title: t('Let cloud AI apps read your browsing?'), ok: t('Let them read'), cancelFirst: true,
+    body: <p>{t("Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.")}</p>,
+    run: () => { void go(); },
+  });
+  return false;
+}
+
+/** The three plain-words notes under the privacy switches. */
+function howDetails() {
+  return (
+    <Details id="b-how">
+      <p>{t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}</p>
+      <p>{t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")}</p>
+      <p>{t('Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.')}</p>
+    </Details>
+  );
+}
+
 /* Privacy: the two switches and the category picks apply the moment they change (with Undo in the toast); the three domain lists apply when
    their field loses focus. Every post carries the whole form, and the posts go one after another, each built from what the one before left
    on the server, so a list saved a moment ago is never written back old by the switch that follows it. */
@@ -117,10 +144,7 @@ function Privacy({ s }: { s: Settings }) {
   const put = (edit: (cur: Priv) => Priv): Promise<boolean> => {
     const run = line.current.then(async () => {
       const n = edit(kept.current);
-      const r = await post('/api/browse/settings', {
-        visible_to_claude: n.vis, private_mcp: n.local, audience: Object.fromEntries(cats.map((c) => [c, n.aud[c]])),
-        deny: n.lists.deny, allow: n.lists.allow, private: n.lists.private,
-      });
+      const r = await saveSettings(cats, n);
       if (!r) return false;
       kept.current = n;
       void reload();
@@ -134,15 +158,6 @@ function Privacy({ s }: { s: Settings }) {
     if (!(await put(edit))) return false;
     toast(t('Saved.'), { kind: 'ok', action: [t('Undo'), () => { undo(); void put(back); }] });
     return true;
-  };
-  // a change that lets cloud AI apps read more of the browsing waits for a yes (instant apply with Undo would already have shared it); narrowing applies at once
-  const widen = (go: () => Promise<boolean>) => {
-    confirmDialog({
-      title: t('Let cloud AI apps read your browsing?'), ok: t('Let them read'), cancelFirst: true,
-      body: <p>{t("Cloud AI apps such as Claude, Gemini and ChatGPT will read the sites you visit, their page titles and your searches through Keepfold, except the categories set to Local AI only or Don't save.")}</p>,
-      run: () => { void go(); },
-    });
-    return false;
   };
   return (
     <>
@@ -181,11 +196,7 @@ function Privacy({ s }: { s: Settings }) {
             setLocal(v);
             return true;
           } }} />
-        <Details id="b-how">
-          <p>{t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}</p>
-          <p>{t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")}</p>
-          <p>{t('Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.')}</p>
-        </Details>
+        {howDetails()}
       </Panel>
       <DomainLists lists={lists} set={(k, v) => setLists((o) => ({ ...o, [k]: v }))}
         save={async (k) => (lists[k] === kept.current.lists[k] ? false : put((c) => ({ ...c, lists: { ...c.lists, [k]: lists[k] } })))} />

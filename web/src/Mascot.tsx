@@ -213,6 +213,34 @@ const BarBox = () => (
   </>
 );
 
+/** What sits inside the box turn for each crop: the bar's box and pose, the eyes on the ink face, or the whole box. */
+function cropBody(crop: Props['crop'], state: Props['state'], clip: string) {
+  if (crop === 'bar') {
+    return (
+      <>
+        <BarBox />
+        <g data-pose={state}>{eyesPose(state)}</g>
+      </>
+    );
+  }
+  if (crop === 'eyes') {
+    // the box's ink face, so the eyes read on any ground; only the eyes and arcs of the pose, and a
+    // dog-ear (a folded corner) that flashes when something is kept or recalled
+    return (
+      <>
+        <rect className="mk-fill-ink" x="186" y="145" width="64" height="48" />
+        <g data-pose={state}>{eyesPose(state)}</g>
+        <path className="mk-ear mk-fill-red" d="M241 145H250V154Z" />
+      </>
+    );
+  }
+  return (
+    <g data-pose={state}>
+      <Box state={state} clip={clip} />
+    </g>
+  );
+}
+
 export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 64 : 96, blinkMs, pettable, force = {} }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const clip = useId().replace(/\W/g, '');
@@ -273,24 +301,7 @@ export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 
     >
       {/* .react carries the whole-box turn and moods; nothing else animates it */}
       <g className="react">
-        {bar ? (
-          <>
-            <BarBox />
-            <g data-pose={state}>{eyesPose(state)}</g>
-          </>
-        ) : eyes ? (
-          // the box's ink face, so the eyes read on any ground; only the eyes and arcs of the pose, and a
-          // dog-ear (a folded corner) that flashes when something is kept or recalled
-          <>
-            <rect className="mk-fill-ink" x="186" y="145" width="64" height="48" />
-            <g data-pose={state}>{eyesPose(state)}</g>
-            <path className="mk-ear mk-fill-red" d="M241 145H250V154Z" />
-          </>
-        ) : (
-          <g data-pose={state}>
-            <Box state={state} clip={clip} />
-          </g>
-        )}
+        {cropBody(crop, state, clip)}
       </g>
     </svg>
   );

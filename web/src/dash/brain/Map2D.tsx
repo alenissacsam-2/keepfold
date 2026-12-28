@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import StageRail from './StageRail';
 import { langOf, t, tn } from '../../i18n';
 import { REDUCE, useMedia } from '../../hooks';
@@ -7,7 +7,7 @@ import { announceLater } from '../../feedback';
 import { labelBudget, safeArea, type Label, type Level, type Safe } from './camera';
 import type { BrainData } from './data';
 import { createEngine, type Engine, type View } from './engine';
-import { SLOTS } from './layout';
+import { SLOTS, type Layout } from './layout';
 import { useHits } from './hits';
 import { bk, pick, unpick, viewOf } from './store';
 import HoverCard from './HoverCard';
@@ -71,25 +71,13 @@ function mapKey(e: Engine | null, ev: React.KeyboardEvent) {
   ev.preventDefault();
 }
 
-export default function Map2D({ D }: { D: BrainData }) {
-  const s = useStore(bk);
-  const L = D.L, phone = useMedia('(max-width: 767.98px)');
-  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), view = useRef<HTMLDivElement>(null);
-  const eng = useRef<Engine | null>(null), pills = useRef<(HTMLButtonElement | null)[]>([]), mask = useRef<Uint8Array | null>(null);
-  const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
-  const [lv, setLv] = useState<Level>('field');
+type MapRefs = {
+  box: RefObject<HTMLDivElement | null>; cv: RefObject<HTMLCanvasElement | null>; eng: RefObject<Engine | null>; pills: RefObject<(HTMLButtonElement | null)[]>;
+};
 
-  const hits = useHits(D);
-  mask.current = hits;
-  // a cluster the filter has emptied steps back
-  const lit = useMemo(() => {
-    if (!hits) return null;
-    const a = new Uint8Array(L.clusters.length);
-    for (let i = 0; i < L.n; i++) if (hits[i] && L.cl[i] >= 0) a[L.cl[i]] = 1;
-    return a;
-  }, [hits, L]);
-
-  // the engine: made for a layout, told the size, and paused while the page is hidden or the window is not in front
+/** The engine: made for a layout, told the size, and paused while the page is hidden or the window is not in front. */
+function useMapEngine(r: MapRefs, D: BrainData, L: Layout, setLv: (f: (v: Level) => Level) => void) {
+  const { box, cv, eng, pills } = r;
   useEffect(() => {
     const el = box.current!, c = cv.current!, cs = getComputedStyle(el), read = (v: string) => cs.getPropertyValue(v).trim() || '#888';
     const widths: number[] = [];
@@ -137,6 +125,69 @@ export default function Map2D({ D }: { D: BrainData }) {
       document.removeEventListener('visibilitychange', wake); window.removeEventListener('blur', blur); window.removeEventListener('focus', focus);
     };
   }, [D, L]);
+}
+
+/** The map's pointer: drag pans, two fingers pinch, a tap picks a page or a cluster, hovering names a page. */
+function usePointer(eng: RefObject<Engine | null>, view: RefObject<HTMLDivElement | null>, mask: RefObject<Uint8Array | null>, L: Layout, setHover: (h: { i: number; x: number; y: number } | null | ((h: { i: number; x: number; y: number } | null) => { i: number; x: number; y: number } | null)) => void) {
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null), touch = useRef(new Map<number, [number, number]>()), pinch = useRef(0);
+  const rel = (ev: { clientX: number; clientY: number }) => { const b = view.current!.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top] as const; };
+  const skip = (i: number) => !!mask.current && !mask.current[i];
+  return {
+    onPointerDown: (ev: React.PointerEvent) => {
+      view.current!.setPointerCapture(ev.pointerId);
+      const [x, y] = rel(ev);
+      touch.current.set(ev.pointerId, [x, y]);
+      if (touch.current.size === 2) { const [a, b] = [...touch.current.values()]; pinch.current = Math.hypot(a[0] - b[0], a[1] - b[1]); drag.current = null; return; }
+      drag.current = { x, y, moved: false };
+    },
+    onPointerMove: (ev: React.PointerEvent) => {
+      const [x, y] = rel(ev);
+      if (touch.current.has(ev.pointerId)) touch.current.set(ev.pointerId, [x, y]);
+      if (touch.current.size === 2) {
+        const [a, b] = [...touch.current.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch.current) eng.current?.zoomBy(d / pinch.current, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        pinch.current = d;
+        return;
+      }
+      const g = drag.current;
+      if (g && (g.moved || Math.hypot(x - g.x, y - g.y) > 4)) { eng.current?.pan(x - g.x, y - g.y); g.x = x; g.y = y; g.moved = true; setHover(null); return; }
+      const i = eng.current?.hit(x, y, skip) ?? -1;
+      eng.current?.setHover(i);
+      setHover((h) => (i < 0 ? (h ? null : h) : h && h.i === i ? h : { i, x, y }));
+    },
+    onPointerUp: (ev: React.PointerEvent) => {
+      const [x, y] = rel(ev), g = drag.current;
+      touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null;
+      if (!g || g.moved) return;
+      const e = eng.current, i = e?.hit(x, y, skip) ?? -1;
+      if (i >= 0) { pick({ kind: 'page', id: L.ids[i] }); view.current?.focus(); return; }
+      const c = e?.clusterAtPoint(x, y) ?? -1;
+      if (c >= 0) pick({ kind: 'cluster', id: L.clusters[c].id }); else unpick();
+    },
+    onPointerCancel: (ev: React.PointerEvent) => { touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null; },
+    onPointerLeave: () => { eng.current?.setHover(-1); setHover(null); },
+  };
+}
+
+export default function Map2D({ D }: { D: BrainData }) {
+  const s = useStore(bk);
+  const L = D.L, phone = useMedia('(max-width: 767.98px)');
+  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), view = useRef<HTMLDivElement>(null);
+  const eng = useRef<Engine | null>(null), pills = useRef<(HTMLButtonElement | null)[]>([]), mask = useRef<Uint8Array | null>(null);
+  const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
+  const [lv, setLv] = useState<Level>('field');
+
+  const hits = useHits(D);
+  mask.current = hits;
+  // a cluster the filter has emptied steps back
+  const lit = useMemo(() => {
+    if (!hits) return null;
+    const a = new Uint8Array(L.clusters.length);
+    for (let i = 0; i < L.n; i++) if (hits[i] && L.cl[i] >= 0) a[L.cl[i]] = 1;
+    return a;
+  }, [hits, L]);
+
+  useMapEngine({ box, cv, eng, pills }, D, L, setLv);
 
   // the card opens or closes: the free area changes, so the map refits
   useLayoutEffect(() => { if (box.current) eng.current?.setSafe(measure(box.current)); }, [!!s.sel, phone]);
@@ -165,9 +216,7 @@ export default function Map2D({ D }: { D: BrainData }) {
   }, [s.sel, D, L]);
 
   // ---- pointer: drag pans, the wheel and a pinch zoom, a tap picks ----
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null), touch = useRef(new Map<number, [number, number]>()), pinch = useRef(0);
-  const rel = (ev: { clientX: number; clientY: number }) => { const b = view.current!.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top] as const; };
-  const skip = (i: number) => !!mask.current && !mask.current[i];
+  const pointer = usePointer(eng, view, mask, L, setHover);
   useEffect(() => {
     const el = box.current!;
     const wheel = (ev: WheelEvent) => { ev.preventDefault(); const b = el.getBoundingClientRect(); eng.current?.zoomBy(Math.exp(-ev.deltaY * 0.0015), ev.clientX - b.left, ev.clientY - b.top); };
@@ -181,39 +230,7 @@ export default function Map2D({ D }: { D: BrainData }) {
     <div className="bk-map" ref={box} data-level={lv}>
       <div
         className="bk-view" ref={view} role="img" aria-label={label} tabIndex={0} onKeyDown={key}
-        onPointerDown={(ev) => {
-          view.current!.setPointerCapture(ev.pointerId);
-          const [x, y] = rel(ev);
-          touch.current.set(ev.pointerId, [x, y]);
-          if (touch.current.size === 2) { const [a, b] = [...touch.current.values()]; pinch.current = Math.hypot(a[0] - b[0], a[1] - b[1]); drag.current = null; return; }
-          drag.current = { x, y, moved: false };
-        }}
-        onPointerMove={(ev) => {
-          const [x, y] = rel(ev);
-          if (touch.current.has(ev.pointerId)) touch.current.set(ev.pointerId, [x, y]);
-          if (touch.current.size === 2) {
-            const [a, b] = [...touch.current.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-            if (pinch.current) eng.current?.zoomBy(d / pinch.current, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-            pinch.current = d;
-            return;
-          }
-          const g = drag.current;
-          if (g && (g.moved || Math.hypot(x - g.x, y - g.y) > 4)) { eng.current?.pan(x - g.x, y - g.y); g.x = x; g.y = y; g.moved = true; setHover(null); return; }
-          const i = eng.current?.hit(x, y, skip) ?? -1;
-          eng.current?.setHover(i);
-          setHover((h) => (i < 0 ? (h ? null : h) : h && h.i === i ? h : { i, x, y }));
-        }}
-        onPointerUp={(ev) => {
-          const [x, y] = rel(ev), g = drag.current;
-          touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null;
-          if (!g || g.moved) return;
-          const e = eng.current, i = e?.hit(x, y, skip) ?? -1;
-          if (i >= 0) { pick({ kind: 'page', id: L.ids[i] }); view.current?.focus(); return; }
-          const c = e?.clusterAtPoint(x, y) ?? -1;
-          if (c >= 0) pick({ kind: 'cluster', id: L.clusters[c].id }); else unpick();
-        }}
-        onPointerCancel={(ev) => { touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null; }}
-        onPointerLeave={() => { eng.current?.setHover(-1); setHover(null); }}
+        {...pointer}
       >
         <canvas ref={cv} aria-hidden="true" />
         {hover && hp && <HoverCard D={D} i={hover.i} x={hover.x} y={hover.y} w={box.current?.clientWidth ?? 0} />}

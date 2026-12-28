@@ -32,6 +32,33 @@ const upNext = (n: number, at: number): number[] => Array.from({ length: n - 1 }
 const LIST_MAX = 8;
 const typing = (el: HTMLElement) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable || el.getAttribute('role') === 'radio';
 
+/** J/K move along the line, Y/N/R/S press the card's own button with that shortcut; only when no field, dialog or modifier has the key. */
+function queueKey(e: KeyboardEvent, root: HTMLElement | null, at: number, go: (i: number) => void) {
+  if (e.ctrlKey || e.metaKey || e.altKey || rs.busy || app.get().gone) return;
+  const el = e.target as HTMLElement;
+  const k = e.key.toLowerCase();
+  if (typing(el) || k.length !== 1 || !'jkynrs'.includes(k) || document.querySelector('.dialog[data-open], dialog[open], [aria-modal="true"]')) return;
+  const card = root?.querySelector<HTMLElement>('.rcard');
+  if (!card) return;
+  const on = card.contains(el);
+  if (k === 'j' || k === 'k') {
+    e.preventDefault();
+    if (on) go(at + (k === 'j' ? 1 : -1));
+    else card.focus({ preventScroll: true }); // the first J or K lands on the card
+    return;
+  }
+  const b = on ? card.querySelector<HTMLElement>(`[aria-keyshortcuts="${k.toUpperCase()}"]`) : null;
+  if (!b) return;
+  e.preventDefault();
+  b.click();
+}
+
+/** The "1 of 5" counter: counts the page's lead set when `waiting` is given, then says "Can wait". */
+function positionText(at: number, n: number, waiting?: number): string {
+  if (waiting == null) return t('{at} of {of}', { at: String(at + 1), of: String(n) });
+  return at < waiting ? t('{at} of {of}', { at: String(at + 1), of: String(waiting) }) : t('Can wait');
+}
+
 /** `waiting`: when the page's lead counts fewer cards than the queue holds (the rest "can wait"), the counter counts the same set. */
 export function QueueView({ items: all, heading, compact, empty, waiting }: { items: QItem[]; heading: string; compact?: boolean; empty?: ReactNode; waiting?: number }) {
   useStore(bump);
@@ -59,25 +86,7 @@ export function QueueView({ items: all, heading, compact, empty, waiting }: { it
   const last = useRef({ n, go });
   last.current = { n, go };
   useEffect(() => {
-    const f = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || rs.busy || app.get().gone) return;
-      const el = e.target as HTMLElement;
-      const k = e.key.toLowerCase();
-      if (typing(el) || k.length !== 1 || !'jkynrs'.includes(k) || document.querySelector('.dialog[data-open], dialog[open], [aria-modal="true"]')) return;
-      const card = root.current?.querySelector<HTMLElement>('.rcard');
-      if (!card) return;
-      const on = card.contains(el);
-      if (k === 'j' || k === 'k') {
-        e.preventDefault();
-        if (on) last.current.go(at + (k === 'j' ? 1 : -1));
-        else card.focus({ preventScroll: true }); // the first J or K lands on the card
-        return;
-      }
-      const b = on ? card.querySelector<HTMLElement>(`[aria-keyshortcuts="${k.toUpperCase()}"]`) : null;
-      if (!b) return;
-      e.preventDefault();
-      b.click();
-    };
+    const f = (e: KeyboardEvent) => queueKey(e, root.current, at, last.current.go);
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, [at]);
@@ -89,7 +98,7 @@ export function QueueView({ items: all, heading, compact, empty, waiting }: { it
   return (
     <div ref={root} className="rq" data-compact={compact || undefined}>
       <div className="rq-main">
-        <p className="rq-pos t-label t-raw"><span>{heading}</span><span className="t-data">{waiting == null ? t('{at} of {of}', { at: String(at + 1), of: String(n) }) : at < waiting ? t('{at} of {of}', { at: String(at + 1), of: String(waiting) }) : t('Can wait')}</span></p>
+        <p className="rq-pos t-label t-raw"><span>{heading}</span><span className="t-data">{positionText(at, n, waiting)}</span></p>
         <QueueCtx.Provider value={n > 1}>
           <div key={items[at].id} className="rq-stage">{items[at].node}</div>
         </QueueCtx.Provider>

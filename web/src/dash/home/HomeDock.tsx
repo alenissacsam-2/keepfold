@@ -64,6 +64,32 @@ function AnswerBody({ out, pages }: { out: Out; pages: NonNullable<ReturnType<ty
   );
 }
 
+// A pasted web address is clipped as a page (the server's `keepfold clip` path, which fetches it); anything else is kept as a line.
+async function clip(url: string): Promise<boolean> {
+  const p = toast.progress(t('Saving the page…'));
+  try {
+    p.done((await dapi('/api/study/clip', { url })).said);
+    flash('saving', 1000);
+    return true;
+  } catch (e) {
+    p.fail((e as Error).message);
+    return false;
+  }
+}
+
+async function keep(text: string): Promise<boolean> {
+  if (/^https?:\/\/\S+$/i.test(text)) return clip(text);
+  try {
+    const r = await dapi('/api/capture', { text });
+    toast.ok(r.said || t('Kept.'));
+    flash('saving', 1000); // the mascot's happy eyes
+    return true;
+  } catch (e) {
+    toast.error((e as Error).message);
+    return false;
+  }
+}
+
 // The ask bar of Home and the Brain: Enter asks the app's chat (the answer and its numbered sources open above the bar, on the page
 // the person is on), Ctrl or Meta Enter keeps the line (the call the desktop's quick capture box makes), Escape closes the answer.
 // `frame` words the question for the page (the Brain names the picked cluster). Live only: the snapshot has no dock (App.tsx).
@@ -97,32 +123,6 @@ export default function HomeDock({ placeholder, frame }: { placeholder?: string;
     document.addEventListener('kf:dock-hint', on);
     return () => document.removeEventListener('kf:dock-hint', on);
   }, []);
-
-  // A pasted web address is clipped as a page (the server's `keepfold clip` path, which fetches it); anything else is kept as a line.
-  async function clip(url: string): Promise<boolean> {
-    const p = toast.progress(t('Saving the page…'));
-    try {
-      p.done((await dapi('/api/study/clip', { url })).said);
-      flash('saving', 1000);
-      return true;
-    } catch (e) {
-      p.fail((e as Error).message);
-      return false;
-    }
-  }
-
-  async function keep(text: string): Promise<boolean> {
-    if (/^https?:\/\/\S+$/i.test(text)) return clip(text);
-    try {
-      const r = await dapi('/api/capture', { text });
-      toast.ok(r.said || t('Kept.'));
-      flash('saving', 1000); // the mascot's happy eyes
-      return true;
-    } catch (e) {
-      toast.error((e as Error).message);
-      return false;
-    }
-  }
 
   async function ask(text: string): Promise<boolean> {
     if (busy.current) return false;

@@ -5,7 +5,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Check, ChevronRight, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Lit, Panel, Button, Choices, ExtLink, Pre, Steps, StepText } from '../settings/ui';
 import { StartButton } from '../StartButton';
 import DialogSheet from '../DialogSheet';
@@ -455,22 +455,8 @@ function focusAction() {
   (c && !c.disabled ? c : document.getElementById('wg-next'))?.focus();
 }
 
-export default function WelcomeDialog() {
-  const s = useStore(wg), gone = useStore(app).gone;
-  const waitFor = useJobWait(), wgWait = waitFor && wgStartsJob() ? waitFor : null; // Next/Finish waits while a job it would start runs
-  const narrow = useMedia('(max-width: 599.98px)');
-  const body = useRef<HTMLDivElement>(null);
-  const { step, d } = s;
-  // two phases: the old screen fades out, then the new one fades in (.wg-slide). Under reduced motion or keys the screen just swaps.
-  const [shown, setShown] = useState(step), [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    if (step === shown) return;
-    if (!s.open || reduced() || document.documentElement.dataset.input === 'key') { setShown(step); return; }
-    setLeaving(true);
-    const id = window.setTimeout(() => { setShown(step); setLeaving(false); }, WG_OUT_MS);
-    return () => clearTimeout(id);
-  }, [step, s.open]); // eslint-disable-line react-hooks/exhaustive-deps
-  // by itself on a first run, never over another open dialog (a confirm, the egress sheet): once that one closes. The hash #welcome opens it now.
+/* by itself on a first run, never over another open dialog (a confirm, the egress sheet): once that one closes. The hash #welcome opens it now. */
+function useAutoOpen() {
   useEffect(() => {
     if (embedded() || where.get().g !== 'app') return; // a first run opens it from the app group, as before (a Home load is not that)
     if (location.hash === '#welcome') void openWelcome(1);
@@ -488,15 +474,10 @@ export default function WelcomeDialog() {
       return probe('/api/setup').then((raw: D) => { const sd = shape(raw); if (!S().open && sd.vault && !(sd.connect_skipped || wgConnected(sd))) auto(sd); });
     }).catch(() => {});
   }, []);
-  useEffect(() => { // gone() closes the guide; nothing is recorded, the app is not answering
-    if (gone && S().open) { wg.set({ open: false }); clearTimeout(timer); gen++; }
-  }, [gone]);
-  // after a step change focus goes to Next, as on open (a Back that just hid, or a control the old screen held, loses it)
-  useEffect(() => {
-    const a = document.activeElement;
-    if (s.open && (a === document.body || (a && body.current?.contains(a)) || (a as HTMLElement | null)?.id === 'wg-back')) focusAction();
-  }, [step]);
-  // scroll fades: a 24 px fade at an edge that has more to scroll (the body's top and bottom), read from the scroll position
+}
+
+/* scroll fades: a 24 px fade at an edge that has more to scroll (the body's top and bottom), read from the scroll position */
+function useScrollFades(body: RefObject<HTMLDivElement | null>, deps: unknown[]) {
   useEffect(() => {
     const el = body.current?.parentElement, inner = body.current;
     if (!el || !inner) return;
@@ -510,7 +491,34 @@ export default function WelcomeDialog() {
     ro.observe(el);
     ro.observe(inner);
     return () => { el.removeEventListener('scroll', fade); ro.disconnect(); };
-  }, [s.open, step, d]);
+  }, deps);
+}
+
+export default function WelcomeDialog() {
+  const s = useStore(wg), gone = useStore(app).gone;
+  const waitFor = useJobWait(), wgWait = waitFor && wgStartsJob() ? waitFor : null; // Next/Finish waits while a job it would start runs
+  const narrow = useMedia('(max-width: 599.98px)');
+  const body = useRef<HTMLDivElement>(null);
+  const { step, d } = s;
+  // two phases: the old screen fades out, then the new one fades in (.wg-slide). Under reduced motion or keys the screen just swaps.
+  const [shown, setShown] = useState(step), [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (step === shown) return;
+    if (!s.open || reduced() || document.documentElement.dataset.input === 'key') { setShown(step); return; }
+    setLeaving(true);
+    const id = window.setTimeout(() => { setShown(step); setLeaving(false); }, WG_OUT_MS);
+    return () => clearTimeout(id);
+  }, [step, s.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAutoOpen();
+  useEffect(() => { // gone() closes the guide; nothing is recorded, the app is not answering
+    if (gone && S().open) { wg.set({ open: false }); clearTimeout(timer); gen++; }
+  }, [gone]);
+  // after a step change focus goes to Next, as on open (a Back that just hid, or a control the old screen held, loses it)
+  useEffect(() => {
+    const a = document.activeElement;
+    if (s.open && (a === document.body || (a && body.current?.contains(a)) || (a as HTMLElement | null)?.id === 'wg-back')) focusAction();
+  }, [step]);
+  useScrollFades(body, [s.open, step, d]);
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
   const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : LEADS[step - 1];
   const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);

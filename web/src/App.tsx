@@ -39,19 +39,8 @@ import { enterPage } from './pageEntry';
 // Keeps a thought through the app's own capture route (the phone's + opens the sheet that calls this).
 const capture = (text: string) => api('/api/capture', { text }).then(() => undefined);
 
-// The one document: one Shell (the glass sidebar, a tab bar under 768 px, the page head with the privacy pill, the job line, the toasts, the confirm
-// dialog and the gone banner) hosting two groups of pages. Home, Brain and Study are the dashboard group (dash/App.tsx's useDash); Chat, Needs you,
-// Wrap-up and Vault & Settings are the app group. A click on the sidebar changes the group inside this document, so nothing reloads: both groups
-// stay mounted (the other one hidden), and a page already seen comes back as it was. `where` (shell/nav.ts) says which group is on screen.
-const nav = (id: NavId) => (ITEMS[id].entry === 'dash' ? showDash(id) : show(id, true));
-export default function App() {
-  const { current, focusSeq } = useStore(route);
-  const st = useStore(app);
-  const g = useStore(where).g, onApp = g === 'app';
-  const d = useDash(!onApp);
-  const gone = onApp ? st.gone : null; // the gone banner and the inert page belong to the app group; Home keeps its own read-only chip
-  const appEdition = st.edition === 'student' ? 'student' : 'memory';
-
+/** Start the app: boot, the first look, the polling while the page shows, and the way back after the app was gone. */
+function useBoot() {
   useEffect(() => {
     const wantEgress = location.hash === '#egress'; // read before boot, which rewrites an unknown hash
     const off = boot();
@@ -93,6 +82,22 @@ export default function App() {
       document.removeEventListener('visibilitychange', vis);
     };
   }, []);
+}
+
+// The one document: one Shell (the glass sidebar, a tab bar under 768 px, the page head with the privacy pill, the job line, the toasts, the confirm
+// dialog and the gone banner) hosting two groups of pages. Home, Brain and Study are the dashboard group (dash/App.tsx's useDash); Chat, Needs you,
+// Wrap-up and Vault & Settings are the app group. A click on the sidebar changes the group inside this document, so nothing reloads: both groups
+// stay mounted (the other one hidden), and a page already seen comes back as it was. `where` (shell/nav.ts) says which group is on screen.
+const nav = (id: NavId) => (ITEMS[id].entry === 'dash' ? showDash(id) : show(id, true));
+export default function App() {
+  const { current, focusSeq } = useStore(route);
+  const st = useStore(app);
+  const g = useStore(where).g, onApp = g === 'app';
+  const d = useDash(!onApp);
+  const gone = onApp ? st.gone : null; // the gone banner and the inert page belong to the app group; Home keeps its own read-only chip
+  const appEdition = st.edition === 'student' ? 'student' : 'memory';
+
+  useBoot();
 
   useLayoutEffect(() => {
     if (onApp && current) enterPage('app:' + current); // the counters and the tiles of a page shown again (pageEntry.ts); the dashboard group's own pages say it in useDash

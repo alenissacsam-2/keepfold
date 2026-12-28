@@ -42,6 +42,51 @@ function Row({ r, open }: { r: DueRow; open: boolean }) {
     : <div className="hm-dr">{body}</div>;
 }
 
+/** Put the review command on the clipboard, for an AI app to run. */
+async function copyReview() {
+  if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
+  else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
+}
+
+/** The morning prompt for an AI app: today's plan, a 90-second card, the confirmed profile. */
+async function copyPrep() {
+  try {
+    const { text } = await dapi('/api/study/prep');
+    if (await copyText(text)) toast.ok(t('Copied your prep prompt. Paste it into Claude or another AI app.'));
+    else toast.error(t('Could not copy. Try again.'));
+  } catch (e) {
+    toast.error((e as Error).message);
+  }
+}
+
+/** The line under Start review: how many cards run here, and how many other things are due. */
+function dueCaption(cards: number, other: number): ReactNode {
+  if (cards <= 0) return t('Copies /keepfold review');
+  const first = tn(cards, '{n} card, about {min} min', '{n} cards, about {min} min', { min: minutesFor(cards, 0) });
+  return other > 0 ? `${first}. ${tn(other, '{n} other thing is due.', '{n} other things are due.')}` : first;
+}
+
+/** Done for today: what was reviewed and when the next one is. */
+function doneLines(reviewed: number, next: ReactNode) {
+  return (
+    <>
+      <p className="hm-due-done" tabIndex={-1} data-after><Check size={18} aria-hidden="true" />{t('Done for today')}</p>
+      <p className="hm-due-line">{tn(reviewed, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
+      {next && <p className="hm-due-line">{next}</p>}
+    </>
+  );
+}
+
+/** Nothing due and nothing reviewed: only what is worth saying. */
+function idleLines(quiet: boolean, next: ReactNode) {
+  return (
+    <>
+      {quiet && <p className="hm-due-done" tabIndex={-1} data-after>{t('Nothing due.')}</p>}
+      {next && <p className="hm-due-line hm-due-first" tabIndex={-1} data-after>{next}</p>}
+    </>
+  );
+}
+
 // Due today. Three states, each a fact about today and never a streak: `due` (a count, the one filled button, its caption, the rows), `done` (something was reviewed today and nothing is
 // left) and `idle` (nothing is due and nothing was reviewed). Live, the button runs the review here (the dialog of the Study page); in a snapshot, or with no card to ask, it copies the command.
 export default function Due() {
@@ -57,19 +102,7 @@ export default function Due() {
   const mode = d.count > 0 ? 'due' : reviewed > 0 && !inApp ? 'done' : 'idle';
   const test = nextTest(home), next = nextReview(home);
 
-  const copy = async () => {
-    if (await copyText('/keepfold review')) toast.ok(t('Copied /keepfold review. Paste it into Claude or another AI app to start.'));
-    else toast.error(t('Could not copy. Type /keepfold review in your AI app.'));
-  };
-  const prep = async () => { // the morning prompt for an AI app: today's plan, a 90-second card, the confirmed profile
-    try {
-      const { text } = await dapi('/api/study/prep');
-      if (await copyText(text)) toast.ok(t('Copied your prep prompt. Paste it into Claude or another AI app.'));
-      else toast.error(t('Could not copy. Try again.'));
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
+  const copy = copyReview, prep = copyPrep;
   const close = () => {
     setOpen(false);
     closed.current = Date.now();
@@ -87,11 +120,7 @@ export default function Due() {
   }, [mode]);
 
   const other = d.count - cards;
-  let caption: ReactNode = t('Copies /keepfold review');
-  if (inApp) {
-    const first = tn(cards, '{n} card, about {min} min', '{n} cards, about {min} min', { min: minutesFor(cards, 0) });
-    caption = other > 0 ? `${first}. ${tn(other, '{n} other thing is due.', '{n} other things are due.')}` : first;
-  }
+  const caption = dueCaption(cards, other);
   const testText = test && tr('{title}, {when}', { title: <span data-user-content>{test.title}</span>, when: testWhen(test.left) });
   const quiet = mode === 'idle' && !next && !test; // nothing at all to say but that: the lead line says it too, so it is said here only when the tile would be bare
   const next_ = next && (mode === 'done' ? tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when }) : t('Next review on {day}.', { day: next.when }));
@@ -123,19 +152,8 @@ export default function Due() {
           </ul>
         </>
       )}
-      {mode === 'done' && (
-        <>
-          <p className="hm-due-done" tabIndex={-1} data-after><Check size={18} aria-hidden="true" />{t('Done for today')}</p>
-          <p className="hm-due-line">{tn(reviewed, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
-          {next_ && <p className="hm-due-line">{next_}</p>}
-        </>
-      )}
-      {mode === 'idle' && (
-        <>
-          {quiet && <p className="hm-due-done" tabIndex={-1} data-after>{t('Nothing due.')}</p>}
-          {next_ && <p className="hm-due-line hm-due-first" tabIndex={-1} data-after>{next_}</p>}
-        </>
-      )}
+      {mode === 'done' && doneLines(reviewed, next_)}
+      {mode === 'idle' && idleLines(quiet, next_)}
       {live && <Btn variant="ghost" sm className="hm-copy" onClick={() => void prep()}>{t('Copy prep prompt')}</Btn>}
       {test && (
         <div className="hm-due-foot">

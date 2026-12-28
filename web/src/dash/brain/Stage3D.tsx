@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { announceLater } from '../../feedback';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
@@ -68,6 +68,143 @@ function handover(el: HTMLElement, c: any) {
   }
 }
 
+type BkState = ReturnType<typeof bk.get>;
+
+/** Labels keep off the chrome; the overview frames the brain inside the safe margins. */
+function useKeepOut(box: RefObject<HTMLDivElement | null>, ctl: RefObject<any>, s: BkState, D: BrainData, hidden: boolean, mesh: unknown) {
+  // labels keep off the chrome, and the overview frames the brain inside the safe margins: told again when the card opens, the window or any piece of chrome changes size
+  // (the key opening, the rails folding) or the stage shows
+  useEffect(() => {
+    const el = box.current!, tell = () => {
+      if (el.clientWidth <= 0) return;
+      ctl.current?.setKeepOut(overlays(el));
+      ctl.current?.setSafe(stageSafe(el.clientWidth, bk.get().full, edges(el)));
+    };
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    for (const c of document.querySelectorAll(CHROME)) ro.observe(c);
+    // the key opening or folding (it sets --bk-leg-h on the stage, Legend.tsx) moves the dock and the key's tile
+    const mo = new MutationObserver(tell);
+    mo.observe(el.closest('.bk') ?? el, { attributes: true, attributeFilter: ['style'] });
+    tell();
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [D, s.sel, s.full, s.view, hidden, mesh]); // mesh: the engine may be made after the first run
+}
+
+/** The filter and the key's chips light their matches, and the filter frames them. */
+function useHighlight(ctl: RefObject<any>, hits: ReturnType<typeof useHits>, s: BkState, D: BrainData) {
+  // the filter and the key's chips light their matches (the rest dims) and the filter also frames them: the camera flies to show the matches together, and
+  // back to the whole brain when the filter clears (unless something is picked); the websites are the stem's ids, no memory's
+  const framed = useRef(false);
+  useEffect(() => {
+    const c = ctl.current;
+    if (!c) return;
+    if (!hits) {
+      c.highlight(null);
+      if (framed.current && !bk.get().sel) c.overview();
+      framed.current = false;
+      return;
+    }
+    const ids: string[] = [];
+    if (s.layer === 'sites') for (const id of D.m.blob?.nodes.ids ?? []) { if (!D.m.pages.has(id)) ids.push(id); }
+    else for (let i = 0; i < hits.length; i++) if (hits[i]) ids.push(D.L.ids[i]);
+    const frame = !!(s.q.trim() || s.state) && s.layer !== 'sites' && !bk.get().sel;
+    c.highlight(ids, frame);
+    framed.current ||= frame;
+  }, [hits, s.layer, s.q, s.state, D]);
+}
+
+/** What is picked elsewhere: the engine goes there. */
+function useSyncSelection(ctl: RefObject<any>, s: BkState, D: BrainData) {
+  // what is picked, from anywhere but the stage: the engine goes there (it says nothing back for a call it was given)
+  useEffect(() => {
+    const c = ctl.current, sel = s.sel;
+    if (!c) return;
+    if (!sel) { if (c.selected || c.focused) c.overview(); return; }
+    if (sel.kind === 'cluster') { if (c.focused !== sel.id || c.selected) c.focusCluster(sel.id); return; }
+    if (c.selected !== sel.id) c.explore(sel.id);
+  }, [s.sel, D]);
+}
+
+/** The full view: focus and the announcements. */
+function useFullView(host: RefObject<HTMLDivElement | null>, s: BkState) {
+  // the full view (E): the stage fills the window, the sidebar behind it is inert; focus moves onto the stage when it opens, and a screen reader hears both ways
+  const fullSeen = useRef(false);
+  useEffect(() => {
+    if (s.full === fullSeen.current) return;
+    fullSeen.current = s.full;
+    if (s.full) {
+      if (!document.activeElement?.closest('.bk')) host.current?.querySelector<HTMLElement>('[role=application]')?.focus();
+      announceLater(t('Full view. Esc leaves.'));
+    } else announceLater(t('Left the full view.'));
+  }, [s.full]);
+}
+
+/** The ring on each page an AI app asked for (live only). */
+function useReadRings(ctl: RefObject<any>, latest: RefObject<BrainData>, hidden: boolean) {
+  // an AI app asked Keepfold for pages: each is ringed once (the engine keeps a still ring under reduced motion). Live only, read from the X-ray while the stage shows; the first look
+  // only sets the line, so nothing from before the page opened rings
+  useEffect(() => {
+    if (!LIVE || hidden) return;
+    let dead = false, line = '';
+    const look = () => {
+      if (document.hidden) return;
+      dapi('/api/xray').then((x) => {
+        const asks = asksOf(x, (id) => latest.current.m.pages.has(id)), fresh = line ? asks.filter((a) => a.ts > line) : [];
+        if (asks.length && asks[0].ts > line) line = asks[0].ts;
+        if (!dead && fresh.length) ctl.current?.read(fresh.flatMap((a) => a.titles.map((p) => p.id)));
+      }, () => {});
+    };
+    look();
+    const timer = setInterval(look, 30000);
+    document.addEventListener('visibilitychange', look); // the window shows again: read at once, as Home's AI activity does
+    return () => { dead = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
+  }, [hidden]);
+}
+
+/** Topics hidden for a shared screen, and the slicing slab. */
+function useFilters(ctl: RefObject<any>, s: BkState, D: BrainData) {
+  // topics hidden for a shared screen are off the stage (the engine's filter), and a picked page or topic of one lets go; the slicing slab keeps one band bright
+  useEffect(() => {
+    const c = ctl.current, off = new Set(s.hide);
+    if (!c) return;
+    c.setFilter(off.size ? (p: any) => !off.has(p.cluster) : null);
+    const sel = bk.get().sel, at = !sel || sel.kind === 'site' ? undefined : sel.kind === 'cluster' ? sel.id : D.m.pages.get(sel.id)?.cluster;
+    if (at && off.has(at)) unpick();
+  }, [s.hide, D]);
+  useEffect(() => { ctl.current?.setSlab(s.slab ? s.slab.axis : null, s.slab?.pos ?? 0); }, [s.slab, s.look, D]);
+}
+
+/** The Memory lens (R) and the look quality: the engine's Memory mode and render tier. */
+function useLens(ctl: RefObject<any>, s: BkState, D: BrainData) {
+  // the Memory lens (R) and the look quality: the engine's Memory mode and render tier; a mode the learner chose on the stage (M, G) is left alone while the lens is off
+  useEffect(() => { const c = ctl.current; if (c && (c.mode === 'memory') !== s.lens) c.setMode(s.lens ? 'memory' : 'activity'); }, [s.lens, D]);
+  useEffect(() => { ctl.current?.setStyle({ quality: s.look }); }, [s.look, D]);
+}
+
+/** Leaving the page takes the engine (and any older one still fading) down. */
+function useTeardown(ctl: RefObject<any>, setTip: (t: null) => void) {
+  // leaving the page takes the engine (and any older one still fading) down
+  useEffect(() => () => {
+    const c = ctl.current;
+    if (c) seen = { camera: c.camera, galaxy: c.view() === 'galaxy' };
+    for (const e of [...layers.keys()]) { e.destroy(); layers.delete(e); }
+    ctl.current = null;
+    setTip(null);
+  }, []);
+}
+
+/** One line for a screen reader when something is picked. */
+function useAnnouncePick(s: BkState, D: BrainData, hidden: boolean) {
+  // one line for a screen reader when something is picked
+  useEffect(() => {
+    const sel = s.sel;
+    if (!sel || hidden) return;
+    const title = sel.kind === 'site' ? sel.title : sel.kind === 'cluster' ? D.L.clusters[D.clusterAt.get(sel.id) ?? -1]?.title : D.pages[D.at.get(sel.id) ?? -1]?.title;
+    if (title) announceLater(t('Selected {title}.', { title: String(title) }));
+  }, [s.sel, D, hidden]);
+}
+
 export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }) {
   const s = useStore(bk);
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), ctl = useRef<any>(null);
@@ -115,116 +252,17 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [D.m.blob, mesh]); // eslint-disable-line react-hooks/exhaustive-deps -- D is read through `latest`
 
-  // leaving the page takes the engine (and any older one still fading) down
-  useEffect(() => () => {
-    const c = ctl.current;
-    if (c) seen = { camera: c.camera, galaxy: c.view() === 'galaxy' };
-    for (const e of [...layers.keys()]) { e.destroy(); layers.delete(e); }
-    ctl.current = null;
-    setTip(null);
-  }, []);
-
+  useTeardown(ctl, setTip);
   // the brain and the galaxy are two looks of one engine: the pages morph and the camera flies
   useEffect(() => { ctl.current?.setView(galaxy ? 'galaxy' : 'brain'); }, [galaxy, D]);
-
-  // the Memory lens (R) and the look quality: the engine's Memory mode and render tier; a mode the learner chose on the stage (M, G) is left alone while the lens is off
-  useEffect(() => { const c = ctl.current; if (c && (c.mode === 'memory') !== s.lens) c.setMode(s.lens ? 'memory' : 'activity'); }, [s.lens, D]);
-  useEffect(() => { ctl.current?.setStyle({ quality: s.look }); }, [s.look, D]);
-
-  // topics hidden for a shared screen are off the stage (the engine's filter), and a picked page or topic of one lets go; the slicing slab keeps one band bright
-  useEffect(() => {
-    const c = ctl.current, off = new Set(s.hide);
-    if (!c) return;
-    c.setFilter(off.size ? (p: any) => !off.has(p.cluster) : null);
-    const sel = bk.get().sel, at = !sel || sel.kind === 'site' ? undefined : sel.kind === 'cluster' ? sel.id : D.m.pages.get(sel.id)?.cluster;
-    if (at && off.has(at)) unpick();
-  }, [s.hide, D]);
-  useEffect(() => { ctl.current?.setSlab(s.slab ? s.slab.axis : null, s.slab?.pos ?? 0); }, [s.slab, s.look, D]);
-
-  // an AI app asked Keepfold for pages: each is ringed once (the engine keeps a still ring under reduced motion). Live only, read from the X-ray while the stage shows; the first look
-  // only sets the line, so nothing from before the page opened rings
-  useEffect(() => {
-    if (!LIVE || hidden) return;
-    let dead = false, line = '';
-    const look = () => {
-      if (document.hidden) return;
-      dapi('/api/xray').then((x) => {
-        const asks = asksOf(x, (id) => latest.current.m.pages.has(id)), fresh = line ? asks.filter((a) => a.ts > line) : [];
-        if (asks.length && asks[0].ts > line) line = asks[0].ts;
-        if (!dead && fresh.length) ctl.current?.read(fresh.flatMap((a) => a.titles.map((p) => p.id)));
-      }, () => {});
-    };
-    look();
-    const timer = setInterval(look, 30000);
-    document.addEventListener('visibilitychange', look); // the window shows again: read at once, as Home's AI activity does
-    return () => { dead = true; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
-  }, [hidden]);
-
-  // the full view (E): the stage fills the window, the sidebar behind it is inert; focus moves onto the stage when it opens, and a screen reader hears both ways
-  const fullSeen = useRef(false);
-  useEffect(() => {
-    if (s.full === fullSeen.current) return;
-    fullSeen.current = s.full;
-    if (s.full) {
-      if (!document.activeElement?.closest('.bk')) host.current?.querySelector<HTMLElement>('[role=application]')?.focus();
-      announceLater(t('Full view. Esc leaves.'));
-    } else announceLater(t('Left the full view.'));
-  }, [s.full]);
-
-  // what is picked, from anywhere but the stage: the engine goes there (it says nothing back for a call it was given)
-  useEffect(() => {
-    const c = ctl.current, sel = s.sel;
-    if (!c) return;
-    if (!sel) { if (c.selected || c.focused) c.overview(); return; }
-    if (sel.kind === 'cluster') { if (c.focused !== sel.id || c.selected) c.focusCluster(sel.id); return; }
-    if (c.selected !== sel.id) c.explore(sel.id);
-  }, [s.sel, D]);
-
-  // the filter and the key's chips light their matches (the rest dims) and the filter also frames them: the camera flies to show the matches together, and
-  // back to the whole brain when the filter clears (unless something is picked); the websites are the stem's ids, no memory's
-  const framed = useRef(false);
-  useEffect(() => {
-    const c = ctl.current;
-    if (!c) return;
-    if (!hits) {
-      c.highlight(null);
-      if (framed.current && !bk.get().sel) c.overview();
-      framed.current = false;
-      return;
-    }
-    const ids: string[] = [];
-    if (s.layer === 'sites') for (const id of D.m.blob?.nodes.ids ?? []) { if (!D.m.pages.has(id)) ids.push(id); }
-    else for (let i = 0; i < hits.length; i++) if (hits[i]) ids.push(D.L.ids[i]);
-    const frame = !!(s.q.trim() || s.state) && s.layer !== 'sites' && !bk.get().sel;
-    c.highlight(ids, frame);
-    framed.current ||= frame;
-  }, [hits, s.layer, s.q, s.state, D]);
-
-  // labels keep off the chrome, and the overview frames the brain inside the safe margins: told again when the card opens, the window or any piece of chrome changes size
-  // (the key opening, the rails folding) or the stage shows
-  useEffect(() => {
-    const el = box.current!, tell = () => {
-      if (el.clientWidth <= 0) return;
-      ctl.current?.setKeepOut(overlays(el));
-      ctl.current?.setSafe(stageSafe(el.clientWidth, bk.get().full, edges(el)));
-    };
-    const ro = new ResizeObserver(tell);
-    ro.observe(el);
-    for (const c of document.querySelectorAll(CHROME)) ro.observe(c);
-    // the key opening or folding (it sets --bk-leg-h on the stage, Legend.tsx) moves the dock and the key's tile
-    const mo = new MutationObserver(tell);
-    mo.observe(el.closest('.bk') ?? el, { attributes: true, attributeFilter: ['style'] });
-    tell();
-    return () => { ro.disconnect(); mo.disconnect(); };
-  }, [D, s.sel, s.full, s.view, hidden, mesh]); // mesh: the engine may be made after the first run
-
-  // one line for a screen reader when something is picked
-  useEffect(() => {
-    const sel = s.sel;
-    if (!sel || hidden) return;
-    const title = sel.kind === 'site' ? sel.title : sel.kind === 'cluster' ? D.L.clusters[D.clusterAt.get(sel.id) ?? -1]?.title : D.pages[D.at.get(sel.id) ?? -1]?.title;
-    if (title) announceLater(t('Selected {title}.', { title: String(title) }));
-  }, [s.sel, D, hidden]);
+  useLens(ctl, s, D);
+  useFilters(ctl, s, D);
+  useReadRings(ctl, latest, hidden);
+  useFullView(host, s);
+  useSyncSelection(ctl, s, D);
+  useHighlight(ctl, hits, s, D);
+  useKeepOut(box, ctl, s, D, hidden, mesh);
+  useAnnouncePick(s, D, hidden);
 
   // the zoom pill presses the keys the engine already answers to (it owns the camera)
   const press = (key: string) => host.current?.querySelector<HTMLElement>('[role=application]')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
