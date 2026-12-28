@@ -72,3 +72,57 @@ none yet.
   per arm (60 questions, 35 ask the model).
 - Chat eval is read as part of the bar: a fall in its pass count or a rise in its wrong-cite count is FAIL.
 - Product code commit (removed again): c9b6a275.
+
+## Addendum E1.8b (written 28 Dec 2026 on `lead/e18b`, before any score of arm on-b was read)
+
+E1.8 FAILED on the chat eval (see `docs/benchmarks/localllm.md`): the schema forced `cites` to hold at least one
+number, so the 2B cited on every answer and an abstain became a wrong answer (Q45); one answer cited a non-gold
+page (Q60). The 4B's latency was x1.82. This addendum tests one new arm. Same bars; E1.8's results stay as they are.
+
+### Arm on-b (the only change from E1.8's arm on)
+
+- Schema `{answer: string (maxLength 500), cites: array of integer enum 1..N, minItems 0}`, both keys required.
+  `cites: []` is the abstain path.
+- The same user message as arm off plus one sentence appended (arm on-b only): `If no passage bears on the
+  question, answer "I don't know from your archive." and set cites to [].` That sentence is Keepfold's own abstain
+  wording (`turn_words.NO_ANSWER`), the one `chat_eval._ABSTAIN` reads.
+- Shown answer: the `answer` text plus ` [a, b]` for each cite; no marks when `cites` is empty. Chat's later
+  `ask.check_cites` and all scoring are unchanged.
+- No prefill, `reasoning_effort: none` (as E1.8 on). Not streamed: streaming does not change the time to the whole
+  answer; only the `maxLength` cap is tried for latency. A streamed answer field is not built here.
+- Arm off: today's request, unchanged (the E1.8 arm off).
+
+### Runs
+
+Models: the installed Qwen 3.5 2B, then the installed 4B (never the 9B; no download); one model loaded at a time,
+unloaded after; any LM Studio server I start is stopped at the end. Never the owner's config or vault (a throwaway
+driver patches `find_model`, `flags.llm_grammar` and the runner, as in E1.8).
+
+1. Harness (`scripts/e18_grammar.py`, same 20 questions, sha256 `47680a93...e752`): 3 runs per arm per question.
+2. `keepfold chat eval` with `runs=3` per arm (model questions only count in the bars below; code questions
+   are identical in both arms), pass^3.
+
+### Bars (exact; paired bootstrap over questions, 10,000 draws, seed 0, on - off)
+
+Harness (20 clusters): FAIL if point d_accuracy < 0 or point d_misattribution > 0. Default-on lines: d_accuracy lower
+bound >= -0.05; d_misattribution upper bound <= +0.05; parse failures on = 0 and <= off; median latency on <= 1.25 x off.
+
+Chat eval (model questions, clusters = the questions; per-question indicator over the 3 runs):
+- passed: pass^3 count on >= off (point); default-on: the lower 95% bound of d_pass^3 rate >= -0.05.
+- non-gold cites: the number of model questions whose first-run answer cites a page that is not a gold page
+  (questions with a gold page only) on <= off (point); default-on: upper bound of the rate difference <= +0.05.
+- each run's total passes (`totals`): the on median >= the off median.
+- median latency per model question on <= 1.25 x off (relative only, shared box).
+
+### Decision (kill rule)
+
+Read for the model Keepfold recommends by default (`app/wizard.recommend()` returns the 2B, "owner rule: nothing
+larger by default"). Ship behind flag `llm.grammar` (default off) only if every line above (FAIL lines and the
+chat-eval point lines) passes for the 2B. Default on only if every default-on line passes for the 2B. Else the arm
+is removed and the results kept (kill rule). The 4B row is reported, not decisive.
+
+### Likeliest failure, smallest test
+
+Likeliest: the 2B now abstains too often (cites [] on answerable questions), so accuracy falls; or the grammar's
+cost stays near x1.2-1.8 on latency. Smallest test: the 60-trial harness (a trial that abstains counts as wrong and
+uncited) before the chat eval.
