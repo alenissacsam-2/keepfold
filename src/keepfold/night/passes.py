@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold.night import commitments, health
+from keepfold.secret_rules import log_where
 from keepfold.vault import Vault
 
 CAP_S = 30.0
@@ -34,8 +35,8 @@ def register(name: str, fn, label: str) -> None:
 
 
 def run_new(app) -> None:
-    """The registered passes, once each; a failure is recorded and logged by type name and the
-    next pass still runs."""
+    """The registered passes, once each; a failure is recorded and logged by its type and place
+    (`log_where`: no message, which can quote a note) and the next pass still runs."""
     from keepfold import flags
 
     if (
@@ -55,7 +56,7 @@ def run_new(app) -> None:
             try:
                 health.step(name, lambda f=fn: f(app, time.monotonic() + CAP_S), app)
             except Exception as e:  # noqa: BLE001  (the next tick tries again)
-                app.echo(f"keepfold app: the night pass {name} failed ({type(e).__name__})")
+                app.echo(f"keepfold app: the night pass {name} failed: {log_where(e)}")
     finally:
         TICK.release()
 

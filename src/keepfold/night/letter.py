@@ -32,6 +32,7 @@ from keepfold import localstate, render, review, rollups, topics, undo
 from keepfold.events import EventLog, local_day, parse_ts
 from keepfold.night import health, ledger, record
 from keepfold.night import lint as night_lint
+from keepfold.secret_rules import log_where
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +124,7 @@ def _rows(vault) -> list[dict] | None:
         finally:
             led.close()
     except Exception as e:  # noqa: BLE001  (the letter goes on without its backlog)
-        log.warning("letter: the night ledger is unreadable (%s)", type(e).__name__)
+        log.warning("letter: the night ledger is unreadable (%s)", log_where(e))
         return None
 
 
