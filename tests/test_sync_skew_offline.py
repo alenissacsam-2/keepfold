@@ -13,6 +13,7 @@ from keepfold import eventclock, forget, sync_resolve
 from keepfold.events import EventLog
 from keepfold.levels import replay
 from keepfold.sync import engine, evtail
+from keepfold.sync import pages as sync_pages
 from keepfold.vault import Vault
 
 TODAY = "2099-01-01"  # after every stamp, so both folds read the same day
@@ -176,6 +177,19 @@ def test_a_week_apart_surfaces_every_conflicting_page_and_overwrites_nothing(w, 
         out = sync_resolve.resolve(w.vault("a"))
     assert out["counts"]["conflict"] == 1
     assert "A two" in w.vault("a").path_for("note", "zebra").read_text("utf-8")
+
+
+@pytest.mark.parametrize("tag", ["6176483", "22993FE"])
+def test_a_conflict_copy_never_travels_as_a_page(w, tag):
+    """A copy's signer tag of seven digits made its name a valid page id (flaked on CI about one
+    run in 27): it went to the other device as a second copy of the one clash."""
+    zebra = w.vault("a").path_for("note", "zebra")
+    sync_pages._write_copy(
+        w.vault("a"), zebra, "their text\n", tag, datetime(2026, 12, 28, tzinfo=UTC)
+    )
+    rounds(w)
+    assert [p for p in pages(w.paths["a"]) if "sync-conflict" in p] != []
+    assert [p for p in pages(w.paths["b"]) if "sync-conflict" in p] == []
 
 
 def test_a_forget_sweep_that_rewrites_the_log_sends_nothing_twice_and_loses_nothing(w):

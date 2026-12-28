@@ -31,12 +31,18 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from keepfold import sync_resolve, tombstone
+from keepfold import sync_copies, sync_resolve, tombstone
 from keepfold.vault import ID_RE, Vault, VaultError
 
 SKIP_KINDS = ("browse", "rollup")
 _HASH = re.compile(r"[0-9a-f]{64}")
 COPY_TRIES = 120  # seconds tried for a free conflict-copy name
+
+
+def is_page_id(page_id: str) -> bool:
+    """A page's id, not a conflict copy's file stem: a copy whose signer tag is all digits
+    (`zebra.sync-conflict-20261228-180405-6176483`) fits ID_RE too, and would travel as a page."""
+    return bool(ID_RE.fullmatch(page_id)) and sync_copies.original(page_id + ".md") is None
 
 
 def digest(text: str) -> str:
@@ -76,7 +82,7 @@ def scan(vault: Vault, state: dict) -> None:
     for kind in (k for k in Vault.KIND_DIRS if k not in SKIP_KINDS):
         for entry in vault.note_entries(kind):
             page_id = entry.name.rsplit(".", 1)[0]
-            if not ID_RE.fullmatch(page_id):  # a conflict copy, or a file that is no page
+            if not is_page_id(page_id):  # a conflict copy, or a file that is no page
                 continue
             key = page_key(kind, page_id)
             if record := _record(entry, old.get(key)):
@@ -149,7 +155,7 @@ def _valid(page: object) -> bool:
         and page["kind"] in Vault.KIND_DIRS
         and page["kind"] not in SKIP_KINDS
         and isinstance(page.get("id"), str)
-        and bool(ID_RE.fullmatch(page["id"]))
+        and is_page_id(page["id"])
         and (isinstance(page.get("text"), str) or page.get("deleted") is True)
         and (page.get("base") is None or bool(_HASH.fullmatch(str(page.get("base")))))
     )
