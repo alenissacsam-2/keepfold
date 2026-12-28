@@ -1,22 +1,33 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Input, Row as SettingsRow, State } from '../kit';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Input, Pill, Row as SettingsRow, State, Unfold } from '../kit';
 import { Alert, Button, Empty, Panel, Pre, lead } from '../settings/ui';
+import { job } from '../actions';
 import { api } from '../api';
 import { confirmDialog, toast } from '../feedback';
-import { t } from '../i18n';
+import { meta, t, tn, tr } from '../i18n';
+import { jobFailed, onJobEnd, useJobWait, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { moment } from './moment';
 import './devices.css';
 
 /* Settings > Devices: the computers that share this vault through a sync folder (keepfold.sync). The new computer waits until the first one has
-   answered its request (this screen does that on its own when it sees the request), then shows a 6-digit code; the first one types it here. A device that is revoked gets no new data. The folder holds public keys and encrypted files only, and no screen shows a key. */
+   answered its request (this screen does that on its own when it sees the request), then shows a 6-digit code; the first one types it here. A device that is revoked gets no new data. The folder holds public keys and encrypted files only, and no screen shows a key.
+   "How your computers meet" lists the ways the same files travel (the same network, a USB drive, the sync folder, a git remote) with one Sync now over all of them. The server sends a git remote as its host name only. */
 type Device = { kid: string; name: string; revoked_at?: string | null; this_device: boolean; last_sync?: number | null };
 type Waiting = { kid: string; name: string; short: string; v: number | null; ref: string | null; ready: boolean };
-type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: Waiting[] };
+type Lan = { listen: boolean; overlay: boolean; listening: boolean; addresses: string[]; window: { label: string; left: number } | null; peers: { name: string; last_sync?: number | null }[] };
+type Usb = { state: 'plugged' | 'unplugged' | 'not_set_up'; label: string | null; foreign: boolean };
+type Ways = { lan: Lan; usb: Usb; folder: { path: string; exists: boolean; kind: string } | null; git: string | null };
+type Last = { at: number; ways: string[]; problem: { way: string; text: string; error: boolean } | null };
+type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: Waiting[]; ways?: Ways | null; last_round?: Last | null };
 
 const reload = () => loadSection('devices');
 const WATCH_MS = 4000; // the same interval as Phone's pairing watch (phone.tsx)
 const GIVE_UP_MS = 120000; // the new computer stops waiting for an answer after two minutes and says what to try
+const SYNC_JOB = 'Syncing your computers'; // the name the server gives the round's job (routes/devices.py)
+const WAYS: Record<string, string> = { lan: t('Same network'), usb: t('USB drive'), git: t('Git remote') };
+const KINDS: Record<string, string> = { syncthing: 'Syncthing', onedrive: 'OneDrive', dropbox: 'Dropbox', googledrive: 'Google Drive', icloud: 'iCloud' };
+const way = (id: string) => WAYS[id] ?? id;
 
 /** The folder field and the code field are forms: Enter sends, a mistake shows under the field, and the server's own refusal (a wrong code, a folder with no list) shows there too. */
 function useForm(run: () => Promise<void>) {
@@ -65,9 +76,40 @@ function Approve({ w, only }: { w: Waiting; only: boolean }) {
   );
 }
 
+/** A pairing window of this computer: its short ID big, and the minutes left. The new computer picks this ID on its list; the request then shows below like any other. */
+function Window({ lan }: { lan: Lan }) {
+  const [error, setError] = useState('');
+  const open = async () => {
+    setError('');
+    try { await api('/api/devices/lan/pair-window', {}); await reload(); } catch (x) { setError((x as Error).message); }
+  };
+  if (lan.window) {
+    const mins = Math.max(1, Math.ceil(lan.window.left / 60));
+    return (
+      <div className="pad dv-shown" id="dv-window">
+        <p className="dv-id t-display">{lan.window.label}</p>
+        <p>{t('On the new computer, choose this ID.')}</p>
+        <p className="help" role="status">{tn(mins, 'The window stays open for {n} more minute.', 'The window stays open for {n} more minutes.')}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="pad dv-form" id="dv-window">
+      {lan.listening ? (
+        <>
+          <p className="help">{t('Open it for 10 minutes so a new computer on this network can ask to join.')}</p>
+          <Button id="dv-pair-open" onClick={open}>{t('Open a pairing window')}</Button>
+        </>
+      ) : <p className="help">{t('Turn on Same network above to open a pairing window.')}</p>}
+      <p id="dv-pair-e" className="dv-err" role="alert">{error && <><Alert />{error}</>}</p>
+    </div>
+  );
+}
+
 function AddAnother({ d }: { d: Data }) {
   return (
     <Panel title={t('Add another computer')} id="dv-add">
+      {d.ways && <Window lan={d.ways.lan} />}
       {d.waiting.length === 0 ? (
         <Empty kind="none">{t('No computer is waiting. On the new one, open Devices and choose Show code. Its request reaches this computer through the sync folder.')}</Empty>
       ) : (
@@ -138,6 +180,141 @@ function JoinHere() {
   );
 }
 
+/** What a way's switch or form said back, under its row. */
+const Err = ({ id, text }: { id: string; text: string }) => <p id={id} className="dv-err dv-rowerr" role="alert">{text && <><Alert />{text}</>}</p>;
+
+const lanOn = () => confirmDialog({
+  title: t('Let your other computers connect?'), ok: t('Turn on'),
+  body: <p className="soft">{t('Windows or macOS will ask once to allow Keepfold on the network. On Windows, choose Private networks only.')}</p>,
+  run: async () => {
+    try { await api('/api/devices/lan', { on: true }); void reload(); } catch (e) { toast.error((e as Error).message); }
+  },
+});
+
+function Lan({ lan }: { lan: Lan }) {
+  const [error, setError] = useState('');
+  const turn = async (on: boolean) => {
+    setError('');
+    if (on) { lanOn(); return false; } // the dialog turns it on; the switch stays off until the page shows it on
+    try { await api('/api/devices/lan', { on }); void reload(); } catch (e) { setError((e as Error).message); return false; }
+    return true;
+  };
+  const overlay = async (on: boolean) => {
+    setError('');
+    try { await api('/api/devices/lan/overlay', { on }); void reload(); } catch (e) { setError((e as Error).message); return false; }
+    return true;
+  };
+  const state = !lan.listen ? <State s="off" /> : lan.listening ? <State s="ok" word={t('Listening')} /> : <State s="warn" word={t('Not listening')} />;
+  return (
+    <>
+      <SettingsRow id="dv-lan" label={t('Same network')} state={state} check={{ checked: lan.listen, switch: true, id: 'dv-lan-switch', quiet: true, onChange: turn }}
+        detail={<>
+          <p>{t('Let my other computers connect on this network')}</p>
+          {lan.listening && lan.addresses.length > 0 && <p>{tr('Listening on {addresses}', { addresses: <span data-user-content>{lan.addresses.join(', ')}</span> })}</p>}
+          {lan.listen && lan.peers.map((p) => <p key={p.name}>{tr('Last sync with {name} {time}', { name: <span data-user-content>{p.name}</span>, time: p.last_sync ? moment(p.last_sync) : t('not yet') })}</p>)}
+        </>} />
+      <SettingsRow id="dv-lan-overlay" label={t('Also accept Tailscale or WireGuard addresses')}
+        check={{ checked: lan.overlay, disabled: !lan.listen, id: 'dv-lan-overlay-box', quiet: true, onChange: overlay }} />
+      <Err id="dv-lan-e" text={error} />
+    </>
+  );
+}
+
+function UsbRow({ usb, busy, sync }: { usb: Usb; busy: boolean; sync: () => unknown }) {
+  const [form, setForm] = useState(false);
+  const [path, setPath] = useState('');
+  const use = useForm(async () => {
+    if (!path.trim()) { use.fail(t('Type the drive or a folder on it.')); return; }
+    const r = await api<{ label: string }>('/api/devices/usb/setup', { path });
+    toast.ok(t('Set up {drive} as a sync drive.', { drive: r.label }));
+    setForm(false);
+    void reload();
+  });
+  const state = usb.state === 'plugged' ? <State s="ok" word={t('Plugged in ({label})', { label: usb.label ?? '' })} />
+    : usb.foreign ? <State s="warn" word={t('A Keepfold drive of another vault')} />
+    : <State s="off" word={usb.state === 'unplugged' ? t('Not plugged in') : t('Not set up')} />;
+  const action = usb.state === 'plugged' ? <Button id="dv-usb-sync" aria-busy={busy || undefined} onClick={sync}>{t('Sync with drive')}</Button>
+    : usb.state === 'not_set_up' ? <Button id="dv-usb-use" aria-expanded={form} aria-controls="dv-usb-form" onClick={() => setForm((x) => !x)}>{t('Use a drive')}</Button> : undefined;
+  return (
+    <>
+      <SettingsRow id="dv-usb" label={t('USB drive')} state={state} actions={action} />
+      {form && usb.state === 'not_set_up' && (
+        <Unfold><form className="dv-form pad" id="dv-usb-form" onSubmit={use.submit} noValidate>
+          <label htmlFor="dv-usb-path">{t('Drive or folder on it')}</label>
+          <p className="help" id="dv-usb-h">{t('Keepfold makes a Keepfold Sync folder there.')}</p>
+          <div className="st-field-row">
+            <Input id="dv-usb-path" className="st-in wide" value={path} autoComplete="off" spellCheck={false}
+              aria-invalid={use.error ? true : undefined} aria-describedby="dv-usb-h dv-usb-e" onChange={(e) => setPath(e.target.value)} />
+            <Button type="submit" variant="primary">{t('Use this drive')}</Button>
+          </div>
+          <p id="dv-usb-e" className="dv-err" role="alert">{use.error && <><Alert />{use.error}</>}</p>
+        </form></Unfold>
+      )}
+    </>
+  );
+}
+
+function FolderRow({ f }: { f: NonNullable<Ways['folder']> }) {
+  const kind = KINDS[f.kind];
+  return (
+    <SettingsRow id="dv-folder-row" label={<>{t('Sync folder')}{kind && <> <Pill className="dv-kind">{kind}</Pill></>}</>} value={<span data-user-content>{f.path}</span>}
+      state={f.exists ? undefined : <State s="warn" word={t('Missing')} />}
+      detail={<>
+        <p>{f.exists ? t('Holds public keys and encrypted files only.') : t('This computer cannot see the folder now. Plug it in, or wait for your sync tool.')}</p>
+        {f.kind === 'syncthing' && <p>{t('Syncthing carries this folder. See Sync between your computers in the guide.')}</p>}
+      </>} />
+  );
+}
+
+function GitRow({ host }: { host: string | null }) {
+  return host ? (
+    <SettingsRow id="dv-git" label={t('Git remote')} state={<State s="ok" word={t('Set up')} />} value={<span data-user-content>{host}</span>} />
+  ) : (
+    <SettingsRow id="dv-git" label={t('Git remote')} state={<State s="off" word={t('Not set up')} />}
+      detail={<><p>{t('To use a private git repository, run this command.')}</p><Pre text="keepfold sync git setup <remote>" /></>} />
+  );
+}
+
+function LastRound({ last }: { last?: Last | null }) {
+  if (!last) return <p className="pad dv-last help" id="dv-last">{t('No sync yet')}</p>;
+  if (last.problem) {
+    return (
+      <p className="pad dv-last" id="dv-last" role="status">
+        <State s="warn" /> <span data-user-content>{way(last.problem.way)}: {last.problem.text}</span>
+      </p>
+    );
+  }
+  const time = moment(last.at);
+  const ways = new Intl.ListFormat(meta().locale, { type: 'conjunction' }).format(last.ways.map(way));
+  return <p className="pad dv-last" id="dv-last" role="status">{last.ways.length ? t('Last sync {time} through {ways}', { time, ways }) : t('Last sync {time}', { time })}</p>;
+}
+
+/** The ways the same encrypted files travel between this vault's computers, and one Sync now over all of them (a job: the button is busy while it runs). */
+function HowMeet({ d, w }: { d: Data; w: Ways }) {
+  const busy = useJobWait() === SYNC_JOB;
+  const drive = useRef(false); // the round was started by Sync with drive: it ends with Safe to unplug
+  useEffect(() => {
+    const f = (j: Job) => {
+      if (j.name !== SYNC_JOB) return;
+      if (drive.current && !jobFailed(j)) toast.ok(t('Synced with drive. Safe to unplug.'));
+      drive.current = false;
+    };
+    onJobEnd.push(f);
+    return () => { onJobEnd.splice(onJobEnd.indexOf(f), 1); };
+  }, []);
+  const sync = (viaDrive: boolean) => { drive.current = viaDrive; return job('/api/devices/sync-now'); };
+  return (
+    <Panel title={t('How your computers meet')} id="dv-ways"
+      action={<Button id="dv-sync-now" aria-busy={busy || undefined} onClick={() => sync(false)}>{t('Sync now')}</Button>}>
+      <LastRound last={d.last_round} />
+      <Lan lan={w.lan} />
+      <UsbRow usb={w.usb} busy={busy} sync={() => sync(true)} />
+      {w.folder && <FolderRow f={w.folder} />}
+      <GitRow host={w.git} />
+    </Panel>
+  );
+}
+
 const revoke = (x: Device) => confirmDialog({
   title: t('Revoke {name}?', { name: x.name }), ok: t('Revoke'),
   body: <p className="soft">{t('It gets no new data from now on, and anything it sends is ignored. What it already has stays on it. To use it again, add it as a new computer.')}</p>,
@@ -162,17 +339,12 @@ function Row({ x, d }: { x: Device; d: Data }) {
 
 function Devices({ d }: { d: Data }) {
   // while a computer waits to be approved, ask again every few seconds, as Phone does for its pairing code
-  const waiting = d.waiting.length > 0;
+  const waiting = d.waiting.length > 0 || !!d.ways?.lan.window; // or a pairing window of this computer is open
   useEffect(() => {
     if (!waiting) return;
     const id = setInterval(() => void reload(), WATCH_MS);
     return () => clearInterval(id);
   }, [waiting]);
-  const folder = d.folder && (
-    <SettingsRow id="dv-folder-row" label={t('Sync folder')} value={<span data-user-content>{d.folder}</span>}
-      state={d.folder_exists ? undefined : <State s="warn" word={t('Missing')} />}
-      detail={d.folder_exists ? t('Holds public keys and encrypted files only.') : t('This computer cannot see the folder now. Plug it in, or wait for your sync tool.')} />
-  );
   return (
     <>
       <Panel title={t('Your devices')} id="dv-list" note={d.enrolled ? undefined : t('Not syncing yet')}>
@@ -182,8 +354,8 @@ function Devices({ d }: { d: Data }) {
             <Pre text={'keepfold sync setup --folder <a folder outside your notes folder>'} />
           </div>
         ) : d.devices.map((x) => <Row key={x.kid} x={x} d={d} />)}
-        {folder}
       </Panel>
+      {d.ways && <HowMeet d={d} w={d.ways} />}
       {d.enrolled ? <AddAnother d={d} /> : <JoinHere />}
     </>
   );

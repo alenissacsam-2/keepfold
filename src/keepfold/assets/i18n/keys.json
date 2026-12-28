@@ -144,6 +144,15 @@
     ],
     "plural": false
   },
+  "A Keepfold drive of another vault": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "A chat page holds your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. The chats you imported become pages too. No AI model is used. Chats in a category you set to skip are never saved.": {
     "where": [
       "app"
@@ -888,6 +897,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Also accept Tailscale or WireGuard addresses": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -4386,6 +4404,15 @@
     ],
     "plural": false
   },
+  "Drive or folder on it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Drop the file here": {
     "where": [
       "app"
@@ -6051,6 +6078,15 @@
     ],
     "plural": false
   },
+  "Git remote": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Give the path a name.": {
     "where": [
       "app",
@@ -6656,6 +6692,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "How your computers meet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -7862,6 +7907,15 @@
     ],
     "plural": false
   },
+  "Keepfold makes a Keepfold Sync folder there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}": {
     "where": [
       "app"
@@ -8521,7 +8575,25 @@
     ],
     "plural": false
   },
+  "Last sync with {name} {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Last sync {time}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Last sync {time} through {ways}": {
     "where": [
       "app"
     ],
@@ -8672,6 +8744,15 @@
     ],
     "plural": false
   },
+  "Let my other computers connect on this network": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Let the mascot fidget": {
     "where": [
       "app"
@@ -8687,6 +8768,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Let your other computers connect?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -8962,6 +9052,24 @@
     ],
     "files": [
       "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Listening": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Listening on {addresses}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -10922,6 +11030,15 @@
     ],
     "plural": false
   },
+  "Not listening": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Not measured yet: {names}. Search may find less there.": {
     "where": [
       "app"
@@ -10947,6 +11064,15 @@
     ],
     "files": [
       "src/screens/phone.tsx"
+    ],
+    "plural": false
+  },
+  "Not plugged in": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -11013,7 +11139,8 @@
     ],
     "files": [
       "src/SettingsIndex.tsx",
-      "src/screens/business.tsx"
+      "src/screens/business.tsx",
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -11685,6 +11812,15 @@
     ],
     "plural": false
   },
+  "On the new computer, choose this ID.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "On this day, a year ago": {
     "where": [
       "app",
@@ -11990,6 +12126,15 @@
     ],
     "plural": false
   },
+  "Open a pairing window": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Open a sheet": {
     "where": [
       "app"
@@ -12073,6 +12218,15 @@
     ],
     "files": [
       "src/dash/brain/Pull.tsx"
+    ],
+    "plural": false
+  },
+  "Open it for 10 minutes so a new computer on this network can ask to join.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -12911,6 +13065,15 @@
     ],
     "files": [
       "src/screens/appearance.tsx"
+    ],
+    "plural": false
+  },
+  "Plugged in ({label})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -14543,6 +14706,15 @@
     ],
     "plural": false
   },
+  "Same network": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Sat": {
     "where": [
       "app"
@@ -15318,6 +15490,7 @@
       "src/SettingsIndex.tsx",
       "src/screens/business.tsx",
       "src/screens/chat.tsx",
+      "src/screens/devices.tsx",
       "src/screens/phone.tsx"
     ],
     "plural": false
@@ -15393,6 +15566,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Set up {drive} as a sync drive.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -16845,12 +17027,48 @@
     ],
     "plural": false
   },
+  "Sync now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Sync with drive": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Sync with your devices": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/routines.tsx"
+    ],
+    "plural": false
+  },
+  "Synced with drive. Safe to unplug.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Syncthing carries this folder. See Sync between your computers in the guide.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -17524,6 +17742,15 @@
     ],
     "plural": false
   },
+  "The window stays open for {n} more minute. | The window stays open for {n} more minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": true
+  },
   "Theme": {
     "where": [
       "app",
@@ -18047,6 +18274,15 @@
     ],
     "plural": false
   },
+  "To use a private git repository, run this command.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Today": {
     "where": [
       "app"
@@ -18280,7 +18516,17 @@
       "app"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Turn on Same network above to open a pairing window.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -18393,6 +18639,15 @@
     ],
     "plural": false
   },
+  "Type the drive or a folder on it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Type the marks for at least one section.": {
     "where": [
       "app",
@@ -18427,6 +18682,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "USB drive": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -18892,6 +19156,15 @@
     ],
     "plural": false
   },
+  "Use a drive": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Use another folder for your notes": {
     "where": [
       "app"
@@ -18944,6 +19217,15 @@
     ],
     "files": [
       "src/screens/how.tsx"
+    ],
+    "plural": false
+  },
+  "Use this drive": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -20130,6 +20412,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Windows or macOS will ask once to allow Keepfold on the network. On Windows, choose Private networks only.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -21956,6 +22247,7 @@
       "app"
     ],
     "files": [
+      "src/screens/devices.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false

@@ -26,6 +26,11 @@ ROUTES = (
     ("POST", "/api/devices/pair"),
     ("POST", "/api/devices/approve"),
     ("POST", "/api/devices/revoke"),
+    ("POST", "/api/devices/sync-now"),
+    ("POST", "/api/devices/lan"),
+    ("POST", "/api/devices/lan/overlay"),
+    ("POST", "/api/devices/lan/pair-window"),
+    ("POST", "/api/devices/usb/setup"),
 )
 
 

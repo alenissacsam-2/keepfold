@@ -230,6 +230,11 @@ class Limits:
         with self._lock:
             return self._window_end > self._clock()
 
+    def window_left(self) -> float:
+        """Seconds the pairing window stays open (0 when it is shut)."""
+        with self._lock:
+            return max(0.0, self._window_end - self._clock())
+
     def guest_begin(self) -> bool:
         """A guest finished its handshake: one at a time, one attempt in 3 s, 20 per window."""
         now = self._clock()
@@ -554,6 +559,30 @@ def start_if_enabled(vault: Vault) -> Server | None:
     except (VaultError, OSError) as e:
         log.warning("lan: not listening (%s)", getattr(e, "code", type(e)))
     return _current
+
+
+def current() -> Server | None:
+    """The listener `start_if_enabled` started, or None."""
+    return _current
+
+
+def local_addresses(port: int) -> list[str]:
+    """`host:port` of this computer's addresses the gate accepts (private ranges, and the overlay
+    ranges when switched on), for show. Loopback is left out; empty if the name does not resolve."""
+    cfg = settings()
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None, type=socket.SOCK_STREAM)
+    except OSError:
+        return []
+    found = []
+    for info in infos:
+        ip = parse_address(str(info[4][0]))
+        if ip is None or ip.is_loopback or not address_ok(str(ip), cfg):
+            continue
+        text = f"[{ip}]:{port}" if ip.version == 6 else f"{ip}:{port}"
+        if text not in found:
+            found.append(text)
+    return found
 
 
 def stop() -> None:
