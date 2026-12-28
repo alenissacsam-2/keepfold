@@ -621,6 +621,67 @@ def _item(
     }
 
 
+def _question_vector(vault: Vault, text: str, meaning: bool):
+    """(unit query vector or None, model name, embedder or None) when meaning search can run."""
+    q, model, embed = None, semantic.MODEL, None
+    if (
+        meaning
+        and (embed := semantic.embedder_at(vault.root)) is not None
+        and (text or "").strip()
+        and semantic.cosine_counts(text, embed)
+    ):
+        q = semantic._rows_unit(
+            semantic.query_vector(embed, semantic.QUERY_PREFIX + text.strip())[None]
+        )[0]
+        model = semantic.model_of(embed, len(q))
+    return q, model, embed
+
+
+def _visible_items(
+    vault: Vault,
+    con,
+    scored: list[tuple],
+    *,
+    rows,
+    on: dict | None,
+    k: int,
+    viewer: str,
+    switches: dict,
+) -> list[dict]:
+    """The first `k` sorted candidates `viewer` may see, built as passages."""
+    judge, out = None, []
+    for _, key, i, cos, kw in scored:
+        if len(out) >= k:
+            break
+        r = rows[i]
+        judge = judge or _Judge(vault)
+        h = judge.hidden(
+            r,
+            lambda key=key: [
+                d for (d,) in con.execute("SELECT day FROM item_days WHERE key = ?", (key,))
+            ],
+        )
+        if h is None or not access.may_see(
+            viewer, access.Audience.LOCAL if h else access.Audience.CLOUD, "browse", switches
+        ):
+            continue
+        day = on[key] if on is not None else r["last"]
+        out.append(
+            _item(
+                vault,
+                r,
+                key=key,
+                day=day,
+                h=h,
+                cos=cos,
+                kw=kw,
+                viewer=viewer,
+                switches=switches,
+            )
+        )
+    return out
+
+
 def search(
     vault: Vault,
     text: str,
@@ -652,17 +713,7 @@ def search(
         return []
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
-    q, model, embed = None, semantic.MODEL, None
-    if (
-        meaning
-        and (embed := semantic.embedder_at(vault.root)) is not None
-        and (text or "").strip()
-        and semantic.cosine_counts(text, embed)
-    ):
-        q = semantic._rows_unit(
-            semantic.query_vector(embed, semantic.QUERY_PREFIX + text.strip())[None]
-        )[0]
-        model = semantic.model_of(embed, len(q))
+    q, model, embed = _question_vector(vault, text, meaning)
     if not want and q is None:
         return []
     with closing(store.connect(vault)) as con:
@@ -693,37 +744,9 @@ def search(
             today=today,
         )
         scored.sort()
-        judge, out = None, []
-        for _, key, i, cos, kw in scored:
-            if len(out) >= k:
-                break
-            r = rows[i]
-            judge = judge or _Judge(vault)
-            h = judge.hidden(
-                r,
-                lambda key=key: [
-                    d for (d,) in con.execute("SELECT day FROM item_days WHERE key = ?", (key,))
-                ],
-            )
-            if h is None or not access.may_see(
-                viewer, access.Audience.LOCAL if h else access.Audience.CLOUD, "browse", switches
-            ):
-                continue
-            day = on[key] if on is not None else r["last"]
-            out.append(
-                _item(
-                    vault,
-                    r,
-                    key=key,
-                    day=day,
-                    h=h,
-                    cos=cos,
-                    kw=kw,
-                    viewer=viewer,
-                    switches=switches,
-                )
-            )
-    return out
+        return _visible_items(
+            vault, con, scored, rows=rows, on=on, k=k, viewer=viewer, switches=switches
+        )
 
 
 def line(p: dict) -> str:

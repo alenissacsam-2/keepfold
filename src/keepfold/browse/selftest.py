@@ -102,9 +102,11 @@ def _digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def run(echo: Callable[[str], None] = print) -> bool:
-    """Run every check, echo one PASS/FAIL line each and a total; True when all pass."""
-    results: list[tuple[str, bool]] = []
+Check = Callable[[str, Callable[[], bool]], None]
+
+
+def _checker(results: list[tuple[str, bool]], echo: Callable[[str], None]) -> Check:
+    """A `check(name, fn)` that records and echoes one PASS/FAIL line per call."""
 
     def check(name: str, fn: Callable[[], bool]) -> None:
         try:
@@ -114,6 +116,87 @@ def run(echo: Callable[[str], None] = print) -> bool:
         results.append((name, ok))
         echo(f"{'PASS' if ok else 'FAIL'}  {name}")
 
+    return check
+
+
+def _scan_checks(check: Check, srcs: list, settings: privacy.Settings) -> list:
+    """Discovery and the counts-only scan; the scan rows."""
+    check(
+        "finds Chrome, Comet and Firefox history",
+        lambda: [s.browser for s in srcs] == ["chrome", "comet", "firefox"],
+    )
+    scan = sources.scan(srcs, settings)
+    check(
+        "scan reads every source (counts only)",
+        lambda: all("error" not in r for r in scan) and sum(r["visits"] for r in scan) == 10,
+    )
+    check(
+        "scan: the privacy filter would drop the sign-in, bank and secret rows",
+        lambda: sum(r["dropped"] for r in scan) == 3,
+    )
+    return scan
+
+
+def _import_checks(
+    check: Check, vault: Vault, srcs: list, settings: privacy.Settings, now: datetime
+) -> None:
+    """The first import: where its pages land and what must never reach the vault."""
+    root = vault.root
+    first = build.run(vault, srcs, settings, now=now)
+    check(
+        "import reads every source",
+        lambda: first.get("sources") == 3 and not first.get("sources_failed"),
+    )
+    pages = {k: v for k, v in _files(root).items() if k.startswith("browse/")}
+    check(
+        "pages written only under browse/private",
+        lambda: pages and all(k.startswith(PRIVATE_BROWSE_DIR + "/") for k in pages),
+    )
+    every = b"".join(_files(root).values())
+    check(
+        "sign-in, bank and secret rows are nowhere in the vault",
+        lambda: not any(m.encode() in every for m in DROPPED),
+    )
+    check(
+        "sensitive rows (health, adult) are on private pages only",
+        lambda: (
+            all(m.encode() in b"".join(pages.values()) for m in SENSITIVE)
+            and all(
+                privacy.filter_record(u, t, settings=settings).private
+                for u, t in (
+                    ("https://health.example.org/flu", "Flu symptoms"),
+                    ("https://www.pornhub.com/x", "video"),
+                )
+            )
+            and all(b"private: true" in v for k, v in pages.items() if k.endswith(".md"))
+        ),
+    )
+
+
+def _rebuild_checks(
+    check: Check, vault: Vault, srcs: list, *, settings: privacy.Settings, now: datetime, scan: list
+) -> None:
+    """A full rebuild matches, a dry run writes nothing, and no history file is touched."""
+    root = vault.root
+    snap = _files(root / "browse")
+    since = min((r["first"] for r in scan if r.get("first")), default=None)
+    again = build.run(vault, srcs, settings, now=now, since=since)
+    check(
+        "a second import (full rebuild) gives the same pages",
+        lambda: _files(root / "browse") == snap and again.get("days_from"),
+    )
+    whole = _files(root)
+    dry = build.run(vault, srcs, settings, now=now, since=since, dry_run=True)
+    check(
+        "--dry-run writes nothing",
+        lambda: _files(root) == whole and dry.get("private_would") == 2,
+    )
+
+
+def run(echo: Callable[[str], None] = print) -> bool:
+    """Run every check, echo one PASS/FAIL line each and a total; True when all pass."""
+    results: list[tuple[str, bool]] = []
+    check = _checker(results, echo)
     echo(
         "browse selftest: synthetic history in a temp folder; your vault and browsers are "
         "not touched"
@@ -134,63 +217,9 @@ def run(echo: Callable[[str], None] = print) -> bool:
         vault = Vault(root)
         tempfile.tempdir = str(scratch)  # the History copies land here, so we can see them go
         try:
-            check(
-                "finds Chrome, Comet and Firefox history",
-                lambda: [s.browser for s in srcs] == ["chrome", "comet", "firefox"],
-            )
-            scan = sources.scan(srcs, settings)
-            check(
-                "scan reads every source (counts only)",
-                lambda: (
-                    all("error" not in r for r in scan) and sum(r["visits"] for r in scan) == 10
-                ),
-            )
-            check(
-                "scan: the privacy filter would drop the sign-in, bank and secret rows",
-                lambda: sum(r["dropped"] for r in scan) == 3,
-            )
-            first = build.run(vault, srcs, settings, now=now)
-            check(
-                "import reads every source",
-                lambda: first.get("sources") == 3 and not first.get("sources_failed"),
-            )
-            pages = {k: v for k, v in _files(root).items() if k.startswith("browse/")}
-            check(
-                "pages written only under browse/private",
-                lambda: pages and all(k.startswith(PRIVATE_BROWSE_DIR + "/") for k in pages),
-            )
-            every = b"".join(_files(root).values())
-            check(
-                "sign-in, bank and secret rows are nowhere in the vault",
-                lambda: not any(m.encode() in every for m in DROPPED),
-            )
-            check(
-                "sensitive rows (health, adult) are on private pages only",
-                lambda: (
-                    all(m.encode() in b"".join(pages.values()) for m in SENSITIVE)
-                    and all(
-                        privacy.filter_record(u, t, settings=settings).private
-                        for u, t in (
-                            ("https://health.example.org/flu", "Flu symptoms"),
-                            ("https://www.pornhub.com/x", "video"),
-                        )
-                    )
-                    and all(b"private: true" in v for k, v in pages.items() if k.endswith(".md"))
-                ),
-            )
-            snap = _files(root / "browse")
-            since = min((r["first"] for r in scan if r.get("first")), default=None)
-            again = build.run(vault, srcs, settings, now=now, since=since)
-            check(
-                "a second import (full rebuild) gives the same pages",
-                lambda: _files(root / "browse") == snap and again.get("days_from"),
-            )
-            whole = _files(root)
-            dry = build.run(vault, srcs, settings, now=now, since=since, dry_run=True)
-            check(
-                "--dry-run writes nothing",
-                lambda: _files(root) == whole and dry.get("private_would") == 2,
-            )
+            scan = _scan_checks(check, srcs, settings)
+            _import_checks(check, vault, srcs, settings, now)
+            _rebuild_checks(check, vault, srcs, settings=settings, now=now, scan=scan)
             check(
                 "temp copies of the history files are deleted", lambda: not any(scratch.iterdir())
             )
