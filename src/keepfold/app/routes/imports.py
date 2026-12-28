@@ -212,8 +212,11 @@ class ImportsRoutes(AppHost):
             raise ValueError("tier must be one of skip, local, cloud")
         if not isinstance(path, str | None) or (not (path or "").strip() and source != "zotero"):
             raise ValueError("Paste the folder's full path.")
+        images = body.get("images", False)
+        if not isinstance(images, bool):
+            raise ValueError("images must be true or false.")
         try:  # an empty path: Zotero finds its own library
-            watch.add(self._vault(), (path or "").strip() or None, source, tier)
+            watch.add(self._vault(), (path or "").strip() or None, source, tier, images=images)
         except VaultError as e:
             raise ValueError(str(e)) from None
         return {"ok": True, "watched": self._watched()}
