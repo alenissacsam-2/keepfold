@@ -144,8 +144,22 @@ def model(name: str | None, embed, clock: list[datetime]):
     """`embed` as the model the product finds (None: words only), `name` its FUSION entry, and
     the world's clock as semantic's today. No background fill: vectors are built before each
     phase (`keepfold model build`)."""
+    from keepfold import xray
     from keepfold.events import local_day
+    from keepfold.tools.prime import SETTLE_AGAIN_DAYS
 
+    class WorldNow(datetime):
+        """X-ray rows are stamped by the real clock, which reads as "just now" to a world whose days
+        lie in the past, so prime's ask-once-per-SETTLE_AGAIN_DAYS dedupe would silence every
+        ask after the first. Stamp them one settle window before the world's clock: each prime
+        is a chat on a later day than the last (prereg/LIFEBENCH.md)."""
+
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0] - timedelta(days=SETTLE_AGAIN_DAYS + 1)
+
+    keep_now = xray.datetime
+    xray.datetime = WorldNow
     keep = (
         semantic._model_name,
         semantic._today,
@@ -161,6 +175,7 @@ def model(name: str | None, embed, clock: list[datetime]):
     try:
         yield
     finally:
+        xray.datetime = keep_now
         (
             semantic._model_name,
             semantic._today,
