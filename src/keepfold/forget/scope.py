@@ -115,7 +115,7 @@ def _claim_rows(vault: Vault, page_: str | None, cid: str) -> list[dict]:
     return rows
 
 
-def _page_hashes(note, chats_: list[dict]) -> set[str]:
+def _page_hashes(note, chats_: list[dict]) -> set[tuple[str, bytes]]:
     """What an import must not bring back of a page that goes whole (hashes, `tombstone`): its
     chats, the sha and origin an imported page's header carries, and its list lines (a month
     page's events)."""

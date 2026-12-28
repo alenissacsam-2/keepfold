@@ -60,6 +60,7 @@ import re
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -428,7 +429,7 @@ def enrol(vault: Vault, name: str) -> dict:
     return entry
 
 
-def checked_entry(entry: dict) -> dict:
+def checked_entry(entry: Any) -> dict:  # untrusted: any shape from a pending file
     """`entry` cut down to `{kid, sign_pub, seal_pub, name}` once its keys and kid agree; any
     other shape (a pending file from outside) is `invalid_argument`."""
     try:

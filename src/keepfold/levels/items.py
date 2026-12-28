@@ -8,10 +8,12 @@ that needs it."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from operator import is_
+from typing import cast
 
 from keepfold import events as _events
 from keepfold.answer_key import key_matches
@@ -151,7 +153,9 @@ class _Items:
         self.primed: set[tuple[str | None, str | None]] = set()  # (concept, day) taught/credited
         self.solved: dict[str, str] = {}  # problem id -> first day it had a correct item
         self.graded: set[tuple[str | None, str | None]] = set()  # (problem id, day) with a grade
-        self.verified: set[str] = set()  # grades a spot_check click kept (`verified_grades`)
+        self.verified: AbstractSet[str] = (
+            set()
+        )  # grades a spot_check click kept (`verified_grades`)
 
     def follow(self, obj: str | None) -> str | None:
         """The object after every remap that names it (transitive, cycle-safe)."""
@@ -181,7 +185,8 @@ class _Items:
             return None
         if kind == "grade" and ev.get("ref") in self.asks:  # grade of a registered ask item
             ev = _with_ask_fields(ev, self.asks[ev["ref"]])
-        payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+        raw = ev.get("payload")
+        payload: dict = raw if isinstance(raw, dict) else {}
         pkind = payload.get("kind") if kind == "log" else None
         if pkind not in EVIDENCE_LOG_KINDS:
             pkind = None  # touch, need, journal...: never taught, verdict or problem evidence
@@ -297,7 +302,7 @@ class _Items:
             self.touched.update((a, day) for a in item.also)
             self.primed.update((a, day) for a in item.also)
             if pid:
-                self.solved.setdefault(pid, day)
+                self.solved.setdefault(pid, cast(str, day))  # day: stamped by the server
 
 
 _share: ContextVar[dict | None] = ContextVar("keepfold_levels_share", default=None)

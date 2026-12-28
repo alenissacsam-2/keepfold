@@ -57,7 +57,7 @@ def _add(
     z: zipfile.ZipFile,
     p: Path,
     root: Path,
-    hide: set[str] = frozenset(),
+    hide: set[str] | frozenset[str] = frozenset(),
     words: tuple[str, ...] = (),
 ) -> bool:
     """Zip `p`; False when it vanished since the walk (a lock, a -journal, a sync tool's temp

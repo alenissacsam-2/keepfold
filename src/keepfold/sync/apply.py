@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import UTC, datetime
+from typing import Any
 
 from keepfold import devicekeys as dk
 from keepfold import eventclock, tombstone
@@ -35,7 +36,7 @@ _ULID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 _TS = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 
-def _valid_event(ev: object) -> bool:
+def _valid_event(ev: Any) -> bool:  # untrusted: any shape from a peer
     try:
         check_day("day", ev["day"])
         return bool(

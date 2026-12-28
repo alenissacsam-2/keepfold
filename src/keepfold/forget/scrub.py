@@ -94,7 +94,7 @@ def _write(vault: Vault, path: Path, text: str) -> None:
     vault._atomic_write(path, text)  # a vault file or a chat transcript: temp file, os.replace
 
 
-def _would(plan: list | None, store: str, path: Path, n: int | None = None) -> None:
+def _would(plan: list | None, store: str, path: Path | None, n: int | None = None) -> None:
     """A dry run's record of a place a sweep would change (`plan`, a list; None: a real run, which
     records nothing). `n`: the lines or entries that would change, None when not counted."""
     if plan is not None:

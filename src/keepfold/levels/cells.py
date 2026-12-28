@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import date
+from typing import Any
 
 from . import rating
 from .items import _Item
@@ -64,7 +65,7 @@ def _item_of(day: str, concept: str, t: tuple) -> _Item:
 # Per concept, by the chained digest of its day items: the day loop, and the FSRS card for each
 # retention. A digest names the items, so a hit is exact for any vault, state or day; it makes a
 # new day or an exam date cost no `_schedule`, and a new item cost one concept's.
-_MEMO: dict[str, dict] = {}
+_MEMO: dict[str, dict[str, Any]] = {}
 _MEMO_MAX = 8192
 
 
@@ -79,7 +80,8 @@ def _record(c: str, cell: _Cell, retention: float) -> dict:
             for k in list(_MEMO)[: _MEMO_MAX // 2]:
                 _MEMO.pop(k, None)
         per_day = _per_day(c, cell)
-        rec = _MEMO[cell.key] = {"loop": _summarise(per_day), "last": max(per_day), "sched": {}}
+        rec: dict[str, Any] = {"loop": _summarise(per_day), "last": max(per_day), "sched": {}}
+        _MEMO[cell.key] = rec
     if retention not in rec["sched"]:
         scheduler, card, lapses = rating._schedule(_per_day(c, cell), retention)
         interval = (card.due.date() - date.fromisoformat(rec["last"])).days

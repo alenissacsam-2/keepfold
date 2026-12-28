@@ -8,6 +8,7 @@ it off the pipeline. Titles and `why` lines here hold raw note text: the caller 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 
 from keepfold.events import live
@@ -38,7 +39,9 @@ _BRANCH_RE = re.compile(r"\bbranch\b\s*(?::|=|\bis\b)\s*([^.;,()\n]{1,60})", re.
 # ---- unsettled tests ----------------------------------------------------------------------
 
 
-def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = ()) -> list[dict]:
+def unsettled(
+    assessments: list[dict], today: date | str, overdue: Sequence[dict] = ()
+) -> list[dict]:
     """Tests the exam clock cannot place, so someone has to ask: non-private assessments
     (rows of assessments()) pending with no date (`why` "no date") or a past one ("date
     passed"), or `taken` on a day more than TAKEN_ASK_DAYS ago ("result not out") or with no

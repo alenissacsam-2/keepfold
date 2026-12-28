@@ -120,7 +120,7 @@ def without_words(data: bytes, words: tuple[str, ...]) -> bytes:
 EVENT_TEXT = ("question", "answer_key", "learner_answer", "summary", "payload")
 
 
-def public_events(data: bytes, hide: set[str]) -> bytes:
+def public_events(data: bytes, hide: set[str] | frozenset[str]) -> bytes:
     """An event log with the words of every event about a hidden subject (`planner.hidden`) taken
     out; the events stay, as levels fold over them. A line that is not JSON is dropped (reads skip
     it anyway, and it could hold anything)."""

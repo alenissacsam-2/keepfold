@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from keepfold import levels
+from keepfold.catalog import Catalog
 from keepfold.events import KINDS, EventLog, live, local_day
 from keepfold.levels import ConceptState
 from keepfold.planner.assessments import (
@@ -119,7 +120,7 @@ class _Plan:
     """What one `today` call reads, shared by its lanes."""
 
     vault: object
-    catalog: object
+    catalog: Catalog
     states: dict
     day: date
     private: set[str]  # no lane may show a private subject
@@ -498,7 +499,8 @@ def _attempt_days(events, pcs: dict) -> dict[str, str]:
 def _problem_of(ev: dict) -> str | None:
     """The problem an event lands on: its `object`, else its `problem` field.
     shortcut: a remap of a problem id is not followed here, upgrade if remaps grow past rare use."""
-    payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    raw = ev.get("payload")
+    payload: dict = raw if isinstance(raw, dict) else {}
     obj = ev.get("object")
     if isinstance(obj, str) and obj.startswith("problem:"):
         return obj.removeprefix("problem:")
