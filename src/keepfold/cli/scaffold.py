@@ -213,9 +213,12 @@ def _own_data_folder(root: Path, created: bool) -> None:
     """A stamped vault gets its folder for this computer's own data (keepfold.localstate_move):
     a new vault has no stores, so that is all it takes and they never sit in the vault folder. An
     adopted folder goes through the automatic trigger (which leaves a source checkout alone).
-    Silent, and never a reason for `init` to fail: the next start tries again."""
+    Silent, and never a reason for `init` to fail: the next start tries again. A pinned run (the
+    team server's spaces, the evals) keeps its stores in the vault: nothing goes to ~/.keepfold."""
     from keepfold import localstate_move
 
+    if taint.is_pinned():
+        return
     try:
         (localstate_move.ensure if created else localstate_move.auto)(root)
     except Exception:  # noqa: BLE001  (the data stays in the vault folder, which is always safe)
