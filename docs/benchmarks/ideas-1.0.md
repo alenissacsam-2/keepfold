@@ -105,11 +105,6 @@ decompresses it), Anki's .apkg, and the Ollama zip unpack. Not covered by a bomb
 filter, so escapes are refused, but there is no size cap); COGX stops at its own total cap and
 reports "truncated" rather than refusing.
 
-# Ideas 1.0: experiment results
-
-One section per idea id. Each section names its pre-registration in `docs/benchmarks/prereg/`, the bar
-copied from the source, the measured numbers against the bar, and the verdict.
-
 ## X2.14: real tokens of the Hindi and Malayalam prime
 
 Pre-registration: `docs/benchmarks/prereg/X2.14.md`. Bar: "Indic prime stays under 1.5x the English token
