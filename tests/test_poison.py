@@ -328,7 +328,11 @@ def test_as_me_says_where_a_person_page_and_a_voice_sample_came_from(root):
     async def body(call):
         p = await call(
             "keepfold_add",
-            {"kind": "person", "title": "Dr Lee", "fields": {"relation": "professor", "private": False}},
+            {
+                "kind": "person",
+                "title": "Dr Lee",
+                "fields": {"relation": "professor", "private": False},
+            },
         )
         await call(
             "keepfold_patch",
