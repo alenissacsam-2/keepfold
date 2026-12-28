@@ -802,3 +802,54 @@ provable here, so the old stamp is not in `FOLDS_SAME` and stores re-derive once
 
 Overall L27 verdict: prompts PASS; latency PRELIMINARY PASS (decisive run tonight); battery FAIL
 for the search-time drain until a guard lands.
+
+## SCALE2: does the 2k to 10k collapse survive realistic distractors? Borderline: about -0.03 nDCG@10, 40% of the salad loss
+
+Follow-up to X2.15 (L11). Pre-registration: prereg/SCALE2.md (committed before any score; the bars are X2.15's,
+unchanged). Scripts: scripts/exp_scale_recall.py (new `flores` arm), scripts/exp_scale_trace.py. CPU only, Idle,
+shipped weighted fusion, limit 10, 1,018 fixture docs planted at both sizes, n = 687 dev questions, 85 no-answer.
+
+Distractors: FLORES-200 dev and devtest (Wikinews, Wikijunior and Wikivoyage prose; official Meta tarball, 25.6 MB,
+sha256 b8b0b767...11f6, no login; CC BY-SA 4.0; test use only, stored outside the repo, nothing of it is committed).
+Per language, 3 to 6 consecutive sentences make a note (mean 82 words, twice the salad length); 32 of the fixture's
+39 language groups are covered, drawn uniformly; the 2k set is a prefix of the 10k set.
+
+| model | pages | hit@5 | Gold@1 | nDCG@10 | Empty |
+|---|---|---|---|---|---|
+| bm25 | 2,000 | 0.747 | 0.645 | 0.678 | 0.000 |
+| bm25 | 10,000 | 0.716 | 0.624 | 0.649 | 0.000 |
+| bge-small | 2,000 | 0.728 | 0.652 | 0.670 | 0.041 |
+| bge-small | 10,000 | 0.703 | 0.623 | 0.640 | 0.029 |
+
+Decisive line, 10k minus 2k, against the X2.15 bars (nDCG@10 down over 0.03, or Gold@1 down 0.05 or more, or Empty
+down over 0.15):
+
+| model | nDCG@10 | Gold@1 | Empty | verdict |
+|---|---|---|---|---|
+| bm25 | -0.0293 | -0.0204 | 0.000 | no collapse (0.0007 inside the nDCG bar) |
+| bge-small | -0.0306 | -0.0291 | -0.012 | nDCG bar missed by 0.0006 (collapse by the letter); Gold@1 and Empty pass |
+| salad, X2.15 (for scale) | -0.074 / -0.067 | -0.067 / -0.073 | | collapse |
+
+Verdict: with realistic distractors the loss is real but about 40% of the salad loss, and it sits on the bar line.
+The word-salad result overstated it (worst case, as flagged). Neither model loses Gold@1 near 0.05 and the cosine
+floor holds (Empty flat for bm25, down 0.012 for bge-small, bar 0.15). Both nDCG@10 drops are within 0.001 of the
+0.03 bar, and with 687 questions (no per-question scores kept, so no paired CI) they cannot be told from it:
+call it a mild degradation at the bar, not the L11 collapse. The task brief's looser bar (nDCG@10 within 0.05) passes.
+Latency p50 grows 18 to 52 ms (bm25) and 42 to 92 ms (bge-small) from 2k to 10k.
+
+Trace (bm25, `exp_scale_trace.py`, all 15 questions whose gold page was the top hit at 2k and is not at 10k; 10
+sampled and read): 13 of 15 are outranked by a distractor, and the winner is about 3x longer than the gold page
+(median 69 against 22 words) and holds the same number of query terms (median 1 each; whitespace and prefix match,
+so approximate). In 6 of the 10 sampled the gold has a raw FTS5 BM25 and the winner's is above it: a long note with
+several hits on one prefix-matched term beats a short note, and more pages means more such notes. In 3 of the 10
+(romanised bn and ne, and a Kannada query) the gold has raw BM25 0 and is found only by the phonetic arm, whose
+hit is then displaced. In 1 (ta) the gold has the higher BM25 and loses in the fusion. The
+best-hit scaling (keyword_arm.py:302-313) only rescales, so it changes no order by itself; it lowers the gold's
+scaled score when a distractor becomes the best hit.
+
+Proposed smallest fix (not built; separate task): weight a keyword hit by the share of the query's terms the page
+holds, so one hit on a single prefix term no longer beats a page holding three. Expected effect (an estimate: it helps
+the 1 to 2 sampled losses where the winner holds clearly fewer terms than the gold, and none of the
+phonetic-only golds): about +0.005 nDCG@10 at 10k, well under the 0.03 lost. Not worth building for
+this alone; the loss is ordinary lexical competition at scale. Limits: FLORES is news and travel prose, not study notes; the held-term
+counts are rough; no per-question significance test; Chinese notes count whitespace words (about 250 per note).
