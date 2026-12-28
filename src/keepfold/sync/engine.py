@@ -88,6 +88,7 @@ def _round(vault: Vault, folder: Path, send: bool) -> Report:
     _write_acks(vault, folder, me, state, devs)
     _settle_vault(vault, state, mark, report)
     if send:
+        _mend(vault, folder, state, me, devs)
         _send(vault, folder, state, me=me, live=live, report=report)
     _prune(vault, folder, me, devs, report)
     state["last_ok"] = time.time()
@@ -138,31 +139,63 @@ def know(vault: Vault, kid: str) -> None:
 
 
 def _receive(vault: Vault, folder: Path, state: dict, kid: str, *, me: str, report: Report) -> None:
-    """Apply device `kid`'s bundles above the last applied one, in order (step 3)."""
+    """Apply device `kid`'s bundles above the last applied one, in order (step 3). A bundle that
+    must wait is looked past, not stopped at: a catch-up (`_mend`) that follows the gap chains from
+    the last bundle applied, and then the wait is no problem."""
+    held = _bundles(vault, folder, state, kid, me=me, report=report)
+    if held is not None:
+        if held:
+            report.problems.append(held)
+        else:
+            report.waiting += 1
+
+
+def _bundles(
+    vault: Vault, folder: Path, state: dict, kid: str, *, me: str, report: Report
+) -> str | None:
+    """The loop of `_receive`: what is left holding it back at the end (None: nothing; "": a
+    bundle still to come; text: a bundle skipped)."""
+    held = None
     for seq in relay.bundle_seqs(folder, kid):
         if seq <= state["peers"].get(kid, 0):
             continue
         try:
-            got = bundle.open_bundle(vault, folder, kid, seq, me)
-            if got is None:  # sealed before this device was on the list
+            got, ahead = _open(vault, folder, kid, seq, me=me, last=state["peers"].get(kid, 0))
+            if got is None or ahead:  # not sealed to this device, or it names a bundle not here yet
+                held = _wait(folder, kid, ahead) if ahead and held is None else held
                 continue
-            last = state["peers"].get(kid, 0)
-            if got.prev.get(me, 0) > last:
-                _wait(folder, kid, got.prev[me], report)
-                return
-            if got.prev.get(me, 0) < last:
-                raise VaultError("bundle_replay", "A bundle repeats one already applied.")
             counts = _apply(vault, state, got)
         except VaultError as e:
             said = f" ({e})" if e.code == "clock_ahead" else ""  # its fix is the person's to do
             report.problems.append(f"{kid}/{seq}: {e.code}{said}")
-            return
-        state["peers"][kid] = seq
-        state["clock_held"].pop(kid, None)
-        state["resolve"] = state["resolve"] or counts["conflict"] > 0  # owed until it ran
-        st.save(vault, state)
-        crashpoint.point()
-        _count(report, counts)
+            return held
+        held = None
+        _applied(vault, state, kid, seq, counts=counts, report=report)
+    return held
+
+
+def _open(
+    vault: Vault, folder: Path, kid: str, seq: int, *, me: str, last: int
+) -> tuple[bundle.Bundle | None, int]:
+    """(the bundle, the number of the earlier bundle it names when that is not applied yet, else 0).
+    No bundle: it was sealed before this device was on the list. A replay is refused."""
+    got = bundle.open_bundle(vault, folder, kid, seq, me)
+    named = got.prev.get(me, 0) if got else 0
+    if got and named < last:
+        raise VaultError("bundle_replay", "A bundle repeats one already applied.")
+    return got, (named if named > last else 0)
+
+
+def _applied(
+    vault: Vault, state: dict, kid: str, seq: int, *, counts: dict, report: Report
+) -> None:
+    """Record bundle `seq` of `kid` as applied: the commit point of that bundle."""
+    state["peers"][kid] = seq
+    state["clock_held"].pop(kid, None)
+    state["resolve"] = state["resolve"] or counts["conflict"] > 0  # owed until it ran
+    st.save(vault, state)
+    crashpoint.point()
+    _count(report, counts)
 
 
 def _apply(vault: Vault, state: dict, got: bundle.Bundle) -> dict:
@@ -174,13 +207,11 @@ def _apply(vault: Vault, state: dict, got: bundle.Bundle) -> dict:
         raise VaultError("unexpected_error", type(e).__name__) from e
 
 
-def _wait(folder: Path, kid: str, named: int, report: Report) -> None:
-    """A bundle names a bundle `named` of `kid` this device has not applied: still to come, or here
-    and skipped (its unsigned header said it was not for this device): that is a problem."""
-    if named in relay.bundle_seqs(folder, kid):
-        report.problems.append(f"{kid}/{named}: bundle_skipped")
-    else:
-        report.waiting += 1
+def _wait(folder: Path, kid: str, named: int) -> str:
+    """A bundle names a bundle `named` of `kid` this device has not applied: still to come (""), or
+    here and skipped (its unsigned header said it was not for this device): that is a problem
+    (its text)."""
+    return f"{kid}/{named}: bundle_skipped" if named in relay.bundle_seqs(folder, kid) else ""
 
 
 def _count(report: Report, counts) -> None:
@@ -233,7 +264,8 @@ def _send(
         pages.settle_all(state)
         _settle_events(state, marks)
         return
-    if fresh := [k for k in live if k != me and k not in state["last_to"]]:
+    redo = state["catchup"]
+    if fresh := [k for k in live if k != me and (k not in state["last_to"] or k in redo)]:
         everything = pages.pending(vault, state, tombstone.read(vault), everything=True)
         _emit(
             vault,
@@ -245,6 +277,7 @@ def _send(
             what=(events, everything),
             report=report,
         )
+        state["catchup"] = []
     todo_events = [e for e in events if e["id"] in unsettled and e["id"] not in state["ev_recent"]]
     todo_pages = pages.pending(vault, state, tombstone.read(vault))
     _emit(
@@ -349,6 +382,50 @@ def _adopt_own(vault: Vault, folder: Path, state: dict, me: str, devs: list[dict
         crashpoint.point()
 
 
+def _mend(vault: Vault, folder: Path, state: dict, me: str, devs: list[dict]) -> None:
+    """A live device that has not applied a bundle of mine addressed to it, when that bundle is gone
+    from the folder (a sync tool, a full drive, a person removed it) or its unsigned header `to`
+    was edited to leave the device out, would wait for it for good. That device gets a catch-up
+    (`_send`): everything, chained from its last acked bundle; receivers add events by id, so a
+    repeat is safe. Each loss is mended once: `mend[kid]` is the last bundle number the catch-up
+    covers. Shortcut: a deleted page is not in a catch-up (`pages.pending`)."""
+    acks = {
+        k: bundle.read_acks(folder, k, devs).get(me, 0)
+        for d in devs
+        if d["revoked_at"] is None and (k := d["kid"]) != me and k in state["last_to"]
+    }
+    floor = {k: max(a, state["mend"].get(k, 0)) for k, a in acks.items()}
+    open_ = {k: f for k, f in floor.items() if state["last_to"][k] > f}
+    if not open_:
+        return
+    own = {}  # seq -> (bundle, header `to`); bundle None: the header leaves this device out
+    for seq in relay.bundle_seqs(folder, me):
+        if seq > min(open_.values()):
+            try:
+                own[seq] = (bundle.open_bundle(vault, folder, me, seq, me), _to(folder, me, seq))
+            except VaultError:  # damaged: `_adopt_own` and the next send deal with it
+                continue
+    for kid, f in open_.items():
+        if _lost(kid, f, state["last_to"][kid], own):
+            state["last_to"][kid] = acks[kid]  # the catch-up chains from what it applied
+            state["mend"][kid] = state["seq"]
+            state["catchup"] = sorted({*state["catchup"], kid})
+    st.save(vault, state)
+
+
+def _lost(kid: str, floor: int, last_to: int, own: dict) -> bool:
+    """Is a bundle of mine above `floor` that `kid` should apply gone (nothing in the folder is for
+    it, or the first one that is names an earlier one) or hidden from it (its header `to` leaves
+    `kid` out)? `own` is {seq: (bundle or None, header `to`)}; `last_to`: the last sent to `kid`."""
+    mine = [(b, hint) for s, (b, hint) in sorted(own.items()) if s > floor]
+    sent = [b for b, _ in mine if b is None or kid in b.to]
+    if any(kid not in hint and (b is None or kid in b.to) for b, hint in mine):
+        return True
+    if not sent:
+        return last_to > floor
+    return sent[0] is not None and sent[0].prev.get(kid, 0) > floor
+
+
 # ---- pruning -----------------------------------------------------------------------------------
 
 
@@ -357,6 +434,7 @@ def _prune(vault: Vault, folder: Path, me: str, devs: list[dict], report: Report
     and the bundles of a revoked device (they are refused anyway)."""
     live = {d["kid"] for d in devs if d["revoked_at"] is None}
     acks = {k: bundle.read_acks(folder, k, devs).get(me, 0) for k in live if k != me}
+    _drop_snapshots(folder, live - {me}, devs)
     for seq in relay.bundle_seqs(folder, me):
         try:  # the signed `to` inside, not the header's hint: anyone with the folder can edit that
             own = bundle.open_bundle(vault, folder, me, seq, me)
@@ -370,6 +448,14 @@ def _prune(vault: Vault, folder: Path, me: str, devs: list[dict], report: Report
             for seq in relay.bundle_seqs(folder, d["kid"]):
                 relay.bundle_path(folder, d["kid"], seq).unlink(missing_ok=True)
     crashpoint.point()
+
+
+def _drop_snapshots(folder: Path, kids: set[str], devs: list[dict]) -> None:
+    """The first copy of a device that has joined (it acked) is not kept: it is the whole vault."""
+    for kid in kids:
+        if bundle.read_acks(folder, kid, devs):
+            for name in (relay.SNAPSHOT, relay.SNAPSHOT_SIG):
+                (relay.device_dir(folder, kid) / name).unlink(missing_ok=True)
 
 
 # ---- what the app and doctor show ----------------------------------------------------------------

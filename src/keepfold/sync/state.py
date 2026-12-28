@@ -21,6 +21,9 @@ never page or event text.
     clock_held   {kid: {seq, text}} the bundle of that device held for its clock ("400 days" ahead)
     clock_ok     {kid: seq} bundles of that device up to this number are let through despite
                  their clock (`keepfold sync accept-clock`); a later one is held again
+    mend         {kid: seq} a bundle of mine that device was missing was mended by a catch-up
+                 that covers every bundle up to this number (`engine._mend`)
+    catchup      [kid] devices that get a catch-up though they are not new (`engine._mend`)
 """
 
 from __future__ import annotations
@@ -62,6 +65,8 @@ def blank() -> dict:
         "resolve": False,
         "clock_held": {},
         "clock_ok": {},
+        "mend": {},
+        "catchup": [],
     }
 
 
