@@ -1,0 +1,37 @@
+{
+  "now": "2026-12-28",
+  "pages": [
+    {"title": "Kubernetes rollout", "day": "2026-12-27", "summary": "Staged rollout of the new cluster."},
+    {"title": "Sourdough starter log", "day": "2026-12-26", "summary": "Feeding times and rise."},
+    {"title": "Violin practice schedule", "day": "2026-12-27", "summary": "Thirty minutes on scales."},
+    {"title": "Tax return checklist", "day": "2026-12-26", "summary": "Receipts and forms to collect."},
+    {"title": "Podcast ideas", "day": "2026-12-25", "summary": "Episode list for January."},
+    {"title": "Kubernetes basics", "day": "2026-11-02", "summary": "Pods, services and deployments."},
+    {"title": "Sourdough hydration", "day": "2026-11-02", "summary": "Water ratio for the loaf."},
+    {"title": "Violin scales", "day": "2026-11-02", "summary": "Major and minor keys."},
+    {"title": "Tax deadlines 2025", "day": "2026-11-02", "summary": "Filing dates for last year."},
+    {"title": "Gardening calendar", "day": "2026-11-02", "summary": "Planting months."}
+  ],
+  "prompts": [
+    {"prompt": "kubernetes rollout", "expect_lately": []},
+    {"prompt": "how do I roll out kubernetes", "expect_lately": []},
+    {"prompt": "sourdough starter", "expect_lately": []},
+    {"prompt": "my sourdough starter is slow", "expect_lately": []},
+    {"prompt": "violin practice", "expect_lately": []},
+    {"prompt": "violin schedule for this week", "expect_lately": []},
+    {"prompt": "tax return", "expect_lately": []},
+    {"prompt": "what do I need for the tax return checklist", "expect_lately": []},
+    {"prompt": "podcast ideas", "expect_lately": []},
+    {"prompt": "more podcast ideas for the show", "expect_lately": []},
+    {"prompt": "kubernetes basics", "expect_lately": []},
+    {"prompt": "sourdough hydration ratio", "expect_lately": []},
+    {"prompt": "violin scales", "expect_lately": []},
+    {"prompt": "tax deadlines", "expect_lately": []},
+    {"prompt": "gardening calendar for spring", "expect_lately": []},
+    {"prompt": "what should I study today", "expect_lately": []},
+    {"prompt": "python list comprehension", "expect_lately": []},
+    {"prompt": "explain recursion", "expect_lately": []},
+    {"prompt": "exam plan", "expect_lately": []},
+    {"prompt": "hello", "expect_lately": []}
+  ]
+}
