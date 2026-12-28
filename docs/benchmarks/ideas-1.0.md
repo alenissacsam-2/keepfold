@@ -32,7 +32,7 @@ Verdict: PASS on all three lines, with the real embedder not measured and Linked
 
 Pre-registration: `docs/benchmarks/prereg/E2-6.md` (commit `ff7325e7`, before any score).
 
-Data: owner read-only copies of `D:/LearnerVault/.keepfold/primed-served.json` (11 sessions) and
+Data: owner read-only copies of `.keepfold/primed-served.json` (11 sessions) and
 `xray.jsonl` (573 rows), copied to a scratch folder and deleted after the run. Counts only; no ids,
 session ids or text are recorded here. No browse/, private/, inbox or raw history was read.
 
