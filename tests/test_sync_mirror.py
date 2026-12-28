@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from sync_world import commit, pages, pair
+from sync_world import commit, exchange, pages, pair
 from test_devicekeys import Device
 
 from keepfold import devicekeys as dk
@@ -421,16 +421,65 @@ def test_pending_entries_travel_until_the_device_is_on_the_list(net, tmp_path):
     stage, carrier = tmp_path / "stage", tmp_path / "carrier"
     with net.w.on("a"):
         relay.publish_list(stage, dk.list_records(net.w.vault("a")))
-    with Device(tmp_path / "homeD").on():
+    new = Device(tmp_path / "homeD")
+    with new.on():
         asked = pairing.request(stage, "Tablet")
     kid = asked["entry"]["kid"]
     assert carry(net, "a", stage, carrier).copied == 1
     assert (carrier / "pending" / f"{kid}.json").exists()
     assert carry(net, "a", stage, carrier).copied == 0
+    typed = exchange(net.w.dev["a"], net.w.vault("a"), stage, new, stage, kid)
     with net.w.on("a"):
-        pairing.approve(net.w.vault("a"), stage, kid, asked["code"])
+        pairing.approve(net.w.vault("a"), stage, kid, typed)
     report = carry(net, "a", stage, carrier)
     assert not (carrier / "pending" / f"{kid}.json").exists() and report.deleted == 1
+
+
+def test_pairing_challenges_and_reveals_are_relay_names_and_carried_by_the_same_rules(
+    net, tmp_path
+):
+    assert classify(f"pending/{KID}.challenge.json").kind == "challenge"
+    assert classify(f"pending/{KID}.reveal.json").kind == "reveal"
+    for bad in (
+        f"pending/{KID}.other.json",
+        f"pending/{KID}.challenge.json.bak",
+        "pending/x.reveal.json",
+    ):
+        assert classify(bad) is None
+    h = "ab" * 32
+    chal = json.dumps({"v": 2, "from": KID, "commit": h, "nonce": h, "at": "2026-12-28T10:00:00Z"})
+    rev = json.dumps({"v": 2, "commit": h, "r": h, "at": "2026-12-28T10:00:01Z"})
+    src = DictSource(
+        {
+            f"pending/{KID}.challenge.json": chal.encode(),
+            f"pending/{KID}.reveal.json": rev.encode(),
+            f"pending/{KID[::-1]}.challenge.json": b'{"nonce": "zz"}',  # damaged: refused
+        }
+    )
+    dst = tmp_path / "d"
+    with net.w.on("a"):
+        report = merge(net.w.vault("a"), src, dst, me=net.kid["a"], dst_is_mine=True)
+    assert report.copied == 2 and report.refused == 1
+    assert (dst / "pending" / f"{KID}.challenge.json").read_text("utf-8") == chal
+
+
+def test_a_request_that_starts_over_replaces_its_older_copy_but_never_the_reverse(net, tmp_path):
+    h, dst = "ab" * 32, tmp_path / "d"
+    doc = lambda at, nonce: json.dumps(  # noqa: E731
+        {"v": 2, "from": KID, "commit": h, "nonce": nonce, "at": at}
+    ).encode()
+    old, new = doc("2026-12-28T10:00:00Z", "11" * 32), doc("2026-12-28T10:05:00Z", "22" * 32)
+    path = f"pending/{KID}.challenge.json"
+
+    def run(data):
+        with net.w.on("a"):
+            return merge(
+                net.w.vault("a"), DictSource({path: data}), dst, me=net.kid["a"], dst_is_mine=True
+            )
+
+    assert run(old).copied == 1
+    assert run(new).copied == 1 and (dst / path).read_bytes() == new
+    assert run(old).copied == 0 and (dst / path).read_bytes() == new
 
 
 def test_a_damaged_pending_entry_is_refused(net, tmp_path):
@@ -624,9 +673,20 @@ def test_pairing_a_new_computer_through_a_drive_with_no_shared_folder(net, tmp_p
         asked = pairing.request(stage, "Tablet")
     on_new(stage, carrier)  # the request reaches the drive
     assert (carrier / "pending" / f"{asked['entry']['kid']}.json").exists()
+    kid = asked["entry"]["kid"]
     pull(net, "a", carrier)
     with net.w.on("a"):
-        pairing.approve(net.w.vault("a"), net.rel["a"], asked["entry"]["kid"], asked["code"])
+        pairing.challenge(net.w.vault("a"), net.rel["a"], kid)
+    push(net, "a", carrier)  # the challenge reaches the drive
+    on_new(carrier, stage)
+    assert (carrier / "pending" / f"{kid}.challenge.json").exists()
+    with new.on():
+        typed = pairing.code(stage)["code"]
+    on_new(stage, carrier)  # the reveal reaches the drive
+    pull(net, "a", carrier)
+    assert (net.rel["a"] / "pending" / f"{kid}.reveal.json").exists()
+    with net.w.on("a"):
+        pairing.approve(net.w.vault("a"), net.rel["a"], kid, typed)
     push(net, "a", carrier)  # the approval and the snapshot reach the drive
     on_new(carrier, stage)
     with new.on():

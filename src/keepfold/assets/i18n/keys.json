@@ -6717,6 +6717,15 @@
     ],
     "plural": false
   },
+  "If the other computer has not updated Keepfold, update it, then try again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Ignored": {
     "where": [
       "app"
@@ -11702,15 +11711,6 @@
     ],
     "files": [
       "src/screens/phone.tsx"
-    ],
-    "plural": false
-  },
-  "On {name}, open Devices in Keepfold and type this code. Keep it to yourself until then.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -18412,6 +18412,15 @@
     ],
     "plural": false
   },
+  "Type this code only on {name}, in Devices in Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Typical wait: {wait}.": {
     "where": [
       "app"
@@ -19203,6 +19212,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for {name} to show its code…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for {name}. On it, open Devices in Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },
@@ -23096,6 +23123,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "{name} asked in an older way that is not safe any more. Update Keepfold on it, then ask again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },

@@ -23,6 +23,7 @@ from _web_shell_helpers import (  # noqa: F401  (url and live are fixtures)
     url,
     wait,
 )
+from sync_world import exchange
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_devicekeys import Device
 
@@ -128,10 +129,14 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
 ):
     asked = ask(world)
     kid, field = asked["entry"]["kid"], f"#dv-code-{asked['entry']['kid']}"
+    # the first computer has answered and the new one has shown its code (the page asks the same
+    # request again on its own, and gets the same answer)
+    code = exchange(
+        world["a"], Vault(world["vault"]), world["relay"], world["b"], world["relay"], kid
+    )
     shown = dk.label(
         kid
     )  # the list and relay carry device-<hash> labels; "Phone" stays on the phone
-    wrong = "000000" if asked["code"] != "000000" else "111111"
     with world["a"].on():
         out = run_page(
             tmp_path,
@@ -145,14 +150,8 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
                 typ(field, "12"),
                 press("#dv-add", "Add this computer"),
                 wt(f"document.querySelector('{field}-e').textContent.includes('6 digits')"),
-                typ(field, wrong),
-                press("#dv-add", "Add this computer"),
-                wt(
-                    f"document.querySelector('{field}-e').textContent.length > 0 && !document.querySelector('{field}-e').textContent.includes('6 digits')",
-                    10000,
-                ),
                 ev(f"document.querySelector({json.dumps(field)}).getAttribute('aria-invalid')"),
-                typ(field, asked["code"]),
+                typ(field, code),
                 press("#dv-add", "Add this computer"),
                 until(toast(f"Added {shown}."), 15000),
                 until(
@@ -173,8 +172,6 @@ def test_a_second_computer_is_added_with_its_code_listed_and_revoked_after_a_con
             init=[STUB],
         )
         listed = dk.devices(Vault(world["vault"]))
-    # the browser logs the wrong code's 400 (the one refusal this test makes)
-    out["errors"] = [e for e in out["errors"] if "/api/devices/approve" not in e]
     clean(out)
     h1, label, first, invalid, second, title, no_button = (
         out["vals"][i] for i in (2, 3, 4, 5, 8, 10, 13)
@@ -211,18 +208,20 @@ def test_a_new_computer_shows_a_code_that_the_first_one_accepts(tmp_path, url, l
                 ),  # no folder typed: said under the field
                 typ("#dv-folder", str(folder)),
                 press("#dv-join", "Show code"),
-                until("!!document.querySelector('#dv-shown .dv-code')", 10000),
-                ev("document.querySelector('#dv-shown .dv-code').textContent"),
+                until("!!document.querySelector('#dv-shown')", 10000),
                 ev("document.querySelector('#dv-shown').textContent"),
+                ev("!!document.querySelector('#dv-shown .dv-code')"),
             ],
             init=[STUB],
         )
         kid = dk.my_kid()
     clean(out)
-    code, text = out["vals"][-2:]
-    assert len(code) == 6 and dk.label(kid_a) in text and "keepfold devices join" in text
+    text, has_code = out["vals"][-2:]
+    assert "Waiting for" in text and dk.label(kid_a) in text and "keepfold devices join" in text
+    assert has_code is False  # no code until the first computer has answered
+    typed = exchange(a, Vault(first), folder, b, folder, kid)
     with a.on():
-        assert pairing.approve(Vault(first), folder, kid, code)["kid"] == kid
+        assert pairing.approve(Vault(first), folder, kid, typed)["kid"] == kid
 
 
 # ---- screenshots, for the owner (not run unless KEEPFOLD_SHOTS names a folder) ----
@@ -231,9 +230,13 @@ def test_a_new_computer_shows_a_code_that_the_first_one_accepts(tmp_path, url, l
 def _crowd(w, tmp_path):
     """Laptop (this), Phone (paired, has synced), Old tablet (revoked) and Tablet (waiting for its code)."""
     for name in ("Phone", "Old tablet"):
-        asked = ask(w, name, Device(tmp_path / f"home-{name}"))
+        dev = Device(tmp_path / f"home-{name}")
+        asked = ask(w, name, dev)
+        typed = exchange(
+            w["a"], Vault(w["vault"]), w["relay"], dev, w["relay"], asked["entry"]["kid"]
+        )
         with w["a"].on():
-            pairing.approve(Vault(w["vault"]), w["relay"], asked["entry"]["kid"], asked["code"])
+            pairing.approve(Vault(w["vault"]), w["relay"], asked["entry"]["kid"], typed)
         if name == "Old tablet":
             with w["a"].on():
                 pairing.revoke(Vault(w["vault"]), w["relay"], asked["entry"]["kid"])
