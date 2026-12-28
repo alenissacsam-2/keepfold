@@ -165,7 +165,7 @@ class ReviewClicks(ToolHost):
             new, moved["id"] = claims.move_to_past(
                 t, nid, target, day, moved["line"], until, link=kept[0]["id"] if kept else None
             )
-            if pending is not None:
+            if pending is not None and moved["line"] is not None:  # a revise always has its line
                 pending.shas = {moved["id"]: claims.line_sha(moved["line"])}
             return new
 
@@ -178,13 +178,13 @@ class ReviewClicks(ToolHost):
     ) -> str | None:
         """`line`, a revise's new wording, with ` (since DAY)` when it replaces the live claim
         `target` of page `text`: the day what it replaces began, or the day it closed (`until`)."""
+        if line is None:  # a retire: nothing replaces the claim
+            return None
         old = next(
             (
                 r
                 for r in claims.parse(nid, text)
-                if line is not None
-                and r["id"] == target.strip().lstrip("^")
-                and r["status"] == "live"
+                if r["id"] == target.strip().lstrip("^") and r["status"] == "live"
             ),
             None,
         )

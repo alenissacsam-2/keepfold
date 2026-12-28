@@ -330,7 +330,7 @@ class Served(EngineHost):
                     self.vault, self.catalog, self.index, hide, semantic._embedder
                 )
                 cid, made = linker.link(clean, matched, text, parent, weak=weak_why)
-            if made:
+            if made and cid is not None:  # a created concept always has its id
                 self._put_in_space("concept", cid)  # a concept a log made is in the app's space
                 self.sessions.note(
                     "added",

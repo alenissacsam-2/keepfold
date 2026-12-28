@@ -255,8 +255,8 @@ class Engine:
     def _put_in_space(self, kind: str, nid: str) -> None:
         """Put the page just created in the first space of the app limited to some spaces that
         made it; nothing for the owner's clicks or an app no rule names."""
-        if self._narrowed():
-            self.vault.set_space(kind, nid, spaces.first(self.vault, self.sessions.client))
+        if self._narrowed() and (space := spaces.first(self.vault, self.sessions.client)):
+            self.vault.set_space(kind, nid, space)
 
     def _narrowed(self) -> bool:
         """Is this MCP client narrowed to some spaces (keepfold.spaces)? Never the owner's own
@@ -382,10 +382,10 @@ class Engine:
                 self._bind_session(perm, label)
             self.catalog = Catalog.load(self.vault)
             marked = self._is_keyed_write(name, kwargs, key)
-            if marked and (replay := self._keyed(key, label)) is not None:
+            if marked and key is not None and (replay := self._keyed(key, label)) is not None:
                 return replay
             out = fn(**kwargs)
-            if marked and "error" not in out:  # the key outlives a restart
+            if marked and key is not None and "error" not in out:  # the key outlives a restart
                 self._record_keyed(label, out, key)
             self._expose_and_lease(name, kwargs)
         except VaultError as e:
@@ -478,7 +478,7 @@ class Engine:
         out = {"error": e.code, "message": str(e)}
         if e.code == "unknown_concept":  # where a new concept can go (dogfood r4 #10)
             out["message"] += " " + self.catalog.area_hint()
-        if getattr(e, "did_you_mean", None):
+        if e.did_you_mean:
             out["did_you_mean"] = list(e.did_you_mean)
         out["next"] = ERROR_NEXT.get(e.code, "Fix the call as the message says and retry.")
         return out

@@ -163,9 +163,12 @@ class TidyTools(ToolHost):
                 n = None
             if n is not None and is_private(n):
                 return None
-            if e is None and n is None:
+            if e is not None:
+                title = e.title
+            elif n is not None:
+                title = str(n.fields.get("title") or id)
+            else:
                 return None
-            title = e.title if e else str(n.fields.get("title") or id)
             tags = n.fields.get("tags") if n is not None else None
             return title, [str(t) for t in tags] if isinstance(tags, list) else []
 
@@ -364,9 +367,9 @@ class TidyTools(ToolHost):
         try:
             self.vault._mutate(
                 self.vault.path_for("me", r["page"]),
-                lambda t: claims.move_to_past(t, r["page"], r["id"], day, link=keep and keep["id"])[
-                    0
-                ],
+                lambda t: claims.move_to_past(
+                    t, r["page"], r["id"], day, link=keep["id"] if keep else None
+                )[0],
             )
         except VaultError:
             return False
@@ -402,14 +405,17 @@ class TidyTools(ToolHost):
         retired one, unless it has a since or until day already: {since, kept: {page, claim[,
         line: its review hash on a review.GUARDED page]}} for the retire's change event; {} when
         nothing was stamped."""
+        if not since:
+            return {}
+        day: str = since  # a plain str for the closure below
         got: dict = {}
 
         def edit(t: str) -> str:
-            new, got["line"] = claims.stamp_since(t, keep["page"], keep["id"], since)
+            new, got["line"] = claims.stamp_since(t, keep["page"], keep["id"], day)
             return new
 
         try:
-            if not since or not self.vault._mutate(self.vault.path_for("me", keep["page"]), edit):
+            if not self.vault._mutate(self.vault.path_for("me", keep["page"]), edit):
                 return {}
         except VaultError:
             return {}
