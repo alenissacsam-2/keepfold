@@ -673,3 +673,27 @@ Failure kinds:
   "Chat" (the shared title word of the synthetic pages; real titles differ). The pets chats (8,
   coherent, no hub) went into an `area` card (life) instead of a new-topic card.
 - Limits: synthetic English, short chats, one embedder, 43 cards: the interval is wide.
+
+## L30: metamorphic probe before Solid (X6.7, B25)
+
+PASS. Pre-registered in `docs/benchmarks/prereg/L30.md`, fixture and run in
+`scripts/l30_metamorphic.py` (30 learners, seed 0, fixture sha256
+`737a0df6ef7dc2fc168ae3fabb79d18051d1010ab19e9267446698af074c4c66`).
+
+| Arm | Understanders Solid | Memorisers Solid | Precision | Recall |
+|---|---|---|---|---|
+| old fold (probe tags removed) | 20 / 20 | 3 / 10 | 0.870 | 1.000 |
+| new fold (rule on) | 20 / 20 | 0 / 10 | 1.000 | 1.000 |
+
+Bar: precision >= 0.95, recall >= 0.85, the 10 memorisers never Solid: met. X6.7 kill (catches
+under 10 percent of false-Solid): catch rate 3 of 3 false-Solid, so not killed. The prereg
+expected 7 false-Solid in the old arm; the measured baseline is 3, because a wrong probe alone on
+a later day already drops the concept out of Solid (FSRS lapse, or the last day not a pass day).
+The rule matters for a missed probe inside a pass day (4 of 5 correct). The bar is unchanged.
+
+Rule (a pure fold, nothing stored): a graded item carrying `variant_of` (an ask's `variant_of` is
+inherited by its grades) is a probe. If the latest graded probe of a concept is not a correct
+answer with at most 1 hint and the concept is Solid, it reads "Practiced" (`state_name`, `label`,
+`probe_failed`, `PROBE_NOTE`); gates and the planner still read it as solid, as for a model-only
+Solid. A concept never probed reads as before. Not built: a tool parameter to ask or grade a
+probe (only the event field `variant_of` is accepted).

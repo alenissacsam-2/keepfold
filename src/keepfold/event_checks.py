@@ -36,6 +36,7 @@ TEXT_LIMITS = {
     "answer_key": TEXT_LIMIT,
     "learner_answer": TEXT_LIMIT,
     "ref": 300,
+    "variant_of": 300,
     "summary": 600,
 }
 FIELD_ENUMS = {

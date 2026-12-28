@@ -80,6 +80,7 @@ if TYPE_CHECKING:
         JITTER,
         LABEL,
         LEECH_LAPSES,
+        PROBE_NOTE,
         REMEDIATION_MAX_STABILITY,
         RESOLVE_DAYS,
         RESOLVE_EXPOSURES,

@@ -57,6 +57,7 @@ class _Item:
     # False; True (an app click, an external source, a kept spot check); or "key" (the answer key
     # agrees, but the AI app wrote that key at ask time). Truthy either way: the fold math is one.
     verified: bool | str = False
+    probe: bool = False  # the same skill asked in a changed form (`variant_of` names the original)
 
 
 def _prefixed(value, prefix: str) -> str | None:
@@ -87,7 +88,15 @@ def placed(events: Iterable[dict]) -> list[dict]:
     return [e for *_, e in sorted(out, key=lambda t: t[:2])]
 
 
-_ASK_KEYS = ("object", "problem", "also", "targets_mistakes", "item_type", "answer_key")
+_ASK_KEYS = (
+    "object",
+    "problem",
+    "also",
+    "targets_mistakes",
+    "item_type",
+    "answer_key",
+    "variant_of",
+)
 
 
 def _ask_fields(ev: dict) -> dict:
@@ -207,6 +216,7 @@ class _Items:
         item.confidence = ev.get("confidence", payload.get("confidence"))
         item.item_type = self._item_type(ev, pkind, pid, problem)
         item.verified = self._verified(ev, kind)
+        item.probe = bool(ev.get("variant_of")) and kind != "ask"
         if self._disputed(ev, kind, item):
             item.verdict = "partial"  # the key says no: half credit until a click says yes
         if kind != "ask":

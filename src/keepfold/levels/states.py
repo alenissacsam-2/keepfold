@@ -36,6 +36,7 @@ __all__ = (
     "label",
     "state_name",
     "AI_NOTE",
+    "PROBE_NOTE",
     "gap_note",
     "MistakeState",
 )
@@ -103,6 +104,7 @@ class ConceptState:
     solid_after: str | None = None  # only the gap blocks Solid: a pass from this day would do
     key_only: bool = False  # Solid, but every checked pass rests on a key the AI app wrote
     ai_only: bool = False  # Solid (or Needs refresh) on the model's verdicts alone: no checked pass
+    probe_failed: bool = False  # Solid, but its latest changed-form probe was not passed
     lapses: int = 0  # days rated Again after the card was learned (`_schedule`); never cleared
 
 
@@ -112,13 +114,15 @@ def is_leech(st) -> bool:
 
 
 AI_NOTE = "Practiced, not yet checked: one checked answer makes it Solid"
+PROBE_NOTE = "Practiced: the same skill asked another way was missed; one pass on it makes it Solid"
 
 
 def state_name(st) -> str:
     """The state's key (not_started for no state); "practiced" for a Solid concept no checked
     answer backs, so counts and wins keep Solid for checked work only."""
     state = getattr(st, "state", "not_started")
-    return "practiced" if state == "solid" and getattr(st, "ai_only", False) else state
+    solid_unproven = getattr(st, "ai_only", False) or getattr(st, "probe_failed", False)
+    return "practiced" if state == "solid" and solid_unproven else state
 
 
 def label(st) -> str:
@@ -132,7 +136,9 @@ def label(st) -> str:
 
 def gap_note(st) -> str:
     """The learner-facing reason when only the gap rule keeps a concept from Solid, or no
-    checked answer backs the Solid one."""
+    checked answer backs the Solid one, or its changed-form probe was missed."""
+    if getattr(st, "probe_failed", False):
+        return PROBE_NOTE
     if getattr(st, "ai_only", False):
         return AI_NOTE
     when = getattr(st, "solid_after", None)
