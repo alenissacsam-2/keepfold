@@ -7,6 +7,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 ### Added
 
 - Quick capture has Keep, Close and Pin buttons, a character counter from 800 characters, and prefix chips.
+- `lint: {date_conflicts: true}` (off by default): `keepfold lint` flags dated statements in your notes that contradict each other.
 - Picking a local model applies at once with an Undo button; the Save choice button is gone.
 - The Remove dialog says what stays (the four lines of the privacy page) and shows the receipt lines.
 - The exit check gives one gentle nudge, two of your turns after a taught log, if that concept has not been graded since.
@@ -31,6 +32,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A damaged line in the vault's journal is set aside instead of stopping Keepfold.
 - A late older event from another device updates the events view from its last checkpoint, not from the start.
 - Home's step titles are shown as plain text, like the rest of Home's notes.
+- The brain map's first layout is faster at large sizes: pages without a vector are placed in waves, and the picture is the same.
 
 - Setup and Backup buttons that start a job wait for the running job and name the job that blocks them. Home's job refusals name the blocking job too.
 - The timed paper keeps running when you move to another page.
