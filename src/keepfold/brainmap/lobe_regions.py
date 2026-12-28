@@ -180,7 +180,7 @@ def _spread(
 def _sites(clusters: list[dict], base: list, ring: np.ndarray, aff: np.ndarray) -> dict:
     """A full relayout of the lobes: {id: {body, site, w}} ({body: "ring"} on the ring)."""
     ids, size = [c["id"] for c in clusters], [c["count"] for c in clusters]
-    out = {ids[k]: {"body": "ring"} for k in range(len(ids)) if ring[k]}
+    out: dict[str, dict] = {ids[k]: {"body": "ring"} for k in range(len(ids)) if ring[k]}
     rest = [k for k in range(len(ids)) if not ring[k]]
     groups = {
         "cerebrum": [k for k in rest if base[k] not in ROUTINES],

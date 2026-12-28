@@ -80,7 +80,7 @@ def start_layout(t, old: Old, *, relayout: bool, auto_relayout: bool):
     `full` is a layout from scratch, asked for or because more than RELAYOUT_SHARE of the pages
     changed lobe or got a vector since the stored one. Otherwise the stored pages of lobes that
     still hold them stay. `ring` marks the lobes whose body is the chats' ring."""
-    st = old.st
+    st: dict | None = old.st
     plid = [t.lid[k] for k in t.pl.tolist()]  # each page's lobe id
     full = (
         relayout or st is None or (auto_relayout and _changed(t, st, plid) > RELAYOUT_SHARE * t.n)

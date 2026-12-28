@@ -177,7 +177,9 @@ def _clearest(q: np.ndarray, gq, cur: np.ndarray, own: np.ndarray, x: np.ndarray
             np.minimum.reduceat(d2, (np.cumsum(cnt) - cnt)[some]), clear[a + some]
         )
     taken, out = set(), np.empty((len(x), 3))
-    for t, rank in enumerate(np.argsort(-clear.reshape(c.shape[:2]), axis=1, kind="stable")):
+    order = np.argsort(-clear.reshape(c.shape[:2]), axis=1, kind="stable")
+    for t in range(len(order)):
+        rank = order[t]
         j = next((j for j in rank if nn[t, j] not in taken), rank[0])  # no two on one sample
         taken.add(nn[t, j])
         out[t] = c[t, j]
