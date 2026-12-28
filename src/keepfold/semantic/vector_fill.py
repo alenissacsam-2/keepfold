@@ -71,6 +71,7 @@ FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search se
 QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 
 BATCH = 64
+HEAD_WINDOW = 8  # batches of pages whose chunk-0 texts are length-sorted together
 PROGRESS_S = 5.0  # a long embedding pass says how far it got
 INDEXING_MIN = (
     50  # pages without vectors that make a pass worth a progress line (a few edited notes are not)
@@ -431,25 +432,41 @@ def _save_now(fill_pass: _Pass, changes: _Changes) -> None:
     changes.last_save = time.monotonic()
 
 
+def _head_batches(todo: list[str], text_of: Callable, step: int, window: int):
+    """(page ids, texts) batches of `step` over `todo`: inside each `window` of pages the shortest
+    texts go together, so a batch pads little (onnxruntime pads to the longest, and attention
+    memory grows with its square). Window order is kept, so a stopped pass has the earlier pages."""
+    for w in range(0, len(todo), window):
+        texts = {i: text_of(i) for i in todo[w : w + window]}
+        ids = sorted(texts, key=lambda i: len(texts[i]))
+        for s in range(0, len(ids), step):
+            yield ids[s : s + step], [texts[i] for i in ids[s : s + step]]
+
+
 def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
     """Embed chunk 0 of the pages in `todo`, in batches, within `heads` seconds."""
     started = changes.last_save = time.monotonic()
     step = BATCH if fill_pass.heads is None else TAIL_BATCH
     root = str(fill_pass.index.vault.root)
+    done = 0
     try:
-        for s in range(0, len(todo), step):
+        for batch, texts in _head_batches(
+            todo,
+            lambda i: chunking._text(fill_pass.index._notes[i]),
+            step,
+            step * HEAD_WINDOW if fill_pass.heads is None else step,
+        ):
             if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
                 break
             callgate.yield_now()  # the fill thread only: rests while a tool call runs
-            batch = todo[s : s + step]
-            texts = [chunking._text(fill_pass.index._notes[i]) for i in batch]
             vecs = _embed(fill_pass.embed, texts)  # outside a transaction
             for i, v in zip(batch, vecs, strict=True):
                 fill_pass.cache[i] = (fill_pass.pages[i], False, np.zeros(1, np.int32), v[None])
             changes.changed.update(batch)
             changes.dirty = True
+            done += len(batch)
             if len(todo) >= INDEXING_MIN:
-                _INDEXING[root] = (s + len(batch), len(todo))
+                _INDEXING[root] = (done, len(todo))
             if fill_pass.newest and _due_for_save(fill_pass, changes):
                 _save_now(fill_pass, changes)
     finally:
