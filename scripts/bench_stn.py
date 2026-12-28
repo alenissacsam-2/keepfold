@@ -10,6 +10,7 @@ from pathlib import Path
 from keepfold.lint_dates import conflicts
 
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "dates_stn.jsonl"
+# `bench_stn.py <path>` scores another fixture (the held-out set) with the same bar.
 
 
 def score(rows: list[dict]) -> tuple[int, list[list[str]], list[str]]:
@@ -27,7 +28,8 @@ def score(rows: list[dict]) -> tuple[int, list[list[str]], list[str]]:
 
 
 if __name__ == "__main__":
-    rows = [json.loads(x) for x in FIXTURE.read_text(encoding="utf-8").splitlines()]
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else FIXTURE
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
     n, false, missed = score(rows)
     sys.stdout.reconfigure(encoding="utf-8")
     print(f"found {n}/10 missed {missed} false {len(false)} {false}")
