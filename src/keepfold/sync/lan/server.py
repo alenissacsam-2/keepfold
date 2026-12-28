@@ -168,11 +168,8 @@ class Budget:
 
 def session_code(ch: channel.Channel) -> str:
     """The 6-digit pairing code of this session, from the handshake transcript (`Channel.sas`),
-    never `devicekeys.pairing_code`: it must be bound to the session. TODO: `sas` is being added
-    to channel.py by another package; until it is there the code is empty and pairing over the
-    LAN is not offered."""
-    sas = getattr(ch, "sas", None)
-    return sas() if callable(sas) else ""
+    never `devicekeys.pairing_code`: it must be bound to the session."""
+    return ch.sas()
 
 
 # ---- limits --------------------------------------------------------------------------------------

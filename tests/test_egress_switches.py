@@ -200,6 +200,76 @@ def git_on(e, monkeypatch):
         way.pull(ctx)
 
 
+def _lan_device(monkeypatch):
+    """An enrolled device without a keystore: the LAN modules only ask for its id."""
+    from keepfold.sync.lan import client
+    from keepfold.sync.lan import server as lan_server
+
+    monkeypatch.setattr(lan_server.dk, "enrolled_kid", lambda vault: "0" * 16)
+    monkeypatch.setattr(client.dk, "enrolled_kid", lambda vault: "0" * 16)
+    monkeypatch.setattr(lan_server, "_current", None)
+    return f"sync:\n  folder: {(Path.home() / 'relay').as_posix()}\n"
+
+
+def lan_listen_off(e):
+    from keepfold.sync.lan import server as lan_server
+
+    _config(LOCAL_ONLY + "sync:\n  lan:\n    listen: false\n")
+    assert lan_server.start_if_enabled(Vault(e.app.root)) is None
+
+
+def lan_listen_on(e, monkeypatch):
+    from keepfold.sync.lan import server as lan_server
+
+    folder = _lan_device(monkeypatch)
+    _config(LOCAL_ONLY + folder.replace("sync:\n", "sync:\n  lan:\n    listen: true\n", 1))
+
+    def listen(host, port):  # a listening socket is no connect: record it as the attempt
+        e.blocked.append(("lan listen", ""))
+        raise OSError("G19 test: no socket opens")
+
+    monkeypatch.setattr(lan_server, "_listen", listen)
+    assert lan_server.start_if_enabled(Vault(e.app.root)) is None
+
+
+def lan_client_off(e):
+    from keepfold.sync.lan import client
+
+    _config(LOCAL_ONLY + "sync:\n  lan:\n    discover: false\n")
+    assert client.sync_peers(Vault(e.app.root)) == []  # nothing looked for, nobody called
+
+
+def lan_client_on(e, monkeypatch):
+    from keepfold.sync.lan import client, discover
+
+    folder = _lan_device(monkeypatch)
+    _config(LOCAL_ONLY + folder.replace("sync:\n", "sync:\n  lan:\n    discover: true\n", 1))
+    monkeypatch.setattr(discover, "find", lambda vault, port: [("192.168.1.7", port)])
+    client.sync_peers(Vault(e.app.root))  # the found peer is called: the socket guard records it
+
+
+def lan_discover_off(e):
+    from keepfold.sync.lan import client
+    from keepfold.sync.lan import server as lan_server
+
+    _config(LOCAL_ONLY + "sync:\n  lan:\n    discover: false\n")
+    assert client._discovered(Vault(e.app.root), lan_server.settings()) == []
+
+
+def lan_discover_on(e, monkeypatch):
+    from keepfold.sync.lan import client, discover
+    from keepfold.sync.lan import server as lan_server
+
+    _config(LOCAL_ONLY + "sync:\n  lan:\n    discover: true\n")
+
+    def probe(vault, port):  # the UDP broadcast: not a connect, so record it here
+        e.blocked.append(("lan broadcast", ""))
+        return []
+
+    monkeypatch.setattr(discover, "find", probe)
+    client._discovered(Vault(e.app.root), lan_server.settings())
+
+
 # ---- click-only entries: no click, nothing; the click, its attempt -----------------------------
 
 
@@ -274,6 +344,9 @@ SWITCHES = {
     "webfetch.py": (web_off, web_on),
     "bot/client.py": (bot_off, bot_on),
     "sync/gitrelay.py": (git_off, git_on),
+    "sync/lan/server.py": (lan_listen_off, lan_listen_on),
+    "sync/lan/client.py": (lan_client_off, lan_client_on),
+    "sync/lan/discover.py": (lan_discover_off, lan_discover_on),
     "app/wizard.py": (no_click, click_wizard),
     "voice_memos.py": (no_click, click_voice),
     "ann_usearch.py": (no_click, click_ann),
@@ -288,6 +361,9 @@ WANT = {
     "webfetch.py": "example.com",
     "bot/client.py": "api.telegram.org",
     "sync/gitrelay.py": "fetch",
+    "sync/lan/server.py": "lan listen",
+    "sync/lan/client.py": "192.168.1.7",
+    "sync/lan/discover.py": "lan broadcast",
     "app/wizard.py": "registry.ollama.ai",
     "voice_memos.py": "pip install",
     "ann_usearch.py": "pip install",

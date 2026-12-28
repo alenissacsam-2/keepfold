@@ -375,11 +375,6 @@ def test_a_damaged_part_file_is_dropped_not_kept(host):
     assert not (dest / g.kid / "snapshot.age.part").exists()  # the next visit starts clean
 
 
-@pytest.mark.xfail(
-    not hasattr(channel.Channel, "sas"),
-    reason="TODO: Channel.sas() is added to channel.py by another package",
-    strict=False,
-)
 def test_both_screens_show_the_same_session_code(host):
     g = host.guest
     host.server.open_pair_window()
@@ -390,7 +385,9 @@ def test_both_screens_show_the_same_session_code(host):
 
 def test_a_device_reaching_itself_is_skipped_as_a_reflection(host):
     addr = f"127.0.0.1:{host.server.port}"
-    assert client.sync_peers(host.vault, folder=host.folder, addrs=[addr]) == []
+    # the channel itself refuses its own kid played back (handshake): one warning line, no sync
+    lines = client.sync_peers(host.vault, folder=host.folder, addrs=[addr])
+    assert len(lines) == 1 and "refused or dropped (handshake)" in lines[0]
 
 
 def test_unenrolled_or_unconfigured_clients_report_nothing(tmp_path):

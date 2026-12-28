@@ -20,8 +20,10 @@ from keepfold.cli.exchange import sync_app
 devices_app = typer.Typer(no_args_is_help=True, help="Pair, list and revoke your devices.")
 usb_app = typer.Typer(no_args_is_help=True, help="Carry sync on a USB drive.")
 git_app = typer.Typer(no_args_is_help=True, help="Carry sync through a git repository.")
+lan_app = typer.Typer(no_args_is_help=True, help="Sync with your computers on the same network.")
 sync_app.add_typer(usb_app, name="usb")
 sync_app.add_typer(git_app, name="git")
+sync_app.add_typer(lan_app, name="lan")
 
 FolderOpt = Annotated[
     Path | None,
@@ -254,6 +256,65 @@ def sync_git_setup_cmd(
         "Make the repository private. The app syncs every 10 minutes; `keepfold sync now` runs "
         "it at once."
     )
+
+
+def _set_lan(**values: bool) -> None:
+    from keepfold import taint
+
+    taint.write_config(
+        lambda cfg: {
+            "sync": {
+                **(cfg.get("sync") or {}),
+                "lan": {**((cfg.get("sync") or {}).get("lan") or {}), **values},
+            }
+        }
+    )
+
+
+@lan_app.command("on")
+@cli_command
+def sync_lan_on_cmd() -> None:
+    """Let your other computers sync with this one over the network (turns `sync.lan.listen` on)."""
+    _set_lan(listen=True)
+    typer.echo("This computer answers your paired computers on this network while the app runs.")
+
+
+@lan_app.command("off")
+@cli_command
+def sync_lan_off_cmd() -> None:
+    """Stop answering other computers over the network."""
+    _set_lan(listen=False)
+    typer.echo("Same-network sync listening is off.")
+
+
+@lan_app.command("peer")
+@cli_command
+def sync_lan_peer_cmd(
+    device: Annotated[str, typer.Argument(help="The other computer's device id (16 characters).")],
+    address: Annotated[str, typer.Argument(help="Its host name or address, as host or host:port.")],
+) -> None:
+    """Remember another computer's address and turn on looking for your computers.
+
+    `keepfold sync now` then visits it too; one that is switched off is a warning line."""
+    from keepfold.sync.lan import client
+
+    client.remember_peer(device.strip().lower(), address.strip())
+    _set_lan(discover=True)
+    typer.echo(f"remembered {address.strip()}; `keepfold sync now` visits it.")
+
+
+@sync_app.command("serve")
+@cli_command
+def sync_serve_cmd(
+    port: Annotated[int | None, typer.Option("--port", help="The port (default: 47616).")] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Answer your paired computers on this network until Ctrl-C (a listener in this window)."""
+    from keepfold.sync.lan import server
+
+    v = open_vault(vault)
+    typer.echo("Answering your paired computers on this network. Ctrl-C stops.")
+    server.serve_forever(v, port)
 
 
 @devices_app.command("pair")
