@@ -26,4 +26,6 @@ jobs:
           uv export --frozen --all-packages --no-hashes --no-emit-project -o req-all.txt
           grep -v '^-e ' req-all.txt > req.txt
       - name: Audit for known advisories
-        run: uvx pip-audit==2.10.1 -r req.txt --strict
+        # CVE-2026-137940: Pillow ImageMath; no fixed release yet and Keepfold never imports
+        # ImageMath (28 Dec 2026). Drop this ignore once Pillow ships a fix.
+        run: uvx pip-audit==2.10.1 -r req.txt --strict --ignore-vuln CVE-2026-137940
