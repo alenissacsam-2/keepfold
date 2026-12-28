@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
-from keepfold import cachedir, localstate, logwriter, tombstone
+from keepfold import cachedir, localstate, logwriter, sync_copies, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
 from keepfold.vault.writing import _stale_tmp
 
@@ -137,6 +137,10 @@ def _moves(vault: Vault, own_holds, chat_holds) -> dict[Path, Path]:
                 if p.parent.relative_to(vault.root).as_posix() in CHAT_DIRS
                 else own_holds
             )
+            # a sync conflict copy keeps its original's name: sync_resolve finds it by that name
+            # and skips it while it holds forgotten text
+            if sync_copies.original(p.name) is not None:
+                continue
             if holds(p.stem) and not p.is_symlink():
                 moves[p] = p.with_name(_neutral_id(p.stem) + p.suffix)
     return moves
