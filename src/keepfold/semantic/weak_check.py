@@ -380,8 +380,8 @@ def _top_hit_answers(
     runs: list[str],
     name: str,
 ) -> bool:
-    """Whether one of the `hits` answers the query anyway: it holds WEAK_COVER of the query's
-    IDF weight, or (with no missing `name`) a query word in its title."""
+    """Whether one of the `hits` answers the query anyway: with no missing `name`, it holds
+    WEAK_COVER of the query's IDF weight or a query word in its title."""
     idf = _idf_weights(index, has, words)
     total = sum(idf.values()) or 1.0
     # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
@@ -389,7 +389,9 @@ def _top_hit_answers(
     for h in hits:
         got = [w for w in words if h["id"] in has[w]]
         title = normalize_for_search(index._notes.get(h["id"], {}).get("title", "").lower())
-        if sum(idf[w] for w in got) / total >= WEAK_COVER:
+        # a name in no page is the thing asked about: a hit holding only the other words answers
+        # nothing ("how many ESOPs did Paystream give me" with no ESOPs anywhere)
+        if not name and sum(idf[w] for w in got) / total >= WEAK_COVER:
             return True
         title = han_fold(title) if tris else title
         # a frame word ("ente") heads a romanised chat page's title and every question: no topic
