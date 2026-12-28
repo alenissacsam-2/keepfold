@@ -24,14 +24,13 @@ from functools import cached_property, lru_cache
 
 from keepfold import pending, translit
 from keepfold.index import STOPWORDS, aliases
-from keepfold.textnorm import normalize_for_search
+from keepfold.textnorm import WORD_RE, normalize_for_search
 
 MAX_TITLES = 3  # titles appended to one query
 MAX_CLASS = 10  # a class of more titles holds unrelated pages: it is dropped
 BROAD_KINDS = ("area", "domain")  # a page of these kinds is the dearest member of its class
 COMMON_SHARE = 0.03  # a word in this share of the pages is common ("map", "like", "top")...
 COMMON_MIN = 10  # ...of at least this many pages
-_WORD = re.compile(r"\w+", re.UNICODE)
 _ACRONYM = re.compile(r"\b[A-Z]{2,}\b")
 _INITIALS = re.compile(r"[a-z]{2,5}")
 _END = "\0"  # the trie key that marks a finished phrase
@@ -63,7 +62,7 @@ ABBREVIATIONS = {
 
 
 def _words(text: str) -> list[str]:
-    return _WORD.findall(normalize_for_search(str(text)).casefold())
+    return WORD_RE.findall(normalize_for_search(str(text)).casefold())
 
 
 def _script(text: str) -> bool:

@@ -8,6 +8,7 @@ import re
 import unicodedata
 
 from keepfold import claims
+from keepfold.textnorm import WORD_RE
 
 JACCARD = 0.85
 CONTAINED_MIN = 4  # a shorter line inside a longer one counts from this many words
@@ -20,7 +21,7 @@ def _tokens(text: str) -> frozenset[str]:
     folded = unicodedata.normalize(
         "NFKD", _CITE.sub("", claims.norm(text)).replace("'", "").replace("\u2019", "")
     )
-    return frozenset(re.findall(r"\w+", "".join(c for c in folded if not unicodedata.combining(c))))
+    return frozenset(WORD_RE.findall("".join(c for c in folded if not unicodedata.combining(c))))
 
 
 def same_claim(a: str, b: str) -> bool:

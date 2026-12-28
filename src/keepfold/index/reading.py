@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import unicodedata
 
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import HEADING_RE, VaultError
 
 from . import consts
@@ -62,7 +62,7 @@ def _shown(snippet: str, summary, query: str) -> str:
         snippet
         and SNIP_MARK not in snippet
         and summary
-        and any(w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query))
+        and any(w.casefold() in str(summary).casefold() for w in WORD_RE.findall(query))
     ):
         snippet = str(summary)
     return snippet.replace(SNIP_MARK, "").replace("\x02", "")

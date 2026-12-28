@@ -32,6 +32,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from keepfold.textnorm import WORD_RE  # stdlib only: a Hindi word is one token
+
 CHUNK = 1 << 20
 MIN_LEN = 4
 MAX_OFFSETS = 20
@@ -39,7 +41,7 @@ SKIP_HOME = {
     "models": "downloaded embedding models hold no user text",
     "gpu": "the GPU runtime pack holds no user text",
 }
-ENCRYPTED = b"age-encryption.org/v1"  # seal.INTRO, spelled out: this module imports nothing else
+ENCRYPTED = b"age-encryption.org/v1"  # seal.INTRO, spelled out (no app import)
 SQLITE = b"SQLite format 3\x00"
 NOT_SCANNED = (
     "Git history of the vault: a forget does not rewrite it (the .git folder is left out).",
@@ -123,7 +125,7 @@ class _Run:
         self.pats = forms(text)
         self.longest = max(n for _, _, n in self.pats)
         self.utf8 = [rx for rx, label, _ in self.pats if label.startswith("utf-8")]
-        tokens = re.findall(r"\w+", unicodedata.normalize("NFC", text))
+        tokens = WORD_RE.findall(unicodedata.normalize("NFC", text))
         self.phrase = len(tokens) > 1  # then the index must hold the phrase, not just its words
         self.words = list(dict.fromkeys(tokens))
         self.found: list[dict] = []

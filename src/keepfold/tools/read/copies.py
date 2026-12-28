@@ -4,14 +4,13 @@ prime's Related."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 
+from keepfold.textnorm import WORD_RE
 from keepfold.topics import page_date
 
 SAME = 0.8  # word overlap that makes two pages one: Jaccard of title + first BODY_CHARS
 BODY_CHARS = 200
-_WORD = re.compile(r"\w+")
 
 
 def _opening(body: str) -> str:
@@ -22,7 +21,7 @@ def _opening(body: str) -> str:
 
 
 def _words(n: dict) -> frozenset[str]:
-    return frozenset(_WORD.findall(f"{n['title']} {_opening(n['body'])}".lower()))
+    return frozenset(WORD_RE.findall(f"{n['title']} {_opening(n['body'])}".lower()))
 
 
 def _same(a: dict, b: dict, wa: frozenset[str], wb: frozenset[str]) -> bool:

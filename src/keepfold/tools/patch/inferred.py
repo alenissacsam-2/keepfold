@@ -9,6 +9,7 @@ from datetime import date
 
 from keepfold import claims
 from keepfold.review import facts
+from keepfold.textnorm import WORD_RE
 
 # a credential word, then its value (4 or more characters with a digit): "pin is 4821",
 # "password: hunter2x"; "the password lives in Bitwarden" has no value, so it passes
@@ -60,5 +61,5 @@ def dropped_share(old: str, new: str) -> float:
     negation words only (`review.facts`); Hindi and Malayalam ones are a native-review item."""
     if facts.negated(old) != facts.negated(new):
         return 1.0
-    before, after = (set(re.findall(r"\w+", claims.norm(x))) for x in (old, new))
+    before, after = (set(WORD_RE.findall(claims.norm(x))) for x in (old, new))
     return len(before - after) / len(before) if before else 0.0

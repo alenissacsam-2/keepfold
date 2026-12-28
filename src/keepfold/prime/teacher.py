@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass, field
 
 from keepfold.index import _wrap
+from keepfold.textnorm import WORD_RE
 
 __all__ = [
     "TEACH",
@@ -292,7 +293,7 @@ def style_slots(rows: list[dict], is_yours, prompt: str = ""):
     (an AI app's guess) never takes a slot; of equal lines the newest stays; the rest rank by the
     prompt words they hold, then a confirmed tier over a typed one, then the newest day."""
     best, drops = _style_candidates(rows, is_yours)
-    words = {w.lower() for w in re.findall(r"\w+", prompt) if len(w) > 3}
+    words = {w.lower() for w in WORD_RE.findall(prompt) if len(w) > 3}
     live = sorted(best.values(), key=lambda r: r.get("day") or "", reverse=True)
     live.sort(key=lambda r: (-sum(w in r["text"].lower() for w in words), r["tier"] != "confirmed"))
     drops += [(r, OVER_LIMIT) for r in live[STYLE_SLOTS:]]
