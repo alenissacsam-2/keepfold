@@ -3,7 +3,7 @@ import { createStore, useStore } from '../store';
 import { ALL, sectionsFor, type Section } from './sections';
 import { dash } from './store';
 import { groupOf, where } from '../shell/nav';
-import { arrive, leave } from '../shell/scroll';
+import { arrive, leave, leaveGroup, own } from '../shell/scroll';
 
 // Sections, as the old dashboard script's show(): replaceState (never pushState); hashchange shows the section;
 // boot reads the hash, else Home; the page scrolls to the top on a change. Study alone has a sub-address, #study/<path id>:
@@ -31,6 +31,7 @@ function split(hash: string): { head: string; rest: string; sub: string | null }
 }
 const first = split(location.hash.slice(1));
 export const route = createStore({ current: resolve(first.head), sub: first.sub });
+own('dash', () => `${route.get().current}/${route.get().sub ?? ''}`);
 
 export function show(name: string) {
   const list = sectionsFor(dash.get().home);
@@ -39,8 +40,9 @@ export function show(name: string) {
   const next = list.includes(target) ? target : 'home';
   const keep = next === 'study' && head === 'study' ? sub : null;
   const cur = route.get();
-  const crossing = where.get().g !== 'dash'; // from the app group: its scroll is not this router's to keep
+  const crossing = where.get().g !== 'dash'; // from the app group: its page's scroll is saved under the app's name
   const changed = next !== cur.current || keep !== cur.sub;
+  if (crossing) leaveGroup(where.get().g);
   if (changed) {
     if (!crossing) leave(`${cur.current}/${cur.sub ?? ''}`); // where this place was scrolled to, for a way back (shell/scroll.ts)
     route.set({ current: next, sub: keep });

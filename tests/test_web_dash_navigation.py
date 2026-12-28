@@ -340,10 +340,8 @@ def test_boot_reads_the_hash_and_a_section_change_scrolls_to_the_top(tmp_path, u
     clean(out)
 
 
-# L44: Back across the two groups (the dashboard's Brain -> the app's Settings -> Back) is meant to land where the Brain was scrolled (shell/scroll.ts).
-# Reading found that neither router calls leave() on a crossing (dash/route.ts and route.ts skip it, each saying the other saved it), so the
-# position is never saved and Back lands at the top. Non-strict: it passes the day a crossing saves its scroll.
-@pytest.mark.xfail(reason="L44: no router saves the scroll when the group is left", strict=False)
+# L44: Back across the two groups (the dashboard's Brain -> the app's Settings -> Back) lands where the Brain was scrolled: the router of the
+# group entered saves the other group's place (shell/scroll.ts leaveGroup); before, each router skipped it, saying the other saved it.
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_back_across_groups_restores_the_scroll_position(tmp_path, url):
