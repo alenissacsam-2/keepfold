@@ -242,26 +242,46 @@ def sync_peers(
     if addrs is None:
         if not cfg.discover:  # the person has not asked this computer to look for the others
             return []
-        remembered = [p["addr"] for p in load_peers().values()]
-        found = _discovered(vault, cfg)
-        addrs = list(dict.fromkeys(remembered + [format_hostport(h, p) for h, p in found]))
+        addrs = _remembered_and_found(vault, cfg)
         if not addrs:
             return ["No other computer was found on this network."]
     lines, seen, local = [], {me}, discover.local_ips()
     for text in addrs:
-        try:
-            host, port = parse_hostport(text, cfg.port)
-            if discover.is_own(host, port, cfg.port, local):  # this computer finds itself: no line
-                continue
-            lines += _visit(vault, host, port, cfg, where=where, me=me, seen=seen)
-        except PermissionError:
-            lines.append(f"{text}: not an address on this network, left alone.")
-        except ChannelError as e:
-            if e.code != "self":  # a reflection the address check did not catch: also no line
-                lines.append(f"{text}: the connection was refused or dropped ({e.code}).")
-        except (OSError, VaultError) as e:
-            lines.append(f"{text}: could not be reached ({getattr(e, 'code', type(e).__name__)}).")
+        lines += _visit_listed(vault, text, cfg, where=where, me=me, seen=seen, local=local)
     return lines
+
+
+def _remembered_and_found(vault: Vault, cfg: srv.Settings) -> list[str]:
+    """The remembered addresses, then the discovered ones, each address once."""
+    remembered = [p["addr"] for p in load_peers().values()]
+    found = _discovered(vault, cfg)
+    return list(dict.fromkeys(remembered + [format_hostport(h, p) for h, p in found]))
+
+
+def _visit_listed(
+    vault: Vault,
+    text: str,
+    cfg: srv.Settings,
+    *,
+    where: Path,
+    me: str,
+    seen: set[str],
+    local: frozenset,
+) -> list[str]:
+    """One address of the pass, as its report lines; a visit that went well adds none."""
+    try:
+        host, port = parse_hostport(text, cfg.port)
+        if discover.is_own(host, port, cfg.port, local):  # this computer finds itself: no line
+            return []
+        return _visit(vault, host, port, cfg, where=where, me=me, seen=seen)
+    except PermissionError:
+        return [f"{text}: not an address on this network, left alone."]
+    except ChannelError as e:
+        if e.code == "self":  # a reflection the address check did not catch: also no line
+            return []
+        return [f"{text}: the connection was refused or dropped ({e.code})."]
+    except (OSError, VaultError) as e:
+        return [f"{text}: could not be reached ({getattr(e, 'code', type(e).__name__)})."]
 
 
 def _discovered(vault: Vault, cfg: srv.Settings) -> list[tuple[str, int]]:
