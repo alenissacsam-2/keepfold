@@ -153,6 +153,53 @@ def test_the_fts_copy_includes_the_wal(vault):
     assert [t["table"] for t in rep["index_terms"]] == ["t"]
 
 
+def test_a_one_word_string_is_still_an_index_term_copy(vault):
+    fts_db(vault / ".keepfold" / "index.db", f"met {LATIN}")
+    rep = verify_forgotten.verify(vault, "Siddiqui", _app_home())
+    assert [(t["table"], t["phrase"]) for t in rep["index_terms"]] == [("t", False)]
+    assert rep["exit"] == 1
+
+
+def _words_in_other_pages(vault):
+    """Every word of 'quick fox' is in the notes and the index, but never the phrase."""
+    (vault / "notes" / "a.md").write_text("the quick brown dog\n", encoding="utf-8")
+    (vault / "notes" / "b.md").write_text("a lazy fox jumps\n", encoding="utf-8")
+    con = sqlite3.connect(vault / ".keepfold" / "index.db")
+    con.execute("create virtual table t using fts5(body, content='')")
+    con.execute("insert into t(rowid, body) values (1, 'quick brown dog')")
+    con.execute("insert into t(rowid, body) values (2, 'lazy fox jumps')")
+    con.commit()
+    con.close()
+
+
+def test_a_forgotten_phrase_whose_words_sit_in_other_pages_is_not_a_copy(vault):
+    _words_in_other_pages(vault)
+    rep = verify_forgotten.verify(vault, "quick fox", _app_home())
+    assert rep["found"] == [] and rep["index_terms"] == [] and rep["exit"] == 0
+
+
+def test_the_phrase_still_in_one_page_is_a_copy_and_the_place_is_named(vault):
+    _words_in_other_pages(vault)
+    (vault / "notes" / "c.md").write_text("met quick fox today\n", encoding="utf-8")
+    rep = verify_forgotten.verify(vault, "quick fox", _app_home())
+    assert [(h["path"], h["form"]) for h in rep["found"]] == [("notes/c.md", "utf-8")]
+    assert rep["exit"] == 1
+    r, out = run_cli("--vault", str(vault), text="quick fox\n")
+    assert r.exit_code == 1, out
+    assert "notes/c.md" in out and "quick fox" not in out
+
+
+def test_the_phrase_in_the_index_alone_is_a_copy(vault):
+    _words_in_other_pages(vault)
+    con = sqlite3.connect(vault / ".keepfold" / "index.db")
+    con.execute("insert into t(rowid, body) values (3, 'quick fox')")
+    con.commit()
+    con.close()
+    rep = verify_forgotten.verify(vault, "quick fox", _app_home())
+    assert [(t["table"], t["phrase"]) for t in rep["index_terms"]] == [("t", True)]
+    assert rep["exit"] == 1
+
+
 def test_the_scan_changes_nothing_and_makes_no_sidecar(vault):
     fts_db(vault / ".keepfold" / "index.db", f"met {LATIN}")
     (vault / "notes" / "p.md").write_text(LATIN, encoding="utf-8")

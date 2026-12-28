@@ -123,7 +123,9 @@ class _Run:
         self.pats = forms(text)
         self.longest = max(n for _, _, n in self.pats)
         self.utf8 = [rx for rx, label, _ in self.pats if label.startswith("utf-8")]
-        self.words = list(dict.fromkeys(re.findall(r"\w+", unicodedata.normalize("NFC", text))))
+        tokens = re.findall(r"\w+", unicodedata.normalize("NFC", text))
+        self.phrase = len(tokens) > 1  # then the index must hold the phrase, not just its words
+        self.words = list(dict.fromkeys(tokens))
         self.found: list[dict] = []
         self.index_terms: list[dict] = []
         self.unreadable: list[dict] = []
@@ -254,29 +256,29 @@ class _Run:
                     if re.search(r"using\s+fts5\s*\(", sql or "", re.IGNORECASE)
                 ]
                 for t in tables:
-                    n = sum(_present(con, t, w) for w in self.words)
-                    if n == len(self.words):
-                        self.index_terms.append(
-                            {"place": place, "path": self.show(rel), "table": t, "words": n}
-                        )
-                # the store's hot postings name a frequent word in a plain table
-                if "hot" in {
-                    n
-                    for n, _ in con.execute(
-                        "select name, sql from sqlite_master where type = 'table'"
-                    )
-                }:
-                    n = sum(_hot_key(con, w) for w in self.words)
-                    if n == len(self.words):
-                        self.index_terms.append(
-                            {"place": place, "path": self.show(rel), "table": "hot", "words": n}
-                        )
+                    if self._in_index(con, t):
+                        self._index_term(place, rel, t)
+                # the store's hot table is keyed by single words, so it cannot hold a phrase
+                if not self.phrase and _hot_key(con, self.words[0]):
+                    self._index_term(place, rel, "hot")
             finally:
                 con.close()
         except sqlite3.Error:  # never its text: a message can quote a query
             self.note(self.unreadable, place, rel, "index could not be queried")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def _in_index(self, con: sqlite3.Connection, table: str) -> bool:
+        """A phrase is checked as a phrase: its words alone are in most indexes, and a stale term
+        of a deleted row is not a copy of the string."""
+        if self.phrase:
+            return _phrase(con, table, self.text)
+        return _present(con, table, self.words[0])
+
+    def _index_term(self, place: str, rel: str, table: str) -> None:
+        self.index_terms.append(
+            {"place": place, "path": self.show(rel), "table": table, "phrase": self.phrase}
+        )
 
     def _has_fts5(self, path: str) -> bool:
         pat = [(re.compile(rb"using\s+fts5\s*\(", re.IGNORECASE), "fts5", 32)]
@@ -294,6 +296,20 @@ def _copy(src: str, dst: str) -> None:
 
 def _q(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
+
+
+def _phrase(con: sqlite3.Connection, table: str, text: str) -> bool:
+    """Is `text` in the table's FTS5 index as a phrase: its words next to each other, in order,
+    in a live row (the tokenizer applied). The whole text is one quoted phrase, so its own quotes
+    and FTS operators are literal."""
+    try:
+        return bool(
+            con.execute(
+                f"select 1 from {_q(table)} where {_q(table)} match ? limit 1", (_q(text),)
+            ).fetchone()
+        )
+    except sqlite3.Error:
+        return False
 
 
 def _present(con: sqlite3.Connection, table: str, word: str) -> bool:
@@ -414,10 +430,10 @@ def lines(rep: dict) -> list[str]:
                 f"{h['count']} time{'s' * (h['count'] != 1)}{at}"
             )
     if rep["index_terms"]:
-        out += ["", "Index terms (the full-text index still holds the words):"]
+        out += ["", "Index (the full-text index still holds the text):"]
         out += [
-            f"  [{t['place']}] {t['path']}: table {t['table']}, all {t['words']} "
-            f"word{'s' * (t['words'] != 1)}"
+            f"  [{t['place']}] {t['path']}: table {t['table']}, "
+            + ("the phrase itself" if t["phrase"] else "the word")
             for t in rep["index_terms"]
         ]
     if rep["unreadable"]:
