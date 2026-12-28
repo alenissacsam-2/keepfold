@@ -1,0 +1,27 @@
+{
+  "@meta": {
+    "what": "Hindi and Malayalam words that say a value stopped or changed (\"no longer\", \"stopped\", \"changed\", \"instead\", \"from now on\"), read with implicit.UPDATE_WORDS and UPDATE_SCRIPT by implicit.is_update, so a line holding one is a change line for the chat-page fold (cascade). One word each (a phrase is read word by word). The bare \"now\" words (अब, अभी, आजकल, ഇപ്പോൾ, ഇനി) stay in code and already make \"अब नहीं\" and \"ഇനി ഇല്ല\" cues.",
+    "status": "machine draft, not reviewed by a native speaker",
+    "review": "A Hindi and a Malayalam reader should check each list: remove a word that is common in lines that change nothing (Hindi बदला also means revenge, बंद also means closed or off; Malayalam പകരം also means a replacement noun), and add the forms they hear. A roman word must not be an English word (Hindi band, rok and Malayalam mari were left out for that).",
+    "match": "script words by their sound skeleton (translit.skeleton), as UPDATE_SCRIPT; roman words as written, any case"
+  },
+  "hi": {
+    "script": [
+      "अबसे", "बदल", "बदला", "बदली", "छोड़", "छोड़ा", "छोड़ी", "बंद", "रोका", "बजाय", "बजाए", "बजाये"
+    ],
+    "roman": [
+      "abse", "badal", "badla", "badli", "chhod", "chhoda", "chhodi", "chod", "choda", "roka",
+      "bajay", "bajaye"
+    ]
+  },
+  "ml": {
+    "script": [
+      "മാറി", "നിർത്തി", "ഒഴിവാക്കി", "പകരം", "ഇനിമുതൽ", "ഇനിമേൽ", "ഇനിയില്ല", "ഇപ്പോഴില്ല",
+      "മേലിൽ", "ഇല്ലാതായി"
+    ],
+    "roman": [
+      "maari", "nirthi", "nirthiyi", "ozhivakki", "ozhivaakki", "pakaram", "inimuthal", "inimel",
+      "iniyilla", "ippozhilla", "melil", "illathayi"
+    ]
+  }
+}

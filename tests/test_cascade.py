@@ -579,6 +579,40 @@ def test_a_latin_name_is_not_an_update_word():
     assert implicit.is_update("My phone plan is now Max.")
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "मैंने जिम बदल दिया, अब पाँच बजे जाती हूँ",  # Hindi, script
+        "maine gym chhod diya, 5 baje jaati hoon",  # Hindi, roman
+        "ഞാൻ ജിം നിർത്തി, ഇനി 5 മണിക്ക്",  # Malayalam, script
+        "njan gym nirthi, ini illa",  # Malayalam, roman
+        "ഇനിയില്ല, ഓട്ടം ഞായറാഴ്ച",
+        "ippozhilla, ozhivakki ente class",
+    ],
+)
+def test_hindi_and_malayalam_no_longer_cues_make_a_change_line(line):
+    assert implicit.is_update(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["मैं सुबह जिम जाती हूँ", "njan gym pokunnu", "The band plays on Friday", "Mari lives in Pune"],
+)
+def test_lines_without_a_no_longer_cue_are_no_change(line):
+    assert not implicit.is_update(line)
+
+
+def test_a_no_longer_cue_is_no_subject_word_and_the_file_says_it_is_a_draft():
+    import json
+
+    roman, script = implicit.change_cues()
+    assert {"nirthi", "chhod"} <= roman and "പകരം" in script
+    assert roman.isdisjoint(implicit.UPDATE_WORDS | implicit._STOP)
+    assert cascade._subject("njan gym nirthi")[0] == cascade._subject("njan gym")[0]
+    meta = json.loads(implicit.CHANGE_CUES.read_text("utf-8"))["@meta"]
+    assert "not reviewed by a native speaker" in meta["status"] and meta["review"]
+
+
 def test_a_line_said_after_the_change_is_not_flagged():
     trip, hotel, moved = FORMS["en"]
     notes = _chat(("2026-04-20", [trip]), ("2026-06-15", [moved]), ("2026-06-20", [hotel]))

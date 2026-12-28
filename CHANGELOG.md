@@ -14,6 +14,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The recall check says when a draft was not checked, and says when no meaning model is set up (`keepfold model download`).
 - Toasts keep two slots: an error or Undo toast is never pushed out by an info toast, Undo lasts 6 seconds, and a progress toast stays until its job ends.
 - Stopwords for Bengali, Marathi and Urdu, so common function words no longer match pages.
+- Hindi and Malayalam "no longer, stopped, changed" words (script and romanised) mark a chat line as a change, like "now" and "anymore" do in English (machine drafts in `assets/change_cues.json`; corrections welcome).
 - The browse privacy filter covers 53 more adult sites.
 - Hindi and Malayalam text for the Remove page, the crash screen and the other new screens (machine drafts; corrections welcome).
 - `keepfold forget --dry-run` lists every place a forget would change and changes nothing.
@@ -53,6 +54,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- A Chinese title or alias is found by the title lookup that stops a duplicate page (`title_matches`); before, a Han title never matched.
 - A crash while an AI app saved a line about you can no longer leave that line looking like you typed it. Keepfold now records the change first and the line second, and finishes or cancels a half-done save the next time it opens the vault.
 - A progress toast no longer times out, and a failed result stays on screen.
 - The Needs you Undo is never shown for an answer already sent.

@@ -238,3 +238,17 @@ def test_the_pages_hold_the_bigrams_in_the_han_columns(pages):
     assert cols[4] == han_text("การบ้านคณิตศาสตร์") and "คณิ" in cols[4].split()
     cols, _ = index_cols.search_cols(("Pasta", "", ""), [], "A recipe from the kitchen.")
     assert cols[4] == cols[5] == ""  # a page without them adds nothing
+
+
+def test_title_matches_reads_han_and_thai_titles_by_bigrams(root):
+    # a Han title or alias matches like the body does; a page that only mentions it does not
+    note(root, "notes/zh-hw.md", "title: 数学作业\n", "# 数学作业\n\n周一交")
+    note(root, "notes/zh-week.md", "title: 周报\n", "# 周报\n\n这周的数学作业很多")
+    note(root, "notes/zh-alias.md", "title: Other\naliases: [微积分]\n", "# Other\n\nx")
+    note(root, "notes/th-math.md", f"title: {TH}\n", f"# {TH}\n\nx")
+    idx = index(root)
+    assert idx.title_matches("数学作业", None) == ["zh-hw"]
+    assert idx.title_matches("数学", None) == ["zh-hw"]  # a part of the title: a bigram phrase
+    assert idx.title_matches("微积分", None) == ["zh-alias"]  # an alias
+    assert idx.title_matches(WORDS["th"], None) == ["th-math"]
+    assert ids(idx.find("数学作业")) == ["zh-hw", "zh-week"]  # find still reads bodies
