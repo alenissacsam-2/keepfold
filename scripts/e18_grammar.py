@@ -1,4 +1,4 @@
-"""E-GBNF (E1.8): grammar off vs on (json_schema) for a local LM Studio model.
+"""E-GBNF (E1.8, arm on-b of E1.8b): grammar off vs on (json_schema, cites may be empty).
 uv run python scripts/e18_grammar.py MODEL [port] [out.json]; prereg: E-GBNF.md"""
 
 import json
@@ -13,29 +13,6 @@ from keepfold.chat import turn_words
 
 HERE = Path(__file__).parent
 REPEATS = 3
-
-
-def schema(n: int) -> dict:
-    return {
-        "type": "json_schema",
-        "json_schema": {
-            "name": "answer",
-            "strict": True,
-            "schema": {
-                "type": "object",
-                "properties": {
-                    "answer": {"type": "string"},
-                    "cites": {
-                        "type": "array",
-                        "items": {"type": "integer", "enum": list(range(1, n + 1))},
-                        "minItems": 1,
-                    },
-                },
-                "required": ["answer", "cites"],
-                "additionalProperties": False,
-            },
-        },
-    }
 
 
 def passages(qs: list[dict], q: dict) -> tuple[list[dict], int]:
@@ -64,7 +41,8 @@ def one(runner, q, found, gold, on: bool) -> dict:
         # <think> token); `reasoning_effort: none` skips the thinking instead (measured)
         if body["messages"][-1]["role"] == "assistant":
             body["messages"] = body["messages"][:-1]
-        body["response_format"] = schema(len(found))
+        body["response_format"] = localllm.grammar_schema(len(found))
+        body["messages"][-1]["content"] += localllm.ABSTAIN_HINT
         body["reasoning_effort"] = "none"
     t0 = time.monotonic()
     try:

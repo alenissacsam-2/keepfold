@@ -179,6 +179,36 @@ class _ThinkStrip:
         return s
 
 
+ABSTAIN_HINT = (
+    ' If no passage bears on the question, answer "I don\'t know from your archive." '
+    "and set cites to []."
+)
+
+
+def grammar_schema(n: int) -> dict:
+    """The response_format of a grammar answer over `n` passages: `cites` may be empty, the
+    abstain path (E1.8b, docs/benchmarks/localllm.md)."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "answer",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "answer": {"type": "string", "maxLength": 500},
+                    "cites": {
+                        "type": "array",
+                        "items": {"type": "integer", "enum": list(range(1, n + 1))},
+                    },
+                },
+                "required": ["answer", "cites"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
 @dataclass
 class Runner:
     kind: str  # "ollama" or "openai"
@@ -346,39 +376,23 @@ class Runner:
     def _grammar_answer(
         self, msgs: list[dict], temperature: float, max_tokens: int, timeout: float, n: int
     ) -> str:
-        """The answer under a json_schema {answer, cites: numbers 1..n}, as "answer [a, b]"; ""
-        when the reply is not that JSON. The empty-think prefill is dropped (the runner refuses
-        it under a grammar) and `reasoning_effort: none` skips the thinking instead."""
+        """The answer under a json_schema {answer, cites: numbers 1..n, may be empty}, as
+        "answer [a, b]" ("answer" when it cites none); "" when the reply is not that JSON. The
+        empty-think prefill is dropped (the runner refuses it under a grammar) and
+        `reasoning_effort: none` skips the thinking instead."""
         url, body = self._request_body(
             msgs, stream=False, temperature=temperature, max_tokens=max_tokens, json_mode=False
         )
         if body["messages"][-1]["role"] == "assistant":
             body["messages"] = body["messages"][:-1]
         body["reasoning_effort"] = "none"
-        body["response_format"] = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "answer",
-                "strict": True,
-                "schema": {
-                    "type": "object",
-                    "properties": {
-                        "answer": {"type": "string"},
-                        "cites": {
-                            "type": "array",
-                            "items": {"type": "integer", "enum": list(range(1, n + 1))},
-                            "minItems": 1,
-                        },
-                    },
-                    "required": ["answer", "cites"],
-                    "additionalProperties": False,
-                },
-            },
-        }
+        body["messages"][-1]["content"] += ABSTAIN_HINT
+        body["response_format"] = grammar_schema(n)
         try:
             out = self._post(url, body, timeout)
             got = json.loads(_clean(out["choices"][0]["message"]["content"]))
-            return f"{got['answer'].strip()} [{', '.join(str(int(c)) for c in got['cites'])}]"
+            marks = f" [{', '.join(str(int(c)) for c in got['cites'])}]" if got["cites"] else ""
+            return got["answer"].strip() + marks
         except (http.client.HTTPException, KeyError, IndexError, TypeError, ValueError) as e:
             if str(e) == _REFUSED:
                 raise

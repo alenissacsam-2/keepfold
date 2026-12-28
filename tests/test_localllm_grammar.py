@@ -1,5 +1,6 @@
-"""`llm.grammar`: the constrained answer path of Runner.stream (E-GBNF, docs/benchmarks/localllm.md)."""
+"""`llm.grammar`: the constrained answer path of Runner.stream (docs/benchmarks/localllm.md)."""
 
+import contextlib
 import json
 
 from keepfold import flags, localllm
@@ -29,6 +30,15 @@ def test_on_gives_answer_with_marks(monkeypatch):
     ] == [1, 2, 3, 4]
 
 
+def test_empty_cites_is_the_abstain_path(monkeypatch):
+    monkeypatch.setattr(flags, "llm_grammar", lambda: True)
+    r = Fake(json.dumps({"answer": "I don't know from your archive.", "cites": []}))
+    assert "".join(r.stream(MSGS, cite_n=4)) == "I don't know from your archive."
+    body = r.bodies[0]
+    assert "minItems" not in body["response_format"]["json_schema"]["schema"]["properties"]["cites"]
+    assert body["messages"][-1]["content"].endswith(localllm.ABSTAIN_HINT)
+
+
 def test_bad_json_gives_nothing(monkeypatch):
     monkeypatch.setattr(flags, "llm_grammar", lambda: True)
     assert list(Fake("not json").stream(MSGS, cite_n=2)) == []
@@ -37,8 +47,6 @@ def test_bad_json_gives_nothing(monkeypatch):
 def test_off_never_posts_a_schema(monkeypatch):
     monkeypatch.setattr(flags, "llm_grammar", lambda: False)
     r = Fake("x")
-    try:
+    with contextlib.suppress(Exception):  # the unreachable address: only no schema was posted
         list(r.stream(MSGS, cite_n=2, timeout=0.1))
-    except Exception:  # noqa: BLE001 - the unreachable address: only that no schema was posted
-        pass
     assert not r.bodies
