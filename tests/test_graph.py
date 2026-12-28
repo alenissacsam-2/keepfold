@@ -28,8 +28,8 @@ pytestmark = pytest.mark.usefixtures("home")
 # thread rests for a running tool call: `names` is unchanged, no bump; the Latin packs'
 # (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4; Meitei
 # Mayek's vowel signs and apun iyek join a name's word characters: RULE 6; edited-citation
-# flags (stale_citation) join the cascade: `names` is unchanged, no bump; a name phrase holds at most
-# RUN_WORDS words, so one long line of capitals stays linear: RULE 7)
+# flags (stale_citation) join the cascade: `names` is unchanged, no bump; a name phrase holds at
+# most RUN_WORDS words, so one long line of capitals stays linear: RULE 7)
 CASCADE_SHA = "0c10394a0088b5f026271928c40d9289e1d880eeba35ac742b542e83639ac728"
 
 

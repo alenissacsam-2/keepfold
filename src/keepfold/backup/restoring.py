@@ -101,24 +101,34 @@ def _rm(e: Path) -> None:
         e.unlink()
 
 
+def _subdirs(d: Path, name: str | None = None) -> list[Path]:
+    """The real (not linked) folders of `d`, only those named `name` (any case) if it is given."""
+    return [
+        e
+        for e in d.iterdir()
+        if e.is_dir() and not e.is_symlink() and (name is None or e.name.casefold() == name)
+    ]
+
+
+def _drop_alternates(git_dir: Path) -> None:
+    for objects in _subdirs(git_dir, "objects"):
+        for info in _subdirs(objects, "info"):
+            for a in info.iterdir():
+                if a.name.casefold() in _ALTERNATES:
+                    _rm(a)
+
+
 def _drop_children(git_dir: Path) -> None:
     """Delete the code-bearing entries of one git dir, and the same in each submodule git dir
     under `modules` (hardening: a submodule's own config and hooks). `objects/info/alternates`
     goes too: it points git at another object store, a network share included."""
     for e in git_dir.iterdir():
-        name = e.name.casefold()
-        if name in _GIT_DROP:
+        if e.name.casefold() in _GIT_DROP:
             _rm(e)
-        elif name == "objects" and e.is_dir() and not e.is_symlink():
-            for info in e.iterdir():
-                if info.name.casefold() == "info" and info.is_dir() and not info.is_symlink():
-                    for a in info.iterdir():
-                        if a.name.casefold() in _ALTERNATES:
-                            _rm(a)
-        elif name == "modules" and e.is_dir() and not e.is_symlink():
-            for sub in e.iterdir():
-                if sub.is_dir() and not sub.is_symlink():
-                    _drop_children(sub)
+    _drop_alternates(git_dir)
+    for modules in _subdirs(git_dir, "modules"):
+        for sub in _subdirs(modules):
+            _drop_children(sub)
 
 
 def _unpack(
