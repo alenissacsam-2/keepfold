@@ -383,6 +383,62 @@ with the regions times the rounds, so the 50k gain should be larger. **The 50k n
 from the quiet box**: `scripts/bench_brainmap_ab.sh` (7 old and 7 new builds, alternating, 4 BLAS
 threads, the digests of all 14 compared).
 
+### The brain's first layout, the all-pairs searches pruned (R58 T9)
+
+T8i left the first layout at 58.8 s at 50k against the 30 s bar. A cProfile of the 50k first
+build (one process, 4 BLAS threads, a box other builders kept at full load, so read the shares,
+not the seconds) put 40 of its 119 s in `_fibres`, and that was two all-pairs matrix products:
+`near_table`, the exact nearest-pages search of every page against every page (26.5 s: 49 blocks
+of 1,024 rows by 48k columns, then `k` argmax passes over each) and `_bridge_hits` (12.8 s: every
+lobe's rows against every later row). Nothing else is quadratic; the rest is the layout's
+thousands of small numpy calls, which T8h and T8i already cut.
+
+What changed (`prune.py`, `neighbours.py`, `bridges.py`; REVISION stays 2):
+
+- `prune.make_cells`: pages go into about n / 400 cells (16 to 128) by four rounds of seeded
+  spherical k-means on a sample of 12,000, each page to its nearest centre. A cell keeps its
+  centre, its largest angle `rho` to a member and its largest norm. The 5 % of pages farthest from
+  their centres (outliers stretch a radius to 85 degrees) are kept in one last cell that is never
+  skipped.
+- `prune.upper`: no member of a cell has a dot product with a page above
+  `|page| x (largest norm) x cos(max(angle to the centre - rho, 0))` (the triangle inequality on
+  the sphere), plus a slack of 5e-3 rad on every radius and 1e-4 on every bound for float32.
+- `_knn_pruned` (the nearest-pages table; `_near` asks for it with `_knn(pruned=True)`, from
+  `PRUNE_MIN` = 16,384 rows, with no deadline): for each cell's pages, the cells in order of how
+  much they can reach, each searched only for the pages whose k-th best so far is at or below the
+  bound, a block merged into the running best by entry when few of its entries reach it. The
+  neighbours are the dense search's (ties by index). A lobe's own relaxation (`_block`) keeps the
+  dense search: its dot products feed the layout.
+- `_bridge_hits`: the same cells; a block of a lobe's rows is searched against the live cells'
+  later rows only. The pairs and their order are the dense search's.
+- Both give the dense search back, before or after a first look, when the cells would skip too
+  little (more than 60 % of the dense work) or a vector is not finite. Clustered vectors
+  (a vault's lobes) prune; a flat cloud does not, and then the cost is the dense search's plus
+  the cells (about 1 s at 50k).
+
+Output. A smaller matrix product differs from the dense one in the last bit of a float32 dot
+product, so the 20k first build (the first size that prunes) is no longer byte for byte: the
+layout is (sha256 3a349840733f... old and new, 20,000 pages), and the 3,000 and 10,000 builds
+are equal in all of blob, layout, near table and fibres. At 20k the near table differs in 2 of
+19,970 rows (1 as a set: a tie at the eighth place), the fibres are the same 39,476 edges (599 in
+another order among equal scores), so the blob digest changes (0b3c77e2e8de -> 99c1784c887f).
+`tests/test_brainmap_prune.py`: the bound holds for every pair (with norms and zero rows), the
+pruned search equals the dense one (ids equal but where two dot products are within 1e-6), the
+bridge pairs and their order equal the dense ones, and the dense search comes back for an
+unclustered or non-finite matrix.
+
+Time, 20,000 pages, one first build in a fresh process, 4 BLAS threads, a box at full load
+(28 Dec 2026): old 64.3 s wall (36.7 s CPU), new 43.7 s wall (21.8 s CPU).
+
+At 50k: the cProfile above, run again after the change on the same loaded box, put `_fibres` at
+38 of 183 s (21 %, down from 34 %), before the k-means sample and the cheaper bound made the
+cells cost less. The 50k wall seconds of the bench's own command, old (`lead/int4`) against new,
+alternating, were **not measured**: every timing slot (`bench.lock3`) stayed taken by other
+builders' benches for more than two hours. Run them on a quiet box with
+`OLD_REV=<the commit before T9> bash scripts/bench_brainmap_ab.sh`; the R58 bar (30 s) is
+**not shown met** by this change alone: the layout's own small-call cost (the relaxation, the
+overlap pushes, `eigh`) is untouched.
+
 ### The page walk at 50k (R58 T8d)
 
 The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`
