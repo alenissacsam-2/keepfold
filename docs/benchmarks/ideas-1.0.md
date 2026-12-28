@@ -3,6 +3,42 @@
 One section per idea id. A PASS is built into the product; a FAIL keeps only the script and the
 result here.
 
+## L51: delete `cloudllm`? DELETE RECOMMENDED (local 2B acceptable 96/100, bar 80)
+
+Pre-registration: `docs/benchmarks/prereg/L51.md` (commit `7c37e9be`, before any model output).
+Script: `scripts/exp_l51_cloudllm.py` (gen, local, blind, report). Test job: `Runner.summarise`
+(the free-text job cloudllm shares with the local path; `classify` and `site` not run).
+
+| arm | acceptable of 100 | Wilson 95% |
+|---|---|---|
+| LOCAL: product path (`localllm.find`, LM Studio, qwen3.5-2b, 1.9B) | 96 | 0.90 to 0.98 |
+| REF: Sonnet-written sentence per item, stand-in for the cloud model | 100 | 0.96 to 1.00 |
+
+Paired: both ok 96, local ok only 0, ref ok only 4, neither 0. Rule (ledger): 80 percent or more
+means delete; 96 passes, and the lower bound 0.90 is also above 0.80. The four local misses: items
+28 and 70 (a baking or Dutch-oven title filed under "medieval history"), 33 ("fungal pest
+control" for fungus gnats), 88 (cut mid-word by the 200-character cap of `summarise`, a product
+limit). Sensitivity: counting 9 borderline cases (names only one of the two topics, or repeats a
+title template such as "beginner mistakes") as failures gives 87/100, still over 80.
+
+Limits. The reference was written by the same worker that judged, so the rubric and the
+reference share one taste; the stand-in is not a real cloud model. Blinding was weak: local
+sentences open "The person was into" and references "They were", so the A/B labels were
+guessable once read; the four rubric lines were applied per sentence regardless. The 100 inputs
+are clean synthetic title lists (24 themes, 2 per item), easier than real browsing. Only one of
+the three jobs was run.
+
+Delete list if the lead schedules it (nothing deleted here): `src/keepfold/cloudllm.py`,
+`tests/test_cloudllm.py`, `tests/e2e/test_e2e_cloud.py`; the `cloud_processing` and `cloudllm`
+config keys (`assets/known_config_keys.json`, `backup/settings_carry.py`, `app/routes/setup.py`,
+`app/routes/_common.py`, `app/status/facts.py`); the cloud runner arm in
+`browse_serve.runner_for`, `browse/privacy.py`, `browse/vetting.py`; mentions in `egress.py`,
+`localllm.py`, `ask.py`, `chat/`, `app/server/http_handler.py`; the web UI
+(`web/src/screens/browse.tsx`, `web/src/LocalBadge.tsx`, `web/src/chat/honest.ts`); docs
+`GUIDE.md`, `NETWORK.md`, `PRIVACY.md`, `STABILITY.md`, `CLAIMS.md`, `filemap.md`; the
+`ee/keepfold_business` server mention; and cloud lines in about 25 other tests (grep
+`cloudllm|cloud_processing`). This removes a user-facing privacy setting, so the owner decides.
+
 ## X6.8: first-review prior (k+5)/(n+10): FAIL
 
 Pre-registration: `docs/benchmarks/prereg/X6-8.md` (commit `e7aeec6d`, before any score).
