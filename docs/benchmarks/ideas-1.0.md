@@ -1054,3 +1054,46 @@ heldout set.
   world).
 - Limits: one run per cell (pass^5 inside it); W's gain is 5 questions in the held-out worlds, so the
   interval is wide (+1.39 to +6.25 pt on 36 worlds); aggregates only, no bench text is kept here.
+
+## L41 (X3.4): MemLife forms, pinned dates, per-form intervals. No drift; per-form intervals now reported
+
+Pre-registration: `docs/benchmarks/prereg/L41.md` (commit `e2f901fb`, before any score). Script:
+`scripts/exp_l41_forms.py`; pin: `memlife/wallclock.py` (`--pin-wall` on `memlife.run`, bench code
+only); intervals: `memlife.report` (a "Per form, with world-cluster intervals" section).
+
+Decisive: no form's score changes when the process wall clock is pinned to each world's day.
+Keepfold 0.22.0, offline `bm25`, MemLife v5 dev (24 worlds, 4 per form, hash `bc60dc47...3f1588`),
+5 runs, 1 ingest, pass^5: **0 of 1296 questions** have a different pass^5 between the run on the
+real day (28 Dec 2026, arm A) and the pinned run (arm B). Every form's B minus A is 0.0 with an
+interval of 0.0 to 0.0, so no form drifts (the point change never exceeds the half-width of the
+form's own interval, which is 0.0 to 3.7 points).
+
+| form | A unpinned | B pinned | B minus A | A half-width |
+|---|---|---|---|---|
+| en | 99.5 (98.5 to 100.0) | 99.5 (98.5 to 100.0) | 0.0 (0.0 to 0.0) | 0.8 |
+| hi-deva | 97.0 (92.5 to 100.0) | 97.0 (92.5 to 100.0) | 0.0 (0.0 to 0.0) | 3.7 |
+| hi-roman | 99.0 (98.0 to 100.0) | 99.0 (98.0 to 100.0) | 0.0 (0.0 to 0.0) | 1.0 |
+| ml-mlym | 99.5 (98.5 to 100.0) | 99.5 (98.5 to 100.0) | 0.0 (0.0 to 0.0) | 0.8 |
+| ml-roman | 99.0 (98.0 to 100.0) | 99.0 (98.0 to 100.0) | 0.0 (0.0 to 0.0) | 1.0 |
+| zh-hani | 100.0 (100.0 to 100.0) | 100.0 (100.0 to 100.0) | 0.0 (0.0 to 0.0) | 0.0 |
+| all forms | 99.0 (98.2 to 99.7) | 99.0 (98.2 to 99.7) | 0.0 (0.0 to 0.0) | 0.8 |
+
+Pooled pass^5 in percent over 11 strata (S9 left out, as in `forms.md`), 200 questions per
+form. Interval: 95% percentile, worlds resampled with all their questions (inside each form for the
+last row), 10,000 draws, seed 0.
+
+- What it means: the adapter's own clock drives every date a question reads, and the wall clock
+  reaches only stamps (the chat importer's ledger and log lines, lock ages). The expected failure,
+  a `datetime.now()` on the recall path that a relative phrase reaches, did not show. The pin stays
+  in the harness as a guard (`--pin-wall`, off by default so published runs are unchanged); the
+  numbers in `forms.md` stand.
+- Caveat 1 (ceiling): v5 dev with Keepfold 0.22.0 scores 95.8 to 100 in every stratum, far above
+  the 0.9.0 numbers in `forms.md` (v4 dev, 60.9 pooled). A ceiling leaves little room for a date
+  effect to show, but S2 (time and as-of, 97.5) and all 120 S2 question scores are identical. The
+  `forms.md` v4 dev setting, where S2 sits at 20, was not re-run.
+- Caveat 2: each form has 4 worlds, so its interval is built from 4 clusters. The per-form
+  intervals are wide in principle; here they are narrow only because the scores sit near 100.
+- Caveat 3: dev worlds, not the held-out 24 (nothing here is fitted, and those worlds are kept for
+  the experiments that have a kill bar on them). `bge-small` was not run.
+- The per-form table is now part of every `memlife.report` run: one row per system, and for each
+  pair of systems the per-form paired difference with its interval.
