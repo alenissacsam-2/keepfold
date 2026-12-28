@@ -184,8 +184,8 @@ def part_a(tmp: Path, monkeypatch) -> dict:
         "near_miss_fires": nf,
         "precision_loop_lines": round(tp / (tp + fp), 3) if tp + fp else None,
         "missed": [t for (got, t) in rel if not any(ids[g] == t for g in got)],
-        "false_fire_prompts": [p for p, g in zip(UNRELATED, unrel) if g],
-        "near_fire_prompts": [p for p, g in zip(NEAR, near) if g],
+        "false_fire_prompts": [p for p, g in zip(UNRELATED, unrel, strict=True) if g],
+        "near_fire_prompts": [p for p, g in zip(NEAR, near, strict=True) if g],
         "relevant_fired_any": rel_fired,
     }
 
