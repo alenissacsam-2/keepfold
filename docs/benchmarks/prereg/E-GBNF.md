@@ -57,3 +57,18 @@ Smallest test: the 60-trial harness above, reading parse failures and the misatt
 ## Deviations
 
 none yet.
+
+## Deviations (written before the results were read into a table)
+
+- Under a grammar LM Studio refuses the empty-think prefill (HTTP 400, "grammar stack ... <think>"), and without it
+  the Qwen 3.5 thinks until max_tokens (content empty): the code comment was right. Arm on therefore drops the
+  prefill and sends `reasoning_effort: none` (measured: 1.6 s, valid JSON). So arm on differs from off in the
+  thinking switch as well as the grammar; both skip the thinking.
+- The owner allowed a different model. No download (one needs the owner's own yes): the already installed
+  `qwen3.5-4b` (4.14 GB, fits the 6 GB GPU) was run as a second row. Never the 9B. One model loaded at a time; mine
+  unloaded and the LM Studio server I started stopped at the end.
+- `keepfold chat eval` finds no model on this PC (localllm.enabled is false and LM Studio listens on 1235), so its
+  `find_model` was patched to the 2B at 1235 in a throwaway driver; flags.llm_grammar was patched per arm. 1 run
+  per arm (60 questions, 35 ask the model).
+- Chat eval is read as part of the bar: a fall in its pass count or a rise in its wrong-cite count is FAIL.
+- Product code commit (removed again): c9b6a275.
