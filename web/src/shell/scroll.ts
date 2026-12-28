@@ -12,6 +12,14 @@ export const markBack = () => { back = true; };
 /** Call before the page changes: remember where `id` was scrolled to. */
 export const leave = (id: string | null) => { if (id) saved.set(id, window.scrollY); };
 
+// The place each group's router shows now. A crossing between the app and the dashboard is seen only by the router of the
+// group it enters, so that router saves the other group's place (L44: Back across groups came back at the top).
+const placeOf: Record<string, () => string | null> = {};
+/** A router names the place it shows now. */
+export const own = (group: string, place: () => string | null) => { placeOf[group] = place; };
+/** Before a crossing out of `group`: remember where its place was scrolled to. */
+export const leaveGroup = (group: string) => leave(placeOf[group]?.() ?? null);
+
 /** Call once the new place is drawn: its saved position on a way back, else the top. */
 export function arrive(id: string | null) {
   const y = back && id ? saved.get(id) ?? 0 : 0;
