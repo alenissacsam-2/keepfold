@@ -42,7 +42,7 @@ jobs:
       - run: uv run lint-imports
         if: runner.os == 'Linux'
       # ty gates these folders (B24): they are clean, so a new finding there fails the build
-      - run: uv run ty check src/keepfold/vault src/keepfold/tools src/keepfold/index src/keepfold/index_store src/keepfold/semantic src/keepfold/levels src/keepfold/planner src/keepfold/sync src/keepfold/backup src/keepfold/forget
+      - run: uv run ty check src/keepfold/vault src/keepfold/tools src/keepfold/index src/keepfold/index_store src/keepfold/semantic src/keepfold/levels src/keepfold/planner src/keepfold/sync src/keepfold/backup src/keepfold/forget src/keepfold/brainmap
         if: runner.os == 'Linux'
       - run: uv run pytest -n auto --dist loadgroup -m "not slow" -q
 

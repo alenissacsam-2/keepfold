@@ -90,7 +90,9 @@ def stem_tube() -> dict:
     inside the stem capsule."""
     a, b, r0, r1 = np.array(STEM_TUBE[0]), np.array(STEM_TUBE[1]), *STEM_TUBE[2:]
     around, length = 24, float(np.linalg.norm(b - a))
-    prof = [(t * length, r0 + (r1 - r0) * t) for t in np.linspace(0, 1, 14)]  # (depth, radius)
+    prof: list[tuple[float, float]] = [
+        (t * length, r0 + (r1 - r0) * t) for t in np.linspace(0, 1, 14)
+    ]  # (depth, radius)
     prof += [(length + r1 * math.sin(q), r1 * math.cos(q)) for q in np.linspace(0.3, 1.35, 5)]
     ax = seeded._unit(b - a)
     e1 = seeded._unit(np.cross(ax, (1.0, 0.0, 0.0)))

@@ -219,7 +219,7 @@ def _bridges(
     big = 2 * d + 1e-6
     i, j, v = (
         _bridge_hits(x, lr.seg, lr.ends, d)
-        if names is None
+        if names is None or lobes is None  # the kept pairs need both (cached_bridges passes both)
         else _bridge_hits_kept(memo, names, lobes, x, lr.lab, seg=lr.seg, ends=lr.ends, d=d)
     )
     best = _best_rows(lr, i, j, v, d=d, big=big)

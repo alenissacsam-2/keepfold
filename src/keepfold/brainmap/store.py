@@ -186,15 +186,19 @@ def _parse_layout(root) -> tuple[str, dict | None]:
         )
         and all(isinstance(e, dict) for e in st["lobes"].values())
     )
-    sited = ok and {
-        i: e["body"]
-        for i, e in st["lobes"].items()
-        if e.get("body") in volume.PARTS
-        and isinstance(e.get("site"), list)
-        and len(e["site"]) == 3
-        and all(map(_num, e["site"]))
-        and _num(e.get("w"))
-    }
+    sited = (
+        {
+            i: e["body"]
+            for i, e in st["lobes"].items()
+            if e.get("body") in volume.PARTS
+            and isinstance(e.get("site"), list)
+            and len(e["site"]) == 3
+            and all(map(_num, e["site"]))
+            and _num(e.get("w"))
+        }
+        if ok
+        else {}
+    )
     ok = ok and all(
         e.get("body") == "ring"
         or i in sited
@@ -517,13 +521,15 @@ def _born_days(raw) -> dict[str, int]:
 def _event_names(ev: dict) -> list:
     """The pages an event names: its object, or those a payload lists (`note`, `concept`,
     `problem`, `resource`, `ids`, `pages`, `chats`)."""
-    pay = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    raw = ev.get("payload")
+    pay = raw if isinstance(raw, dict) else {}
     names = [
         str(ev.get("object") or "").partition(":")[2],
         *(pay.get(k) for k in ("note", "concept", "problem", "resource")),
     ]
     for k in ("ids", "pages", "chats"):
-        names += pay[k] if isinstance(pay.get(k), list) else []
+        listed = pay.get(k)
+        names += listed if isinstance(listed, list) else []
     return names
 
 

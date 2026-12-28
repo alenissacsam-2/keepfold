@@ -81,7 +81,7 @@ def build(
         born=born,
         full=full,
     )
-    if inputs is not None:
+    if inputs is not None and memo is not None:  # inputs are only set with a memo
         _keep_blob(vault, memo, inputs, pages, out=out, st=st)
     return out
 

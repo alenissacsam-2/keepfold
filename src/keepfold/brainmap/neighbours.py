@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from typing import overload
 
 import numpy as np
 
@@ -30,13 +31,33 @@ __all__ = [
 ]
 
 
+@overload  # no deadline, so never stopped: a full result
 def _knn_rows(
     x: np.ndarray,
-    rows: np.ndarray,
+    rows: np.ndarray | None,
     k: int,
     *,
     block: int = 1024,
-    until=None,
+    until: None = None,
+    part: dict | None = None,
+) -> tuple[np.ndarray, np.ndarray]: ...
+@overload
+def _knn_rows(
+    x: np.ndarray,
+    rows: np.ndarray | None,
+    k: int,
+    *,
+    block: int = 1024,
+    until: float | None = None,
+    part: dict | None = None,
+) -> tuple[np.ndarray, np.ndarray] | None: ...
+def _knn_rows(
+    x: np.ndarray,
+    rows: np.ndarray | None,
+    k: int,
+    *,
+    block: int = 1024,
+    until: float | None = None,
     part: dict | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """For each of `rows` (None: every row, read as slices of `x`, so the dot products are the
@@ -113,11 +134,31 @@ def _best(m: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
     return col[q[:, None], j], val
 
 
+@overload  # no deadline, so never stopped: a full result
 def _knn(
     x: np.ndarray,
     k: int,
     block: int = 1024,
-    until=None,
+    until: None = None,
+    part: dict | None = None,
+    *,
+    pruned: bool = False,
+) -> tuple[np.ndarray, np.ndarray]: ...
+@overload
+def _knn(
+    x: np.ndarray,
+    k: int,
+    block: int = 1024,
+    until: float | None = None,
+    part: dict | None = None,
+    *,
+    pruned: bool = False,
+) -> tuple[np.ndarray, np.ndarray] | None: ...
+def _knn(
+    x: np.ndarray,
+    k: int,
+    block: int = 1024,
+    until: float | None = None,
     part: dict | None = None,
     *,
     pruned: bool = False,
@@ -212,13 +253,33 @@ def _patch(old: tuple, keys: list[str], x: np.ndarray, dig: np.ndarray, k: int):
     return idx, sim
 
 
+@overload  # no deadline, so never stopped: a full result
 def _near(
     memo: dict | None,
     keys: list[str],
     x: np.ndarray,
     k: int,
     *,
-    until=None,
+    until: None = None,
+    part: dict | None = None,
+) -> tuple[np.ndarray, np.ndarray]: ...
+@overload
+def _near(
+    memo: dict | None,
+    keys: list[str],
+    x: np.ndarray,
+    k: int,
+    *,
+    until: float | None = None,
+    part: dict | None = None,
+) -> tuple[np.ndarray, np.ndarray] | None: ...
+def _near(
+    memo: dict | None,
+    keys: list[str],
+    x: np.ndarray,
+    k: int,
+    *,
+    until: float | None = None,
     part: dict | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """_knn's indices and dot products for rows named `keys`. With `memo` (`memo["knn"]`: k,
