@@ -247,15 +247,18 @@ def sync_peers(
         addrs = list(dict.fromkeys(remembered + [format_hostport(h, p) for h, p in found]))
         if not addrs:
             return ["No other computer was found on this network."]
-    lines, seen = [], {me}
+    lines, seen, local = [], {me}, discover.local_ips()
     for text in addrs:
         try:
             host, port = parse_hostport(text, cfg.port)
+            if discover.is_own(host, port, cfg.port, local):  # this computer finds itself: no line
+                continue
             lines += _visit(vault, host, port, cfg, where=where, me=me, seen=seen)
         except PermissionError:
             lines.append(f"{text}: not an address on this network, left alone.")
         except ChannelError as e:
-            lines.append(f"{text}: the connection was refused or dropped ({e.code}).")
+            if e.code != "self":  # a reflection the address check did not catch: also no line
+                lines.append(f"{text}: the connection was refused or dropped ({e.code}).")
         except (OSError, VaultError) as e:
             lines.append(f"{text}: could not be reached ({getattr(e, 'code', type(e).__name__)}).")
     return lines

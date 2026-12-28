@@ -214,6 +214,15 @@ def test_either_device_can_initiate(w):
     assert (ci.peer_kid, cr.peer_kid) == (w.kid["a"], w.kid["c"])
 
 
+def test_a_reflection_is_refused_with_the_self_code(w):
+    # device a talking to itself: the initiator sees its own kid in M2 and says so
+    ci, cr, _, _ = run(
+        (w.home["a"], lambda s: ch.initiate(s, w.vault["a"])),
+        (w.home["a"], lambda s: ch.respond(s, w.vault["a"])),
+    )
+    assert code(ci) == "self" and isinstance(cr, ChannelError)
+
+
 # ---- who is let in ----------------------------------------------------------------------------
 
 
