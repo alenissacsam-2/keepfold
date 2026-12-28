@@ -213,9 +213,8 @@ def child(exp: str, key: str, limit: int = 0) -> dict:
             label: sum(train_got[label][q["id"]] != a_got[q["id"]] for q in train) for label in ctxs
         }
         picked = pick(exp, table, fp_rule)
-        sets = {"A": contextlib.nullcontext}
-        if picked:
-            sets[picked] = ctxs[picked]
+        explo = pick(exp, table, False)  # EXPLORATORY: the training pick without the filter
+        sets = {"A": contextlib.nullcontext} | {a: ctxs[a] for a in {picked, explo} if a}
         judge_got = {
             label: {
                 "judge": got_of(idx, embed, name, judge, ctx),
@@ -224,7 +223,14 @@ def child(exp: str, key: str, limit: int = 0) -> dict:
             for label, ctx in sets.items()
         }
         semantic.release()
-    return {"model": key, "train": table, "picked": picked, "judge": judge_got, **info}
+    return {
+        "model": key,
+        "train": table,
+        "picked": picked,
+        "explo": explo,
+        "judge": judge_got,
+        **info,
+    }
 
 
 def pick(exp: str, table: dict, fp_rule: bool) -> str | None:
@@ -331,10 +337,12 @@ def _language_lines(j: Judge, lines: list[str]) -> list[bool]:
     ]
 
 
-def _absent_line(res: dict, judge: list[dict], negs: list[dict], lines: list[str]) -> bool:
+def _absent_line(
+    res: dict, arm: str, judge: list[dict], negs: list[dict], lines: list[str]
+) -> bool:
     """False-present: the share of no-answer questions (judge zero-hit + negatives) answered."""
     shares = []
-    for run in (res["judge"]["A"], res["judge"][res["picked"]]):
+    for run in (res["judge"]["A"], res["judge"][arm]):
         a, b = false_present(run["judge"], judge), false_present(run["negs"], negs)
         shares.append((a[0] + b[0], a[1] + b[1]))
     (xa, na), (xb, nb) = shares
@@ -343,14 +351,16 @@ def _absent_line(res: dict, judge: list[dict], negs: list[dict], lines: list[str
     )
 
 
-def judge_report(res: dict, judge: list[dict], negs: list[dict], n: int) -> tuple[list[str], bool]:
-    """The tables and the bar lines of one model (empty when no arm was picked)."""
-    lines = [f"### {res['model']}", ""]
-    if not res["picked"]:
+def judge_report(
+    res: dict, arm: str | None, judge: list[dict], negs: list[dict], *, n: int, title: str
+) -> tuple[list[str], bool]:
+    """The tables and the bar lines of one model's arm `arm` (None: the filter kept no arm)."""
+    lines = [f"### {res['model']}: {title}", ""]
+    if not arm:
         lines.append("No arm kept on the training table (see above): FAIL, no judge run of an arm.")
         return lines, False
-    ja, jb = res["judge"]["A"]["judge"], res["judge"][res["picked"]]["judge"]
-    lines.append(f"Picked on training: **{res['picked']}**.\n")
+    ja, jb = res["judge"]["A"]["judge"], res["judge"][arm]["judge"]
+    lines.append(f"Arm: **{arm}**.\n")
     r5 = bc.compare(per_q(ja, judge, "R@5"), per_q(jb, judge, "R@5"), n, 0)
     old, new = per_q(ja, judge, "nDCG@10"), per_q(jb, judge, "nDCG@10")
     nd = bc.compare(old, new, n, 0)
@@ -362,7 +372,7 @@ def judge_report(res: dict, judge: list[dict], negs: list[dict], n: int) -> tupl
         )
     j = Judge(judge, old, new, n)
     ok += _slice_lines(j, lines) + _language_lines(j, lines)
-    ok.append(_absent_line(res, judge, negs, lines))
+    ok.append(_absent_line(res, arm, judge, negs, lines))
     return lines, all(ok)
 
 
@@ -387,8 +397,20 @@ def report(results: list[dict], exp: str, n: int, limit: int = 0) -> str:
             out += ["", f"hand: {res['hand']}; calibration pages: {res['n_pages']}", ""]
             out += [f"- {k}: {v}" for k, v in res["arms"].items()]
         out.append("")
-        lines, verdicts[res["model"]] = judge_report(res, judge, negs, n)
+        lines, verdicts[res["model"]] = judge_report(
+            res, res["picked"], judge, negs, n=n, title="pre-registered pick (the verdict)"
+        )
         out += lines + [""]
+        if res.get("explo") and res["explo"] != res["picked"]:
+            extra, _ = judge_report(
+                res,
+                res["explo"],
+                judge,
+                negs,
+                n=n,
+                title="EXPLORATORY, not the verdict (no filter)",
+            )
+            out += extra + [""]
     out.append(
         f"Verdict (every line, both models): {'PASS' if all(verdicts.values()) else 'FAIL'} "
         f"{verdicts}"
