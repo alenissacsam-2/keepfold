@@ -306,7 +306,7 @@ class PatchTool(ToolHost):
         outside text may not change them (no me/ page takes set_field)."""
         if (
             call.kind == "me"
-            and self.session.exposed
+            and self.live_session.exposed
             and not self.app_clicks
             and call.op in ("append_to_section", "revise", "retire")
             and call.nid in ("teaching-contract", "profile")

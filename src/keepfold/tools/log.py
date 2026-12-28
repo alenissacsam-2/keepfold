@@ -459,8 +459,8 @@ class LogTools(ToolHost):
         if payload.get("verdict") not in ("yes", "no"):
             raise invalid("reconfirm needs payload.verdict: yes or no.")
         cid = claims.resolve(self.vault, payload.get("claim"), local_day(self._now()))
-        reflect = payload["verdict"] == "yes" and self.session.mode == "reflect"
-        promote = reflect and not self.session.exposed and self._asked_reflect()
+        reflect = payload["verdict"] == "yes" and self.live_session.mode == "reflect"
+        promote = reflect and not self.live_session.exposed and self._asked_reflect()
         self._append(
             "log",
             {
@@ -478,7 +478,7 @@ class LogTools(ToolHost):
         return f"Still true: {payload['verdict']} (^{cid})" + (
             "; still marked (ask): no sign the user asked for this reflect, so Still true in the "
             "Keepfold app confirms it"
-            if reflect and not promote and not self.session.exposed
+            if reflect and not promote and not self.live_session.exposed
             else ""
         )
 
@@ -932,7 +932,7 @@ class LogTools(ToolHost):
 
     def _tag(self, tag: str, text: str, said: bool, key: str | None = None) -> dict[str, Any]:
         """One //tag, through `_call` (its `key` dedupes); an exposed chat only proposes."""
-        return tags.act(self, tag, text, said and not self.session.exposed)
+        return tags.act(self, tag, text, said and not self.live_session.exposed)
 
     def _log_journal(self, payload: dict) -> dict[str, Any]:
         """A journal line: a note, not evidence, so it writes no event and never enters levels or
@@ -1012,7 +1012,7 @@ class LogTools(ToolHost):
         weak = self._felt_weak_ids(payload.get("felt_weak") or [])
         log_assessment(
             self.log,
-            session=self.session.id,
+            session=self.live_session.id,
             source="tutor",
             assessment=str(aid),
             outcome=outcome,
@@ -1024,7 +1024,7 @@ class LogTools(ToolHost):
             key=key,
             error_type=err,
             sections=sections,
-            mode=self.session.mode,
+            mode=self.live_session.mode,
             grader=self._grader(),
             now=self._now(),
         )
@@ -1100,7 +1100,7 @@ class LogTools(ToolHost):
                 return i
         if self._narrowed():  # it may not make one here: a missing and a hidden page read alike
             raise self._no_page(name)
-        if not page_slug(name) or self.session.mode == "review":
+        if not page_slug(name) or self.live_session.mode == "review":
             return self._problem(name).partition(":")[2]  # unknown_id with a hint
         return self._create_problem(payload, name, status)
 
@@ -1158,11 +1158,11 @@ class LogTools(ToolHost):
             )
         _, target = void_event(
             self.log,
-            session=self.session.id,
+            session=self.live_session.id,
             event_id=event_id,
             reason=reason,
             source="tutor",
-            mode=self.session.mode,
+            mode=self.live_session.mode,
             now=self._now(),
         )
         self.sessions.note(

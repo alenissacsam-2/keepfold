@@ -626,7 +626,7 @@ class StudyTools(ToolHost):
         ev = self._append("grade", fields, key, predicted_p=p)
         out |= self._released(problem_ref)
         res = self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
-        if items and self.session.mode != "mock":
+        if items and self.live_session.mode != "mock":
             self._bisect_step(res, items, ev["verdict"])
         return res
 
@@ -726,7 +726,7 @@ class StudyTools(ToolHost):
         }
         if ev.get("model_verdict"):
             out["verdict"] = ev["verdict"]
-        out["next"] = self._next(_grade_next(self.session.mode, ev["verdict"], unnamed_miss))
+        out["next"] = self._next(_grade_next(self.live_session.mode, ev["verdict"], unnamed_miss))
         if out.get("similar_mistakes"):
             out["next"] += (
                 f" Similar mistakes exist ({', '.join(out['similar_mistakes'])}); "
@@ -793,7 +793,7 @@ class StudyTools(ToolHost):
             for c in dict.fromkeys(_concept_id(f) for f in batch)
         ]
         right = sum(f["verdict"] == "correct" for f in batch)
-        mode = self.session.mode
+        mode = self.live_session.mode
         if (
             mode != "mock"
             and not self.asked_confidence  # how sure: asked on 2 mock phases only

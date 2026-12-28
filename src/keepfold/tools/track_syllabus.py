@@ -88,7 +88,7 @@ class SyllabusTools(ToolHost):
         domain = self._syllabus_domain(subject)
         if old is None:
             fields["subject"] = domain
-            nid = self._add_note("track", title, None, fields, force, exposed=self.session.exposed)
+            nid = self._add_note("track", title, None, fields, force, exposed=self.live_session.exposed)
         else:
             nid = old
         with self.catalog.batch():  # one catalog read and write for every area and lesson

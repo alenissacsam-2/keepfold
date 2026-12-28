@@ -144,7 +144,7 @@ class PatchGates(ToolHost):
         its live log (the prime prompt, chat_turn) holds user turns and none says the line (at
         least SAID of its content words, review._bag, and the same numbers and polarity). None: the
         yes stands (no log: as before)."""
-        if self.session.exposed:
+        if self.live_session.exposed:
             return "this chat read outside text"
         turns = self._user_turns()
         if not turns or not review._bag(line) or _turn_says(line, turns):

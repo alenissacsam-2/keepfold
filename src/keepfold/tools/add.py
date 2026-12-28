@@ -328,7 +328,7 @@ class AddTools(SyllabusTools):
         else:  # a page added after the chat read outside text says so (`exposed`)
             left += _fold_assessment_kind(kind, fields)
             nid = self._add_note(
-                kind, title, parent, fields, force, raw_text=raw_text, exposed=self.session.exposed
+                kind, title, parent, fields, force, raw_text=raw_text, exposed=self.live_session.exposed
             )
         return self._added(kind, nid, title, fields, left)
 
@@ -349,7 +349,7 @@ class AddTools(SyllabusTools):
         track of that title."""
         if kind != "track":
             raise invalid("syllabus is only for kind track.")
-        if self.session.mode == "review":
+        if self.live_session.mode == "review":
             raise VaultError(
                 "read_only_mode",
                 "Review mode cannot add a track; note it and add it in a learn session.",
@@ -408,7 +408,7 @@ class AddTools(SyllabusTools):
         self, kind: str, title: str, parent: str | None, fields: dict, *, force: bool, areas
     ) -> str:
         """A domain, area or concept, through the catalog (only a concept takes areas)."""
-        if self.session.mode == "review":
+        if self.live_session.mode == "review":
             raise VaultError(
                 "read_only_mode",
                 f"Review mode cannot add a {kind}; note it and add it in a learn session.",
@@ -493,7 +493,7 @@ class AddTools(SyllabusTools):
             raise invalid("A handoff takes only title (its text), fields.scope and fields.to.")
         # fail closed: another app would read the note, so outside text or private browsing
         # must not be able to write one
-        if self.session.exposed:
+        if self.live_session.exposed:
             raise VaultError(
                 "refused_exposed",
                 "This chat has read outside text (a source, a "

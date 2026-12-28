@@ -434,6 +434,13 @@ class Engine:
             self._reset()
         self.session = s
 
+    @property
+    def live_session(self) -> session_mod.Session:
+        """The session this call runs in: `_bind_session` set it before any tool body runs."""
+        if self.session is None:  # never: the call wrapper binds first
+            raise RuntimeError("no session is bound to this call")
+        return self.session
+
     @staticmethod
     def _is_keyed_write(name: str, kwargs: dict, key: str | None) -> bool:
         """A file-writing call sent with a `key`: a repeat of that key returns the first result."""
@@ -691,7 +698,7 @@ class Engine:
         predicted_p: float | None = None,
         source: str = "tutor",
     ) -> dict:
-        s = self.session
+        s = self.live_session
         return self.log.append(
             session=s.id,
             kind=kind,
@@ -705,7 +712,7 @@ class Engine:
         )
 
     def _grader(self) -> dict:
-        return {"client": self.sessions.client or "unknown", "model": self.session.model}
+        return {"client": self.sessions.client or "unknown", "model": self.live_session.model}
 
     def _next(self, default: str) -> str:
         if self._core_only():

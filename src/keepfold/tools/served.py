@@ -285,13 +285,13 @@ class Served(EngineHost):
         since = (datetime.now(UTC) - timedelta(seconds=CHAT_IDLE)).strftime(xray.TS)
         rows = xray.rows(self.vault, since)
         served = reconsolidate.served_ids(rows, self.sessions.client, cid)
-        return cid or self.session.id, served | self._chat_served.get(cid, set())
+        return cid or self.live_session.id, served | self._chat_served.get(cid, set())
 
     def _matched(self) -> list[str]:
         """The concepts this session touched or logged: a new concept's area comes from them."""
         return sorted(
             c
-            for c in {*self.session.touched, *self.touched}
+            for c in {*self.live_session.touched, *self.touched}
             if getattr(self.catalog.entries.get(c), "kind", None) == "concept"
         )
 
@@ -323,7 +323,7 @@ class Served(EngineHost):
                 if e.code != "unknown_concept":
                     raise
                 clean = safety_net.clean_name(name)
-                if clean is None or self.session.mode == "review":
+                if clean is None or self.live_session.mode == "review":
                     out.append((name, None, False))
                     continue
                 linker = linker or safety_net.Linker(

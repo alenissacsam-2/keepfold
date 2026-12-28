@@ -238,7 +238,7 @@ class ClaimLines(ToolHost):
         app = self.app_clicks
         out = {
             "tier": "exposed"
-            if self.session.exposed and not app
+            if self.live_session.exposed and not app
             else "confirmed"
             if confirmed
             else "agent"
