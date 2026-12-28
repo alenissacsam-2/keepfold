@@ -565,3 +565,17 @@ Pre-registered in `docs/benchmarks/prereg/L25.md`; `uv run python scripts/l25_ga
 - 912 questions (692 + 220 held-out), 80 of type date. `keepfold.query.parse` reads a range from 62 of them. The 18 misses (2.0 percent of 912, 2.6 percent of the 692) are all in languages the date grammar does not cover (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Thai, Burmese, Khmer, Gujarati, Sinhala, Arabic, Konkani); the shipped `since`/`until` args already carry that range for an agent, and the fix for a typed question is date grammar for those languages, not an operator.
 - kind, tag, person and exclusion cues: 0 questions each in the bench.
 - Gap 18 of 912 (2.0 percent) is under the 5 percent bar, and even if all 18 were fixed the gain is capped at 2.6 points of the 692, under the source's 3. The source's 30 power-user queries do not exist as a fixture. No operator parsing was built (kill rule).
+
+## X3.2: tier-3 abstention ceiling with the local 2B (FAIL)
+
+Prereg: `docs/benchmarks/prereg/X3.2.md` (with Amendment 1). Arm: `scripts/bench_abstain.py --llm` (bge-small recall, top-3 passages in `<untrusted_note>`, Qwen3.5 2B on LM Studio, GPU) on LongMemEval-S, scored by `scripts/exp_t3abstain.py`: 20 repeats per question (temperature 0.2; repeat 1 from bench_abstain, 2-20 on the stored chunks), bootstrap over questions, 10,000 draws, seed 0.
+
+| Measure | Result | 95% CI | Bar |
+|---|---|---|---|
+| `_abs` abstain, 30 questions, no-hit questions count as not abstained | 0.767 (23 of 30) | 0.600 to 0.900 | not under 0.50: met (target 0.80 not reached) |
+| same, the 6 no-hit questions counted as abstained | 29 of 30 = 0.967 | | |
+| Answerable cost in R_any@10 (gold in top 10 and verdict no), 9 sampled answerable questions | 66.7 points (6 of 9) | 33.3 to 88.9 points | not over 1.0 point: FAILED |
+
+Per-repeat range: 0.767 to 0.767 and 66.7 to 66.7, so the 20 repeats added no spread (a one-token argmax answer at temperature 0.2); the CI is the question-sampling one. 6 of the 30 `_abs` rows had no hits (no passages to read, no verdict).
+
+Verdict: FAIL on the cost bar. The 2B reader says "no" on two thirds of answerable questions whose gold session is already in the top 10, so it cannot gate recall: the shipped weak label stays and the reader-check route is rejected. The run was stopped at 9 of the 30 sampled answerable questions once the lower bound (33 points) was far above the 1.0 point bar (kill rule); the 470 answerable questions were not run (deviation from the registered 500, set in Amendment 1 because a question costs 1-9 minutes under load). Cost: 0.2 to 9 minutes of GPU/CPU per question; the GPU timing the source wanted (120 to 250 ms) was not measured. No product code. Raw rows kept outside the repo (not committed).
