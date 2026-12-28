@@ -112,6 +112,7 @@ def test_no_snapshot_readers():
     allowed = {
         "cachedir.py",  # the cache registry: where a vault's snapshot would live
         "index/consts.py",
+        "index/__init__.py",  # type-only re-export of the consts names (TYPE_CHECKING block)
         "index/view.py",
         "index_store/sync.py",
         "index_admin.py",
