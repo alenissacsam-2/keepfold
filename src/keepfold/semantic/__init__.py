@@ -255,6 +255,7 @@ if TYPE_CHECKING:
     from .presets import (  # noqa: F401
         _SERVED,
         CACHE,
+        CHANGED,
         DEFAULT,
         MARKER,
         MISMATCH,
@@ -266,6 +267,7 @@ if TYPE_CHECKING:
         _vault_root,
         active,
         active_model,
+        changed,
         chosen,
         complete,
         downloaded,

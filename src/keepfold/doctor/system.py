@@ -273,6 +273,8 @@ def check_search_model() -> tuple[str, str, str, str]:
     from keepfold import semantic
 
     d = semantic.models_dir()
+    if semantic.changed(semantic.chosen()):
+        return "WARN", "Search model", semantic.CHANGED, "Run `keepfold model download`."
     if search_model_ready():
         return "PASS", "Search model", str(d), ""
     return (
