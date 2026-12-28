@@ -25,9 +25,10 @@ import threading
 import time
 import zlib
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cache
+from itertools import islice
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -50,6 +51,7 @@ TAIL_MIN = 2000  # events past the last slot that make a write due
 WRITE_GAP_S = 60.0  # at most one write a minute
 IDLE_S = 600.0  # a dirty state is written after this long without a call
 MONTHS = 3  # month slots kept next to `latest`
+CKPT_FILES = 6  # checkpoint slots kept next to `latest`: older states a late event restarts from
 ZLEVEL = 1
 CHECK_EVERY = 200  # debug: every n-th call is compared with a full fold
 SAMPLE = 50  # debug: events digested to catch a mutated view
@@ -80,7 +82,9 @@ class Resumable(Protocol):
     # Optional, for the disk tier (a fold without them is neither written nor read from disk):
     #   disk_inputs(ctx) -> str: `inputs` as any process computes it from ctx alone;
     #   cold_ok(tail: list[dict]) -> bool: False when a tail event reaches back over what a
-    #   loaded state folded (a void, a remap, a regrade): the slot is then not used.
+    #   loaded state folded (a void, a remap, a regrade): the slot is then not used;
+    #   carry(old: dict, new: dict) -> dict: the dump `old` of an older state with what of the
+    #   newer dump `new` holds for any log (a memo keyed by its inputs), for a checkpoint slot.
 
 
 def enabled() -> bool:
@@ -343,8 +347,12 @@ def get(view, spec: Spec, ctx, today: str | None = None, vault=None):
 # A slot is one file, `.keepfold/folds/<fold>-<latest | YYYY-MM>.json.z`: zlib over
 #   <header json> "\n" <state json>
 # The header: fmt, fold, code, ledger, inputs, n, upto [ts, id], prefix (the chained id digest at
-# n), files (the event files the state covers: path under events/ -> [terminated bytes, mtime_ns,
-# blake2b-64 of the last 64 of those bytes]), sum (blake2b-128 of the state's bytes) and written.
+# n), files (the event files the log had when it was written: path under events/ -> [terminated
+# bytes, mtime_ns, blake2b-64 of the last 64 of those bytes]), sum (blake2b-128 of the state's
+# bytes) and written. A checkpoint slot (`<fold>-c<n>`: an older state of the same log, written
+# next to the latest) also has `closed`, the files whose every event is before `upto`; the other
+# files are read whole and their events after `upto` fed, so a late event that sorts after `upto`
+# still resumes from it.
 # The file is untrusted when read: every field is checked before the state is used, and a file
 # that fails is deleted. JSON, never pickle.
 
@@ -360,6 +368,10 @@ class _Snap:
     prefix: str
     ledger: str
     files: dict
+    # the older states `_commit` also writes: (n, upto, prefix, the state's zlib json), and the
+    # events each file held (the list and its count) to tell which files each of them closes
+    ckpts: tuple = ()
+    evs: dict = field(default_factory=dict)
 
 
 def _dir(vault) -> Path:
@@ -389,14 +401,14 @@ def _ledger_now(vault) -> str:
     return events._ledger_hex(events._ledger(events.EventLog(vault)._files(tombstone.SESSION)))
 
 
-def _manifest(view, vault) -> dict | None:
-    """The event files `view` was built from, as the parse saw them; None when any file moved on
-    since (another thread's append, an unterminated last line) or the view had conflict copies:
-    a state is then not written, the next call tries again."""
+def _manifest(view, vault) -> tuple[dict, dict] | None:
+    """The event files `view` was built from, as the parse saw them, and the events of each; None
+    when any file moved on since (another thread's append, an unterminated last line) or the view
+    had conflict copies: a state is then not written, the next call tries again."""
     recs = getattr(view, "_files", None)
     if recs is None:
         return None
-    base, out = str(Path(vault.root) / "events"), {}
+    base, out, evs = str(Path(vault.root) / "events"), {}, {}
     with events._PARSE_LOCK:
         for path, (p, n, last) in recs.items():
             if (
@@ -407,23 +419,29 @@ def _manifest(view, vault) -> dict | None:
                 or (n and p.view[n - 1]["id"] != last)
             ):
                 return None
-            out[os.path.relpath(path, base).replace(os.sep, "/")] = [
-                p.length,
-                p.key[1],
-                _h8(p.tail),
-            ]
-    return out
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            out[rel] = [p.length, p.key[1], _h8(p.tail)]
+            evs[rel] = (p.view, n)
+    return out, evs
 
 
-def _snapshot(view, vault) -> _Snap | None:
-    if view.n == 0 or (files := _manifest(view, vault)) is None:
+def _snapshot(view, vault, ckpts=()) -> _Snap | None:
+    """What a slot of the state at `view.n` records; `ckpts` (the state's in-memory checkpoints)
+    are written with it as checkpoint slots."""
+    if view.n == 0 or (got := _manifest(view, vault)) is None:
         return None
     last = view.events[view.n - 1]
-    return _Snap(view.n, (last["ts"], last["id"]), view.digest(), view.ledger, files)
+    older = tuple(
+        (n, _key(view.events[n - 1]), prefix, blob)
+        for n, prefix, blob in ckpts
+        if blob is not None and 0 < n < view.n
+    )
+    return _Snap(
+        view.n, (last["ts"], last["id"]), view.digest(), view.ledger, got[0], older, got[1]
+    )
 
 
-def _encode(spec: Spec, snap: _Snap, code: str, inputs: str, state: dict) -> bytes:
-    body = json.dumps(state, separators=(",", ":")).encode()
+def _encode(spec: Spec, snap: _Snap, code: str, inputs: str, body: bytes, *, closed=None) -> bytes:
     head = {
         "fmt": FMT,
         "fold": spec.name,
@@ -437,6 +455,8 @@ def _encode(spec: Spec, snap: _Snap, code: str, inputs: str, state: dict) -> byt
         "sum": hashlib.blake2b(body, digest_size=16).hexdigest(),
         "written": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    if closed is not None:
+        head["closed"] = closed
     return zlib.compress(json.dumps(head, separators=(",", ":")).encode() + b"\n" + body, ZLEVEL)
 
 
@@ -503,7 +523,9 @@ def _check(h: dict, spec: Spec, code: str, ledger: str, inputs: str) -> None:
         raise _Bad("ledger")
     if h.get("inputs") != inputs:
         raise _Bad("inputs")
-    files = h.get("files")
+    files, closed = h.get("files"), h.get("closed", [])
+    if not isinstance(closed, list) or not all(isinstance(c, str) for c in closed):
+        raise _Bad("shape")
     if (
         type(h.get("n")) is not int
         or h["n"] < 1
@@ -624,24 +646,31 @@ def _from_disk(view, spec, impl, slot, ctx, vault):
 # -- a new process, no view: the slot plus the event files' tails --
 
 
-def _parse_tail(path: str, data: bytes) -> list[dict]:
+def _parse_tail(path: str, data: bytes, quiet: bool = False) -> list[dict]:
     """The events of `data`, bytes of a file from a line start: the terminated lines, and a valid
     last line without its newline (as the view reads it)."""
     end = data.rfind(b"\n") + 1
-    out = events._parse_lines(Path(path), data[:end])
+    out = events._parse_lines(Path(path), data[:end], quiet=quiet)
     if data[end:].strip():
         out += events._parse_lines(Path(path), data[end:], quiet=True)
     return out
 
 
-def _tail(vault, h: dict) -> list[dict] | None:
-    """The events written since the slot `h` was made, read from the event files' manifest
-    offsets, sorted; None when the files changed in any other way (a file gone, shrunk or
-    rewritten at its end, a conflict copy, an event at or before the slot's last) or cannot be
-    read: the slot is then not usable."""
+def _key(e: dict) -> tuple[str, str]:
+    return e["ts"], e["id"]
+
+
+def _tail(vault, h: dict) -> tuple[list[dict], list[dict]] | None:
+    """(the events written since the slot `h` was made, the events of its files that sort after
+    its state), each sorted, read from the event files' manifest offsets; None when the files
+    changed in any other way (a file gone, shrunk or rewritten at its end, a conflict copy, a new
+    event at or before the state's last) or cannot be read: the slot is then not usable. The
+    second list is empty for a slot with no `closed` list (the latest holds all its files); for
+    a checkpoint slot it is the events of the files not closed that come after the state."""
     man, upto = h["files"], tuple(h["upto"])
+    closed = set(h["closed"]) if "closed" in h else None
     base = Path(vault.root) / "events"
-    seen, out = set(), []
+    seen, out, gap = set(), [], []
     months = sorted(
         m.path for y in events._scan(base) if y.is_dir() for m in events._scan(y.path) if m.is_dir()
     )
@@ -651,23 +680,28 @@ def _tail(vault, h: dict) -> list[dict] | None:
             for f in events._scan(month):
                 if not f.name.endswith(".jsonl"):
                     continue
-                got = _file_tail(f, base, hot, man, seen)
+                got = _file_tail(f, base, hot, man, seen, closed=closed, upto=upto)
                 if got is None:
                     return None
-                out += got
+                out += got[0]
+                gap += got[1]
     except OSError:
         return None
     if seen != man.keys():
         return None
-    if any((e["ts"], e["id"]) <= upto for e in out):
+    if any(_key(e) <= upto for e in out):
         return None  # a late older event: it sorts inside what the state folded
-    out.sort(key=lambda e: (e["ts"], e["id"]))
-    return out
+    out.sort(key=_key)
+    gap.sort(key=_key)
+    return out, gap
 
 
-def _file_tail(f, base: Path, hot: bool, man: dict, seen: set) -> list[dict] | None:
-    """The events of one event file since the manifest `man` saw it (all of a new file; [] when
-    unchanged), marking it in `seen`; None when the file changed in a way a tail cannot take."""
+def _file_tail(
+    f, base: Path, hot: bool, man: dict, seen: set, *, closed: set | None, upto: tuple
+) -> tuple[list[dict], list[dict]] | None:
+    """(the events of one event file since the manifest `man` saw it (all of a new file; none when
+    unchanged), and for a checkpoint slot's file not in `closed` its old part's events that sort
+    after `upto`), marking it in `seen`; None when the file changed in a way a tail cannot take."""
     rel = os.path.relpath(f.path, base).replace(os.sep, "/")
     st = os.stat(f.path) if hot else f.stat()
     m = man.get(rel)
@@ -675,20 +709,24 @@ def _file_tail(f, base: Path, hot: bool, man: dict, seen: set) -> list[dict] | N
         if not events.SESSION_RE.fullmatch(os.path.splitext(f.name)[0]):
             return None  # a sync tool's conflict copy: merged by id, not by tail
         with open(f.path, "rb") as fh:
-            return _parse_tail(f.path, fh.read())
+            return _parse_tail(f.path, fh.read()), []
     seen.add(rel)
     length, mtime, th = m
-    if st.st_size == length and st.st_mtime_ns == mtime:
-        return []
+    whole = closed is not None and rel not in closed
+    if st.st_size == length and st.st_mtime_ns == mtime and not whole:
+        return [], []
     if st.st_size < length:
         return None
-    start = max(0, length - 64)
+    start = 0 if whole else max(0, length - 64)
     with open(f.path, "rb") as fh:
         fh.seek(start)
         data = fh.read()
-    if len(data) < length - start or _h8(data[: length - start]) != th:
+    cut = length - start
+    if len(data) < cut or _h8(data[max(0, cut - 64) : cut]) != th:
         return None
-    return _parse_tail(f.path, data[length - start :])
+    # the old part of a file the checkpoint did not close: only what sorts after the state is news
+    gap = [e for e in _parse_tail(f.path, data[:cut], True) if _key(e) > upto] if whole else []
+    return _parse_tail(f.path, data[cut:]), gap
 
 
 def cold(vault, spec: Spec, ctx, today: str | None = None):
@@ -711,17 +749,22 @@ def cold(vault, spec: Spec, ctx, today: str | None = None):
         if got is None:
             continue
         h, raw = got
-        tail = _tail(vault, h)
-        if tail is None:
+        got = _tail(vault, h)
+        if got is None:
             continue
-        tail = [
-            e
-            for e in ([tomb.event(e) for e in tail] if tomb else tail)
-            if events.kind_key(e) in spec.kinds
-        ]
+        tail, gap = (
+            [
+                e
+                for e in ([tomb.event(e) for e in evs] if tomb else evs)
+                if events.kind_key(e) in spec.kinds
+            ]
+            for evs in got
+        )
+        # `cold_ok` reads the new events only: what a checkpoint's gap holds was in the log
+        # (voids and regrades included) when its state was made
         if not impl.cold_ok(tail) or (s := _body(path, impl, raw)) is None:
             continue  # a miss costs the header, the tail and this check: never the body
-        for e in tail:
+        for e in sorted(gap + tail, key=_key) if gap else tail:
             if impl.back_ref(s, e):
                 break
             impl.feed(s, e)
@@ -749,7 +792,7 @@ def _note(view, spec, impl, slot, ctx, vault) -> None:
         if not hasattr(impl, "disk_inputs"):
             return
         slot.vault, slot.disk_in = vault, impl.disk_inputs(ctx)
-        slot.snap = _snapshot(view, vault)
+        slot.snap = _snapshot(view, vault, slot.ckpts)
         if not _dirty(slot):
             return
         if (
@@ -789,15 +832,19 @@ def _write(spec, impl, slot, sync: bool) -> None:
 
 def _commit(spec, snap, vault, code, inputs, state, slot) -> None:
     try:
-        blob = _encode(spec, snap, code, inputs, state)
+        body = json.dumps(state, separators=(",", ":")).encode()
+        blob = _encode(spec, snap, code, inputs, body)
         with _WRITE:
             d = _dir(vault)
             d.mkdir(parents=True, exist_ok=True)
             latest = d / f"{spec.name}-latest.json.z"
             _rotate(d, spec.name, latest, snap, code)
-            done = atomic.replace(
-                latest, blob, fsync=False, guard=lambda: _ledger_now(vault) == snap.ledger
-            )
+
+            def guard() -> bool:
+                return _ledger_now(vault) == snap.ledger
+
+            done = atomic.replace(latest, blob, fsync=False, guard=guard)
+            _write_ckpts(spec, snap, d, (code, inputs), state, guard=guard)
             if _ledger_now(vault) != snap.ledger:
                 # a forget in another process landed after the guard (its own `drop` ran before
                 # our replace, or before the month copy of `_rotate`): what we left holds text it
@@ -808,6 +855,36 @@ def _commit(spec, snap, vault, code, inputs, state, slot) -> None:
                 _prune(d, spec.name)
     except Exception as e:  # noqa: BLE001
         _warn_write(e)
+
+
+def _write_ckpts(spec, snap: _Snap, d: Path, stamp: tuple, state: dict, *, guard) -> None:
+    """The state's older checkpoints as slots (`<fold>-c<n>`), each only once: one that is on
+    disk for this log, code and ledger stays as it is, and its manifest with it (the files it
+    does not close are read whole, and what was appended since is its tail). A fold's `carry`
+    gives each the newer state's memo, so what a late event did not touch is not folded again."""
+    impl, (code, inputs) = _IMPLS[spec.name], stamp
+    top = None  # the newest ts each file holds, made when a checkpoint is written
+    for n, upto, prefix, blob in snap.ckpts:
+        path = d / f"{spec.name}-c{n:09d}.json.z"
+        try:
+            h = _header(path.read_bytes())
+        except OSError, _Bad:
+            h = {}
+        if (h.get("prefix"), h.get("code"), h.get("ledger")) == (prefix, code, snap.ledger):
+            continue
+        if top is None:
+            top = {
+                rel: max((e["ts"] for e in islice(evs, k)), default="")
+                for rel, (evs, k) in snap.evs.items()
+            }
+        head = _Snap(n, upto, prefix, snap.ledger, snap.files)
+        closed = sorted(rel for rel, t in top.items() if t < upto[0])
+        body = zlib.decompress(blob)
+        if hasattr(impl, "carry"):
+            body = json.dumps(impl.carry(json.loads(body), state), separators=(",", ":")).encode()
+        atomic.replace(
+            path, _encode(spec, head, code, inputs, body, closed=closed), fsync=False, guard=guard
+        )
 
 
 def _rotate(d: Path, name: str, latest: Path, snap: _Snap, code: str) -> None:
@@ -829,7 +906,8 @@ def _prune(d: Path, name: str) -> None:
     months = sorted(
         (p for p in d.glob(f"{name}-????-??.json.z")), key=lambda p: p.name, reverse=True
     )
-    for p in months[MONTHS:]:
+    ckpts = sorted(d.glob(f"{name}-c?????????.json.z"), key=lambda p: p.name, reverse=True)
+    for p in [*months[MONTHS:], *ckpts[CKPT_FILES:]]:
         try:  # noqa: SIM105  # hot loop
             p.unlink()
         except OSError:

@@ -39,3 +39,17 @@ events; at a few hundred pages, assert the late fold equals the full replay.
 The plan's "50k-page" scale in `docs/benchmarks/scale.md` has 100k events and about 3,000 concepts;
 the 1M-event log registered above (300 concepts) is a stress row. Both are reported, 100k with 3,000
 concepts as the plan-scale row (`--events 100000 --concepts 3000`). The bar is unchanged.
+
+## Addendum 2 (28 Dec 2026, branch `lead/e1c2`, written after two early runs of the new slots)
+
+The cold case (a new process, the older slot on disk) was reported only: 10.2 s at 100k events,
+76.6 s at 1M, because `foldcache._tail` refuses a slot when a late event sorts inside it. The change:
+checkpoint slots written next to `latest` and read by a process with no view. Two early runs (100k,
+3,000 concepts) came first: 4.4 s with plain checkpoint states, 1.6 s with the schedule memo carried
+to them. Bar, the same:
+cold T_next over 1.5 s at 100k events with 3,000 concepts (the plan's scale), or any byte difference
+from the full replay, is a FAIL. Timing: the median of 3 new processes, with and without the
+checkpoint slots on the same vault, run back to back on the shared box. The 300-concept and 1M rows
+are reported, not barred. Likeliest failure: the schedule of every concept folded again because a
+checkpoint state carries no memo; smallest test: the cold fold's `finish` time with and without the
+newer state's memo.

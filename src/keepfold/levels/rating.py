@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import replace
 from datetime import UTC, date, datetime, time
+from functools import cache
 
 from fsrs import Card, Rating, Scheduler, State
 
@@ -294,7 +295,9 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
     )
 
 
+@cache
 def _new_scheduler(retention: float) -> Scheduler:
+    """One scheduler per retention: it holds parameters only and no review changes it."""
     return Scheduler(
         desired_retention=retention, learning_steps=(), relearning_steps=(), enable_fuzzing=False
     )

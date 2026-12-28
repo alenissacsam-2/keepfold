@@ -741,6 +741,24 @@ def test_a_refold_dumps_a_few_states_not_one_per_chunk(lab):
 def test_a_slot_at_any_position_plus_any_tail_equals_the_full_fold(
     home, hist, cut, batches, forget
 ):
+    _slot_plus_tail(hist, cut, batches, forget)
+
+
+@settings(**{**PROPS, "max_examples": 50})
+@given(
+    histories(min_size=8, max_size=60),
+    st.integers(4, 60),
+    st.integers(1, 3),
+    st.one_of(st.none(), st.integers(0, 1)),
+)
+def test_checkpoint_slots_plus_any_tail_equal_the_full_fold(home, hist, cut, batches, forget):
+    """Late older events in the tail (the generator skews clocks) may restart from a checkpoint
+    slot: whatever `_folded` reads (cold or the view) equals the full fold."""
+    with patch.object(foldcache, "CKPT_EVERY", 3):
+        _slot_plus_tail(hist, cut, batches, forget)
+
+
+def _slot_plus_tail(hist, cut, batches, forget):
     cut = min(cut, len(hist))
     with tempfile.TemporaryDirectory() as root:
         shutil.copytree(FIXTURES / "vault_mini", Path(root) / "v")

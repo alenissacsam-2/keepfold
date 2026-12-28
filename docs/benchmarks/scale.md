@@ -586,10 +586,48 @@ replayed from its first day (`levels.cells._record`: one card per concept, no pe
 about 9 s of the 9.6. It is equal to the full replay. Left as it is: a log of 3,300 events a concept
 is denser than a real learner's; a day-level card checkpoint is the next step if one needs it.
 
-A new process after the late bundle (cold, the older slot on disk) takes 10.2 s at 100k and 76.6 s
+A new process after the late bundle (cold, the older slot on disk) took 10.2 s at 100k and 76.6 s
 at 1M: `foldcache._tail` refuses a slot when an event sorts inside what it folded, so the process
-parses the whole log and folds it again, as a full replay does (6.7 s and 105 s). Not changed here:
-it happens once per late bundle, in the first process that starts after it.
+parsed the whole log and folded it again, as a full replay does (6.7 s and 105 s).
+
+### The cold start after a late bundle (E1.7b, 28 Dec 2026)
+
+The fold writes its older in-memory checkpoints next to `levels-latest` as checkpoint slots
+(`levels-c<n>.json.z`, the newest 6 kept). A checkpoint slot is a state at an earlier position of
+the same log with the same manifest, plus `closed`: the event files whose every event is before the
+state. A process with no view reads the files that are not closed whole (events after the state
+only), the new files' events, and folds those on the state, so a late event that sorts after the
+state resumes from it; a late event before every slot, a void, remap or regrade in the new events, or
+an ask after its grade still ends in the full replay. The levels fold hands each checkpoint the newer
+state's schedule memo (`_Levels.carry`; a memo entry is keyed by its items, so it is exact for any
+log), so only the concepts a late event touched have their FSRS schedule folded again.
+`_new_scheduler` is now one object per retention (it holds parameters only).
+
+`scripts/bench_late_sync.py --events 100000 --pages 5000 --concepts 3000 --runs 3`, one box shared
+with other builders (relative timings): the cold next fold is the median of 3 new processes, with the
+checkpoint slots and with them set aside (the behaviour before), on the same vault; the result and
+the view's ids equal the full replay's every time.
+
+| log | concepts | warm next (view + fold) | cold next, before | cold next, after | full replay | equals |
+|---|---|---|---|---|---|---|
+| 100,000 events (the plan's scale) | 3,000 | 0.94 s | 7.86 s | 1.33 s | 8.56 s | yes |
+| 100,000 events | 300 | 2.56 s | 11.67 s | 2.15 s | 7.81 s | yes |
+
+The bar (next fold of 1.5 s) now holds for the cold start at the plan's scale. At 300 concepts (333
+events a concept) the late bundle touches every concept and each one's FSRS schedule is folded from
+its first day again, as in the warm path; the box was also busier in that run (the view alone took
+9.0 s). Not done: a day-level card checkpoint, which would need a per-concept card state at several
+days kept in the memo and found again from the older memo entry (a large change to `levels.cells`);
+the 1M stress row was not run again.
+
+Disk (28 Dec 2026, `levels-latest` and `levels-c<n>` after a full fold, flushed): at 100,000 events
+and 3,000 concepts latest is 0.96 MB and the four checkpoint slots 0.72, 0.80, 0.86 and 0.94 MB
+(3.3 MB, 3.5 times latest; 4.3 MB in all). At 1,000,000 events and 300 concepts latest is 3.67 MB
+and the four are 2.29, 2.61, 3.00 and 3.48 MB (11.4 MB, 3.1 times latest; 15.1 MB in all). A
+checkpoint is never larger than the state after it, so the 6 kept stay under 6 times latest, and
+the slots live in `.keepfold/folds/` like latest: outside every backup, export, sync bundle and git
+commit, and in this computer's `~/.keepfold/cache/<id>/folds/` when the vault is in a sync client's
+folder.
 
 Equality is also a test at a few hundred events (`tests/test_late_bundle.py`: the index start, the
 digests, the per-kind positions and sums, and the levels fold after a late bundle equal a fresh
