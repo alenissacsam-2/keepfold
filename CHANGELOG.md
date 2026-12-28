@@ -68,6 +68,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Rewinding the event log no longer fails when the position lands on its last event.
 - A failed resume in the fold cache no longer double counts on the next call.
 - A study bisect retry neither skips a step it already consumed nor repeats its first probe lines.
+- After a forget, a question asked about the forgotten words no longer writes them back into the recall log (the Home feed showed it), and a turn said in an app chat no longer writes them into the live chat log; both now show `[forgotten]`.
+- The night harvests no longer read Keepfold's own prime text, a pasted block or its framing lines, as your words, so they cannot learn it back as facts about you.
 
 ### Security
 

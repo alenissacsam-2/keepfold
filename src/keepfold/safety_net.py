@@ -64,7 +64,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
-from keepfold import chat_import, filing, localllm, planner, tags, topics
+from keepfold import chat_import, chats, filing, localllm, planner, tags, topics
 from keepfold.catalog import Catalog, page_slug, slugify
 from keepfold.events import EventLog, live, local_day, parse_ts, void_event
 from keepfold.index import STOPWORDS, Index
@@ -149,7 +149,7 @@ def chat_of(note) -> Chat | None:
     body = note.body
     if note.kind != "resource" or not topics.page_source(body):
         return None
-    turns = [t.strip() for t in chat_import._ME.findall(body) if t.strip()]
+    turns = [t for t in map(chats.strip_own, chat_import._ME.findall(body)) if t]
     if not turns:
         return None  # no turns (a coding summary with no "In my words" lines)
     times = []

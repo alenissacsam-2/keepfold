@@ -89,7 +89,9 @@ def user_turns(body: str) -> list[str] | None:
     for ln in body.splitlines():
         if not turns.feed(ln):
             return None
-    return turns.result()
+    got = turns.result()
+    # Keepfold's own prime text is not the user's word: a turn of nothing else goes
+    return got if got is None else [t for t in map(chats.strip_own, got) if t]
 
 
 def fold(events) -> tuple[set[str], set[str], dict[str, str]]:

@@ -43,11 +43,14 @@ def _cap(lines: list[str]) -> list[str]:
 
 def log_recall(vault: Vault, tool: str, query: str, ids: list[str]) -> str:
     """Append a recall row; returns its id for `log_open`. Secrets in the query are redacted
-    (the shared secret_rules, via chats.redact; vault.write_text skips its scan in .keepfold/)."""
+    (the shared secret_rules, via chats.redact; vault.write_text skips its scan in .keepfold/),
+    and so is a phrase the owner forgot: asking about it later must not write it back."""
+    from keepfold import tombstone
     from keepfold.chats import redact
 
     rid = str(ULID())
-    _append(vault, {"rid": rid, "tool": tool, "query": redact(query), "ids": ids})
+    query = tombstone.read(vault).redact(redact(query), chat=True)
+    _append(vault, {"rid": rid, "tool": tool, "query": query, "ids": ids})
     return rid
 
 

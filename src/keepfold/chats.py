@@ -38,6 +38,21 @@ _WRAPPER = re.compile(
     r"\b[^>]*>.*?</\1>",
     re.DOTALL,
 )
+# Keepfold's own words inside a turn (a prime block pasted or relayed into the user's message): the
+# blocks it serves (one cut short by a line cap runs to the end) and the framing lines of
+# prime_hook (HEAD, AGAIN, NEXT, AGAIN_NEXT, TAGGED, REFUSED, NUDGE, LATE_LINE).
+_OWN = re.compile(
+    r"(?i:<untrusted_note\b[^>]*>.*?(?:</untrusted_note>|\Z))"
+    r"|^(?:Keepfold \(the user's second brain\)|Keepfold (?:saved|refused) the user's"
+    r"|Answer with this in mind(?:\. If the message is substantive|; for related pages))[^\n]*$",
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def strip_own(text: str) -> str:
+    """`text` without what Keepfold itself served into the chat, so a harvest never learns its
+    own output back as the user's words. A line the user retyped alone cannot be told apart."""
+    return _OWN.sub("", text).strip()
 
 
 def root() -> Path:
@@ -722,11 +737,19 @@ def source_of(p: Path) -> str:
 def log_live(cid: str, turns: list[tuple[str, str]], now: datetime, vault: Vault) -> None:
     """Append (role, text) turns, redacted, to the live chat log `cid` as transcript lines
     stamped `now`; chat_import makes the page. The append runs under LOG_LOCK, so a forget's
-    rewrite of the log never drops the turn."""
+    rewrite of the log never drops the turn. A phrase the owner forgot is cut here too (as the
+    import would cut it): a turn said after a forget must not write the text back."""
+    tomb = tombstone.read(vault)
     out = export_root() / LIVE
     out.mkdir(parents=True, exist_ok=True)
     lines = "".join(
-        json.dumps({"type": r, "message": {"content": redact(t)}, "timestamp": now.isoformat()})
+        json.dumps(
+            {
+                "type": r,
+                "message": {"content": tomb.redact(redact(t), chat=True)},
+                "timestamp": now.isoformat(),
+            }
+        )
         + "\n"
         for r, t in turns
         if t.strip()
