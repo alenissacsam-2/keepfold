@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from _app_helpers import FakeProc, call, snapshot, wait_job
 from _app_helpers import app as app
+from _app_helpers import embed as embed
 from _app_helpers import fakes as fakes
 from _app_helpers import unlocked as unlocked
 from _app_helpers import vault as vault
@@ -678,3 +679,23 @@ def test_vault_payload_carries_the_restore_test_and_verify_runs_read_only(app, v
     call(app, "POST", "/api/backup/verify", {})
     assert wait_job(app)["result"]["ok"] is True
     assert call(app, "GET", "/api/vault")[1]["restore_test"] == ["PASS", "passed 0 days ago"]
+
+
+def test_setup_index_job_builds_the_vault_index(app, vault, embed, monkeypatch):
+    """The route starts a job that runs `keepfold model build`; here that command runs in this
+    process (the fake embedder cannot cross into a subprocess), so the job ends with index.db."""
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app as cli_app
+
+    def build(job, root):
+        r = CliRunner().invoke(cli_app, ["model", "build", "--vault", str(root)])
+        return {"ok": r.exit_code == 0, "cancelled": False, "lines": r.output.splitlines()}
+
+    monkeypatch.setattr(wizard, "index", build)
+    db = vault / ".keepfold" / "index.db"
+    assert db.resolve().is_relative_to(vault.resolve()) and not db.exists()
+    assert call(app, "POST", "/api/setup/index", {})[0] == 200
+    job = wait_job(app)
+    assert job["error"] is None and job["result"]["ok"], job
+    assert any("indexed" in x for x in job["result"]["lines"]) and db.is_file()
