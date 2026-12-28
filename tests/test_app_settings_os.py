@@ -172,3 +172,22 @@ def test_pair_refuses_a_relay_folder_inside_the_vault(app, world):
             app, "POST", "/api/devices/pair", {"folder": str(world["vault"] / "relay")}
         )
     assert st == 400, err
+
+
+def test_the_approval_shows_the_other_devices_short_id_and_a_hostile_name_stays_data(
+    app, world, monkeypatch
+):
+    """The owner compares the ID on both screens; a hostile host name never reaches the screen."""
+    set_up(world)
+    hostile = "<img src=x onerror=alert(1)>"
+    monkeypatch.setattr("platform.node", lambda: hostile)
+    with world["b"].on():
+        st, asked, _, _ = call(app, "POST", "/api/devices/pair", {"folder": str(world["relay"])})
+        kid_b = dk.my_kid()
+    assert st == 200 and asked["short"] == dk.short_kid(kid_b) == f"{kid_b[:4]}-{kid_b[-4:]}"
+    with world["a"].on():
+        (w,) = call(app, "GET", "/api/devices")[1]["waiting"]
+    assert w["short"] == asked["short"] and w["kid"] == kid_b
+    assert w["name"] == dk.label(kid_b) and "<" not in json.dumps(
+        w
+    )  # the relay carries a hash label, never the sent name

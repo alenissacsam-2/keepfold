@@ -158,10 +158,12 @@ def devices_pair_cmd(
 
     Nothing is written to any vault. Type the code on the first computer (`keepfold devices
     approve`), wait for the folder to sync, then run `keepfold devices join`."""
+    from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
     asked = pairing.request(relay.check_folder(folder, None), _name(name), approver)
     typer.echo(f"Code: {asked['code']}")
+    typer.echo(f"This computer's ID: {devicekeys.short_kid(asked['entry']['kid'])}")
     typer.echo(
         f"On {asked['approver']['name']}, run `keepfold devices approve` and type this code. "
         "Keep this window's code to yourself until then."
@@ -197,7 +199,9 @@ def devices_approve_cmd(
                 f"{len(mine)} devices are waiting; pick one with --kid: {names}"
             )
         kid = mine[0]["kid"]
-    label = next((w["name"] for w in mine if w["kid"] == kid), kid)
+    label = next(
+        (f"{w['name']} (ID {devicekeys.short_kid(kid)})" for w in mine if w["kid"] == kid), kid
+    )
     record = pairing.approve(v, where, kid, code or typer.prompt(f"Code shown on {label}"))
     return typer.echo(
         f"added {record['name']} ({record['kid']}); its copy of the vault is in the folder"

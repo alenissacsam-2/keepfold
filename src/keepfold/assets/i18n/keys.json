@@ -7131,6 +7131,15 @@
     ],
     "plural": false
   },
+  "Its ID is {id}. It must be the same on that computer. If it is not, or you do not know it, do not add it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
+    ],
+    "plural": false
+  },
   "Its Keepfold entry is out of date (another folder or program). Apply updates it.": {
     "where": [
       "app"
@@ -17690,6 +17699,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This computer's ID is {id}. The other computer shows it too.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/devices.tsx"
     ],
     "plural": false
   },

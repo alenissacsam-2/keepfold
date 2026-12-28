@@ -77,7 +77,11 @@ class DevicesRoutes(AppHost):
                 }
                 for d in devs
             ],
-            "waiting": [{"kid": w["kid"], "name": w["name"]} for w in waiting if w["to"] == me],
+            "waiting": [
+                {"kid": w["kid"], "name": w["name"], "short": dk.short_kid(w["kid"])}
+                for w in waiting
+                if w["to"] == me
+            ],
         }
 
     @_refuse
@@ -95,7 +99,11 @@ class DevicesRoutes(AppHost):
         except ValueError:
             root = None
         asked = pairing.request(relay.check_folder(folder, root), dk.host_name())
-        return {"code": asked["code"], "approver": asked["approver"]["name"]}
+        return {
+            "code": asked["code"],
+            "approver": asked["approver"]["name"],
+            "short": dk.short_kid(asked["entry"]["kid"]),
+        }
 
     @_refuse
     def devices_approve(self, body: dict) -> dict:
