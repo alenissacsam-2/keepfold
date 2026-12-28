@@ -577,8 +577,15 @@ def approve(vault: Vault, entry: dict, code: str, n: bytes, r: bytes) -> dict:
             "The code does not match the one on the other device, so "
             "nothing was added. Start again on both devices.",
         )
+    return add_entry(vault, e)
+
+
+def add_entry(vault: Vault, e: dict) -> dict:
+    """Sign the checked entry `e` into the list (a device already on it is returned as it is, a
+    revoked one refused). The caller has checked the pairing code: `approve`, or the LAN session
+    code in `sync.pairing.approve_lan`."""
     with vault.lock():
-        _, _, kid, devs = _me(vault)
+        sign, _, kid, devs = _me(vault)
         if (old := next((d for d in devs if d["kid"] == e["kid"]), None)) is not None:
             if old["revoked_at"] is not None:
                 raise _msg(

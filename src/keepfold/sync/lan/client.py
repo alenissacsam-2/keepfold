@@ -28,7 +28,7 @@ from keepfold import atomic, egress
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError, invalid
 
-from .. import engine, mirror, relay
+from .. import engine, mirror, pairing, relay
 from . import channel, discover
 from . import server as srv
 from .channel import ChannelError
@@ -395,6 +395,41 @@ def guest_request(host: str, port: int, key, pending: bytes) -> str:
             raise VaultError("lan_refused", "The other computer did not take the request.")
         link.done()
         return srv.session_code(link.ch)
+    finally:
+        link.ch.close()
+
+
+def guest_pair(host: str, port: int, key, name: str, stage: Path) -> dict:
+    """Ask the computer at `host` to add this one, in one session (a second one within 3 s would be
+    refused): take its device list into `stage`, make this computer's request for the device that
+    answered (`pairing.request`, which keeps the secrets in this computer's own state), hand it the
+    entry and return `{code, approver, entry}`. `code` is the session's 6 digits (`Channel.sas`):
+    show it with the answerer's short ID; the person types it on that computer. The device that
+    answered must be live on the list it sent, with the keys it proved in the handshake."""
+    link = _guest_link(host, port, key)
+    try:
+        ch = link.ch
+        listed = link.manifest().get(relay.LIST_FILE)
+        if listed is None or not link.fetch(relay.LIST_FILE, *listed, stage):
+            raise VaultError("lan_refused", "The other computer did not send its device list.")
+        devs = dk.verify_list(relay.read_list(stage))
+        there = next((d for d in devs if d["kid"] == ch.peer_kid and d["revoked_at"] is None), None)
+        if (
+            there is None
+            or there["sign_pub"] != ch.peer_sign_pub.hex()
+            or there["seal_pub"] != (ch.peer_seal_pub or b"").hex()
+        ):
+            raise VaultError("lan_refused", "That computer is not on the device list it sent.")
+        asked = pairing.request(stage, name, ch.peer_kid)
+        kid = asked["entry"]["kid"]
+        pending = relay.pending_path(stage, kid).read_bytes()
+        if not link.put(
+            f"{relay.PENDING_DIR}/{kid}.json", len(pending), sha256(pending).hexdigest(), [pending]
+        ):
+            raise VaultError("lan_refused", "The other computer did not take the request.")
+        link.done()
+        shown = srv.session_code(ch)
+        return {"code": shown, "approver": asked["approver"], "entry": asked["entry"]}
     finally:
         link.ch.close()
 

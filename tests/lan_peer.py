@@ -9,10 +9,12 @@ Then reads one command per line on stdin and answers each with `OK` or `ERR <cod
     idle                    wait until no round of this vault is running
     code <kid>              print the session code shown for a guest
     approve <kid> <code>    approve a waiting device (`pairing.approve`)
+    approve-any             wait for a guest's session, approve it with its own code
     revoke <kid>            revoke a device (`pairing.revoke`)
     quit                    stop"""
 
 import sys
+import time
 from pathlib import Path
 
 
@@ -41,6 +43,13 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
             elif cmd == "code":  # the code the first computer's screen shows for this guest
                 print(f"CODE {server.guest_codes[args[0]]}", flush=True)
                 continue
+            elif cmd == "approve-any":  # what a person does with the code on the two screens
+                for _ in range(300):
+                    if server.guest_codes:
+                        break
+                    time.sleep(0.1)
+                kid, shown = next(iter(server.guest_codes.items()))
+                pairing.approve(vault, relay_path, kid, shown)
             elif cmd == "approve":
                 pairing.approve(vault, relay_path, args[0], args[1])
             elif cmd == "revoke":
