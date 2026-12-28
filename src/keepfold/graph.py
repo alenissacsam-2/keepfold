@@ -227,9 +227,10 @@ def fill_later(store) -> threading.Thread | None:
     return t
 
 
-def ensure(store) -> None:
+def ensure(store) -> bool:
     """Before a graph query: up to INLINE pending pages are filled now, more start the thread
-    (the query serves the rows that exist). A busy file (another process writing) is no error."""
+    (the query serves the rows that exist). A busy file (another process writing) is no error;
+    False then (the fill did not run), True otherwise."""
     try:
         n = pending(store, INLINE + 1)
         if n and (n <= INLINE or not FILL_LATER):
@@ -238,12 +239,17 @@ def ensure(store) -> None:
             fill_later(store)
     except sqlite3.Error as e:
         log.info("graph fill waits (%s)", type(e).__name__)
+        return False
+    return True
 
 
 def ensure_once(index) -> None:
     """`ensure` once per index generation: a query that asks for the graph twice (the E-S18 pair,
-    then the entity slot) counts the pending pages once; a page added makes a new generation."""
-    index.memo("graph_ensured", lambda: ensure(index._store))
+    then the entity slot) counts the pending pages once; a page added makes a new generation.
+    A fill that met a busy file is not kept: the next call tries again."""
+    gen = index.gen
+    if getattr(index, "_graph_ensured", None) != gen and ensure(index._store):
+        index._graph_ensured = gen
 
 
 def step(store, stop: threading.Event) -> bool:

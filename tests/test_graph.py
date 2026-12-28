@@ -419,3 +419,27 @@ def test_neighbours_weigh_a_bridge_by_its_own_strength_not_the_seeds_best(tmp_pa
     got = graph.neighbours(ix, ["h0", "x"])
     assert got["x"] == [("y", 1.0)]  # one df-2 name is a full bridge
     assert got["h0"] and max(p for _, p in got["h0"]) < 0.1  # a hub is a faint one
+
+
+def test_ensure_once_retries_after_a_busy_file(mk, monkeypatch):
+    """NITFIX N7: a fill that met a busy file is not memoised for the generation: the next
+    call of the same generation fills, and only then is the generation kept."""
+    v, st, cat, _ = built(mk, a="Fenwick Bay one", b="Fenwick Bay two")
+    ix = Index(v, Catalog.load(v))
+    st = ix._store
+    real = graph.pending
+    busy = [True]
+
+    def pending(store, *a):
+        if busy[0]:
+            raise sqlite3.OperationalError("database is locked")
+        return real(store, *a)
+
+    monkeypatch.setattr(graph, "pending", pending)
+    graph.ensure_once(ix)
+    assert not rows(st)
+    busy[0] = False
+    graph.ensure_once(ix)
+    assert rows(st)
+    monkeypatch.setattr(graph, "ensure", lambda s: pytest.fail("kept generation asked again"))
+    graph.ensure_once(ix)

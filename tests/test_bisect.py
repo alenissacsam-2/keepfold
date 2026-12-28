@@ -115,6 +115,15 @@ def test_flag_on_leaves_a_single_concept_or_right_answer_alone(root):
     assert "bisect_probe" not in single and single["next"].startswith("Teach the gap")
 
 
+def test_flag_on_the_same_concept_twice_is_one_concept_and_starts_no_narrowing(root):
+    """NITFIX N2: `also` repeating the primary leaves one concept: no probe to run, so no
+    "found by probing" culprit line."""
+    with taint.pinned({"study": {"bisect": True}}):
+        out = ask_grade(root, "two-pointers", ["two-pointers"], "wrong")
+    assert "bisect_culprit" not in out and "bisect_probe" not in out
+    assert "found by probing" not in out["next"]
+
+
 def test_flag_on_probe_never_names_a_concept_the_client_may_not_see(root, monkeypatch):
     """SECREV6 L4: an ask's `also` can hold a concept hidden from this client by the time it
     grades; the narrowing starts from the visible concepts only, so no hidden id is echoed."""

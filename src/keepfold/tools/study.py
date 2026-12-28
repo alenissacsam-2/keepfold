@@ -659,7 +659,7 @@ class StudyTools(ToolHost):
         b = self.bisect
         if b and b.probe and sorted(items) == sorted(f"concept:{c}" for c in b.probe):
             b.record(verdict == "correct")
-        elif verdict == "wrong" and len(items) > 1:
+        elif verdict == "wrong" and len(set(items)) > 1:
             b = self.bisect = Bisect([i.partition(":")[2] for i in items])
         else:
             return {}, ""
