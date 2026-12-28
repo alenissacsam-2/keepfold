@@ -509,58 +509,62 @@ will be noisier, so the field gain is likely lower.
 Built: `also` (list of up to 3 phrasings, 300 characters each) on `keepfold_recall`, in
 `tools/read/recall.py`; docs/tools.md row, contract snapshot (a new optional property).
 
-## L27: prompts shown while importing 2,000 pages (X7.21)
+## L27: import 2,000 pages, prompts, and the embedding drain (X7.21)
 
-Bar (fallback, the source has no numeric bar; see docs/benchmarks/prereg/L27.md): at most 3
-prompts for a 2,000-page folder import, and no per-page prompt.
+Source bar (TRIAGE-R4 line 245, copied exactly in docs/benchmarks/prereg/L27.md): import 2,000
+pages and count the prompts before a mid-import page is found by meaning, with and without an
+idle drain of the embedding backlog. Drop if the first call after a drain is over 50 ms slower at
+p95, or if the drain ever runs on battery.
 
-Route: `keepfold import <folder of .md notes>` (Obsidian-style), 2,000 synthetic pages, with
-stdin and stdout treated as a terminal (worst case). Run once, `tests/test_import_prompts.py`,
-temporary home and vault only.
+### Prompts (bar: at most 3, no per-page prompt): PASS
+
+Route: `keepfold import <folder of .md notes>`, stdin and stdout treated as a terminal (worst
+case), 2,000 synthetic notes.
 
 | Kind of prompt | Count | Where |
 | --- | --- | --- |
-| Tier question (`typer.prompt`, once per source, then remembered) | 1 | src/keepfold/cli/imports.py `_ask_tier` (line ~831), asked from `_pick_source_and_tier` via `sources.pick_tier` |
-| Topic or synced-forget confirmation (`typer.confirm`) | 0 | not reached for a notes folder |
+| Tier question (once per source, then remembered) | 1 | src/keepfold/cli/imports.py `_ask_tier` |
+| Confirmations (`typer.confirm`) | 0 | not reached for a notes folder |
 | Per-page prompt | 0 | none |
 | App dialog | 0 | not on the CLI import path |
 
-Total: 1 prompt against a bar of 3. Pass. Review cards are not prompts; the notes import
-writes pages and loops only (2,000 new notes reported, no card-by-card confirmation).
+Total 1 against a bar of 3. Test: `tests/test_import_prompts.py` (200 pages in the quick loop;
+2,000 pages `slow`, printed `L27 prompts=1 bar=3`).
 
-Test: `tests/test_import_prompts.py`. The 200-page test is in the quick loop; the 2,000-page
-test is `slow`. Result: 2,000 pages, prompts=1 bar=3, pass.
+### Drain vs no drain (bar: p95 diff at most 50 ms): PRELIMINARY, busy PC, not decisive
 
-## L29 (X5.2, B67): symbolic equivalence in answer keys: PASS
+Harness: `scripts/bench_l27_drain.py` (build a 2,000-page vault in two halves; each trial a cold
+process; arm `none` times the first `keepfold_recall` with the backlog left; arm `drain` runs the
+whole `semantic.vectors` backlog first, untimed, then times the same first recall). Model:
+bge-small from an existing folder (no download). Target: a second-half page, queried by a
+paraphrase with no shared content word; 40 topics, ~50 near-copies each, so "found" means a
+top-8 page of the same topic.
 
-Pre-registration: `docs/benchmarks/prereg/L29.md` (commit `316664e3`, pairs and bars written before
-the matcher existed). Script: `scripts/exp_symkeys.py`; code: `src/keepfold/symkey.py`, called last
-by `answer_key.key_matches`. No sympy in `uv.lock`, so a small own parser (tokenizer plus recursive
-descent to a normal form; nothing is evaluated).
+Preliminary, 5 trials per arm, run at Idle priority on the owner's busy PC (labelled busy-PC,
+not decisive; no bench slot taken):
 
-| line | result | bar |
-| --- | --- | --- |
-| 10 look-alike traps falsely matched (decisive) | 0 of 10 | 0 |
-| equivalents matched | 20 of 20 (8 algebra, 6 Big-O, 6 boolean) | >= 19 of 20 |
+| Arm | p95 first call (ms) | Median (ms) | Found in top 8 |
+| --- | --- | --- | --- |
+| none (backlog left) | 7,258 | 5,465 | 5 of 5 |
+| drain (backlog embedded first) | 2,190 | 1,646 | 5 of 5 |
 
-One bug (the `+`/`-` operator was read after its right operand) made 9 equivalents miss on the
-first run; fixing it changed no trap result and no pair was edited. The traps include `log^2 n`
-vs `log n`, `a and b or c` vs `a and (b or c)`, `(x+1)^2` vs `x^2+1`, `x^2 = 4` vs `x = 2`.
-Extra checks in `tests/test_symkey.py` (not scored): a number-only key such as a date is never
-algebra, a sentence around the answer never matches, `1/2x` (ambiguous) and division by a sum are
-"no opinion", `__import__(...)` and `9**9**9` match nothing and finish at once, and hypothesis
-properties (algebra normal form idempotent, distributive and commutative laws, boolean
-double negation).
+p95 diff (drain minus none): -5,067 ms, under the 50 ms bar. Median backlog drain: 116 s. The
+none arm's first call is slower here because the vector store loads on that call; the drain arm
+pays that load in the untimed drain. So the bar passes trivially in this direction; the decisive
+run is the quiet-PC step (below). Raw: the local run JSON (not in the repo).
 
-Limits (also in the module docstring): algebra has no functions, roots or division by a sum;
-Big-O drops coefficients, ignores the log base and has no log of a sum; boolean keys have at most
-8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
-"under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
-in the owner's log, RESULTS-E5 X5.1/X5.2).
+Decisive run: the quiet runner step `l27drain` (20 trials per arm, 2,000 pages),
+writes `l27_drain.json` into the run folder. Not yet run.
 
-## L25 (X2.17): typed query operators (`kind:`, `since:`, `tag:`, `person:`): INFO, not built
+### Battery (bar: the drain never runs on battery): FAIL on the search-time drain
 
-Pre-registered in `docs/benchmarks/prereg/L25.md`; `uv run python scripts/l25_gap.py`. Bar: gap of 5 percent of questions (the source's own bar is a 3-point precision gain).
+- Night tick (`src/keepfold/night/tick.py` `_calm`): guarded. Idle and on mains, as far as
+  this PC can tell. `tests/test_l27_battery.py` checks it with mocked power: battery returns
+  False, mains returns True. PASS.
+- Search-time drain (`src/keepfold/semantic/vector_fill.py` `fill_later`, started by
+  `search_vectors` on any search while a backlog remains): no battery or idle check. The
+  strict xfail `test_the_search_drain_does_not_start_on_battery` records this (it fails with
+  one thread started on battery). A guard is a product decision, so it is not added here.
 
 - 912 questions (692 + 220 held-out), 80 of type date. `keepfold.query.parse` reads a range from 62 of them. The 18 misses (2.0 percent of 912, 2.6 percent of the 692) are all in languages the date grammar does not cover (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Thai, Burmese, Khmer, Gujarati, Sinhala, Arabic, Konkani); the shipped `since`/`until` args already carry that range for an agent, and the fix for a typed question is date grammar for those languages, not an operator.
 - kind, tag, person and exclusion cues: 0 questions each in the bench.
@@ -795,3 +799,6 @@ Index side: `index_cols.FOLDS` moves (`e983e8c04990fd5d` to `a73abaee52fdb47f`; 
 hashed). `reldates.resolve` read the same days for 3,086 bench texts and Sinhala word probes
 before and after, but the `_PIN` Sinhala block also bounds the packs' index words, which is not
 provable here, so the old stamp is not in `FOLDS_SAME` and stores re-derive once.
+
+Overall L27 verdict: prompts PASS; latency PRELIMINARY PASS (decisive run tonight); battery FAIL
+for the search-time drain until a guard lands.
