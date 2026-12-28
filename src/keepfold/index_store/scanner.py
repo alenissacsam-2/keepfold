@@ -107,9 +107,28 @@ class _ScannerMixin:
             except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
                 hot_more = False
                 log.warning("index store: hot postings step failed (%s)", type(e).__name__)
+            graph_more = self._graph_steps(stop, max(1.0, consts.SCAN_IDLE_X * spent))
             wait = max(
-                min_s, consts.SCAN_FLOOR_S, 0 if more or hot_more else consts.SCAN_IDLE_X * spent
+                min_s,
+                consts.SCAN_FLOOR_S,
+                0 if more or hot_more or graph_more else consts.SCAN_IDLE_X * spent,
             )
+
+    def _graph_steps(self, stop: threading.Event, budget_s: float) -> bool:
+        """The name keys' batches (the E-S18 pair reads them) for up to `budget_s`; True when
+        pages are left. Tried again at the next step on an error, never fatal."""
+        from keepfold import graph  # lazy: graph imports cascade
+
+        end = time.monotonic() + budget_s
+        try:
+            callgate.yield_now()
+            while graph.step(self, stop):
+                callgate.yield_now()
+                if time.monotonic() >= end:
+                    return True
+        except Exception as e:  # noqa: BLE001
+            log.warning("index store: name keys step failed (%s)", type(e).__name__)
+        return False
 
     def _unconfirmed(self, stop: threading.Event | None = None) -> set[str]:
         """The rels whose stat was taken in the racy window (their hash is yet to be checked),

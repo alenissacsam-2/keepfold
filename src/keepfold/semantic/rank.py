@@ -393,8 +393,7 @@ def _pair_pins(index: Index, query: str, keyword_raw: Mapping[str, float]) -> fr
     """E-S18: the best PAIR_TOP keyword pages that pass the cover rule with a partner."""
     best = [i for i, _ in itertools.islice(_best_first(keyword_raw), PAIR_TOP)]
     partners = None
-    if PAIR_ARM == "entity" and best:
-        graph.ensure_once(index)
+    if PAIR_ARM == "entity" and best and graph.ready(index):  # keys not filled yet: as "top"
         # one seed at a time: `_entities` never returns another seed of the same call
         partners = {s: [p for p, _ in hit_slots._entities(index, [s])[s]] for s in best}
     pages = keyword_arm.pair_pages(index, query, best, fusion_table.MIN_KW_COVER, partners)
