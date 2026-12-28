@@ -117,9 +117,8 @@ def test_one_word_of_urdus_own_opens_the_key_gate_only_in_a_plain_query():
     assert (
         marks("what is imtihan") == marks("is imtihan ka natija") == ""
     )  # an English function word
-    assert (
-        marks("bohot accha hai") == marks("kahan") == ""
-    )  # Roman Hindi's own, one Hindustani word
+    assert marks("bohot accha hai") == ""  # Roman Hindi's own words
+    assert marks("kahan") == KEY  # E-URDU: a lone Latin word now meets Urdu keys (traps 0/20)
     assert marks("kahan hai") == KEY  # two Hindustani function words, as before
 
 

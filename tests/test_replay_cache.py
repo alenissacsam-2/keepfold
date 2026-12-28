@@ -144,7 +144,7 @@ def test_state_fields_are_immutable_or_copied_containers(cls):
     caller's change would reach the cached fold."""
     ok = {"str", "int", "float", "bool", "None", "datetime", "date", "list", "dict", "set"}
     for f in dataclasses.fields(cls):
-        kinds = {part.strip().split("[")[0] for part in str(f.type).split("|")}
+        kinds = {part.strip().split("[")[0].rstrip("]") for part in str(f.type).split("|")}
         assert kinds <= ok, (cls.__name__, f.name, f.type)
 
 
