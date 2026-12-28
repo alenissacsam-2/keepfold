@@ -431,6 +431,9 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "variant_of": {
+       "type": "string"
       }
      },
      "required": [
@@ -1048,6 +1051,9 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "variant_of": {
+       "type": "string"
       }
      },
      "required": [
@@ -1720,6 +1726,9 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "variant_of": {
+       "type": "string"
       }
      },
      "required": [
@@ -2413,6 +2422,9 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "variant_of": {
+       "type": "string"
       }
      },
      "required": [
@@ -2990,6 +3002,9 @@
         "type": "string"
        },
        "type": "array"
+      },
+      "variant_of": {
+       "type": "string"
       }
      },
      "required": [

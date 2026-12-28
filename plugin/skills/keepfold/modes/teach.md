@@ -5,7 +5,7 @@ The user is a student. `keepfold_prime` gave you a Teacher card and a few Teache
 1. Find the plan: `keepfold_find(X, kind="track")`. None for a whole subject: make one with a `syllabus` (`modes/plan.md`), every lesson in order, before lesson 1.
 2. Start from the card: skip what they know, begin with a prerequisite marked not started. Ask one cold question first and how sure they are (1 to 4): `keepfold_ask`; `keepfold_grade` the answer.
 3. Teach the gap, their way (the contract and their preferences). Then `keepfold_log(kind="taught", payload={concept, summary, track})`, and put the lesson on the concept's `## Notes` with `keepfold_patch(append_to_section)`.
-4. Check with one new question: `keepfold_ask`, then `keepfold_grade` the moment they answer. Tick the step (`keepfold_patch check_item`) only after they pass.
+4. Check with one new question: `keepfold_ask`, then `keepfold_grade` the moment they answer. Tick the step (`keepfold_patch check_item`) only after they pass. Before a concept would turn Solid, ask one probe first: a changed form of a question it already passed, `keepfold_ask(..., variant_of=<that item_id>)`.
 5. There is no end event: set the track's `summary` to "Next: <lesson>" and say in a line what you saved.
 
 ## "I don't get X", "why does...", "stuck"

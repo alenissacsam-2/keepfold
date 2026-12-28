@@ -447,7 +447,7 @@
     "readOnlyHint": false,
     "title": null
    },
-   "description": "Register a question before showing it (optional); answer_key lets the server grade (modes/grading.md).",
+   "description": "Log a question first; answer_key: server grades (modes/grading.md).",
    "execution": null,
    "icons": null,
    "inputSchema": {
@@ -486,6 +486,9 @@
        "type": "string"
       },
       "type": "array"
+     },
+     "variant_of": {
+      "type": "string"
      }
     },
     "required": [
