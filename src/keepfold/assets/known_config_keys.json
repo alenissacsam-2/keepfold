@@ -16,6 +16,7 @@
  "guard",
  "index",
  "languages",
+ "lint",
  "lms",
  "localllm",
  "mcp",
