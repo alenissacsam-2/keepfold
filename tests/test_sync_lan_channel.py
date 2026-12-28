@@ -4,6 +4,7 @@ ends run in threads, so `Path.home` is patched per thread (a thread-local) inste
 `Device.on()`, which would be process-wide."""
 
 import contextlib
+import os
 import shutil
 import socket
 import threading
@@ -45,9 +46,10 @@ def w(tmp_path):
     for n in "bc":
         with dev[n].on():
             entry = dk.enrol(shared_vault, n)
-            code = dk.pairing_code(entry, entry_a)
+            n, r = os.urandom(16), os.urandom(32)
+            code = dk.pairing_code2(entry, entry_a, n, r)
         with dev["a"].on():
-            dk.approve(shared_vault, entry, code)
+            dk.approve(shared_vault, entry, code, n, r)
     vaults = {"a": shared_vault}
     for n in "bc":
         shutil.copytree(shared, tmp_path / f"vault_{n}")
