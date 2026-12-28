@@ -557,3 +557,20 @@ Big-O drops coefficients, ignores the log base and has no log of a sum; boolean 
 8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
 "under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
 in the owner's log, RESULTS-E5 X5.1/X5.2).
+
+## L31: `confused_with` hint (X6.5): PASS
+
+Pre-registered in `docs/benchmarks/prereg/L31.md` before any score. Fixture `scripts/bench_l31.py`
+(seed 0): 20 planted sibling confusions, 40 genuine unrelated wrong answers (10 of them a lone
+coincidental key match). Bar: at least 17/20 planted, at most 2/40 false pairs (source: precision
+80 percent, false flags 5 percent).
+
+| Line | Result | Bar |
+|---|---|---|
+| Planted pairs detected | 20/20 | >= 17 |
+| False pairs (decisive) | 0/40 | <= 2 |
+
+Built: `src/keepfold/confusion.py` (pure fold; 2+ wrong answers on A giving B's key and not A's own,
+keys under 3 characters ignored) and a contrast line in the plan item's `why` (planner/daily.py).
+Limit: the key's text must appear in the answer, so an equivalent algebra form is not read. The
+fixture is synthetic; real answer text is untested.

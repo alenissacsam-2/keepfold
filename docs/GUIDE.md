@@ -94,6 +94,8 @@ Type these in a Claude chat. The word after `/keepfold` is the mode; anything af
 | `/keepfold log` | You report results ("got 4/5 on the TCS aptitude test"); it records them | After a test outside Claude |
 | `/keepfold week` | This week's numbers, and how often you were right at each "how sure" level (1–4) over all your answers; a level with fewer than 10 answers says "not enough answers yet". It is only a mirror: it never changes your plan. | Weekly check |
 
+**Mixed-up concepts.** When two or more of your wrong answers on one concept each give the answer key of another concept you were asked (mitosis for meiosis, a stack for a queue), that concept's line in today's plan adds "Often mixed up with X". It is worked out from your answers each time; nothing is saved, and a single slip does not count.
+
 #### The teacher moments
 
 The teaching contract (`keepfold brief` prints it) tells the chat how to teach you. Three moments change what the chat does:

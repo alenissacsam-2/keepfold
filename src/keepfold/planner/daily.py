@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 
 from keepfold import levels
 from keepfold.catalog import Catalog
+from keepfold.confusion import confused_with, contrast_hint
 from keepfold.events import KINDS, EventLog, live, local_day
 from keepfold.levels import ConceptState
 from keepfold.planner.assessments import (
@@ -208,6 +209,7 @@ def today(
     )
     out += warm + first + by_subject + resolves + check + new
     _mark_leeches(out, states)
+    _mark_confused(out, plan, events, pcs)
     return _tired_evening(out, upcoming, catalog) if mode == "short" else out
 
 
@@ -245,6 +247,16 @@ def _mark_leeches(items: list[dict], states: dict) -> None:
     for i in items:
         if levels.is_leech(states.get(i["id"])):
             i["why"] = leech_why(states[i["id"]])
+
+
+def _mark_confused(items: list[dict], plan: _Plan, events: list[dict], pcs: dict) -> None:
+    """A concept the learner keeps mixing up with another gets a contrast line in its why."""
+    pairs = confused_with([e for e in events if "ts" in e and "id" in e], pcs)
+    for i in items:
+        top = pairs.get(i["id"])
+        other = plan.catalog.entries.get(top[0][0]) if top else None
+        if other and top[0][0] not in plan.private:
+            i["why"] = f"{i['why']} {contrast_hint(other.title)}"
 
 
 def _carried_lanes(plan: _Plan) -> list[dict]:

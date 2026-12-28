@@ -29,8 +29,14 @@ PAIRS = [
     ("alpha", "beta", "helium nucleus", "electron emission"),
     ("hash", "tree", "constant time lookup", "ordered logarithmic lookup"),
 ]
-_wrong = ["no idea", "i think it is related to energy", "something about the cell wall",
-          "not sure, maybe the second one", "the opposite of what you said earlier", "guessing"]
+_wrong = [
+    "no idea",
+    "i think it is related to energy",
+    "something about the cell wall",
+    "not sure, maybe the second one",
+    "the opposite of what you said earlier",
+    "guessing",
+]
 
 
 def build(seed: int = 0):
@@ -39,8 +45,16 @@ def build(seed: int = 0):
     def put(kind, concept, **kw):
         nonlocal n
         n += 1
-        ev.append({"id": f"{n:06d}", "ts": f"2026-01-01T00:{n // 60:02d}:{n % 60:02d}Z",
-                   "day": "2026-01-01", "kind": kind, "object": f"concept:{concept}", **kw})
+        ev.append(
+            {
+                "id": f"{n:06d}",
+                "ts": f"2026-01-01T00:{n // 60:02d}:{n % 60:02d}Z",
+                "day": "2026-01-01",
+                "kind": kind,
+                "object": f"concept:{concept}",
+                **kw,
+            }
+        )
         return ev[-1]["id"]
 
     for a, b, ka, kb in PAIRS:  # each concept asked once with its key
@@ -49,11 +63,17 @@ def build(seed: int = 0):
     planted = {(a, b) for a, b, *_ in PAIRS}
     # a pair is planted once: concept A's wrong answers give B's key (stack/queue is both ways
     # in the list, so only the first direction counts as planted for 'stack', 'queue' below)
-    for a, b, ka, kb in PAIRS:
+    for a, _b, ka, kb in PAIRS:
         ask = put("ask", a, answer_key=ka)
-        for k in range(rng.choice([2, 3])):
-            put("grade", a, ref=ask, answer_key=ka, verdict="wrong",
-                learner_answer=rng.choice([kb, f"it is {kb}", f"{kb}."]))
+        for _k in range(rng.choice([2, 3])):
+            put(
+                "grade",
+                a,
+                ref=ask,
+                answer_key=ka,
+                verdict="wrong",
+                learner_answer=rng.choice([kb, f"it is {kb}", f"{kb}."]),
+            )
     # 40 genuine unrelated wrong answers: 20 concepts x 2, none matching another key; 10 of
     # them are a lone coincidental match of another concept's key (a slip, not a pair)
     for i in range(20):
@@ -62,8 +82,14 @@ def build(seed: int = 0):
         for j in range(2):
             lone = i < 10 and j == 0
             ans = rng.choice(PAIRS)[3] if lone else rng.choice(_wrong)
-            put("grade", c, ref=ask, answer_key=f"correct answer {i} text", verdict="wrong",
-                learner_answer=ans)
+            put(
+                "grade",
+                c,
+                ref=ask,
+                answer_key=f"correct answer {i} text",
+                verdict="wrong",
+                learner_answer=ans,
+            )
     return ev, planted
 
 
@@ -71,7 +97,10 @@ def main() -> int:
     ev, planted = build()
     got = {(a, b) for a, bs in confused_with(ev).items() for b, _ in bs}
     found, false = len(planted & got), len(got - planted)
-    print(f"planted detected {found}/{len(planted)}; false pairs {false}/40; flagged {sorted(got - planted)}")
+    print(
+        f"planted detected {found}/{len(planted)}; false pairs {false}/40; "
+        f"flagged {sorted(got - planted)}"
+    )
     return 0 if found >= 17 and false <= 2 else 1
 
 

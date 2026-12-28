@@ -1081,3 +1081,42 @@ def test_attempt_since_the_last_review_skips_the_problem(v):
     ]
     assert not _resolves(plan(v, states, events=evs))
     assert [i["id"] for i in _resolves(plan(v, states, events=[]))] == ["lc-9"]
+
+
+def test_plan_item_shows_the_confused_concept(v):
+    no_exam(v)
+    c = Catalog.load(v)
+    asks = [
+        {
+            "id": "a1",
+            "ts": "2026-11-01T10:00:00Z",
+            "day": "2026-11-01",
+            "kind": "ask",
+            "object": "concept:two-pointers",
+            "answer_key": "sorted array",
+        },
+        {
+            "id": "a2",
+            "ts": "2026-11-01T10:00:01Z",
+            "day": "2026-11-01",
+            "kind": "ask",
+            "object": "concept:arrays-basics",
+            "answer_key": "contiguous memory",
+        },
+    ]
+    for n in (3, 4):
+        asks.append(
+            {
+                "id": f"a{n}",
+                "ts": f"2026-11-01T10:00:0{n}Z",
+                "day": "2026-11-01",
+                "kind": "grade",
+                "object": "concept:two-pointers",
+                "verdict": "wrong",
+                "answer_key": "sorted array",
+                "learner_answer": "contiguous memory",
+            }
+        )
+    items = plan(v, {"two-pointers": due("two-pointers", 0.2)}, events=asks)
+    why = next(i["why"] for i in items if i["id"] == "two-pointers")
+    assert f"mixed up with {c.entries['arrays-basics'].title}" in why
