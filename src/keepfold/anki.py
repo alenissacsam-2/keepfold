@@ -116,6 +116,7 @@ def _copy(f: Path, tmp: Path) -> Path:
             i = members.get("collection.anki21") or members.get(COLLECTION)
             if i is None:
                 raise _bad(f.name, "no collection in it")
+            importers.refuse_bomb(i)
             if i.file_size > importers.MAX_TOTAL:
                 raise importers._too_big(f.name, importers.MAX_TOTAL)
             with z.open(i) as src, out.open("wb") as dst:  # stops at the declared size

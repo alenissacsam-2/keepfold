@@ -24,6 +24,8 @@ __all__ = [
     "MAX_STREAM",
     "MAX_TOTAL",
     "STREAM_CHUNK",
+    "zip_bomb",
+    "refuse_bomb",
     "NOTE_SUFFIXES",
     "_files",
     "_walk",
@@ -49,6 +51,21 @@ MAX_TOTAL = 2 * 1024**3  # everything one import decompresses, so a zip bomb fai
 
 
 STREAM_CHUNK = 1 << 20
+
+
+RATIO, RATIO_FROM = 100, 1 << 20  # a member over 1 MB that unpacks to over 100x its packed size
+
+
+def zip_bomb(i: zipfile.ZipInfo) -> VaultError | None:
+    """The refusal for a member that unpacks to over RATIO times its packed size (what a zip
+    bomb does; backup restore uses the same bar), else None. Reads nothing."""
+    if i.file_size > RATIO_FROM and i.file_size > RATIO * max(i.compress_size, 1):
+        return VaultError(
+            "invalid_argument",
+            f"{i.filename[:200]} unpacks to over {RATIO} times its packed size, as a zip bomb "
+            "does; it was not read.",
+        )
+    return None
 
 
 NOTE_SUFFIXES = (".md", ".txt", ".srt", ".vtt")  # subtitles are notes: `transcript.clean`
@@ -109,11 +126,20 @@ def _walk(root: Path, skip_dir: Callable[[str], bool] | None, errors: list) -> l
     return sorted(out)
 
 
+def refuse_bomb(i: zipfile.ZipInfo) -> None:
+    """Raise `zip_bomb(i)`'s refusal, if it has one."""
+    if bomb := zip_bomb(i):
+        raise bomb
+
+
 def _zip_files(z: zipfile.ZipFile, left: list[int], nested: bool = False) -> list:
     out = []
     for i in z.infolist():
         if i.is_dir():
             continue
+        bomb = zip_bomb(i)
+        if bomb and i.filename.lower().endswith(".zip") and not nested:
+            raise bomb  # opening a zip inside decompresses all of it to find its directory
         if i.filename.lower().endswith(".zip") and not nested:
             out += _zip_files(zipfile.ZipFile(z.open(i)), left, True)
         else:
@@ -122,7 +148,7 @@ def _zip_files(z: zipfile.ZipFile, left: list[int], nested: bool = False) -> lis
                     i.filename,
                     i.file_size,
                     datetime(*i.date_time).timestamp(),
-                    partial(_read, i.filename, i.file_size, partial(z.open, i), left),
+                    partial(_read, i.filename, i.file_size, partial(z.open, i), left, bomb=bomb),
                 )
             )
     return out
@@ -146,10 +172,13 @@ def _read(
     *,
     items: bool = False,
     cap: int | None = None,
+    bomb: VaultError | None = None,
 ):
     """A file's bytes, streamed and capped so a zip bomb fails before it fills memory. With
     `items`, an iterator over the elements of its top-level JSON array (see _items). `cap`:
     one file's limit when it is not the default (a .txt export that is not a note)."""
+    if bomb and n is None:  # `read(n)` (detect's first bytes) is safe: it stops at n
+        raise bomb
     if items:
         return _items(name, size, opener, left)
     with opener() as f:

@@ -851,6 +851,8 @@ def _unpack_zip(src: Path, to: Path) -> None:
     """A zip keeps each file's Unix permission bits (zipfile drops them, and Ollama.app's
     programs need their executable bits; never setuid, setgid or sticky) and its symlinks (app
     frameworks use them). Every path and link is checked before the first write."""
+    from keepfold.importers import files
+
     root = to.resolve()
 
     def inside(p: Path) -> Path:
@@ -860,6 +862,9 @@ def _unpack_zip(src: Path, to: Path) -> None:
 
     with zipfile.ZipFile(src) as z:
         members = [(i, i.external_attr >> 16) for i in z.infolist()]
+        for i, _ in members:  # a zip bomb is refused before the first write
+            if bomb := files.zip_bomb(i):
+                raise ValueError(str(bomb))
         links = {i.filename: z.read(i).decode() for i, mode in members if stat.S_ISLNK(mode)}
         for i, _ in members:  # all checked before the first write
             inside(root / i.filename)
