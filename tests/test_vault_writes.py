@@ -46,6 +46,9 @@ ALLOWED = {
     "<path>.tmp, fsync and os.replace; never a vault file",
     "backupkeys.py": "rekey_header rewrites a sealed backup's header in the backup folder "
     "(mkstemp beside it, fsync, os.replace); never a vault file",
+    "sync/mirror.py": "allowlisted sync-relay files (public device lists, sealed bundles, signed "
+    "acks, snapshots) copied between relay folders, USB drives and staging via a .kfmirror temp "
+    "file + os.replace, checked against the listed size and sha256; never a vault file",
     "loop_eval.py": "made-up chat transcripts and a config file in `keepfold eval loop`'s own "
     "temp home, and a vault_mini copy there; never the owner's vault or home",
     "migrate.py": "the one-time move from Cortex: os.replace of the ~/.cortex and vault "
