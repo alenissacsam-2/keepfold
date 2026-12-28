@@ -6,10 +6,26 @@ vectors changed, so one saved page does not redo the whole search."""
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["_knn_rows", "CHUNK", "_best", "_knn", "_top", "_digests", "_patch", "_near"]
+from . import prune
+
+__all__ = [
+    "_knn_rows",
+    "CHUNK",
+    "PRUNE_MIN",
+    "PRUNE_GIVE_UP",
+    "_best",
+    "_knn",
+    "_knn_pruned",
+    "_cell_count",
+    "_top",
+    "_digests",
+    "_patch",
+    "_near",
+]
 
 
 def _knn_rows(
@@ -49,6 +65,10 @@ def _knn_rows(
 
 
 CHUNK = 512  # columns a chunk of `_best`'s first pass
+PRUNE_MIN = 16384  # rows from which the pruned searches (near table, bridges) are tried
+PRUNE_GIVE_UP = 0.6  # a pruned search that has to do more than this share of the dense one stops
+SPARSE = 0.05  # a block with more than this share of its entries at or above its rows' k-th best
+# is searched by k argmax passes, not entry by entry
 
 
 def _best(m: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
@@ -88,14 +108,26 @@ def _best(m: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _knn(
-    x: np.ndarray, k: int, block: int = 1024, until=None, part: dict | None = None
+    x: np.ndarray,
+    k: int,
+    block: int = 1024,
+    until=None,
+    part: dict | None = None,
+    *,
+    pruned: bool = False,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Each row's k nearest other rows by dot product, best first (ties by index); `until` and
-    `part` as `_knn_rows`."""
+    `part` as `_knn_rows`. With `pruned`, a search of PRUNE_MIN rows or more, with no deadline,
+    skips what the cells of `prune` rule out; its dot products differ from the dense ones in the
+    last bit or so, so only the nearest-pages table asks for it, never a lobe's relaxation."""
     n = len(x)
     k = max(0, min(k, n - 1))
     if not k:
         return np.zeros((n, 0), np.int64), np.zeros((n, 0), np.float32)
+    if pruned and n >= PRUNE_MIN and until is None and part is None:
+        got = _knn_pruned(x, k)
+        if got is not None:
+            return got
     return _knn_rows(x, None, k, block=block, until=until, part=part)
 
 
@@ -183,9 +215,100 @@ def _near(
             return old[3], old[4]  # nothing came, went or moved
         got = _patch(old, keys, x, dig, k)
     if got is None:
-        got = _knn(x, k, until=until, part=part)
+        got = _knn(x, k, until=until, part=part, pruned=True)
         if got is None:
             return None
     if memo is not None:
         memo["knn"] = (k, list(keys), dig, *got)
     return got
+
+
+def _cell_count(n: int) -> int:
+    return int(np.clip(round(n / prune.PER_CELL), prune.MIN_CELLS, prune.MAX_CELLS))
+
+
+def _knn_pruned(x: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """`_knn(x, k)` with whole cells of rows skipped for a row whose k-th best so far is above
+    all that a cell can hold (`prune`): the same neighbours (ties by index), their dot products
+    from smaller matrix products, so equal to the dense ones only to the last bit or so. None
+    when the cells prune too little to pay (a vault whose vectors do not cluster)."""
+    n = len(x)
+    if not prune.usable(x):
+        return None
+    cells = prune.make_cells(x, _cell_count(n))
+    xh, norm = prune.unit_rows(x)
+    job = _Pruned(x[cells.order], xh, norm, cells, k)  # the rows by cell: a cell is a slice
+    idx, sim = np.zeros((n, k), np.int64), np.zeros((n, k), np.float32)
+    work, rows = 0, 0
+    for q in range(len(cells.size)):
+        if not cells.size[q]:
+            continue
+        work += _search_cell(job, q, (idx, sim))
+        rows += cells.size[q]
+        if q == len(cells.size) // 8 and work > PRUNE_GIVE_UP * rows * n:
+            return None
+    return idx, sim
+
+
+@dataclass
+class _Pruned:
+    """What a pruned search reads: the rows by cell, the unit rows and norms by row, the cells
+    and k."""
+
+    xs: np.ndarray
+    xh: np.ndarray
+    norm: np.ndarray
+    cells: prune.Cells
+    k: int
+
+
+def _search_cell(job: _Pruned, q: int, out: tuple) -> int:
+    """The k nearest rows of every row of cell `q`, written into `out`; the matrix-product work
+    done (rows x columns)."""
+    cells, k = job.cells, job.k
+    own = cells.rows(q)
+    a, z = cells.start[q], cells.start[q] + cells.size[q]
+    ub = prune.upper(job.xh[own], job.norm[own], cells)
+    reach = ub.max(0)
+    best_i = np.full((len(own), k), -1, np.int64)
+    best_s = np.full((len(own), k), -np.inf, np.float32)
+    work = 0
+    for g in [q, *(g for g in np.argsort(-reach, kind="stable") if g != q)]:
+        if g == q:
+            at = np.arange(len(own))
+        elif reach[g] < best_s[:, -1].min():
+            break  # the cells after this one reach less still
+        else:
+            at = np.flatnonzero(ub[:, g] >= best_s[:, -1])
+        if len(at):
+            cols = slice(cells.start[g], cells.start[g] + cells.size[g])
+            work += len(at) * cells.size[g]
+            _merge(
+                job.xs[a:z][at], job.xs[cols], cells.rows(g), at, (best_i, best_s), same=g == q, k=k
+            )
+    out[0][own], out[1][own] = best_i, best_s
+    return work
+
+
+def _merge(a, b, cols, at, best: tuple, *, same: bool, k: int) -> None:
+    """Fold the best of `a @ b.T` (columns named `cols`, ascending) into the running best of the
+    rows `at`; in the cell's own, a row is not its own neighbour. Of a block, a row can only take
+    entries at or above its k-th best, so a block that has few is searched by entry."""
+    m = a @ b.T
+    if same:
+        m[np.arange(len(at)), at] = -np.inf
+    reach = np.flatnonzero(m >= best[1][at][:, -1:])
+    if len(reach) > SPARSE * m.size:
+        top, val = _best(m, min(k, m.shape[1]))
+        row, col, val = np.repeat(np.arange(len(at)), top.shape[1]), top.ravel(), val.ravel()
+    else:
+        row, col = np.divmod(reach, m.shape[1])
+        val = m.ravel()[reach]
+    n = len(at)
+    row = np.concatenate([np.repeat(np.arange(n), k), row])
+    got_i = np.concatenate([best[0][at].ravel(), cols[col]])
+    got_s = np.concatenate([best[1][at].ravel(), val])
+    o = np.lexsort((got_i, -got_s, row))
+    first = np.cumsum(np.bincount(row, minlength=n)) - np.bincount(row, minlength=n)
+    keep = o[first[:, None] + np.arange(k)]
+    best[0][at], best[1][at] = got_i[keep], got_s[keep]
