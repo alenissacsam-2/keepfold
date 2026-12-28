@@ -116,6 +116,7 @@ def recall(
 
 
 RANK_K = 4  # `_rank` scores this many x limit pages by cosine first, and doubles on a doubt
+_PRE_KEEP = True  # a query whose cosine counts drops the pages `keep` refuses before the loops
 _PRUNE = True  # the keyword-only `_rank` weighs hits best raw score first and stops once none can
 # E-RARE (docs/benchmarks/prereg/E-RARE.md): "off"; "B": the top pages of a rare query term pass the
 # cosine floor's cover rule (`keyword_arm.rare_pages`); "C": B and the best of them takes a place in
@@ -334,6 +335,8 @@ def _start_scoring(
         and bool((query or "").strip())
         and fusion_table.cosine_counts(query, embed)
     )
+    whole = explain is not None or (near and chats)  # these read the arms' every hit
+    keyword_raw, phonetic_raw = _kept_arms(keyword_raw, phonetic_raw, keep, use_cos and not whole)
     arm, floor, unread = _NO_ARM, model_fusion.floor, set()
     cover: dict[str, float] = {}
     phonetic_cover: dict[str, float] = {}
@@ -384,6 +387,20 @@ def _start_scoring(
         rare_pins=rare,
         pair_pins=pair,
         rare_reserve=RARE_ARM == "C",
+    )
+
+
+def _kept_arms(keyword_raw, phonetic_raw, keep, wanted: bool):
+    """The two arms without the pages `keep` refuses (same order, same scores; new dicts, the
+    keyword arm's is shared by the next search of the same terms). A refused page scores 0 in every
+    pass below, so it goes before the per-hit loops (covers, unread, pins, floors, fuse, weights),
+    not after. Only for a cosine query (`wanted`): `explain` lists every hit and `near` fills from
+    the best hits of each arm, refused pages in the pool, so they keep the whole arms."""
+    if not (_PRE_KEEP and wanted and keep is not None):
+        return keyword_raw, phonetic_raw
+    return (
+        {i: v for i, v in keyword_raw.items() if keep(i)},
+        {i: v for i, v in phonetic_raw.items() if keep(i)},
     )
 
 
