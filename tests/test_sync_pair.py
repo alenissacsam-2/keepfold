@@ -4,10 +4,12 @@ relay and the new device's vault are temp folders. No real ~/.keepfold, no netwo
 
 import hashlib
 import json
+import random
 from pathlib import Path
 
 import pytest
 from conftest import has_plain_magic
+from sync_world import exchange
 from test_devicekeys import Device
 from typer.testing import CliRunner
 
@@ -39,12 +41,23 @@ def code(e) -> str:
     return e.value.code
 
 
-def start(w):
-    """A sets sync up; B asks. The pending request and the vault A made."""
+def start_waiting(w):
+    """A sets sync up; B asks and waits for A's challenge: nothing is shown yet."""
     with w["a"].on():
         pairing.setup(Vault(w["root"]), w["relay"], "Laptop")
     with w["b"].on():
         return pairing.request(w["relay"], "Phone")
+
+
+def shown(w, asked):
+    """A answers with its challenge, B reveals and shows its code."""
+    return exchange(w["a"], Vault(w["root"]), w["relay"], w["b"], w["relay"], asked["entry"]["kid"])
+
+
+def start(w):
+    """B asked and A answered: the request, and the code B shows (`asked["code"]`)."""
+    asked = start_waiting(w)
+    return {**asked, "code": shown(w, asked)}
 
 
 def approve(w, asked, typed=None, **kw):
@@ -155,23 +168,31 @@ def test_a_wrong_code_adds_nothing(world):
         assert len(dk.devices(Vault(world["root"]))) == 1
     kid = asked["entry"]["kid"]
     assert relay.pending_path(world["relay"], kid).exists() and not (world["relay"] / kid).exists()
-    approve(world, asked)  # the right code still works after one slip
+    with pytest.raises(VaultError) as e:  # a slip spends the attempt: both start again
+        approve(world, asked)
+    assert code(e) == "pairing_challenge"
+    with world["b"].on():
+        again = pairing.request(world["relay"], "Phone")
+    approve(world, again, shown(world, again))
     assert (world["relay"] / kid / "snapshot.age").is_file()
 
 
 def test_five_wrong_codes_delete_the_entry_and_lock_it(world):
     asked = start(world)
-    wrong = f"{(int(asked['code']) + 1) % 10**6:06d}"
-    for _ in range(pairing.MAX_TRIES):
-        with pytest.raises(VaultError) as e:
-            approve(world, asked, wrong)
-        assert code(e) in ("pairing_code", "invalid_argument")
     kid = asked["entry"]["kid"]
+    f = tries_file(world)
+    doc = hexdoc(f)
+    doc[kid]["n"] = pairing.MAX_TRIES - 1  # four slips (each spent a challenge) already
+    f.write_text(json.dumps(doc), "utf-8")
+    wrong = f"{(int(asked['code']) + 1) % 10**6:06d}"
+    with pytest.raises(VaultError) as e:
+        approve(world, asked, wrong)
+    assert code(e) == "pairing_code"
     assert not relay.pending_path(world["relay"], kid).exists()
     with world["b"].on():
-        pairing.request(world["relay"], "Phone")  # the new device asks again at once
+        again = pairing.request(world["relay"], "Phone")  # the new device asks again at once
     with pytest.raises(VaultError) as e:
-        approve(world, asked)  # and even the right code is refused while locked
+        approve(world, again, "123456")  # and even a right code is refused while locked
     assert code(e) == "pairing_locked"
     with world["a"].on():
         assert len(dk.devices(Vault(world["root"]))) == 1
@@ -183,8 +204,8 @@ def test_an_old_request_is_refused_and_a_fresh_one_works(world):
         approve(world, asked, now=pairing.time.time() + pairing.PENDING_TTL + 60)
     assert code(e) == "pairing_expired"
     with world["b"].on():
-        pairing.request(world["relay"], "Phone")
-    approve(world, asked)
+        again = pairing.request(world["relay"], "Phone")
+    approve(world, again, shown(world, again))
 
 
 def test_a_request_names_the_device_that_may_approve_it(world):
@@ -224,8 +245,10 @@ def test_a_swapped_seal_key_in_the_pending_file_fails_the_code(world):
     doc["entry"]["seal_pub"] = "ab" * 32  # the kid still matches: it only covers the sign key
     path.write_text(json.dumps(doc), "utf-8")
     with pytest.raises(VaultError) as e:
-        approve(world, asked)
-    assert code(e) == "pairing_code"
+        approve(world, asked)  # the commitment covers the keys: the request changed
+    assert code(e) == "pairing_changed"
+    with world["a"].on():
+        assert len(dk.devices(Vault(world["root"]))) == 1
 
 
 def test_a_pending_file_under_another_kids_name_is_ignored(world):
@@ -259,16 +282,16 @@ def test_a_revoked_device_cannot_be_approved_again_nor_approve(world):
     assert not (world["relay"] / kid / "snapshot.age").exists()
     pending.parent.mkdir(exist_ok=True)
     pending.write_bytes(saved)  # the old request comes back from a sync folder's history
-    with pytest.raises(VaultError) as e:
+    with pytest.raises(
+        VaultError
+    ) as e:  # the old request has no challenge left, so nothing is added
         approve(world, asked)
-    assert code(e) == "device_revoked"
+    assert code(e) == "pairing_challenge"
     with (
         world["b"].on(),
         pytest.raises(VaultError) as e,
     ):  # B reads the revocation, then cannot sign
-        pairing.approve(
-            Vault(world["dest"]), world["relay"], c_asked["entry"]["kid"], c_asked["code"]
-        )
+        pairing.approve(Vault(world["dest"]), world["relay"], c_asked["entry"]["kid"], "000000")
     assert code(e) == "device_not_enrolled"
     with world["a"].on():
         names = [d["name"] for d in dk.devices(Vault(world["root"]))]
@@ -382,12 +405,24 @@ def test_the_commands_pair_two_devices_and_print_no_key(world):
     root, folder, dest = str(world["root"]), str(world["relay"]), str(world["dest"])
     r1 = run(world, "a", "sync", "setup", "--folder", folder, "--name", "Laptop", "--vault", root)
     assert r1.exit_code == 0, r1.output
-    r2 = run(world, "b", "devices", "pair", "--folder", folder, "--name", "Phone")
-    assert r2.exit_code == 0, r2.output
-    typed = r2.output.split("Code: ")[1][:6]
-    r3 = run(world, "a", "devices", "approve", "--code", "000000", "--vault", root)
+    r2 = run(world, "b", "devices", "pair", "--folder", folder, "--name", "Phone", "--wait", "0")
+    assert r2.exit_code == 0 and "Waiting for device-" in r2.output and "Code:" not in r2.output
+    r2a = run(
+        world, "a", "devices", "approve", "--wait", "0", "--vault", root
+    )  # issues the challenge
+    assert r2a.exit_code == 0 and "Waiting for" in r2a.output, r2a.output
+    r2b = run(world, "b", "devices", "pair", "--folder", folder, "--name", "Phone", "--wait", "0")
+    assert r2b.exit_code == 0 and "Code: " in r2b.output, r2b.output
+    assert "Keep it to yourself" not in r2b.output and "only on device-" in r2b.output
+    typed = r2b.output.split("Code: ")[1][:6]
+    r3 = run(world, "a", "devices", "approve", "--code", "000000", "--wait", "0", "--vault", root)
     assert r3.exit_code == 1 and "pairing_code" in r3.output
-    r4 = run(world, "a", "devices", "approve", "--code", typed, "--vault", root)
+    # the slip spent that attempt: both start again
+    run(world, "b", "devices", "pair", "--folder", folder, "--name", "Phone", "--wait", "0")
+    run(world, "a", "devices", "approve", "--wait", "0", "--vault", root)
+    r2c = run(world, "b", "devices", "pair", "--folder", folder, "--name", "Phone", "--wait", "0")
+    typed = r2c.output.split("Code: ")[1][:6]
+    r4 = run(world, "a", "devices", "approve", "--code", typed, "--wait", "0", "--vault", root)
     assert r4.exit_code == 0 and "added device-" in r4.output, r4.output
     r5 = run(world, "b", "devices", "join", "--folder", folder, "--into", dest)
     assert r5.exit_code == 0 and "keepfold setup --vault" in r5.output, r5.output
@@ -399,11 +434,11 @@ def test_the_commands_pair_two_devices_and_print_no_key(world):
     r6 = run(world, "a", "devices", "revoke", kid, "--yes", "--vault", root)
     assert r6.exit_code == 0 and "revoked device-" in r6.output
     secrets = [s for d in ("a", "b") for s in world[d].secrets()]
-    for r in (r1, r2, r3, r4, r5, r6, listed):
+    for r in (r1, r2, r2a, r2b, r3, r4, r5, r6, listed):
         assert not any(s.hex() in r.output for s in secrets)
     with world["a"].on():
         assert "sync:" in (Path.home() / ".keepfold" / "config.yaml").read_text("utf-8")
-    nothing = run(world, "a", "devices", "approve", "--vault", root)
+    nothing = run(world, "a", "devices", "approve", "--wait", "0", "--vault", root)
     assert nothing.exit_code == 0 and "No device is waiting" in nothing.output
 
 
@@ -412,3 +447,381 @@ def test_sync_setup_refuses_a_folder_inside_the_vault(world):
     r = run(world, "a", "sync", "setup", "--folder", str(root / "notes"), "--vault", str(root))
     assert r.exit_code == 1 and "invalid_argument" in r.output
     assert not (root / ".keepfold" / "devices.json").exists()
+
+
+# ---- v2: commit, challenge, reveal -------------------------------------------------------------
+
+V1_LABEL = b"keepfold pairing code v1\0"
+
+
+def v1_code(a: dict, b: dict) -> str:
+    """The old code (public keys only), as the shipped v1 computed it."""
+    pair = sorted((bytes.fromhex(x["sign_pub"]), bytes.fromhex(x["seal_pub"])) for x in (a, b))
+    d = hashlib.sha256(V1_LABEL + b"".join(s for s, _ in pair) + b"".join(k for _, k in pair))
+    return f"{int.from_bytes(d.digest()[:4], 'big') % 10**6:06d}"
+
+
+def a_entry(w) -> dict:
+    with w["a"].on():
+        return dk.my_entry("Laptop")
+
+
+def tries_file(w, who="a") -> Path:
+    return w[who].home / ".keepfold" / "pairing-attempts.json"
+
+
+def challenge(w, kid, **kw):
+    with w["a"].on():
+        return pairing.challenge(Vault(w["root"]), w["relay"], kid, **kw)
+
+
+def show(w, **kw):
+    with w["b"].on():
+        return pairing.code(w["relay"], **kw)
+
+
+def hexdoc(path: Path) -> dict:
+    return json.loads(path.read_text("utf-8"))
+
+
+def test_the_new_device_shows_no_code_until_the_challenge_arrives(world):
+    asked = start_waiting(world)
+    assert "code" not in asked and asked["waiting"] is True
+    assert show(world) == {"waiting": True, "approver": asked["approver"], "entry": asked["entry"]}
+    challenge(world, asked["entry"]["kid"])
+    assert len(show(world)["code"]) == 6
+
+
+def test_the_request_carries_a_commitment_and_the_relay_never_holds_the_secret(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    doc = hexdoc(relay.pending_path(world["relay"], kid))
+    assert doc["v"] == 2 and len(doc["commit"]) == 64
+    typed = shown(world, asked)
+    reveal = hexdoc(world["relay"] / "pending" / f"{kid}.reveal.json")
+    assert reveal["commit"] == doc["commit"]
+    assert dk.pairing_commit(asked["entry"], bytes.fromhex(reveal["r"])) == doc["commit"]
+    # a request is not a pending kid of its own: the challenge and reveal files are not kids
+    assert relay.pending_kids(world["relay"]) == [kid] and len(typed) == 6
+
+
+def test_a_challenge_is_reused_for_the_same_request_and_replaced_for_a_new_one(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    challenge(world, kid)
+    first = (world["relay"] / "pending" / f"{kid}.challenge.json").read_bytes()
+    challenge(world, kid)  # a reload of the screen: no new number
+    assert (world["relay"] / "pending" / f"{kid}.challenge.json").read_bytes() == first
+    assert hexdoc(tries_file(world))["_issued"].__len__() == 1
+
+
+@pytest.mark.slow
+def test_the_grinding_attack_of_v1_is_refused(world):
+    """M watches B's request, grinds a seal key until the old code (public keys only) equals the
+    one B would have shown, and posts its own request. Under v1 that was an added device."""
+    asked = start_waiting(world)
+    g, a = asked["entry"], a_entry(world)
+    want = v1_code(g, a)
+    with Device(world["tmp"] / "homeM").on():
+        mine = dk.my_entry("Mallory")
+    i = 0
+    while v1_code({**mine, "seal_pub": f"{i:064x}"}, a) != want:  # ~10^6 tries, no keys needed
+        i += 1
+    forged = {**mine, "seal_pub": f"{i:064x}"}
+    pending = world["relay"] / "pending"
+    relay.pending_path(world["relay"], g["kid"]).unlink()  # M deletes B's request
+    # (1) the old format, no commitment: the host refuses it outright
+    old = {"v": 1, "entry": forged, "to": a["kid"], "at": pairing._now_iso(pairing.time.time())}
+    relay.write_json(relay.pending_path(world["relay"], forged["kid"]), old)
+    for call in (
+        lambda: challenge(world, forged["kid"]),
+        lambda: approve(world, {"entry": forged}, want),
+    ):
+        with pytest.raises(VaultError) as e:
+            call()
+        assert code(e) == "pairing_version"
+    # (2) a v2 request with a commitment: the code B shows (typed on A) does not fit M's
+    r_m = bytes(range(32))
+    new = {**old, "v": 2, "commit": dk.pairing_commit(forged, r_m)}
+    relay.write_json(relay.pending_path(world["relay"], forged["kid"]), new)
+    challenge(world, forged["kid"])
+    relay.write_json(
+        pending / f"{forged['kid']}.reveal.json", {"v": 2, "commit": new["commit"], "r": r_m.hex()}
+    )
+    with pytest.raises(VaultError) as e:
+        approve(world, {"entry": forged}, want)
+    assert code(e) == "pairing_code"
+    with world["a"].on():
+        assert len(dk.devices(Vault(world["root"]))) == 1
+
+
+def test_a_nonce_swapped_in_the_folder_is_ignored_by_the_host(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    challenge(world, kid)
+    path = world["relay"] / "pending" / f"{kid}.challenge.json"
+    doc = hexdoc(path)
+    stored = hexdoc(tries_file(world))[kid]["nonce"]
+    assert doc["nonce"] == stored
+    path.write_text(json.dumps({**doc, "nonce": "ab" * 32}), "utf-8")  # M picks the nonce B sees
+    typed = show(world)["code"]
+    with pytest.raises(VaultError) as e:
+        approve(world, asked, typed)  # A computes from the number it kept, not the folder's
+    assert code(e) == "pairing_code"
+    with world["a"].on():
+        assert len(dk.devices(Vault(world["root"]))) == 1
+
+
+def test_a_reveal_that_does_not_open_the_commitment_is_refused(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    typed = shown(world, asked)
+    path = world["relay"] / "pending" / f"{kid}.reveal.json"
+    path.write_text(json.dumps({**hexdoc(path), "r": "cd" * 32}), "utf-8")
+    with pytest.raises(VaultError) as e:
+        approve(world, asked, typed)
+    assert code(e) == "pairing_changed"
+    with world["a"].on():
+        assert len(dk.devices(Vault(world["root"]))) == 1
+    assert not (world["relay"] / kid / "snapshot.age").exists()
+
+
+def test_a_reveal_for_another_commitment_is_not_a_reveal_yet(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    challenge(world, kid)
+    relay.write_json(
+        world["relay"] / "pending" / f"{kid}.reveal.json",
+        {"v": 2, "commit": "0" * 64, "r": "00" * 32},
+    )
+    with pytest.raises(VaultError) as e:
+        approve(world, asked, "123456")
+    assert code(e) == "pairing_waiting"
+
+
+def test_no_reveal_yet_is_waiting_and_counts_no_try(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    challenge(world, kid)
+    for _ in range(pairing.MAX_TRIES + 2):
+        with pytest.raises(VaultError) as e:
+            approve(world, asked, "123456")
+        assert code(e) == "pairing_waiting"
+    assert relay.pending_path(world["relay"], kid).exists()
+    assert hexdoc(tries_file(world))[kid].get("n", 0) == 0
+    assert len(show(world)["code"]) == 6  # and the pairing still works
+
+
+def test_approve_without_a_challenge_is_refused(world):
+    asked = start_waiting(world)
+    with pytest.raises(VaultError) as e:
+        approve(world, asked, "123456")
+    assert code(e) == "pairing_challenge"
+
+
+def test_the_host_issues_three_challenges_in_half_an_hour_over_all_requests(world):
+    with world["a"].on():
+        pairing.setup(Vault(world["root"]), world["relay"], "Laptop")
+    kids = []
+    t0 = pairing.time.time()
+    for i in range(4):  # M floods fake requests, and B among them (the last one comes later)
+        with Device(world["tmp"] / f"home{i}").on():
+            at = t0 + (900 if i == 3 else 0)
+            kids.append(pairing.request(world["relay"], "Phone", now=at)["entry"]["kid"])
+    for kid in kids[:3]:
+        challenge(world, kid, now=t0)
+    with pytest.raises(VaultError) as e:
+        challenge(world, kids[3], now=t0 + 910)
+    assert code(e) == "pairing_busy"
+    challenge(world, kids[0], now=t0 + 20)  # a reload of one already answered costs nothing
+    assert not (world["relay"] / "pending" / f"{kids[3]}.challenge.json").exists()
+    challenge(world, kids[3], now=t0 + pairing.CHALLENGE_WINDOW + 1)  # the window moved on
+
+
+def test_a_version_1_request_is_refused_with_the_update_hint(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    path = relay.pending_path(world["relay"], kid)
+    doc = hexdoc(path)
+    old = {k: v for k, v in doc.items() if k not in ("commit",)} | {"v": 1}
+    path.write_text(json.dumps(old), "utf-8")
+    for call in (lambda: challenge(world, kid), lambda: approve(world, asked, "123456")):
+        with pytest.raises(VaultError) as e:
+            call()
+        assert code(e) == "pairing_version" and "Update Keepfold on the new computer" in str(
+            e.value
+        )
+    with world["a"].on():
+        assert [w["v"] for w in pairing.waiting(world["relay"])] == [1]
+    assert not (world["relay"] / "pending" / f"{kid}.challenge.json").exists()
+
+
+def test_the_new_device_reveals_once_and_ignores_a_later_challenge(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    first = shown(world, asked)
+    reveal = world["relay"] / "pending" / f"{kid}.reveal.json"
+    saved = reveal.read_bytes()
+    chal = world["relay"] / "pending" / f"{kid}.challenge.json"
+    chal.write_text(json.dumps({**hexdoc(chal), "nonce": "ef" * 32}), "utf-8")  # a second challenge
+    again = show(world)
+    assert again["code"] == first and reveal.read_bytes() == saved
+
+
+def test_the_new_device_ignores_a_challenge_for_another_request(world):
+    asked = start_waiting(world)
+    kid = asked["entry"]["kid"]
+    relay.write_json(
+        world["relay"] / "pending" / f"{kid}.challenge.json",
+        {
+            "v": 2,
+            "from": asked["approver"]["kid"],
+            "commit": "1" * 64,
+            "nonce": "22" * 32,
+            "at": "x",
+        },
+    )
+    assert show(world)["waiting"] is True
+    assert not (world["relay"] / "pending" / f"{kid}.reveal.json").exists()
+
+
+def test_a_request_that_changed_after_the_challenge_is_refused(world):
+    asked = start(world)
+    with world["b"].on():  # B starts over (lost its state): a new secret, a new commitment
+        (Path.home() / ".keepfold" / "pairing-request.json").unlink()
+        pairing.request(world["relay"], "Phone")
+    with pytest.raises(VaultError) as e:
+        approve(world, asked)
+    assert code(e) == "pairing_changed"
+
+
+def test_an_old_challenge_is_refused(world):
+    asked = start(world)
+    f = tries_file(world)
+    doc = hexdoc(f)
+    doc[asked["entry"]["kid"]]["at"] -= pairing.PENDING_TTL + 5
+    f.write_text(json.dumps(doc), "utf-8")
+    with pytest.raises(VaultError) as e:
+        approve(world, asked)
+    assert code(e) == "pairing_challenge"
+
+
+def test_join_refuses_a_list_that_a_stranger_signed(world):
+    """M answers B with its own list, where B is added by M: not by the device B asked."""
+    asked = start_waiting(world)
+    entry = asked["entry"]
+    other = world["tmp"] / "mvault"
+    other.mkdir()
+    with Device(world["tmp"] / "homeM").on():
+        dk.enrol(Vault(other), "Mallory")
+        mine = dk.my_entry("Mallory")
+        dk.approve(
+            Vault(other),
+            entry,
+            dk.pairing_code2(entry, mine, bytes(32), bytes(32)),
+            bytes(32),
+            bytes(32),
+        )
+        fake = dk.list_records(Vault(other))
+    relay.publish_list(world["relay"], fake)  # M overwrote the list; B is on it, added_by M
+    with world["b"].on(), pytest.raises(VaultError) as e:
+        pairing.join(world["relay"], world["dest"])
+    assert code(e) == "pairing_list" and not world["dest"].exists()
+
+
+def test_join_refuses_when_this_computer_never_asked(world):
+    approve(world, start(world))
+    with world["b"].on():
+        (Path.home() / ".keepfold" / "pairing-request.json").unlink()
+        with pytest.raises(VaultError) as e:
+            pairing.join(world["relay"], world["tmp"] / "again")
+    assert code(e) == "pairing_list"
+
+
+def test_a_finished_pairing_leaves_no_challenge_nor_request_state(world):
+    asked = joined(world)
+    kid = asked["entry"]["kid"]
+    assert sorted(p.name for p in (world["relay"] / "pending").iterdir()) == []
+    assert kid not in hexdoc(tries_file(world))
+    assert not (world["b"].home / ".keepfold" / "pairing-request.json").exists()
+
+
+def test_revoke_removes_the_challenge_and_reveal_of_the_device(world):
+    asked = start(world)
+    kid = asked["entry"]["kid"]
+    approve(world, asked)
+    pend = world["relay"] / "pending"
+    pend.mkdir(exist_ok=True)
+    for tail in ("challenge", "reveal"):
+        (pend / f"{kid}.{tail}.json").write_text("{}", "utf-8")
+    with world["a"].on():
+        pairing.revoke(Vault(world["root"]), world["relay"], kid)
+    assert sorted(p.name for p in pend.iterdir()) == []
+
+
+def test_no_pairing_state_lands_in_the_real_home(world, monkeypatch):
+    real = Path.home()
+    before = (
+        sorted(p.name for p in (real / ".keepfold").glob("pairing-*"))
+        if (real / ".keepfold").exists()
+        else []
+    )
+    joined(world)
+    after = (
+        sorted(p.name for p in (real / ".keepfold").glob("pairing-*"))
+        if (real / ".keepfold").exists()
+        else []
+    )
+    assert before == after
+
+
+@pytest.mark.slow
+def test_a_man_in_the_middle_with_the_whole_folder_is_never_accepted(world):
+    """M controls the folder: it deletes B's request, posts its own, answers B with a nonce of
+    its choice, and reveals. The person types what B shows. 200 seeded runs: A never adds M."""
+    with world["a"].on():
+        pairing.setup(Vault(world["root"]), world["relay"], "Laptop")
+    a, pend = a_entry(world), world["relay"] / "pending"
+    for seed in range(200):
+        rng = random.Random(seed)
+        t = 1.0e9 + seed * 4000  # every run in its own half-hour window, so the cap never stops M
+        g_dev = Device(world["tmp"] / f"homeG{seed}")
+        m_dev = Device(world["tmp"] / f"homeM{seed}")
+        with g_dev.on():
+            g = pairing.request(world["relay"], "Phone", now=t)
+        with m_dev.on():
+            m = dk.my_entry("Mallory")
+        relay.pending_path(world["relay"], g["entry"]["kid"]).unlink()
+        r_m = rng.randbytes(32)
+        doc = {
+            "v": 2,
+            "entry": m,
+            "to": a["kid"],
+            "at": pairing._now_iso(t),
+            "commit": dk.pairing_commit(m, r_m),
+        }
+        relay.write_json(relay.pending_path(world["relay"], m["kid"]), doc)
+        challenge(world, m["kid"], now=t)
+        reveal = {"v": 2, "commit": doc["commit"], "r": r_m.hex()}
+        relay.write_json(pend / f"{m['kid']}.reveal.json", reveal)
+        chosen = {  # M's own pick of the nonce B sees
+            "v": 2,
+            "from": a["kid"],
+            "commit": hexdoc_commit(g_dev),
+            "nonce": rng.randbytes(32).hex(),
+            "at": "x",
+        }
+        relay.write_json(pend / f"{g['entry']['kid']}.challenge.json", chosen)
+        with g_dev.on():
+            typed = pairing.code(world["relay"], now=t)["code"]
+        with pytest.raises(VaultError) as e, world["a"].on():
+            pairing.approve(Vault(world["root"]), world["relay"], m["kid"], typed, now=t)
+        assert code(e) == "pairing_code", seed
+    with world["a"].on():
+        assert len(dk.devices(Vault(world["root"]))) == 1
+
+
+def hexdoc_commit(dev) -> str:
+    return json.loads((dev.home / ".keepfold" / "pairing-request.json").read_text("utf-8"))[
+        "commit"
+    ]

@@ -179,10 +179,25 @@ def bundle_path(relay: Path, kid: str, seq: int) -> Path:
     return relay / kid / f"{seq}.bundle"
 
 
-def pending_path(relay: Path, kid: str) -> Path:
+def _pending_file(relay: Path, kid: str, tail: str) -> Path:
     if not KID.fullmatch(kid):
         raise invalid("That is not a device id.")
-    return relay / PENDING_DIR / f"{kid}.json"
+    return relay / PENDING_DIR / f"{kid}{tail}.json"
+
+
+def pending_path(relay: Path, kid: str) -> Path:
+    return _pending_file(relay, kid, "")
+
+
+def challenge_path(relay: Path, kid: str) -> Path:
+    """The host's answer to `kid`'s request (pairing v2); its stem is not a kid, so
+    `pending_kids` skips it."""
+    return _pending_file(relay, kid, ".challenge")
+
+
+def reveal_path(relay: Path, kid: str) -> Path:
+    """The new device's reveal of the secret it committed to (pairing v2)."""
+    return _pending_file(relay, kid, ".reveal")
 
 
 def pending_kids(relay: Path) -> list[str]:

@@ -18,6 +18,8 @@ from keepfold import credstore, seal, tombstone
 from keepfold import devicekeys as dk
 from keepfold.vault import Vault, VaultError
 
+N, R = bytes(range(32)), bytes(range(32, 64))  # a fixed challenge nonce and reveal
+
 
 class Device:
     def __init__(self, home: Path):
@@ -57,9 +59,9 @@ def pair(tmp_path, vault):
         ea = dk.enrol(vault, "Laptop")
     with b.on():
         eb = dk.enrol(vault, "Phone")
-        code_b = dk.pairing_code(eb, ea)
+        code_b = dk.pairing_code2(eb, ea, N, R)
     with a.on():
-        dk.approve(vault, eb, code_b)
+        dk.approve(vault, eb, code_b, N, R)
     return a, b, ea, eb
 
 
@@ -114,10 +116,10 @@ def test_a_second_device_is_pending_until_approved_with_the_matching_code(tmp_pa
     with b.on():
         eb = dk.enrol(vault, "Phone")
         assert [d["kid"] for d in dk.devices(vault)] == [_kid(ea)]  # B writes nothing
-        code = dk.pairing_code(eb, ea)
+        code = dk.pairing_code2(eb, ea, N, R)
     with a.on():
-        assert dk.pairing_code(ea, eb) == code
-        rec = dk.approve(vault, eb, code)
+        assert dk.pairing_code2(eb, ea, N, R) == code
+        rec = dk.approve(vault, eb, code, N, R)
         devs = dk.devices(vault)
     assert rec["added_by"] == _kid(ea) and [d["kid"] for d in devs] == [_kid(ea), _kid(eb)]
     with b.on():
@@ -131,12 +133,12 @@ def test_a_wrong_code_is_refused_and_writes_nothing(tmp_path, vault):
     with b.on():
         eb = dk.enrol(vault, "Phone")
     before = (vault.root / ".keepfold" / "devices.json").read_bytes()
-    good = dk.pairing_code(ea, eb)
+    good = dk.pairing_code2(eb, ea, N, R)
     bad = f"{(int(good) + 1) % 10**6:06d}"
     with a.on():
         for code in (bad, "", "12345", good + "0"):
             with pytest.raises(VaultError) as e:
-                dk.approve(vault, eb, code)
+                dk.approve(vault, eb, code, N, R)
             assert e.value.code == "pairing_code"
     assert (vault.root / ".keepfold" / "devices.json").read_bytes() == before
 
@@ -146,7 +148,7 @@ def test_an_entry_that_is_not_one_is_refused(tmp_path, vault):
     with a.on():
         ea = dk.enrol(vault, "Laptop")
         with pytest.raises(VaultError) as e:
-            dk.approve(vault, {**ea, "kid": "0" * 16}, "000000")
+            dk.approve(vault, {**ea, "kid": "0" * 16}, "000000", N, R)
         assert e.value.code == "invalid_argument"
 
 
@@ -209,7 +211,7 @@ def test_a_revocation_is_a_new_record_and_the_last_device_stays(pair, vault):
             dk.revoke(vault, _kid(ea))
         assert e.value.code == "invalid_argument"
         with pytest.raises(VaultError) as e:  # B cannot come back with the same keys
-            dk.approve(vault, eb, dk.pairing_code(ea, eb))
+            dk.approve(vault, eb, dk.pairing_code2(eb, ea, N, R), N, R)
         assert e.value.code == "device_revoked"
 
 
@@ -372,10 +374,34 @@ ENTRY = st.fixed_dictionaries({"sign_pub": HEX, "seal_pub": HEX})
 
 @settings(suppress_health_check=[HealthCheck.too_slow], deadline=None)
 @given(ENTRY, ENTRY)
-def test_the_pairing_code_is_symmetric_and_six_digits(a, b):
-    code = dk.pairing_code(a, b)
-    assert code == dk.pairing_code(b, a)
+def test_the_pairing_code_is_always_six_digits(g, h):
+    code = dk.pairing_code2(g, h, N, R)
     assert len(code) == 6 and code.isdigit()
+
+
+def test_the_pairing_code_depends_on_every_byte_of_the_nonce_and_the_reveal(tmp_path):
+    g = {"sign_pub": "11" * 32, "seal_pub": "22" * 32}
+    h = {"sign_pub": "33" * 32, "seal_pub": "44" * 32}
+    base = dk.pairing_code2(g, h, N, R)
+    seen = {base}
+    for i in range(32):
+        n2, r2 = bytearray(N), bytearray(R)
+        n2[i] ^= 1
+        r2[i] ^= 1
+        seen |= {dk.pairing_code2(g, h, bytes(n2), R), dk.pairing_code2(g, h, N, bytes(r2))}
+    assert len(seen) > 60  # 65 inputs, 6 digits each: a handful of collisions at most
+    assert dk.pairing_code2(g, h, N, R) != dk.pairing_code2(h, g, N, R)  # roles matter
+    for k in ("sign_pub", "seal_pub"):
+        assert dk.pairing_code2({**g, k: "55" * 32}, h, N, R) != base
+
+
+def test_the_commitment_binds_the_entry_name_and_keys_and_the_secret():
+    e = {"kid": "a" * 16, "sign_pub": "11" * 32, "seal_pub": "22" * 32, "name": "Phone"}
+    base = dk.pairing_commit(e, R)
+    assert len(base) == 64 and int(base, 16) >= 0
+    assert dk.pairing_commit({**e, "name": "Phones"}, R) != base
+    assert dk.pairing_commit({**e, "seal_pub": "23" * 32}, R) != base
+    assert dk.pairing_commit(e, bytes(32)) != base
 
 
 JSON = st.recursive(
@@ -413,7 +439,7 @@ def test_no_private_key_in_the_list_an_error_or_a_log(pair, vault, tmp_path, cap
         for call in (
             lambda: dk.open_from_device(vault, blob, sig, "0" * 16, "pages"),
             lambda: dk.open_from_device(vault, blob, sig, _kid(ea), "keys"),
-            lambda: dk.approve(vault, eb, "000000"),
+            lambda: dk.approve(vault, eb, "000000", N, R),
             lambda: dk.revoke(vault, "f" * 16),
         ):
             with pytest.raises(VaultError) as e:

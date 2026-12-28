@@ -1,11 +1,14 @@
-"""Settings > Devices: pairing and the paired list (keepfold.sync) as four JSON routes, and
+"""Settings > Devices: pairing and the paired list (keepfold.sync) as six JSON routes, and
 the Review card's Settle for sync conflict copies (POST /api/review/sync-copies).
 
 GET /api/devices lists the devices with their last sync, and the devices waiting to be approved
 here; POST /api/devices/pair (on the new computer) writes its request into the sync folder and
-answers the 6-digit code to show; POST /api/devices/approve (on the first computer) takes the code
-typed from the new one; POST /api/devices/revoke revokes a device. The relay folder holds public
-keys and ciphertext only; no route answers a key."""
+answers who must approve it; POST /api/devices/pair/code (the new computer, polled) answers the
+6-digit code once the approver's challenge has come back (it writes the reveal, so it is a POST);
+POST /api/devices/challenge (the first computer, when its waiting list shows a request) answers a
+new computer's request, at most three times in half an hour; POST /api/devices/approve (the first
+computer) takes the code typed from the new one; POST /api/devices/revoke revokes a device. The
+relay folder holds public keys and ciphertext only; no route answers a key."""
 
 from __future__ import annotations
 
@@ -45,6 +48,8 @@ class DevicesRoutes(AppHost):
     GET = {"/api/devices": "devices_view"}
     POST = {
         "/api/devices/pair": "devices_pair",
+        "/api/devices/pair/code": "devices_pair_code",
+        "/api/devices/challenge": "devices_challenge",
         "/api/devices/approve": "devices_approve",
         "/api/devices/revoke": "devices_revoke",
         "/api/review/sync-copies": "review_sync_copies",
@@ -78,18 +83,21 @@ class DevicesRoutes(AppHost):
                 for d in devs
             ],
             "waiting": [
-                {"kid": w["kid"], "name": w["name"], "short": dk.short_kid(w["kid"])}
+                {
+                    "kid": w["kid"],
+                    "name": w["name"],
+                    "short": dk.short_kid(w["kid"]),
+                    "v": w["v"],
+                    "ref": w["commit"],
+                    "ready": w["ready"],
+                }
                 for w in waiting
                 if w["to"] == me
             ],
         }
 
-    @_refuse
-    def devices_pair(self, body: dict) -> dict:
-        """{"folder": the sync folder}: ask the first computer to add this one. Answers the code
-        to show here and the name of the computer that must type it."""
-        from keepfold import devicekeys as dk
-        from keepfold.sync import pairing, relay
+    def _new_computer_folder(self, body: dict) -> Path:
+        from keepfold.sync import relay
 
         folder = body.get("folder")
         if not isinstance(folder, str) or not folder.strip():
@@ -98,12 +106,47 @@ class DevicesRoutes(AppHost):
             root = self.need_root()
         except ValueError:
             root = None
-        asked = pairing.request(relay.check_folder(folder, root), dk.host_name())
+        return relay.check_folder(folder, root)
+
+    @_refuse
+    def devices_pair(self, body: dict) -> dict:
+        """{"folder": the sync folder}: ask the first computer to add this one. Answers the name
+        of the computer that must answer and later type the code, and this computer's short ID;
+        no code yet (`devices_pair_code`)."""
+        from keepfold import devicekeys as dk
+        from keepfold.sync import pairing
+
+        asked = pairing.request(self._new_computer_folder(body), dk.host_name())
         return {
-            "code": asked["code"],
+            "waiting": True,
             "approver": asked["approver"]["name"],
             "short": dk.short_kid(asked["entry"]["kid"]),
         }
+
+    @_refuse
+    def devices_pair_code(self, body: dict) -> dict:
+        """{"folder"}: `{waiting: true, approver}` until the first computer's challenge for this
+        request has arrived, then `{code, approver}` (the same one on every later call)."""
+        from keepfold.sync import pairing
+
+        shown = pairing.code(self._new_computer_folder(body))
+        return {
+            **({"code": shown["code"]} if "code" in shown else {"waiting": True}),
+            "approver": shown["approver"]["name"],
+        }
+
+    @_refuse
+    def devices_challenge(self, body: dict) -> dict:
+        """{"kid": the waiting device}: answer its request so it can show its code. The same
+        request keeps its challenge; `pairing_busy` after three in half an hour."""
+        from keepfold.sync import pairing, relay
+
+        kid = body.get("kid")
+        if not isinstance(kid, str):
+            raise ValueError("kid must be a device id")
+        v = self._vault()
+        pairing.challenge(v, relay.folder_for(v.root, None), kid)
+        return {"ok": True}
 
     @_refuse
     def devices_approve(self, body: dict) -> dict:

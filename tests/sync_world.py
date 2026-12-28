@@ -20,6 +20,16 @@ from keepfold.vault import Vault
 FIXED = datetime(2026, 12, 24, 10, 0, 0, tzinfo=UTC)
 
 
+def exchange(a_dev, a_vault: Vault, a_folder: Path, b_dev, b_folder: Path, kid: str) -> str:
+    """The honest challenge and reveal for the waiting device `kid`: the host issues its challenge
+    in `a_folder`, the new device reads it in `b_folder` (the same folder unless a carrier moves
+    the files) and shows its code, which is returned."""
+    with a_dev.on():
+        pairing.challenge(a_vault, a_folder, kid)
+    with b_dev.on():
+        return pairing.code(b_folder)["code"]
+
+
 class World:
     """Devices "a" and "b", paired. `vault(x)` is device x's vault, `sync(x)` runs its round."""
 
@@ -45,8 +55,16 @@ class World:
         self.dev[who] = Device(self.base / f"home{who.upper()}")
         with self.on(who):
             asked = pairing.request(self.relay, label)
+        typed = exchange(
+            self.dev["a"],
+            self.vault("a"),
+            self.relay,
+            self.dev[who],
+            self.relay,
+            asked["entry"]["kid"],
+        )
         with self.on("a"):
-            pairing.approve(self.vault("a"), self.relay, asked["entry"]["kid"], asked["code"])
+            pairing.approve(self.vault("a"), self.relay, asked["entry"]["kid"], typed)
         with self.on(who):
             pairing.join(self.relay, self.paths[who])
 
@@ -78,8 +96,9 @@ def pair(base: Path, a_root: Path) -> World:
         pairing.setup(w.vault("a"), w.relay, "Laptop")
     with w.on("b"):
         asked = pairing.request(w.relay, "Phone")
+    typed = exchange(w.dev["a"], w.vault("a"), w.relay, w.dev["b"], w.relay, asked["entry"]["kid"])
     with w.on("a"):
-        pairing.approve(w.vault("a"), w.relay, asked["entry"]["kid"], asked["code"])
+        pairing.approve(w.vault("a"), w.relay, asked["entry"]["kid"], typed)
     with w.on("b"):
         pairing.join(w.relay, w.paths["b"])
     return w

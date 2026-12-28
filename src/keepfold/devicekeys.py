@@ -31,11 +31,13 @@ that does not verify is never partly used. All writes go through `Vault.write_te
 file, `os.replace` with retry).
 
 Pairing. A second device `enrol`s into a pending entry (its public halves, unsigned, nowhere
-stored) that travels to an enrolled device by whatever means; both screens show `pairing_code`,
-6 decimal digits from SHA-256 of both devices' public keys (a short authentication string), and
-`approve` signs the entry only when the code the user typed matches. A pairing code guards against
-a swapped key, not against guessing: six digits give one chance in a million for each attempt a
-person makes by hand.
+stored) that travels to an enrolled device by whatever means. The new device (guest G) commits to
+its entry and a secret `r` (`pairing_commit`); the enrolled device (host A) answers with a fresh
+nonce `n`; G then reveals `r`, and both compute `pairing_code2`: 6 decimal digits from SHA-256 of
+both devices' public keys, `n` and `r` (a short authentication string with a commitment, so
+nobody can grind a key to match it: whoever speaks last committed first). `approve` signs the
+entry only when the code the user typed on A matches. One attempt succeeds for an attacker with
+probability 10^-6; the callers cap the challenges A issues (`keepfold.sync.pairing`).
 
 Envelope. `seal_for_devices` seals data as an age file to every unrevoked device's `seal_pub`
 (this device included) and signs SHA-256 of `b"keepfold device-bundle v1\\0" + kind + b"\\0" + the
@@ -84,7 +86,8 @@ SEAL_NAME = "device-seal"
 KINDS = ("events", "pages", "keys", "snapshot", "bundle", "ack")
 ENTRY_LABEL = b"keepfold device-list v1\0"
 BUNDLE_LABEL = b"keepfold device-bundle v1\0"
-CODE_LABEL = b"keepfold pairing code v1\0"
+COMMIT_LABEL = b"keepfold pairing commit v2\0"
+CODE2_LABEL = b"keepfold pairing code v2\0"
 LABEL_PREFIX = b"keepfold device label v1\0"
 FIELDS = {"kid", "sign_pub", "seal_pub", "name", "added_by", "added_at", "revoked_at"}
 _HEX32 = re.compile(r"[0-9a-f]{64}")
@@ -531,23 +534,31 @@ def checked_entry(entry: Any) -> dict:  # untrusted: any shape from a pending fi
     return e
 
 
-def pairing_code(a: dict, b: dict) -> str:
-    """6 decimal digits from both devices' public keys, the same whichever is `a`: SHA-256 over a
-    fixed label, the two `sign_pub` sorted, then the two `seal_pub` in that order; the first 4 bytes
-    mod 10^6, zero-padded."""
-    pair = sorted((bytes.fromhex(x["sign_pub"]), bytes.fromhex(x["seal_pub"])) for x in (a, b))
-    digest = sha256(CODE_LABEL + b"".join(s for s, _ in pair) + b"".join(k for _, k in pair))
-    return f"{int.from_bytes(digest.digest()[:4], 'big') % 10**6:06d}"
+def pairing_commit(entry: dict, r: bytes) -> str:
+    """G's commitment (hex): SHA-256 over a fixed label, the canonical `{kid, sign_pub, seal_pub,
+    name}` of its entry and the secret `r`, so the name and both keys are bound."""
+    e = {k: entry[k] for k in ("kid", "sign_pub", "seal_pub", "name")}
+    return sha256(COMMIT_LABEL + canonical(e) + r).hexdigest()
 
 
-def approve(vault: Vault, entry: dict, code: str) -> dict:
+def pairing_code2(guest: dict, host: dict, n: bytes, r: bytes) -> str:
+    """The 6 digits both screens agree on: SHA-256 over a fixed label, the guest's `sign_pub` and
+    `seal_pub`, the host's, the host's nonce `n` and the guest's revealed `r`; the first 8 bytes
+    mod 10^6, zero-padded. The roles are fixed (guest first), never sorted."""
+    keys = b"".join(bytes.fromhex(x[k]) for x in (guest, host) for k in ("sign_pub", "seal_pub"))
+    digest = sha256(CODE2_LABEL + keys + n + r).digest()
+    return f"{int.from_bytes(digest[:8], 'big') % 10**6:06d}"
+
+
+def approve(vault: Vault, entry: dict, code: str, n: bytes, r: bytes) -> dict:
     """Add the pending `entry` of another device, signed by this one, when `code` (the 6 digits
-    the user read off the other screen) equals `pairing_code` of both. `pairing_code` mismatch:
-    `pairing_code` error, nothing written."""
+    the user read off the other screen) equals `pairing_code2` of it and this device with the
+    nonce `n` this device issued and the `r` the other revealed. Mismatch: `pairing_code` error,
+    nothing written."""
     e = checked_entry(entry)
     sign, _, seal_pub = _keys()
     mine = _public(sign, seal_pub)
-    if not hmac.compare_digest(str(code).strip().encode(), pairing_code(mine, e).encode()):
+    if not hmac.compare_digest(str(code).strip().encode(), pairing_code2(e, mine, n, r).encode()):
         raise _msg(
             "pairing_code",
             "The code does not match the one on the other device, so "

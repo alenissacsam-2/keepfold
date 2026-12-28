@@ -8,13 +8,15 @@ import { loadSection } from '../lifecycle';
 import { moment } from './moment';
 import './devices.css';
 
-/* Settings > Devices: the computers that share this vault through a sync folder (keepfold.sync). The new computer shows a 6-digit code; the first
-   one types it here. A device that is revoked gets no new data. The folder holds public keys and encrypted files only, and no screen shows a key. */
+/* Settings > Devices: the computers that share this vault through a sync folder (keepfold.sync). The new computer waits until the first one has
+   answered its request (this screen does that on its own when it sees the request), then shows a 6-digit code; the first one types it here. A device that is revoked gets no new data. The folder holds public keys and encrypted files only, and no screen shows a key. */
 type Device = { kid: string; name: string; revoked_at?: string | null; this_device: boolean; last_sync?: number | null };
-type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: { kid: string; name: string; short: string }[] };
+type Waiting = { kid: string; name: string; short: string; v: number | null; ref: string | null; ready: boolean };
+type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: Waiting[] };
 
 const reload = () => loadSection('devices');
 const WATCH_MS = 4000; // the same interval as Phone's pairing watch (phone.tsx)
+const GIVE_UP_MS = 120000; // the new computer stops waiting for an answer after two minutes and says what to try
 
 /** The folder field and the code field are forms: Enter sends, a mistake shows under the field, and the server's own refusal (a wrong code, a folder with no list) shows there too. */
 function useForm(run: () => Promise<void>) {
@@ -27,7 +29,8 @@ function useForm(run: () => Promise<void>) {
   return { error, submit, fail: setError };
 }
 
-function Approve({ w, only }: { w: { kid: string; name: string; short: string }; only: boolean }) {
+/** The first computer answers a new computer's request as soon as it shows here (the server keeps the same answer for the same request, and allows three in half an hour), then asks for the code once the new computer has shown it. */
+function Approve({ w, only }: { w: Waiting; only: boolean }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const form = useForm(async () => {
@@ -39,7 +42,15 @@ function Approve({ w, only }: { w: { kid: string; name: string; short: string };
       void reload();
     } finally { setBusy(false); }
   });
+  const { fail } = form;
+  useEffect(() => {
+    if (w.v !== 2) return;
+    api('/api/devices/challenge', { kid: w.kid }).catch((x: Error) => fail(x.message));
+  }, [w.kid, w.ref, w.v, fail]);
   const id = `dv-code-${w.kid}`;
+  const err = <p id={`${id}-e`} className="dv-err" role="alert">{form.error && <><Alert />{form.error}</>}</p>;
+  if (w.v !== 2) return <div className="dv-form"><p>{t('{name} asked in an older way that is not safe any more. Update Keepfold on it, then ask again.', { name: w.name })}</p></div>;
+  if (!w.ready) return <div className="dv-form"><p role="status">{t('Waiting for {name} to show its code…', { name: w.name })}</p>{err}</div>;
   return (
     <form className="dv-form" onSubmit={form.submit} noValidate>
       <label htmlFor={id}>{t('Code shown on {name}', { name: w.name })}</label>
@@ -49,7 +60,7 @@ function Approve({ w, only }: { w: { kid: string; name: string; short: string };
           aria-invalid={form.error ? true : undefined} aria-describedby={`${id}-e`} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
         <Button type="submit" variant={lead(only)} aria-busy={busy || undefined}>{t('Add this computer')}</Button>
       </div>
-      <p id={`${id}-e`} className="dv-err" role="alert">{form.error && <><Alert />{form.error}</>}</p>
+      {err}
     </form>
   );
 }
@@ -60,20 +71,39 @@ function AddAnother({ d }: { d: Data }) {
       {d.waiting.length === 0 ? (
         <Empty kind="none">{t('No computer is waiting. On the new one, open Devices and choose Show code. Its request reaches this computer through the sync folder.')}</Empty>
       ) : (
-        d.waiting.map((w) => <div key={w.kid} className="pad"><Approve w={w} only={d.waiting.length === 1} /></div>)
+        d.waiting.map((w) => <div key={`${w.kid}-${w.ref}`} className="pad"><Approve w={w} only={d.waiting.length === 1} /></div>)
       )}
     </Panel>
   );
 }
 
-/** On a computer that is not on the list yet: the folder the first computer set up, then the code to read out. */
+/** On a computer that is not on the list yet: the folder the first computer set up, then the wait for its answer, then the code to read out. */
+type Shown = { approver: string; short: string; folder: string; code?: string; late?: boolean };
 function JoinHere() {
   const [folder, setFolder] = useState('');
-  const [shown, setShown] = useState<{ code: string; approver: string; short: string; folder: string } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const form = useForm(async () => {
     if (!folder.trim()) { form.fail(t('Type the sync folder.')); return; }
-    setShown({ ...(await api<{ code: string; approver: string; short: string }>('/api/devices/pair', { folder })), folder });
+    setShown({ ...(await api<{ approver: string; short: string }>('/api/devices/pair', { folder })), folder });
   });
+  const { fail } = form;
+  const asked = shown?.folder;
+  const waiting = !!shown && !shown.code;
+  useEffect(() => { // ask for the code until the first computer's answer has come back, for two minutes
+    if (!waiting) return;
+    const since = Date.now();
+    let live = true;
+    const look = async () => {
+      try {
+        const r = await api<{ code?: string }>('/api/devices/pair/code', { folder: asked });
+        if (live && r.code) setShown((x) => x && { ...x, code: r.code });
+      } catch (x) { if (live) fail((x as Error).message); }
+      if (live && Date.now() - since > GIVE_UP_MS) setShown((x) => x && { ...x, late: true });
+    };
+    void look();
+    const id = setInterval(() => void look(), WATCH_MS);
+    return () => { live = false; clearInterval(id); };
+  }, [waiting, asked, fail]);
   return (
     <Panel title={t('Add this computer')} id="dv-join">
       <form className="dv-form pad" onSubmit={form.submit} noValidate>
@@ -88,8 +118,17 @@ function JoinHere() {
       </form>
       {shown && (
         <div className="pad dv-shown" id="dv-shown">
-          <p className="dv-code t-display" aria-label={shown.code.split('').join(' ')}>{shown.code}</p>
-          <p>{t('On {name}, open Devices in Keepfold and type this code. Keep it to yourself until then.', { name: shown.approver })}</p>
+          {shown.code ? (
+            <>
+              <p className="dv-code t-display" aria-label={shown.code.split('').join(' ')}>{shown.code}</p>
+              <p>{t('Type this code only on {name}, in Devices in Keepfold.', { name: shown.approver })}</p>
+            </>
+          ) : (
+            <>
+              <p role="status">{t('Waiting for {name}. On it, open Devices in Keepfold.', { name: shown.approver })}</p>
+              {shown.late && <p className="help">{t('If the other computer has not updated Keepfold, update it, then try again.')}</p>}
+            </>
+          )}
           <p>{t('This computer\'s ID is {id}. The other computer shows it too.', { id: shown.short })}</p>
           <p className="help">{t('When it says added, run this here to bring your notes over:')}</p>
           <Pre text={`keepfold devices join --folder "${shown.folder}" --into <an empty folder>`} />
