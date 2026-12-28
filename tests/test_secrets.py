@@ -164,6 +164,33 @@ def test_logs_hold_no_canary(home, capsys):
     assert canary not in err and str(home) not in err and "Traceback" not in err
 
 
+def test_a_failed_chat_pass_log_line_masks_secret_and_home(home, monkeypatch):
+    """The background fact-harvest after a Chat turn logs through log_where: the type and the
+    file:line that raised, never the message, and home shown as ~."""
+    from keepfold import fact_harvest
+    from keepfold.app import server as app_server
+
+    canary = "sk" + "-" + "Canary9" * 4
+    # the raising frame lives under the home folder, so the file:line shows the ~ path
+    src = home / "notes" / "fact.py"
+
+    def boom(app):
+        exec(compile(f"raise RuntimeError({'key ' + canary!r})", str(src), "exec"), {})
+
+    lines: list[str] = []
+    app = app_server.App(home)
+    app.echo = lines.append
+    monkeypatch.setattr(fact_harvest, "after_chat", boom)
+    monkeypatch.setattr(fact_harvest, "PIGGY_WAIT_S", 0)
+    monkeypatch.setattr(app_server, "PIGGYBACK", True)
+    app.piggyback().join(10)
+    (line,) = lines
+    assert line.startswith("keepfold app: saving facts after a Chat turn failed: RuntimeError (")
+    assert "fact.py:1)" in line  # the raising frame's file and line
+    assert "~" in line and canary not in line
+    assert str(home) not in line and str(home).replace("\\", "/") not in line
+
+
 @pytest.mark.perf  # its time bound needs the machine alone: 1.3 s alone, over 5 s beside 7 workers
 def test_rules_stay_linear_on_keyword_runs():
     """A long run of keywords with no space must not make a scan quadratic."""
