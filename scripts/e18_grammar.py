@@ -1,4 +1,4 @@
-"""E-GBNF (E1.8): grammar off vs on (json_schema) for a local LM Studio model.
+"""E-GBNF (E1.8, arm on-b of E1.8b): grammar off vs on (json_schema, cites may be empty).
 uv run python scripts/e18_grammar.py MODEL [port] [out.json]; prereg: E-GBNF.md"""
 
 import json
@@ -13,6 +13,12 @@ from keepfold.chat import turn_words
 
 HERE = Path(__file__).parent
 REPEATS = 3
+# arm on-b (E1.8b): `cites` may be empty (abstain path), answer capped; hint appended to the
+# user message. E1.8's arm on was the same schema with minItems 1, no maxLength, no hint.
+ABSTAIN_HINT = (
+    ' If no passage bears on the question, answer "I don\'t know from your archive." '
+    "and set cites to []."
+)
 
 
 def schema(n: int) -> dict:
@@ -24,11 +30,10 @@ def schema(n: int) -> dict:
             "schema": {
                 "type": "object",
                 "properties": {
-                    "answer": {"type": "string"},
+                    "answer": {"type": "string", "maxLength": 500},
                     "cites": {
                         "type": "array",
                         "items": {"type": "integer", "enum": list(range(1, n + 1))},
-                        "minItems": 1,
                     },
                 },
                 "required": ["answer", "cites"],
@@ -65,6 +70,7 @@ def one(runner, q, found, gold, on: bool) -> dict:
         if body["messages"][-1]["role"] == "assistant":
             body["messages"] = body["messages"][:-1]
         body["response_format"] = schema(len(found))
+        body["messages"][-1]["content"] += ABSTAIN_HINT
         body["reasoning_effort"] = "none"
     t0 = time.monotonic()
     try:
