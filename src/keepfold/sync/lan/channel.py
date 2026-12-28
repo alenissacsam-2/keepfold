@@ -3,22 +3,31 @@ ChaCha20-Poly1305 frames. Built only from the `cryptography` primitives `seal` a
 already use; the device's private sign key is reached through `devicekeys.signer` alone and is
 never written anywhere.
 
-    M1  I -> R   "KFLAN1" | mode | eI (X25519, 32) | nI (16 random)
-    M2  R -> I   eR (32) | nR (16) | AEAD(k_hs_R, 0, kidR | [signpubR] | sigR)
-    M3  I -> R   AEAD(k_hs_I, 0, kidI | [signpubI] | sigI)        ([..] only in mode 1)
+    M1  I -> R   "KFLAN1" | mode | eI (X25519, 32) | nI (16 random) | [cI (32)]
+    M2  R -> I   eR (32) | nR (16) | AEAD(k_hs_R, 0, kidR | [signpubR | sealpubR] | sigR)
+    M3  I -> R   AEAD(k_hs_I, 0, kidI | [signpubI | sealpubI | rI (32)] | sigI)
+
+    [..] only in mode 1. cI = SHA-256(label | signpubI | sealpubI | rI): the guest commits in M1
+    to everything it will contribute to the pairing and reveals it in M3.
 
     dh     = X25519(e_self, e_peer)           th2 = SHA-256(M1 | eR | nR)    th3 = SHA-256(M1 | M2)
     k_hs_* = HKDF(dh, salt=th2, "kflan1 hs R" | "kflan1 hs I")
-    sigR   = Ed25519(signR, "keepfold lan v1 responder\\0" | th2 | kidR)
-    sigI   = Ed25519(signI, "keepfold lan v1 initiator\\0" | th3 | kidI)
+    sigR   = Ed25519(signR, "keepfold lan v1 responder\\0" | th2 | kidR | [sealpubR])
+    sigI   = Ed25519(signI, "keepfold lan v1 initiator\\0" | th3 | kidI | [sealpubI | rI])
     k_i2r, k_r2i = HKDF(dh, salt=SHA-256(M1 | M2 | M3), "kflan1 i2r" | "kflan1 r2i")
 
 Mode 0 (sync): both kids must be live on the checking side's verified device list and the
 signature must verify under the key listed there. Mode 1 (pair guest): the responder accepts a
 guest it does not know only while `pair_window_open`, and the guest proves it holds the key of the
 kid it claims (`kid == kid_of(signpub)`). A guest has no list, so it cannot check the responder
-against one; the 6-digit pairing code does that (`devicekeys.pairing_code`), and `Channel.listed`
-tells the caller whether the peer was matched against a list. Each signature covers both
+against one; both screens show `Channel.sas()` instead (a short authentication string in the
+ZRTP / Bluetooth numeric-comparison style): 6 digits of SHA-256 over the whole M1 | M2 | M3
+transcript and rI. A man in the middle runs two sessions, one with each device, and needs the same
+sas in both; the guest's commitment is fixed in M1 before the responder's nonce exists and the
+responder's M2 is fixed before rI is revealed, so he cannot grind either side until they agree.
+Both devices' seal keys travel inside that transcript (`Channel.peer_seal_pub`), so nothing about
+the pairing is chosen after the commitment. `Channel.listed` tells the caller whether the peer
+was matched against a list. Each signature covers both
 ephemeral keys, both nonces' hash and the signer's own kid, so it cannot be replayed into another
 session or claimed by another device.
 
@@ -35,11 +44,13 @@ for one thread at a time."""
 from __future__ import annotations
 
 import contextlib
+import hmac
 import os
 import re
 import struct
 import time
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Protocol
 
@@ -65,7 +76,10 @@ MAX_PAYLOAD = MAX_FRAME - TAG
 _LABEL_R = b"keepfold lan v1 responder\0"
 _LABEL_I = b"keepfold lan v1 initiator\0"
 _KID = re.compile(rb"[0-9a-f]{16}")
-_M1_LEN = len(MAGIC) + 1 + 32 + 16
+_LABEL_COMMIT = b"keepfold lan commit v1\0"
+_LABEL_SAS = b"keepfold lan sas v1\0"
+_M1_LEN = len(MAGIC) + 1 + 32 + 16  # mode 0; mode 1 adds the 32-byte commitment
+_COMMIT = 32
 
 
 class ChannelError(Exception):
@@ -108,13 +122,21 @@ def _open(key: bytes, counter: int, data: bytes) -> bytes:
         raise ChannelError("bad_tag") from None
 
 
-def _message(label: bytes, transcript: bytes, kid: bytes) -> bytes:
-    return label + transcript + kid
+def _message(label: bytes, transcript: bytes, kid: bytes, extra: bytes = b"") -> bytes:
+    return label + transcript + kid + extra
 
 
-def _verify(pub: Ed25519PublicKey, sig: bytes, label: bytes, transcript: bytes, kid: bytes) -> None:
+def _verify(
+    pub: Ed25519PublicKey,
+    sig: bytes,
+    label: bytes,
+    transcript: bytes,
+    kid: bytes,
+    *,
+    extra: bytes = b"",
+) -> None:
     try:
-        pub.verify(sig, _message(label, transcript, kid))
+        pub.verify(sig, _message(label, transcript, kid, extra))
     except InvalidSignature:
         raise ChannelError("bad_signature") from None
 
@@ -162,37 +184,83 @@ def _raw(pub) -> bytes:
     return pub.public_bytes_raw()
 
 
+def _commit(sign_pub: bytes, seal_pub: bytes, r_i: bytes) -> bytes:
+    """What a guest commits to in M1 and reveals in M3: all it adds to the pairing."""
+    return sha256(_LABEL_COMMIT + sign_pub + seal_pub + r_i).digest()
+
+
+def _sas_digest(m1: bytes, m2: bytes, m3: bytes, r_i: bytes) -> bytes:
+    return sha256(_LABEL_SAS + sha256(m1 + m2 + m3).digest() + r_i).digest()
+
+
+def _sas(m1: bytes, m2: bytes, m3: bytes, r_i: bytes) -> str:
+    return f"{int.from_bytes(_sas_digest(m1, m2, m3, r_i)[:4], 'big') % 10**6:06d}"
+
+
 # ---- who we are and who we accept -------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class _Identity:
-    key: Ed25519PrivateKey
+    key: Ed25519PrivateKey = field(repr=False)
     kid: str
     live: dict[str, bytes]  # kid -> raw sign key, unrevoked devices of the verified list
     revoked: frozenset[str]
+    seal_pub: bytes = bytes(32)  # own seal key; only mode 1 puts it on the wire
 
 
-def _list(vault: Vault) -> tuple[dict[str, bytes], frozenset[str]]:
+# The verified PUBLIC list (live keys, revoked kids, seal keys), one per list file, valid while its
+# (mtime_ns, size) holds. Never a private key: the signer is fetched per handshake. shortcut: a
+# same-size, same-mtime rewrite of the file is not noticed; upgrade if that matters.
+_PublicList = tuple[dict[str, bytes], frozenset[str], dict[str, bytes]]
+_CACHE: dict[str, tuple[tuple[int, int], _PublicList]] = {}
+
+
+def _stamp(vault: Vault) -> tuple[int, int] | None:
+    try:
+        st = dk._path(vault).stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def _public_list(vault: Vault) -> _PublicList:
+    stamp, key = (
+        _stamp(vault),
+        str(vault.root),
+    )  # stamped before the read: a newer file misses later
+    hit = _CACHE.get(key)
+    if stamp is not None and hit is not None and hit[0] == stamp:
+        return hit[1]
     try:
         devs = dk.devices(vault)
     except VaultError:
         raise ChannelError("not_enrolled") from None
-    live = {d["kid"]: bytes.fromhex(d["sign_pub"]) for d in devs if d["revoked_at"] is None}
-    return live, frozenset(d["kid"] for d in devs if d["revoked_at"] is not None)
+    out = (
+        {d["kid"]: bytes.fromhex(d["sign_pub"]) for d in devs if d["revoked_at"] is None},
+        frozenset(d["kid"] for d in devs if d["revoked_at"] is not None),
+        {d["kid"]: bytes.fromhex(d["seal_pub"]) for d in devs},
+    )
+    if stamp is not None:
+        if len(_CACHE) >= 8:
+            _CACHE.clear()
+        _CACHE[key] = (stamp, out)
+    return out
 
 
 def _identity(vault: Vault) -> _Identity:
     me = dk.signer(vault)
     if me is None:
         raise ChannelError("not_enrolled")
-    live, revoked = _list(vault)
-    return _Identity(me[0], me[1], live, revoked)
+    live, revoked, seals = _public_list(vault)
+    if me[1] not in seals:  # the list changed under us
+        raise ChannelError("not_enrolled")
+    return _Identity(me[0], me[1], live, revoked, seals[me[1]])
 
 
-def _guest_identity(key: Ed25519PrivateKey) -> _Identity:
+def _guest_identity(key: Ed25519PrivateKey, seal_pub: bytes) -> _Identity:
     kid = dk.kid_of(_raw(key.public_key()))
-    return _Identity(key, kid, {}, frozenset())
+    return _Identity(key, kid, {}, frozenset(), seal_pub)
 
 
 def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> bytes:
@@ -203,6 +271,8 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
     if not _KID.fullmatch(kid):
         raise ChannelError("handshake")
     name = kid.decode("ascii")
+    if name == ident.kid:  # our own kid played back at us
+        raise ChannelError("handshake")
     if name in ident.revoked:
         raise ChannelError("revoked")
     listed = ident.live.get(name)
@@ -222,8 +292,8 @@ def _peer_key(ident: _Identity, mode: int, kid: bytes, pub: bytes | None) -> byt
 
 @dataclass(frozen=True)
 class _Keys:
-    send: bytes
-    recv: bytes
+    send: bytes = field(repr=False)
+    recv: bytes = field(repr=False)
 
 
 def _session_keys(dh: bytes, m1: bytes, m2: bytes, m3: bytes, *, initiator: bool) -> _Keys:
@@ -234,8 +304,8 @@ def _session_keys(dh: bytes, m1: bytes, m2: bytes, m3: bytes, *, initiator: bool
 
 def _lens(mode: int) -> tuple[int, int]:
     """(M2 length, M3 length): fixed per mode, so nothing is read on the peer's say-so."""
-    extra = 32 if mode == GUEST else 0
-    return 32 + 16 + 16 + extra + 64 + TAG, 16 + extra + 64 + TAG
+    guest = mode == GUEST
+    return 32 + 16 + 16 + (64 if guest else 0) + 64 + TAG, 16 + (96 if guest else 0) + 64 + TAG
 
 
 def initiate(
@@ -244,18 +314,20 @@ def initiate(
     *,
     mode: int = SYNC,
     guest_key: Ed25519PrivateKey | None = None,
+    guest_seal_pub: bytes | None = None,
     timeout: float = HANDSHAKE_TIMEOUT,
 ) -> Channel:
     """Connect as the initiator. Mode 0 needs an enrolled `vault`. Mode 1 (a new device asking to
-    be paired) has no list: pass the device's own sign key as `guest_key` (`vault` is unused).
-    The peer is `Channel.peer_kid`; in mode 1 it only proved it holds that key (`listed` False)."""
+    be paired) has no list: pass the device's own sign key as `guest_key` and its seal public key
+    (32 raw bytes) as `guest_seal_pub` (`vault` is unused). The peer is `Channel.peer_kid`; in
+    mode 1 it only proved it holds that key (`listed` False): compare `Channel.sas()`."""
     try:
         if mode not in (SYNC, GUEST):
             raise ChannelError("handshake")
         if mode == GUEST:
-            if guest_key is None:
+            if guest_key is None or guest_seal_pub is None or len(guest_seal_pub) != 32:
                 raise ChannelError("not_enrolled")
-            ident = _guest_identity(guest_key)
+            ident = _guest_identity(guest_key, bytes(guest_seal_pub))
         else:
             if vault is None:
                 raise ChannelError("not_enrolled")
@@ -267,29 +339,39 @@ def initiate(
 
 
 def _initiate(sock: _Sock, ident: _Identity, mode: int, deadline: float) -> Channel:
+    guest = mode == GUEST
     secret = X25519PrivateKey.generate()
+    pub_i, r_i = _raw(ident.key.public_key()), os.urandom(32)
     m1 = MAGIC + bytes([mode]) + _raw(secret.public_key()) + os.urandom(16)
+    if guest:
+        m1 += _commit(pub_i, ident.seal_pub, r_i)
     _send(sock, m1, deadline)
-    len2, _ = _lens(mode)
-    m2 = _read_exact(sock, len2, deadline)
+    m2 = _read_exact(sock, _lens(mode)[0], deadline)
     e_r, nonce_r, body = m2[:32], m2[32:48], m2[48:]
     dh = _x25519(secret, e_r)
     th2 = sha256(m1 + e_r + nonce_r).digest()
     plain = _open(_hkdf(dh, th2, b"kflan1 hs R"), 0, body)
     kid_r, rest = plain[:16], plain[16:]
-    pub_r = rest[:32] if mode == GUEST else None
-    sig_r = rest[-64:]
+    pub_r, seal_r = (rest[:32], rest[32:64]) if guest else (None, None)
     pub = _peer_key(ident, mode, kid_r, pub_r)
-    _verify(Ed25519PublicKey.from_public_bytes(pub), sig_r, _LABEL_R, th2, kid_r)
+    _verify(
+        Ed25519PublicKey.from_public_bytes(pub),
+        rest[-64:],
+        _LABEL_R,
+        th2,
+        kid_r,
+        extra=seal_r or b"",
+    )
 
     th3 = sha256(m1 + m2).digest()
     kid_i = ident.kid.encode("ascii")
-    sig_i = ident.key.sign(_message(_LABEL_I, th3, kid_i))
-    mine = _raw(ident.key.public_key()) if mode == GUEST else b""
-    m3 = _seal(_hkdf(dh, th2, b"kflan1 hs I"), 0, kid_i + mine + sig_i)
+    mine = ident.seal_pub + r_i if guest else b""
+    sig_i = ident.key.sign(_message(_LABEL_I, th3, kid_i, mine))
+    m3 = _seal(_hkdf(dh, th2, b"kflan1 hs I"), 0, kid_i + (pub_i + mine if guest else b"") + sig_i)
     _send(sock, m3, deadline)
     keys = _session_keys(dh, m1, m2, m3, initiator=True)
-    return Channel(sock, keys, kid_r.decode(), pub, mode, listed=mode == SYNC)
+    sas = _sas(m1, m2, m3, r_i) if guest else None
+    return Channel(sock, keys, kid_r.decode(), pub, mode, listed=not guest, seal=seal_r, sas=sas)
 
 
 def respond(
@@ -302,40 +384,59 @@ def respond(
     """Answer a connection as the responder. A mode 1 guest is refused unless `pair_window_open`;
     the caller decides that, and also limits it to private addresses and one guest at a time."""
     try:
-        return _respond(sock, _identity(vault), pair_window_open, time.monotonic() + timeout)
+        return _respond(
+            sock, lambda: _identity(vault), pair_window_open, time.monotonic() + timeout
+        )
     except BaseException as e:
         _close(sock)
         raise _typed(e) from None
 
 
-def _respond(sock: _Sock, ident: _Identity, window: bool, deadline: float) -> Channel:
+def _respond(sock: _Sock, who: Callable[[], _Identity], window: bool, deadline: float) -> Channel:
+    """`who` makes our identity (and reaches the device key) only once a whole M1 has arrived, so a
+    connection that sends garbage costs nothing."""
     m1 = _read_exact(sock, _M1_LEN, deadline)
     if m1[:6] != MAGIC or m1[6] not in (SYNC, GUEST):
         raise ChannelError("handshake")
     mode = m1[6]
-    if mode == GUEST and not window:
-        raise ChannelError("no_window")
+    guest = mode == GUEST
+    if guest:
+        if not window:
+            raise ChannelError("no_window")
+        m1 += _read_exact(sock, _COMMIT, deadline)
     e_i = m1[7:39]
+    ident = who()
     secret = X25519PrivateKey.generate()
     e_r, nonce_r = _raw(secret.public_key()), os.urandom(16)
     dh = _x25519(secret, e_i)
     th2 = sha256(m1 + e_r + nonce_r).digest()
+    # Mode 0 names our kid before the peer has proved anything (SIGMA-I): accepted, a kid is
+    # already public in every relay and says nothing a stranger can use.
     kid_r = ident.kid.encode("ascii")
-    sig_r = ident.key.sign(_message(_LABEL_R, th2, kid_r))
-    mine = _raw(ident.key.public_key()) if mode == GUEST else b""
-    m2 = e_r + nonce_r + _seal(_hkdf(dh, th2, b"kflan1 hs R"), 0, kid_r + mine + sig_r)
+    mine = ident.seal_pub if guest else b""
+    sig_r = ident.key.sign(_message(_LABEL_R, th2, kid_r, mine))
+    pub_r = _raw(ident.key.public_key()) if guest else b""
+    m2 = e_r + nonce_r + _seal(_hkdf(dh, th2, b"kflan1 hs R"), 0, kid_r + pub_r + mine + sig_r)
     _send(sock, m2, deadline)
 
     m3 = _read_exact(sock, _lens(mode)[1], deadline)
     plain = _open(_hkdf(dh, th2, b"kflan1 hs I"), 0, m3)
     kid_i, rest = plain[:16], plain[16:]
-    pub_i = rest[:32] if mode == GUEST else None
+    pub_i, seal_i, r_i = (rest[:32], rest[32:64], rest[64:96]) if guest else (None, None, b"")
+    if pub_i is not None and not hmac.compare_digest(
+        _commit(pub_i, seal_i or b"", r_i), m1[_M1_LEN:]
+    ):
+        raise ChannelError("handshake")  # what was revealed is not what M1 committed to
     pub = _peer_key(ident, mode, kid_i, pub_i)
     th3 = sha256(m1 + m2).digest()
-    _verify(Ed25519PublicKey.from_public_bytes(pub), rest[-64:], _LABEL_I, th3, kid_i)
+    extra = rest[32:96] if guest else b""
+    _verify(Ed25519PublicKey.from_public_bytes(pub), rest[-64:], _LABEL_I, th3, kid_i, extra=extra)
     keys = _session_keys(dh, m1, m2, m3, initiator=False)
     name = kid_i.decode("ascii")
-    return Channel(sock, keys, name, pub, mode, listed=ident.live.get(name) == pub)
+    sas = _sas(m1, m2, m3, r_i) if guest else None
+    return Channel(
+        sock, keys, name, pub, mode, listed=ident.live.get(name) == pub, seal=seal_i, sas=sas
+    )
 
 
 # ---- the channel ------------------------------------------------------------------------------
@@ -356,22 +457,50 @@ def _close(sock: _Sock) -> None:
 
 class Channel:
     """An open, authenticated, encrypted link. `send` and `recv` move whole byte strings (a frame
-    each). `peer_kid` is the peer's device id; `peer_sign_pub` its raw sign key; `mode` 0 or 1;
+    each). `peer_kid` is the peer's device id; `peer_sign_pub` its raw sign key;
+    `peer_seal_pub` its raw seal key (mode 1 only, else None); `sas()` the 6-digit string both
+    screens show in mode 1 (`ChannelError("handshake")` in mode 0); `mode` 0 or 1;
     `listed` whether the peer was matched against this device's verified list (False for the
     guest side of mode 1, which has none, and for a guest the responder does not list)."""
 
-    __slots__ = ("_k", "_n", "_sock", "listed", "mode", "peer_kid", "peer_sign_pub")
+    __slots__ = (
+        "_k",
+        "_n",
+        "_sas",
+        "_sock",
+        "listed",
+        "mode",
+        "peer_kid",
+        "peer_seal_pub",
+        "peer_sign_pub",
+    )
 
     def __init__(
-        self, sock: _Sock, keys: _Keys, peer_kid: str, pub: bytes, mode: int, *, listed: bool
+        self,
+        sock: _Sock,
+        keys: _Keys,
+        peer_kid: str,
+        pub: bytes,
+        mode: int,
+        *,
+        listed: bool,
+        seal: bytes | None = None,
+        sas: str | None = None,
     ):
         self._sock: _Sock | None = sock
         self._k = keys
         self._n = [0, 0]  # messages sent, messages received
         self.peer_kid = peer_kid
         self.peer_sign_pub = pub
+        self.peer_seal_pub = seal
+        self._sas = sas
         self.mode = mode
         self.listed = listed
+
+    def sas(self) -> str:
+        if self._sas is None:
+            raise ChannelError("handshake")
+        return self._sas
 
     def _live(self) -> _Sock:
         if self._sock is None:
