@@ -84,7 +84,7 @@ def test_stability_names_only_real_surfaces(root):
     names = set(re.findall(r"keepfold_[a-z_]+", TEXT))
     assert names <= _tools(root), names - _tools(root)
     # event fields the page says Keepfold sets are in the server-stamped set (CLAUDE.md's list)
-    stamped = {"id", "ts", "day", "source", "predicted_p", "grader"}
+    stamped = {"id", "ts", "day", "source", "actor", "predicted_p", "grader"}
     assert stamped <= events.SERVER_FIELDS
     for field in (*stamped - {"grader"}, "grader.client", "grader.model"):
         assert f"`{field}`" in TEXT, f"event field `{field}` is not on the page"

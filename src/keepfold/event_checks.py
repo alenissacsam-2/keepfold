@@ -25,6 +25,7 @@ SERVER_FIELDS = {
     "kind",
     "mode",
     "source",
+    "actor",
     "predicted_p",
     "grader",
     "schema",

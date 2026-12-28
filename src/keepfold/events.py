@@ -8,6 +8,8 @@ served as "[forgotten]", also in events another device or a backup brought in be
 from __future__ import annotations
 
 import bisect
+import contextlib
+import contextvars
 import errno
 import hashlib
 import heapq
@@ -50,6 +52,26 @@ from keepfold.vault import (
 log = logging.getLogger(__name__)
 
 SOURCES = {"tutor", "self", "external", "imported", "run", "safety_net", "night"}
+# who wrote an event, stamped by `_new_event` and never taken from input (old events have none:
+# they read as the owner's). A source of Keepfold's own passes decides it; else the calling
+# context (`as_actor`; the MCP server sets "agent"), which is the owner's by default.
+ACTORS = ("owner", "agent", "import", "system")
+_ACTOR_OF_SOURCE = {"imported": "import", "night": "system", "safety_net": "system"}
+_ACTOR: contextvars.ContextVar[str] = contextvars.ContextVar("keepfold_actor", default="owner")
+
+
+@contextlib.contextmanager
+def as_actor(actor: str) -> Iterator[None]:
+    """Inside the block, events a caller's context writes carry `actor` (one of ACTORS)."""
+    if actor not in ACTORS:
+        raise ValueError(f"actor must be one of {', '.join(ACTORS)}.")
+    token = _ACTOR.set(actor)
+    try:
+        yield
+    finally:
+        _ACTOR.reset(token)
+
+
 KINDS = {
     "ask",
     "grade",
@@ -594,8 +616,8 @@ def _check_grader(grader) -> None:
 
 
 def _new_event(eid, *, key, now, session, kind, source, mode, fields, predicted_p, grader) -> dict:
-    """The event dict in its field order (id, key, ts, day, session, kind, mode, source, the
-    caller's fields, predicted_p, grader, schema)."""
+    """The event dict in its field order (id, key, ts, day, session, kind, mode, source, actor,
+    the caller's fields, predicted_p, grader, schema)."""
     event = {
         "id": eid,
         "key": eid if key is None else key,
@@ -607,6 +629,7 @@ def _new_event(eid, *, key, now, session, kind, source, mode, fields, predicted_
     if mode is not None:
         event["mode"] = mode
     event["source"] = source
+    event["actor"] = _ACTOR_OF_SOURCE.get(source) or _ACTOR.get()
     event.update(fields)
     if predicted_p is not None:
         event["predicted_p"] = float(predicted_p)

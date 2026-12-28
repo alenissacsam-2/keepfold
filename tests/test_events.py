@@ -56,6 +56,23 @@ def test_append_stamps_server_fields(ev):
     assert json.loads(path.read_text("utf-8")) == e
 
 
+def test_actor_is_stamped_from_the_context_and_source(ev):
+    def actor(source="external"):
+        return ev.append(session="cli", kind="ask", source=source, fields=GOOD, now=NOON)["actor"]
+
+    assert actor() == "owner"  # no context: the owner's own hand
+    with events.as_actor("agent"):
+        assert actor("tutor") == "agent"
+        assert actor("imported") == "import"  # Keepfold's own sources outrank the context
+        assert actor("night") == "system" and actor("safety_net") == "system"
+    assert actor() == "owner"  # the block left no trace
+    with pytest.raises(ValueError), events.as_actor("root"):
+        pass
+    assert {
+        json.loads(x)["actor"] for f in files(ev) for x in f.read_text("utf-8").splitlines()
+    } <= set(events.ACTORS)
+
+
 def test_ids_increase_across_eventlogs_in_one_process(ev):
     # the app server builds one EventLog per request; ids must still order within a millisecond
     other = EventLog(ev.vault)
@@ -75,7 +92,8 @@ def test_ids_increase_across_eventlogs_in_one_process(ev):
 
 
 @pytest.mark.parametrize(
-    "field", ["id", "ts", "day", "source", "predicted_p", "grader", "schema", "key", "session"]
+    "field",
+    ["id", "ts", "day", "source", "actor", "predicted_p", "grader", "schema", "key", "session"],
 )
 def test_server_fields_rejected(ev, field):
     with pytest.raises(VaultError) as e:

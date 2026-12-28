@@ -24,6 +24,7 @@ if TYPE_CHECKING:  # the SDK takes ~1.6 s to import, so build_server imports it:
 
 from keepfold import (
     crashlog,
+    events,
     idmask,
     mcp_resources,
     prefetch,
@@ -255,7 +256,8 @@ def _make_tool(core, vault, name, fn, *, extra, hooks, private, seen):
         client = client_name(ctx)
         was = _study_open(core)
         kwargs, left_out = _leave_out_forgotten(vault, name, kwargs)
-        out = await _run_core_call(core, name, fn, kwargs, extra=extra, hooks=hooks)
+        with events.as_actor("agent"):  # every event this call writes says an app wrote it
+            out = await _run_core_call(core, name, fn, kwargs, extra=extra, hooks=hooks)
         if left_out and isinstance(out, dict) and isinstance(out.get("next"), str):
             out = {**out, "next": f"{out['next']} {LEFT_OUT}"}
         study = _study_open(core)

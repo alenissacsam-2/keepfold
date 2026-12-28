@@ -113,7 +113,18 @@ FOLD = frozenset(
     }
 )
 # ... and at the top the server-stamped fields and the event's place
-KEEP = FOLD | {"id", "ts", "day", "session", "mode", "source", "schema", "predicted_p", "grader"}
+KEEP = FOLD | {
+    "id",
+    "ts",
+    "day",
+    "session",
+    "mode",
+    "source",
+    "actor",
+    "schema",
+    "predicted_p",
+    "grader",
+}
 # letters, digits, and the combining marks of the scripts Keepfold reads (Indic with Meitei Mayek,
 # Arabic, Thai)
 _TOK = re.compile(

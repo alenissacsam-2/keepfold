@@ -797,6 +797,30 @@ def test_answer_time_never_changes_the_fold():
     assert run(3)["c"]["lapses"] == 1
 
 
+def test_actor_never_changes_the_fold():
+    """Events from before `actor` (none) and events stamped with any actor fold identically."""
+    evs = [
+        {
+            "id": f"g{day}",
+            "ts": f"2026-11-{day:02}T12:20:00Z",
+            "day": f"2026-11-{day:02}",
+            "kind": "grade",
+            "object": "concept:c",
+            "verdict": verdict,
+        }
+        for day, verdict in ((1, "correct"), (2, "wrong"), (4, "correct"), (9, "correct"))
+    ]
+
+    def run(actor):
+        stamped = [{**e, "actor": actor(i)} if actor else e for i, e in enumerate(evs)]
+        return {c: asdict(s) for c, s in fold(stamped, "2026-11-10")[0].items()}
+
+    old = run(None)
+    assert old["c"]["lapses"] == 1
+    for pick in (lambda i: "owner", lambda i: "agent", lambda i: events.ACTORS[i % 4]):
+        assert run(pick) == old
+
+
 # ---- a future event kind or field is not evidence ----------------------------------
 
 
