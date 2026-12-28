@@ -267,14 +267,18 @@ def _stronger(checked, items: list[_Item]):
 
 def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
     """The day loop of `fold`: (pass_days, last_pass_day, gap_pass, confident_miss, depth_pass,
-    last_graded, first_pass, checked). `last_graded` is the last day with primary items; `also`
-    credit never passes a day; `checked`: a pass day held a verified correct item."""
+    last_graded, first_pass, checked, probe_failed). `last_graded` is the last day with primary
+    items; `also` credit never passes a day; `checked`: a pass day held a verified correct item;
+    `probe_failed`: the latest graded probe (the skill in a changed form) was not a pass."""
     last_graded = first_pass = last_pass_day = confident_miss = None
-    pass_days, gap_pass, depth_pass, checked = 0, False, False, False
+    pass_days, gap_pass, depth_pass, checked, probe_failed = 0, False, False, False, False
     for day in sorted(per_day):
         items = [i for i in per_day[day] if not i.credit]
         if not items:
             continue
+        for i in items:
+            if i.probe and i.verdict is not None:
+                probe_failed = i.verdict != "correct" or i.hints > 1
         gap = _is_gap_pass(day, first_pass, last_graded)
         last_graded = day
         confident_miss, depth = _scan_items(items, day, confident_miss)
@@ -293,6 +297,7 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
         last_graded,
         first_pass,
         checked,
+        probe_failed,
     )
 
 

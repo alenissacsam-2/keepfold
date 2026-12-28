@@ -932,3 +932,85 @@ def test_a_grade_the_day_it_was_taught_is_never_easy(log):
     add(log, 1, object="concept:cold", verdict="correct", confidence=4)  # day 1: no teaching
     warm, cold = (states(log, "2026-11-01")[0][c] for c in ("warm", "cold"))
     assert warm.interval_days < cold.interval_days
+
+
+# ---- L30: a concept reads Solid only while its changed-form probe is not missed ------------
+
+
+def _probed(log, name, probe_verdict, probe_day=8, **probe_extra):
+    """Two checked application passes a week apart, the second with one probe in it (the skill in
+    a changed form): 4 of 5 correct is still a pass day, so only the probe rule can object."""
+    for day in (1, 8):
+        grades(log, name, day, ["correct"] * 4, item_type="application", source="external")
+    add(
+        log,
+        probe_day,
+        minute=9,
+        source="external",
+        object=f"concept:{name}",
+        verdict=probe_verdict,
+        item_type="application",
+        variant_of="ask-original",
+        **probe_extra,
+    )
+    return states(log, "2026-11-12")[0][name]
+
+
+def test_a_passed_probe_keeps_solid_and_a_missed_one_reads_practiced(log):
+    from keepfold.levels import PROBE_NOTE, gap_note, label, state_name
+
+    good, bad = _probed(log, "good", "correct"), _probed(log, "bad", "wrong")
+    assert (state_name(good), good.probe_failed, label(good)) == ("solid", False, "Solid")
+    assert (good.state, state_name(bad), label(bad)) == ("solid", "practiced", "Practiced")
+    assert bad.state == "solid" and gap_note(bad) == PROBE_NOTE  # the gates still read it solid
+
+
+def test_a_missed_probe_bundled_into_a_pass_day_still_blocks_solid(log):
+    for day in (1, 8):
+        grades(log, "b", day, ["correct"] * 4, item_type="application", source="external")
+    add(log, 8, source="external", object="concept:b", verdict="wrong", variant_of="q", minute=9)
+    st = states(log, "2026-11-12")[0]["b"]
+    assert st.pass_days == 2 and st.state == "solid" and st.probe_failed  # 4 of 5 is a pass day
+
+
+def test_the_latest_probe_decides_and_a_hinted_pass_does_not_count(log):
+    assert _probed(log, "m", "wrong").probe_failed
+    grades(log, "m", 11, ["correct"] * 4, item_type="application", source="external")
+    add(
+        log, 11, minute=9, source="external", object="concept:m", verdict="correct", variant_of="q2"
+    )
+    assert not states(log, "2026-11-12")[0]["m"].probe_failed  # learned it since
+    grades(log, "m", 12, ["correct"] * 4, item_type="application", source="external")
+    add(
+        log,
+        12,
+        minute=9,
+        source="external",
+        object="concept:m",
+        verdict="correct",
+        variant_of="q3",
+        hints=2,
+    )
+    assert states(log, "2026-11-12")[0]["m"].probe_failed
+
+
+def test_a_never_probed_concept_reads_as_before(log):
+    for day in (1, 8):
+        grades(log, "plain", day, ["correct"], item_type="application", source="external")
+    st = states(log, "2026-11-12")[0]["plain"]
+    assert (st.state, st.probe_failed) == ("solid", False)
+
+
+def test_a_grade_of_a_probe_ask_inherits_the_probe_mark(log):
+    for day in (1, 8):
+        grades(log, "k", day, ["correct"] * 4, item_type="application", source="external")
+    ask = add(
+        log, 8, minute=8, kind="ask", object="concept:k", question="q", variant_of="ask-original"
+    )
+    add(log, 8, minute=9, source="external", ref=ask["id"], verdict="wrong")
+    assert states(log, "2026-11-12")[0]["k"].probe_failed
+
+
+def test_the_probe_mark_survives_the_cached_fold(log):
+    _probed(log, "inc", "wrong")
+    assert replay(log.vault, "2026-11-12")[0]["inc"].probe_failed

@@ -54,7 +54,18 @@ def _seen(cell: _Cell, day: str | None) -> None:
 def _day_tuple(it: _Item, *, credit: bool) -> tuple:
     """The reduced item a cell keeps for a day: an `also` credit carries no verdict."""
     verdict = None if credit else it.verdict
-    return (credit, verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed, it.verified)
+    probe = it.probe and not credit
+    return (
+        credit,
+        verdict,
+        it.confidence,
+        it.hints,
+        it.item_type,
+        it.warm,
+        it.primed,
+        it.verified,
+        probe,
+    )
 
 
 def _open_by_concept(mistakes: dict[str, MistakeState]) -> dict[str, list[str]]:
@@ -94,6 +105,7 @@ def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: boo
         # but it is not proven: no pass day holds a verified correct
         st.ai_only = st.state in ("solid", "needs_refresh") and not rec["loop"][7]
         st.key_only = st.state == "solid" and rec["loop"][7] == "key"
+        st.probe_failed = st.state == "solid" and rec["loop"][8]
     else:
         st.state = "learning"
 

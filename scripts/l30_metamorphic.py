@@ -60,13 +60,18 @@ def main() -> None:
     for arm in ("old", "new"):
         tp = fp = 0
         for i, (evs, understands) in enumerate(data):
-            use = evs if arm == "new" else [{k: v for k, v in e.items() if k != "variant_of"} for e in evs]
+            use = (
+                evs
+                if arm == "new"
+                else [{k: v for k, v in e.items() if k != "variant_of"} for e in evs]
+            )
             if _solid(use, f"l{i:02}"):
                 tp, fp = tp + understands, fp + (not understands)
         rows[arm] = (tp, fp, tp / (tp + fp) if tp + fp else 0.0, tp / 20)
     print("fixture sha256", digest)
     for arm, (tp, fp, prec, rec) in rows.items():
-        print(f"{arm}: understanders Solid {tp}/20, memorisers Solid {fp}/10, precision {prec:.3f}, recall {rec:.3f}")
+        line = f"{arm}: understanders Solid {tp}/20, memorisers Solid {fp}/10, "
+        print(line + f"precision {prec:.3f}, recall {rec:.3f}")
 
 
 if __name__ == "__main__":
