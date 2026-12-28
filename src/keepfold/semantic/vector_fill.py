@@ -71,6 +71,7 @@ FILL_SAVE_S = 5.0  # seconds between the background fill's saves, so a search se
 QUERY_LRU = 64  # query vectors kept (`query_vector`): recall, visits and the topic hub share one
 
 BATCH = 64
+HEAD_WINDOW = 8  # batches of pages whose chunk-0 texts are length-sorted together
 PROGRESS_S = 5.0  # a long embedding pass says how far it got
 INDEXING_MIN = (
     50  # pages without vectors that make a pass worth a progress line (a few edited notes are not)
@@ -431,25 +432,41 @@ def _save_now(fill_pass: _Pass, changes: _Changes) -> None:
     changes.last_save = time.monotonic()
 
 
+def _head_batches(todo: list[str], text_of: Callable, step: int, window: int):
+    """(page ids, texts) batches of `step` over `todo`: inside each `window` of pages the shortest
+    texts go together, so a batch pads little (onnxruntime pads to the longest, and attention
+    memory grows with its square). Window order is kept, so a stopped pass has the earlier pages."""
+    for w in range(0, len(todo), window):
+        texts = {i: text_of(i) for i in todo[w : w + window]}
+        ids = sorted(texts, key=lambda i: len(texts[i]))
+        for s in range(0, len(ids), step):
+            yield ids[s : s + step], [texts[i] for i in ids[s : s + step]]
+
+
 def _embed_heads(fill_pass: _Pass, todo: list[str], changes: _Changes) -> None:
     """Embed chunk 0 of the pages in `todo`, in batches, within `heads` seconds."""
     started = changes.last_save = time.monotonic()
     step = BATCH if fill_pass.heads is None else TAIL_BATCH
     root = str(fill_pass.index.vault.root)
+    done = 0
     try:
-        for s in range(0, len(todo), step):
+        for batch, texts in _head_batches(
+            todo,
+            lambda i: chunking._text(fill_pass.index._notes[i]),
+            step,
+            step * HEAD_WINDOW if fill_pass.heads is None else step,
+        ):
             if fill_pass.heads is not None and time.monotonic() - started >= fill_pass.heads:
                 break
             callgate.yield_now()  # the fill thread only: rests while a tool call runs
-            batch = todo[s : s + step]
-            texts = [chunking._text(fill_pass.index._notes[i]) for i in batch]
             vecs = _embed(fill_pass.embed, texts)  # outside a transaction
             for i, v in zip(batch, vecs, strict=True):
                 fill_pass.cache[i] = (fill_pass.pages[i], False, np.zeros(1, np.int32), v[None])
             changes.changed.update(batch)
             changes.dirty = True
+            done += len(batch)
             if len(todo) >= INDEXING_MIN:
-                _INDEXING[root] = (s + len(batch), len(todo))
+                _INDEXING[root] = (done, len(todo))
             if fill_pass.newest and _due_for_save(fill_pass, changes):
                 _save_now(fill_pass, changes)
     finally:
@@ -486,10 +503,66 @@ def _embed_tails(fill_pass: _Pass, changes: _Changes, pending: list[str]) -> Non
     total, work = _count_tail_work(fill_pass, pending)
     started = changes.last_save = time.monotonic()
     run = _TailRun(started, BATCH if fill_pass.budget is None else TAIL_BATCH, total, work)
+    if fill_pass.budget is None:  # a build or import: full batches across pages
+        _embed_tails_packed(fill_pass, changes, run, pending)
+        return
     for i in callgate.paced(pending, 8):
         _embed_page_tail(fill_pass, changes, run, i)
         if fill_pass.budget is not None and time.monotonic() - started >= fill_pass.budget:
             break
+
+
+def _embed_tails_packed(
+    fill_pass: _Pass, changes: _Changes, run: _TailRun, pending: list[str]
+) -> None:
+    """The unbudgeted tails: the chunks of several pages share one embed call of `run.step`
+    chunks (a page has 1.5 on average, so one call per page ran the model nearly empty). Each
+    chunk goes back to its own page, in order; a page reads full only in the flush that holds
+    its last chunk, and nothing of a flush is stored before its embed returns."""
+    buf: list[tuple[str, int, str, bool]] = []  # (page id, chunk start, text, its page's last)
+    for i in callgate.paced(pending, 8):
+        meta, _, have, vecs = fill_pass.cache[i]
+        built = set(have.tolist())
+        rest = [
+            c
+            for c in run.work.pop(i, None) or chunking._chunks(fill_pass.index._notes[i])
+            if c[0] not in built
+        ]
+        if not rest:  # short page: chunk 0 is all of it
+            fill_pass.cache[i], changes.dirty = (meta, True, have, vecs), True
+            changes.changed.add(i)
+        buf += [(i, s, t, k == len(rest) - 1) for k, (s, t) in enumerate(rest)]
+        while len(buf) >= run.step:
+            _flush_tails(fill_pass, changes, run, buf[: run.step])
+            del buf[: run.step]
+    if buf:
+        _flush_tails(fill_pass, changes, run, buf)
+
+
+def _flush_tails(fill_pass: _Pass, changes: _Changes, run: _TailRun, part: list) -> None:
+    callgate.yield_now()
+    rows = _embed(fill_pass.embed, [t for _, _, t, _ in part])  # raises before any page changes
+    pos = 0
+    while pos < len(part):
+        page_id = part[pos][0]
+        end = pos
+        while end < len(part) and part[end][0] == page_id:
+            end += 1
+        meta, _, have, vecs = fill_pass.cache[page_id]
+        starts = np.array([c[1] for c in part[pos:end]], np.int32)
+        fill_pass.cache[page_id] = (
+            meta,
+            part[end - 1][3],
+            np.concatenate([have, starts]),
+            np.concatenate([vecs, rows[pos:end]]),
+        )
+        changes.changed.add(page_id)
+        pos = end
+    changes.dirty, run.done = True, run.done + len(part)
+    if fill_pass.progress:
+        fill_pass.progress(run.done, run.total)
+    if _due_for_save(fill_pass, changes):
+        _save_now(fill_pass, changes)
 
 
 def _embed_page_tail(fill_pass: _Pass, changes: _Changes, run: _TailRun, page_id: str) -> None:
