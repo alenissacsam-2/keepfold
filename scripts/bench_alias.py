@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import tempfile
 from pathlib import Path
 
 from keepfold import alias_table
@@ -25,7 +26,7 @@ from keepfold.topics import hub_tree
 from keepfold.vault import Vault
 
 FIX = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "alias"
-WORK = Path("D:/tmp/pt/tmp/w1alias/alias-fx")
+WORK = Path(tempfile.gettempdir()) / "keepfold-alias-fx"
 
 
 def _build(root: Path) -> None:
@@ -51,7 +52,11 @@ def _table(root: Path, control: bool):
 
 def fixture() -> dict:
     _build(WORK)
-    gold = [json.loads(x) for x in (FIX / "gold.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    gold = [
+        json.loads(x)
+        for x in (FIX / "gold.jsonl").read_text(encoding="utf-8").splitlines()
+        if x.strip()
+    ]
     idx, prod = _table(WORK, control=False)
     idx2, ctrl = _table(WORK, control=True)
     try:
@@ -95,13 +100,23 @@ def copy_mode(vault: Path) -> dict:
     idx2, ctrl = _table(vault, control=True)
     try:
         hub_ids = {i for i, n in idx2._notes.items() if hub_tree.is_hub(n)}
-        hub_keys = sum(1 for tier in (ctrl.keys, ctrl.latin, ctrl.initials) for k, ids in tier.items() if set(ids) & hub_ids)
+        hub_keys = sum(
+            1
+            for tier in (ctrl.keys, ctrl.latin, ctrl.initials)
+            for k, ids in tier.items()
+            if set(ids) & hub_ids
+        )
         return {
             "pages_in_table": len(prod.parent),
             "largest_class": prod.largest(),
             "classes_over_max": sum(len(m) > alias_table.MAX_CLASS for m in prod.classes.values()),
             "control_keys_naming_a_hub": hub_keys,
-            "product_keys_naming_a_hub": sum(1 for tier in (prod.keys, prod.latin, prod.initials) for k, ids in tier.items() if any(i in hub_ids for i in ids)),
+            "product_keys_naming_a_hub": sum(
+                1
+                for tier in (prod.keys, prod.latin, prod.initials)
+                for k, ids in tier.items()
+                if any(i in hub_ids for i in ids)
+            ),
         }
     finally:
         idx.close()

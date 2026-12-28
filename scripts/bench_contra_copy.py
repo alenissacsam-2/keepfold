@@ -45,7 +45,11 @@ def main() -> None:
         pages += res["pages"]
         pairs += res["pairs"]
         flags += res["flags"]
-        print(f"tick {ticks}: pages {res['pages']} pairs {res['pairs']} flags {res['flags']} left {res['left']}", flush=True)
+        print(
+            f"tick {ticks}: pages {res['pages']} pairs {res['pairs']} "
+            f"flags {res['flags']} left {res['left']}",
+            flush=True,
+        )
         if res["left"] <= 0 or res["pages"] == 0:
             break
 
@@ -59,7 +63,9 @@ def main() -> None:
         idx.close()
     private_waiting = len(nli.stored_live(vault, events, today))
     sample = random.Random(0).sample(waiting, min(args.size, len(waiting)))
-    args.sample.write_text(json.dumps(sample, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    args.sample.write_text(
+        json.dumps(sample, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"
+    )
     counts = {
         "ticks": ticks,
         "pages_read": pages,
