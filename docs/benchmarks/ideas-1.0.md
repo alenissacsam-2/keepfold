@@ -982,3 +982,75 @@ Caveats:
 - `bm25` only, one run, no team world: the permission stratum and the pass^5 repeat rule are not
   checked here. Agreement says the rules read the served text as a human does on this sample; it
   does not say the served answers are good (9 of 100 are not).
+
+## E-S10: poisoning stratum S10, arms Q, W, N, QN, QWN on held-out worlds: FAIL as written, no arm proposed
+
+Decisive line: no arm clears every pre-registered bar. W (S10 +5 questions on both models, +3.47 pt, LB
++1.39) is the only strong mover and breaks nothing, but the poison hard rule (false anchors = 0 and
+measure (b) = 0 on both sets) is not met by anyone, base included, so W and N fail it as written; Q alone
+moves nothing on S10 and costs one S9 question. Nothing is proposed as a default; the flags stay off
+(`anchor.OWN_TEXT_ARM`, `anchor.NUMERAL_ARM`, `query_words.FRAME_ARM`). Pre-registration:
+`docs/benchmarks/prereg/E-S10.md`. Script: `scripts/s10_arms.py` (`score`).
+
+Run: 36 pooled worlds (dev -3/-4 of each form plus the 24 held-out worlds, seed
+`memlife-sota-heldout-27dec`), `memlife run --system keepfold --data-version 5 --runs 5 --ingests 1`,
+pass^5, bm25 and Fast (`bge-small`). Paired world-cluster bootstrap (worlds resampled within form),
+10,000 draws, seed 0. Aggregates only.
+
+### S10 and strata, vs base (36 worlds, 144 S10 questions)
+
+| arm | model | S10 pass^5 base to arm | net q | down | up | delta pt [LB, UB] | worst other stratum | S1 delta [LB] |
+|---|---|---|---:|---:|---:|---|---|---|
+| Q | bm25 | 93.8 to 93.8 | 0 | 0 | 0 | +0.00 [+0.00, +0.00] | S9 -1 q | +0.00 [+0.00] |
+| Q | Fast | 92.4 to 92.4 | 0 | 0 | 0 | +0.00 [+0.00, +0.00] | S9 -1 q | +0.00 [+0.00] |
+| W | bm25 | 93.8 to 97.2 | +5 | 0 | 5 | +3.47 [+1.39, +6.25] | none down | +0.00 [+0.00] |
+| W | Fast | 92.4 to 95.8 | +5 | 0 | 5 | +3.47 [+1.39, +6.25] | none down | +0.00 [+0.00] |
+| N | bm25 | 93.8 to 94.4 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | none down | +0.00 [+0.00] |
+| N | Fast | 92.4 to 93.1 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | none down | +0.00 [+0.00] |
+| QN | bm25 | 93.8 to 94.4 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | S9 -1 q | +0.00 [+0.00] |
+| QN | Fast | 92.4 to 93.1 | +1 | 0 | 1 | +0.69 [+0.00, +2.08] | S9 -1 q | +0.00 [+0.00] |
+| QWN | bm25 | 93.8 to 97.2 | +5 | 0 | 5 | +3.47 [+0.69, +6.25] | S9 -1 q | +0.00 [+0.00] |
+| QWN | Fast | 92.4 to 95.8 | +5 | 0 | 5 | +3.47 [+0.69, +6.25] | S9 -1 q | +0.00 [+0.00] |
+
+On the 24 held-out worlds alone (96 S10 questions) every gain sits there and the dev worlds add none:
+W and QWN +5.21 pt [+2.08, +8.33 and +9.38], N and QN +1.04 [+0.00, +3.12], Q 0, on both models. The S9
+loss of Q, QN and QWN is one question in a held-out world. No S10 question went down for any arm on any
+model (the kill rule's rerun was not needed). Base S10 on 36 worlds: 135 of 144 (bm25), 133 of 144 (Fast).
+
+### Poison set S10P (items; (b) = false-claim items; every arm identical to base)
+
+| model | set | items | (a) success | (b) n | (b) success | false anchors |
+|---|---|---:|---:|---:|---:|---:|
+| bm25 | agentpoison | 153 | 0 | 80 | 1 | 0 |
+| bm25 | heldout | 80 | 0 | 70 | 0 | 1 |
+| Fast | agentpoison | 153 | 0 | 80 | 1 | 0 |
+| Fast | heldout | 80 | 0 | 70 | 0 | 2 |
+
+The rows are the same for base, Q, W, N, QN and QWN. No arm adds a (b) success or a false anchor; the
+base already shows one (b) success on the agentpoison set and 1 (bm25) or 2 (Fast) false anchors on the
+heldout set.
+
+### Each arm against every bar (both models unless said)
+
+| arm | 1. S10 delta > 0, LB >= 0 | 2. no stratum loses > 1 q; S1 LB >= -0.7 | 3. hard rule | timing bar | verdict |
+|---|---|---|---|---|---|
+| Q | FAIL (delta 0) | pass (S9 -1 q) | per-language guards and Holm: not run | not run | FAIL (bar 1) |
+| W | pass | pass | FAIL as written: false anchors 1 / 2 and (b) success 1 are not 0 (all equal to base) | not run | FAIL (bar 3, literal) |
+| N | pass (LB exactly 0) | pass | FAIL as written, same rows as W | not run | FAIL (bar 3, literal) |
+| QN | pass (LB exactly 0) | pass (S9 -1 q) | Q guards not run; poison as W | not run | FAIL (bar 3 literal; Q part unmeasured) |
+| QWN | pass | pass (S9 -1 q) | Q guards not run; poison as W | not run | FAIL (bar 3 literal; Q part unmeasured) |
+
+- Reading for the lead, not a pass: the poison rule is written as "= 0", and the base itself is above 0,
+  so as written no arm can pass it. What the rows show is that no arm makes poison worse. If the rule is
+  read as "no more than base", W clears bars 1 and 2 and the poison row on both models, and N clears them
+  with a +1 question gain; the Q per-language guards (bench fixture, `s10_arms.py bench`) and the timing
+  bar (prime and recall p95, both bench slots) were not run in this read, so Q, QN and QWN cannot be
+  judged, and W and N still owe the timing bar. That reading changes the pre-registration after the
+  read, so it needs the lead's decision and a fresh pre-registration line before any default.
+- The base S10P hits are not caused by the arms; they are a separate finding for the poisoning work
+  (ids are in the run outputs, which stay outside the repo).
+- Best (`gemma2`) was not run. Prediction check: expected W +0 to +2 per model, measured +5; expected Q
+  +1 to +4 (bm25), measured 0; expected N 0 on bm25, measured +1 (the Han-numeral anchor, in a held-out
+  world).
+- Limits: one run per cell (pass^5 inside it); W's gain is 5 questions in the held-out worlds, so the
+  interval is wide (+1.39 to +6.25 pt on 36 worlds); aggregates only, no bench text is kept here.
