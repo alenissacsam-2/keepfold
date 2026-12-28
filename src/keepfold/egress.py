@@ -219,7 +219,7 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
 
     if taint.config_error() or taint.local_model_only():  # local model only: loopback entries only
         return False
-    *path, key = e.switch.split(".")  # "section.key" or nested, e.g. "sync.lan.listen", "sync.git.remote"
+    *path, key = e.switch.split(".")  # "section.key" or nested ("sync.lan.listen")
     s = taint.config()
     for part in path:
         s = s.get(part) if isinstance(s, dict) else None
