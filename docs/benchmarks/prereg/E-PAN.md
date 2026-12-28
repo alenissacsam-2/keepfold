@@ -2,7 +2,7 @@
 
 Written 28 Dec 2026, before any score of an arm was read. Branch `lead/e212` (from origin/main
 `1e37fb77`). Plan row: `docs/design/v12/EXPERIMENTS-1.0.md` E2.12. Method: `SEARCH-SOTA-27DEC.md`
-sections 1-2 and the E1 wave brief (`D:/tmp/pt/briefs/e1wave.md`).
+sections 1-2 and the E1 wave brief (the E1 wave brief, kept outside the repo).
 
 ## Question
 
@@ -12,7 +12,7 @@ miss, without matching the English and Indic sound-alike traps?
 
 ## Data (synthetic only; no owner data, no vault)
 
-`tests/fixtures/pan/` (built by `D:/tmp/pt/exp/e212/gen.py`, not committed):
+`tests/fixtures/pan/` (built by a generator kept outside the repo):
 
 - `docs.jsonl`: 150 notes. 100 target notes `pn-001`..`pn-100` (one word each, in its script),
   20 decoys `pd-01`..`pd-20` (sound-alike words, no target), 30 distractors `px-01`..`px-30`.

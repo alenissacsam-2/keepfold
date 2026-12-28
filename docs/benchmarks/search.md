@@ -365,6 +365,36 @@ script was fixed twice before this run, with no change to its questions, arms or
 sized from the raw width (the rank-16 and rank-32 arms write narrower vectors), and the dev mean
 read zero-hit questions, which score only Empty. The script is at commit dd8ab268 on `lead/pack`.
 
+## E2.12: a pan-phonemic index against the current sound rules (28 Dec 2026)
+
+Pre-registration: [`prereg/E-PAN.md`](prereg/E-PAN.md). Script: [`scripts/bench_pan.py`](../../scripts/bench_pan.py). Fixture: [`tests/fixtures/pan/`](../../tests/fixtures/pan/) (made-up data: 100 cross-script queries, 20 sound-alike traps, 150 notes).
+
+Arm A is `semantic.recall` as shipped. Arm B adds one phoneme key per word (aspirates, long and short vowels, doubled letters, e/o/y, v/w and z/j merged) and fuses the pages that share a key of 5 or more letters (fit on the even ids: k_min 5, w 0.5 for both bases). Nothing ships: arm B is a bench-side fusion, and the bar failed.
+
+| Bar line (read on the 50 odd queries; traps on all 20) | words only (bm25) | Fast (bge-small) |
+|---|---|---|
+| A recall@5 (odd) | 0.740 | 0.740 |
+| B recall@5 (odd) | 0.740 | 0.740 |
+| Gain B - A, paired bootstrap 10,000 draws, seed 0 (95%) | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] |
+| Line 1: gain lower bound > 0 | **FAIL** | **FAIL** |
+| Trap false matches A / B (of 20) | 10 / 10 | 9 / 9 |
+| Line 2: B minus A <= 2 | PASS (diff 0) | PASS (diff 0) |
+| **Verdict** | **FAIL** | **FAIL** |
+
+- All 100 queries: A 0.730 (bm25), 0.740 (Fast); B the same. Per category (A to G, of 100): Devanagari note, Latin query 21/25; Malayalam 20/20; Bengali 10/15; Tamil 10/10; Urdu note 1/15 (bm25), 2/15 (Fast); Latin note, Indic query 7/10; cross-Indic 4/5.
+- Even ids (the fit): every grid cell (k_min 3, 4, 5; w 0.5, 1.0) has a gain of 0.000 for both bases, so the fitted cell was chosen by the tie rule, not by a gain.
+- Trap false match means the decoy is in the top 5 for a query whose word has no note; A matches 10 of 20 (words only) and 9 of 20 (Fast), so the current sound rules already let sound-alikes through (card/cart, sleep, man/maan, kaal, sat, ban, dhan, bhar, ghor, vaal).
+- Urdu-script notes are nearly invisible to both arms: the key reader does not read Urdu script, so B has no keys for them. Vowel-only differences (zindagi/ज़िंदगी) also miss.
+
+**Decision: FAIL on line 1 for both bases.** Per the kill bar the arm is removed; nothing was wired into the index, so there is no flag and no product code to remove. The fixture and the script stay as reusable data.
+
+Two things happened that the reader should know:
+
+1. The first read used a trap set with six defective decoys (`pd-05`..`pd-10` held the query word itself, or were unrelated). Those traps read A 15/20 and 14/20 false matches. The decoys were fixed (Amendment 1 in the pre-registration), and the traps were read again: the table above is the corrected read. The gain line is unchanged between reads (both 0.000), because it uses only the queries.
+2. The arm is narrower than a full pan-phonemic index: it has no q-to-k rule, no ai/ay class, no Urdu reader, and no final-vowel rule. A broader reduction would be a new arm, with a new pre-registration and held-out data, because the odd half is now spent.
+
+Not run: the held-out MemLife and LongMemEval splits (not part of this row), timing (quality only), and product tests beyond the gates in the commit.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
