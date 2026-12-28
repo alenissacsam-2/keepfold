@@ -365,6 +365,67 @@ script was fixed twice before this run, with no change to its questions, arms or
 sized from the raw width (the rank-16 and rank-32 arms write narrower vectors), and the dev mean
 read zero-hit questions, which score only Empty. The script is at commit dd8ab268 on `lead/pack`.
 
+## E1.3, 28 Dec 2026: MDL topic-shift chunks, verdict: fails, today's chunker stays (script only)
+
+Pre-registered in [prereg/E1-3.md](prereg/E1-3.md) (`7abf63ab`, amendment `30503285`, both before a
+fit or held-out score was read). Script: `scripts/bench_mdl_chunks.py` (the chunker swap is in the
+script; no product code was written, so nothing needs removing). Arm `mdl:<lam>`: chunk 0 as today;
+the rest of the body is cut by a dynamic program that minimises the unigram code length of the
+chunks plus a parameter cost plus `lam` bits per chunk, chunks of 400 to 1,400 characters, no
+overlap.
+
+The 116-question bench cannot test this: its longest document is 352 characters and chunk 0 holds
+1,500, so no document has a second chunk and every chunker gives the same ranks. The test is
+LongMemEval-S through its own flow (one vault per question, chats imported, every chunk embedded by
+Fast, the shipped search), 16 questions per split (the `dev` and `held` halves by sha256 parity,
+stratified sample, the 30 no-answer questions left out; 16 not 40 because one question-arm takes
+about a minute), plus `lint --findability`'s probe (the first 20 words of a page's second chunk as
+a recall query: is the page in the top 3?) over the pages that have a second chunk.
+
+Fit (`dev`, 558 probe pages):
+
+| arm | findable | chunks | chunk characters | R_any@10 diff | nDCG@10 diff |
+|---|---|---|---|---|---|
+| base | 0.987 (551/558) | 1,585 | 1,822,689 | | |
+| mdl:20 | 0.989 (552/558) | 1,982 | 1,818,156 | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| mdl:60 | 0.989 (552/558) | 1,808 | 1,797,713 | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| mdl:150 | 0.987 (551/558) | 1,475 | 1,757,796 | 0.0000 [0.0000, 0.0000] | +0.0011 [0.0000, +0.0034] |
+
+`mdl:20` and `mdl:60` tie on fit findability; the prereg did not say how to break a tie. I took
+`mdl:60`, the cheaper one (fewer chunks, 1,808 against 1,982), and say so here. The embedding cost
+(chunk characters) is 0.99 times today's, far under the 3x bar; the chunk count is 14% higher.
+
+Held-out (`held`, 554 probe pages, read once, `base` and `mdl:60`):
+
+| arm | findable | chunks | chunk characters | R_any@10 diff | nDCG@10 diff |
+|---|---|---|---|---|---|
+| base | 0.980 (543/554) | 1,575 | 1,825,016 | | |
+| mdl:60 | 0.980 (543/554) | 1,801 | 1,795,526 | 0.0000 [0.0000, 0.0000] | -0.0020 [-0.0061, 0.0000] |
+
+| bar (held-out, `mdl:60`) | result | pass |
+|---|---|---|
+| relative findability gain >= +5% | 0.0% (543 vs 543 found) | FAIL |
+| chunk characters ratio <= 3 | 0.98 | pass |
+| R_any@10 diff LB >= -0.01 | 0.0000 | pass |
+
+Verdict: E1.3 fails its bar (the plan's kill: findability gain under 5%). The ceiling explains it:
+today's chunker already finds 98.7% (fit) and 98.0% (held-out) of the probes, so even a perfect
+chunker could gain at most about 1.3% to 2.0% relative, under the 5% bar, and the arm's measured gain
+is 0.2% on fit and 0% on held-out. The question-level intervals on search quality are all 0 or
+within 0.006 of it: the chunk boundaries do not change what the search returns. Timing: index
+seconds were 756 against 625 to 633 on fit and 792 against 1,254 on held-out, which says only that
+the box was loaded by other builders (relative figures, no claim). The
+test is underpowered for a small gain (16 questions) but cannot be rescued by power: the base is at
+the ceiling.
+
+"Hub residuals" (the row's second half) has no definition in the plan or the design notes: not
+built, not tested. Nothing is merged; the script stays so a harder corpus (pages where today's
+chunker finds under 90% of the probes) can reuse it.
+
+Limits: Fast (`bge-small`) only; the findability probe is defined by each arm's own second chunk,
+so the two arms probe different text; LongMemEval pages hold the user's turns only; 16 questions per
+split.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
