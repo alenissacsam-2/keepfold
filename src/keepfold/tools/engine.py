@@ -8,8 +8,10 @@ import gc
 import itertools
 import threading
 import time
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 from keepfold import (
     access,
@@ -788,7 +790,7 @@ class Engine:
         return list(self.log.iter_events())
 
     @staticmethod
-    def _state(states: dict, cid: str) -> str:
+    def _state(states: Mapping[str, Any], cid: str) -> str:
         st = states.get(cid)
         return st.state if st else "not_started"
 

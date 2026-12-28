@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from keepfold import anchor, implicit, origin
 from keepfold.textnorm import HAN_RE, han_bigrams, han_fold
@@ -173,7 +173,7 @@ def latest_first(
     topic: str,
     text: str,
     og: Callable[[str], str],
-    notes: dict,
+    notes: Mapping[str, dict],
     more: Callable[[set[str]], list[dict]] | None = None,
 ) -> list[dict]:
     """`hits` with the pages that state the attribute `topic` asks (`text`: the question as
@@ -216,7 +216,11 @@ def latest_first(
 
 
 def _pulled(
-    found: list[dict], want: set[str], og: Callable[[str], str], notes: dict, first: int
+    found: list[dict],
+    want: set[str],
+    og: Callable[[str], str],
+    notes: Mapping[str, dict],
+    first: int,
 ) -> list[tuple[int, str, dict]]:
     """The first PULL of `found` (newest first) whose own sentence states `want` and says it
     changed, as (slot beyond the hits, day, hit)."""

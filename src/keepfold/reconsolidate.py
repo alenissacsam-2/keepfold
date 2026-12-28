@@ -14,6 +14,8 @@ imported inside the functions that compare lines.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from keepfold import foldcache
 from keepfold.cascade import STALE
 
@@ -73,7 +75,7 @@ def _says(text: str, line: str, other: str) -> bool:
     )
 
 
-def fade_targets(notes: dict, old: str, new: str) -> list[str]:
+def fade_targets(notes: Mapping[str, dict], old: str, new: str) -> list[str]:
     """The ids of the live decisions in `notes` (the index's) that say `old`, the wording a
     revise replaced, and not `new`: they are the older near-duplicates of the revised line, so a
     ranking weighs them less. A revise that only adds words to the line fades none. At most

@@ -12,10 +12,10 @@ from __future__ import annotations
 import logging
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard
 
 from keepfold import (
     chats,
@@ -72,7 +72,7 @@ class _Logged:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
-def _is_id_list(value: Any, most: int, least: int = 0) -> bool:
+def _is_id_list(value: Any, most: int, least: int = 0) -> TypeGuard[list[str]]:
     """`value` is a list of `least` to `most` page ids."""
     return (
         isinstance(value, list)
@@ -674,7 +674,7 @@ class LogTools(ToolHost):
             "next": self._next(MORE_NEXT) + hint,
         }
 
-    def _harvest_skipped(self, payload: dict, notes: dict) -> tuple[dict, str, str]:
+    def _harvest_skipped(self, payload: dict, notes: Mapping[str, dict]) -> tuple[dict, str, str]:
         """(payload, log.md line, line shown) for a skipped hub or area, which `payload.hub`
         names; a private hub is named in neither line."""
         from keepfold import harvest, topics
@@ -692,7 +692,9 @@ class LogTools(ToolHost):
         what = f"skipped {render.plain(title, 80)}"
         return pl, what, "skipped " + served_title(hub, title, 80, shown=render.esc(title, 80))
 
-    def _harvest_bundle(self, payload: dict, notes: dict, outcome: str) -> tuple[dict, str, str]:
+    def _harvest_bundle(
+        self, payload: dict, notes: Mapping[str, dict], outcome: str
+    ) -> tuple[dict, str, str]:
         """(payload, log.md line, line shown) for a bundle of imported chats, as the bundle
         served them: the chats not harvested yet, their dupes and the pages and lines found."""
         from keepfold import harvest
@@ -703,7 +705,7 @@ class LogTools(ToolHost):
             found = len(found)
         if isinstance(pages, list):  # dogfood r4: "me/personality" means "personality"
             pages = [x.removeprefix("me/") if isinstance(x, str) else x for x in pages]
-        self._check_harvest_chats(ids, dupes, notes)
+        ids = self._check_harvest_chats(ids, dupes, notes)
         if not _is_id_list(pages, harvest.PAGES_MAX):
             raise invalid(
                 f"harvested payload.pages: up to {harvest.PAGES_MAX} bare page "
@@ -731,9 +733,9 @@ class LogTools(ToolHost):
         line = f"{len(new)} chats → {len(pages)} pages"
         return pl, line, line
 
-    def _check_harvest_chats(self, ids: Any, dupes: Any, notes: dict) -> None:
+    def _check_harvest_chats(self, ids: Any, dupes: Any, notes: Mapping[str, dict]) -> list[str]:
         """`ids` are imported chat pages and `dupes` maps each copy to its keeper (both in `ids`,
-        from the same day and app)."""
+        from the same day and app); returns `ids`, now known to be a list of page ids."""
         from keepfold import harvest, semantic
 
         if (
@@ -759,6 +761,7 @@ class LogTools(ToolHost):
                 "harvested payload.dupes maps a copy to its keeper: both in "
                 "chats, from the same day and app."
             )
+        return ids
 
     @staticmethod
     def _chat_key(n: dict, id: str) -> tuple[str, str]:
@@ -1156,6 +1159,8 @@ class LogTools(ToolHost):
                 "A pending //forget is cancelled only by the user's Undo click in the Keepfold "
                 "app (Needs you); a void cannot cancel it."
             )
+        if not isinstance(reason, str):  # void_event refuses it the same way
+            raise invalid("reason is required.")
         _, target = void_event(
             self.log,
             session=self.live_session.id,

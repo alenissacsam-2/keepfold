@@ -8,7 +8,8 @@ Study tab and `keepfold_context` all read it, so they give one answer.
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from collections.abc import Mapping
+from typing import Any, NamedTuple
 
 from keepfold import events as _events
 from keepfold.levels import SOLID_PASS_DAYS
@@ -81,7 +82,7 @@ def _below(catalog, concept: str) -> list[str]:
     return [r for r in seen if r != concept]
 
 
-def route(catalog, states: dict, events, concept: str, may_name=None) -> Route | None:
+def route(catalog, states: Mapping[str, Any], events, concept: str, may_name=None) -> Route | None:
     """The route back for `concept`, or None: it was not missed since its last pass, or no
     prerequisite is weak. A weak prerequisite that rests on a weak one is skipped for that one
     (go back to the root first). `may_name(id)`: whether the caller may name a prerequisite

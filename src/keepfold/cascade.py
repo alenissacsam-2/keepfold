@@ -34,7 +34,7 @@ import threading
 import time
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from itertools import groupby
 from typing import NamedTuple
 
@@ -428,7 +428,7 @@ def touched(events) -> dict[str, list[str]]:
 
 
 def pages(
-    notes: dict,
+    notes: Mapping[str, dict],
     edges: list[tuple[str, str]],
     rows: list[dict],
     events,

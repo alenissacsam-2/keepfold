@@ -6,7 +6,7 @@ lists and, for a vault, nothing else; out: states, never written anywhere."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
 from keepfold import events as _events
@@ -116,7 +116,7 @@ def predicted_p(
     events: Iterable[dict],
     concept: str,
     now: datetime,
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
 ) -> float:
     """Retrievability of the same FSRS-6 card `fold` builds (unjittered) from the days before
     `now`'s local day; 0.5 with no reviews. Today's items are left out: they follow feedback, so

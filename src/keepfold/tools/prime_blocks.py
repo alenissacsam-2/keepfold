@@ -160,7 +160,9 @@ class Pick:
     notes: dict = field(default_factory=dict)  # the index's pages: no private or hidden one
     og: Callable[[str], str] = _unattributed  # page id -> who wrote it
     books: list[str] = field(default_factory=list)  # the playbook ids already served
-    shown: set[str] = field(default_factory=set)  # ids a block above served: out of Related and Lately
+    shown: set[str] = field(
+        default_factory=set
+    )  # ids a block above served: out of Related and Lately
     q: Any = None  # what a date, an order or a service in the prompt asks for
     today: str = ""  # the local day, for a decision's missed review
     arms: dict = field(default_factory=dict)  # page id -> how the search found it (a hit's `match`)

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from keepfold import claims, foldcache
 from keepfold.events import live
@@ -293,7 +293,7 @@ def ai_answer(body: str, words: list[str], tokens) -> bool:
     return any(_overlap(words, tokens(ln)) for ln in ai_lines(body))
 
 
-def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str], str]:
+def for_query(page_og, notes: Mapping[str, dict], words: list[str], tokens) -> Callable[[str], str]:
     """`page_og` for a search's `words`: a chat page whose matched words sit in a web quote the
     user pasted (`web_paste`) is `web`, else one whose matched words sit in a sentence of the
     AI's answer it kept (`ai_answer`) is `AI`, not `chat`; the answer is kept per page, so a

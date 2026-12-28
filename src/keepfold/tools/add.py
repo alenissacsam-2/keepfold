@@ -328,7 +328,13 @@ class AddTools(SyllabusTools):
         else:  # a page added after the chat read outside text says so (`exposed`)
             left += _fold_assessment_kind(kind, fields)
             nid = self._add_note(
-                kind, title, parent, fields, force, raw_text=raw_text, exposed=self.live_session.exposed
+                kind,
+                title,
+                parent,
+                fields,
+                force,
+                raw_text=raw_text,
+                exposed=self.live_session.exposed,
             )
         return self._added(kind, nid, title, fields, left)
 

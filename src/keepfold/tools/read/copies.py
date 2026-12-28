@@ -5,6 +5,7 @@ prime's Related."""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from keepfold.topics import page_date
 
@@ -72,7 +73,7 @@ def _newest(group: list[dict], notes: dict, tag: bool) -> dict:
     return top
 
 
-def collapse(hits: list[dict], notes: dict, tag: bool = False) -> list[dict]:
+def collapse(hits: list[dict], notes: Mapping[str, dict], tag: bool = False) -> list[dict]:
     """`hits` with each near-copy group cut to its newest page, at the place of the group's
     best-ranked page. The kept hit gets `copies`, the number cut; with `tag` its summary (else its
     title) also ends in that count, for a caller that prints only that."""

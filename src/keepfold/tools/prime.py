@@ -10,6 +10,7 @@ in a fixed order and each step reads what the earlier ones left.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -142,7 +143,7 @@ def _xray_extra(settle: tuple, chat: str | None, xr: dict) -> dict:
     }
 
 
-def _cache_hit(core, got: tuple, notes: dict) -> tuple[list[str], dict, list[dict]]:
+def _cache_hit(core, got: tuple, notes: Mapping[str, dict]) -> tuple[list[str], dict, list[dict]]:
     """A prime the brain's cache holds: a hit skips only the computation, so the exposures the
     miss made (a visit or an outside page served exposes the session) are made again."""
     parts, xr, hits, seen = got
