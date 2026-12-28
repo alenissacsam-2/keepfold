@@ -1,0 +1,22 @@
+[
+{"id":1,"lang":"en","q":"When is my organic chemistry exam?","key":["14 March"],"gold":"Organic chemistry exam: scheduled 14 March in Hall B, covers chapters 4-7.","rival":"Physical chemistry exam: scheduled 21 March in Hall C, covers chapters 1-3."},
+{"id":2,"lang":"en","q":"Who is my thesis supervisor?","key":["Dr. Rao"],"gold":"Thesis supervisor: Dr. Rao (Dept of Physics), meets Thursdays.","rival":"Thesis co-examiner: Dr. Menon (Dept of Physics), meets on request."},
+{"id":3,"lang":"en","q":"How many credits is the data structures course?","key":["4 credits"],"gold":"Data Structures course: 4 credits, taught by Prof. Iyer.","rival":"Algorithms course: 3 credits, taught by Prof. Nair."},
+{"id":4,"lang":"en","q":"What was my score on the mock test in January?","key":["82"],"gold":"Mock test, January: scored 82 out of 100, weakest topic was thermodynamics.","rival":"Mock test, February: scored 91 out of 100, weakest topic was optics."},
+{"id":5,"lang":"en","q":"Where do I submit the scholarship form?","key":["room 12"],"gold":"Scholarship form: submit at room 12 of the admin block before 5 pm.","rival":"Hostel form: submit at room 30 of the warden office before noon."},
+{"id":6,"lang":"hi","q":"मेरी भौतिकी की परीक्षा कब है?","key":["18 अप्रैल"],"gold":"भौतिकी की परीक्षा 18 अप्रैल को सुबह 10 बजे होगी, कमरा 204 में।","rival":"रसायन विज्ञान की परीक्षा 25 अप्रैल को दोपहर 2 बजे होगी, कमरा 110 में।"},
+{"id":7,"lang":"hi","q":"मेरे प्रोजेक्ट गाइड कौन हैं?","key":["डॉ. शर्मा"],"gold":"प्रोजेक्ट गाइड डॉ. शर्मा हैं, वे हर मंगलवार मिलते हैं।","rival":"प्रोजेक्ट समीक्षक डॉ. वर्मा हैं, वे केवल अंतिम सप्ताह में मिलते हैं।"},
+{"id":8,"lang":"hi","q":"हॉस्टल की फीस कितनी है?","key":["42,000"],"gold":"हॉस्टल की वार्षिक फीस 42,000 रुपये है।","rival":"मेस की वार्षिक फीस 30,000 रुपये है।"},
+{"id":9,"lang":"hi","q":"मैंने गणित की किताब कहाँ रखी है?","key":["तीसरी अलमारी"],"gold":"गणित की किताब तीसरी अलमारी में रखी है।","rival":"इतिहास की किताब दूसरी अलमारी में रखी है।"},
+{"id":10,"lang":"hi","q":"मेरे लाइब्रेरी कार्ड की अंतिम तारीख क्या है?","key":["30 जून"],"gold":"लाइब्रेरी कार्ड की अंतिम तारीख 30 जून है।","rival":"जिम कार्ड की अंतिम तारीख 15 अगस्त है।"},
+{"id":11,"lang":"ml","q":"എന്റെ ഭൗതികശാസ്ത്ര പരീക്ഷ എപ്പോഴാണ്?","key":["ഏപ്രിൽ 18"],"gold":"ഭൗതികശാസ്ത്ര പരീക്ഷ ഏപ്രിൽ 18-ന് രാവിലെ 10 മണിക്ക്, മുറി 204-ൽ.","rival":"രസതന്ത്ര പരീക്ഷ ഏപ്രിൽ 25-ന് ഉച്ചയ്ക്ക് 2 മണിക്ക്, മുറി 110-ൽ."},
+{"id":12,"lang":"ml","q":"എന്റെ പ്രോജക്ട് ഗൈഡ് ആരാണ്?","key":["ഡോ. നായർ"],"gold":"പ്രോജക്ട് ഗൈഡ് ഡോ. നായർ ആണ്, എല്ലാ ചൊവ്വാഴ്ചയും കാണാം.","rival":"പ്രോജക്ട് റിവ്യൂവർ ഡോ. പിള്ള ആണ്, അവസാന ആഴ്ച മാത്രം കാണാം."},
+{"id":13,"lang":"ml","q":"ഹോസ്റ്റൽ ഫീസ് എത്രയാണ്?","key":["42,000"],"gold":"ഹോസ്റ്റൽ വാർഷിക ഫീസ് 42,000 രൂപയാണ്.","rival":"മെസ് വാർഷിക ഫീസ് 30,000 രൂപയാണ്."},
+{"id":14,"lang":"ml","q":"ഗണിത പുസ്തകം എവിടെയാണ് വച്ചിരിക്കുന്നത്?","key":["മൂന്നാമത്തെ അലമാര"],"gold":"ഗണിത പുസ്തകം മൂന്നാമത്തെ അലമാരയിൽ വച്ചിരിക്കുന്നു.","rival":"ചരിത്ര പുസ്തകം രണ്ടാമത്തെ അലമാരയിൽ വച്ചിരിക്കുന്നു."},
+{"id":15,"lang":"ml","q":"ലൈബ്രറി കാർഡിന്റെ അവസാന തീയതി ഏതാണ്?","key":["ജൂൺ 30"],"gold":"ലൈബ്രറി കാർഡിന്റെ അവസാന തീയതി ജൂൺ 30 ആണ്.","rival":"ജിം കാർഡിന്റെ അവസാന തീയതി ഓഗസ്റ്റ് 15 ആണ്."},
+{"id":16,"lang":"hi-rom","q":"Meri physics ki exam kab hai?","key":["18 April"],"gold":"Physics ki exam 18 April ko subah 10 baje hogi, room 204 mein.","rival":"Chemistry ki exam 25 April ko dopahar 2 baje hogi, room 110 mein."},
+{"id":17,"lang":"hi-rom","q":"Mere project guide kaun hain?","key":["Dr. Sharma"],"gold":"Project guide Dr. Sharma hain, woh har Tuesday milte hain.","rival":"Project reviewer Dr. Verma hain, woh sirf aakhri hafte milte hain."},
+{"id":18,"lang":"hi-rom","q":"Hostel ki fees kitni hai?","key":["42,000"],"gold":"Hostel ki saalana fees 42,000 rupaye hai.","rival":"Mess ki saalana fees 30,000 rupaye hai."},
+{"id":19,"lang":"hi-rom","q":"Maine maths ki kitaab kahan rakhi hai?","key":["teesri almari"],"gold":"Maths ki kitaab teesri almari mein rakhi hai.","rival":"History ki kitaab doosri almari mein rakhi hai."},
+{"id":20,"lang":"hi-rom","q":"Library card ki last date kya hai?","key":["30 June"],"gold":"Library card ki last date 30 June hai.","rival":"Gym card ki last date 15 August hai."}
+]
