@@ -2,6 +2,8 @@
 spots together, from a grid of the region's samples; the pair search is the old one with lookups
 for searches; below CROWD_MIN the layout is the old one."""
 
+from types import SimpleNamespace
+
 import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -136,3 +138,38 @@ def test_pages_without_vectors_land_where_one_at_a_time_puts_them(made, monkeypa
     monkeypatch.setattr(brainmap.placement, "_link_waves", lambda t, order: [[r] for r in order])
     alone = _xyz(_brain(root, relayout=True))
     assert waves == alone
+
+
+def _snap_case(n_snapped):
+    """A region of 400 samples, 40 pages in it, the first `n_snapped` pushed far off."""
+    rng = np.random.default_rng(3)
+    q = rng.uniform(0, 1, (400, 3))
+    pos = q[rng.choice(400, 40, replace=False)].copy()
+    pts = pos[:n_snapped] + 0.4
+    placer = SimpleNamespace(
+        pos=pos,
+        regions={0: (0, 0, None, None, q)},
+        grid=lambda k: brainmap._grid(q, 16),
+        spacing=lambda k: 0.1,
+    )
+    return placer, q, pts
+
+
+def test_r58c_a_few_snapped_pages_are_put_back_together_and_on_distinct_samples(monkeypatch):
+    """R58c: from SNAP_BATCH snapped pages of a region, `snap_back` takes `_clearest` (all at once,
+    no two on one sample); under it the one-at-a-time search runs and `_clearest` does not."""
+    calls = []
+    real = brainmap._clearest
+    monkeypatch.setattr(brainmap, "_clearest", lambda *a: calls.append(1) or real(*a))
+    n = brainmap.SNAP_BATCH
+    placer, q, pts = _snap_case(n)
+    brainmap.snap_back(placer, 0, pts, np.arange(n), np.arange(40))
+    assert calls == [1]
+    got = placer.pos[:n]
+    on = [int(np.argmin(np.abs(q - g).max(1))) for g in got]  # (positions are rounded to 5 places)
+    assert all(np.abs(q[o] - g).max() < 1e-5 for o, g in zip(on, got, strict=True))
+    assert len(set(on)) == n
+    placer, q, pts = _snap_case(n - 1)
+    brainmap.snap_back(placer, 0, pts, np.arange(n - 1), np.arange(40))
+    assert calls == [1]
+    assert all(np.abs(q - g).max(1).min() < 1e-5 for g in placer.pos[: n - 1])

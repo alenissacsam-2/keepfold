@@ -1,4 +1,4 @@
-"""Quality of the brain's first layout, for comparing two commits (R58c pre-registration).
+"""Quality of the brain's first layout, for comparing two commits.
 
 Builds the bench's synthetic vault (`bench_brainmap.make`) afresh, lays it out (`relayout=True`),
 and measures the final layout: the overlapping page discs after the overlap pass, how well the
@@ -7,7 +7,8 @@ group labels (adjusted Rand against another run), and the build's CPU seconds. S
 only; no private data, no network, no model.
 
     uv run python scripts/bench_brainmap_quality.py --pages 10000 --save new.npz
-    PYTHONPATH=<old src> uv run python scripts/bench_brainmap_quality.py --pages 10000 --save old.npz
+    PYTHONPATH=<old src> uv run python scripts/bench_brainmap_quality.py --pages 10000 \
+        --save old.npz
     uv run python scripts/bench_brainmap_quality.py --pages 10000 --compare old.npz new.npz
 
 `--twice` builds twice in one process and checks the two layouts are the same bytes.
@@ -28,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_brainmap as bm  # noqa: E402
+import bench_brainmap as bm
 
 NEAR, MAP_NEAR, SAMPLE = 10, 30, 4000
 
@@ -91,7 +92,7 @@ def ari(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def build_once(n: int, tmp: str | None) -> dict:
-    from keepfold.brainmap import blob_build, lobe_groups, settling
+    from keepfold.brainmap import lobe_groups, settling
     from keepfold.vault import Vault
 
     base = Path(tempfile.mkdtemp(prefix="bq-", dir=tmp))

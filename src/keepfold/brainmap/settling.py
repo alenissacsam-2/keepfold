@@ -14,7 +14,9 @@ import numpy as np
 
 from . import lobe_groups, nearest, page_room, placement, volume
 
-__all__ = ["room_pass", "apart_pass"]
+__all__ = ["SNAP_BATCH", "room_pass", "apart_pass", "snap_back"]
+
+SNAP_BATCH = 3  # snapped pages of a region from which they are put back all at once
 
 
 # ---- room ----
@@ -230,7 +232,7 @@ def snap_back(placer, k: int, pts, idx, rr) -> None:
     snapped = np.flatnonzero(volume._len3(*(out - pts).T) > 2e-5).tolist()
     if not snapped:
         return
-    if len(rr) >= page_room.CROWD_MIN:  # a crowd: the snapped pages together, not one by one
+    if len(rr) >= page_room.CROWD_MIN or len(snapped) >= SNAP_BATCH:  # many: all at once
         pos[rr[idx[snapped]]] = np.round(
             nearest._clearest(q, placer.grid(k), pos[rr], idx[snapped], pts[snapped]), 5
         )
