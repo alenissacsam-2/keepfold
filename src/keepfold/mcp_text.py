@@ -125,11 +125,9 @@ DESCRIPTIONS = {
     "or words; ±3 days or since/until; max 12). kind=skill: user's skills (query: a task). "
     "keepfold_recall finds by "
     "meaning.",
-    "keepfold_recall": "What the user knows or thinks about something: pages by meaning; "
-    "imports rank lower unless chats=true. since/until, source "
-    "as in keepfold_find. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held "
-    "then. also: up to 3 other phrasings (an English rewrite of a non-English question), "
-    "each searched too. Top 3 carry `at` and a passage.",
+    "keepfold_recall": "What the user knows/thinks of X by meaning (imports last unless "
+    "chats=true); since/until/source as keepfold_find; as_of date: me/ lines then; also: "
+    "English rewrites; top 3 get at+passage.",
     "keepfold_reflect": "action=pack (default): review pack (unconfirmed about-me lines, note "
     "clusters, old fleeting lines, hub splits). action=lint: up to 30 vault"
     " problems, most severe first. action=split (write): hub, hash, "
@@ -205,9 +203,8 @@ FIVE_DESCRIPTIONS = {
     "(local embeddings) or by keyword, plus their linked pages; imported chat "
     "pages rank lower unless chats=true. since/until (YYYY-MM-DD) and source "
     "(an import label such as Git, Notes or Highlights, or 'mine') narrow "
-    "the hits. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. also: up to 3 "
-    "other phrasings of the query (an English rewrite of a non-English one). The "
-    "top 3 hits carry at and their best passage. check=true "
+    "the hits. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. also: English "
+    "rewrites. The top 3 hits carry at and their best passage. check=true "
     "vets a draft written as the user (query: the draft). action=chats lists "
     "past Claude Code conversations instead (newest first, `saved` and "
     "`learned` marked; unlearned=true: only the rest; since, limit); "
