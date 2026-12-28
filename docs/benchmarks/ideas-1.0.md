@@ -579,3 +579,20 @@ Prereg: `docs/benchmarks/prereg/X3.2.md` (with Amendment 1). Arm: `scripts/bench
 Per-repeat range: 0.767 to 0.767 and 66.7 to 66.7, so the 20 repeats added no spread (a one-token argmax answer at temperature 0.2); the CI is the question-sampling one. 6 of the 30 `_abs` rows had no hits (no passages to read, no verdict).
 
 Verdict: FAIL on the cost bar. The 2B reader says "no" on two thirds of answerable questions whose gold session is already in the top 10, so it cannot gate recall: the shipped weak label stays and the reader-check route is rejected. The run was stopped at 9 of the 30 sampled answerable questions once the lower bound (33 points) was far above the 1.0 point bar (kill rule); the 470 answerable questions were not run (deviation from the registered 500, set in Amendment 1 because a question costs 1-9 minutes under load). Cost: 0.2 to 9 minutes of GPU/CPU per question; the GPU timing the source wanted (120 to 250 ms) was not measured. No product code. Raw rows kept outside the repo (not committed).
+
+## L31: `confused_with` hint (X6.5): PASS
+
+Pre-registered in `docs/benchmarks/prereg/L31.md` before any score. Fixture `scripts/bench_l31.py`
+(seed 0): 20 planted sibling confusions, 40 genuine unrelated wrong answers (10 of them a lone
+coincidental key match). Bar: at least 17/20 planted, at most 2/40 false pairs (source: precision
+80 percent, false flags 5 percent).
+
+| Line | Result | Bar |
+|---|---|---|
+| Planted pairs detected | 20/20 | >= 17 |
+| False pairs (decisive) | 0/40 | <= 2 |
+
+Built: `src/keepfold/confusion.py` (pure fold; 2+ wrong answers on A giving B's key and not A's own,
+keys under 3 characters ignored) and a contrast line in the plan item's `why` (planner/daily.py).
+Limit: the key's text must appear in the answer, so an equivalent algebra form is not read. The
+fixture is synthetic; real answer text is untested.
