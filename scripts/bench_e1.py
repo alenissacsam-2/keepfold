@@ -8,8 +8,8 @@ the arm on the TRAINING questions only (even-numbered `questions.jsonl` ids), th
 questions (odd ids + heldout.jsonl + the no-answer set) once, for A and the one picked arm. The
 parent prints the tables and each kill-bar line as PASS or FAIL.
 
-The `heat` experiment needs `hit_slots.HEAT_T` (commit named in the E1.2 results); without it the
-script stops."""
+The `heat` experiment needs `hit_slots.HEAT_T` (commit da64cbe6, removed after the E1.2 result);
+without it the script stops."""
 
 from __future__ import annotations
 
@@ -137,6 +137,10 @@ def heat(t: float | None):
     """E1.2's `hit_slots.HEAT_T` (None: the flat decay)."""
     from keepfold.semantic import hit_slots
 
+    if not hasattr(hit_slots, "HEAT_T"):
+        raise SystemExit(
+            "the heat arm needs hit_slots.HEAT_T (commit da64cbe6; removed after E1.2)"
+        )
     old, hit_slots.HEAT_T = hit_slots.HEAT_T, t
     try:
         yield
