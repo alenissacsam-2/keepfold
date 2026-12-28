@@ -31,6 +31,8 @@ __all__ = [
     "_folder",
     "model_files",
     "MISMATCH",
+    "CHANGED",
+    "changed",
     "downloaded",
     "forget_downloaded",
     "store_rel",
@@ -74,6 +76,7 @@ class Preset(TypedDict):
     dim: int
     revision: str
     sha256: dict[str, str]
+    bytes: dict[str, int]
     query: str
     passage: str
     tag: str
@@ -122,6 +125,13 @@ PRESETS: dict[str, Preset] = {
             "tokenizer_config.json": "0b29c7bfc889e53b36d9dd3e686dd4300f6525110eaa98c76a5dafceb2029"
             "f53",
         },
+        "bytes": {
+            "model_optimized.onnx": 66465124,
+            "config.json": 706,
+            "special_tokens_map.json": 695,
+            "tokenizer.json": 711396,
+            "tokenizer_config.json": 1242,
+        },
         "dim": 384,
         "query": QUERY_PREFIX,
         "passage": "",
@@ -150,6 +160,13 @@ PRESETS: dict[str, Preset] = {
             "config.json": "8d011bfe08b5e345bbe0b81e5c6fd02c381920b345b986047bc2a33ce7b90d1d",
             "preprocessor_config.json": "9344893f8d0573a46ebb2ca54c03f56d044cea194c8dcfb1f4d652240a"
             "c21daa",
+        },
+        "bytes": {
+            "onnx/model_q4.onnx": 490742,
+            "onnx/model_q4.onnx_data": 174028800,
+            "tokenizer.json": 32170510,
+            "config.json": 5031,
+            "preprocessor_config.json": 560,
         },
         "query": "task: search result | query: ",
         "passage": "title: none | text: ",
@@ -222,6 +239,28 @@ MISMATCH = (
 )
 
 
+CHANGED = (
+    "The search model's files changed on disk (a pinned file has the wrong size). Run "
+    "`keepfold model download` again."
+)
+
+
+def changed(preset: str) -> list[str]:
+    """The pinned files of `preset`'s pinned snapshot whose size on disk is not the pinned size
+    (a stale or edited copy would load and change the vectors); stat only, no hashing. A missing
+    file or folder is not listed: that is the not-downloaded path."""
+    s = PRESETS[preset]
+    d = models_dir() / _folder(s.get("hf", s["model"])) / "snapshots" / s["revision"]
+    out = []
+    for rel, n in s["bytes"].items():
+        try:
+            if (d / rel).stat().st_size != n:
+                out.append(rel)
+        except OSError:
+            pass
+    return out
+
+
 _UNMARKED: dict[Path, tuple[int, bool]] = {}  # models_dir -> (its mtime_ns, `_unmarked_whole`)
 _SETTLED_NS = 1_000_000_000  # a folder changed less than this long ago is read again, not cached
 
@@ -239,6 +278,8 @@ def downloaded(preset: str) -> bool:
     a prime) is kept per process while the folder's mtime stays and it has settled: a download
     or removal that ends here (`forget_downloaded`) or adds or removes an entry of the folder
     changes the answer."""
+    if changed(preset):
+        return False
     d = models_dir()
     if (d / marker(preset)).is_file():
         return True

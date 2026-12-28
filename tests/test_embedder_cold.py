@@ -44,9 +44,29 @@ def test_session_options_threads_and_level(monkeypatch):
 def pinned_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(semantic, "models_dir", lambda: tmp_path)
     s = semantic.PRESETS["fast"]
+    monkeypatch.setitem(s, "bytes", dict.fromkeys(s["sha256"], 1))  # fake files are 1 byte
     d = tmp_path / semantic._folder(s["hf"]) / "snapshots" / s["revision"]
     d.mkdir(parents=True)
     return d
+
+
+def test_a_pinned_file_of_the_wrong_size_counts_as_not_installed(pinned_dir, tmp_path, monkeypatch):
+    for n in semantic.PRESETS["fast"]["sha256"]:
+        (pinned_dir / n).write_bytes(b"x")
+    (tmp_path / semantic.MARKER).write_text("{}")
+    assert semantic._fast_folder() == pinned_dir  # sizes match: the light path is chosen
+    assert semantic.downloaded("fast")
+    assert semantic.changed("fast") == []
+    (pinned_dir / "tokenizer_config.json").write_bytes(b"xx")  # a stale copy
+    assert semantic.changed("fast") == ["tokenizer_config.json"]
+    assert semantic._fast_folder() is None
+    assert not semantic.downloaded("fast")
+    monkeypatch.setattr(semantic, "_load_model", lambda *a, **k: pytest.fail("loaded"))
+    assert semantic.embedder_for("fast") is None  # never raises mid-search
+    from keepfold import doctor
+
+    status, _, detail, fix = doctor.check_search_model()
+    assert status == "WARN" and "changed" in detail and "keepfold model download" in fix
 
 
 def test_fast_folder_needs_every_pinned_file(pinned_dir):

@@ -104,8 +104,8 @@ def embedder_for(preset: str, download: bool = False):
 
 
 def _embedder_for(preset: str, download: bool):
-    if not download and not presets.models_dir().is_dir():
-        return None
+    if not download and (not presets.models_dir().is_dir() or presets.changed(preset)):
+        return None  # no model, or its files changed: as not installed
     if not download and getattr(model_memory._bg, "on", False):
         return _REAL[preset] if presets.downloaded(preset) else None
     main = model_memory._held(preset)[0]

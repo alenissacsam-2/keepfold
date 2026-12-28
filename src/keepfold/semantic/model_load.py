@@ -169,7 +169,8 @@ def _fast_folder() -> Path | None:
     them); None for an older download without the pin, which fastembed's lookup still finds."""
     s = presets.PRESETS[presets.DEFAULT]
     d = presets.models_dir() / presets._folder(s["hf"]) / "snapshots" / s["revision"]
-    return d if all((d / rel).is_file() for rel in s["sha256"]) else None
+    whole = all((d / rel).is_file() for rel in s["sha256"])
+    return d if whole and not presets.changed(presets.DEFAULT) else None
 
 
 # onnxruntime's execution providers; the GPU worker sets it before it loads a model. A
