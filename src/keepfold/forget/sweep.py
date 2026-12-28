@@ -4,8 +4,10 @@ Returns counts per store, nothing for a store that held nothing."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 import time
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -14,7 +16,7 @@ from keepfold import cachedir, localstate, logwriter, tombstone
 from keepfold.vault import CHAT_ARCHIVE, Vault
 from keepfold.vault.writing import _stale_tmp
 
-from . import chat_stores, matching, scrub
+from . import chat_stores, matching, scope, scrub
 
 __all__ = (
     "OWN_DIRS",
@@ -22,6 +24,8 @@ __all__ = (
     "SKIP_CACHE",
     "UNSWEPT",
     "_Targets",
+    "_Renaming",
+    "_slug_moves",
     "_event_fix",
     "_phrases_first",
     "_sweep",
@@ -51,6 +55,7 @@ UNSWEPT = (  # the checkpoints hold hashes, no text; the local-state folder's tw
     "owner.json",
     "moved.json",
 )
+NO_RENAME = (*scope.NOT_PAGES, "person")  # kinds whose page ids a forget never changes
 ORPHAN_AGE_S = 600  # a temp file younger than this may be a writer running now
 
 
@@ -71,6 +76,59 @@ class _Targets(NamedTuple):
     hashes: frozenset
     needles: list[str] | None
     chat_needles: list[str] | None
+    moves: dict[Path, Path] = {}  # pages whose id holds a forgotten phrase: old file -> new file
+
+
+class _Renaming:
+    """A sweep's pattern plus the page ids that change: a match of `pat` becomes MARK and an
+    old id (whole: a link, a path, a field) its neutral one, so events, pages and caches name
+    the renamed page by its new id."""
+
+    def __init__(self, pat: Matcher | None, moves: dict[Path, Path]):
+        self.pat = pat
+        self.ids = {a.stem: b.stem for a, b in moves.items()}
+        alts = "|".join(map(re.escape, sorted(self.ids, key=len, reverse=True)))
+        self.id_pat = re.compile(rf"(?<![\w.-])(?:{alts})(?![\w-]|\.(?!md\b))")
+
+    def sub(self, repl: str, string: str, /) -> str:
+        if self.pat is not None:
+            string = self.pat.sub(repl, string)
+        return self.id_pat.sub(lambda m: self.ids[m[0]], string)
+
+    def search(self, string: str, /) -> object:
+        return (self.pat and self.pat.search(string)) or self.id_pat.search(string)
+
+
+def _neutral_id(old: str) -> str:
+    """A page id with none of the old one's words: a chat page keeps its day, the rest are
+    `page-`, and a hash of the old id keeps the ids apart."""
+    day = re.match(r"chat-\d{4}-\d{2}-\d{2}(?=-)", old)
+    return f"{day[0] if day else 'page'}-{hashlib.sha1(old.encode()).hexdigest()[:8]}"
+
+
+def _slug_moves(vault: Vault, own: set[str], chat: set[str]) -> dict[Path, Path]:
+    """The page files whose id holds a forgotten text in slug form (`catalog.slugify`: "Ramesh
+    bhaiya" is `ramesh-bhaiya`), each to a neutral id beside it. A chat page is checked against
+    the texts a chat may lose (`chat`), any other page against `own`. Pages the forget cannot
+    rename: a catalog entry, a `me` page and a person (its voice samples and hub link are keyed
+    by the id). shortcut: a phrase cut by the slug's length limit is not found."""
+    from keepfold import catalog
+
+    def regex(texts: set[str]) -> re.Pattern | None:
+        slugs = {s for t in texts if (s := catalog.slugify(t))}
+        alts = "|".join(map(re.escape, sorted(slugs, key=len, reverse=True)))
+        return re.compile(rf"(?<![a-z0-9])(?:{alts})(?![a-z0-9])") if slugs else None
+
+    own_rx, chat_rx = regex(own), regex(chat)
+    moves: dict[Path, Path] = {}
+    for kind in vault.KIND_DIRS:
+        if kind in NO_RENAME:
+            continue
+        for p in vault.note_paths(kind):
+            rx = chat_rx if p.parent.relative_to(vault.root).as_posix() in CHAT_DIRS else own_rx
+            if rx and rx.search(p.stem) and not p.is_symlink():
+                moves[p] = p.with_name(_neutral_id(p.stem) + p.suffix)
+    return moves
 
 
 def _event_fix(pat, hashes):
@@ -116,6 +174,11 @@ def _sweep(
     out = {}
     own, chat = matching._texts(texts, names, more, known)
     pat, chat_pat = matching._pattern(own, refs), matching._pattern(chat, refs, exact=False)
+    moves = _slug_moves(vault, own, chat) if pat is not None else {}
+    ids = [p.stem for p in moves]
+    if moves:
+        pat = _Renaming(pat, moves)
+        chat_pat = _Renaming(chat_pat, moves) if chat_pat is not None else None
     # first: an import then skips it
     if plan is None:
         if n := tombstone.add(vault, tombstone.phrases(own, chat), "phrases"):
@@ -131,8 +194,9 @@ def _sweep(
         pat,
         chat_pat,
         hashes,
-        matching._needles(own, refs, hashes),
-        matching._needles(chat, refs),
+        matching._needles(own, [*refs, *ids], hashes),
+        matching._needles(chat, [*refs, *ids]),
+        moves,
     )
     return out | _walk(vault, _event_fix(pat, hashes), targets, plan)
 
@@ -281,6 +345,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     Counts. A dry run (`plan`) changes nothing and skips the queued log rows of this process
     (they are in memory until written)."""
     ledger = chat_stores._ledger_pages(vault)  # before the events are rewritten: a warm parse
+    ledger = _move_pages(vault, targets.moves, ledger, plan)
     scrub.UNREAD[0] = 0
     out = {"events": _sweep_events(vault, event, targets.needles, plan=plan)}
     out["pages"] = _sweep_own_pages(vault, targets, ledger, plan)
@@ -292,6 +357,19 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
         out.update(_sweep_chats(vault, targets.chat_pat, targets.chat_needles, plan=plan))
     out["unread"] = scrub.UNREAD[0]
     return {k: n for k, n in out.items() if n}
+
+
+def _move_pages(vault: Vault, moves: dict[Path, Path], ledger: list[Path], plan=None):
+    """Each page of `moves` renamed (`Vault.move`: the index store syncs both ids); `ledger`
+    with the new paths. A dry run records the pages."""
+    for src, dst in moves.items():
+        if plan is not None:
+            scrub._would(plan, "page ids renamed", src, 1)
+        elif src.is_file():
+            vault.move(src, dst)
+    if plan is not None:
+        return ledger
+    return [moves.get(p, p) for p in ledger]
 
 
 def _sweep_page(vault: Vault, p: Path, pat: Matcher, plan: list | None = None) -> bool:

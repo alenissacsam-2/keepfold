@@ -7,7 +7,9 @@ vault folder and the app home (~/.keepfold). Strictly read-only and offline.
   table the db and its -wal are copied into a temp folder, queried there (`mode=ro`), and the copy
   is deleted in `finally`.
 - Forms searched: UTF-8, UTF-16LE, UTF-16BE and JSON-escaped (`\\uXXXX`, escaped quote and
-  backslash), each for the NFC and the NFD spelling; ASCII letters match in either case.
+  backslash), each for the NFC and the NFD spelling; ASCII letters match in either case. A
+  phrase of two words or more is also searched in slug form (`ramesh-bhaiya`: how a page id and
+  a file name carry it).
 - The string is never put in a report, a message or an error: a report names the file, the form,
   the count and the byte offsets, never the bytes around a match. A file name that holds it is
   shown with the match replaced by `[match]`. Nothing here may print an exception's text (a
@@ -78,6 +80,14 @@ def _rx(text: str, codec: str) -> bytes:
     return b"".join(parts)
 
 
+def _slug(text: str) -> str:
+    """`text` as a page id carries it: ASCII, lower case, runs of other characters one `-`
+    (`catalog.slugify` without its length cut; no app import here)."""
+    t = text.replace("+", " plus ").replace("#", " sharp ").replace("&", " and ")
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+
+
 def forms(text: str) -> list[tuple[re.Pattern, str, int]]:
     """(regex, form label, match length) for each distinct way `text` can sit in a file."""
     seen: dict[bytes, tuple[str, int]] = {}
@@ -95,6 +105,8 @@ def forms(text: str) -> list[tuple[re.Pattern, str, int]]:
             ("json", json.dumps(t, ensure_ascii=False)[1:-1], "utf-8"),
         ):
             seen.setdefault(_rx(body, codec), (f"{form} {tag}".strip(), len(body.encode(codec))))
+    if "-" in (slug := _slug(text)):  # one word is no id of its own: its plain form covers it
+        seen.setdefault(_rx(slug, "ascii"), ("slug", len(slug)))
     return [(re.compile(rx), label, n) for rx, (label, n) in seen.items()]
 
 
@@ -124,7 +136,7 @@ class _Run:
         self.text, self.home = text, home
         self.pats = forms(text)
         self.longest = max(n for _, _, n in self.pats)
-        self.utf8 = [rx for rx, label, _ in self.pats if label.startswith("utf-8")]
+        self.utf8 = [rx for rx, label, _ in self.pats if label.startswith(("utf-8", "slug"))]
         tokens = WORD_RE.findall(unicodedata.normalize("NFC", text))
         self.phrase = len(tokens) > 1  # then the index must hold the phrase, not just its words
         self.words = list(dict.fromkeys(tokens))
