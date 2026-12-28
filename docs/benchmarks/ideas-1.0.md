@@ -152,14 +152,14 @@ expectations not edited):
   hypothesis missed it.
 - "python list comprehension": shows "Tax return checklist". Defect: the title match is a substring
   (`w in title`), so "list" matches "checklist". A word-level match would need care, because Python's `\w`
-  splits Devanagari and Malayalam words at combining marks. Open for the owner.
+  splits Devanagari and Malayalam words at combining marks. Fixed 28 Dec (LATELYWORD): `put_lately` now
+  compares whole words from `textnorm.WORD_RE`, which keeps combining marks; the golden line passes.
 
 The change-line half is not measured. The built change block ("Since you last looked", `since_last.py`) writes
 "new <kind>" or "me line changed". The "was X now Y" wording the source asks for is not built; that wording
 is a product decision, so it is left open.
 
-Verdict: displacement PASS. The working-set line stays as built. The substring defect and the change-line
-wording are open.
+Verdict: displacement PASS. The working-set line stays as built. The change-line wording is open.
 
 Run-to-run note (X2.11): the same golden vault gave different Lately lines in two processes. Run alone
 (fresh process, several hash seeds), the four prompts above come out as recorded. In the shared-process
