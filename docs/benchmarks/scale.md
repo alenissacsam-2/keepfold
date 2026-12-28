@@ -620,6 +620,15 @@ its first day again, as in the warm path; the box was also busier in that run (t
 days kept in the memo and found again from the older memo entry (a large change to `levels.cells`);
 the 1M stress row was not run again.
 
+Disk (28 Dec 2026, `levels-latest` and `levels-c<n>` after a full fold, flushed): at 100,000 events
+and 3,000 concepts latest is 0.96 MB and the four checkpoint slots 0.72, 0.80, 0.86 and 0.94 MB
+(3.3 MB, 3.5 times latest; 4.3 MB in all). At 1,000,000 events and 300 concepts latest is 3.67 MB
+and the four are 2.29, 2.61, 3.00 and 3.48 MB (11.4 MB, 3.1 times latest; 15.1 MB in all). A
+checkpoint is never larger than the state after it, so the 6 kept stay under 6 times latest, and
+the slots live in `.keepfold/folds/` like latest: outside every backup, export, sync bundle and git
+commit, and in this computer's `~/.keepfold/cache/<id>/folds/` when the vault is in a sync client's
+folder.
+
 Equality is also a test at a few hundred events (`tests/test_late_bundle.py`: the index start, the
 digests, the per-kind positions and sums, and the levels fold after a late bundle equal a fresh
 replay).

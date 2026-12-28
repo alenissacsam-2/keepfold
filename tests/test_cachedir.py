@@ -77,6 +77,8 @@ def pages(root):
         ("vectors.db.damaged-20261201T101010Z", True),
         ("vectors/vectors-x.f32", True),
         ("folds/levels.json", True),
+        ("folds/levels-latest.json.z", True),
+        ("folds/levels-c000095000.json.z", True),
         ("brain-layout.json", True),
         ("brain-blob.json", True),
         ("brain-memo.json", True),

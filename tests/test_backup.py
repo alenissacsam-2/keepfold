@@ -104,6 +104,7 @@ def test_the_fold_checkpoints_never_go_into_a_zip(tmp_path):
     d.mkdir(parents=True, exist_ok=True)
     (d / "levels-latest.json.z").write_bytes(b"slot")
     (d / "levels-2026-11.json.z").write_bytes(b"slot")
+    (d / "levels-c000000100.json.z").write_bytes(b"slot")  # a checkpoint slot
     zp = backup.backup(root)
     with zipfile.ZipFile(zp) as z:
         names = z.namelist()
