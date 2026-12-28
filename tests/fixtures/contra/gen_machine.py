@@ -14,8 +14,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 
-def note(id, body, folder="notes", ai=False):
-    return {"folder": folder, "id": id, "body": body, "ai": ai}
+def note(id, body, folder="notes", ai=False, front=""):
+    return {"folder": folder, "id": id, "body": body, "ai": ai, "front": front}
 
 
 def day(id, hhmm, text, ai=False):
@@ -215,6 +215,114 @@ for i, (t, a) in enumerate(
     MACHINE.append(
         (f"m-mix{i}", "note against a tally", note(f"m-mix{i}-note", t), day(next(_D), "14:00", a))
     )
+
+# Added after the first run on the owner's vault copy (not frozen before it): the other shapes
+# that run showed, as the app writes them: topic hub pages, a month page's Links rows, a quoted
+# prompt in the owner's chat turn, and citations cut in two by the sentence splitter.
+HUB = 'kind: "note"\nnote_type: "structure"\ntags: ["topic"]\n'
+
+
+def hub(id, line):
+    return note(id, f"# {id}\n\n{line}", front=HUB)
+
+
+def chat(id, turn):
+    head = "Timeline: [[2026-12-01]] \u00b7 Source: Claude Code \u00b7 Date: 2026-12-05"
+    head += " \u00b7 My turns only"
+    return note(id, f"# {id}\n\n{head}\n\n**Me:** {turn}", "resources")
+
+
+PART = "Part of [[topic-{0}|{1}]] \u00b7 first explored {2} \u00b7 last {3} \u00b7 {4}"
+for i, (a, b) in enumerate(
+    [
+        (
+            ("x", "Software", "2025-09-13", "2026-11-11", "Perplexity 14, Gemini 3"),
+            ("x", "Software", "2025-09-08", "2026-11-01", "Perplexity 7, Gemini 4"),
+        ),
+        (
+            ("y", "GIS", "2026-04-14", "2026-04-27", "Gemini 87"),
+            ("y", "GIS", "2026-04-14", "2026-04-27", "Gemini 15"),
+        ),
+        (
+            ("z", "Design", "2025-11-19", "2026-07-25", "Perplexity 8, Gemini 3"),
+            ("z", "Design", "2025-09-04", "2026-07-27", "Perplexity 14, Gemini 6"),
+        ),
+        (
+            ("w", "Food", "2023-07-01", "2023-07-30", "Gemini 5"),
+            ("w", "Food", "2023-06-01", "2023-06-30", "Gemini 1"),
+        ),
+        (
+            ("v", "Cars", "2026-06-02", "2026-06-09", "Perplexity 4"),
+            ("v", "Cars", "2026-06-02", "2026-06-21", "Perplexity 9"),
+        ),
+    ]
+):
+    MACHINE.append(
+        (
+            f"m-hub{i}",
+            "topic hub line",
+            hub(f"topic-h{i}a", PART.format(*a)),
+            hub(f"topic-h{i}b", PART.format(*b)),
+        )
+    )
+MACHINE.append(
+    (
+        "m-hub5",
+        "topic hub line",
+        hub("topic-h5a", "[2026-06] YouTube: 11 watched, e.g. a plain Rust video"),
+        hub("topic-h5b", "[2026-06] YouTube: 18 watched, e.g. a plain Rust video"),
+    )
+)
+for i, (t, a, b) in enumerate(
+    [
+        ("topic-finance-futures", 5, 13),
+        ("topic-finance-options", 6, 13),
+        ("topic-maths-mgf", 6, 25),
+        ("topic-law-torts", 2, 9),
+    ]
+):
+    MACHINE.append(
+        (
+            f"m-link{i}",
+            "month Links row",
+            note(f"2026-{i + 1:02d}-01", f"## Links\n- [[{t}|Topic {i}]] ({a})", "journal"),
+            note(f"2027-{i + 1:02d}-01", f"## Links\n- [[{t}|Topic {i}]] ({b})", "journal"),
+        )
+    )
+for i, (a, b) in enumerate(
+    [
+        (
+            '"Window reset (07:00 IST, 5 Dec). Check usage and keep this window under 95%.',
+            '"Window reset (05:00 IST, 8 Dec). Check usage and keep this window under 95%.',
+        ),
+        (
+            "\u201cWindow reset (06:00 IST, 9 Dec). Review the 3 finished agents first.",
+            "\u201cWindow reset (06:00 IST, 12 Dec). Review the 7 finished agents first.",
+        ),
+        (
+            '"Resume the Orbit Labs sync work (12 tests) and report.',
+            '"Resume the Orbit Labs sync work (19 tests) and report.',
+        ),
+    ]
+):
+    MACHINE.append((f"m-quote{i}", "quoted prompt", chat(f"chat-q{i}a", a), chat(f"chat-q{i}b", b)))
+for i, (a, b) in enumerate(
+    [
+        (
+            "Journal of Financial Economics, 37(1), pp. 12-15.",
+            "Journal of Financial Economics, 79(3), pp. 40-52.",
+        ),
+        (
+            "Annals of Statistics, 12(2), vol. 4 of the Orbit series.",
+            "Annals of Statistics, 15(6), vol. 4 of the Orbit series.",
+        ),
+        (
+            "The Lumen model first appeared in Orbit Labs Review, 8(2), cf. 2019.",
+            "The Lumen model first appeared in Orbit Labs Review, 11(4), cf. 2019.",
+        ),
+    ]
+):
+    MACHINE.append((f"m-cite{i}", "cut citation", chat(f"chat-c{i}a", a), chat(f"chat-c{i}b", b)))
 
 
 def main():

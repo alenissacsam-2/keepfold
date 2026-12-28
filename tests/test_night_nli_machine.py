@@ -1,15 +1,14 @@
 """X5.5 fix (CONTRAFIX): the contradiction pass reads only the owner's own statements, so the
 tallies and counters the app writes into the journal never flag. The fixture is
 tests/fixtures/contra/machine_lines.json (invented names; made by gen_machine.py): 13 real
-contradictions the owner wrote must all flag, and 44 machine-written lines must flag nothing."""
+contradictions the owner wrote must all flag, and every machine-written line must flag nothing."""
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from conftest import events, note
-from test_night_nli import FAR, NOW, TODAY, tick
+from test_night_nli import FAR, TODAY, tick
 
 from keepfold.events import EventLog
 from keepfold.night import nli
@@ -30,7 +29,7 @@ def build(root, cases):
             note(
                 root,
                 f"{p['folder']}/{p['id']}.md",
-                f'id: "{p["id"]}"\ntitle: "{p["id"]}"\n',
+                f'id: "{p["id"]}"\ntitle: "{p["id"]}"\n{p["front"]}',
                 p["body"],
             )
             if p["ai"]:

@@ -9,7 +9,9 @@ characters, no heading, question, code, quote or table line, holding a name key,
 date; at most MAX_STMTS a page, the owner's own first. Pairs never join a page to itself or
 two me/ pages, need one own side (anchor's rules: `you` pages not import-headed, `**Me:**` turns
 of a "My turns only" chat without a pasted web quote, me/ lines not held by an AI tier), and
-skip browse, rollup, session and people pages and pages with recall weight 0. Private pages are
+skip browse, rollup, session and people pages, the journal lines the app writes itself (browse
+tallies, session counters, safety-net and saved-chat lines: `_APP_LINE`; they grow over time and
+are no word of the owner's) and pages with recall weight 0. Private pages are
 read too: a flag with a private page on either side is never an event. It lives in the
 app-local store `PRIVATE_FILE` (page ids, line hashes and a salted pid, no text), and `pending`
 returns it only with `private=True`, which only the app's Review route passes.
@@ -87,6 +89,19 @@ SHIP = frozenset(
     {"rule:polarity", "rule:date", "rule:number"}
 )  # go on every form (set from the held-out fresh split)
 SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
+
+
+def _generated(n: dict) -> bool:
+    """Is page `n` no statement of the owner's: a kind in SKIP_KINDS, or a topic hub or other
+    structure page, whose lines (counts, dates, links) the app builds from other pages."""
+    f = n.get("fields") or {}
+    return (
+        n["kind"] in SKIP_KINDS
+        or f.get("note_type") == "structure"
+        or topics.is_hub({"kind": n["kind"], "fields": f})
+    )
+
+
 Model = Callable[[list[tuple[str, str]]], list[bool]]
 
 
@@ -332,6 +347,20 @@ class Stmt(NamedTuple):
 
 _SENT = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])")
 _BULLET = anchor._BULLET
+# journal lines the app itself writes (browse interest, session close, safety net, saved chat):
+# tallies and counters that grow over time, never the owner's words. Keep in sync with the
+# writers: browse/build.py `_write_interest`, session/notes.py `SESSION_LINE`, safety_net.py
+# `line`, tools/log.py `_log_chat_saved`.
+_APP_LINE = re.compile(
+    r"(?:\d{2}:\d{2}\s+)?"
+    r"(?:Browsing: spent |Safety net: from |Saved chat: |session \w+: \d+ changes, )"
+)
+# a link row (`- [[hub|Title]] (5)`: a month page's Links) and a line that opens a quotation (a
+# prompt or text pasted into a turn) say nothing the owner claims; `pp.`, `vol.`, `e.g.` at the
+# end of a sentence is where the splitter cut a citation or an aside in two
+_LINK_ROW = re.compile(r"\s*(?:[-*]\s+)?\[\[[^\]]+\]\](?:\s*\(\d+\))?\s*")
+_QUOTE_OPEN = ('"', "\u201c")
+_CUT = re.compile(r"\b(?:pp|vol|fig|eq|vs|cf|e\.g|i\.e)\.$", re.IGNORECASE)
 # metadata lines (`Source: Calendar · Date: …`, `Timeline: …`, `When: … Who: …`) are never claims
 _META = re.compile(r"^(?:Timeline|Source|Topics|When|Who|Date|Up): ")
 
@@ -393,14 +422,18 @@ def _me_line(ln: str, text: str, own: bool, held: set[str]) -> tuple[str, bool]:
 
 def _split_sentences(text: str) -> list[str]:
     """The plain sentences of one line's text, without the empty ones."""
-    return [s for sent in _SENT.split(excerpt._TAIL.sub("", text)) if (s := excerpt._plain(sent))]
+    return [
+        s
+        for sent in _SENT.split(excerpt._TAIL.sub("", text))
+        if (s := excerpt._plain(sent)) and not _CUT.search(s)
+    ]
 
 
 def _sentences(n: dict, pid: str, ai, ai_lines) -> list[tuple[str, bool]]:
     """Every sentence of a page as (plain text, the owner's own word); [] for a page never
     read. `ai`: origin.ai_pages; `ai_lines(id)`: the held lines of a me/ page (anchor's)."""
     kind, body = n["kind"], n["body"]
-    if kind in SKIP_KINDS:
+    if _generated(n):
         return []
     tag = origin.page(n, pid, ai)
     if tag == origin.BROWSE:
@@ -413,6 +446,12 @@ def _sentences(n: dict, pid: str, ai, ai_lines) -> list[tuple[str, bool]]:
     for ln, turn in _read(body):
         own = _chat_own(turn, mine, pasted) if tag == origin.CHAT else own_page
         text = _BULLET.sub("", ln.strip(), count=1).removeprefix("**Me:**").strip()
+        if (
+            text.startswith(_QUOTE_OPEN)
+            or _LINK_ROW.fullmatch(ln)
+            or (kind == "journal" and _APP_LINE.match(text))
+        ):
+            continue
         if kind == "me":
             text, own = _me_line(ln, text, own, held)
         out += [(sent, own) for sent in _split_sentences(text)]
@@ -585,7 +624,7 @@ class _Reader:
         if (
             n is None
             or (pid in self.idx._private and not private)
-            or n["kind"] in SKIP_KINDS
+            or _generated(n)
             or pid not in self.ok
         ):
             return None
@@ -884,9 +923,7 @@ class _Tick:
         """Is page `i` asked for: the changed pages and their partners only."""
         if i not in self.memo:
             notes = self.notes
-            self.memo[i] = (
-                i in notes and notes[i]["kind"] not in SKIP_KINDS and self.quiet.get(i, 1.0) != 0
-            )
+            self.memo[i] = i in notes and not _generated(notes[i]) and self.quiet.get(i, 1.0) != 0
         return self.memo[i]
 
     def _todo(self) -> list[str] | None:
