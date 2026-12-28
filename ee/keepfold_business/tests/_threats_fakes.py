@@ -157,6 +157,7 @@ CORE_HOME_CALLERS = {
     "keepfold.egress:_runs_file",
     "keepfold.forget.applied:_applied",
     "keepfold.forget.chat_stores:_drop_chats",
+    "keepfold.forget.chat_stores:_chat_file",  # _drop_chats's path lookup, split out in a68de59f
     "keepfold.forget.chat_stores:_transcripts",
     "keepfold.tools.engine:Engine._chat_log",
     "keepfold.tools.log:LogTools._chat_turns",
