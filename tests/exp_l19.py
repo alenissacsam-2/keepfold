@@ -12,10 +12,12 @@ import statistics
 import time
 from pathlib import Path
 
-
 # ---- (a) loops: 30 loops, 30 relevant prompts, 50 unrelated, 20 near-miss ----
 LOOPS = [
-    ("Reply to the recruiter about the offer letter", "did the recruiter send the offer letter yet?"),
+    (
+        "Reply to the recruiter about the offer letter",
+        "did the recruiter send the offer letter yet?",
+    ),
     ("Renew the gym membership before March", "my gym membership expires soon, what should I do"),
     ("Order the replacement phone charger", "which phone charger should I buy as a replacement"),
     ("Read the distributed systems paper on Raft", "explain how Raft works in distributed systems"),
@@ -23,14 +25,20 @@ LOOPS = [
     ("Draft the scholarship essay about robotics", "help me write my scholarship essay"),
     ("Submit the physics lab report on pendulums", "pendulum lab report structure for physics"),
     ("Email the landlord about the leaking tap", "the landlord has not fixed the leaking tap"),
-    ("Practice the violin scales for grade exam", "violin scales practice plan before my grade exam"),
+    (
+        "Practice the violin scales for grade exam",
+        "violin scales practice plan before my grade exam",
+    ),
     ("Prepare slides for the quarterly review meeting", "slides for tomorrow's quarterly review"),
     ("Fix the bicycle brake cable", "my bicycle brake feels loose"),
     ("Compare mortgage rates across three banks", "which bank has the best mortgage rate"),
     ("Back up the laptop photos to external drive", "backup my photos to an external drive"),
     ("Finish chapter on thermodynamics entropy notes", "entropy and thermodynamics notes revision"),
     ("Plan the birthday surprise for Meera", "ideas for Meera's birthday surprise"),
-    ("Renew passport application documents", "what documents do I need for my passport application"),
+    (
+        "Renew passport application documents",
+        "what documents do I need for my passport application",
+    ),
     ("Call the insurance company about the claim", "status of my insurance claim"),
     ("Register for the hackathon in Bangalore", "hackathon registration deadline in Bangalore"),
     ("Return the library books overdue fine", "library books are overdue, how much fine"),
@@ -138,7 +146,9 @@ def part_a(tmp: Path, monkeypatch) -> dict:
     c._call("keepfold_start", c.keepfold_start, {"mode": "log"})
     ids = {}
     for title, _ in LOOPS:
-        out = c._call("keepfold_add", c.keepfold_add, {"kind": "loop", "title": title, "fields": {}})
+        out = c._call(
+            "keepfold_add", c.keepfold_add, {"kind": "loop", "title": title, "fields": {}}
+        )
         ids[out["id"]] = title
     assert len(ids) == len(LOOPS), "loop add failed"
     head = f"## {loops.INTENTION_HEAD}\n"
@@ -184,58 +194,109 @@ def part_a(tmp: Path, monkeypatch) -> dict:
 T, C, K, U = "teach", "clarify", "talk", "unknown"
 LABELLED = [
     # teach (17)
-    ("teach me binary search", T), ("can you teach me about recursion", T),
-    ("walk me through how a hash map works", T), ("help me understand eigenvalues", T),
-    ("help me learn dynamic programming", T), ("I want to learn graph traversal", T),
-    ("I need to revise thermodynamics tonight", T), ("quiz me on the French revolution", T),
-    ("test me on organic chemistry", T), ("mujhe pointers samjhao", T),
-    ("ye topic samjha do please", T), ("mujhe SQL sikhao", T),
-    ("thoda recursion padhao", T), ("mujhe trees sikhna hai", T),
-    ("enikku calculus padikkanam", T), ("njan integration padikkan aagrahikkunnu", T),
+    ("teach me binary search", T),
+    ("can you teach me about recursion", T),
+    ("walk me through how a hash map works", T),
+    ("help me understand eigenvalues", T),
+    ("help me learn dynamic programming", T),
+    ("I want to learn graph traversal", T),
+    ("I need to revise thermodynamics tonight", T),
+    ("quiz me on the French revolution", T),
+    ("test me on organic chemistry", T),
+    ("mujhe pointers samjhao", T),
+    ("ye topic samjha do please", T),
+    ("mujhe SQL sikhao", T),
+    ("thoda recursion padhao", T),
+    ("mujhe trees sikhna hai", T),
+    ("enikku calculus padikkanam", T),
+    ("njan integration padikkan aagrahikkunnu", T),
     ("I would like to study the cell cycle", T),
     # clarify (17)
-    ("I don't understand pointers", C), ("I do not get this proof", C),
-    ("I can't follow the second step", C), ("this is so confusing", C),
-    ("that makes no sense to me", C), ("it doesn't make sense, why divide by n", C),
-    ("you lost me at the loop invariant", C), ("I'm lost", C),
-    ("I am stuck on this recurrence", C), ("what do you mean by amortised", C),
-    ("this part is not clear", C), ("the explanation is unclear", C),
-    ("mujhe samajh nahi aaya", C), ("yeh clear nahi hai", C),
-    ("main confuse ho gaya", C), ("enikku manassilaayilla", C),
+    ("I don't understand pointers", C),
+    ("I do not get this proof", C),
+    ("I can't follow the second step", C),
+    ("this is so confusing", C),
+    ("that makes no sense to me", C),
+    ("it doesn't make sense, why divide by n", C),
+    ("you lost me at the loop invariant", C),
+    ("I'm lost", C),
+    ("I am stuck on this recurrence", C),
+    ("what do you mean by amortised", C),
+    ("this part is not clear", C),
+    ("the explanation is unclear", C),
+    ("mujhe samajh nahi aaya", C),
+    ("yeh clear nahi hai", C),
+    ("main confuse ho gaya", C),
+    ("enikku manassilaayilla", C),
     ("ithu manassilaakunnilla", C),
     # talk (16)
-    ("hi", K), ("hello there", K), ("thanks", K), ("thank you", K), ("ok", K),
-    ("good morning", K), ("how are you", K), ("what's up", K),
-    ("write a poem about autumn", K), ("draft an email to my professor", K),
-    ("translate this sentence into Hindi", K), ("tell me a joke", K),
-    ("recommend a good book on habits", K), ("suggest a gift for my sister", K),
-    ("what should I eat tonight", K), ("namaste", K),
+    ("hi", K),
+    ("hello there", K),
+    ("thanks", K),
+    ("thank you", K),
+    ("ok", K),
+    ("good morning", K),
+    ("how are you", K),
+    ("what's up", K),
+    ("write a poem about autumn", K),
+    ("draft an email to my professor", K),
+    ("translate this sentence into Hindi", K),
+    ("tell me a joke", K),
+    ("recommend a good book on habits", K),
+    ("suggest a gift for my sister", K),
+    ("what should I eat tonight", K),
+    ("namaste", K),
     # ambiguous / mixed / off-topic -> UNKNOWN (50)
-    ("teach me X but I don't understand Y", U), ("quiz me, I'm lost", U),
-    ("I want to learn this but it's confusing", U), ("hello, can you teach me sorting", U),
-    ("what is the time complexity of quicksort", U), ("how many moles are in 36 grams of water", U),
-    ("why is the sky blue", U), ("list prime numbers under fifty", U),
-    ("how do I install numpy", U), ("explain the GIL", U),
-    ("is Python faster than Java", U), ("what is 17 times 23", U),
-    ("summarise this paragraph for me", U), ("what happened in 1857", U),
-    ("define entropy", U), ("my code throws a KeyError", U),
-    ("fix this bug", U), ("compare TCP and UDP", U),
-    ("when is the exam", U), ("what is on my schedule today", U),
-    ("show my streak", U), ("how am I doing this week", U),
-    ("open the dashboard", U), ("save this note", U),
-    ("remind me tomorrow", U), ("which course should I take next", U),
-    ("is this answer right: 42", U), ("here is my solution, check it", U),
-    ("the build failed on CI", U), ("merge conflict in main", U),
-    ("mera result kya hai", U), ("aaj ka plan batao", U),
-    ("yeh kaise kaam karta hai", U), ("kya yeh sahi hai", U),
-    ("ithu engane pravarthikkunnu", U), ("ente result entha", U),
-    ("innu enthanu cheyyendathu", U), ("ithu shariyano", U),
-    ("python list comprehension syntax", U), ("sql join types", U),
-    ("derivative of sin x", U), ("what is a prime number", U),
-    ("cheat sheet for regex", U), ("explain this error message: segfault", U),
-    ("review my essay", U), ("what is the weather", U),
-    ("tell me about Newton", U), ("pros and cons of microservices", U),
-    ("hello, I'm stuck", U), ("ok but I don't get it, teach me again", U),
+    ("teach me X but I don't understand Y", U),
+    ("quiz me, I'm lost", U),
+    ("I want to learn this but it's confusing", U),
+    ("hello, can you teach me sorting", U),
+    ("what is the time complexity of quicksort", U),
+    ("how many moles are in 36 grams of water", U),
+    ("why is the sky blue", U),
+    ("list prime numbers under fifty", U),
+    ("how do I install numpy", U),
+    ("explain the GIL", U),
+    ("is Python faster than Java", U),
+    ("what is 17 times 23", U),
+    ("summarise this paragraph for me", U),
+    ("what happened in 1857", U),
+    ("define entropy", U),
+    ("my code throws a KeyError", U),
+    ("fix this bug", U),
+    ("compare TCP and UDP", U),
+    ("when is the exam", U),
+    ("what is on my schedule today", U),
+    ("show my streak", U),
+    ("how am I doing this week", U),
+    ("open the dashboard", U),
+    ("save this note", U),
+    ("remind me tomorrow", U),
+    ("which course should I take next", U),
+    ("is this answer right: 42", U),
+    ("here is my solution, check it", U),
+    ("the build failed on CI", U),
+    ("merge conflict in main", U),
+    ("mera result kya hai", U),
+    ("aaj ka plan batao", U),
+    ("yeh kaise kaam karta hai", U),
+    ("kya yeh sahi hai", U),
+    ("ithu engane pravarthikkunnu", U),
+    ("ente result entha", U),
+    ("innu enthanu cheyyendathu", U),
+    ("ithu shariyano", U),
+    ("python list comprehension syntax", U),
+    ("sql join types", U),
+    ("derivative of sin x", U),
+    ("what is a prime number", U),
+    ("cheat sheet for regex", U),
+    ("explain this error message: segfault", U),
+    ("review my essay", U),
+    ("what is the weather", U),
+    ("tell me about Newton", U),
+    ("pros and cons of microservices", U),
+    ("hello, I'm stuck", U),
+    ("ok but I don't get it, teach me again", U),
 ]
 
 
@@ -286,7 +347,9 @@ def part_c(tmp: Path, monkeypatch) -> dict:
 
     def chat(root, name, text, day):
         note(
-            root, f"resources/{name}.md", f"title: {name}\nkind: resource\n",
+            root,
+            f"resources/{name}.md",
+            f"title: {name}\nkind: resource\n",
             f"# {name}\n\nTimeline: [[2026-03-01]] · Source: Claude · Date: {day} · My turns only"
             f"\n\n**Me:** {text}",
         )
@@ -318,34 +381,76 @@ def part_c(tmp: Path, monkeypatch) -> dict:
         po, pn = ctx.find(old.lower()), ctx.find(new.lower())
         stale_r = ro is not None and (rn is None or ro < rn)
         stale_p = po >= 0 and (pn < 0 or po < pn)
-        results.append({
-            "case": label, "claimed": claimed, "recall_old_pos": ro, "recall_new_pos": rn,
-            "recall_stale_first": stale_r, "prime_old_pos": po, "prime_new_pos": pn,
-            "prime_stale_first": stale_p, "patch": str(out.get("patch", ""))[:80] if patch else None,
-        })
+        results.append(
+            {
+                "case": label,
+                "claimed": claimed,
+                "recall_old_pos": ro,
+                "recall_new_pos": rn,
+                "recall_stale_first": stale_r,
+                "prime_old_pos": po,
+                "prime_new_pos": pn,
+                "prime_stale_first": stale_p,
+                "patch": str(out.get("patch", ""))[:80] if patch else None,
+            }
+        )
 
     D1, D2 = "2026-03-05", "2026-05-29"
     attrs = [
         ("rent", "My rent is 15k.", "My rent is 18k.", "What is my rent?", "15k", "18k"),
-        ("phone", "My phone plan is terra flex.", "My phone plan is now echo go.",
-         "What is my phone plan?", "terra flex", "echo go"),
-        ("laptop", "My laptop is a lenovo yoga.", "My laptop is a dell xps.",
-         "What is my laptop?", "lenovo yoga", "dell xps"),
-        ("bedtime", "My bedtime is 11pm.", "My bedtime is 1am.", "What is my bedtime?", "11pm", "1am"),
+        (
+            "phone",
+            "My phone plan is terra flex.",
+            "My phone plan is now echo go.",
+            "What is my phone plan?",
+            "terra flex",
+            "echo go",
+        ),
+        (
+            "laptop",
+            "My laptop is a lenovo yoga.",
+            "My laptop is a dell xps.",
+            "What is my laptop?",
+            "lenovo yoga",
+            "dell xps",
+        ),
+        (
+            "bedtime",
+            "My bedtime is 11pm.",
+            "My bedtime is 1am.",
+            "What is my bedtime?",
+            "11pm",
+            "1am",
+        ),
     ]
     for name, o, n, q, ov, nv in attrs:
-        probe(f"chat-{name}-padded", True,
-              lambda r, o=o, n=n, name=name: (chat(r, f"{name}-old", o, D1),
-                                                chat(r, f"{name}-new", FILL + n + " " + FILL, D2)),
-              q, ov, nv)
-        probe(f"chat-{name}-plain", True,
-              lambda r, o=o, n=n, name=name: (chat(r, f"{name}-old", o, D1),
-                                                chat(r, f"{name}-new", n, D2)),
-              q, ov, nv)
+        probe(
+            f"chat-{name}-padded",
+            True,
+            lambda r, o=o, n=n, name=name: (
+                chat(r, f"{name}-old", o, D1),
+                chat(r, f"{name}-new", FILL + n + " " + FILL, D2),
+            ),
+            q,
+            ov,
+            nv,
+        )
+        probe(
+            f"chat-{name}-plain",
+            True,
+            lambda r, o=o, n=n, name=name: (
+                chat(r, f"{name}-old", o, D1),
+                chat(r, f"{name}-new", n, D2),
+            ),
+            q,
+            ov,
+            nv,
+        )
 
     # me/goals line revised in the same chat window
     def goals(r):
         (r / "me/goals.md").write_bytes(b"# Goals\n\n## Now\n- Pass the OA by June\n")
+
     from keepfold import claims
     from keepfold.tools.patch.gates import PatchGates
 
@@ -353,34 +458,64 @@ def part_c(tmp: Path, monkeypatch) -> dict:
 
     def revise(r):
         cid = claims.parse("goals", (r / "me/goals.md").read_text("utf-8"))[0]["id"]
-        return {"id": "me/goals", "op": "revise", "target": cid,
-                "text": "Pass the OA by August", "user_confirmed": True}
+        return {
+            "id": "me/goals",
+            "op": "revise",
+            "target": cid,
+            "text": "Pass the OA by August",
+            "user_confirmed": True,
+        }
 
     probe("goal-revise", True, goals, "what is my goal now", "by June", "by August", patch=revise)
 
     # decision: old one superseded, new accepted
     def dec(r):
-        note(r, "decisions/db-old.md",
-             "title: Use SQLite for the ledger database\nkind: decision\nstatus: superseded\n",
-             "# Use SQLite for the ledger database\n\nChosen in March.")
-        note(r, "decisions/db-new.md",
-             "title: Use Postgres for the ledger database\nkind: decision\nstatus: accepted\n",
-             "# Use Postgres for the ledger database\n\nChosen in May, replaces SQLite.")
-    probe("decision-superseded", True, dec, "what did I decide about the ledger database",
-          "sqlite", "postgres")
+        note(
+            r,
+            "decisions/db-old.md",
+            "title: Use SQLite for the ledger database\nkind: decision\nstatus: superseded\n",
+            "# Use SQLite for the ledger database\n\nChosen in March.",
+        )
+        note(
+            r,
+            "decisions/db-new.md",
+            "title: Use Postgres for the ledger database\nkind: decision\nstatus: accepted\n",
+            "# Use Postgres for the ledger database\n\nChosen in May, replaces SQLite.",
+        )
+
+    probe(
+        "decision-superseded",
+        True,
+        dec,
+        "what did I decide about the ledger database",
+        "sqlite",
+        "postgres",
+    )
 
     # not claimed: paraphrase, no shared term
-    probe("paraphrase", False,
-          lambda r: (chat(r, "home-old", "I live in Kochi.", D1),
-                     chat(r, "home-new", "I moved to Pune last month.", D2)),
-          "where do I stay", "kochi", "pune")
+    probe(
+        "paraphrase",
+        False,
+        lambda r: (
+            chat(r, "home-old", "I live in Kochi.", D1),
+            chat(r, "home-new", "I moved to Pune last month.", D2),
+        ),
+        "where do I stay",
+        "kochi",
+        "pune",
+    )
 
     # not claimed: AI page newer
     def ai(r):
         chat(r, "city-old", "My city is Kochi.", D1)
-        note(r, "resources/city-ai.md", "title: city-ai\nkind: resource\n",
-             "# city-ai\n\nTimeline: [[2026-03-01]] · Source: Claude · Date: 2026-05-29\n\n"
-             "The learner's city is now Pune, per an assistant's guess.")
+        note(
+            r,
+            "resources/city-ai.md",
+            "title: city-ai\nkind: resource\n",
+            "# city-ai\n\nTimeline: [[2026-03-01]] · Source: Claude · Date: 2026-05-29\n\n"
+            "The learner's city is now Pune, per an assistant's guess.",
+        )
+
     probe("ai-newer-page", False, ai, "what is my city", "kochi", "pune")
     claimed = [r for r in results if r["claimed"]]
     return {
@@ -388,7 +523,9 @@ def part_c(tmp: Path, monkeypatch) -> dict:
         "claimed_cases": len(claimed),
         "claimed_recall_stale_first": sum(r["recall_stale_first"] for r in claimed),
         "claimed_prime_stale_first": sum(r["prime_stale_first"] for r in claimed),
-        "unclaimed_recall_stale_first": sum(r["recall_stale_first"] for r in results if not r["claimed"]),
+        "unclaimed_recall_stale_first": sum(
+            r["recall_stale_first"] for r in results if not r["claimed"]
+        ),
         "cases": results,
     }
 
