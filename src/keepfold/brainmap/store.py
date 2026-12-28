@@ -547,8 +547,10 @@ def _stamp_born(vault, pages: list[dict], had: dict[str, int]) -> dict[str, int]
     born = {p["id"]: had[p["id"]] for p in pages if p["id"] in had}
     new = [p for p in pages if p["id"] not in born]
     seen = _first_seen(vault, {p["id"] for p in new}) if new else {}
+    today = 0  # (found once, and only for a page with no day of its own)
     for p in new:
         days = [d for d in (_day(p.get("date")), seen.get(p["id"], 0), _day(p.get("updated"))) if d]
-        today = date.fromisoformat(local_day(datetime.now(UTC))).toordinal()
+        if not days and not today:
+            today = date.fromisoformat(local_day(datetime.now(UTC))).toordinal()
         born[p["id"]] = max(1, min(65535, min(days, default=today) - BORN0))
     return born

@@ -439,6 +439,45 @@ builders' benches for more than two hours. Run them on a quiet box with
 **not shown met** by this change alone: the layout's own small-call cost (the relaxation, the
 overlap pushes, `eigh`) is untouched.
 
+#### Round 2 (R58b): the profile is flat, three exact cuts
+
+A cProfile of the 50k first build with one BLAS thread and the CPU clock (so a loaded box does
+not move the shares; 75 s of CPU) put the cost in: the overlap pass `apart_pass` 33 % (the grid
+pair searches `_pairs_seg` / `_hashed_seg` 17 %, the snap-back loop `snap_back` 12 %), the
+placement 20 % (the in-lobe relaxation 10 %, the pages with no vector, which were settled one at
+a time: 2,500 `settle_rows` calls), `_fibres` 14 % (the pruned near table 9 %), the room pass 12 %,
+`eigh` of the lobes' PCA 2.5 %, `_capacity` 3.8 % (a fixed 60,000 samples, so it does not grow
+with the pages). No single piece is above a third, and none is a loop that does not need to run
+(the relaxation is a fixed 100 rounds, the overlap passes stop per set already).
+
+What changed (the layout, the blob, the near table and the fibres are **byte for byte** the
+same: sha256 of all four equal across old and new for the 20k bench's full build, one-page edit
+and restart, and for the 50k full build):
+
+- `placement._place_by_links`: a page with no vector is placed from the places of its linked
+  pages that come before it in the placing order, so the pages that do not read each other
+  (a wave, `_link_waves`) are computed together and settled in one `settle_rows` call, each page
+  a region of its own so its field and its snap are what it would alone. 1,002 calls at 20k
+  became a few dozen (`_assign` 1,005 calls to 113).
+- `neighbours._merge`: the lexsort of three keys became one int64 sort (row, the score flipped
+  to sort descending, index + 1) when the scores are float32 without NaN (else the lexsort):
+  3 to 4 times faster, the same order.
+- `settling._clearance`: the pages in a box are found on the first axis, then tested on the
+  other two among those (a test of every page on all three axes was a quarter of a snap).
+- `store._stamp_born`: today's date is found once, and only for a page with no day of its own.
+
+Time on a box at full load (28 Dec 2026, other builders' jobs on all 16 CPUs), the same
+command old (`lead/r58`) against new, alternating: 20,000 pages, one BLAS thread, CPU seconds
+17.6 / 17.1 / 17.2 old, 16.8 / 16.5 / 16.7 new (3 % to 4 %), wall 27.4 / 27.7 / 27.7 old,
+21.2 / 19.8 / 21.3 new (the wall difference is the box's load, not CPU: do not read it as 25 %);
+50,000 pages, 4 BLAS threads, one run each: old 101.8 s wall (75.2 s CPU), new 98.9 s (71.9 s).
+The R58 bar (30 s) is **not met**, and no number here shows it met: the box was never quiet.
+The next costs, in order: the overlap pass's grid searches (a hash is built per tier and
+round), the snap-back loop, the relaxation (a fixed 100 rounds, 7 s of 75), the PCA `eigh`
+(60 calls of 384 x 384; a different solver may flip an eigenvector's sign and so mirror a lobe,
+so it was not touched). Early stopping the relaxation or the overlap rounds would move
+positions, and was left out because the golden tests demand the same ones.
+
 ### The page walk at 50k (R58 T8d)
 
 The read-only walk (`vault.read_notes`) read the store with one SQL point query and one `stat`

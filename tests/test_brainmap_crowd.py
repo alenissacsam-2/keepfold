@@ -5,7 +5,7 @@ for searches; below CROWD_MIN the layout is the old one."""
 import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from test_brainmap import _arr, _brain, _overlaps, made  # noqa: F401
+from test_brainmap import _arr, _brain, _note, _overlaps, _write_vectors, _xyz, made  # noqa: F401
 
 from keepfold import brainmap
 from keepfold.semantic import CACHE
@@ -101,3 +101,38 @@ def test_below_the_crowd_none_of_it_runs(made, monkeypatch):  # noqa: F811
     # the same spots a scan of every sample gave; the clearest-spot search of a crowd stays out)
     monkeypatch.setattr(brainmap, "_clearest", lambda *a, **k: 1 / 0)
     assert _brain(root, relayout=True)["nodes"] == want
+
+
+def test_link_waves_cut_the_order_so_a_wave_never_reads_its_own_pages():
+    """R58b: a page's wave is one after its latest earlier linked page's; waves keep the order."""
+
+    class T:
+        nbrs = [[1], [0, 2], [1], [5], [], [3]]  # a chain 0-1-2, a pair 3-5, a loner 4
+
+    order = [0, 1, 2, 3, 4, 5]
+    waves = brainmap.placement._link_waves(T, order)
+    assert waves == [[0, 3, 4], [1, 5], [2]]
+    assert sorted(r for w in waves for r in w) == order
+    assert brainmap.placement._link_waves(T, [2, 1, 0]) == [[2], [1], [0]]  # the order rules
+    assert brainmap.placement._link_waves(T, []) == []
+
+
+def test_pages_without_vectors_land_where_one_at_a_time_puts_them(made, monkeypatch):  # noqa: F811
+    """R58b: pages with no vector, linked in chains, are placed a wave at a time: the same
+    positions as one page after another."""
+    root, vecs = made
+    for k in range(3):
+        for i in range(1, 30):  # p-k-i links p-k-(i-1): chains of pages, two in three vectorless
+            _note(
+                root,
+                "notes",
+                f"p-{k}-{i:02d}",
+                {"kind": "note", "related": f'["[[hub-{k}]]", "[[p-{k}-{i - 1:02d}]]"]'},
+            )
+    keep = {i: v for i, v in vecs.items() if not (i.startswith("p-") and int(i[-2:]) % 3)}
+    (root / CACHE).unlink()
+    _write_vectors(root, keep)
+    waves = _xyz(_brain(root, relayout=True))
+    monkeypatch.setattr(brainmap.placement, "_link_waves", lambda t, order: [[r] for r in order])
+    alone = _xyz(_brain(root, relayout=True))
+    assert waves == alone
