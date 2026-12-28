@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 # to `cascade.names` (`cascade._NOT_NAME`, and those of the Latin packs: a pack edit changes the
 # keys, and FOLDS does not hash this table) make `meta.graph_rule`; a mismatch clears `ment` and
 # fills it again.
-RULE = "8"
+RULE = "9"
 DF_CAP = 50  # a key held by more visible pages than this is a hub and gives no neighbour
 INLINE = 64  # pending pages `ensure` fills before it returns (~300 ms); more go to a thread
 BATCH = 100  # pages per write transaction of a fill
