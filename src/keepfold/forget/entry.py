@@ -286,7 +286,7 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
         gone[:] = got
         return new
 
-    vault.update_text(path, change)
+    vault.update_text(path, change, scan=False)  # it only removes a line
     hashes = {review.text_hash(r["text"]) for r in gone} | {
         review.line_hash(r["line"]) for r in gone
     }

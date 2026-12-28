@@ -312,7 +312,7 @@ def _sweep_page(vault: Vault, p: Path, pat: Matcher, plan: list | None = None) -
     if plan is not None:
         scrub._would(plan, "pages", p, 1)
         return True
-    return vault.update_text(p, change)
+    return vault.update_text(p, change, scan=False)  # it only removes text
 
 
 def _sweep_json(vault: Vault, p: Path, pat, hashes, needles, *, plan: list | None = None) -> bool:

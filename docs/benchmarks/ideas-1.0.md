@@ -456,3 +456,41 @@ test_fold_kinds.py and test_replay_cache.py were run (clean: 172 passed, 2 skipp
 Bar (all three caught): met after adding one test. It fails on M3 and passes on clean code.
 
 ```diff
+## L21 (X7.4): forget 5 real pages on a copy of a real vault
+
+Counts only; no page text, title or id is recorded. The copy held 6,421 indexed pages (about 350 MB), made
+without browse/, private/, raw/, the capture inbox or .git, with its own index rebuilt first. Keepfold ran with
+`Path.home` pointed at a temp app home, so the real app home and the real vault were never opened for writing.
+Each page: `forget --dry-run`, `forget --yes`, `verify-forgotten --stdin` for a distinctive string of the
+page (40 characters, or the name for the person), then an independent raw-byte grep (case-folded) and a SQL
+`LIKE` over every column of every table of every SQLite file in the copy and the app home.
+
+Bar: 0 leftover copies outside what the receipt says Keepfold cannot reach. Result: FAIL before the fix
+(1 bug), PASS after it.
+
+| Kind | Copies before (raw / SQL) | Forget | Leftover raw / SQL after | Where the leftover is |
+|---|---|---|---|---|
+| note | 9 / 3 | 1st try: aborted, `secret_detected`; after fix: ok | 0 / 0 | none |
+| decision | 7 / 3 | ok | 0 / 0 | none |
+| chat | 4 / 3 | ok | 0 / 0 | none |
+| person (name) | 39 / 9 | ok | 0 / 0 | none |
+| resource | 9 / 5 | ok | 2 / 2 | 1 user-written note that links it (named in the receipt's "pages that still mention it", by design) and that note's index row |
+
+Places checked per page: the vault folder (about 6,860 files) and the app home, the index database (pages,
+nodes, edges, FTS), the vector databases, the chat-import database, the brain caches, the backups folder, the
+event logs, the proposals folder, and the zip backup; plus the receipt's own list of places it cannot reach
+(git history, OS backups, sync history, other apps' copies, raw exports): 5 of 5 pages named them.
+
+- Leftovers by place, excluding the by-design mention above: 0.
+- Bug found and fixed: a forget rewrites Keepfold's own pages (index.md, sessions, backups of the old
+  dashboard, chat pages) through `Vault.update_text`, which ran the secret scan on the new text. A page that
+  already held a key-like string made the redaction fail with `secret_detected`; the forget stopped after the
+  page was deleted and before the events, caches and index were swept. Fix: `update_text(..., scan=False)` for
+  the three forget paths that only remove text (`forget/sweep.py`, `forget/entry.py` claim drop,
+  `forget/resweep.py`). Test: `tests/test_forget.py::test_a_forget_redacts_an_own_page_that_already_holds_a_key_like_string`
+  (fails without the fix, passes with it).
+- Not a leak, but note: `verify-forgotten` exits 1 when every word of a multi-word string is still a term in
+  the full-text index, even when no copy of the string exists (4 of 5 strings: ordinary words that other pages
+  also use). The report says "index terms", and the raw and SQL checks found 0 copies.
+- First measuring attempts were discarded: a person line and a chat line shared with other pages are not
+  distinctive, so the person was redone with the name and the chat with a string unique in the copy.
