@@ -736,3 +736,26 @@ event logs, the proposals folder, and the zip backup; plus the receipt's own lis
   also use). The report says "index terms", and the raw and SQL checks found 0 copies.
 - First measuring attempts were discarded: a person line and a chat line shared with other pages are not
   distinctive, so the person was redone with the name and the chat with a string unique in the copy.
+
+## L34 (B11): sync snapshot size and time on a big synthetic vault: INFO, no flag tripped
+
+Bar: none numeric in the source (IDEAS-B row 11, "one bench run"). Pre-registered flags in
+`docs/benchmarks/prereg/L34.md`: full snapshot at 20,000 pages over 200 MB or over 60 s; incremental after
+50 edits over 1 MB. Script: `scripts/bench_sync_snapshot.py` (run with the Idle priority, one process,
+synthetic data only, sandboxed homes and file credential store).
+
+| pages | events | snapshot (new device, approve) | snapshot bytes | approve s (flush + snapshot) | incremental bytes (50 edits) | incremental bundles | incremental s |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 5,000 | 3,600 | full | 3,808,152 (3.6 MiB) | 10.2 | 25,665 (25 KB) | 1 | 0.65 |
+| 20,000 | 3,600 | full | 15,036,783 (14.3 MiB) | 38.5 | 25,842 (25 KB) | 1 | 1.3 |
+
+- Flags: none. 20k snapshot is 15 MB (bar 200 MB) and 38.5 s (bar 60 s); the incremental after 50 edits
+  is 25.8 KB (bar 1 MB).
+- Not in the timings: generating the vault (26 s at 5k, 154 s at 20k) and appending the 3,600 events
+  (142 to 196 s, one fsynced append each).
+- Limits: the events are all stamped with the run day (EventLog sets `day`), so the six-month spread is not
+  reproduced; event bytes are small next to pages, so this should not move the size much. Edits are
+  appended-line changes to the first 50 pages, so the incremental bundle holds 50 pages plus no events. A
+  single run per size; no repeat for spread.
+- Reading: the snapshot is about 0.75 KB a page compressed and sealed at 20k; the approve time is dominated
+  by the vault backup, and the flush round before it sends one 76 KB bundle.
