@@ -439,3 +439,20 @@ Question: do any hi/ml/zh bench questions get zero hits today because FTS5 misse
 Measurement (`scripts/exp_trigram.py`, words-only recall as the bm25 arm, limit 10, the 692 questions of `tests/fixtures/bench/questions.jsonl`, 566 with an answer). Zero-hit answerable questions: 1 in all languages (`q-te-06`, Telugu), none in hi, ml or zh, and that one has no 1-2 character term. Zero-hit questions with a short term: 0. For scale, 355 of 692 questions do hold a 1-2 character word; all still reach the index, because the query builder already uses a prefix term for each word and Han runs go through bigrams (one-character run as a bigram prefix).
 
 Result: INFO, 0 against the stop line of 5. No pre-registration, no net, no index growth (0%), nothing built; only the script and this note are kept.
+
+## L14 (X7.2): mutation test of the incremental level folds
+
+The levels fold resumes through `foldcache.get` (warm state, checkpoint, disk slot). Three
+incremental-path bugs were injected one at a time into `src/keepfold/foldcache.py` (never
+committed), then tests/test_foldcache.py, test_fold_disk.py, test_levels_resume.py,
+test_fold_kinds.py and test_replay_cache.py were run (clean: 172 passed, 2 skipped).
+
+| # | Mutation | Existing suite | After |
+|---|----------|----------------|-------|
+| M1 | cached event offset off by one | caught (`test_resumable_equals_full_fold_over_a_rebuild`) | caught |
+| M2 | delta path drops `void` events | caught (same test, self-check mismatch) | caught |
+| M3 | stale cache: warm resume without the id-digest check | NOT caught (172 passed) | caught by the new `test_a_rewritten_prefix_with_a_trusting_token_still_refolds` |
+
+Bar (all three caught): met after adding one test. It fails on M3 and passes on clean code.
+
+```diff
