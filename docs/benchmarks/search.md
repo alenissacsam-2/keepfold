@@ -424,6 +424,67 @@ Provenance: code on branch `lead/s18`; driver `scripts/s18_arms.py`, arms `scrip
 - *The cold-start fill moved off the query path (28 Dec).* What the 46 s was: `graph.ensure` (the name-key fill, `cascade.names` per page into `ment`) that the entity pair called on the first query; the `off` arm never calls it (`recall` has no entity slot), so only the entity arm started the fill thread inside the query, which shares the GIL with the query. Now the pair asks `graph.ready(index)`: up to `INLINE` pending pages are filled inline (all of them with `FILL_LATER` off, so the tests are as before), otherwise it returns False at once and the pair runs without partners, which is exactly `PAIR_ARM = "top"` for that query; a store of `BG_SCAN_PAGES` or more gets its keys from the scan thread (`index_store/scanner.py`, `graph.step`: one batch per step, between scans, never while a tool call runs; incremental by page generation as before), a smaller store from `fill_later` as before. Once the table is ready the results are the entity arm's, unchanged (`tests/test_pair_cover.py`, `test_index_parity.py`, the bench-none golden). Cold first `recall`, 50,000 pages, fresh process, name keys unfilled, 3 per arm, interleaved, **the box heavily loaded (5x slower than the 9 s of an idle run), so relative only**: before (ensure on the query path) 38.3, 44.7, 55.9 s, median 44.7; after 30.4, 44.3, 45.9 s, median 44.3; `off` 43.1, 72.8, 36.1 s, median 43.1. After is within the spread of `off`; the earlier idle-box runs read before 11.9 to 13.1 s against off 7.5 to 8.9 s. In the harness the scan thread also fills while the vectors load (before the first query), which is the idle time it is meant for.
 - Also fixed: `keyword_arm.term_sets` read its one-query slot twice, so a thread could get another query's sets; it reads once now (`tests/test_pair_cover.py`).
 
+## E1.3, 28 Dec 2026: MDL topic-shift chunks, verdict: fails, today's chunker stays (script only)
+
+Pre-registered in [prereg/E1-3.md](prereg/E1-3.md) (`7abf63ab`, amendment `30503285`, both before a
+fit or held-out score was read). Script: `scripts/bench_mdl_chunks.py` (the chunker swap is in the
+script; no product code was written, so nothing needs removing). Arm `mdl:<lam>`: chunk 0 as today;
+the rest of the body is cut by a dynamic program that minimises the unigram code length of the
+chunks plus a parameter cost plus `lam` bits per chunk, chunks of 400 to 1,400 characters, no
+overlap.
+
+The 116-question bench cannot test this: its longest document is 352 characters and chunk 0 holds
+1,500, so no document has a second chunk and every chunker gives the same ranks. The test is
+LongMemEval-S through its own flow (one vault per question, chats imported, every chunk embedded by
+Fast, the shipped search), 16 questions per split (the `dev` and `held` halves by sha256 parity,
+stratified sample, the 30 no-answer questions left out; 16 not 40 because one question-arm takes
+about a minute), plus `lint --findability`'s probe (the first 20 words of a page's second chunk as
+a recall query: is the page in the top 3?) over the pages that have a second chunk.
+
+Fit (`dev`, 558 probe pages):
+
+| arm | findable | chunks | chunk characters | R_any@10 diff | nDCG@10 diff |
+|---|---|---|---|---|---|
+| base | 0.987 (551/558) | 1,585 | 1,822,689 | | |
+| mdl:20 | 0.989 (552/558) | 1,982 | 1,818,156 | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| mdl:60 | 0.989 (552/558) | 1,808 | 1,797,713 | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| mdl:150 | 0.987 (551/558) | 1,475 | 1,757,796 | 0.0000 [0.0000, 0.0000] | +0.0011 [0.0000, +0.0034] |
+
+`mdl:20` and `mdl:60` tie on fit findability; the prereg did not say how to break a tie. I took
+`mdl:60`, the cheaper one (fewer chunks, 1,808 against 1,982), and say so here. The embedding cost
+(chunk characters) is 0.99 times today's, far under the 3x bar; the chunk count is 14% higher.
+
+Held-out (`held`, 554 probe pages, read once, `base` and `mdl:60`):
+
+| arm | findable | chunks | chunk characters | R_any@10 diff | nDCG@10 diff |
+|---|---|---|---|---|---|
+| base | 0.980 (543/554) | 1,575 | 1,825,016 | | |
+| mdl:60 | 0.980 (543/554) | 1,801 | 1,795,526 | 0.0000 [0.0000, 0.0000] | -0.0020 [-0.0061, 0.0000] |
+
+| bar (held-out, `mdl:60`) | result | pass |
+|---|---|---|
+| relative findability gain >= +5% | 0.0% (543 vs 543 found) | FAIL |
+| chunk characters ratio <= 3 | 0.98 | pass |
+| R_any@10 diff LB >= -0.01 | 0.0000 | pass |
+
+Verdict: E1.3 fails its bar (the plan's kill: findability gain under 5%). The ceiling explains it:
+today's chunker already finds 98.7% (fit) and 98.0% (held-out) of the probes, so even a perfect
+chunker could gain at most about 1.3% to 2.0% relative, under the 5% bar, and the arm's measured gain
+is 0.2% on fit and 0% on held-out. The question-level intervals on search quality are all 0 or
+within 0.006 of it: the chunk boundaries do not change what the search returns. Timing: index
+seconds were 756 against 625 to 633 on fit and 792 against 1,254 on held-out, which says only that
+the box was loaded by other builders (relative figures, no claim). The
+test is underpowered for a small gain (16 questions) but cannot be rescued by power: the base is at
+the ceiling.
+
+"Hub residuals" (the row's second half) has no definition in the plan or the design notes: not
+built, not tested. Nothing is merged; the script stays so a harder corpus (pages where today's
+chunker finds under 90% of the probes) can reuse it.
+
+Limits: Fast (`bge-small`) only; the findability probe is defined by each arm's own second chunk,
+so the two arms probe different text; LongMemEval pages hold the user's turns only; 16 questions per
+split.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
