@@ -58,6 +58,7 @@ async def _ask_click(
     A retire (the line to retire is `target`) is asked whether or not the model says
     `user_confirmed`. The dialog shows the whole line, so nothing hides past a cut; a core line
     over patch.CORE_LINE gets no dialog, since keepfold_patch refuses it."""
+    # ty: ignore[missing-attribute] -- build_server sets `keepfold` on the server (mcp_server.py)
     core = ctx.mcp_server.keepfold
     cap = getattr(ctx.client_capabilities, "elicitation", None)
     if not (

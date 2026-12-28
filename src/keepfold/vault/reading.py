@@ -10,6 +10,7 @@ import re
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from ruamel.yaml.comments import CommentedMap
 
@@ -76,7 +77,8 @@ def _store_lookup(root: Path, con):
 
     The rows of one kind come in one query (`index_ro.page_rows`), when the first page of that
     kind asks; a walk goes kind by kind, so only the latest kind's rows are held."""
-    prefix, held = str(root) + os.sep, {"kind": None, "rows": {}}
+    prefix = str(root) + os.sep
+    held: dict[str, Any] = {"kind": None, "rows": {}}
 
     def look(path: Path, kind: str, stat) -> Note | None:
         try:

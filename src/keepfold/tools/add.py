@@ -842,7 +842,10 @@ class AddTools(SyllabusTools):
         fields = _checked_cues(fields)  # only a loop or decision may hold `cues` (ADD_FIELDS)
         if kind == "decision":  # follow up REVIEW_DAYS after the decision
             _check_options(fields)
-            review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)
+            decided = loops.parse_day(fields["date"])
+            if decided is None:  # the date check above passed it, so it parses
+                raise invalid("date must be a date like 2026-11-30.")
+            review_day = decided + timedelta(days=loops.REVIEW_DAYS)
             fields.setdefault("review_on", review_day.isoformat())
         _check_series(fields)
         _link_forms(fields)

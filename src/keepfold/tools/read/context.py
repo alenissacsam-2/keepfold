@@ -45,7 +45,7 @@ class _Context:
 
     put: Callable[..., None]
     left: list[int]  # the characters still free, in a one-item list the writer updates
-    claims_served: list = field(default_factory=list)  # the claim lines already served
+    claims_served: dict = field(default_factory=dict)  # the claim lines already served
     mute: set[str] = field(default_factory=set)  # pages the owner's X-ray mutes
     served: dict[str, list[str]] = field(default_factory=dict)
     trimmed: dict[str, list[str]] = field(default_factory=dict)

@@ -121,7 +121,8 @@ def _new_ground(core, xr: dict, chat: str | None) -> bool:
 
 def _touched_ids(e: dict) -> list:
     """The page ids one event names: the page of a `change`, the ids of a `touch` log."""
-    p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+    payload = e.get("payload")
+    p = payload if isinstance(payload, dict) else {}
     c = p.get("change") if e.get("kind") == "change" else None
     if isinstance(c, dict):
         return [c.get("id")]

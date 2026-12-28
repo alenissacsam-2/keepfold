@@ -34,7 +34,7 @@ def _same(a: dict, b: dict, wa: frozenset[str], wb: frozenset[str]) -> bool:
     return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= SAME
 
 
-def _day(h: dict, notes: dict) -> str:
+def _day(h: dict, notes: Mapping[str, dict]) -> str:
     n = notes[h["id"]]
     return page_date(h["id"], n["fields"], n["body"])
 
@@ -45,7 +45,7 @@ def note(h: dict) -> str:
     return f" (+{n} cop{'y' if n == 1 else 'ies'})" if n else ""
 
 
-def _groups(hits: list[dict], notes: dict) -> list[list[dict]]:
+def _groups(hits: list[dict], notes: Mapping[str, dict]) -> list[list[dict]]:
     """`hits` in rank order, grouped: a hit joins the first group whose first page it copies. A
     hit of a page the index lacks, or a me/ page (a fact line the user wrote), stands alone."""
     groups: list[list[dict]] = []
@@ -54,18 +54,22 @@ def _groups(hits: list[dict], notes: dict) -> list[list[dict]]:
         n = notes.get(h["id"])
         w = _words(n) if n and n["kind"] != "me" else None
         at = next(
-            (k for k, f in enumerate(firsts) if f and w is not None and _same(f[0], n, f[1], w)),
+            (
+                k
+                for k, f in enumerate(firsts)
+                if f and n and w is not None and _same(f[0], n, f[1], w)
+            ),
             None,
         )
         if at is None:
             groups.append([h])
-            firsts.append((n, w) if w is not None else None)
+            firsts.append((n, w) if n and w is not None else None)
         else:
             groups[at].append(h)
     return groups
 
 
-def _newest(group: list[dict], notes: dict, tag: bool) -> dict:
+def _newest(group: list[dict], notes: Mapping[str, dict], tag: bool) -> dict:
     """The newest page of a group (the best-ranked of equals), with its `copies` count."""
     top = {**max(group, key=lambda h: _day(h, notes)), "copies": len(group) - 1}
     if tag:

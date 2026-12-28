@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     class ToolHost(_Served):
         """`Served` plus the signatures of the peer mixins' methods that mixins call."""
 
+        _prime_capture: bool  # set by `prime_blocks.put_capture`, read by the prime cache
+
         def keepfold_add(
             self,
             kind: AddKind,
