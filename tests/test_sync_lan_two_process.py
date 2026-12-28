@@ -121,16 +121,12 @@ def test_a_third_device_pairs_over_the_connection_and_is_refused_once_revoked(wo
     assert not (folder_c / relay.LIST_FILE).exists()
     assert peer.cmd("window") == "OK"
     with dev_c.on():
-        client.guest_fetch("127.0.0.1", peer.port, key, folder_c)  # the list, nothing else yet
+        asked = client.guest_pair("127.0.0.1", peer.port, key, "Phone 2", folder_c)
         assert (folder_c / relay.LIST_FILE).is_file()
-        b_kid = dk.devices(w.vault("b"))[1]["kid"]
-        asked = pairing.request(folder_c, "Phone 2", b_kid)
-        pending = relay.pending_path(folder_c, asked["entry"]["kid"]).read_bytes()
-        shown_c = client.guest_request("127.0.0.1", peer.port, key, pending)
-    kid_c = asked["entry"]["kid"]
+    kid_c, shown_c = asked["entry"]["kid"], asked["code"]
     assert len(shown_c) == 6 and shown_c.isdigit()
     assert peer.cmd(f"code {kid_c}") == f"CODE {shown_c}"  # both screens show the same session code
-    assert peer.cmd(f"approve {kid_c} {asked['code']}") == "OK"
+    assert peer.cmd(f"approve {kid_c} {shown_c}") == "OK"  # the code of that session, typed there
     with dev_c.on():
         client.guest_fetch("127.0.0.1", peer.port, key, folder_c)
         assert (folder_c / kid_c / "snapshot.age").is_file()
@@ -154,3 +150,33 @@ def test_a_stranger_with_no_device_key_gets_nothing(world):
         except OSError:
             data = b""
     assert len(data) in (0, 32 + 16 + 16 + 64 + 16)  # at most the responder's own M2, never a file
+
+
+def test_the_pair_command_joins_a_new_computer_over_the_window(world, tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+    from keepfold.cli import devices as cli_devices
+
+    w, peer, _, a_ev, _ = world
+    with w.on("a"):  # B's relay now holds the device list
+        client.sync_peers(w.vault("a"), folder=w.relay, addrs=[peer.addr])
+    assert wait_for(lambda: a_ev in event_ids(w.paths["b"]))
+    assert peer.cmd("idle") == "OK"
+    monkeypatch.setattr(cli_devices, "LAN_POLL", 2.0)  # a window lets a guest in 20 times
+    assert peer.cmd("window") == "OK"
+    approved = {}
+    helper = threading.Thread(target=lambda: approved.update(ok=peer.cmd("approve-any")))
+    helper.start()  # the person on the first computer, typing the code both screens show
+    dev_c, vault_c = Device(tmp_path / "homeC"), tmp_path / "vaultC"
+    with dev_c.on():
+        shown = CliRunner().invoke(
+            app,
+            ["devices", "pair", "--lan", "--host", peer.addr, "--into", str(vault_c)]
+            + ["--name", "Phone 3", "--wait", "120"],
+        )
+        helper.join(90)
+        assert shown.exit_code == 0, shown.output
+        assert "Code: " in shown.output and "vault restored to" in shown.output, shown.output
+        assert approved == {"ok": "OK"}
+        assert len(dk.devices(Vault(vault_c))) == 3

@@ -317,27 +317,192 @@ def sync_serve_cmd(
     server.serve_forever(v, port)
 
 
+LAN_POLL = 15  # seconds between a new computer's looks for its approval ...
+LAN_LOOKS = 17  # ... and how many it makes: a window lets a guest in 20 times, one went to the ask
+
+
+@devices_app.command("pair-window")
+@cli_command
+def devices_pair_window_cmd(
+    minutes: Annotated[
+        int, typer.Option("--minutes", min=1, max=60, help="How long the window stays open.")
+    ] = 10,
+    port: Annotated[int | None, typer.Option("--port", help="The port (default: 47616).")] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """On the FIRST computer: let a new computer on this network ask to join.
+
+    Listens for the length of the window (the app's own listener, when it runs, has the same
+    window on its Devices page). Same-network sync stays as it was set by `keepfold sync lan`.
+    Keep this running until the new computer has joined."""
+    from keepfold import devicekeys, egress
+    from keepfold.sync.lan import server
+    from keepfold.vault import invalid
+
+    v = open_vault(vault)
+    if not egress.allowed(server.MODULE, stamp=True):
+        raise invalid("Network features are off (Local model only), so this cannot listen.")
+    try:
+        live = server.Server(v, port=port, pair_discovery=True).start()
+    except OSError:
+        raise invalid(
+            "This computer already listens on that port (the app, or `keepfold sync serve`). Open "
+            "the window from the app's Devices page, or stop that listener first."
+        ) from None
+    live.open_pair_window(minutes * 60)
+    typer.echo(f"This computer's ID: {devicekeys.label(live.me)}  (port {live.port})")
+    typer.echo(
+        f"Open for {minutes} minutes. On the new computer run `keepfold devices pair --lan "
+        "--into <empty folder>`, and pick this ID. Ctrl-C closes it."
+    )
+    if not server.settings().listen:
+        typer.echo(
+            "Same-network sync is off here (`keepfold sync lan on` turns it on), so this computer "
+            "listens only while the window is open."
+        )
+    seen: set[str] = set()
+    end = time.monotonic() + minutes * 60
+    try:
+        while time.monotonic() < end:
+            for kid in set(live.guest_codes) - seen:
+                seen.add(kid)
+                typer.echo(
+                    f"A computer (ID {devicekeys.short_kid(kid)}) asked to join. Run `keepfold "
+                    "devices approve` here and type the code the new computer shows."
+                )
+            time.sleep(POLL_SECONDS)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        live.stop()
+
+
+def _lan_target(host: str | None) -> tuple[str, int]:
+    """The (address, port) of the computer to pair with: the typed one, or the one found by
+    discovery (the person picks by the ID the first computer shows)."""
+    from keepfold.sync.lan import client, discover
+    from keepfold.sync.lan import server as srv
+    from keepfold.vault import invalid
+
+    if host:
+        return client.parse_hostport(host)
+    found = discover.find_pair_windows(srv.settings().port)
+    if not found:
+        raise invalid(
+            "No computer with an open pairing window answered. On the first computer run "
+            "`keepfold devices pair-window` (or open it in the app), then try again; or give its "
+            "address with --host."
+        )
+    for i, (addr, port, label) in enumerate(found, 1):
+        typer.echo(f"{i}. ID {label}  {client.format_hostport(addr, port)}")
+    if len(found) == 1:
+        pick = 1
+    else:
+        pick = typer.prompt("Which one shows its ID on its screen? Number", type=int)
+    if not 1 <= pick <= len(found):
+        raise invalid("That is not one of the computers listed.")
+    addr, port, _ = found[pick - 1]
+    return addr, port
+
+
+def _pair_lan(host: str | None, into: Path | None, name: str | None, wait: int) -> None:
+    """`devices pair --lan`: ask, show the session code, wait for the approval over the same
+    window, then join into `into` (what `devices join` does for a folder)."""
+    import shutil
+
+    from keepfold import devicekeys, taint
+    from keepfold.sync import pairing, transports
+    from keepfold.sync.lan import client
+    from keepfold.sync.lan.channel import ChannelError
+    from keepfold.vault import Vault, invalid
+
+    if into is None:
+        raise invalid("Give --into, a new or empty folder for the vault.")
+    address, port = _lan_target(host)
+    key = devicekeys.own_sign_key()
+    stage = Path.home() / ".keepfold" / "sync" / "lan-join"
+    shutil.rmtree(stage, ignore_errors=True)
+    try:
+        asked = client.guest_pair(address, port, key, _name(name), stage)
+    except ChannelError as e:
+        raise invalid(
+            f"The other computer closed the connection ({e.code}). Its pairing window may be "
+            "shut, or someone else is pairing; wait a few seconds and try again."
+        ) from None
+    who, kid = asked["approver"], asked["entry"]["kid"]
+    typer.echo(f"This computer's ID: {devicekeys.short_kid(kid)}")
+    typer.echo(f"Connected to {who['name']}, ID {devicekeys.label(who['kid'])}. Check that ID.")
+    typer.echo(f"Code: {asked['code']}")
+    typer.echo(f"Type this code only on {who['name']}, in `keepfold devices approve`.")
+    deadline, looks = time.monotonic() + wait, 1
+    while f"{kid}/snapshot.sig" not in _lan_fetch(address, port, key, stage):
+        looks += 1
+        if time.monotonic() >= deadline or looks > LAN_LOOKS:
+            raise invalid(
+                f"{who['name']} has not approved this computer yet. Start again when it is "
+                "ready: `keepfold devices pair --lan`."
+            )
+        time.sleep(LAN_POLL)
+    dest = pairing.join(stage, into)
+    shutil.rmtree(stage, ignore_errors=True)
+    where = transports.default_relay(devicekeys.devices(Vault(dest))[0]["kid"])
+    where.mkdir(parents=True, exist_ok=True)
+    taint.write_config(lambda cfg: {"sync": {**(cfg.get("sync") or {}), "folder": str(where)}})
+    client.remember_peer(who["kid"], client.format_hostport(address, port))
+    _set_lan(discover=True)
+    typer.echo(f"vault restored to {dest}\nNext: run `keepfold setup --vault {dest}`.")
+
+
+def _lan_fetch(address: str, port: int, key, stage: Path) -> list[str]:
+    """One look at the first computer: what arrived for this computer, or nothing when it was not
+    reachable this time (a gap of 3 s between looks, a window that shut)."""
+    from keepfold.sync.lan import client
+    from keepfold.sync.lan.channel import ChannelError
+
+    try:
+        return client.guest_fetch(address, port, key, stage)
+    except ChannelError, OSError:
+        return []
+
+
 @devices_app.command("pair")
 @cli_command
 def devices_pair_cmd(
     folder: Annotated[
-        Path, typer.Option("--folder", help="The same sync folder, on this computer.")
-    ],
+        Path | None, typer.Option("--folder", help="The same sync folder, on this computer.")
+    ] = None,
     name: NameOpt = None,
     approver: Annotated[
         str | None, typer.Option("--approver", help="The id of the device that approves this one.")
     ] = None,
     wait: WaitOpt = 1800,
+    *,
+    lan: Annotated[
+        bool, typer.Option("--lan", help="Pair over this network with a computer's open window.")
+    ] = False,
+    host: Annotated[
+        str | None, typer.Option("--host", help="With --lan: its address, as host or host:port.")
+    ] = None,
+    into: Annotated[
+        Path | None, typer.Option("--into", help="With --lan: a new or empty folder for the vault.")
+    ] = None,
 ) -> None:
     """On the NEW computer: ask to join, wait for an answer, then show the code.
 
     Nothing is written to any vault. On the first computer run `keepfold devices approve`; when
     the code appears here, type it there (only there), wait for the folder to sync, then run
     `keepfold devices join`. Run this again before the code shows to keep waiting; after it
-    shows, running it again starts over."""
+    shows, running it again starts over. With --lan there is no folder: the first computer runs
+    `keepfold devices pair-window`, this one lists it, shows the code, and joins into --into once
+    the first computer has approved."""
     from keepfold import devicekeys
     from keepfold.sync import pairing, relay
 
+    if lan:
+        _pair_lan(host, into, name, wait)
+        return
+    if folder is None:
+        raise typer.BadParameter("give --folder (the sync folder), or --lan for this network")
     where = relay.check_folder(folder, None)
     asked = pairing.request(where, _name(name), approver)
     who = asked["approver"]["name"]

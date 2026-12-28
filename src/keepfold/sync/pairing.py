@@ -31,9 +31,16 @@ pending entry is only approved by the device it names, within half an hour, with
 matches, and it is removed once approved. The code is not a secret: it only works against the
 nonce this device kept.
 
+Over the same network (`keepfold.sync.lan`) the steps 3 and 4 do not exist: the new computer hands
+its request to the first one inside a LAN session, and the code is that session's own 6 digits
+(`Channel.sas`), which the listener records with the keys the guest proved in the handshake
+(`lan_bind`). `approve` then compares the typed code with that record alone, never with a folder
+code, and refuses an entry whose keys are not the proved ones (`approve_lan`).
+
 Local state, never trusted from the folder (and tests patch `Path.home`): the host's
 `~/.keepfold/pairing-attempts.json` (per kid the tries, the lock, and the stored challenge; the
-issue times for the cap) and the new device's `~/.keepfold/pairing-request.json`."""
+issue times for the cap), its `~/.keepfold/pairing-lan.json` (per guest kid the session code and
+keys of its last LAN session) and the new device's `~/.keepfold/pairing-request.json`."""
 
 from __future__ import annotations
 
@@ -258,7 +265,7 @@ def _reveal(folder: Path, kid: str, commit: str) -> bytes | None:
 def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
     """The devices waiting to be approved: `{kid, name, to, v, commit, ready}` for each valid
     pending entry; `v` is the request's version (2 is the only one that can be approved), `ready`
-    that its reveal has arrived."""
+    that its reveal has arrived (a guest of a LAN session is `lan` and always ready)."""
     now = now or time.time()
     out = []
     for kid in relay.pending_kids(folder):
@@ -266,7 +273,8 @@ def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
             p = _pending(folder, kid, now)
         except VaultError:
             continue
-        ready = p["commit"] is not None and _reveal(folder, kid, p["commit"]) is not None
+        lan = lan_bound(kid, now) is not None  # its code is the session's: nothing to wait for
+        ready = lan or (p["commit"] is not None and _reveal(folder, kid, p["commit"]) is not None)
         out.append(
             {
                 "kid": kid,
@@ -275,9 +283,54 @@ def waiting(folder: Path, *, now: float | None = None) -> list[dict]:
                 "v": p["v"],
                 "commit": p["commit"],
                 "ready": ready,
+                "lan": lan,
             }
         )
     return out
+
+
+def _lan_path() -> Path:
+    return Path.home() / ".keepfold" / "pairing-lan.json"
+
+
+def _lan_records() -> dict:
+    try:
+        doc = relay.loads(atomic.read_text(_lan_path()) or "{}")
+    except ValueError:
+        doc = {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def lan_bind(kid: str, code_: str, sign_pub: bytes, seal_pub: bytes, *, now: float | None = None):
+    """The LAN listener's record of guest `kid`'s session: the 6-digit code both screens show and
+    the keys the guest proved in the handshake. One record per guest, the last session's; the
+    listener runs in the app or in `keepfold sync serve`, `approve` in another process, so this is
+    a file of this computer's own."""
+    now = now or time.time()
+    keep = {
+        k: v
+        for k, v in _lan_records().items()
+        if isinstance(v, dict) and 0 <= now - float(v.get("at", 0)) <= PENDING_TTL
+    }
+    keep[kid] = {"code": code_, "sign_pub": sign_pub.hex(), "seal_pub": seal_pub.hex(), "at": now}
+    path = _lan_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic.replace(path, json.dumps(keep, sort_keys=True))
+
+
+def lan_bound(kid: str, now: float) -> dict | None:
+    """The fresh LAN session record of guest `kid` (`code`, `sign_pub`, `seal_pub`), or None."""
+    rec = _lan_records().get(kid)
+    try:
+        ok = isinstance(rec, dict) and 0 <= now - float(rec["at"]) <= PENDING_TTL
+        return {k: str(rec[k]) for k in ("code", "sign_pub", "seal_pub")} if ok else None
+    except KeyError, TypeError, ValueError:
+        return None
+
+
+def _lan_drop(kid: str) -> None:
+    rest = {k: v for k, v in _lan_records().items() if k != kid}
+    atomic.replace(_lan_path(), json.dumps(rest, sort_keys=True))
 
 
 def _tries_path() -> Path:
@@ -363,6 +416,8 @@ def challenge(vault: Vault, folder: Path, kid: str, *, now: float | None = None)
     now = now or time.time()
     me, pending = _for_me(vault, folder, kid, now)
     _require_unlocked(kid, now)
+    if lan_bound(kid, now) is not None:  # a LAN guest has no challenge: its code is the session's
+        return {"issued": False}
     tries, commit = _tries(), pending["commit"]
     if (cur := tries.get(kid) or {}).get("commit") == commit and _fresh(cur, now):
         return {"issued": False}
@@ -400,7 +455,8 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
     (which must open the commitment in its request), never against the folder's copy of the
     challenge. A wrong code is `pairing_code` and nothing is added; an entry for another device, an
     old one, a first-version one or a locked one is refused before the code is looked at;
-    `pairing_waiting` (no try counted) while the reveal has not arrived."""
+    `pairing_waiting` (no try counted) while the reveal has not arrived. A guest that came over the
+    LAN is approved by its session's code alone (`approve_lan`)."""
     now = now or time.time()
     me, pending = _for_me(vault, folder, kid, now)
     newest = pending["format"]  # None for a request from a Keepfold that did not send it
@@ -411,6 +467,8 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
             f"format {vault_n}. Update Keepfold on the new computer, then pair again."
         )
     _require_unlocked(kid, now)
+    if (bound := lan_bound(kid, now)) is not None:
+        return approve_lan(vault, folder, kid, code, bound=bound, pending=pending, me=me, now=now)
     stored = _stored(kid)
     if not stored.get("commit") or not _fresh(stored, now):
         raise _restart()
@@ -433,10 +491,48 @@ def approve(vault: Vault, folder: Path, kid: str, code: str, *, now: float | Non
         if e.code == "pairing_code":
             _fail(folder, kid, now)
         raise
+    return _finish(vault, folder, kid, record, entry=pending["entry"], me=me)
+
+
+def approve_lan(
+    vault: Vault,
+    folder: Path,
+    kid: str,
+    code_: str,
+    *,
+    bound: dict,
+    pending: dict,
+    me: str,
+    now: float,
+) -> dict:
+    """`approve` for a guest of a LAN session (`bound`: `lan_bind`'s record). The entry's keys must
+    be the ones the guest proved in that session's handshake (a different seal key would take the
+    copy of the vault), and the typed code must be that session's. A wrong code spends the session
+    (the guest asks again, and sees a new code) and counts as a try: five lock the guest like a
+    folder request. The folder's challenge and reveal play no part."""
+    entry = pending["entry"]
+    if (entry["sign_pub"], entry["seal_pub"]) != (bound["sign_pub"], bound["seal_pub"]):
+        _lan_drop(kid)
+        raise _restart("pairing_changed")
+    if not hmac.compare_digest(str(code_).strip().encode(), bound["code"].encode()):
+        _lan_drop(kid)
+        _fail(folder, kid, now)
+        raise VaultError(
+            "pairing_code",
+            "The code does not match the one on the other device, so nothing was added. Start "
+            "again on both devices.",
+        )
+    record = dk.add_entry(vault, entry)
+    _lan_drop(kid)
+    return _finish(vault, folder, kid, record, entry=entry, me=me)
+
+
+def _finish(vault: Vault, folder: Path, kid: str, record: dict, *, entry: dict, me: str) -> dict:
+    """The device is on the list: forget its tries, publish the list, send its copy."""
     _save_tries({k: v for k, v in _tries().items() if k != kid})
     relay.publish_list(folder, dk.list_records(vault))
     _flush(vault, folder, kid)
-    _send_snapshot(vault, folder, pending["entry"], me)
+    _send_snapshot(vault, folder, entry, me)
     _drop_files(folder, kid)
     return record
 

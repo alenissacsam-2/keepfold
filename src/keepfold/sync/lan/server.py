@@ -40,7 +40,7 @@ from keepfold import devicekeys as dk
 from keepfold import egress, taint
 from keepfold.vault import Vault, VaultError
 
-from .. import engine, mirror, relay
+from .. import engine, mirror, pairing, relay
 from . import channel
 from .channel import ChannelError
 
@@ -383,6 +383,10 @@ class Session:
         if seen.hexdigest() != digest:
             return self._no("hash")
         os.replace(part, target)
+        if self.guest is not None:  # its only file: this session is what the approver's code binds
+            code = session_code(self.ch)
+            self.srv.guest_codes[self.guest] = code
+            pairing.lan_bind(self.guest, code, self.ch.peer_sign_pub, self.ch.peer_seal_pub or b"")
         send_json(self.ch, ok=True)
         return None
 
@@ -421,6 +425,7 @@ class Server:
         host: str | None = None,
         folder: Path | None = None,
         inbox: Path | None = None,
+        pair_discovery: bool = False,
     ):
         self.vault = vault
         self.me = dk.enrolled_kid(vault)  # a device that is not enrolled has nothing to offer
@@ -429,7 +434,10 @@ class Server:
         self.inbox = inbox or Path.home() / ".keepfold" / "sync" / "inbox"
         self.host, self.port = host, self.cfg.port if port is None else port
         self.limits = Limits()
-        self.guest_codes: dict[str, str] = {}  # guest kid -> the pairing code its session shows
+        # guest kid -> the code its last pending-entry session shows; `pairing.lan_bind` keeps
+        # it (with the proved keys) for `devices approve`, which runs in another process
+        self.guest_codes: dict[str, str] = {}
+        self.pair_discovery = pair_discovery  # answer new computers' pair probes, nothing else
         self._sock: socket.socket | None = None
         self._stop = threading.Event()
         self._responder = None
@@ -439,10 +447,10 @@ class Server:
         self.port = self._sock.getsockname()[1]
         self._clean_inbox()
         threading.Thread(target=self._accept_loop, daemon=True, name="keepfold-lan").start()
-        if self.cfg.discover:
+        if self.cfg.discover or self.pair_discovery:
             from . import discover
 
-            self._responder = discover.Responder(self).start()
+            self._responder = discover.Responder(self, pair_only=not self.cfg.discover).start()
         return self
 
     def stop(self) -> None:
@@ -488,8 +496,6 @@ class Server:
             elif ch.mode == channel.GUEST:
                 guest = self.limits.guest_begin()
                 ok = guest
-                if ok:
-                    self.guest_codes[ch.peer_kid] = session_code(ch)
             else:
                 ok = ch.listed
             if ok:

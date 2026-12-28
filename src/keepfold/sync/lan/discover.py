@@ -193,8 +193,8 @@ class Responder:
     """Answers probes for `server` on its UDP port (the same number as its TCP port). Not
     started when the port is taken: discovery is a convenience, never a reason to fail."""
 
-    def __init__(self, server: srv.Server, *, bind: str = "0.0.0.0"):
-        self.server, self._bind = server, bind
+    def __init__(self, server: srv.Server, *, bind: str = "0.0.0.0", pair_only: bool = False):
+        self.server, self._bind, self._pair_only = server, bind, pair_only
         self._fam = family(server.vault)
         self._label = dk.label(server.me)
         self._sock: socket.socket | None = None
@@ -245,6 +245,8 @@ class Responder:
         if data.startswith(PAIR) and len(data) == len(PAIR) + 16:
             window = self.server.limits.window_open() and srv.address_ok(host, cfg, pairing=True)
             return pair_answer(data[7:], port, self._label) if window else None
+        if self._pair_only:
+            return None
         if srv.address_ok(host, cfg) and (nonce := probe_nonce(self._fam, data, time.time())):
             return answer_packet(self._fam, nonce, port)
         return None
