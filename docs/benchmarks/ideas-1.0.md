@@ -903,3 +903,26 @@ The first topic gains because a clause alone ranks its gold above the other topi
 second does not, since the whole-prompt ranking already names its gold about as often (0.707). The probe's
 join `;` feeds the splitter, which favours the arm; real mixed prompts split worse. Not built into the
 product; the script arm stays.
+
+## L52 (X6.9): does calibration-driven difficulty help? FAIL, no product change
+
+Pre-registration: `docs/benchmarks/prereg/L52.md` (commit `9af1a233`, before any score). Script:
+`scripts/exp_l52_calib.py` (100 seeded 90-day fixture students, 20 concepts, 2 question types,
+true stability = model stability x a per-student, per-type bias; the real FSRS-6 curve from
+`keepfold.levels.rating`; about 17 s, offline). Arm B refits a per-(student, type) stability
+scale k weekly from past outcomes and uses it for `predicted_p`, the due test and the ranking.
+
+Decisive: Brier of `predicted_p` on held-out probe days improves by only +0.0010 (bar >= +0.005;
+2.5th percentile -0.0031, paired bootstrap 10,000 draws, seed 0). Recall at day 90 B - A is
++0.0016 (2.5th percentile -0.0041). FAIL on bar 1.
+
+| Arm | Brier (held-out) | Log-loss | Recall at day 90 |
+|---|---|---|---|
+| A current | 0.1099 | 0.3701 | 0.8713 |
+| B calibration-adjusted | 0.1089 | 0.3680 | 0.8728 |
+
+- Likely reason (not tested): the planner reviews a concept as soon as predicted recall drops
+  under 0.8, so most reviews and probes sit at high recall and succeed; the outcomes carry little
+  information about the bias, and a prior-shrunk k barely moves.
+- Caveat: the bias is a pure stability scale and the stability update is a stand-in (x2.0, x0.6),
+  not a real FSRS fit; a richer miscalibration model could differ. Not pursued.
