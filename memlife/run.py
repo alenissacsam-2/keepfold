@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import wallclock
 from .adapters import ADAPTERS, make_adapter
 from .adapters.base import Adapter
 from .score import SUPPORT_KEYS, K, score_record
@@ -261,6 +262,7 @@ def run_benchmark(
     worlds_filter: list[str] | None = None,
     runs: int = 5,
     ingests: int = 2,
+    pin_wall: bool = False,
 ) -> Path:
     """Execute `adapter` over selected worlds and write UTF-8 LF JSONL to `out_path`."""
     worlds, dataset_hash = _load_split(split_dir, worlds_filter)
@@ -268,8 +270,11 @@ def run_benchmark(
     try:
         for ingest_idx in range(1, ingests + 1):
             for w in worlds:
+                if pin_wall:  # the process wall clock reads this world's day (L41)
+                    wallclock.pin(w["today"])
                 lines.extend(run_world(adapter, w, dataset_hash, runs=runs, ingest_idx=ingest_idx))
     finally:
+        wallclock.unpin()
         adapter.close()
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -294,6 +299,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--ingests", type=int, default=2, choices=(1, 2))
+    ap.add_argument(
+        "--pin-wall",
+        action="store_true",
+        help="shift the process wall clock to each world's day (time, datetime.now, today)",
+    )
     ap.add_argument("--model", default="bm25", help="Keepfold embedding key (default: bm25)")
     ap.add_argument("--out", required=True, help="Output JSONL file path")
     args = ap.parse_args(argv)
@@ -308,6 +318,7 @@ def main(argv: list[str] | None = None) -> int:
         worlds_filter=worlds_filter,
         runs=args.runs,
         ingests=args.ingests,
+        pin_wall=args.pin_wall,
     )
     print(f"wrote {out}")
     return 0

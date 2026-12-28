@@ -720,3 +720,14 @@ def test_null_system_in_report(tmp_path, dataset):
     assert null_row == "| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |"
     for s in score.STRATA:
         assert js["null_system"]["strata"][f"{s}/all"][0] == 0.0, s
+
+
+def test_world_bootstrap_clusters_by_world_and_is_seeded():
+    a = {"en": {"w1": {"q1": 1.0, "q2": 1.0}, "w2": {"q3": 0.0}}}
+    r = score.world_bootstrap(a, None, 0, 2000)
+    assert r[0] == pytest.approx(2 / 3)
+    assert r == score.world_bootstrap(a, None, 0, 2000)  # same seed, same interval
+    assert r[1] == 0.0 and r[2] == 1.0  # one world drawn twice: all-pass or all-fail
+    same = score.world_bootstrap(a, a, 0, 2000)
+    assert same == (0.0, 0.0, 0.0)  # a paired difference of identical scores
+    assert score.world_bootstrap({}) is None

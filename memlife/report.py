@@ -25,6 +25,7 @@ from .score import (
     load_thresholds,
     paired_bootstrap,
     read_results,
+    world_bootstrap,
 )
 
 NS = "not supported"
@@ -253,6 +254,49 @@ def intervals(scs: list[SystemScores], seed: int, resamples: int) -> list[str]:
     return out
 
 
+def _form_groups(sc: SystemScores, form: str | None) -> dict[str, dict[str, dict[str, float]]]:
+    """{form: {world: {question: pass^k}}} over the supported questions of `form` (None: every
+    form), provenance left out like docs/benchmarks/forms.md (the rivals have no origin field)."""
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    for i, v in sc.qscore.items():
+        q = sc.qs[i]
+        if q["stratum"] != "S9" and form in (None, q["form"]):
+            out.setdefault(q["form"], {}).setdefault(q["world_id"], {})[i] = v
+    return out
+
+
+def _ci(r) -> str:
+    return "-" if r is None else f"{100 * r[0]:.1f} ({100 * r[1]:.1f} to {100 * r[2]:.1f})"
+
+
+def forms_table(scs: list[SystemScores], seed: int, draws: int = 10_000) -> list[str]:
+    """Pooled pass^k per form with a world-cluster 95% interval, then, for every pair of systems,
+    the per-form paired difference with its interval (worlds resampled, 10,000 draws)."""
+    forms = [f for f in FORMS if any(q["form"] == f for q in scs[0].qs.values())]
+    cols = [*forms, "all forms"]
+    out = [
+        "| system | " + " | ".join(cols) + " |",
+        "|---|" + "---|" * len(cols),
+    ]
+    for sc in scs:
+        row = [_ci(world_bootstrap(_form_groups(sc, f), None, seed, draws)) for f in forms]
+        row.append(_ci(world_bootstrap(_form_groups(sc, None), None, seed, draws)))
+        out.append(f"| {sc.system} | " + " | ".join(row) + " |")
+    for a, b in itertools.combinations(scs, 2):
+        ids = set(a.qscore) & set(b.qscore)
+        row = []
+        for f in [*forms, None]:
+            ga = _form_groups(a, f)
+            ga = {
+                k: {w: {i: v for i, v in qa.items() if i in ids} for w, qa in ws.items()}
+                for k, ws in ga.items()
+            }
+            gb = _form_groups(b, f)
+            row.append(_ci(world_bootstrap(ga, gb, seed, draws)))
+        out.append(f"| {a.system} minus {b.system} | " + " | ".join(row) + " |")
+    return out
+
+
 def _overview_lines(scs: list, dh: str) -> list[str]:
     """The title, the scoring note, the systems table and the support matrix."""
     md = [
@@ -386,6 +430,17 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
             "",
             *intervals(scs, seed, resamples),
         ]
+    md += [
+        "## Per form, with world-cluster intervals",
+        "",
+        f"Pooled pass^{PASS_K} in percent per form (S9 left out), then the paired difference "
+        f"between systems. Worlds are resampled with all their questions, 10,000 draws, seed "
+        f"{seed}, percentile 95% interval; the all-forms column resamples worlds inside each form. "
+        "Each form has few worlds, so the intervals are wide.",
+        "",
+        *forms_table(scs, seed),
+        "",
+    ]
     md += ["## Raw results", ""]
     for p in map(Path, paths):
         md.append(f"- `{p}` sha256 `{hashlib.sha256(p.read_bytes()).hexdigest()}`")
