@@ -264,7 +264,11 @@ class Live:
             return
         if what == "run_due":  # the app's periodic pass: queued //forget lines, everywhere
             logwriter.flush(Vault(self.root))  # the server's buffered forget_due, as written
-            forget_mod.run_due(Vault(self.root))
+            from unittest import mock
+
+            # the sweep waits GRACE_H after its //forget (Undo); the world's days pass it
+            with mock.patch.object(forget_mod.entry, "GRACE_H", 0):
+                forget_mod.run_due(Vault(self.root))
             return
         if what == "hook":  # the prime hook's //tags as it sends them: tags.apply_in, a core of
             # its own (the owner's words, never the live chat's "was it said" check), on the
