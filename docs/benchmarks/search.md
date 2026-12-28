@@ -594,6 +594,22 @@ Two things happened that the reader should know:
 
 Not run: the held-out MemLife and LongMemEval splits (not part of this row), timing (quality only), and product tests beyond the gates in the commit.
 
+## E-URDU, 28 Dec 2026: Urdu-script notes find Hindi and Roman queries (passes, ships as default)
+
+Pre-registration: [`prereg/E-URDU.md`](prereg/E-URDU.md). Script: `scripts/bench_urdu.py`. Fixture: `tests/fixtures/urdu/` (made-up data, written by a model that did not see the code: 60 Urdu-script note/query pairs, 20 traps, 120 notes). Cause found on the even half: a Latin query word never met an Urdu key unless the query had two Hindustani function words, and a Devanagari word's 3-letter key was ignored (only 4+ letters met Urdu pages).
+
+Two rule changes, both in `semantic/keyword_arm.py`: a single typed Latin word may be Hindustani (its 3-letter key still needs a word no page has), and a Devanagari word's 3-letter key meets Urdu pages. Not done: words whose consonant key has 2 letters (`kitab` works, `dil`, `ghar`, `roti` do not), and Urdu query against a Latin note (needs a stored key per Latin name: a measured +0.13 on the even half, dropped because it changes every page's phw row and the recorded phonetic hashes).
+
+| Bar line | words only (bm25) | Fast (bge-small) |
+|---|---|---|
+| Odd half recall@5 before / after (30 queries) | 0.033 / 0.400 | 0.033 / 0.400 |
+| Gain, paired bootstrap 10,000 draws, seed 0 (95%) | +0.367 [+0.200, +0.533] | +0.367 [+0.200, +0.533] |
+| Line 1: gain LB > 0 | PASS | PASS |
+| Existing bench recall@5, every script slice, LB >= -0.005 | PASS (no slice moved; all 687 questions 0.701 / 0.690 unchanged) | PASS |
+| Line 3: trap false matches after minus before (of 20) | 0 / 0, +0 PASS | 0 / 0, +0 PASS |
+
+Disclosed: the odd half was read twice, first with a third rule (Latin-name keys, odd gain +0.567) and then without it; the rule was dropped for index churn, not for a score. The shipped rule set is the second read. The baseline already had 0 of 20 trap false matches, so line 3 has little power. `translit.py` is unchanged, so the folds stamp does not move. The rank-dump goldens `bench-none/me/playbook` changed (Devanagari queries now also reach Urdu and Kashmiri pages by 3-letter keys); `test_phonetic_search.py` now expects the lone word "nihari" to carry a key.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

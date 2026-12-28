@@ -418,7 +418,7 @@ def key_terms(index_, query):
         ("ente resume onnu nokkamo", False),  # roman Malayalam
         ("nihari ka", False),  # one marker only
         ("nihari banate", False),  # no marker; "banate hain" would be two
-        ("nihari", False),
+        ("nihari", True),  # one typed word may be Hindustani (E-URDU)
     ],
 )
 def test_a_latin_query_gets_keys_only_when_it_reads_as_roman_urdu(urdu, query, keyed):
