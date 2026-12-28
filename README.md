@@ -513,17 +513,17 @@ Search by meaning scores every chunk of every page against your question. Adding
 
 ### Search quality
 
-How often does search put the right pages first? On the 4-5 Dec snapshot, the benchmark had 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers (the fixture has grown since: [docs/benchmarks/search.md](docs/benchmarks/search.md)): in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores. *n/a* marks a score whose per-language run was not kept.
+How often does search put the right pages first? On the 4-5 Dec snapshot, the benchmark had 343 made-up notes, AI chats and YouTube visits (312 before 0.9.0 added Chinese ones), and 116 questions with graded answers (the fixture has grown since: [docs/benchmarks/search.md](docs/benchmarks/search.md)): in English, Hindi and Malayalam (in their own script and in English letters) and two in Arabic, asking for lists, spelled two ways, and a few with no answer at all. 23 Chinese questions are scored apart, below the table. The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there. It scores search alone: the 15 questions about a date or the first or latest time are scored without the date filter that reads them first in real use, so they pull every row down a little. Script: [scripts/bench_search.py](scripts/bench_search.py). Measured on the laptop above, CPU only: the 0.7.0 and 0.8.0 rows on 30 Nov 2026, the 0.9.0 rows on 4 Dec, and again on 5 Dec on the release code with the same scores.
 
-| Search | All 116 | English (53) | Hindi (30) | Malayalam (31) | Time per question (median) |
-|---|---|---|---|---|---|
-| Keepfold 0.7.0 | 0.638 | n/a | n/a | n/a | n/a |
-| 0.8.0, **Fast** (the default) | 0.743 | n/a | n/a | n/a | n/a |
-| 0.8.0, **Best for meaning** | 0.855 | n/a | n/a | n/a | n/a |
-| 0.8.0, words only (no model downloaded) | 0.735 | n/a | n/a | n/a | n/a |
-| *(0.9.0)* **Fast** | **0.785** | 0.790 | 0.788 | 0.761 | 13 ms |
-| *(0.9.0)* **Best for meaning** | **0.870** | 0.871 | 0.870 | 0.862 | 46 ms |
-| *(0.9.0)* words only | 0.757 | 0.738 | 0.755 | 0.776 | 1 ms |
+| Search | All 116 |
+|---|---|
+| Keepfold 0.7.0 | 0.638 |
+| 0.8.0, **Fast** (the default) | 0.743 |
+| 0.8.0, **Best for meaning** | 0.855 |
+| 0.8.0, words only (no model downloaded) | 0.735 |
+| *(0.9.0)* **Fast** | **0.785** |
+| *(0.9.0)* **Best for meaning** | **0.870** |
+| *(0.9.0)* words only | 0.757 |
 
 On the 23 Chinese questions, 0.9.0 scores 0.947 with Fast, 0.975 with Best for meaning and 0.952 with words only.
 
@@ -835,13 +835,22 @@ In the app, open Status, then Something not working?, and press Copy details: it
 
 ## Thanks
 
-Keepfold learned from other open-source memory projects. These are the ones an idea in Keepfold came from. We took ideas, not code, and wrote our own version of each.
+Keepfold learned from other open-source projects. These are the ones an idea in Keepfold came from. We took ideas, plus two small code ports, both listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): the secret-detection rules adapted from gitleaks (MIT) and the Zawgyi detector and converter ported from google/myanmar-tools (Apache-2.0). Everything else we wrote ourselves.
 
-- [Agent Memory Atlas](https://github.com/neoneye/agent-memory-atlas): a code-grounded guide to over 900 memory systems. It is how we found the projects below.
-- [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
-- [OpenCC](https://github.com/BYVoid/OpenCC): Chinese search uses its Traditional-to-Simplified character table (Apache-2.0), so a Traditional query finds a Simplified note and back.
 - [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT): ideas from its memory system. The Chat knows you from a few core lines, each prompt carries only what changed, playbooks an agent writes wait for your review, a save nudge comes every few turns, memory lines are checked for injected and invisible characters, and crowded or unused lines go to Review. `keepfold import hermes` reads its memory files and sessions.
+- [Harness²](https://github.com/google-research/harness2) (Apache-2.0): the four lesson verdicts, helped, hurt, no effect and confounded, so a lesson records what it did rather than only what it said.
+- [memhtml](https://github.com/memhtml/memhtml) (Apache-2.0): its point that a half-embedded vault should not be ranked on partial vectors. Pages without a vector yet rank by their words alone, and the benchmark scored that above its fix of dropping the meaning arm.
+- [claude-mem-lite](https://github.com/sdsrss/claude-mem-lite) (MIT): Chinese search indexes overlapping two-character pieces on both the index and the query side, with a Chinese stop list.
+- [GoodMemory](https://github.com/hjqcan/GoodMemory) (MIT): overlapping two-character windows for Chinese keyword search, which Keepfold's Han columns follow.
+- [OpenCC](https://github.com/BYVoid/OpenCC) (Apache-2.0): Chinese search uses its Traditional-to-Simplified character table, so a Traditional query finds a Simplified note and back.
+- [textfold](https://github.com/chenxiachan/textfold): a stop list of common Chinese question bigrams, so question words do not count as search terms.
+- [Graft](https://github.com/AEndrix03/Graft) and [eidetic](https://github.com/LARIkoz/eidetic): labelling thin matches as weak instead of passing them on as answers. When a search runs on words alone, `keepfold_recall` now marks such hits as weak and names the missing word.
+- [gitleaks](https://github.com/gitleaks/gitleaks) (MIT): secret patterns for writes and the clip path, adapted by hand. The notice is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [NEOTH](https://github.com/The-Geek-Freaks/NEOTH): a forget also clears the log rows still waiting to be written.
+- [Portable Memory](https://github.com/MacPaw/portable-memory) (spec): the `mem` export format follows its spec, so a Keepfold export can be read by other tools.
+- [Google myanmar-tools](https://github.com/google/myanmar-tools) (Apache-2.0): Zawgyi detection and conversion are ported from it. The licence is in `src/keepfold/assets/zawgyi.LICENSE.txt`.
 - [ECC](https://github.com/affaan-m/ECC) (MIT): its skill-scout vetting steps and handoff checklist became two starter playbooks, `adopt-a-skill` and `hand-off-to-another-ai`. Notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [Agent Memory Atlas](https://github.com/neoneye/agent-memory-atlas): a code-grounded guide to over 900 memory systems. It is how we found the projects above, and one of its reviews of Keepfold led to a change in how promoted reflections need your ask.
 
 ## MIT and Business
 
