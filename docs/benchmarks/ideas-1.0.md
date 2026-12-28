@@ -339,6 +339,41 @@ helps exactly the words it lists (BP vs A +0.047 in the shared vault, to 1.0 alo
 FOLDS move (`loanwords.py` is not in the FOLDS hash although `translit._latin` reads it; a list change
 would not re-derive stored rows today).
 
+### X2.6 later arms (LW1-ZHLIST, 28 Dec 2026): abbreviation aliases PASS, Chinese list vacuous, not shipped
+
+Both ran after the loanword arm failed, each on its own pre-registered bar (the prereg says the three
+arms are independent). Harness `scripts/bench_x26_guard.py`: per-question nDCG@10 through
+`semantic.recall` over the 692 bench questions on bm25, paired bootstrap 10,000 draws, seed 0, every
+bench slice. No prereg text changed.
+
+**Arm AL, abbreviation aliases: PASS.** Bar: +0.05 nDCG@10 (point) on the 10 questions and no English slice
+with a lower bound under -0.005.
+
+| Model | 10 abbreviation questions | 95% bounds | wins / losses / ties | worst of 17 English-bearing slices (LB) |
+| --- | --- | --- | --- | --- |
+| bm25 | 0.7985 to 0.8580 (+0.0595) | [-0.139, +0.267] | 3 / 3 / 4 | held-out odd ids, -0.0010 [-0.0031, +0.0000] |
+| bge-small | 0.7085 to 0.8887 (+0.1802) | [-0.033, +0.441] | 3 / 3 / 4 | fit even ids, +0.0009 [-0.0003, +0.0030] |
+
+Both models clear the point bar and no slice goes below -0.005 (0 of 17 on each; `lang en` and the
+`en-latin` script do not move, since no bench question holds an abbreviation). The bounds on the 10
+questions are wide: the gain is three questions up a lot ("GD tips", "FYP ideas", "ML laptop specs" on
+bm25) and three down ("DP on trees", "DP knapsack table", "OS paging": the expansion pulls in pages
+that say "programming" or "system" for other reasons). The bar is a point bar, so it passes; the claim
+to make is "gains on abbreviation questions, costs nothing on the bench", not a significant lift.
+Shipped: `alias_table.ABBREVIATIONS` (20 abbreviations with English, Hindi and Malayalam
+expansions, machine-written, not native-checked) appended by `alias_table.expanded`, on by default
+(`ABBREVIATIONS_ON`, a module flag; there is no user setting). Query side only: nothing is indexed
+differently, so FOLDS does not move (`alias_table.py` is not in the FOLDS hash). Test:
+`tests/test_alias_table.py`.
+
+**Arm Z, Chinese common-word list: vacuous, not shipped.** Z1, Z2 and Z3 give identical nDCG@10 on every
+one of the 177 slices (0.0000 change, bounds [0, 0]), also on `lang zh`. The bar's lines pass literally
+(zh point >= 0, no slice LB under -0.005), but the bench holds no Chinese question where a listed word
+survives the existing question-particle strip (`ZH_QUESTION`) inside a run, so nothing was measured and
+the fit grid cannot choose (even zh ids: 0.9468 in all four cells). The kill rule keeps product code only
+for a measured gain, so no product code was written. What would decide it: Chinese questions with a
+listed word in the middle (数据库的索引), and the 和平 / 是否 / 对象 failure case, which the bench does not
+have. The cut itself is `cutter()` in the script.
 ## L12: prime deadline notice and timing line (built, option B)
 
 Build row: no bar beyond tests. The deadline lives in the prompt hook (`prime_hook.BUDGET`, 3 s), not in the MCP `keepfold_prime` tool, which has no time limit. A later prompt past the budget already gets `LATE_LINE` ("did not finish ..."). Added: a timing line in `~/.keepfold/logs/timing.log` (`crashlog.timing`, a `secret_rules.log_safe` line) with the budget, the ms elapsed, the client and the innermost function the prime thread is in. No skipped-blocks note: no partial context exists. Test: `tests/test_hook_guards.py::test_a_forced_short_budget_logs_the_timing_and_says_it_did_not_finish`.

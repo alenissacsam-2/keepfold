@@ -35,6 +35,31 @@ _WORD = re.compile(r"\w+", re.UNICODE)
 _ACRONYM = re.compile(r"\b[A-Z]{2,}\b")
 _INITIALS = re.compile(r"[a-z]{2,5}")
 _END = "\0"  # the trie key that marks a finished phrase
+ABBREVIATIONS_ON = (
+    True  # X2.6 arm AL (docs/benchmarks/ideas-1.0.md); off: only the vault's own aliases
+)
+ABBREVIATIONS = {
+    "dp": "dynamic programming डायनामिक प्रोग्रामिंग ഡൈനാമിക് പ്രോഗ്രാമിംഗ്",
+    "os": "operating system ऑपरेटिंग सिस्टम ഓപ്പറേറ്റിംഗ് സിസ്റ്റം",
+    "ml": "machine learning मशीन लर्निंग മെഷീൻ ലേണിംഗ്",
+    "gd": "group discussion ग्रुप डिस्कशन ഗ്രൂപ്പ് ഡിസ്കഷൻ",
+    "lcs": "longest common subsequence",
+    "fyp": "final year project",
+    "cv": "curriculum vitae resume रिज्यूमे റെസ്യൂമെ",
+    "bfs": "breadth first search",
+    "dfs": "depth first search",
+    "dbms": "database management system",
+    "oop": "object oriented programming",
+    "cpu": "central processing unit",
+    "tcp": "transmission control protocol",
+    "dns": "domain name system",
+    "sql": "structured query language",
+    "lru": "least recently used",
+    "api": "application programming interface",
+    "ai": "artificial intelligence",
+    "cnn": "convolutional neural network",
+    "hr": "human resources",
+}  # students' shorthand and its expansions in English, Hindi and Malayalam (machine-written)
 
 
 def _words(text: str) -> list[str]:
@@ -267,6 +292,9 @@ def table_of(index) -> AliasTable:
 
 
 def expanded(index, query: str) -> str:
-    """`query` with the titles its shorthand names appended (unchanged when it names none)."""
-    titles = table_of(index).titles_for(query)
-    return f"{query} {' '.join(titles)}" if titles else query
+    """`query` with the titles its shorthand names appended, then the expansions of the common
+    abbreviations it holds (unchanged when it names none)."""
+    extra = list(table_of(index).titles_for(query))
+    if ABBREVIATIONS_ON:
+        extra += [ABBREVIATIONS[w] for w in dict.fromkeys(_words(query)) if w in ABBREVIATIONS]
+    return f"{query} {' '.join(extra)}" if extra else query
