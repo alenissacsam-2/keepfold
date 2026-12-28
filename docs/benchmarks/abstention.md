@@ -503,3 +503,31 @@ Joint (pin on + gate): answerable no-hit 2.01% against 5.37% today (pass).
 T3 (local 2B model): not run (no endpoint serving).
 
 Frozen gates were written to a scratch file only (nothing ships); the coefficients of tier 0 on words only, for the record: `logistic +1.98*z(gap_is_name) -0.79*z(top_cover) -0.44*z(n_gaps) -0.34*z(n_content_words) +0.57 > 3.273`.
+
+## H1 held-out power: partial run, stopped (28 Dec 2026)
+
+Section 0a of `docs/design/v12/SEARCH-SOTA-27DEC.md` asks for the full power run: the 390 items of `scripts/gen_abstain_power.py` (english_abs 200, indic_noans 150, dated_noans 40) collected by `scripts/bench_abstain.py --run power` with the shipped defaults: the words-only and Fast (`bge-small`) modes, the rare-word pin off (no `--rare`), the cross-encoder on. Models were read only from a local folder; nothing was downloaded, and the LongMemEval-S file was read as the source only.
+
+**Outcome: partial. The run was stopped after 71 of 275 vault groups.** About 2 h 20 min of collection gave 103 of 200 English items and 21 of 40 dated items, in both modes (248 rows). The per-group time went from about 75 s to 530 to 650 s as the box filled with other Idle-priority benchmarks and test runs. The remaining 204 groups would have taken more than a day, so the run was stopped and the rows kept. It is resumable: `done_keys` skips every (item, mode) row already written.
+
+- **Indic (150 items): not run.** Groups are ordered by haystack id and the memlife haystacks sort after the English ones, so no Indic row exists yet. Every per-language Indic slice (15 items each) is missing.
+- **Official 30 `_abs`: not in this run** (they come from the LongMemEval rows, not from the power sets).
+- **Set checks.** `gen_abstain_power.py` regenerated all seven files, and every SHA-256 matched `scripts/abstain_power/MANIFEST.json` (english_abs `8310bfee...`, dated_noans `879341ee...`, indic_noans `0d54ee3b...`, variants `03717400...`, sound_alikes `800aea74...`, homographs `68ee6b50...`, name_traps `eed3e2e4...`). A second run with `--check` matched too.
+
+**Per-slice numbers (partial).** "Catch" is the shipped tier 0 on a no-answer item: no hit at all, or `weak_word`'s rule fires. 95% intervals are percentile bootstrap, 10,000 draws, seed 0.
+
+| slice | mode | n | baseline catch | 95% CI | MDE, gain |
+|---|---|---|---|---|---|
+| english_abs | bm25 | 103 | 0.379 | [0.291, 0.476] | 0.168 |
+| english_abs | bge-small | 103 | 0.437 | [0.340, 0.534] | 0.172 |
+| dated_noans | bm25 | 21 | 0.476 | [0.286, 0.667] | 0.383 |
+| dated_noans | bge-small | 21 | 0.524 | [0.333, 0.762] | 0.383 |
+| indic_noans | both | 0 | not run | not run | not run |
+
+**Minimum detectable effect.** One-sided alpha 0.05 (the E-ABS bars are 95% lower bounds) and power 0.80. The spec does not state a power, so 0.80 is an assumption. The formula is the two-sample approximation `(z_0.95 + z_0.80) x sqrt(2p(1-p)/n)` at the baseline `p`. It treats the candidate and tier 0 as independent samples, so it is conservative: a paired comparison on the same items needs fewer items.
+
+**Reading.** At n = 103 the English slice resolves a gain of about +0.17 unpaired. The E-ABS English bar (lower bound at least +0.08) needs a paired design on more items than this run has. The dated slice (n = 21) resolves only about +0.38. Power for the false-absent bars is not computed here, since this run has no answerable rows. The earlier LongMemEval denominator (149 answerable, above) is the limit: one false-absent is 0.67%.
+
+**To finish (resume on a quiet box).** Run `scripts/bench_abstain.py --run power` with the LongMemEval-S file, `--power-dir scripts/abstain_power`, the default models, and `--models-dir` set to the cross-encoder's cache folder (the one that holds `models--Xenova--ms-marco-MiniLM-L-6-v2`), not to the default `~/.keepfold/models`, which must not be read. The collector reports `power n/275` per group. Then rerun the per-slice table on the completed `power.jsonl`.
+
+**Notes.** The embedding load printed fastembed's "Local file sizes do not match the metadata" warning for `BAAI/bge-small-en-v1.5`; the model loaded from the local folder and nothing was fetched, but the cached files should be checked against the pinned hashes before the full run is trusted. Timing was measured on a loaded box and is not reported.
