@@ -445,3 +445,19 @@ def test_a_kin_word_heard_only_in_a_sound_alike_is_not_held(vault):
     c = _padded(vault, {"a": "मेरी बहन का नाम दीपा है।", "b": "नोट्स बनाने का तरीका बदलने का मन है।"})
     out = c.keepfold_recall("मेरी माँ का नाम क्या है?")
     assert out["hits"] and 'No page has "माँ"' in out["next"]
+
+
+def test_a_name_in_no_page_ends_the_cover_escape_too(vault):
+    """ "Tesla Paystream payroll": the payroll note holds two of the three words, over
+    WEAK_COVER of the query's weight, yet the name asked about (Tesla) is in no page: weak.
+    In lower case the cover escape stands."""
+    note(
+        vault,
+        "notes/payroll.md",
+        "title: Payroll\ndate: 2026-03-03\n",
+        "# Payroll\n\nPaystream payroll arrives monthly.",
+    )
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("Tesla Paystream payroll")
+    assert out["hits"] and 'No page has "tesla"' in out["next"]
+    assert "searched" not in c.keepfold_recall("tesla paystream payroll")

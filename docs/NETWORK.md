@@ -17,7 +17,7 @@ This page lists, for each feature, what can reach Keepfold from the network (inb
 
 | Feature | Inbound | Outbound hosts | What data leaves | When |
 |---|---|---|---|---|
-| Update check and update download | None | api.github.com, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com | Nothing about you, not even your Keepfold version. | A minute after the app starts, every 6 hours, and when you click. Off with Check for updates automatically. |
+| Update check and update download | None | api.github.com, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com | Nothing about you, not even your Keepfold version. | When you click, and, with Check for updates automatically on (off by default), a minute after the app starts and every 6 hours. |
 | Setup downloads (Ollama, Git, a local model) | None | ollama.com, registry.ollama.ai, git-scm.com, Homebrew, LM Studio's catalogue | The name of a local model, to look up its size. | Only when you click Install, Download or Get. |
 | Search model | None | huggingface.co | Nothing about you. Hugging Face's telemetry is off. | Only from `keepfold model download` or Setup. |
 | Voice memo model | None | pypi.org, huggingface.co | Nothing about you. | Only from `keepfold model download --voice` or its button. |
