@@ -45,6 +45,15 @@ def test_expanded_appends_the_titles_and_leaves_other_queries_alone(table):
     assert alias_table.expanded(idx, "unrelated words here") == "unrelated words here"
 
 
+def test_common_abbreviations_are_expanded_unless_switched_off(table, monkeypatch):
+    _, idx = table
+    assert "operating system" in alias_table.expanded(idx, "os paging notes")
+    assert "ऑपरेटिंग सिस्टम" in alias_table.expanded(idx, "OS paging")
+    assert alias_table.expanded(idx, "cost of osmosis") == "cost of osmosis"  # whole words only
+    monkeypatch.setattr(alias_table, "ABBREVIATIONS_ON", False)
+    assert alias_table.expanded(idx, "os paging notes") == "os paging notes"
+
+
 def test_an_alias_and_the_exact_title_both_reach_the_page(table):
     t, _ = table
     assert "0/1 knapsack" in t.titles_for("a subset sum drill")
