@@ -67,10 +67,10 @@ def embed(monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
 
 
-# The four prompts whose Lately lines differ from the pre-registered expectation (X2.11 run,
+# The prompts whose Lately lines differ from the pre-registered expectation (X2.11 run,
 # 28 Dec 2026). Three show a recent page that shares a title word and that Related did not return,
-# which is what the block does by rule; the hypothesis in the prereg missed them. The fourth is a
-# product defect: the title match is a substring, so "list" matches "checklist". Kept as
+# which is what the block does by rule; the hypothesis in the prereg missed them. A fourth was a
+# product defect, now fixed (the title match is whole-word).
 # pre-registered (expectations not edited to the output). Non-strict xfail: two of the three rule
 # cases came out empty (as the hypothesis said) in the shared-process gate run, so Lately
 # output depends on what else ran in the process; open, see docs/benchmarks/ideas-1.0.md.
@@ -79,7 +79,6 @@ KNOWN_MISMATCH = {
     "kubernetes basics": RULE,
     "sourdough hydration ratio": RULE,
     "tax deadlines": RULE,
-    "python list comprehension": "substring title match: 'list' matches 'checklist' (defect)",
 }
 
 
@@ -122,3 +121,20 @@ def test_working_set_displaces_related_on_at_most_five_percent(tmp_path, embed):
     assert any(rel_on), "the Related block is empty for every prompt: the measure says nothing"
     displaced = sum(a != b for a, b in zip(rel_on, rel_off, strict=True))
     assert displaced / len(on) <= 0.05, f"{displaced} of {len(on)} prompts lost a Related hit"
+
+
+@pytest.mark.parametrize(
+    ("prompt", "title", "hit"),
+    [
+        ("python list comprehension", "Release checklist", False),
+        ("python list comprehension", "List methods", True),
+        ("कर्म फल", "भगवद्गीता कर्म योग", True),  # virama and vowel signs stay inside the word
+        ("कर्म फल", "भगवद्गीता कर्मण्य", False),
+        ("മലയാളം വ്യാകരണം", "മലയാളം വ്യാകരണം notes", True),
+    ],
+)
+def test_lately_title_match_is_whole_word(prompt, title, hit):
+    from keepfold.prime import terms
+    from keepfold.textnorm import WORD_RE
+
+    assert (not terms(prompt).isdisjoint(WORD_RE.findall(title.lower()))) is hit

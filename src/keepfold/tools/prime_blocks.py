@@ -454,7 +454,7 @@ def put_lately(core, p: Pick, related: list[str]) -> None:
         and notes[i]["kind"] != "me"
         and i != p.hub
         and not semantic.is_chat(notes[i])
-        and any(w in notes[i]["title"].lower() for w in words)
+        and not words.isdisjoint(WORD_RE.findall(notes[i]["title"].lower()))  # whole words
     ][:PRIME_LATELY]
     lat = prime.fit(
         [
