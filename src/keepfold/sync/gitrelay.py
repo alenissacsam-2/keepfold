@@ -60,6 +60,12 @@ class GitReport:
     tries: int = 0
     merge: mirror.MergeReport | None = None
     problems: list[str] = field(default_factory=list)  # plain text, no credential
+    unavailable: int = 0  # how many of `problems` are git or the host not answering (offline,
+    # refused, busy), not a refusal of what the remote holds
+
+    def note(self, e: VaultError) -> None:
+        self.problems.append(str(e))
+        self.unavailable += e.code in ("git_failed", "git_missing")
 
 
 def check_remote(remote: str) -> str:
@@ -160,7 +166,7 @@ class GitRelay:
                 source = TreeSource(self, tip)
                 report.merge = mirror.merge(vault, source, dst, me=me, dst_is_mine=dst_is_mine)
         except VaultError as e:
-            report.problems.append(str(e))
+            report.note(e)
         return report
 
     def push(self, vault: Vault | None, local: Path, me: str | None) -> GitReport:
@@ -176,8 +182,9 @@ class GitRelay:
                 if attempt < PUSH_TRIES:
                     _sleep(random.uniform(*RETRY_WAIT))
             report.problems.append("Other devices kept pushing at the same time; try again soon.")
+            report.unavailable += 1
         except VaultError as e:
-            report.problems.append(str(e))
+            report.note(e)
         return report
 
     # -- running git

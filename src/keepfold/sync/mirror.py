@@ -92,6 +92,8 @@ class MergeReport:
     refused: int = 0  # relay files left out: too big, changed while reading, damaged
     list_state: str = ""  # "same", "adopted", "ahead" (ours was newer), "written" (to a carrier)
     problems: list[str] = field(default_factory=list)  # plain text, never a name from the source
+    io_problems: int = 0  # how many of `problems` are a write or delete the drive refused (full,
+    # unplugged), not a refusal of the source's content
 
 
 class _Stop(Exception):
@@ -436,6 +438,10 @@ class _Merge:
             return self._refuse(f"A {kind} file changed while it was read; left for later.")
         return data
 
+    def _io(self, text: str) -> None:
+        self.report.problems.append(text)
+        self.report.io_problems += 1
+
     def _refuse(self, text: str) -> None:
         """Count and name a file that was left out; returns None, so a caller can `return` it."""
         self.report.refused += 1
@@ -460,7 +466,7 @@ class _Merge:
         try:
             relay.write_bytes(target, data)
         except OSError as e:
-            self.report.problems.append(f"A file could not be written ({_why(e)}); stopped.")
+            self._io(f"A file could not be written ({_why(e)}); stopped.")
             raise _Halt from None
         self._done(path, len(data))
 
@@ -473,7 +479,7 @@ class _Merge:
         temp = target.parent / f"{TMP_PREFIX}{secrets.token_hex(6)}.tmp"
         try:
             if shutil.disk_usage(target.parent).free < size + CHUNK:
-                self.report.problems.append("Not enough room to copy the snapshot; stopped.")
+                self._io("Not enough room to copy the snapshot; stopped.")
                 raise _Halt
             self.src.copy_to(path, temp, _CAP["age"])
             if _sha256_file(temp, cache=False, sync=True) != digest or temp.stat().st_size != size:
@@ -484,7 +490,7 @@ class _Merge:
             self._refuse(f"A snapshot could not be copied ({_why(e)}).")
             return
         except OSError as e:
-            self.report.problems.append(f"A file could not be written ({_why(e)}); stopped.")
+            self._io(f"A file could not be written ({_why(e)}); stopped.")
             raise _Halt from None
         finally:
             temp.unlink(missing_ok=True)
@@ -501,7 +507,7 @@ class _Merge:
         try:
             self._target(path).unlink(missing_ok=True)
         except OSError as e:
-            self.report.problems.append(f"A file could not be deleted ({_why(e)}).")
+            self._io(f"A file could not be deleted ({_why(e)}).")
             return
         del self.have[path]
         self.report.deleted += 1

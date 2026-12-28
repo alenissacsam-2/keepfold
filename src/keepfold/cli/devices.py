@@ -82,11 +82,10 @@ def sync_now_cmd(folder: FolderOpt = None, vault: VaultOpt = None) -> None:
     if folder is not None:
         return _echo_report(engine.sync_now(v, folder))
     done = transports.sync_all(v)
-    failed = False
-    for ln in done.lines:
-        typer.echo(f"{ln.way}: {ln.text}", err=not ln.ok)
-        failed = failed or not ln.ok
-    return _echo_report(done.round, failed)
+    prefix = {"info": "", "warn": "warning: ", "error": "problem: "}
+    for ln in done.lines:  # a way that is only unavailable warns and exits 0
+        typer.echo(f"{prefix[ln.level]}{ln.way}: {ln.text}", err=ln.level != "info")
+    return _echo_report(done.round, any(not ln.ok for ln in done.lines))
 
 
 def _echo_report(r, failed: bool = False) -> None:
@@ -170,7 +169,7 @@ def _echo_ways(ways: list[dict], last: dict | None) -> None:
     if last:
         typer.echo(f"last sync with the ways above: {last['at']}")
         for ln in last["lines"]:
-            typer.echo(f"  {ln.way}: {'ok' if ln.ok else 'FAILED'}  {ln.text}")
+            typer.echo(f"  {ln.way}: {ln.level.value}  {ln.text}")
 
 
 @usb_app.command("setup")

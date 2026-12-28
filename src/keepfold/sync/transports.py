@@ -1,8 +1,10 @@
 """One entry point for every way the same encrypted files travel: `sync_all(vault)`.
 
 The order is: each way pulls into this computer's own relay (a USB drive, a git remote), one
-engine round runs on that relay, then each way is pushed to. A way that fails (a drive unplugged
-mid-copy, a git host that is down) is one line in the report and never stops the round.
+engine round runs on that relay, then each way is pushed to. A way that cannot be used right now
+(no drive, a git host that does not answer, a full drive) is an info or warning line: the round
+still runs and succeeds. Only a refusal of what a way carried (a damaged or foreign device list,
+a file that fails its checks), a bad setting or an engine problem is an error, and fails the run.
 
 The relay is `sync.folder`: a plain folder this computer owns (`ensure_local_relay` makes one under
 `~/.keepfold/sync/relay/<family>`), or a shared folder a sync tool carries. The ways only mirror
@@ -18,6 +20,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
 
@@ -40,6 +43,7 @@ DEFAULTS: dict[str, dict] = {
     "usb": {"auto": True},  # only matters once a drive carries our marker
 }
 GIT_MODULE = "sync/gitrelay.py"
+UNAVAILABLE = ("git_failed", "git_missing")  # VaultError codes for a host that does not answer
 _REMOTE_HOST = re.compile(r"(?:[a-z]+://)?(?:[^/@\s]*@)?(\[[^\]]+\]|[^/:\s]*)")
 
 
@@ -89,10 +93,20 @@ def ensure_local_relay(vault: Vault, name: str) -> tuple[Path, str]:
 # -- the report ----------------------------------------------------------------------------------
 
 
+class Level(StrEnum):
+    INFO = "info"  # nothing wrong (a drive of another vault was left alone)
+    WARN = "warn"  # the way could not be used now (offline, drive full); the run still succeeds
+    ERROR = "error"  # a refusal of what the way carried, or a bad setting; the run fails
+
+
 class Line(NamedTuple):
     way: str  # "usb", "git", ...
-    ok: bool
+    level: Level
     text: str  # plain words; never a credential
+
+    @property
+    def ok(self) -> bool:
+        return self.level is not Level.ERROR
 
 
 @dataclass
@@ -102,13 +116,20 @@ class AllReport:
 
     @property
     def problems(self) -> list[str]:
-        return [f"{ln.way}: {ln.text}" for ln in self.lines if not ln.ok] + self.round.problems
+        """What fails the run: error lines and the engine's problems."""
+        errors = [f"{ln.way}: {ln.text}" for ln in self.lines if ln.level is Level.ERROR]
+        return errors + self.round.problems
+
+    @property
+    def warnings(self) -> list[str]:
+        return [f"{ln.way}: {ln.text}" for ln in self.lines if ln.level is Level.WARN]
 
 
 @dataclass
 class Done:
     text: str  # what was carried; empty: nothing to say
-    problems: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # errors
+    warnings: list[str] = field(default_factory=list)  # the way was not usable
 
 
 @dataclass(frozen=True)
@@ -126,8 +147,18 @@ class Way(NamedTuple):
     push: Callable[[Ctx], Done]
 
 
+def _sorted(problems: list[str], soft: int, text: str = "") -> Done:
+    """`problems` are warnings when every one of them is of the soft kind (`soft` counts them),
+    else errors: a mixed report counts as a refusal."""
+    if soft >= len(problems):
+        return Done(text, [], list(problems))
+    return Done(text, list(problems))
+
+
 def _merged(mr: mirror.MergeReport, where: str) -> Done:
-    return Done(f"{where}: {mr.copied} copied, {mr.deleted} removed", list(mr.problems))
+    return _sorted(
+        mr.problems, mr.io_problems, f"{where}: {mr.copied} copied, {mr.deleted} removed"
+    )
 
 
 # -- USB drive -----------------------------------------------------------------------------------
@@ -160,7 +191,7 @@ def _usb(ctx: Ctx) -> Way | None:
         done = []
         for d in mine:
             if refusal := drives.check_room(d.folder, _biggest_snapshot(c.local)):
-                done.append(Done("", [f"{d.root}: {refusal}"]))
+                done.append(Done("", [], [f"{d.root}: {refusal}"]))
                 continue
             report = mirror.merge(
                 c.vault, mirror.FolderSource(c.local), d.folder, me=c.me, dst_is_mine=False
@@ -181,7 +212,11 @@ def _biggest_snapshot(local: Path) -> int:
 
 
 def _join(parts: list[Done]) -> Done:
-    return Done("; ".join(p.text for p in parts if p.text), [x for p in parts for x in p.problems])
+    return Done(
+        "; ".join(p.text for p in parts if p.text),
+        [x for p in parts for x in p.problems],
+        [x for p in parts for x in p.warnings],
+    )
 
 
 # -- git remote ----------------------------------------------------------------------------------
@@ -201,12 +236,16 @@ def _git(ctx: Ctx) -> Way | None:
 
     def pull(c: Ctx) -> Done:
         r = rel.pull(c.vault, c.local, c.me)
-        text = _merged(r.merge, host).text if r.merge else f"{host}: nothing there yet"
-        return Done(text, r.problems + (r.merge.problems if r.merge else []))
+        m = r.merge
+        text = (
+            f"{host}: {m.copied} copied, {m.deleted} removed" if m else f"{host}: nothing there yet"
+        )
+        soft = r.unavailable + (m.io_problems if m else 0)
+        return _sorted(r.problems + (m.problems if m else []), soft, text)
 
     def push(c: Ctx) -> Done:
         r = rel.push(c.vault, c.local, c.me)
-        return Done(f"{host}: pushed" if r.pushed else "", r.problems)
+        return _sorted(r.problems, r.unavailable, f"{host}: pushed" if r.pushed else "")
 
     return Way("git", pull, push)
 
@@ -218,17 +257,29 @@ WAY_BUILDERS: list[tuple[str, Callable[[Ctx], Way | None]]] = [("usb", _usb), ("
 # -- the round -----------------------------------------------------------------------------------
 
 
-def _attempt(way: str, step: Callable[[], Done]) -> Line | None:
-    """A way's step as a report line; a failure is a line, never an exception."""
+def _failure(way: str, e: Exception) -> Line:
+    """A way that raised: a host or drive that does not answer is a warning, anything else (a
+    refusal, a bad setting, a bug) an error. A non-VaultError shows only its type."""
+    if isinstance(e, VaultError):
+        return Line(way, Level.WARN if e.code in UNAVAILABLE else Level.ERROR, str(e))
+    level = Level.WARN if isinstance(e, OSError) else Level.ERROR
+    return Line(way, level, f"failed ({type(e).__name__})")
+
+
+def _attempt(way: str, step: Callable[[], Done]) -> list[Line]:
+    """A way's step as report lines; a failure is a line, never an exception."""
     try:
         done = step()
-    except VaultError as e:
-        return Line(way, False, str(e))
     except Exception as e:  # noqa: BLE001 - a bad drive or host never stops the round
-        return Line(way, False, f"failed ({type(e).__name__})")
+        return [_failure(way, e)]
+    lines = []
     if done.problems:
-        return Line(way, False, "; ".join(done.problems))
-    return Line(way, True, done.text) if done.text else None
+        lines.append(Line(way, Level.ERROR, "; ".join(done.problems)))
+    if done.warnings:
+        lines.append(Line(way, Level.WARN, "; ".join(done.warnings)))
+    if done.text and not lines:
+        lines.append(Line(way, Level.INFO, done.text))
+    return lines
 
 
 def sync_all(vault: Vault) -> AllReport:
@@ -243,25 +294,14 @@ def sync_all(vault: Vault) -> AllReport:
             if way := build(ctx):
                 ways.append(way)
         except Exception as e:  # noqa: BLE001
-            report.lines.append(
-                Line(
-                    name,
-                    False,
-                    str(e) if isinstance(e, VaultError) else f"failed ({type(e).__name__})",
-                )
-            )
+            report.lines.append(_failure(name, e))
     for w in ways:
-        _add(report, _attempt(w.name, lambda w=w: w.pull(ctx)))
+        report.lines += _attempt(w.name, lambda w=w: w.pull(ctx))
     report.round = engine.sync_now(vault)
     for w in ways:
-        _add(report, _attempt(w.name, lambda w=w: w.push(ctx)))
+        report.lines += _attempt(w.name, lambda w=w: w.push(ctx))
     _save_last(report.lines)
     return report
-
-
-def _add(report: AllReport, line: Line | None) -> None:
-    if line:
-        report.lines.append(line)
 
 
 # -- the last result -----------------------------------------------------------------------------
@@ -285,7 +325,7 @@ def last_result() -> dict | None:
     """`{"at": UTC time, "lines": [Line, ...]}` of the last `sync_all` on this computer."""
     try:
         doc = json.loads(_last_path().read_text(encoding="utf-8"))
-        return {"at": str(doc["at"]), "lines": [Line(*ln) for ln in doc["lines"]]}
+        return {"at": str(doc["at"]), "lines": [Line(w, Level(lv), t) for w, lv, t in doc["lines"]]}
     except OSError, ValueError, KeyError, TypeError:
         return None
 

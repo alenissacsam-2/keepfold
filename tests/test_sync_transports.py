@@ -3,7 +3,9 @@ usb|git` commands. Devices are temp homes (`sync_world`), each with its own loca
 drive is a temp folder with a marker; the git remote is a bare repository reached as `file://`.
 No real ~/.keepfold, no network."""
 
+import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from sync_world import commit, event_ids, log_event, pair
@@ -14,7 +16,8 @@ from keepfold import egress, routines, taint
 from keepfold.cli import app
 from keepfold.session.git_run import git_exe
 from keepfold.sync import drives, transports
-from keepfold.vault import Vault
+from keepfold.sync.transports import Level
+from keepfold.vault import Vault, VaultError
 
 SECRET = "SECRETTOKEN-4f1c9"
 runner = CliRunner()
@@ -114,23 +117,59 @@ def test_a_failing_way_is_a_line_and_the_round_still_runs(duo, monkeypatch):
     assert SECRET not in repr(done)  # only the exception's type is reported
 
 
+@pytest.mark.parametrize(
+    ("code", "level"),
+    [
+        ("git_failed", Level.WARN),  # offline, DNS, timeout, auth refused: git did not answer
+        ("git_missing", Level.WARN),
+        ("devices_diverged", Level.ERROR),  # the carrier's device list is not ours
+        ("relay_file_too_big", Level.ERROR),  # hostile content
+    ],
+)
+def test_a_way_error_is_classified_by_its_code(duo, monkeypatch, code, level):
+    def way(ctx):
+        def step(c):
+            raise VaultError(code, "text")
+
+        return transports.Way("fake", step, step)
+
+    monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", way)])
+    done = duo.all("a")
+    assert {ln.level for ln in done.lines} == {level}
+    assert bool(done.problems) is (level is Level.ERROR) and bool(done.warnings) is (
+        level is Level.WARN
+    )
+
+
+def test_an_os_error_in_a_way_is_a_warning(duo, monkeypatch):
+    def way(ctx):
+        def step(c):
+            raise PermissionError(SECRET)  # a drive pulled out or locked
+
+        return transports.Way("fake", step, step)
+
+    monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", way)])
+    done = duo.all("a")
+    assert done.problems == [] and done.warnings == ["fake: failed (PermissionError)"] * 2
+
+
 def test_a_builder_that_raises_is_a_line_too(duo, monkeypatch):
     def broken(ctx):
         raise ValueError(SECRET)
 
     monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", broken)])
     done = duo.all("a")
-    assert done.lines == [transports.Line("fake", False, "failed (ValueError)")]
+    assert done.lines == [transports.Line("fake", Level.ERROR, "failed (ValueError)")]
     assert done.round is not None
 
 
-def test_a_full_drive_stops_the_push_and_is_reported(duo, monkeypatch):
+def test_a_full_drive_stops_the_push_and_only_warns(duo, monkeypatch):
     drives.setup_drive(duo.usb, duo.family())
     monkeypatch.setattr(drives, "check_room", lambda path, need, largest=None: "The drive is full.")
     duo.event("a", "x")
     done = duo.all("a")
-    assert any("The drive is full." in ln.text and not ln.ok for ln in done.lines)
-    assert done.round.sent >= 1
+    assert any("The drive is full." in ln.text and ln.level is Level.WARN for ln in done.lines)
+    assert done.round.sent >= 1 and done.problems == []
 
 
 def test_the_last_result_is_kept_on_this_computer(duo):
@@ -139,6 +178,26 @@ def test_the_last_result_is_kept_on_this_computer(duo):
     with duo.w.on("a"):
         last = transports.last_result()
     assert last and last["lines"] and last["at"].endswith("Z")
+
+
+def test_the_routine_survives_an_offline_remote_and_fails_on_an_error(duo, monkeypatch):
+    class App:
+        root = duo.w.paths["a"]
+
+    with duo.w.on("a"):
+        url = (duo.usb / "missing.git").as_uri()
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "git": {"remote": url}}})
+        assert routines._sync(App, {})["sent"] >= 0  # warns, does not raise
+        real = transports.sync_all
+
+        def broken(vault):
+            r = real(vault)
+            r.round.problems.append("a bundle failed its signature")
+            return r
+
+        monkeypatch.setattr(transports, "sync_all", broken)
+        with pytest.raises(RuntimeError, match="signature"):
+            routines._sync(App, {})
 
 
 def test_the_routine_calls_sync_all(duo, monkeypatch):
@@ -227,8 +286,9 @@ def test_an_unreachable_remote_is_a_line_and_no_credential_leaks(duo, tmp_path):
         taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "git": {"remote": url}}})
     eid = duo.event("a", "offline")
     done = duo.all("a")
-    assert any(ln.way == "git" and not ln.ok for ln in done.lines)
+    assert [ln.level for ln in done.lines if ln.way == "git"] == [Level.WARN] * 2
     assert done.round.sent >= 1 and not duo.has("b", eid)
+    assert done.problems == []  # an offline remote never fails the run
 
 
 # ---- the commands -------------------------------------------------------------------------------
@@ -291,6 +351,45 @@ def test_status_lists_the_ways_and_the_last_result(duo, monkeypatch):
     assert r.exit_code == 0, r.output
     assert "git: not set up" in r.output
     assert "usb:" in r.output and "last sync with the ways above" in r.output
+
+
+@needs_git
+def test_sync_now_with_an_offline_remote_warns_and_exits_0(duo, tmp_path):
+    url = (tmp_path / "missing.git").as_uri()
+    with duo.w.on("a"):
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "git": {"remote": url}}})
+        r = run(duo.w.paths["a"], "now")
+    assert r.exit_code == 0, r.output
+    assert "warning: git:" in r.output
+
+
+def test_sync_now_with_no_drive_exits_0(duo):
+    with duo.w.on("a"):
+        r = run(duo.w.paths["a"], "now")
+    assert r.exit_code == 0, r.output
+    assert "warning" not in r.output and "problem" not in r.output
+
+
+def test_sync_now_with_a_tampered_relay_exits_1(duo):
+    eid = duo.event("b", "from b")
+    duo.all("b")
+    with duo.w.on("b"):
+        kid_b = dk.my_kid()
+    rel_a = taint_folder(duo, "a")
+    shutil.copytree(taint_folder(duo, "b"), rel_a, dirs_exist_ok=True)
+    bundle = next((rel_a / kid_b).glob("*.bundle"))
+    data = bytearray(bundle.read_bytes())
+    data[len(data) // 2] ^= 0xFF  # one flipped byte: the signature no longer holds
+    bundle.write_bytes(bytes(data))
+    with duo.w.on("a"):
+        r = run(duo.w.paths["a"], "now")
+    assert r.exit_code == 1 and "problem:" in r.output, r.output
+    assert not duo.has("a", eid)  # nothing from a bundle that fails its check is applied
+
+
+def taint_folder(duo, who):
+    with duo.w.on(who):
+        return Path(taint.config()["sync"]["folder"])
 
 
 def test_sync_now_reports_a_failing_way_and_exits_1(duo, monkeypatch):
