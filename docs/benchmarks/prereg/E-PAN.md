@@ -26,7 +26,7 @@ miss, without matching the English and Indic sound-alike traps?
   ghor/ghor, vaal/vaal, shaam/shaan). Query word and decoy word are never the same word.
 
 SHA-256 (first 16 hex; full hashes in the fixture's commit):
-- docs.jsonl `cd1dea1011d4a607`
+- docs.jsonl `4793e709cb7dbd07` (amended, see Amendment 1; first read: `cd1dea1011d4a607`)
 - queries.jsonl `f3695a935d17e2ab`
 - traps.jsonl `8433d2dd2c39d960`
 
@@ -99,3 +99,16 @@ trap count. No number above is a target; the verdict is whatever the bar says.
   separate commit behind a flag, after this bar.
 - Tamil and Urdu keys depend on `translit` coverage; words it cannot read get no key (counted as
   misses in the arm, not excluded from the set).
+
+## Amendment 1 (28 Dec 2026, after the first read; disclosed)
+
+The first read ran on the fixture as registered. After it, six trap decoys (`pd-05`..`pd-10`) were
+found invalid: five held the query word itself (lock, letter, pitch, cheap, ladder) and one was
+unrelated to its query (coat). Those six were not sound-alike traps. The decoys were replaced
+with sound-alikes (`code`, `luck`, `madder`, `latter`, `patch`, `chief`). Queries, targets, arms, grid,
+bootstrap, bar and split are unchanged. `docs.jsonl` is now `4793e709cb7dbd07`; `queries.jsonl` and
+`traps.jsonl` are unchanged.
+
+The gain line depends only on the 100 queries and their targets, so its first-read result stands.
+The trap line is read again on the corrected set. The first-read trap numbers are kept in
+`docs/benchmarks/search.md` (E2.12).
