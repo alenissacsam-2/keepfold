@@ -1,7 +1,7 @@
 """Writes tests/fixtures/contra/machine_lines.json: the fixture of the X5.5 fix (CONTRAFIX).
 
-`true`: 13 real contradictions the owner wrote (number and date changes; two are between journal
-days, one is a look-alike of a machine tally). Each must flag.
+`true`: 15 real contradictions the owner wrote (number and date changes; two are between journal
+days, one a look-alike of a machine tally, two with a row label). Each must flag.
 `machine`: pairs of lines the app or an AI app wrote (browse tallies, session counters,
 safety-net and saved-chat lines, AI progress logs) that differ in a number the way a growing
 tally does. None may flag. All names are invented; no owner text.
@@ -323,6 +323,62 @@ for i, (a, b) in enumerate(
     ]
 ):
     MACHINE.append((f"m-cite{i}", "cut citation", chat(f"chat-c{i}a", a), chat(f"chat-c{i}b", b)))
+
+# Added after the first full run on the vault copy, which showed one more shape: rows of a plan or
+# a list, whose leading label (Day 14, LC 990, a date) names the record, so two rows that differ
+# in it are two records; a pasted markup tag opening a chat turn is the same kind of line.
+for i, (a, b) in enumerate(
+    [
+        (
+            "Day 14 stretch; hard stretch moved to buffer (6 Nov).",
+            "Day 16 stretch; hard stretch moved to buffer (6 Nov).",
+        ),
+        ("Day 6 P3 (Python).", "Day 8 P3 (Python)."),
+        ("Day 15 variety extra.", "Day 8 variety extra."),
+        ("Day 16 SQL core (new, 8 Nov).", "Day 17 SQL core (new, 8 Nov)."),
+        ("Day 3 P4 (C++).", "Day 2 P4 (C++)."),
+        ("LC 990 on 22 Oct 2026.", "LC 180 on 18 Oct 2026."),
+    ]
+):
+    MACHINE.append(
+        (f"m-row{i}", "plan row", note(f"lc-{i}a", a, "problems"), note(f"lc-{i}b", b, "problems"))
+    )
+for i, (a, b) in enumerate(
+    [
+        ("2025-01-10 6 Kids Vs 2 Secret Adults", "2025-01-11 6 Kids Vs 2 Secret Adults"),
+        ("2026-03-02 Orbit Labs keynote, Neha Rao", "2026-03-09 Orbit Labs keynote, Neha Rao"),
+    ]
+):
+    MACHINE.append(
+        (
+            f"m-dated{i}",
+            "dated list row",
+            note(f"yt-{i}a", a, "resources"),
+            note(f"yt-{i}b", b, "resources"),
+        )
+    )
+MACHINE.append(
+    (
+        "m-tag",
+        "markup tag",
+        chat("chat-t0a", '<scheduled-task name="resume-0635" file="SKILL-1.md">'),
+        chat("chat-t0b", '<scheduled-task name="resume-0705" file="SKILL-2.md">'),
+    )
+)
+TRUE += [
+    (
+        "n8",
+        "number",
+        note("t-n8a", "Week 3 homework has 5 questions."),
+        note("t-n8b", "Week 3 homework has 7 questions."),
+    ),
+    (
+        "d7",
+        "date",
+        note("t-d7a", "Week 3 homework is due on 12 March 2027."),
+        note("t-d7b", "Week 3 homework is due on 14 March 2027."),
+    ),
+]
 
 
 def main():

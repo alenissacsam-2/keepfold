@@ -259,6 +259,46 @@
      "front": ""
     }
    ]
+  },
+  {
+   "id": "n8",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n8a",
+     "body": "Week 3 homework has 5 questions.",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "notes",
+     "id": "t-n8b",
+     "body": "Week 3 homework has 7 questions.",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "d7",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d7a",
+     "body": "Week 3 homework is due on 12 March 2027.",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "notes",
+     "id": "t-d7b",
+     "body": "Week 3 homework is due on 14 March 2027.",
+     "ai": false,
+     "front": ""
+    }
+   ]
   }
  ],
  "machine": [
@@ -1017,6 +1057,186 @@
      "folder": "resources",
      "id": "chat-c2b",
      "body": "# chat-c2b\n\nTimeline: [[2026-12-01]] · Source: Claude Code · Date: 2026-12-05 · My turns only\n\n**Me:** The Lumen model first appeared in Orbit Labs Review, 11(4), cf. 2019.",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row0",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-0a",
+     "body": "Day 14 stretch; hard stretch moved to buffer (6 Nov).",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-0b",
+     "body": "Day 16 stretch; hard stretch moved to buffer (6 Nov).",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row1",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-1a",
+     "body": "Day 6 P3 (Python).",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-1b",
+     "body": "Day 8 P3 (Python).",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row2",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-2a",
+     "body": "Day 15 variety extra.",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-2b",
+     "body": "Day 8 variety extra.",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row3",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-3a",
+     "body": "Day 16 SQL core (new, 8 Nov).",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-3b",
+     "body": "Day 17 SQL core (new, 8 Nov).",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row4",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-4a",
+     "body": "Day 3 P4 (C++).",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-4b",
+     "body": "Day 2 P4 (C++).",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-row5",
+   "kind": "plan row",
+   "pages": [
+    {
+     "folder": "problems",
+     "id": "lc-5a",
+     "body": "LC 990 on 22 Oct 2026.",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "problems",
+     "id": "lc-5b",
+     "body": "LC 180 on 18 Oct 2026.",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-dated0",
+   "kind": "dated list row",
+   "pages": [
+    {
+     "folder": "resources",
+     "id": "yt-0a",
+     "body": "2025-01-10 6 Kids Vs 2 Secret Adults",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "resources",
+     "id": "yt-0b",
+     "body": "2025-01-11 6 Kids Vs 2 Secret Adults",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-dated1",
+   "kind": "dated list row",
+   "pages": [
+    {
+     "folder": "resources",
+     "id": "yt-1a",
+     "body": "2026-03-02 Orbit Labs keynote, Neha Rao",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "resources",
+     "id": "yt-1b",
+     "body": "2026-03-09 Orbit Labs keynote, Neha Rao",
+     "ai": false,
+     "front": ""
+    }
+   ]
+  },
+  {
+   "id": "m-tag",
+   "kind": "markup tag",
+   "pages": [
+    {
+     "folder": "resources",
+     "id": "chat-t0a",
+     "body": "# chat-t0a\n\nTimeline: [[2026-12-01]] · Source: Claude Code · Date: 2026-12-05 · My turns only\n\n**Me:** <scheduled-task name=\"resume-0635\" file=\"SKILL-1.md\">",
+     "ai": false,
+     "front": ""
+    },
+    {
+     "folder": "resources",
+     "id": "chat-t0b",
+     "body": "# chat-t0b\n\nTimeline: [[2026-12-01]] · Source: Claude Code · Date: 2026-12-05 · My turns only\n\n**Me:** <scheduled-task name=\"resume-0705\" file=\"SKILL-2.md\">",
      "ai": false,
      "front": ""
     }

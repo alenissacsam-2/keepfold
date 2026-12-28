@@ -1,6 +1,6 @@
 """X5.5 fix (CONTRAFIX): the contradiction pass reads only the owner's own statements, so the
 tallies and counters the app writes into the journal never flag. The fixture is
-tests/fixtures/contra/machine_lines.json (invented names; made by gen_machine.py): 13 real
+tests/fixtures/contra/machine_lines.json (invented names; made by gen_machine.py): 15 real
 contradictions the owner wrote must all flag, and every machine-written line must flag nothing."""
 
 import json

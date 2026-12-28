@@ -315,6 +315,19 @@ def _date_clash(a: str, b: str, da: date | None, db: date | None, today: date) -
     return bool(x) and x == y and nx == ny
 
 
+# A leading row label (a plan day, a list position, a problem id, a day heading) says which record
+# a line belongs to: lines that differ in it are two records, not one fact said twice. It is
+# joined into one word, so no rule reads it as a number or a date and the two cores differ.
+_ROW = re.compile(
+    r"^(?:(?i:day|week|step|phase|lesson|unit|module|chapter|part|round|question|problem|item"
+    r"|page|section|slide|lecture|session|task)|[A-Z]{2,4})[\s#]*\d+|^\d{4}-\d\d-\d\d"
+)
+
+
+def _row(text: str) -> str:
+    return _ROW.sub(lambda m: re.sub(r"[\s#-]+", "_", m[0]), text.strip(), count=1)
+
+
 def clash(
     a: str, b: str, da: date | None = None, db: date | None = None, today: date | None = None
 ) -> str | None:
@@ -322,6 +335,7 @@ def clash(
     `da`, `db`: the pages' dates, which a relative date resolves against."""
     if " ".join(a.casefold().split()) == " ".join(b.casefold().split()):
         return None
+    a, b = _row(a), _row(b)
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     if _polarity(a, b):
         return "rule:polarity"
@@ -355,11 +369,11 @@ _APP_LINE = re.compile(
     r"(?:\d{2}:\d{2}\s+)?"
     r"(?:Browsing: spent |Safety net: from |Saved chat: |session \w+: \d+ changes, )"
 )
-# a link row (`- [[hub|Title]] (5)`: a month page's Links) and a line that opens a quotation (a
-# prompt or text pasted into a turn) say nothing the owner claims; `pp.`, `vol.`, `e.g.` at the
-# end of a sentence is where the splitter cut a citation or an aside in two
+# a link row (`- [[hub|Title]] (5)`: a month page's Links) and a line that opens a quotation or a
+# markup tag (a prompt or text pasted into a turn) say nothing the owner claims; `pp.`, `vol.`,
+# `e.g.` at the end of a sentence is where the splitter cut a citation or an aside in two
 _LINK_ROW = re.compile(r"\s*(?:[-*]\s+)?\[\[[^\]]+\]\](?:\s*\(\d+\))?\s*")
-_QUOTE_OPEN = ('"', "\u201c")
+_QUOTE_OPEN = ('"', "\u201c", "<")
 _CUT = re.compile(r"\b(?:pp|vol|fig|eq|vs|cf|e\.g|i\.e)\.$", re.IGNORECASE)
 # metadata lines (`Source: Calendar · Date: …`, `Timeline: …`, `When: … Who: …`) are never claims
 _META = re.compile(r"^(?:Timeline|Source|Topics|When|Who|Date|Up): ")
