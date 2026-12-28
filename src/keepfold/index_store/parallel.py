@@ -7,6 +7,7 @@ import multiprocessing
 import os
 import sqlite3
 from concurrent.futures import ProcessPoolExecutor
+from typing import TYPE_CHECKING
 
 from keepfold import index_parse
 
@@ -24,6 +25,10 @@ def _make_pool(workers: int):
 
 class _ParallelMixin(PrepareHost):
     """Parse the pages of a big build in worker processes."""
+
+    if TYPE_CHECKING:  # the sync mixin's method this one calls (host.py: calls the other way)
+
+        def _write(self, preps, hidden: set[str], changed: set[str]) -> None: ...
 
     def _build_parallel(
         self, items, start: int, errors: list[str], hidden: set[str], changed: set[str]
@@ -79,6 +84,7 @@ class _ParallelMixin(PrepareHost):
                 if i + step < len(need)
                 else None
             )
+            assert cur is not None  # `ahead` is None only after the last batch
             try:
                 results = list(cur)
             except Exception as e:  # noqa: BLE001  (a dead worker, a pool that is gone)

@@ -32,7 +32,7 @@ import sqlite3
 import threading
 import weakref
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from keepfold import cachedir, hot, pkgforward, vault_format
 from keepfold.vault import Vault
@@ -115,7 +115,7 @@ class IndexStore(
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     @staticmethod
-    def _pick_mode(vault: Vault, private: bool) -> tuple[str, str | None]:
+    def _pick_mode(vault: Vault, private: bool) -> tuple[Literal["disk", "memory"], str | None]:
         """("disk", None), or ("memory", why): the file is used unless one of these holds."""
         if private:
             return "memory", "a view that never writes"

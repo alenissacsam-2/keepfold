@@ -128,7 +128,7 @@ class NotLoaded(VaultError):
         super().__init__("not_set_up", NOT_SET_UP)
 
 
-def _prefixed(spec: dict, texts) -> list[str]:
+def _prefixed(spec: presets.Preset, texts) -> list[str]:
     """`texts` with the model's own prefixes: a text starting with QUERY_PREFIX is a query (every
     caller adds it to a query), anything else a passage."""
     if spec["query"] == presets.QUERY_PREFIX and not spec["passage"]:
@@ -140,7 +140,7 @@ def _prefixed(spec: dict, texts) -> list[str]:
     ]
 
 
-def _run(m, spec: dict, texts) -> np.ndarray:
+def _run(m, spec: presets.Preset, texts) -> np.ndarray:
     kw = {"batch_size": spec["batch"]} if spec.get("batch") else {}
     return np.asarray(list(m.embed(_prefixed(spec, texts), **kw)), dtype=np.float32)
 
@@ -164,7 +164,7 @@ def _real(preset: str):
                 raise NotLoaded() from e
             raise
 
-    embed.preset, embed.model = preset, spec["model"]
+    embed.__dict__.update(preset=preset, model=spec["model"])  # the attributes `model_of` reads
     return embed
 
 
@@ -177,7 +177,7 @@ def _quiet(preset: str):
         with model_memory._held(preset)[0].use(touch=False) as m:
             return _run(m, spec, texts)
 
-    embed.preset, embed.model = preset, spec["model"]
+    embed.__dict__.update(preset=preset, model=spec["model"])  # the attributes `model_of` reads
     return embed
 
 

@@ -44,6 +44,7 @@ Without that, `monkeypatch.setattr(semantic, "RANK_K", 3)` would change a copy t
 reads, and the test would pass while testing nothing.
 """
 
+from types import ModuleType
 from typing import TYPE_CHECKING
 
 from keepfold import _lazynp, pkgforward
@@ -95,7 +96,11 @@ _MODULES = (
     explain,
 )
 # Names a module rebinds with `global`, so a copy here would go stale: read them live.
-_LIVE = {"_embedder": embedder, "_watching": model_memory, "_ROWS": vector_cache}
+_LIVE: dict[str, ModuleType] = {
+    "_embedder": embedder,
+    "_watching": model_memory,
+    "_ROWS": vector_cache,
+}
 
 if TYPE_CHECKING:
     # Static view only: pkgforward.install copies these names in at run time.

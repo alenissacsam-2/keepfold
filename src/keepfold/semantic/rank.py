@@ -229,7 +229,7 @@ class _Scored(NamedTuple):
 
     score: dict[str, float]  # page id -> final score; the hit slots add to it
     unweighted: Mapping[str, float]  # prune path only: every hit's score before the page weight
-    fused: dict[str, float]  # the arms' sum after the floors (not the prune path)
+    fused: Mapping[str, float]  # the arms' sum after the floors (not the prune path)
     cosine_raw: dict[str, float]  # the candidate set's cosines (every page's with `explain`)
     arms: _Arms
 
@@ -528,8 +528,8 @@ def _score_candidates(scoring: _Scoring) -> _Scored:
     result is exact: no page outside it could still rank."""
     arms = _Arms({}, scoring.keyword_raw, scoring.phonetic_raw)
     cosine_raw: dict[str, float] = {}
-    unweighted: dict[str, float] = {}
-    fused: dict[str, float] = {}  # stays empty on the prune path, which `explain` never takes
+    unweighted: Mapping[str, float] = {}
+    fused: Mapping[str, float] = {}  # stays empty on the prune path, which `explain` never takes
     candidate_count = RANK_K * scoring.limit
     while True:
         outside_max = None  # a page outside the candidate set scores at most this (None: none does)
@@ -597,7 +597,7 @@ def _candidate_cosines(
                 * (1 + 1e-9),
             )
     cosine_raw = dict(
-        zip(map(arm.ids.__getitem__, rows.tolist()), arm.best_cos[rows].tolist(), strict=True)
+        zip((arm.ids[r] for r in rows.tolist()), arm.best_cos[rows].tolist(), strict=True)
     )
     return cosine_raw, outside_max
 

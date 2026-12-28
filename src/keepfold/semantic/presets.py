@@ -12,6 +12,7 @@ import sqlite3
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 from keepfold import cachedir, vecstore
 
@@ -51,6 +52,47 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bg
 # today's names); `batch` is fastembed's batch per model call (its peak RAM); `onnx`, how to
 # load an export fastembed does not list (as scripts/bench_search.py). Sizes and RAM: the
 # model catalogue's bench; licences: the Hugging Face cards, 29 Nov 2026.
+
+
+class OnnxSpec(TypedDict):
+    """How to load an export fastembed does not list (the `onnx` key of a preset)."""
+
+    file: str
+    extra: list[str]
+    output: str
+    gb: float
+    max_len: int
+    empty: list[str]
+
+
+class Preset(TypedDict):
+    """One search model preset; the keys only one preset sets are NotRequired."""
+
+    model: str
+    dim: int
+    revision: str
+    sha256: dict[str, str]
+    query: str
+    passage: str
+    tag: str
+    size: str
+    ram: str
+    languages: str
+    covers: tuple[str, ...]
+    pool: str
+    mb: int
+    licence: str
+    licence_url: str
+    gpu: bool
+    gpu_mb: int
+    hf: NotRequired[str]
+    min_ram_gb: NotRequired[int]
+    policy: NotRequired[str]
+    policy_url: NotRequired[str]
+    batch: NotRequired[int]
+    onnx: NotRequired[OnnxSpec]
+
+
 DEFAULT = "fast"
 # The Indian languages the language picker offers besides English, Hindi and Malayalam: the
 # language packs (assets/lang) of the subcontinent. `covers` lists the languages a preset reads.
@@ -63,7 +105,7 @@ INDIC = (
 # https://huggingface.co/api/models/<repo>/revision/main?blobs=true (the commit sha, the LFS
 # sha256 of each weight file); the small files (not LFS) hashed from their /resolve/<revision>/
 # URLs. meaning's tokenizer_config.json is left out: `_load_model` adds model_max_length to it.
-PRESETS = {
+PRESETS: dict[str, Preset] = {
     "fast": {
         "model": MODEL,
         "hf": "Qdrant/bge-small-en-v1.5-onnx-Q",  # what fastembed fetches

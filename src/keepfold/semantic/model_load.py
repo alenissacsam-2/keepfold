@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+from typing import cast
 
 from keepfold._lazynp import lazy_np
 from keepfold.vault import VaultError
@@ -155,7 +156,9 @@ class _Light:
                 feed["attention_mask"] = np.array([e.attention_mask for e in enc], dtype=np.int64)
             if "token_type_ids" in self._names:
                 feed["token_type_ids"] = np.zeros_like(ids)
-            out = self.model.run(None, feed)[0]
+            out = cast(
+                "np.ndarray", self.model.run(None, feed)[0]
+            )  # a dense array: no sparse output asked
             out = out[:, 0] if out.ndim == 3 else out
             yield from out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 

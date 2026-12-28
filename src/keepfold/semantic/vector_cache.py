@@ -52,7 +52,7 @@ __all__ = [
 ]
 
 # vault root -> (the store's stamp as last seen, cache, stacked rows or None)
-_MEM: dict[Path, tuple] = {}
+_MEM: dict[Path | tuple[Path, str], tuple] = {}
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
@@ -130,7 +130,7 @@ def _stamp_ok(conn, dim: int, model: str, adopt: bool) -> bool:
     return same
 
 
-def _mem_key(root: Path, model: str):
+def _mem_key(root: Path, model: str) -> Path | tuple[Path, str]:
     """`_MEM`'s key of `root`'s store of `model` (the fast one's is the root alone, as before)."""
     return root if model == presets.MODEL else (root, model)
 
@@ -357,7 +357,8 @@ def release(root: Path | None = None) -> None:
         for k in [k for k in d if root is None or (k[0] if isinstance(k, tuple) else k) == root]:
             del d[k]
     if (t := sys.modules.get("keepfold.topics")) is not None:
-        t._PRIMED = (None, None, None)  # the hub prompt's copy of the last stack
+        # topics forwards `_PRIMED` live (pkgforward), which a module's attributes do not show
+        t._PRIMED = (None, None, None)  # ty: ignore[missing-attribute]  # the hub prompt's copy
     gc.collect()
 
 
