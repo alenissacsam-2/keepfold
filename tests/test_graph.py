@@ -6,6 +6,7 @@ neighbours with the df cap and the withheld filter."""
 import hashlib
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -27,8 +28,9 @@ pytestmark = pytest.mark.usefixtures("home")
 # thread rests for a running tool call: `names` is unchanged, no bump; the Latin packs'
 # (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4; Meitei
 # Mayek's vowel signs and apun iyek join a name's word characters: RULE 6; edited-citation
-# flags (stale_citation) join the cascade: `names` is unchanged, no bump)
-CASCADE_SHA = "f1e074debb09f3f575d5a8e00a7ecf49710bdcd62f5b0e793ea356668ecab029"
+# flags (stale_citation) join the cascade: `names` is unchanged, no bump; a name phrase holds at most
+# RUN_WORDS words, so one long line of capitals stays linear: RULE 7)
+CASCADE_SHA = "0c10394a0088b5f026271928c40d9289e1d880eeba35ac742b542e83639ac728"
 
 
 @pytest.fixture(autouse=True)
@@ -106,6 +108,15 @@ def test_keys_max_keys_caps_multiword_first(monkeypatch):
     monkeypatch.setattr(graph, "MAX_KEYS", 2)
     got = graph.keys(text)
     assert len(got) == 2 and all(" " in k for k in got)
+
+
+def test_keys_long_capitalised_line_is_linear():
+    """SECREV6 H1: runs of capitals and numbers were cubic (400 words took 15 s)."""
+    t = time.perf_counter()
+    words = graph.keys(" ".join(f"Wordy{i:04d}" for i in range(2000)))
+    nums = graph.keys(" ".join(map(str, range(2000))))
+    assert time.perf_counter() - t < 0.5
+    assert words and all(k.count(" ") < cascade.RUN_WORDS for k in words | nums)
 
 
 def test_keys_caseless_words_switch(monkeypatch):

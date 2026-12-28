@@ -172,12 +172,16 @@ def _capital_runs(text: str, tokens: list) -> list[list]:
     return runs
 
 
+RUN_WORDS = 8  # the most words in one name phrase; a longer stretch is a list or a table row
+
+
 def _run_names(text: str, run: list) -> set[str]:
     """The name parts of one capitalised run: each stretch that holds a strong word and is
-    two words or more, or one word of 3+ letters that is no month or weekday."""
+    two words or more, or one word of 3+ letters that is no month or weekday. A stretch has at
+    most RUN_WORDS words, so a long run costs linear time, not cubic."""
     out = set()
     for i in range(len(run)):
-        for j in range(i + 1, len(run) + 1):
+        for j in range(i + 1, min(len(run), i + RUN_WORDS) + 1):
             part = run[i:j]
             p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
             if any(s for _, s in part) and (j - i > 1 or len(p) >= 3 and p not in _MONTHS):
