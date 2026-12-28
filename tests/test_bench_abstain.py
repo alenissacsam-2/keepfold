@@ -243,15 +243,13 @@ def test_tier3_reader_is_ollama_or_an_openai_server_and_never_the_9b(b):
 
 def test_rows_carry_the_added_features(b, tmp_path):
     out = tmp_path / "lme.jsonl"
-    # the same embedder under two arms of the rare-word pin: each is a mode of its own
     from bench_longmemeval import Cached
 
     fast = Cached(FakeEmbed())
     arms = [("bm25", None, None), ("bge-small", semantic.MODEL, fast)]
-    arms.append(("bge-small/rareB", semantic.MODEL, fast))
     b.run_lme(QS, arms, None, None, out, tmp=tmp_path / "t", probes=set())
     rows = {(r["id"], r["mode"]): r for r in map(json.loads, out.read_text("utf-8").splitlines())}
-    assert {m for _, m in rows} == {"bm25", "bge-small", "bge-small/rareB"}
+    assert {m for _, m in rows} == {"bm25", "bge-small"}
     gap = rows["q2_abs", "bge-small"]
     for k in ("nqc_10", "wig_10", "smv_10", "pot_margin", "med_mad_z"):
         assert k in gap  # a 2-page haystack: the pool numbers are missing, not the keys

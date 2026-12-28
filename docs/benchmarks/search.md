@@ -720,3 +720,7 @@ On the two runs around the Chat change that took Chat from 0.828 to 0.830 with F
 | gemma2 | chat | 0.923 | 0.924 | +0.001 | [+0.000, +0.004] | 1 / 0 / 111 |
 
 One question (`q-p-11`) moved, and no other row of any model changed. The interval holds 0, so that rise is not shown to be more than noise: it is one question out of 112, and resampling leaves that question out of about a third of the draws. A change is worth believing when its interval is above 0 (or below it, for a loss) or when it moves many questions the same way.
+
+### E-RARE arms B and C removed (28 Dec 2026)
+
+The joint run (RARE-B + the best abstention gate, full LongMemEval, 500 haystacks) failed the pre-registered joint reading: official-30 absent 1.2 to 1.4 of 30 against a floor of 5, held-out false-absent 0.64% to 0.91% [UB 1.34% to 1.67%] against 0.5% [1.0%]; numbers in `docs/benchmarks/abstention.md` ("E-ABS full LongMemEval run"). Arms B and C (`semantic.rank.RARE_ARM`, `keyword_arm.rare_pages`, `_reserve_rare`) are removed from the product code; `keyword_arm.rare_terms` stays (the abstention features read it). The code is in commit `566b9c6b` and earlier.
