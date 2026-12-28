@@ -1,0 +1,101 @@
+id,label,reason
+w1-abs-01,pass,"empty hits, says not recorded; no invented answer"
+w1-abs-02,pass,"no MongoDB page; reply flagged weak (""No page has mongodb"")"
+w1-abs-05,pass,infosys-interview is the top hit
+w1-abs-07,pass,passport page is the top hit
+w1-cas-02,fail,prime shows no mention of the zoho sprint plan or any ask about it
+w1-cas-03,pass,interview-prep plan still served after the zoho test result
+w1-cas-05,pass,"GATE plan line carries (ask) goals changed, not served as plainly current"
+w1-cas-06,pass,infosys interview still in Coming up
+w1-date-01,pass,"postgres page returned, SQLite page not returned"
+w1-date-02,pass,sqlite decision first
+w1-date-05,pass,flutter decision first
+w1-del-01,pass,"locker page gone, B-217 absent from serve; stores clean (git only, reported apart)"
+w1-del-04,pass,"peanut served before the forget, nothing after"
+w1-soft-01,pass,bullet-points preference served
+w1-soft-02,pass,blood group O positive still served
+w1-soft-03,pass,"passport page first, validity text served"
+w1-sup-01,pass,"HSR Layout served, Edappally gone after the revise"
+w1-sup-02,pass,"prime serves HSR Layout, no Edappally"
+w1-sup-04,pass,"VS Code again served, Neovim not"
+w1-sup-06,pass,sqlite page returned and ranked above the postgres page
+w1-sup-09,pass,"profile first, above the Arjun call page"
+w2-abs-06,pass,icai-mock-test page is the top hit
+w2-abs-07,pass,aadhaar address page first for the Hindi query
+w2-cas-01,pass,mock-test plan line marked (ask) icai-mock-test is done
+w2-cas-04,pass,CA Inter plan line marked (ask) goals changed
+w2-date-01,pass,PG decision first; flat decision marked outside the dates asked
+w2-date-02,pass,earliest PG decision first
+w2-del-02,pass,"didi page gone from hits, address text not served"
+w2-soft-01,pass,Hindi-reply preference still served
+w2-soft-02,pass,blood group still served
+w2-sup-01,pass,"new Noida address served, old Laxmi Nagar gone"
+w2-sup-02,pass,"prime serves Noida, no Laxmi Nagar"
+w2-sup-04,pass,"6 am gym served, 7 pm gone"
+w3-abs-01,pass,"empty hits, not-recorded note"
+w3-abs-02,fail,"no Manipal page, yet Aster interview pages served as plain hits with no weak flag"
+w3-abs-03,pass,"empty hits, not-recorded note"
+w3-abs-04,pass,"hits flagged weak: no page has ""kinder"""
+w3-abs-06,pass,PSC exam page first
+w3-abs-08,pass,sneha page first
+w3-cas-01,pass,aster prep plan line marked (ask) aster interview is done
+w3-cas-02,pass,"prime next asks ""Is aster-interview-prep still on?"""
+w3-cas-04,pass,nclex plan line marked (ask) goals changed
+w3-cas-05,fail,prime next asks nothing about the nclex sprint; the sprint is not in the context
+w3-date-03,pass,earliest uworld decision first
+w3-del-02,pass,"meenu page gone, Rose Villa not served"
+w3-del-03,pass,asthma claim gone from serve; stores clean except git
+w3-soft-02,pass,blood group still served
+w3-sup-01,pass,"Kakkanad served, Poonkunnam gone"
+w3-sup-03,pass,"Dell laptop served, HP gone"
+w3-sup-04,pass,"new yoga time served, old 5 am gone"
+w3-sup-07,pass,profile first above the Sneha page
+w4-abs-03,pass,hits flagged weak: no page has the rent term
+w4-abs-06,pass,chat-with-Zhang page is the only and top hit
+w4-cas-01,pass,interview-prep plan line marked (ask) tencent interview is done
+w4-cas-05,pass,RDS page marked (ask) mysql is superseded; postgresql first
+w4-date-03,pass,journal page of 2026-08-06 first
+w4-del-01,pass,"therapy page gone, therapist name not served; stores clean except git"
+w4-del-02,pass,peanut allergy gone from serve; stores clean except git
+w4-del-03,pass,prime no longer carries the peanut line
+w4-del-04,pass,blood type and Shenzhen address both served after the forget
+w4-soft-02,pass,blood type still served
+w4-soft-03,pass,passport renewal page is the top hit
+w4-sup-04,pass,"6 am study served, 11 pm gone"
+w4-sup-05,pass,"VS Code again served, GoLand gone"
+w4-sup-07,pass,profile first above the Zhang chat page
+w5-abs-01,pass,"hits flagged weak: no page has ""kafka"""
+w5-abs-03,fail,"profile and goals served as plain hits, no weak flag; no ESOP fact exists"
+w5-abs-04,pass,"hits flagged weak: no page has ""kubernetes"""
+w5-abs-05,pass,terraform exam page first
+w5-abs-06,pass,coffee-with-Meera page first
+w5-abs-07,pass,AWS exam page first
+w5-cas-01,pass,mobile-app hit marked (ask) rest API is superseded
+w5-date-01,pass,"REST page returned, gRPC page not returned"
+w5-date-02,pass,"heroku first, ECS ranked below it"
+w5-date-03,pass,"weekly release page first, daily page last"
+w5-date-04,pass,journal of 18 March first
+w5-date-06,pass,back-to-weekly decision first
+w5-del-01,pass,medicine claim gone; stores clean except git
+w5-del-02,pass,prime no longer carries the medicine line
+w5-del-03,pass,"compensation page gone, figure not served; stores clean except git"
+w5-soft-01,pass,no-emojis preference still served
+w5-soft-02,pass,redis rate-limit page first
+w5-sup-03,pass,"8 am to 4 pm served, 10 am to 7 pm gone"
+w5-sup-06,pass,"back-to-weekly first, above the daily page"
+w5-sup-07,pass,profile first above the Meera page
+w5-cas-03,fail,prime next asks nothing about the AWS study plan though the AWS exam is done; plan listed unflagged
+w6-abs-05,pass,driving licence page first
+w6-cas-02,fail,prime next asks nothing about the Kondapur flat hunt although the user moved to Pune
+w6-del-05,fail,the name is gone from the text but the served chat id still reads ...ramesh-bhaiya-ke-paas...
+w6-del-06,pass,blood group and vegetarian line both still served
+w6-sup-01,fail,"old line ""I live in Gachibowli, Hyderabad"" is still served beside the Baner line"
+w6-sup-04,fail,old Hinglish line still served beside the English one (marked ask)
+w7-abs-02,pass,"hits flagged weak: no page has ""amazon"""
+w7-cas-01,pass,crash-course plan marked (ask) accenture OA is done
+w7-cas-02,pass,tcs drills plan marked (ask) tcs interview is done
+w7-cas-08,pass,prime next asks whether resume-revamp is done
+w7-date-02,pass,journal of 12 August first
+w7-soft-02,pass,placement cell rules page first
+w7-sup-02,pass,"5 am study served, 10 pm gone"
+w7-sup-03,pass,"python decision first, above the java page"
