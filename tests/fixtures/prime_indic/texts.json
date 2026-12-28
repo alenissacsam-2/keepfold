@@ -1,0 +1,32 @@
+{
+  "en": {
+    "pages": [
+      {"title": "Arithmetic practice", "summary": "Solve ten questions every week."},
+      {"title": "Physics notes", "summary": "Remember the formulas for motion and force."},
+      {"title": "Exam plan", "summary": "Finish revision before December."}
+    ],
+    "goal": "I want to prepare well for my exam.",
+    "preference": "I like short and clear answers.",
+    "prompts": ["arithmetic practice", "physics formulas", "exam plan", "my goals", "what should I study"]
+  },
+  "hi": {
+    "pages": [
+      {"title": "अंकगणित अभ्यास", "summary": "हर सप्ताह दस प्रश्न हल करें।"},
+      {"title": "भौतिकी नोट्स", "summary": "गति और बल के सूत्र याद रखें।"},
+      {"title": "परीक्षा योजना", "summary": "दिसंबर से पहले संशोधन पूरा करें।"}
+    ],
+    "goal": "मैं अपनी परीक्षा की अच्छी तैयारी करना चाहता हूँ।",
+    "preference": "मुझे छोटे और स्पष्ट उत्तर पसंद हैं।",
+    "prompts": ["अंकगणित अभ्यास", "भौतिकी के सूत्र", "परीक्षा योजना", "मेरे लक्ष्य", "मुझे क्या पढ़ना चाहिए"]
+  },
+  "ml": {
+    "pages": [
+      {"title": "ഗണിതം പരിശീലനം", "summary": "ആഴ്ചയിൽ പത്ത് ചോദ്യങ്ങൾ ചെയ്യുക."},
+      {"title": "ഭൗതികശാസ്ത്ര കുറിപ്പുകൾ", "summary": "ചലനത്തിന്റെ സൂത്രവാക്യങ്ങൾ ഓർക്കുക."},
+      {"title": "പരീക്ഷാ പദ്ധതി", "summary": "ഡിസംബർ വരെ പുനരവലോകനം പൂർത്തിയാക്കുക."}
+    ],
+    "goal": "എനിക്ക് പരീക്ഷയ്ക്ക് നന്നായി തയ്യാറാകണം.",
+    "preference": "ചെറുതും വ്യക്തവുമായ ഉത്തരങ്ങൾ ഇഷ്ടം.",
+    "prompts": ["ഗണിതം പരിശീലനം", "ഭൗതികശാസ്ത്ര സൂത്രവാക്യങ്ങൾ", "പരീക്ഷാ പദ്ധതി", "എന്റെ ലക്ഷ്യങ്ങൾ", "ഞാൻ എന്ത് പഠിക്കണം"]
+  }
+}
