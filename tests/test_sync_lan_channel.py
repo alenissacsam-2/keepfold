@@ -242,7 +242,7 @@ def test_a_responder_not_on_the_initiators_list_is_refused(w):
     )
     ci, cr, _, _ = run(
         (w.home["a"], lambda s: ch.initiate(s, w.vault["a"])),
-        (w.home["b"], lambda s: ch._respond(s, ident, False, ch.time.monotonic() + 5)),
+        (w.home["b"], lambda s: ch._respond(s, lambda: ident, False, ch.time.monotonic() + 5)),
     )
     assert code(ci) == "unknown_peer" and isinstance(cr, ChannelError)
 
@@ -854,18 +854,51 @@ def test_no_key_shows_in_a_repr(w):
 
 def test_the_verified_list_is_read_once_until_the_file_changes(w):
     ch._CACHE.clear()
-    with mock.patch.object(dk, "verify_list", wraps=dk.verify_list) as checked:
-        first = ch._identity(w.vault["a"])
-        assert checked.call_count > 0
-        n = checked.call_count
-        assert ch._identity(w.vault["a"]) is first and checked.call_count == n  # no new checks
+    with mock.patch.object(dk, "devices", wraps=dk.devices) as read:
+        first = ch._public_list(w.vault["a"])
+        assert ch._public_list(w.vault["a"]) is first and read.call_count == 1  # no new read
         with w.dev["a"].on():
             dk.revoke(w.vault["a"], w.kid["c"])  # the file changes: size and mtime move
-        n = checked.call_count
-        again = ch._identity(w.vault["a"])
-        assert checked.call_count > n
-        assert w.kid["c"] in again.revoked and w.kid["c"] not in again.live
-        assert w.kid["c"] not in first.revoked
+        live, revoked, _ = ch._public_list(w.vault["a"])
+        assert read.call_count == 2
+        assert w.kid["c"] in revoked and w.kid["c"] not in live
+        assert w.kid["c"] not in first[1]
+
+
+def test_the_cache_holds_no_private_key(w):
+    ch._CACHE.clear()
+    ident = ch._identity(w.vault["a"])
+    assert ch._CACHE
+    raw = w.key["a"].private_bytes_raw()
+
+    def walk(x):
+        yield x
+        if isinstance(x, tuple | list):
+            for y in x:
+                yield from walk(y)
+        elif isinstance(x, dict):
+            for y in (*x.keys(), *x.values()):
+                yield from walk(y)
+
+    assert not any(v is ident.key or v == raw for v in walk(list(ch._CACHE.values())))
+
+
+def test_garbage_costs_no_signer_and_no_list_check(w):
+    """A stranger that sends junk, or a guest refused for want of a window, reaches neither the
+    device key nor an Ed25519 check of the list."""
+    with (
+        mock.patch.object(dk, "signer", wraps=dk.signer) as signer,
+        mock.patch.object(dk, "verify_list", wraps=dk.verify_list) as checked,
+    ):
+        for m1 in (b"junk".ljust(ch._M1_LEN, b"\0"), hello(1, bytes(32))[0]):
+            _, cr, _, _ = run(
+                (w.home["a"], lambda s, m1=m1: s.sendall(m1)),
+                (w.home["b"], lambda s: ch.respond(s, w.vault["b"])),
+            )
+            assert code(cr) in ("handshake", "no_window")
+        assert signer.call_count == 0 and checked.call_count == 0
+        ci, _, _, _ = pair_up(w)  # a real handshake does reach them
+        assert signer.call_count > 0
 
 
 # ---- mode 1: the short authentication string --------------------------------------------------

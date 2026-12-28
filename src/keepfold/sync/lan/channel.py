@@ -49,6 +49,7 @@ import os
 import re
 import struct
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import Protocol
@@ -208,10 +209,11 @@ class _Identity:
     seal_pub: bytes = bytes(32)  # own seal key; only mode 1 puts it on the wire
 
 
-# shortcut: one identity per list file, valid while its (mtime_ns, size) holds and kept for the
-# process (the device key does not change under a running process); a stranger's connection then
-# costs no Ed25519 check of the list. Upgrade if a key swap must show without a restart.
-_CACHE: dict[str, tuple[tuple[int, int], _Identity]] = {}
+# The verified PUBLIC list (live keys, revoked kids, seal keys), one per list file, valid while its
+# (mtime_ns, size) holds. Never a private key: the signer is fetched per handshake. shortcut: a
+# same-size, same-mtime rewrite of the file is not noticed; upgrade if that matters.
+_PublicList = tuple[dict[str, bytes], frozenset[str], dict[str, bytes]]
+_CACHE: dict[str, tuple[tuple[int, int], _PublicList]] = {}
 
 
 def _stamp(vault: Vault) -> tuple[int, int] | None:
@@ -222,7 +224,7 @@ def _stamp(vault: Vault) -> tuple[int, int] | None:
     return st.st_mtime_ns, st.st_size
 
 
-def _identity(vault: Vault) -> _Identity:
+def _public_list(vault: Vault) -> _PublicList:
     stamp, key = (
         _stamp(vault),
         str(vault.root),
@@ -230,23 +232,30 @@ def _identity(vault: Vault) -> _Identity:
     hit = _CACHE.get(key)
     if stamp is not None and hit is not None and hit[0] == stamp:
         return hit[1]
-    me = dk.signer(vault)
-    if me is None:
-        raise ChannelError("not_enrolled")
     try:
         devs = dk.devices(vault)
     except VaultError:
         raise ChannelError("not_enrolled") from None
-    live = {d["kid"]: bytes.fromhex(d["sign_pub"]) for d in devs if d["revoked_at"] is None}
-    seal = next(bytes.fromhex(d["seal_pub"]) for d in devs if d["kid"] == me[1])
-    ident = _Identity(
-        me[0], me[1], live, frozenset(d["kid"] for d in devs if d["revoked_at"] is not None), seal
+    out = (
+        {d["kid"]: bytes.fromhex(d["sign_pub"]) for d in devs if d["revoked_at"] is None},
+        frozenset(d["kid"] for d in devs if d["revoked_at"] is not None),
+        {d["kid"]: bytes.fromhex(d["seal_pub"]) for d in devs},
     )
     if stamp is not None:
         if len(_CACHE) >= 8:
             _CACHE.clear()
-        _CACHE[key] = (stamp, ident)
-    return ident
+        _CACHE[key] = (stamp, out)
+    return out
+
+
+def _identity(vault: Vault) -> _Identity:
+    me = dk.signer(vault)
+    if me is None:
+        raise ChannelError("not_enrolled")
+    live, revoked, seals = _public_list(vault)
+    if me[1] not in seals:  # the list changed under us
+        raise ChannelError("not_enrolled")
+    return _Identity(me[0], me[1], live, revoked, seals[me[1]])
 
 
 def _guest_identity(key: Ed25519PrivateKey, seal_pub: bytes) -> _Identity:
@@ -375,13 +384,17 @@ def respond(
     """Answer a connection as the responder. A mode 1 guest is refused unless `pair_window_open`;
     the caller decides that, and also limits it to private addresses and one guest at a time."""
     try:
-        return _respond(sock, _identity(vault), pair_window_open, time.monotonic() + timeout)
+        return _respond(
+            sock, lambda: _identity(vault), pair_window_open, time.monotonic() + timeout
+        )
     except BaseException as e:
         _close(sock)
         raise _typed(e) from None
 
 
-def _respond(sock: _Sock, ident: _Identity, window: bool, deadline: float) -> Channel:
+def _respond(sock: _Sock, who: Callable[[], _Identity], window: bool, deadline: float) -> Channel:
+    """`who` makes our identity (and reaches the device key) only once a whole M1 has arrived, so a
+    connection that sends garbage costs nothing."""
     m1 = _read_exact(sock, _M1_LEN, deadline)
     if m1[:6] != MAGIC or m1[6] not in (SYNC, GUEST):
         raise ChannelError("handshake")
@@ -392,6 +405,7 @@ def _respond(sock: _Sock, ident: _Identity, window: bool, deadline: float) -> Ch
             raise ChannelError("no_window")
         m1 += _read_exact(sock, _COMMIT, deadline)
     e_i = m1[7:39]
+    ident = who()
     secret = X25519PrivateKey.generate()
     e_r, nonce_r = _raw(secret.public_key()), os.urandom(16)
     dh = _x25519(secret, e_i)
