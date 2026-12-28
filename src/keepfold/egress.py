@@ -42,9 +42,9 @@ REGISTRY: tuple[Egress, ...] = (
         "github.com",
         "a request for the newest Keepfold version (nothing about you, not even your version) "
         "and, when there is a newer one, the installer and its checksum",
-        "a minute after the app starts and every 6 hours while it runs, unless Status → "
-        "Updates → Check for updates automatically is off, and when you click Check for "
-        "updates or Update now",
+        "a minute after the app starts and every 6 hours while it runs, only when Status → "
+        "Updates → Check for updates automatically is on (it starts off), and when you click "
+        "Check for updates or Update now",
         switch="app.update_check",
     ),
     Egress(
@@ -167,8 +167,6 @@ REGISTRY: tuple[Egress, ...] = (
 
 
 _BY = {e.module: e for e in REGISTRY}
-# on unless set to false (as `app/desktop.update_check`); every other switch is off unless true
-_DEFAULT_ON = {"app.update_check"}
 RUNS = "egress-runs.json"
 _lock = threading.Lock()
 
@@ -190,7 +188,7 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
     section, key = e.switch.split(".")
     s = taint.config().get(section)
     v = s.get(key) if isinstance(s, dict) else None
-    on = v is not False if e.switch in _DEFAULT_ON else v is True
+    on = v is True  # every switch is off unless set to true (app.update_check too, since 28 Dec)
     if on and stamp:
         _stamp(module)
     return on

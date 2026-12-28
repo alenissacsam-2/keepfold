@@ -166,7 +166,7 @@ def test_follow_up_lines_keep_prime_under_2000_characters(fresh):
 
 def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch):
     """Screen 4's two boxes start from the stored choices (Start with Windows: ticked until
-    chosen; the update check as set); WAVE-B 19's Claude Desktop steps."""
+    chosen; the update check off until set, 28 Dec D7); WAVE-B 19's Claude Desktop steps."""
     from keepfold import packs
     from keepfold.app.routes._common import skill_url
 
@@ -177,7 +177,7 @@ def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch
     )
     app = server.App(fresh)
     assert app.setup()["switches"] == {
-        "update_check": True,
+        "update_check": False,
         "autostart": {
             "supported": True,
             "enabled": False,
@@ -185,14 +185,52 @@ def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch
             "asked": False,
         },
     }
-    desktop._merge_app(lambda a: {**a, "autostart_asked": True, "update_check": False})
+    desktop._merge_app(lambda a: {**a, "autostart_asked": True, "update_check": True})
     s = app.setup()
-    assert s["switches"]["autostart"]["asked"] is True and s["switches"]["update_check"] is False
+    assert s["switches"]["autostart"]["asked"] is True and s["switches"]["update_check"] is True
     assert s["claude"] == {
         "instructions": packs.use_text(),
         "paste": ai_apps.PASTE_DESKTOP,
         "skill_url": skill_url(),
     }
+
+
+def test_the_update_check_is_off_by_default_and_a_saved_choice_stays(fresh):
+    """D7 (28 Dec): a missing `app.update_check` reads off, for the setting and the egress
+    switch alike; a saved true stays true and a saved false stays false (no migration)."""
+    from keepfold import egress
+
+    assert desktop.update_check() is False and egress.allowed("update.py") is False
+    desktop._merge_app(lambda a: {**a, "update_check": True})
+    assert desktop.update_check() is True and egress.allowed("update.py") is True
+    desktop._merge_app(lambda a: {**a, "update_check": False})
+    assert desktop.update_check() is False and egress.allowed("update.py") is False
+    app = server.App(fresh)
+    assert app.update_check_set({"enabled": True}) == {"enabled": True}
+    assert app.setup()["switches"]["update_check"] is True
+
+
+def test_welcome_gives_the_claude_profile_and_saves_narrowed_scopes_through_the_writer(fresh):
+    """S8 (28 Dec): /api/setup carries the stored profiles and the scope names; the default
+    Claude profile is all; the welcome's change goes through profiles_set (the existing writer),
+    and only the Claude rule changes."""
+    from keepfold import access, profiles
+
+    app = server.App(fresh)
+    s = app.setup()
+    assert s["scopes"] == list(access.SCOPES)
+    claude = next(p for p in s["profiles"]["profiles"] if p["match"] == "claude")
+    assert claude["scopes"] == ["all"]
+    others = [p for p in s["profiles"]["profiles"] if p["match"] != "claude"]
+    narrowed = [x for x in access.SCOPES[1:] if x != "personal"]
+    body = {**s["profiles"], "profiles": [{**claude, "scopes": narrowed}, *others]}
+    saved = app.profiles_set(body)["profiles"]
+    assert profiles.scopes_of(profiles.load(Vault(fresh)), "claude-ai") == narrowed
+    assert saved == profiles.load(Vault(fresh))
+    assert [p for p in saved["profiles"] if p["match"] != "claude"] == others
+    with pytest.raises(ValueError):
+        app.profiles_set({**body, "profiles": [{"match": "claude", "scopes": ["everything"]}]})
+    assert profiles.scopes_of(profiles.load(Vault(fresh)), "claude-ai") == narrowed
 
 
 def test_nothing_starts_at_login_without_a_click():

@@ -3438,5 +3438,16 @@
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} ഈ പേജ് എടുക്കും",
   "Waiting for {job}": "{job} കാത്തിരിക്കുന്നു",
   "No model ran; your notes stay here.": "മോഡൽ ഒന്നും പ്രവർത്തിച്ചില്ല; നിങ്ങളുടെ നോട്ടുകൾ ഇവിടെത്തന്നെ നിൽക്കും.",
-  "Search saved pages": "സേവ് ചെയ്ത പേജുകൾ തിരയുക"
+  "Search saved pages": "സേവ് ചെയ്ത പേജുകൾ തിരയുക",
+  "Claude can read all of these now. Leave them as they are, or untick what you do not want it to read. Private pages are never shared. You can change this later under Connect AI apps, Advanced.": "Claude-ന് ഇപ്പോൾ ഇതെല്ലാം വായിക്കാം. ഇവ അങ്ങനെ തന്നെ വിടുക, അല്ലെങ്കിൽ വായിക്കേണ്ടാത്തവയുടെ ടിക്ക് മാറ്റുക. സ്വകാര്യ പേജുകൾ ഒരിക്കലും പങ്കിടില്ല. ഇത് പിന്നീട് AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക, വിപുലമായത് എന്നതിൽ മാറ്റാം.",
+  "Study notes and the teaching contract": "പഠന കുറിപ്പുകളും പഠിപ്പിക്കൽ കരാറും",
+  "What may Claude read?": "Claude-ന് എന്ത് വായിക്കാം?",
+  "Your pinned lines": "നിങ്ങളുടെ പിൻ ചെയ്ത വരികൾ",
+  "Your preferences about your career": "നിങ്ങളുടെ കരിയറിനെക്കുറിച്ചുള്ള ഇഷ്ടങ്ങൾ",
+  "Your preferences about your tools and setup": "നിങ്ങളുടെ ടൂളുകളെയും സെറ്റപ്പിനെയും കുറിച്ചുള്ള ഇഷ്ടങ്ങൾ",
+  "Your preferences for coding": "കോഡിങ്ങിനുള്ള നിങ്ങളുടെ ഇഷ്ടങ്ങൾ",
+  "Your preferences for how it writes to you": "അത് നിങ്ങളോട് എങ്ങനെ എഴുതണം എന്നതിനുള്ള ഇഷ്ടങ്ങൾ",
+  "Your profile, goals, journal, people and past chats": "നിങ്ങളുടെ പ്രൊഫൈൽ, ലക്ഷ്യങ്ങൾ, ജേണൽ, ആളുകൾ, പഴയ ചാറ്റുകൾ",
+  "Your project pages": "നിങ്ങളുടെ പ്രോജക്റ്റ് പേജുകൾ",
+  "{n} of {total} kinds": "{total}-ൽ {n} തരം"
 }

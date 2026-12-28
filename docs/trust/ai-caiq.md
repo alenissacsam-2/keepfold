@@ -37,7 +37,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | Question | Answer | Evidence |
 | --- | --- | --- |
 | Are installer updates checked before use? | Yes. The installer and its checksum come from GitHub releases and the checksum is compared | [claim: src/keepfold/update.py::hashlib] |
-| Does an update need the user to start it? | Yes for installing. The update check can be switched off | [claim: src/keepfold/egress.py::app.update_check] |
+| Does an update need the user to start it? | Yes for installing. The automatic update check is off until the user switches it on | [claim: src/keepfold/egress.py::app.update_check] |
 | Is the data format versioned? | Yes. A settings file with a newer version is not written to | [claim: docs/STABILITY.md::A settings file with a `version:`] |
 
 ## Cryptography, encryption and key management

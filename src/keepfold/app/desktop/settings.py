@@ -231,8 +231,9 @@ def set_autostart(enabled: bool) -> dict:
 
 
 def update_check() -> bool:
-    """`app.update_check`: the quiet update check, on unless set to false."""
-    return _app_cfg().get("update_check") is not False
+    """`app.update_check`: the quiet update check, off unless set to true (28 Dec: the owner chose
+    off by default; a saved value stays as it is)."""
+    return _app_cfg().get("update_check") is True
 
 
 def notify_settings() -> dict:

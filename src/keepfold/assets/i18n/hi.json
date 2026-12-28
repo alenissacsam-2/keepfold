@@ -3439,5 +3439,16 @@
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} से यह पेज लाया जाता है",
   "Waiting for {job}": "{job} का इंतज़ार है",
   "No model ran; your notes stay here.": "कोई मॉडल नहीं चला; आपके नोट यहीं रहते हैं।",
-  "Search saved pages": "सेव किए पेज खोजें"
+  "Search saved pages": "सेव किए पेज खोजें",
+  "Claude can read all of these now. Leave them as they are, or untick what you do not want it to read. Private pages are never shared. You can change this later under Connect AI apps, Advanced.": "Claude अभी ये सब पढ़ सकता है। इन्हें ऐसे ही रहने दें, या जो आप नहीं चाहते कि वह पढ़े उसका निशान हटा दें। निजी पेज कभी साझा नहीं होते। इसे बाद में AI ऐप्स जोड़ें, उन्नत में बदल सकते हैं।",
+  "Study notes and the teaching contract": "पढ़ाई के नोट और सिखाने का अनुबंध",
+  "What may Claude read?": "Claude क्या पढ़ सकता है?",
+  "Your pinned lines": "आपकी पिन की हुई पंक्तियाँ",
+  "Your preferences about your career": "आपके करियर से जुड़ी पसंद",
+  "Your preferences about your tools and setup": "आपके टूल और सेटअप से जुड़ी पसंद",
+  "Your preferences for coding": "कोडिंग के लिए आपकी पसंद",
+  "Your preferences for how it writes to you": "वह आपको कैसे लिखे, इसकी आपकी पसंद",
+  "Your profile, goals, journal, people and past chats": "आपकी प्रोफ़ाइल, लक्ष्य, जर्नल, लोग और पुरानी चैट",
+  "Your project pages": "आपके प्रोजेक्ट पेज",
+  "{n} of {total} kinds": "{total} में से {n} प्रकार"
 }

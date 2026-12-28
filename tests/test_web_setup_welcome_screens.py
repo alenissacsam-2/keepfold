@@ -473,7 +473,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             wait(900),
             ev(posted("/api/connect/restart")),
             ev(
-                "[...document.querySelectorAll('#wg-body .kr-row')].map((r) => [r.querySelector('.kr-detail').textContent, (r.querySelector('.kr-acts') || {}).textContent])"
+                "[...document.querySelectorAll('#wg-body .wg-found .kr-row')].map((r) => [r.querySelector('.kr-detail').textContent, (r.querySelector('.kr-acts') || {}).textContent])"
             ),
         ],
         stub("/api/connect/plan", plan),
@@ -568,6 +568,69 @@ def test_screen_two_with_no_app_found_checks_again_and_offers_the_profile_to_pas
         and v[0][2] == ["Check again", "Copy"]
     )
     assert v[2] - v[1] == 1 and v[3] == ["About me: a student."]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_screen_two_asks_what_claude_may_read_all_ticked_and_an_untick_saves_through_api_profiles(
+    tmp_path, url, base
+):
+    """S8 (28 Dec): the Claude profile's scopes, plain labels, all ticked while the profile is "all"; unticking one saves at once through /api/profiles
+    (the Claude rule only, the other rules as they were); ticking it back stores "all" again."""
+    scopes = [
+        "all",
+        "core",
+        "coding",
+        "communication",
+        "learning",
+        "projects",
+        "environment",
+        "career",
+        "personal",
+    ]
+    p = wg_variant(base, vault=1)
+    p["scopes"] = scopes
+    p["profiles"] = {
+        "profiles": [
+            {"match": "claude", "scopes": ["all"]},
+            {"match": "cursor", "scopes": ["core", "coding"]},
+        ],
+        "unknown": ["core"],
+    }
+    state = "[...document.querySelectorAll('#wg-scopes [role=checkbox]')].map((c) => c.getAttribute('aria-checked'))"
+    out = wg_page(
+        tmp_path,
+        url,
+        p,
+        [
+            NEXT,
+            uw("!!document.querySelector('#wg-scopes')"),
+            ev("[document.querySelector('#wg-scopes').textContent, " + state + "]"),
+            ev(posted("/api/profiles")),
+            click("#wg-scope-personal [role=checkbox]"),
+            wait(300),
+            ev(state),
+            ev(posted("/api/profiles")),
+            click("#wg-scope-personal [role=checkbox]"),
+            wait(300),
+            ev(posted("/api/profiles")),
+        ],
+        **{"/api/profiles": {"profiles": {}}},
+    )
+    clean(out)
+    v = out["v"]
+    assert (
+        "What may Claude read?" in v[0][0]
+        and "Your profile, goals, journal, people and past chats" in v[0][0]
+    )
+    assert v[0][1] == ["true"] * 8 and v[1] == []
+    assert v[2] == ["true"] * 7 + ["false"]
+    first = v[3][0]
+    assert first["profiles"][0]["match"] == "claude" and sorted(
+        first["profiles"][0]["scopes"]
+    ) == sorted(scopes[1:8])  # the server stores them in its own order
+    assert first["profiles"][1] == p["profiles"]["profiles"][1] and first["unknown"] == ["core"]
+    assert v[4][1]["profiles"][0] == {"match": "claude", "scopes": ["all"]}
 
 
 @pytest.mark.slow

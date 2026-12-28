@@ -2477,6 +2477,15 @@
     ],
     "plural": false
   },
+  "Claude can read all of these now. Leave them as they are, or untick what you do not want it to read. Private pages are never shared. You can change this later under Connect AI apps, Advanced.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Claude chats": {
     "where": [
       "app"
@@ -16668,6 +16677,15 @@
     ],
     "plural": false
   },
+  "Study notes and the teaching contract": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Study session": {
     "where": [
       "app"
@@ -19647,6 +19665,15 @@
     ],
     "plural": false
   },
+  "What may Claude read?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "What should AI apps never do with or for you?": {
     "where": [
       "app"
@@ -20828,12 +20855,75 @@
     ],
     "plural": false
   },
+  "Your pinned lines": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
   "Your pinned lines and the pages your profile allows, as it asks for them. Under Advanced you can change what each app may read.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Your preferences about your career": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your preferences about your tools and setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your preferences for coding": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your preferences for how it writes to you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your profile, goals, journal, people and past chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your project pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
@@ -21269,7 +21359,8 @@
     ],
     "files": [
       "src/screens/connect.tsx",
-      "src/screens/xray.tsx"
+      "src/screens/xray.tsx",
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
@@ -23795,6 +23886,15 @@
     "files": [
       "src/SettingsIndex.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{n} of {total} kinds": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
     ],
     "plural": false
   },
