@@ -147,17 +147,22 @@ def _words(word: str, big: bool) -> list[tuple[str, str]]:
     return [("v", c) for c in word]
 
 
-def _tokens(s: str, big: bool) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
+def _scan(s: str, pattern: re.Pattern):
+    """The groups of each successive token match; anything unmatched but non-blank is no opinion."""
     pos = 0
     while pos < len(s):
-        m = _TOKEN.match(s, pos)
+        m = pattern.match(s, pos)
         if not m:
             if s[pos:].strip():
                 raise _Unsupported
-            break
+            return
         pos = m.end()
-        num, word, op = m.groups()
+        yield m.groups()
+
+
+def _tokens(s: str, big: bool) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for num, word, op in _scan(s, _TOKEN):
         out += [("n", num)] if num else [("o", op)] if op else _words(word, big)
     return out
 
@@ -278,7 +283,8 @@ def _canon_alg(s: str):
 
 
 _WRAP = re.compile(
-    r"(o|big[- ]?o|\u03b8|theta|\u03c9|omega)\((.*)\)(?: (?:time |run ?time )?complexity| time| runtime)?$"
+    r"(o|big[- ]?o|\u03b8|theta|\u03c9|omega)\((.*)\)"
+    r"(?: (?:time |run ?time )?complexity| time| runtime)?$"
 )
 _WRAPPERS = {"o": "o", "big-o": "o", "bigo": "o", "big o": "o", "\u03b8": "t", "theta": "t"}
 _ZERO = (0, Fraction(1), 0, 0)  # (factorial, k^n value, power, log power) of an absent variable
@@ -323,29 +329,22 @@ _BOOL_OPS = {"&&": "&", "||": "|", "!": "~", "\u00ac": "~", "\u2227": "&", "\u22
              "\u2295": "^", "=>": "->"}  # fmt: skip
 
 
+def _bool_word(word: str) -> tuple[str, str]:
+    if word in _BOOL_WORDS:
+        w = _BOOL_WORDS[word]
+        return ("c", w) if w in "01" else ("o", w)
+    if word in ("0", "1"):
+        return ("c", word)
+    if len(word) <= 2 and word[0].isalpha():
+        return ("v", word)
+    raise _Unsupported
+
+
 def _bool_tokens(s: str) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
-    pos = 0
-    while pos < len(s):
-        m = _BOOL_TOKEN.match(s, pos)
-        if not m:
-            if s[pos:].strip():
-                raise _Unsupported
-            break
-        pos = m.end()
-        op, word = m.groups()
-        if op:
-            out.append(("o", _BOOL_OPS.get(op, op)))
-        elif word in _BOOL_WORDS:
-            w = _BOOL_WORDS[word]
-            out.append(("c", w) if w in "01" else ("o", w))
-        elif word in ("0", "1"):
-            out.append(("c", word))
-        elif len(word) <= 2 and word[0].isalpha():
-            out.append(("v", word))
-        else:
-            raise _Unsupported
-    return out
+    return [
+        ("o", _BOOL_OPS.get(op, op)) if op else _bool_word(word)
+        for op, word in _scan(s, _BOOL_TOKEN)
+    ]
 
 
 class _BoolParser:
@@ -422,7 +421,7 @@ def _canon_bool(s: str):
     if len(names) > MAX_BOOL_VARS:
         raise _Unsupported
     table = {
-        bits: _eval(tree, dict(zip(names, bits)))
+        bits: _eval(tree, dict(zip(names, bits, strict=True)))
         for bits in product((False, True), repeat=len(names))
     }
     for i in reversed(range(len(names))):  # drop a variable the function does not depend on
@@ -468,7 +467,7 @@ def equivalent(key: str, answer: str) -> bool:
         return False
     try:
         k, a = canon(key, family), canon(answer, family)
-    except (_Unsupported, RecursionError, ZeroDivisionError, ValueError):
+    except _Unsupported, RecursionError, ZeroDivisionError, ValueError:
         return False
     # An answer may drop the O( ) around a Big-O key (None); O vs Theta must still agree.
     return k == a or (family == "big" and k[2] == a[2] and None in (k[1], a[1]))

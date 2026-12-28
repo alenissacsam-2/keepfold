@@ -57,7 +57,8 @@ def main() -> int:
             print(f"MISS  {k!r} vs {a!r}")
     for k, a in false:
         print(f"FALSE {k!r} vs {a!r}")
-    print(f"equivalents matched {len(hit)}/{len(eq)} (bar >= 19); false matches {len(false)}/{len(ne)} (bar 0)")
+    print(f"equivalents matched {len(hit)}/{len(eq)} (bar >= 19)")
+    print(f"false matches {len(false)}/{len(ne)} (bar 0)")
     return 0 if len(hit) >= 19 and not false else 1
 
 
