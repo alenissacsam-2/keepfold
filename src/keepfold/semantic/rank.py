@@ -348,18 +348,8 @@ def _start_scoring(
         floor = _floor_for(model_fusion, arm, near)
         cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks, plain=plain)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
-    rare = (
-        keyword_arm.rare_pages(index, plain or query, marks, fusion_table.W_PHON)
-        if use_cos and RARE_ARM in ("B", "C")
-        else {}
-    )
-    if use_cos and timed is not None:  # E-TIME C/D: merged into the pins, so the floor lets them by
-        rare = {**rare, **_time_pins(keyword_raw, phonetic_raw, timed)}
-    pair = (
-        _pair_pins(index, plain or query, keyword_raw)
-        if use_cos and PAIR_ARM != "off"
-        else frozenset()
-    )
+    arms = (keyword_raw, phonetic_raw, marks)
+    rare, pair = _pins(index, plain or query, arms, timed) if use_cos else ({}, frozenset())
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
     shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
@@ -394,6 +384,22 @@ def _start_scoring(
         pair_pins=pair,
         rare_reserve=RARE_ARM == "C",
     )
+
+
+def _pins(index: Index, query: str, arms: tuple, timed):
+    """(E-RARE and E-TIME pinned page -> score, E-S18 pair pages) for a query whose cosine counts:
+    the pages the cosine floor's cover rule lets by without covering the query. `arms` is
+    (keyword_raw, phonetic_raw, marks)."""
+    keyword_raw, phonetic_raw, marks = arms
+    rare = (
+        keyword_arm.rare_pages(index, query, marks, fusion_table.W_PHON)
+        if RARE_ARM in ("B", "C")
+        else {}
+    )
+    if timed is not None:  # E-TIME C/D: merged into the pins, so the floor lets them by
+        rare = {**rare, **_time_pins(keyword_raw, phonetic_raw, timed)}
+    pair = _pair_pins(index, query, keyword_raw) if PAIR_ARM != "off" else frozenset()
+    return rare, pair
 
 
 def _pair_pins(index: Index, query: str, keyword_raw: Mapping[str, float]) -> frozenset[str]:

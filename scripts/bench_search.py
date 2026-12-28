@@ -48,8 +48,7 @@ question, mode and model, {mode, model, question, ids[:50], scores[:50]}, ids be
 tie by page id), scores unrounded. The search runs go through semantic._rank at limit 50 (hops
 1, near, as `run`), each --paths surface through its own list (at most 10; prime has no scores).
 `--models fake` is a deterministic hash embedder (no model download), so a rank dump of it can
-be committed: docs/benchmarks/ranks/.
-"""
+be committed: docs/benchmarks/ranks/."""
 
 from __future__ import annotations
 
@@ -216,10 +215,9 @@ def make_vault(root: Path, docs: list[dict]) -> Index:
 
 
 def _store(v: Vault, visits: list[dict]) -> None:
-    """The visits in the browsing store too, which Chat's watch list and first-time answers
-    read (as tests/test_chat_watch.py's put_visits): a YouTube video by its id, another site's
-    visit by a page of its own; each at noon UTC on its day, in the fixture's order; every
-    title vetted ordinary, so it shows under Chat's browsing switch."""
+    """The visits in the browsing store too (as tests/test_chat_watch.py's put_visits): a YouTube
+    video by its id, another site's visit by its own page, at noon UTC on its day in fixture
+    order, every title vetted ordinary so it shows under Chat's browsing switch."""
     from keepfold.browse import privacy, store
 
     cols = ", ".join(store._COLS)
@@ -301,8 +299,7 @@ def patched(name: str | None, floor: float | None = None):
 
 @contextlib.contextmanager
 def rare_arm(arm: str):
-    """E-RARE's arm ("off", "B", "C": semantic.rank.RARE_ARM), or an E-S18 arm
-    (scripts/s18_consts.py), for the queries inside."""
+    """E-RARE's arm ("off", "B", "C") or an E-S18 arm (scripts/s18_consts.py), for the queries."""
     from keepfold.semantic import rank
 
     if arm in s18_consts.ARMS:
@@ -317,8 +314,7 @@ def rare_arm(arm: str):
 
 
 def arm_label(mode: str, arm: str) -> str:
-    """A run's label: the mode, and `+rareB` for an E-RARE arm, `+pair4l` for an E-S18 arm (the
-    arm "off" is unmarked)."""
+    """A run's label: the mode, plus `+rareB` (E-RARE) or `+pair4l` (E-S18); "off" is unmarked."""
     if arm in s18_consts.ARMS:
         return mode if arm == "default" else f"{mode}+{arm}"
     return mode if arm == "off" else f"{mode}+rare{arm}"
@@ -642,9 +638,8 @@ def fake_embed(texts):
 
 
 def static_embedder(name: str):
-    """A model2vec static model with no dependency beyond numpy and `tokenizers`: the
-    safetensors header (JSON) and one float32 matrix, the tokenizer's ids without special
-    tokens, mean-pooled and unit length (the model's `normalize` flag is true).
+    """A model2vec static model needing only numpy and `tokenizers`: the safetensors header and
+    one float32 matrix, the tokenizer's ids without special tokens, mean-pooled, unit length.
     shortcut: float32 `embeddings` only, no `weights` or `mapping` tensors; raises on others."""
     import struct
 
