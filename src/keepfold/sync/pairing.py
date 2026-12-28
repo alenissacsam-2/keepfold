@@ -48,7 +48,7 @@ def sync_list(vault: Vault, folder: Path) -> list[dict]:
     diverged` when they do not share a history (nothing is changed)."""
     folder = relay.check_folder(folder, vault.root)
     state = dk.adopt_list(vault, relay.read_list(folder))
-    if state == "ahead":
+    if state in ("ahead", "merged"):
         relay.publish_list(folder, dk.list_records(vault))
     return dk.devices(vault)
 

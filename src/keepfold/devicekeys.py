@@ -44,6 +44,13 @@ signature before it decrypts anything, refuses an unknown or revoked signer (`bu
 a bad signature or a kind other than the one signed (`bundle_signature`), and only then opens with
 this device's `device-seal`. A `keys` bundle carries `tombstone.export_keys()`.
 
+Two devices that each add or revoke before seeing the other's record leave lists that share a
+prefix and differ after it. `merge_lists` joins them the same way on every device: the shared
+prefix,
+then the records after it one at a time, a revocation before an addition and otherwise by hash,
+each admitted only if the list rules accept it at that point (a record signed by a device revoked
+earlier in the merge is dropped, so a revocation always wins).
+
 Revocation does not reach back: a revoked device keeps every bundle it already received, and only
 bundles sealed after the revocation leave it out.
 
@@ -276,61 +283,81 @@ def _records(vault: Vault) -> list[dict]:
     return recs
 
 
+def _body(rec: Any) -> tuple[dict, bytes]:
+    """`(record without sig, sig)` once the record's shape is right; ValueError otherwise."""
+    if not isinstance(rec, dict) or set(rec) != FIELDS | {"sig"}:
+        raise ValueError
+    sig = bytes.fromhex(rec["sig"])
+    body = {k: v for k, v in rec.items() if k != "sig"}
+    ok = (
+        all(isinstance(body[k], str) for k in FIELDS - {"revoked_at"})
+        and _KID.fullmatch(body["kid"])
+        and _KID.fullmatch(body["added_by"])
+        and _HEX32.fullmatch(body["sign_pub"])
+        and _HEX32.fullmatch(body["seal_pub"])
+        and body["kid"] == kid_of(body["sign_pub"])
+        and _TIME.fullmatch(body["added_at"])
+        and (
+            body["revoked_at"] is None
+            or (isinstance(body["revoked_at"], str) and _TIME.fullmatch(body["revoked_at"]))
+        )
+    )
+    if not ok or not 1 <= len(body["name"]) <= NAME_MAX or len(sig) != 64:
+        raise ValueError
+    return body, sig
+
+
+def _signing_key(devs: dict[str, dict], body: dict) -> str:
+    """The sign_pub that must have signed `body` when it comes after the devices `devs`; ValueError
+    when the list rules refuse the record there (the signature is not looked at)."""
+    kid, signer, old = body["kid"], body["added_by"], devs.get(body["kid"])
+    if body["revoked_at"] is None:
+        if old is not None:
+            raise ValueError  # added twice: a revoked device is never added again
+        if not devs:
+            if signer != kid:  # the first device signs its own entry
+                raise ValueError
+            return body["sign_pub"]
+        return _live(devs, signer)
+    if (
+        old is None
+        or old["revoked_at"] is not None
+        or any(old[k] != body[k] for k in ("sign_pub", "seal_pub", "name", "added_at"))
+    ):
+        raise ValueError
+    return _live(devs, signer)
+
+
+def _apply(devs: dict[str, dict], body: dict) -> None:
+    old = devs.get(body["kid"])
+    devs[body["kid"]] = (
+        {k: body[k] for k in FIELDS} if old is None else {**old, "revoked_at": body["revoked_at"]}
+    )
+
+
+def _verify_sig(key: str, sig: bytes, body: dict) -> None:
+    Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
+        sig, ENTRY_LABEL + canonical(body)
+    )
+
+
+def _replay(recs: list[dict]) -> dict[str, dict]:
+    devs: dict[str, dict] = {}
+    for rec in recs:
+        try:
+            body, sig = _body(rec)
+            _verify_sig(_signing_key(devs, body), sig, body)
+        except ValueError, KeyError, InvalidSignature:
+            raise _damaged() from None
+        _apply(devs, body)
+    return devs
+
+
 def verify_list(recs: list[dict]) -> list[dict]:
     """The verified devices (kid, keys, name, added_by, added_at, revoked_at), in the order they
     were added; `devices_damaged` when any record does not verify. Takes records from anywhere
     (a transport's copy of the list too): nothing but the signatures vouches for them."""
-    devs: dict[str, dict] = {}
-    for rec in recs:
-        try:
-            if not isinstance(rec, dict) or set(rec) != FIELDS | {"sig"}:
-                raise ValueError
-            sig = bytes.fromhex(rec["sig"])
-            body = {k: v for k, v in rec.items() if k != "sig"}
-            ok = (
-                all(isinstance(body[k], str) for k in FIELDS - {"revoked_at"})
-                and _KID.fullmatch(body["kid"])
-                and _KID.fullmatch(body["added_by"])
-                and _HEX32.fullmatch(body["sign_pub"])
-                and _HEX32.fullmatch(body["seal_pub"])
-                and body["kid"] == kid_of(body["sign_pub"])
-                and _TIME.fullmatch(body["added_at"])
-                and (
-                    body["revoked_at"] is None
-                    or (isinstance(body["revoked_at"], str) and _TIME.fullmatch(body["revoked_at"]))
-                )
-            )
-            if not ok or not 1 <= len(body["name"]) <= NAME_MAX or len(sig) != 64:
-                raise ValueError
-            kid, signer, old = body["kid"], body["added_by"], devs.get(body["kid"])
-            if body["revoked_at"] is None:
-                if old is not None:
-                    raise ValueError  # added twice: a revoked device is never added again
-                if not devs:
-                    if signer != kid:  # the first device signs its own entry
-                        raise ValueError
-                    key = body["sign_pub"]
-                else:
-                    key = _live(devs, signer)
-            else:
-                if (
-                    old is None
-                    or old["revoked_at"] is not None
-                    or any(old[k] != body[k] for k in ("sign_pub", "seal_pub", "name", "added_at"))
-                ):
-                    raise ValueError
-                key = _live(devs, signer)
-            Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
-                sig, ENTRY_LABEL + canonical(body)
-            )
-        except ValueError, KeyError, InvalidSignature:
-            raise _damaged() from None
-        devs[kid] = (
-            {k: body[k] for k in FIELDS}
-            if old is None
-            else {**old, "revoked_at": body["revoked_at"]}
-        )
-    return list(devs.values())
+    return list(_replay(recs).values())
 
 
 def _live(devs: dict[str, dict], kid: str) -> str:
@@ -359,26 +386,79 @@ def list_records(vault: Vault) -> list[dict]:
     return recs
 
 
+def merge_lists(a: list[dict], b: list[dict]) -> list[dict] | None:
+    """One list from two lists that grew apart from a shared history, the same whichever is `a`;
+    None when they share no first record (not one vault's lists). Both must verify. The shared
+    prefix comes first. The records after it (both lists' tails, each once) are put in one at a
+    time, always the smallest of those the list rules admit at that point: a revocation before an
+    addition, then by SHA-256 of the signed record. So a revocation always wins over a later
+    addition by the revoked device (that record, and what hangs on it, is admitted never), of two
+    additions or revocations of one device the smaller stays, and a revocation that would leave no
+    unrevoked device is left out. A record never admitted is dropped, never forced in."""
+    n = next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+    if n == 0:
+        return None
+    merged = a[:n]
+    devs = _replay(merged)
+    left = {_rank(r): r for r in (*a[n:], *b[n:])}
+    while True:
+        for rank in sorted(left):  # shortcut: sorted again each pass; lists are a few records
+            try:
+                body, sig = _body(left[rank])
+                key = _signing_key(devs, body)
+                if (
+                    body["revoked_at"] is not None
+                    and sum(d["revoked_at"] is None for d in devs.values()) == 1
+                ):
+                    raise ValueError
+                _verify_sig(key, sig, body)
+            except ValueError, KeyError, InvalidSignature:
+                continue
+            merged.append(left.pop(rank))
+            _apply(devs, body)
+            break
+        else:
+            return merged
+
+
+def _rank(rec: dict) -> tuple[int, str]:
+    return (rec["revoked_at"] is None, sha256(canonical(rec)).hexdigest())
+
+
+def reconcile(local: list[dict], remote: list[dict]) -> tuple[str, list[dict]]:
+    """`(state, list)`: what `adopt_list` does with two verified lists, as a pure function. The
+    list is the one to keep. Lists with no shared first record: `devices_diverged`."""
+    if remote[: len(local)] == local and len(remote) > len(local):
+        return "adopted", remote
+    if local[: len(remote)] == remote:
+        return ("same" if len(local) == len(remote) else "ahead"), local
+    merged = merge_lists(local, remote)
+    if merged is None:
+        raise _msg(
+            "devices_diverged",
+            "The device list in the sync folder and this computer's list do not share "
+            "one history, so neither was changed. If the folder is not yours, stop using it.",
+        )
+    if merged == local:  # remote's extra records were all refused
+        return "ahead", local
+    return ("adopted" if merged == remote else "merged"), merged
+
+
 def adopt_list(vault: Vault, remote: list[dict]) -> str:
     """Bring this vault's device list and a transport's copy `remote` together. `remote` must
     verify on its own. "same": equal. "adopted": it extends ours (a device was added or revoked
     elsewhere), so ours became it. "ahead": ours extends it (the caller publishes ours, which also
-    heals a rolled-back copy). Anything else is two lists with different histories:
+    heals a rolled-back copy). "merged": each had records the other lacked, so ours became their
+    `merge_lists` (the caller publishes it). Lists with no shared first record are two histories:
     `devices_diverged`, nothing written."""
     verify_list(remote)
     with vault.lock():
         local = _records(vault)
         verify_list(local)
-        if remote[: len(local)] == local and len(remote) > len(local):
-            _store(vault, remote)
-            return "adopted"
-        if local[: len(remote)] != remote:
-            raise _msg(
-                "devices_diverged",
-                "The device list in the sync folder and this computer's list do not share "
-                "one history, so neither was changed. If the folder is not yours, stop using it.",
-            )
-        return "same" if len(local) == len(remote) else "ahead"
+        state, keep = reconcile(local, remote)
+        if keep != local:
+            _store(vault, keep)
+        return state
 
 
 def _store(vault: Vault, recs: list[dict]) -> None:
