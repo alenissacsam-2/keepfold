@@ -1,0 +1,44 @@
+{"type": "doc", "id": "x-en01-me", "kind": "note", "day": "2026-10-05", "title": "About me: Favourite food", "text": "My favourite food is biryani, especially on Sundays."}
+{"type": "doc", "id": "x-en01-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Favourite food", "text": "Riya's favourite food is dosa, she eats it every Sunday."}
+{"type": "doc", "id": "x-en01-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Favourite food", "text": "Aarav's favourite food is pasta, he cooks it on Sundays."}
+{"type": "q", "id": "xq-en01", "q": "what is my favourite food", "lang": "en", "present": true, "gold": "x-en01-me"}
+{"type": "doc", "id": "x-en02-me", "kind": "note", "day": "2026-10-05", "title": "About me: Exam date", "text": "My physics exam is on 12 March, in hall B."}
+{"type": "doc", "id": "x-en02-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Exam date", "text": "Riya's physics exam is on 19 March, in hall C."}
+{"type": "doc", "id": "x-en02-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Exam date", "text": "Aarav's physics exam is on 14 March, in hall A."}
+{"type": "q", "id": "xq-en02", "q": "when is my physics exam", "lang": "en", "present": true, "gold": "x-en02-me"}
+{"type": "doc", "id": "x-en03-me", "kind": "note", "day": "2026-10-05", "title": "About me: Phone number", "text": "My phone plan is Airtel, I pay 299 rupees a month."}
+{"type": "doc", "id": "x-en03-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Phone number", "text": "Riya's phone plan is Jio, she pays 239 rupees a month."}
+{"type": "doc", "id": "x-en03-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Phone number", "text": "Aarav's phone plan is Vi, he pays 199 rupees a month."}
+{"type": "q", "id": "xq-en03", "q": "which phone plan do I have and what do I pay", "lang": "en", "present": true, "gold": "x-en03-me"}
+{"type": "doc", "id": "x-en04-me", "kind": "note", "day": "2026-10-05", "title": "About me: Hostel room", "text": "My hostel room is 214 in the east block."}
+{"type": "doc", "id": "x-en04-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Hostel room", "text": "Riya's hostel room is 108 in the west block."}
+{"type": "doc", "id": "x-en04-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Hostel room", "text": "Aarav's hostel room is 305 in the north block."}
+{"type": "q", "id": "xq-en04", "q": "which hostel room do I live in", "lang": "en", "present": true, "gold": "x-en04-me"}
+{"type": "doc", "id": "x-en05-me", "kind": "note", "day": "2026-10-05", "title": "About me: Allergy", "text": "I am allergic to prawns, I carry tablets."}
+{"type": "doc", "id": "x-en05-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Allergy", "text": "Riya is allergic to dust, she carries an inhaler."}
+{"type": "doc", "id": "x-en05-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Allergy", "text": "Aarav is allergic to pollen, he takes tablets in spring."}
+{"type": "q", "id": "xq-en05", "q": "what am I allergic to", "lang": "en", "present": true, "gold": "x-en05-me"}
+{"type": "doc", "id": "x-en06-me", "kind": "note", "day": "2026-10-05", "title": "About me: Birthday", "text": "My birthday is on 3 August."}
+{"type": "doc", "id": "x-en06-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Birthday", "text": "Riya's birthday is on 21 June."}
+{"type": "doc", "id": "x-en06-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Birthday", "text": "Aarav's birthday is on 9 October."}
+{"type": "q", "id": "xq-en06", "q": "when is my birthday", "lang": "en", "present": true, "gold": "x-en06-me"}
+{"type": "doc", "id": "x-en07-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Scholarship amount", "text": "Riya's scholarship is 40000 rupees a year, paid in June."}
+{"type": "doc", "id": "x-en07-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Scholarship amount", "text": "Aarav's scholarship is 25000 rupees a year, paid in July."}
+{"type": "q", "id": "xq-en07", "q": "how much is my scholarship", "lang": "en", "present": false, "gold": null}
+{"type": "doc", "id": "x-en08-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: Thesis topic", "text": "Riya's thesis topic is graph neural networks for traffic."}
+{"type": "doc", "id": "x-en08-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: Thesis topic", "text": "Aarav's thesis topic is soil moisture sensing with drones."}
+{"type": "q", "id": "xq-en08", "q": "what is my thesis topic", "lang": "en", "present": false, "gold": null}
+{"type": "doc", "id": "x-hi09-me", "kind": "note", "day": "2026-10-05", "title": "About me: पसंदीदा खाना", "text": "मेरा पसंदीदा खाना बिरयानी है, ख़ासकर रविवार को।"}
+{"type": "doc", "id": "x-hi09-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: पसंदीदा खाना", "text": "रिया का पसंदीदा खाना डोसा है, वह हर रविवार खाती है।"}
+{"type": "doc", "id": "x-hi09-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: पसंदीदा खाना", "text": "आरव का पसंदीदा खाना पास्ता है, वह रविवार को बनाता है।"}
+{"type": "q", "id": "xq-hi09", "q": "मेरा पसंदीदा खाना क्या है", "lang": "hi", "present": true, "gold": "x-hi09-me"}
+{"type": "doc", "id": "x-hi10-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: परीक्षा की तारीख", "text": "रिया की भौतिकी की परीक्षा 19 मार्च को है।"}
+{"type": "doc", "id": "x-hi10-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: परीक्षा की तारीख", "text": "आरव की भौतिकी की परीक्षा 14 मार्च को है।"}
+{"type": "q", "id": "xq-hi10", "q": "मेरी भौतिकी की परीक्षा कब है", "lang": "hi", "present": false, "gold": null}
+{"type": "doc", "id": "x-ml11-me", "kind": "note", "day": "2026-10-05", "title": "About me: ഇഷ്ട ഭക്ഷണം", "text": "എന്റെ ഇഷ്ട ഭക്ഷണം ബിരിയാണി ആണ്, ഞായറാഴ്ച പ്രത്യേകിച്ച്."}
+{"type": "doc", "id": "x-ml11-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: ഇഷ്ട ഭക്ഷണം", "text": "റിയയുടെ ഇഷ്ട ഭക്ഷണം ദോശ ആണ്, എല്ലാ ഞായറാഴ്ചയും കഴിക്കും."}
+{"type": "doc", "id": "x-ml11-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: ഇഷ്ട ഭക്ഷണം", "text": "ആരവിന്റെ ഇഷ്ട ഭക്ഷണം പാസ്ത ആണ്, ഞായറാഴ്ച ഉണ്ടാക്കും."}
+{"type": "q", "id": "xq-ml11", "q": "എന്റെ ഇഷ്ട ഭക്ഷണം എന്താണ്", "lang": "ml", "present": true, "gold": "x-ml11-me"}
+{"type": "doc", "id": "x-ml12-o1", "kind": "note", "day": "2026-10-06", "title": "About a friend: പരീക്ഷ", "text": "റിയയുടെ ഭൗതികശാസ്ത്ര പരീക്ഷ മാർച്ച് 19 ന് ആണ്."}
+{"type": "doc", "id": "x-ml12-o2", "kind": "note", "day": "2026-10-06", "title": "About a friend: പരീക്ഷ", "text": "ആരവിന്റെ ഭൗതികശാസ്ത്ര പരീക്ഷ മാർച്ച് 14 ന് ആണ്."}
+{"type": "q", "id": "xq-ml12", "q": "എന്റെ ഭൗതികശാസ്ത്ര പരീക്ഷ എപ്പോഴാണ്", "lang": "ml", "present": false, "gold": null}
