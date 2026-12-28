@@ -32,12 +32,6 @@ block is pages touched, not concepts, so no state applies. One path read the raw
 reflect portrait pack's `moved` list put a model-only Solid under `to: solid`. It now uses
 `state_name`; `test_the_reflect_pack_moved_list_leaves_out_a_model_only_pass` covers it.
 
-# Ideas for 1.0: measured results
-
-One section per row of the 1.0 idea programme (`docs/design/v12/EXPERIMENTS-1.0.md`). Each section
-names its pre-registration (`docs/benchmarks/prereg/`), the data and the bar, copied before any
-score was read. A PASS is built into 1.0; a FAIL keeps only the script and the result.
-
 ## X4.10: toolkit battery precision with 8+ negative probes
 
 Pre-registration: `docs/benchmarks/prereg/X4-10.md` (commit `ff7325e7`, before any score).
