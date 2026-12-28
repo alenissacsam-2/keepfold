@@ -17,6 +17,7 @@ __all__ = [
     "CHUNK",
     "PRUNE_MIN",
     "PRUNE_GIVE_UP",
+    "PRUNE_MAX_CELL",
     "_best",
     "_knn",
     "_knn_pruned",
@@ -66,6 +67,7 @@ def _knn_rows(
 
 CHUNK = 512  # columns a chunk of `_best`'s first pass
 PRUNE_MIN = 16384  # rows from which the pruned searches (near table, bridges) are tried
+PRUNE_MAX_CELL = 4096  # a pruned search with a bigger cell goes dense (a cell's product is cell^2)
 PRUNE_GIVE_UP = 0.6  # a pruned search that has to do more than this share of the dense one stops
 SPARSE = 0.05  # a block with more than this share of its entries at or above its rows' k-th best
 # is searched by k argmax passes, not entry by entry
@@ -236,6 +238,8 @@ def _knn_pruned(x: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray] | None:
     if not prune.usable(x):
         return None
     cells = prune.make_cells(x, _cell_count(n))
+    if cells.size.max() > PRUNE_MAX_CELL:  # a crowd of equal rows: one product would be cell^2
+        return None
     xh, norm = prune.unit_rows(x)
     job = _Pruned(x[cells.order], xh, norm, cells, k)  # the rows by cell: a cell is a slice
     idx, sim = np.zeros((n, k), np.int64), np.zeros((n, k), np.float32)

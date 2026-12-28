@@ -95,6 +95,18 @@ def test_unclustered_vectors_give_the_dense_search_back(monkeypatch):
     _same(neighbours._knn(x, 5, pruned=True), _dense(x, 5), x)
 
 
+def test_a_crowd_of_equal_rows_is_searched_dense(monkeypatch):
+    """SECREV6 M1: equal rows all fall in one cell, whose product would be cell^2."""
+    x = np.tile(np.eye(DIM, dtype=np.float32)[0], (1200, 1))
+    monkeypatch.setattr(neighbours, "PRUNE_MAX_CELL", 500)
+    products = []
+    monkeypatch.setattr(neighbours, "_merge", lambda a, *r, **kw: products.append(a.shape))
+    assert neighbours._knn_pruned(x, 4) is None
+    assert products == []
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    _same(neighbours._knn(x, 4, pruned=True), _dense(x, 4), x)
+
+
 def test_a_matrix_with_a_non_finite_entry_is_searched_dense(monkeypatch):
     x = _clustered(2000, seed=8)
     x[17, 3] = np.nan
