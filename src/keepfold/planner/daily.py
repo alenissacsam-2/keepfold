@@ -254,8 +254,11 @@ def _mark_confused(items: list[dict], plan: _Plan, events: list[dict], pcs: dict
     pairs = confused_with([e for e in events if "ts" in e and "id" in e], pcs)
     for i in items:
         top = pairs.get(i["id"])
-        other = plan.catalog.entries.get(top[0][0]) if top else None
-        if other and top[0][0] not in plan.private:
+        if not top:
+            continue
+        other_id = top[0][0]
+        other = plan.catalog.entries.get(other_id)
+        if other and other_id not in plan.private:
             i["why"] = f"{i['why']} {contrast_hint(other.title)}"
 
 
