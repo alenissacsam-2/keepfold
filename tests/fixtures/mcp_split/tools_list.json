@@ -2,7 +2,7 @@
  "_meta": {
   "io.modelcontextprotocol/serverInfo": {
    "name": "keepfold",
-   "version": "0.11.0"
+   "version": "0.22.0"
   }
  },
  "cacheScope": "private",
@@ -218,7 +218,7 @@
     "readOnlyHint": true,
     "title": null
    },
-   "description": "What the user knows or thinks about something: pages by meaning; imports rank lower unless chats=true. since/until, source as in keepfold_find. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. also: up to 3 other phrasings (an English rewrite of a non-English question), each searched too. Top 3 carry `at` and a passage.",
+   "description": "What the user knows/thinks of X by meaning (imports last unless chats=true); since/until/source as keepfold_find; as_of date: me/ lines then; also: English rewrites; top 3 get at+passage.",
    "execution": null,
    "icons": null,
    "inputSchema": {
