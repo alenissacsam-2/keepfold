@@ -58,15 +58,6 @@ def study_bisect() -> bool:
     return _get(taint.config().get("study"), "bisect") is True
 
 
-def llm_grammar() -> bool:
-    """`llm.grammar`: Chat's local answer is constrained to {answer, cites} (a json_schema the
-    runner compiles to a grammar) and shown as the answer with its [n] marks, so a cited number is
-    always one of the passages read. Off unless set to true: the 2B and the 4B pass the accuracy and
-    misattribution bars (docs/benchmarks/localllm.md), the 4B's latency does not, and the answer
-    arrives whole, not word by word."""
-    return _get(taint.config().get("llm"), "grammar") is True
-
-
 def mcp_tools() -> str:
     """`mcp.tools`: which MCP tools are offered. Unset: "student" for the student edition (ten
     tools, all listed from the first tools/list, a short list leaves less room for misuse),

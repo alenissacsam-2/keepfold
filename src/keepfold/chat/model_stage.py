@@ -155,7 +155,6 @@ def _stream_once(t, thinking) -> None:
             max_tokens=t.max_tokens,
             cancel=t.cancel,
             on_thinking=thinking,
-            cite_n=len(t.found),
         ):
             parts.append(piece)
             t.emit({"t": "tok", "s": piece})

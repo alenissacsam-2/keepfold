@@ -13,6 +13,34 @@ from keepfold.chat import turn_words
 
 HERE = Path(__file__).parent
 REPEATS = 3
+# arm on-b (E1.8b): `cites` may be empty (abstain path), answer capped; hint appended to the
+# user message. E1.8's arm on was the same schema with minItems 1, no maxLength, no hint.
+ABSTAIN_HINT = (
+    ' If no passage bears on the question, answer "I don\'t know from your archive." '
+    "and set cites to []."
+)
+
+
+def schema(n: int) -> dict:
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "answer",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "answer": {"type": "string", "maxLength": 500},
+                    "cites": {
+                        "type": "array",
+                        "items": {"type": "integer", "enum": list(range(1, n + 1))},
+                    },
+                },
+                "required": ["answer", "cites"],
+                "additionalProperties": False,
+            },
+        },
+    }
 
 
 def passages(qs: list[dict], q: dict) -> tuple[list[dict], int]:
@@ -41,8 +69,8 @@ def one(runner, q, found, gold, on: bool) -> dict:
         # <think> token); `reasoning_effort: none` skips the thinking instead (measured)
         if body["messages"][-1]["role"] == "assistant":
             body["messages"] = body["messages"][:-1]
-        body["response_format"] = localllm.grammar_schema(len(found))
-        body["messages"][-1]["content"] += localllm.ABSTAIN_HINT
+        body["response_format"] = schema(len(found))
+        body["messages"][-1]["content"] += ABSTAIN_HINT
         body["reasoning_effort"] = "none"
     t0 = time.monotonic()
     try:
