@@ -45,13 +45,15 @@ def boot(x, draws=10_000, seed=0):
 def summary(rows, cache, repeats):
     no = lambda i: np.array([v is False for v in cache[i][:repeats]], float)  # noqa: E731
     ab = [r for r in rows if r["abs"]]
-    ans = [r for r in rows if not r["abs"] and r["gold_rank"] is not None and r["gold_rank"] <= 10]
+    ans = [r for r in rows if not r["abs"]]
+    hit = lambda r: float(r["gold_rank"] is not None and r["gold_rank"] <= 10)  # noqa: E731
     none = np.mean([v is None for r in rows for v in cache[r["id"]][:repeats]])
-    out = {"repeats": repeats, "n_abs": len(ab), "n_answerable_hit10": len(ans), "none_rate": none}
-    for name, grp in (("abs_abstain", ab), ("ans_false_abstain", ans)):
+    out = {"repeats": repeats, "n_abs": len(ab), "n_answerable": len(ans), "none_rate": none}
+    for name, grp in (("abs_abstain", ab), ("ans_cost_R_any10", ans)):
         if not grp:
             continue
-        per = np.array([no(r["id"]) for r in grp])  # questions x repeats
+        w = np.array([1.0 if name == "abs_abstain" else hit(r) for r in grp])[:, None]
+        per = np.array([no(r["id"]) for r in grp]) * w  # questions x repeats; cost = hit and no
         out[name] = dict(zip(("mean", "lo", "hi"), boot(per.mean(1)), strict=True))
         out[name]["per_repeat"] = [round(float(per[:, k].mean()), 4) for k in range(repeats)]
     return out
@@ -64,9 +66,13 @@ if __name__ == "__main__":
     ap.add_argument("--llm-url", required=True)
     ap.add_argument("--repeats", type=int, default=20)
     ap.add_argument("--only-abs", action="store_true", help="skip the answerable questions")
+    ap.add_argument("--ans-ids", type=Path, help="keep only the answerable ids listed in FILE")
     a = ap.parse_args()
     rows = [json.loads(x) for x in a.rows.read_text("utf-8").splitlines() if x]
     rows = [r for r in rows if r["mode"] == "bge-small" and r["kind"] == "q" and (r["top3"] or r["abs"])]
+    if a.ans_ids:
+        keep = set(a.ans_ids.read_text("utf-8").split())
+        rows = [r for r in rows if r["abs"] or r["id"] in keep]
     if a.only_abs:
         rows = [r for r in rows if r["abs"]]
     cache = verdicts(rows, ba.ollama(a.llm, a.llm_url), a.repeats, a.rows.with_suffix(".t3.json"))
