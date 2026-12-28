@@ -36,6 +36,8 @@ _BELOW_NORMAL = -1  # THREAD_PRIORITY_BELOW_NORMAL
 
 
 def _kernel32():
+    if sys.platform != "win32":  # callers check first; this also tells ty WinDLL exists here
+        raise OSError("kernel32 is Windows only")
     import ctypes
     from ctypes import wintypes
 
