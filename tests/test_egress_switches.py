@@ -22,6 +22,7 @@ from test_egress_runtime import offline  # noqa: F401  (fixture)
 
 from keepfold import ai_apps, cloudllm, egress, semantic, update, voice_memos, webfetch
 from keepfold.app import server, status, wizard
+from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 CLOUD = "cloudllm:\n  provider: openai\n  model: gpt-x\n  api_key_env: TEST_CLOUD_KEY\n"
@@ -176,6 +177,29 @@ def bot_on(e):
     bot_run(e)
 
 
+def git_off(e):
+    from keepfold.sync import transports
+
+    _config(LOCAL_ONLY + "sync:\n  git:\n    remote: ''\n")
+    ctx = transports.Ctx(Vault(e.app.root), "0" * 16, "1" * 16, Path.home(), transports.settings())
+    assert transports._git(ctx) is None  # no remote: no way, so nothing is attempted
+
+
+def git_on(e, monkeypatch):
+    from keepfold.sync import gitrelay, transports
+
+    monkeypatch.setattr(gitrelay, "git_exe", lambda: "git")
+    _config(LOCAL_ONLY + "sync:\n  git:\n    remote: ssh://git@git.example.org/r.git\n")
+    ctx = transports.Ctx(Vault(e.app.root), "0" * 16, "1" * 16, Path.home(), transports.settings())
+    way = transports._git(ctx)
+    assert way is not None
+    repo = gitrelay.repo_path(ctx.family)  # a repo that exists, so the first call is the fetch
+    repo.mkdir(parents=True)
+    (repo / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    with contextlib.suppress(OSError):  # `keepfold sync now`: git runs (it cannot start here)
+        way.pull(ctx)
+
+
 # ---- click-only entries: no click, nothing; the click, its attempt -----------------------------
 
 
@@ -249,6 +273,7 @@ SWITCHES = {
     "cloudllm.py": (cloud_off, cloud_on),
     "webfetch.py": (web_off, web_on),
     "bot/client.py": (bot_off, bot_on),
+    "sync/gitrelay.py": (git_off, git_on),
     "app/wizard.py": (no_click, click_wizard),
     "voice_memos.py": (no_click, click_voice),
     "ann_usearch.py": (no_click, click_ann),
@@ -262,6 +287,7 @@ WANT = {
     "cloudllm.py": "api.openai.com",
     "webfetch.py": "example.com",
     "bot/client.py": "api.telegram.org",
+    "sync/gitrelay.py": "fetch",
     "app/wizard.py": "registry.ollama.ai",
     "voice_memos.py": "pip install",
     "ann_usearch.py": "pip install",
@@ -281,7 +307,7 @@ def test_every_outside_entry_has_a_switch_and_a_case():
         if e.loopback:
             assert e.switch is None, e.module
         else:
-            assert e.switch == "click" or (e.switch.count(".") == 1 and all(e.switch.split("."))), (
+            assert e.switch == "click" or (e.switch.count(".") >= 1 and all(e.switch.split("."))), (
                 e.module
             )
 

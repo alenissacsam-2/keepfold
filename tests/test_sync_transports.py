@@ -1,0 +1,300 @@
+"""P5 of the sync transports: `keepfold.sync.transports` (`sync_all`) and the `keepfold sync
+usb|git` commands. Devices are temp homes (`sync_world`), each with its own local relay; the USB
+drive is a temp folder with a marker; the git remote is a bare repository reached as `file://`.
+No real ~/.keepfold, no network."""
+
+import subprocess
+
+import pytest
+from sync_world import commit, event_ids, log_event, pair
+from typer.testing import CliRunner
+
+from keepfold import devicekeys as dk
+from keepfold import egress, routines, taint
+from keepfold.cli import app
+from keepfold.session.git_run import git_exe
+from keepfold.sync import drives, transports
+from keepfold.vault import Vault
+
+SECRET = "SECRETTOKEN-4f1c9"
+runner = CliRunner()
+
+
+class Pair:
+    """Devices a and b, each with a local relay as `sync.folder` in its own home."""
+
+    def __init__(self, w, base):
+        self.w = w
+        self.usb = base / "usb"
+        self.usb.mkdir()
+        for who in ("a", "b"):
+            rel = base / f"rel{who}"
+            rel.mkdir()
+            with w.on(who):
+                taint.write_config({"sync": {"folder": str(rel)}})
+
+    def all(self, who):
+        with self.w.on(who):
+            return transports.sync_all(self.w.vault(who))
+
+    def family(self):
+        with self.w.on("a"):
+            return dk.devices(self.w.vault("a"))[0]["kid"]
+
+    def event(self, who, text):
+        with self.w.on(who):
+            return log_event(self.w.vault(who), text)["id"]
+
+    def has(self, who, eid):
+        return eid in event_ids(self.w.paths[who])
+
+
+@pytest.fixture
+def duo(tmp_path, root, monkeypatch):
+    Vault(root).create_note("note", "zebra", {"title": "Zebra"}, "# Zebra\n\nstripes\n")
+    commit(root)
+    w = pair(tmp_path / "world", root)
+    commit(w.paths["b"])
+    p = Pair(w, tmp_path)
+    monkeypatch.setattr(drives, "candidate_roots", lambda env=None: [p.usb])
+    return p
+
+
+def test_a_usb_drive_carries_events_between_two_computers(duo):
+    drives.setup_drive(duo.usb, duo.family())
+    eid = duo.event("a", "from a")
+    first = duo.all("a")
+    assert [ln.way for ln in first.lines] == ["usb", "usb"] and all(ln.ok for ln in first.lines)
+    duo.all("b")
+    assert duo.has("b", eid)
+    back = duo.event("b", "from b")
+    duo.all("b")
+    duo.all("a")
+    assert duo.has("a", back)
+    assert not duo.all("a").problems
+
+
+def test_no_drive_and_no_remote_means_no_lines(duo):
+    done = duo.all("a")
+    assert done.lines == [] and done.problems == []
+
+
+def test_a_drive_of_another_vault_is_named_and_left_alone(duo):
+    drives.setup_drive(duo.usb, "0123456789abcdef")
+    before = sorted(p.name for p in duo.usb.rglob("*"))
+    done = duo.all("a")
+    assert [ln.text for ln in done.lines if ln.way == "usb"] == [
+        "a Keepfold drive of another vault was left alone"
+    ]
+    assert sorted(p.name for p in duo.usb.rglob("*")) == before
+
+
+def test_usb_auto_off_leaves_the_drive_alone(duo):
+    drives.setup_drive(duo.usb, duo.family())
+    with duo.w.on("a"):
+        taint.write_config(
+            lambda cfg: {"sync": {**cfg["sync"], "usb": {"auto": False}}},
+        )
+    assert duo.all("a").lines == []
+
+
+def _failing(ctx):
+    def boom(c):
+        raise RuntimeError(f"disk exploded {SECRET}")
+
+    return transports.Way("fake", boom, boom)
+
+
+def test_a_failing_way_is_a_line_and_the_round_still_runs(duo, monkeypatch):
+    monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", _failing)])
+    duo.event("a", "x")
+    done = duo.all("a")
+    assert [(ln.way, ln.ok) for ln in done.lines] == [("fake", False), ("fake", False)]
+    assert done.round.sent >= 1 and done.problems  # the engine wrote a bundle for b anyway
+    assert SECRET not in repr(done)  # only the exception's type is reported
+
+
+def test_a_builder_that_raises_is_a_line_too(duo, monkeypatch):
+    def broken(ctx):
+        raise ValueError(SECRET)
+
+    monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", broken)])
+    done = duo.all("a")
+    assert done.lines == [transports.Line("fake", False, "failed (ValueError)")]
+    assert done.round is not None
+
+
+def test_a_full_drive_stops_the_push_and_is_reported(duo, monkeypatch):
+    drives.setup_drive(duo.usb, duo.family())
+    monkeypatch.setattr(drives, "check_room", lambda path, need, largest=None: "The drive is full.")
+    duo.event("a", "x")
+    done = duo.all("a")
+    assert any("The drive is full." in ln.text and not ln.ok for ln in done.lines)
+    assert done.round.sent >= 1
+
+
+def test_the_last_result_is_kept_on_this_computer(duo):
+    drives.setup_drive(duo.usb, duo.family())
+    duo.all("a")
+    with duo.w.on("a"):
+        last = transports.last_result()
+    assert last and last["lines"] and last["at"].endswith("Z")
+
+
+def test_the_routine_calls_sync_all(duo, monkeypatch):
+    seen = []
+
+    def fake(vault):
+        seen.append(vault.root)
+        return transports.AllReport()
+
+    monkeypatch.setattr(transports, "sync_all", fake)
+
+    class App:
+        root = duo.w.paths["a"]
+
+    with duo.w.on("a"):
+        assert routines._sync(App, {})["sent"] == 0
+    assert seen == [duo.w.paths["a"]]
+
+
+# ---- configuration ------------------------------------------------------------------------------
+
+
+@pytest.mark.usefixtures("home")
+def test_every_switch_is_off_or_empty_by_default():
+    cfg = transports.settings()
+    assert cfg["lan"]["listen"] is False and cfg["lan"]["discover"] is False
+    assert cfg["lan"]["overlay"] is False and cfg["lan"]["pair_overlay"] is False
+    assert cfg["lan"]["allow"] == [] and cfg["lan"]["port"] == 47616
+    assert cfg["git"] == {"remote": "", "branch": "main"}
+    assert cfg["usb"] == {"auto": True}  # it only matters once a drive carries our marker
+    assert egress.allowed("sync/gitrelay.py") is False
+
+
+@pytest.mark.usefixtures("home")
+def test_a_wrong_type_in_the_config_falls_back_to_the_default():
+    taint.write_config({"sync": {"git": {"remote": 5, "branch": ["x"]}, "usb": "yes"}})
+    cfg = transports.settings()
+    assert cfg["git"] == {"remote": "", "branch": "main"} and cfg["usb"] == {"auto": True}
+
+
+@pytest.mark.usefixtures("home")
+def test_the_git_egress_switch_is_on_only_with_a_remote():
+    taint.write_config({"sync": {"git": {"remote": "https://example.com/r.git"}}})
+    assert egress.allowed("sync/gitrelay.py") is True
+    taint.write_config({"sync": {"git": {"remote": "  "}}})
+    assert egress.allowed("sync/gitrelay.py") is False
+
+
+def test_the_remote_host_is_shown_without_user_or_path():
+    for remote, host in [
+        ("https://tok@github.com/me/r.git", "github.com"),
+        ("git@github.com:me/r.git", "github.com"),
+        ("ssh://git@host.example:2222/r.git", "host.example"),
+        ("file:///srv/r.git", "a folder on this computer"),
+    ]:
+        assert transports.remote_host(remote) == host
+
+
+# ---- git ----------------------------------------------------------------------------------------
+
+needs_git = pytest.mark.skipif(git_exe() is None, reason="git is not installed")
+
+
+@needs_git
+def test_a_git_remote_carries_events_between_two_computers(duo, tmp_path):
+    remote = tmp_path / "remote.git"
+    subprocess.run(
+        [git_exe(), "init", "--bare", "-q", "--initial-branch=main", str(remote)], check=True
+    )
+    for who in ("a", "b"):
+        with duo.w.on(who):
+            taint.write_config(
+                lambda cfg: {"sync": {**cfg["sync"], "git": {"remote": remote.as_uri()}}}
+            )
+    eid = duo.event("a", "over git")
+    done = duo.all("a")
+    assert [(ln.way, ln.ok) for ln in done.lines] == [("git", True)] * 2, done.lines
+    duo.all("b")
+    assert duo.has("b", eid)
+
+
+@needs_git
+def test_an_unreachable_remote_is_a_line_and_no_credential_leaks(duo, tmp_path):
+    url = (tmp_path / "missing.git").as_uri()
+    with duo.w.on("a"):
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "git": {"remote": url}}})
+    eid = duo.event("a", "offline")
+    done = duo.all("a")
+    assert any(ln.way == "git" and not ln.ok for ln in done.lines)
+    assert done.round.sent >= 1 and not duo.has("b", eid)
+
+
+# ---- the commands -------------------------------------------------------------------------------
+
+
+def run(root, *args):
+    return runner.invoke(app, ["sync", *args, "--vault", str(root)])
+
+
+@pytest.mark.usefixtures("home")
+def test_usb_setup_makes_the_marker_and_a_local_relay(root, tmp_path):
+    usb = tmp_path / "stick"
+    usb.mkdir()
+    r = run(root, "usb", "setup", str(usb))
+    assert r.exit_code == 0, r.output
+    assert (usb / drives.FOLDER / drives.MARKER).is_file()
+    folder = taint.config()["sync"]["folder"]
+    assert "relay" in folder and Vault(root).root.as_posix() not in folder
+    again = run(root, "usb", "setup", str(usb))
+    assert again.exit_code == 0, again.output
+
+
+@pytest.mark.usefixtures("home")
+def test_usb_setup_refuses_a_drive_of_another_vault(root, tmp_path):
+    usb = tmp_path / "stick"
+    usb.mkdir()
+    drives.setup_drive(usb, "0123456789abcdef")
+    r = run(root, "usb", "setup", str(usb))
+    assert r.exit_code == 1 and "another vault" in r.output
+
+
+@needs_git
+@pytest.mark.usefixtures("home")
+def test_git_setup_stores_the_remote_and_prints_only_the_host(root):
+    r = run(root, "git", "setup", "https://x-access@git.example.org/me/relay.git")
+    assert r.exit_code == 0, r.output
+    assert "git.example.org" in r.output and "x-access" not in r.output
+    assert "relay.git" not in r.output
+    assert taint.config()["sync"]["git"]["remote"].endswith("/me/relay.git")
+
+
+@needs_git
+@pytest.mark.usefixtures("home")
+@pytest.mark.parametrize(
+    "remote",
+    [f"https://me:{SECRET}@git.example.org/r.git", "ext::sh -c evil", "--upload-pack=x", "/tmp/x"],
+)
+def test_git_setup_refuses_a_password_and_odd_addresses(root, remote):
+    r = run(root, "git", "setup", remote)
+    assert r.exit_code != 0
+    assert SECRET not in r.output
+    assert "git" not in (taint.config().get("sync") or {})
+
+
+def test_status_lists_the_ways_and_the_last_result(duo, monkeypatch):
+    drives.setup_drive(duo.usb, duo.family())
+    duo.all("a")
+    with duo.w.on("a"):
+        r = run(duo.w.paths["a"], "status")
+    assert r.exit_code == 0, r.output
+    assert "git: not set up" in r.output
+    assert "usb:" in r.output and "last sync with the ways above" in r.output
+
+
+def test_sync_now_reports_a_failing_way_and_exits_1(duo, monkeypatch):
+    monkeypatch.setattr(transports, "WAY_BUILDERS", [("fake", _failing)])
+    with duo.w.on("a"):
+        r = run(duo.w.paths["a"], "now")
+    assert r.exit_code == 1 and "fake:" in r.output and SECRET not in r.output

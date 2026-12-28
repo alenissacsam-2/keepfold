@@ -488,16 +488,17 @@ _BUILTIN = {
 
 
 def _sync(app, rule: dict) -> dict:
-    """One sync round (keepfold.sync.engine) when `keepfold sync setup` ran. A problem with a
-    device's bundles fails the action, so Status shows it and the rule backs off."""
-    from keepfold.sync import engine, relay
+    """One sync round and its transports (keepfold.sync.transports) when `keepfold sync setup`
+    ran. A problem with a device's bundles or a transport fails the action, so Status shows it
+    and the rule backs off."""
+    from keepfold.sync import relay, transports
 
     if relay.configured() is None:
         return {"skipped": 1}
-    r = engine.sync_now(Vault(app.root))
+    r = transports.sync_all(Vault(app.root))
     if r.problems:
         raise RuntimeError("; ".join(r.problems))
-    return {"sent": r.sent, "applied": r.applied, "conflicts": r.conflicts}
+    return {"sent": r.round.sent, "applied": r.round.applied, "conflicts": r.round.conflicts}
 
 
 register_action("sync", _sync, "Routine: sync")
