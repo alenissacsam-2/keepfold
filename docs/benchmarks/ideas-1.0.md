@@ -509,230 +509,62 @@ will be noisier, so the field gain is likely lower.
 Built: `also` (list of up to 3 phrasings, 300 characters each) on `keepfold_recall`, in
 `tools/read/recall.py`; docs/tools.md row, contract snapshot (a new optional property).
 
-## L27: prompts shown while importing 2,000 pages (X7.21)
+## L27: import 2,000 pages, prompts, and the embedding drain (X7.21)
 
-Bar (fallback, the source has no numeric bar; see docs/benchmarks/prereg/L27.md): at most 3
-prompts for a 2,000-page folder import, and no per-page prompt.
+Source bar (TRIAGE-R4 line 245, copied exactly in docs/benchmarks/prereg/L27.md): import 2,000
+pages and count the prompts before a mid-import page is found by meaning, with and without an
+idle drain of the embedding backlog. Drop if the first call after a drain is over 50 ms slower at
+p95, or if the drain ever runs on battery.
 
-Route: `keepfold import <folder of .md notes>` (Obsidian-style), 2,000 synthetic pages, with
-stdin and stdout treated as a terminal (worst case). Run once, `tests/test_import_prompts.py`,
-temporary home and vault only.
+### Prompts (bar: at most 3, no per-page prompt): PASS
+
+Route: `keepfold import <folder of .md notes>`, stdin and stdout treated as a terminal (worst
+case), 2,000 synthetic notes.
 
 | Kind of prompt | Count | Where |
 | --- | --- | --- |
-| Tier question (`typer.prompt`, once per source, then remembered) | 1 | src/keepfold/cli/imports.py `_ask_tier` (line ~831), asked from `_pick_source_and_tier` via `sources.pick_tier` |
-| Topic or synced-forget confirmation (`typer.confirm`) | 0 | not reached for a notes folder |
+| Tier question (once per source, then remembered) | 1 | src/keepfold/cli/imports.py `_ask_tier` |
+| Confirmations (`typer.confirm`) | 0 | not reached for a notes folder |
 | Per-page prompt | 0 | none |
 | App dialog | 0 | not on the CLI import path |
 
-Total: 1 prompt against a bar of 3. Pass. Review cards are not prompts; the notes import
-writes pages and loops only (2,000 new notes reported, no card-by-card confirmation).
+Total 1 against a bar of 3. Test: `tests/test_import_prompts.py` (200 pages in the quick loop;
+2,000 pages `slow`, printed `L27 prompts=1 bar=3`).
 
-Test: `tests/test_import_prompts.py`. The 200-page test is in the quick loop; the 2,000-page
-test is `slow`. Result: 2,000 pages, prompts=1 bar=3, pass.
+### Drain vs no drain (bar: p95 diff at most 50 ms): PRELIMINARY, busy PC, not decisive
 
-## L29 (X5.2, B67): symbolic equivalence in answer keys: PASS
+Harness: `scripts/bench_l27_drain.py` (build a 2,000-page vault in two halves; each trial a cold
+process; arm `none` times the first `keepfold_recall` with the backlog left; arm `drain` runs the
+whole `semantic.vectors` backlog first, untimed, then times the same first recall). Model:
+bge-small from an existing folder (no download). Target: a second-half page, queried by a
+paraphrase with no shared content word; 40 topics, ~50 near-copies each, so "found" means a
+top-8 page of the same topic.
 
-Pre-registration: `docs/benchmarks/prereg/L29.md` (commit `316664e3`, pairs and bars written before
-the matcher existed). Script: `scripts/exp_symkeys.py`; code: `src/keepfold/symkey.py`, called last
-by `answer_key.key_matches`. No sympy in `uv.lock`, so a small own parser (tokenizer plus recursive
-descent to a normal form; nothing is evaluated).
+Preliminary, 5 trials per arm, run at Idle priority on the owner's busy PC (labelled busy-PC,
+not decisive; no bench slot taken):
 
-| line | result | bar |
-| --- | --- | --- |
-| 10 look-alike traps falsely matched (decisive) | 0 of 10 | 0 |
-| equivalents matched | 20 of 20 (8 algebra, 6 Big-O, 6 boolean) | >= 19 of 20 |
+| Arm | p95 first call (ms) | Median (ms) | Found in top 8 |
+| --- | --- | --- | --- |
+| none (backlog left) | 7,258 | 5,465 | 5 of 5 |
+| drain (backlog embedded first) | 2,190 | 1,646 | 5 of 5 |
 
-One bug (the `+`/`-` operator was read after its right operand) made 9 equivalents miss on the
-first run; fixing it changed no trap result and no pair was edited. The traps include `log^2 n`
-vs `log n`, `a and b or c` vs `a and (b or c)`, `(x+1)^2` vs `x^2+1`, `x^2 = 4` vs `x = 2`.
-Extra checks in `tests/test_symkey.py` (not scored): a number-only key such as a date is never
-algebra, a sentence around the answer never matches, `1/2x` (ambiguous) and division by a sum are
-"no opinion", `__import__(...)` and `9**9**9` match nothing and finish at once, and hypothesis
-properties (algebra normal form idempotent, distributive and commutative laws, boolean
-double negation).
+p95 diff (drain minus none): -5,067 ms, under the 50 ms bar. Median backlog drain: 116 s. The
+none arm's first call is slower here because the vector store loads on that call; the drain arm
+pays that load in the untimed drain. So the bar passes trivially in this direction; the decisive
+run is the quiet-PC step (below). Raw: the local run JSON (not in the repo).
 
-Limits (also in the module docstring): algebra has no functions, roots or division by a sum;
-Big-O drops coefficients, ignores the log base and has no log of a sum; boolean keys have at most
-8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
-"under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
-in the owner's log, RESULTS-E5 X5.1/X5.2).
+Decisive run: the quiet runner step `l27drain` (20 trials per arm, 2,000 pages),
+writes `l27_drain.json` into the run folder. Not yet run.
 
-## L25 (X2.17): typed query operators (`kind:`, `since:`, `tag:`, `person:`): INFO, not built
+### Battery (bar: the drain never runs on battery): FAIL on the search-time drain
 
-Pre-registered in `docs/benchmarks/prereg/L25.md`; `uv run python scripts/l25_gap.py`. Bar: gap of 5 percent of questions (the source's own bar is a 3-point precision gain).
+- Night tick (`src/keepfold/night/tick.py` `_calm`): guarded. Idle and on mains, as far as
+  this PC can tell. `tests/test_l27_battery.py` checks it with mocked power: battery returns
+  False, mains returns True. PASS.
+- Search-time drain (`src/keepfold/semantic/vector_fill.py` `fill_later`, started by
+  `search_vectors` on any search while a backlog remains): no battery or idle check. The
+  strict xfail `test_the_search_drain_does_not_start_on_battery` records this (it fails with
+  one thread started on battery). A guard is a product decision, so it is not added here.
 
-- 912 questions (692 + 220 held-out), 80 of type date. `keepfold.query.parse` reads a range from 62 of them. The 18 misses (2.0 percent of 912, 2.6 percent of the 692) are all in languages the date grammar does not cover (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Thai, Burmese, Khmer, Gujarati, Sinhala, Arabic, Konkani); the shipped `since`/`until` args already carry that range for an agent, and the fix for a typed question is date grammar for those languages, not an operator.
-- kind, tag, person and exclusion cues: 0 questions each in the bench.
-- Gap 18 of 912 (2.0 percent) is under the 5 percent bar, and even if all 18 were fixed the gain is capped at 2.6 points of the 692, under the source's 3. The source's 30 power-user queries do not exist as a fixture. No operator parsing was built (kill rule).
-
-## X3.2: tier-3 abstention ceiling with the local 2B (FAIL)
-
-Prereg: `docs/benchmarks/prereg/X3.2.md` (with Amendment 1). Arm: `scripts/bench_abstain.py --llm` (bge-small recall, top-3 passages in `<untrusted_note>`, Qwen3.5 2B on LM Studio, GPU) on LongMemEval-S, scored by `scripts/exp_t3abstain.py`: 20 repeats per question (temperature 0.2; repeat 1 from bench_abstain, 2-20 on the stored chunks), bootstrap over questions, 10,000 draws, seed 0.
-
-| Measure | Result | 95% CI | Bar |
-|---|---|---|---|
-| `_abs` abstain, 30 questions, no-hit questions count as not abstained | 0.767 (23 of 30) | 0.600 to 0.900 | not under 0.50: met (target 0.80 not reached) |
-| same, the 6 no-hit questions counted as abstained | 29 of 30 = 0.967 | | |
-| Answerable cost in R_any@10 (gold in top 10 and verdict no), 9 sampled answerable questions | 66.7 points (6 of 9) | 33.3 to 88.9 points | not over 1.0 point: FAILED |
-
-Per-repeat range: 0.767 to 0.767 and 66.7 to 66.7, so the 20 repeats added no spread (a one-token argmax answer at temperature 0.2); the CI is the question-sampling one. 6 of the 30 `_abs` rows had no hits (no passages to read, no verdict).
-
-Verdict: FAIL on the cost bar. The 2B reader says "no" on two thirds of answerable questions whose gold session is already in the top 10, so it cannot gate recall: the shipped weak label stays and the reader-check route is rejected. The run was stopped at 9 of the 30 sampled answerable questions once the lower bound (33 points) was far above the 1.0 point bar (kill rule); the 470 answerable questions were not run (deviation from the registered 500, set in Amendment 1 because a question costs 1-9 minutes under load). Cost: 0.2 to 9 minutes of GPU/CPU per question; the GPU timing the source wanted (120 to 250 ms) was not measured. No product code. Raw rows kept outside the repo (not committed).
-
-## L31: `confused_with` hint (X6.5): PASS
-
-Pre-registered in `docs/benchmarks/prereg/L31.md` before any score. Fixture `scripts/bench_l31.py`
-(seed 0): 20 planted sibling confusions, 40 genuine unrelated wrong answers (10 of them a lone
-coincidental key match). Bar: at least 17/20 planted, at most 2/40 false pairs (source: precision
-80 percent, false flags 5 percent).
-
-| Line | Result | Bar |
-|---|---|---|
-| Planted pairs detected | 20/20 | >= 17 |
-| False pairs (decisive) | 0/40 | <= 2 |
-
-Built: `src/keepfold/confusion.py` (pure fold; 2+ wrong answers on A giving B's key and not A's own,
-keys under 3 characters ignored) and a contrast line in the plan item's `why` (planner/daily.py).
-Limit: the key's text must appear in the answer, so an equivalent algebra form is not read. The
-fixture is synthetic; real answer text is untested.
-
-## X2.15 (L11): recall as the vault grows, 2k to 10k pages: FAIL (collapse under in-vocabulary distractors)
-
-Pre-registration: prereg/X2.15.md (committed before any score). Script: scripts/exp_scale_recall.py. The 312-doc
-bench fixture is planted at every size (all relevant pages present); the rest are seeded 40-word distractor notes.
-Dev questions with a relevant page: n = 687 (the fixture has grown past the 116 the row names); no-answer set: 85.
-CPU only, shipped weighted fusion, limit 10. Decisive line: 10k versus 2k.
-
-| model | arm | pages | hit@5 | Gold@1 | nDCG@10 | Empty |
-|---|---|---|---|---|---|---|
-| bm25 | salad | 2,000 | 0.729 | 0.635 | 0.658 | 0.012 |
-| bm25 | salad | 5,000 | 0.690 | 0.601 | 0.617 | 0.012 |
-| bm25 | salad | 10,000 | 0.667 | 0.568 | 0.584 | 0.012 |
-| bm25 | zipf | 2,000 | 0.758 | 0.645 | 0.689 | 0.012 |
-| bm25 | zipf | 5,000 | 0.760 | 0.642 | 0.688 | 0.012 |
-| bm25 | zipf | 10,000 | 0.761 | 0.639 | 0.687 | 0.012 |
-| bge-small | salad | 2,000 | 0.707 | 0.635 | 0.642 | 0.047 |
-| bge-small | salad | 10,000 | 0.654 | 0.562 | 0.574 | 0.029 |
-
-`salad` = distractors drawn from the fixture's own words of the same language (hard: shares query words, answers
-nothing). `zipf` = made-up syllable words (easy). bge-small ran salad at 2k and 10k only (decisive line; the 5k and
-zipf rows were stopped after the fail: kill rule; CPU slice at Idle took about 40 min for the 10k index).
-
-Decisive line, 10k minus 2k: bm25 salad nDCG@10 -0.074, Gold@1 -0.067; bge-small salad nDCG@10 -0.067, Gold@1
--0.073. Bar: nDCG@10 down over 0.03, or Gold@1 down 0.05 or more, is a collapse. Both models fail both bars (also the
-brief's looser 0.05 nDCG@10 bar). Empty never fell (bm25 flat; bge-small 0.047 to 0.029, bar 0.15): the cosine
-floor is not what lets the distractors in. bm25 zipf passes (nDCG@10 -0.002).
-
-Cause (hypothesis from the numbers, not traced per question): the loss is the same for bm25 and bge-small, so it
-sits on the keyword side both share: `_keyword` is BM25 over any non-stopword term of the query (OR) scaled to the
-best hit (src/keepfold/semantic/keyword_arm.py:262-273), so a 40-word page that holds several query words outranks
-a relevant page as in-vocabulary pages multiply. Zipf filler (no shared words) leaves it flat, which fits. Caveat:
-word salad is a worst case for lexical search; real distractors are coherent and may hurt less. The fix is a
-separate task; nothing in product code changed.
-
-## L32 (X5.13, night half): filing precision and card acceptance on 100 synthetic chats: PASS (acceptance is marginal)
-
-Pre-registration: `docs/benchmarks/prereg/L32.md` (commit `1aea8001`, fixture and rules before any
-score). Script: `scripts/exp_night_l32.py` (`gen`, `run`); fixture
-`tests/fixtures/night_l32/l32.json` (100 chats, 48 member pages, 43 age lines, all invented).
-No LLM: real bge-small (Fast preset) on CPU, the rule passes, and `review.aging.stale`. No product
-code changed.
-
-| line | result | bar |
-| --- | --- | --- |
-| filing precision (path), 58 of 100 chats filed (decisive) | 58 of 58 = 1.00 (exact hub 1.00) | >= 0.80 (source kill line; target 0.90) |
-| pooled acceptance of proposed cards | 31 of 43 = 0.72 (Wilson 95% about 0.57 to 0.83) | >= 0.70 |
-
-Filing: 53 of 70 clear and 5 of 10 cross-topic chats filed, all right; the 8 thin, 8 pets and 4
-off-topic chats were left alone (nothing mis-filed). 42 chats stay unsorted (the sure band is
-careful: share filed 0.58).
-
-By kind (accepted of cards): proposal decision 8/8, commitment 6/6 (2 of 8 planted missed),
-project 8/11, sort aside 1/1, sort area 1/2, sort new_topic 0/2, age lapsed 1/1, age stale
-(old volatile lines) 6/6, age on stable old lines 0/6. Chat-side cards alone: 24 of 30 = 0.80.
-
-Disclosed: the first run's scorer matched `sort:area` against "studies" instead of the hub id
-`area-studies`; fixed (no rule or data change), acceptance went 30/43 = 0.698 to 31/43 = 0.721. The
-margin over 0.70 is one card, so read this as "at the bar", not above it.
-
-Failure kinds:
-- Age cards collapse: 15 planted lapsed lines on the goals page give ONE card, by design
-  (`review/aging.py` `goals = [...][:1]`, GOAL_ASK; and `near_copies.collapse` just above it): age
-  recall 7 of 21. Post hoc variant (not scored): the same 15 lines on the profile page, 15 of 15
-  cards, pooled acceptance 45 of 57 = 0.79. `night/age.py` `lapsed` itself found all 15.
-- Time-only stale cards on stable facts: 6 of 6 old stable profile lines ("I am vegetarian") got a
-  "Still true?" card (`review/aging.py:68-95` `_Cards.card`, `limits.STALE_DAYS` profile 365):
-  intended nag, but my truth says a careful owner dismisses them.
-- Project proposals from self-improvement phrases: 3 of 4 traps proposed ("I'm working on my
-  accent", "building up my stamina", "working on getting more sleep") through
-  `fact_harvest/clauses.py:251` `_PROJECT` (no check that the object is a thing being made).
-  Decisions 0 of 4 trap hits, commitments 0 of 4.
-- `sort:new_topic` cards on mixed chats (0 of 2 accepted): clusters of 8 and 9 short chats of
-  mixed topics pass TIGHT (`night/cards.py:196-231`, STOP 0.719, TIGHT 0.72), and are named
-  "Chat" (the shared title word of the synthetic pages; real titles differ). The pets chats (8,
-  coherent, no hub) went into an `area` card (life) instead of a new-topic card.
-- Limits: synthetic English, short chats, one embedder, 43 cards: the interval is wide.
-
-## L30: metamorphic probe before Solid (X6.7, B25)
-
-PASS. Pre-registered in `docs/benchmarks/prereg/L30.md`, fixture and run in
-`scripts/l30_metamorphic.py` (30 learners, seed 0, fixture sha256
-`737a0df6ef7dc2fc168ae3fabb79d18051d1010ab19e9267446698af074c4c66`).
-
-| Arm | Understanders Solid | Memorisers Solid | Precision | Recall |
-|---|---|---|---|---|
-| old fold (probe tags removed) | 20 / 20 | 3 / 10 | 0.870 | 1.000 |
-| new fold (rule on) | 20 / 20 | 0 / 10 | 1.000 | 1.000 |
-
-Bar: precision >= 0.95, recall >= 0.85, the 10 memorisers never Solid: met. X6.7 kill (catches
-under 10 percent of false-Solid): catch rate 3 of 3 false-Solid, so not killed. The prereg
-expected 7 false-Solid in the old arm; the measured baseline is 3, because a wrong probe alone on
-a later day already drops the concept out of Solid (FSRS lapse, or the last day not a pass day).
-The rule matters for a missed probe inside a pass day (4 of 5 correct). The bar is unchanged.
-
-Rule (a pure fold, nothing stored): a graded item carrying `variant_of` (an ask's `variant_of` is
-inherited by its grades) is a probe. If the latest graded probe of a concept is not a correct
-answer with at most 1 hint and the concept is Solid, it reads "Practiced" (`state_name`, `label`,
-`probe_failed`, `PROBE_NOTE`); gates and the planner still read it as solid, as for a model-only
-Solid. A concept never probed reads as before. Not built: a tool parameter to ask or grade a
-probe (only the event field `variant_of` is accepted).
-
-## L21 (X7.4): forget 5 real pages on a copy of a real vault
-
-Counts only; no page text, title or id is recorded. The copy held 6,421 indexed pages (about 350 MB), made
-without browse/, private/, raw/, the capture inbox or .git, with its own index rebuilt first. Keepfold ran with
-`Path.home` pointed at a temp app home, so the real app home and the real vault were never opened for writing.
-Each page: `forget --dry-run`, `forget --yes`, `verify-forgotten --stdin` for a distinctive string of the
-page (40 characters, or the name for the person), then an independent raw-byte grep (case-folded) and a SQL
-`LIKE` over every column of every table of every SQLite file in the copy and the app home.
-
-Bar: 0 leftover copies outside what the receipt says Keepfold cannot reach. Result: FAIL before the fix
-(1 bug), PASS after it.
-
-| Kind | Copies before (raw / SQL) | Forget | Leftover raw / SQL after | Where the leftover is |
-|---|---|---|---|---|
-| note | 9 / 3 | 1st try: aborted, `secret_detected`; after fix: ok | 0 / 0 | none |
-| decision | 7 / 3 | ok | 0 / 0 | none |
-| chat | 4 / 3 | ok | 0 / 0 | none |
-| person (name) | 39 / 9 | ok | 0 / 0 | none |
-| resource | 9 / 5 | ok | 2 / 2 | 1 user-written note that links it (named in the receipt's "pages that still mention it", by design) and that note's index row |
-
-Places checked per page: the vault folder (about 6,860 files) and the app home, the index database (pages,
-nodes, edges, FTS), the vector databases, the chat-import database, the brain caches, the backups folder, the
-event logs, the proposals folder, and the zip backup; plus the receipt's own list of places it cannot reach
-(git history, OS backups, sync history, other apps' copies, raw exports): 5 of 5 pages named them.
-
-- Leftovers by place, excluding the by-design mention above: 0.
-- Bug found and fixed: a forget rewrites Keepfold's own pages (index.md, sessions, backups of the old
-  dashboard, chat pages) through `Vault.update_text`, which ran the secret scan on the new text. A page that
-  already held a key-like string made the redaction fail with `secret_detected`; the forget stopped after the
-  page was deleted and before the events, caches and index were swept. Fix: `update_text(..., scan=False)` for
-  the three forget paths that only remove text (`forget/sweep.py`, `forget/entry.py` claim drop,
-  `forget/resweep.py`). Test: `tests/test_forget.py::test_a_forget_redacts_an_own_page_that_already_holds_a_key_like_string`
-  (fails without the fix, passes with it).
-- Not a leak, but note: `verify-forgotten` exits 1 when every word of a multi-word string is still a term in
-  the full-text index, even when no copy of the string exists (4 of 5 strings: ordinary words that other pages
-  also use). The report says "index terms", and the raw and SQL checks found 0 copies.
-- First measuring attempts were discarded: a person line and a chat line shared with other pages are not
-  distinctive, so the person was redone with the name and the chat with a string unique in the copy.
+Overall L27 verdict: prompts PASS; latency PRELIMINARY PASS (decisive run tonight); battery FAIL
+for the search-time drain until a guard lands.
