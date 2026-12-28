@@ -221,6 +221,9 @@ Keepfold also connects these. Each gets only Keepfold's MCP server, with the ful
 | LM Studio | `keepfold` under `mcpServers` in `~/.lmstudio/mcp.json` (private browsing search only if you turn it on under Browsing) |
 | Zed | `keepfold` under `context_servers` in `%APPDATA%\Zed\settings.json`. A settings file with comments is left alone: copy the entry from **What this changes** into it yourself |
 | Cline (VS Code) | `keepfold` under `mcpServers` in Cline's `cline_mcp_settings.json` in VS Code's `globalStorage` folder |
+| Roo Code (VS Code) | `keepfold` under `mcpServers` in Roo Code's `mcp_settings.json` in VS Code's `globalStorage` folder (`rooveterinaryinc.roo-cline/settings/`) |
+| Trae | Nothing: add Keepfold by hand in Trae's MCP settings (Add manually), with the same `keepfold` entry the other apps get |
+| Cherry Studio | Nothing: it keeps its MCP servers in its own database. Add Keepfold by hand under Settings, MCP Servers, Add, **Import from JSON**, with a top-level `mcpServers` object holding the `keepfold` entry |
 | GitHub Copilot CLI | `keepfold` (type `local`, all tools) under `mcpServers` in `~/.copilot/mcp-config.json`. Paste the instructions into `~/.copilot/copilot-instructions.md` |
 | JetBrains Junie | `keepfold` under `mcpServers` in `~/.junie/mcp/mcp.json` |
 

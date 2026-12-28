@@ -19,7 +19,7 @@ from .json_targets import (
     RuleJson,
     Windsurf,
 )
-from .other_apps import CLINE_ID, Antigravity, LMStudio, OpenClaw, OpenCode, Zed
+from .other_apps import CLINE_ID, ROO_ID, Antigravity, LMStudio, OpenClaw, OpenCode, Zed
 from .rules import Rules
 
 __all__ = (
@@ -74,6 +74,45 @@ VSCODE_RULE = ("prompts", "keepfold.instructions.md")
 VSCODE_HEAD = '---\napplyTo: "**"\n---\n'
 
 
+def _vscode_apps() -> list:
+    """Cline and Roo Code in VS Code (Trae and Cherry Studio have no file Keepfold writes)."""
+    return [
+        # Cline in VS Code: globalStorage/<extension id>/settings/cline_mcp_settings.json, key
+        # mcpServers: https://docs.cline.bot/mcp/configuring-mcp-servers and github.com/cline/cline
+        # apps/vscode/src/core/storage/disk.ts (getMcpSettingsFilePath)
+        JsonTarget(
+            "cline",
+            "Cline (VS Code)",
+            lambda: (
+                other_apps._vscode_user()
+                / "globalStorage"
+                / CLINE_ID
+                / "settings"
+                / "cline_mcp_settings.json"
+            ),
+            home=lambda: other_apps._vscode_user() / "globalStorage" / CLINE_ID,
+        ),
+        # Roo Code in VS Code: globalStorage/<extension id>/settings/mcp_settings.json, key
+        # mcpServers (docs.roocode.com using-mcp-in-roo; RooCodeInc/Roo-Code McpHub.ts). Read
+        # from docs, not run on a device
+        JsonTarget(
+            "roo-code",
+            "Roo Code (VS Code)",
+            lambda: (
+                other_apps._vscode_user()
+                / "globalStorage"
+                / ROO_ID
+                / "settings"
+                / "mcp_settings.json"
+            ),
+            home=lambda: other_apps._vscode_user() / "globalStorage" / ROO_ID,
+        ),
+        # Cherry Studio keeps its MCP servers in its own app database, not a config file, so it
+        # has no target here: only a profile (profiles.py); the user imports the snippet in
+        # Settings > MCP Servers > Add > Import from JSON
+    ]
+
+
 def targets() -> list:
     """Every supported AI app, in the order the page lists them."""
     h = Path.home
@@ -106,21 +145,7 @@ def targets() -> list:
         Codex(),
         Hermes(),
         Zed(),
-        # Cline in VS Code: globalStorage/<extension id>/settings/cline_mcp_settings.json, key
-        # mcpServers: https://docs.cline.bot/mcp/configuring-mcp-servers and github.com/cline/cline
-        # apps/vscode/src/core/storage/disk.ts (getMcpSettingsFilePath)
-        JsonTarget(
-            "cline",
-            "Cline (VS Code)",
-            lambda: (
-                other_apps._vscode_user()
-                / "globalStorage"
-                / CLINE_ID
-                / "settings"
-                / "cline_mcp_settings.json"
-            ),
-            home=lambda: other_apps._vscode_user() / "globalStorage" / CLINE_ID,
-        ),
+        *_vscode_apps(),
         # Copilot CLI: ~/.copilot/mcp-config.json; a stdio server is type "local" with tools:
         # https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers
         JsonTarget(

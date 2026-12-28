@@ -12,6 +12,7 @@ from .json_targets import JsonTarget
 
 __all__ = (
     "CLINE_ID",
+    "ROO_ID",
     "_vscode_user",
     "_zed_dir",
     "ZED_NOTE",
@@ -28,6 +29,7 @@ __all__ = (
 
 
 CLINE_ID = "saoudrizwan.claude-dev"  # Cline's VS Code extension id (publisher.name)
+ROO_ID = "rooveterinaryinc.roo-cline"  # Roo Code's VS Code extension id
 
 
 def _vscode_user() -> Path:

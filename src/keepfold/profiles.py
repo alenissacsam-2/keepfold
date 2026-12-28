@@ -41,6 +41,8 @@ DEFAULT = {
         {"match": "antigravity", "scopes": CODING},
         {"match": "cline", "scopes": CODING},
         {"match": "opencode", "scopes": CODING},
+        # Roo Code names its MCP client "Roo Code" (RooCodeInc/Roo-Code McpHub.ts)
+        {"match": "roocode", "scopes": CODING},
         # OpenClaw's MCP client names itself openclaw-bundle-mcp (openclaw/openclaw
         # src/agents/agent-bundle-mcp-runtime.ts)
         {"match": "openclaw", "scopes": CODING},
