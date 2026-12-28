@@ -24,6 +24,7 @@ __all__ = [
     "_cell_count",
     "_top",
     "_digests",
+    "_canon",
     "_patch",
     "_near",
 ]
@@ -152,6 +153,22 @@ def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024) -> tuple[np.nd
     return idx, sim
 
 
+def _canon(x: np.ndarray, idx: np.ndarray, sim: np.ndarray, rows: np.ndarray | None = None) -> None:
+    """Make the neighbours of `rows` (None: all) the same on every machine, in place. A BLAS gives
+    a dot product its last bits by the shape of the product and by the CPU (the dense, the pruned
+    and the patch searches differ by up to ~3e-7 here, macOS Accelerate by more), so two near-equal
+    neighbours swap places between machines. Each listed dot product is recomputed in float64
+    (float32 products are exact there and the sum's rounding is 1e-16, far under the float32 step,
+    so every machine rounds to the same float32), then the row is sorted by it, a tie by the lower
+    index. A neighbour just outside the k-th still decides by its BLAS value."""
+    rows = np.arange(len(x)) if rows is None else rows
+    for s in range(0, len(rows), 2048):
+        r = rows[s : s + 2048]
+        c = np.einsum("nd,nkd->nk", x[r], x[idx[r]], dtype=np.float64).astype(np.float32)
+        o = np.lexsort((idx[r], -c), axis=1)
+        idx[r], sim[r] = np.take_along_axis(idx[r], o, 1), np.take_along_axis(c, o, 1)
+
+
 def _digests(x: np.ndarray) -> np.ndarray:
     """Each row's 16-byte digest (N x 16 uint8): MEMO keeps these in place of the rows. Two
     sums of the row's 32-bit words times seeded odd numbers, modulo 2^64: a changed row keeps
@@ -191,6 +208,7 @@ def _patch(old: tuple, keys: list[str], x: np.ndarray, dig: np.ndarray, k: int):
         idx[merge], sim[merge] = np.take_along_axis(ci, o, 1), np.take_along_axis(cs, o, 1)
     if len(redo):
         idx[redo], sim[redo] = _knn_rows(x, redo, k)
+    _canon(x, idx, sim, np.concatenate([merge, redo]))
     return idx, sim
 
 
@@ -206,10 +224,10 @@ def _near(
     """_knn's indices and dot products for rows named `keys`. With `memo` (`memo["knn"]`: k,
     keys, each row's digest, indices, dot products), when only a few rows came, went or changed
     vector since the last call, only those and the rows that lost a neighbour are searched
-    again (`_patch`); a row is the same while its key and digest are. Ties are by index in both,
-    and a near-tie may order differently from a full search (the dot products come from a
-    different matrix product, equal only to the last bit or so). `until` and `part` as
-    `_knn_rows`: None when a full search ran out of time."""
+    again (`_patch`); a row is the same while its key and digest are. The dot products are
+    `_canon`'s (float64, rounded), so the patch, the dense and the pruned search, and every
+    machine, give the same table; a tie is by index. `until` and `part` as `_knn_rows`: None
+    when a full search ran out of time."""
     n = len(keys)
     k = max(0, min(k, n - 1))
     dig = _digests(x) if n else np.zeros((0, 16), np.uint8)
@@ -223,6 +241,7 @@ def _near(
         got = _knn(x, k, until=until, part=part, pruned=True)
         if got is None:
             return None
+        _canon(x, *got)
     if memo is not None:
         memo["knn"] = (k, list(keys), dig, *got)
     return got

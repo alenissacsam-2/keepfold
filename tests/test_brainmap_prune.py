@@ -230,3 +230,41 @@ def test_merge_sort_key_orders_like_the_lexsort(seed):
     assert (neighbours._by_row_best(row, s64, idx, 40) == np.lexsort((idx, -s64, row))).all()
     score[5] = np.nan
     assert (neighbours._by_row_best(row, score, idx, 40) == np.lexsort((idx, -score, row))).all()
+
+
+def test_canon_orders_near_ties_the_same_whatever_the_last_bits_of_the_blas():
+    """macOS CI: the dense and the pruned product give two near-equal neighbours different last
+    bits, so they swapped. `_canon` rescores in float64: a row's order does not depend on the
+    scores it came with (shuffled, 1 ulp up or down), a real tie goes to the lower index."""
+    x = _clustered(60, seed=5)
+    x[11] = x[10]  # a real tie
+    x[12] = x[10] + np.float32(1e-7) * np.eye(DIM, dtype=np.float32)[0]  # a near-tie: ~1e-8 apart
+    q, ids = 3, np.array([12, 11, 10, 20, 30])
+    x[q] = x[10]
+    ref = None
+    for order in (ids, ids[::-1], np.roll(ids, 2)):
+        for ulp in (-1, 0, 1):
+            idx = np.tile(order, (len(x), 1))
+            sim = np.nextafter(x[:, None, :] @ x[idx].transpose(0, 2, 1), np.float32(ulp * 9))
+            sim = sim[:, 0, :].astype(np.float32)
+            neighbours._canon(x, idx, sim, np.array([q]))
+            got = (idx[q].tolist(), sim[q].tolist())
+            ref = ref or got
+            assert got == ref
+    assert ref[0][:2] == [10, 11]  # the tie: lower index first
+
+
+@pytest.mark.parametrize("block", [7, 100, 1024])
+def test_near_table_is_the_same_for_the_dense_and_the_pruned_search_and_any_block(
+    block, monkeypatch
+):
+    """`_near` ids and dot products equal to the bit, from products of other shapes."""
+    x = _clustered(2600, seed=6)
+    keys = [str(i) for i in range(len(x))]
+    want = neighbours._near(None, keys, x, 6)
+    monkeypatch.setattr(neighbours, "PRUNE_MIN", 100)
+    pruned = neighbours._near(None, keys, x, 6)
+    assert np.array_equal(pruned[0], want[0]) and np.array_equal(pruned[1], want[1])
+    raw = neighbours._knn_rows(x, None, 6, block=block)
+    neighbours._canon(x, *raw)
+    assert np.array_equal(raw[0], want[0]) and np.array_equal(raw[1], want[1])
