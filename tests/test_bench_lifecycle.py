@@ -133,6 +133,28 @@ def test_the_harness_runs_a_five_question_slice(tmp_path):
 
 
 @pytest.mark.slow
+def test_every_prime_ask_is_a_later_chat_than_the_last(tmp_path):
+    """The bench stamps X-ray rows a settle window before the world's clock, so prime's ask-once
+    dedupe does not silence the second run's ask (prereg/LIFEBENCH.md)."""
+    from datetime import timedelta
+
+    from keepfold import xray
+    from keepfold.tools.prime import SETTLE_AGAIN_DAYS
+
+    b = _bench()
+    clock = [b.day("2026-03-10")]
+    real = xray.datetime
+    with b.model(None, None, clock):
+        assert xray.datetime.now() == clock[0] - timedelta(days=SETTLE_AGAIN_DAYS + 1)
+        clock[0] = b.day("2026-03-20")
+        assert xray.datetime.now().day == 16
+    assert xray.datetime is real
+    w = next(w for w in b.load(["w1"]))
+    only = {"w1-cas-02"}
+    rows = b.run_world(w, semantic.MODEL, b.bs.prefixed(FakeEmbed()), tmp_path, runs=2, only=only)
+    assert rows[0]["passes"] == 2, rows[0]["why"]  # the second run's ask is not suppressed
+
+
 def test_the_forget_tag_deletions_pass_once_the_grace_is_up(tmp_path):
     """w6-del-01/02: the //forget tag queues a sweep that waits GRACE_H; the harness's run_due
     step lets the world's days pass it, so the phrase is in no store."""
