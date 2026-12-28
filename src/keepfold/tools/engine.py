@@ -426,6 +426,7 @@ class Engine:
         """The first refusal for this call (roles, harvest, trust), or None to run it."""
         return (
             self._gate(name, kwargs)
+            or self._private_person_gate(name, kwargs)
             or self._harvest_gate(name, kwargs, label)
             or self._untrusted_gate(perm)
         )
@@ -597,6 +598,25 @@ class Engine:
             "next": f"Role {self.role}: do not retry; ask the user to do this in their own "
             "Keepfold chat.",
         }
+
+    def _private_person_gate(self, name: str, kwargs: dict) -> dict | None:
+        """No AI app gets a private people page, whatever its profile scopes: read and as_me
+        (audience) answer as for a page that does not exist. The app's clicks, the CLI and
+        `keepfold mcp --private` (local models) are not AI apps here. Find, recall, context and
+        prime never hold one (the index leaves private pages out); patch only writes what the
+        app sends and returns no page text."""
+        if not self.over_mcp or self.app_clicks or self.private:
+            return None
+        arg = {"keepfold_read": "id", "keepfold_as_me": "audience"}.get(name)
+        pid = kwargs.get(arg) if arg else None
+        if not people.is_private_page(self.vault, pid):
+            return None
+        msg = {  # the very words each tool uses for a page that is not there
+            "keepfold_read": f"No people page '{pid}'.",
+            "keepfold_as_me": f"No people page '{pid}'; add it with "
+            "keepfold_add(kind='person') or use a tag such as professor.",
+        }[name]
+        return self._vault_error(VaultError("unknown_id", msg))
 
     def _harvest_gate(self, name: str, kwargs: dict, label: str) -> dict | None:
         """While a harvest has served chats (sessions.harvesting): no learning evidence, since

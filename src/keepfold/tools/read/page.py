@@ -60,7 +60,9 @@ class PageTools(ToolHost):
             return {"id": str(id), "text": None, "next": CORE_ONLY_NEXT}
         if str(id).startswith("raw/"):
             return self._read_raw(str(id))
-        if str(id).startswith(people.PREFIX):  # every people page, private or not
+        if str(id).startswith(
+            people.PREFIX
+        ):  # a private one never gets here from an AI app (the gate)
             return self._read_person(str(id))
         self._refresh_index()
         held = self._answer_held(str(id))

@@ -45,7 +45,11 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
     async def body(call):
         await call(
             "keepfold_add",
-            {"kind": "person", "title": "Dr Lee", "fields": {"relation": "professor"}},
+            {  # an open page: no AI app gets a private one (tests/test_private_people_mcp.py)
+                "kind": "person",
+                "title": "Dr Lee",
+                "fields": {"relation": "professor", "private": False},
+            },
         )
         await call("keepfold_patch", _patch("me/preferences", "Communication", "- Short emails"))
         await call("keepfold_patch", _patch("me/goals", "Now", "- Finish the thesis", ok=False))
