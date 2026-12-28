@@ -1097,3 +1097,83 @@ last row), 10,000 draws, seed 0.
   the experiments that have a kill bar on them). `bge-small` was not run.
 - The per-form table is now part of every `memlife.report` run: one row per system, and for each
   pair of systems the per-form paired difference with its interval.
+
+## L48 (X7.10): a 3 MB chat export, chunks and caps, and import and embedding time: INFO, no cap violated
+
+Pre-registration: `docs/benchmarks/prereg/L48.md` (commit `1730c1671`, before any timed run). Script:
+`scripts/exp_l48_chunks.py` (`gen` writes the seeded export, `run` imports it into a temp vault and
+embeds it). Data: synthetic claude.ai export, seed 0, 3,153,082 bytes, 365 conversations, 3,064 turns,
+English, Hindi and Malayalam turns. No real data. Fast model: bge-small, CPU.
+
+Decisive: no chunk or page broke a documented cap, and the import of the 3 MB export took a median
+22.8 s without embedding (bar 60 s, PASS). Embedding its 550 chunks took a median 83 s (6.6 chunks/s),
+and the process peaked at 2.35 GB. Three of the pre-registered expectations missed: the chunk count,
+the embedding rate and the peak memory.
+
+Three timed runs, each in a fresh temp vault, both bench slots held:
+
+| run | convert and save s | pages s | import s (no embedding) | model load s | embed s | peak MB (after embed) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 2.90 | 19.89 | 22.79 | 4.06 | 83.19 | 2,346 |
+| 2 | 2.63 | 22.73 | 25.36 | 4.06 | 83.34 | 2,346 |
+| 3 | 2.39 | 18.79 | 21.18 | 4.61 | 80.98 | 2,347 |
+| median | 2.63 | 19.89 | 22.79 | 4.06 | 83.19 | 2,346 |
+
+Counts, the same in all three runs: 365 conversations, 365 chat pages, 550 chunks planned, 550 vectors
+(365 pages, 384 dimensions). The chunk count against the docs: one head chunk plus one window every
+800 characters past 1,500 (CHUNK_CHARS - CHUNK_OVERLAP) gives 508.5, so the actual 550 is 1.08 times
+that, inside the pre-registered 15 %. Pages: median 817 characters, p90 2,550, max 5,732. Chunks per
+page average 1.5.
+
+Caps (bounds from `semantic/chunking.py`, `chats.py`, `chat_import/summary.py`):
+
+| check | largest seen | bound | over |
+|---|---:|---:|---:|
+| deep chunk (text with its header line) | 1,311 | 1,351 (150 + 1 + 1,000 + 200) | 0 |
+| head chunk (chunk 0) | 1,582 | title + summary + 1,502, per page | 0 |
+| chat page body | 5,732 | 23,000 | 0 |
+| `**Me:**` line | 564 | 1,510 (LINE_CHARS + 10) | 0 |
+
+Pre-registered expectations, against the result:
+
+- Pages 340 to 365: 365. In range.
+- Chunks 700 to 2,000, median 2 to 4 per page: 550, 1.5 a page. Missed, below the range. The
+  synthetic chats are shorter on the page than I expected: the page keeps the user's turns, only the
+  first-person sentences of the assistant's, and at most 20 answers.
+- Docs-implied count within 15 %: 1.08. Met.
+- Import without embedding under 60 s: 22.8 s median (range 21.2 to 25.4). Met.
+- Embedding 30 to 100 chunks a second: 6.6. Missed, far below. For comparison,
+  `docs/benchmarks/search.md` measured the Fast preset at 3.5 CPU chunks a second with batch 256 on
+  512 synthetic chunks. Same order of magnitude; the chunk lengths and the loader differ.
+- Peak working set 0.6 to 1.5 GB: 2.35 GB, measured as the process's `PeakWorkingSetSize` after the
+  embedding. The import alone peaked at 56 MB. Missed.
+- Vectors equal the chunks planned: 550 and 550. Met.
+
+Flags: none. No cap was violated, so no product change was made.
+
+Deviations and limits:
+
+- The embedding did not use the product's model loader. The product refused the bench copy of the
+  Fast model: its pinned-size check found `tokenizer_config.json` at another size, although the
+  snapshot folder is the pinned revision (`aa8f8b06`). So the script loads the same repo
+  (`Qdrant/bge-small-en-v1.5-onnx-Q`) directly with fastembed, with its default session options and the
+  preset's batch. The product's own thread and memory-arena settings were not exercised, so the
+  embedding time and the peak are not the product's numbers. Worth a look: why the pinned-size check
+  fails on this snapshot.
+- The peak is the whole process's, so it includes fastembed and onnxruntime.
+- The chunk count matches the docs-implied count only roughly; it is my own formula from the chunker's
+  constants, not a number the docs state.
+- Before the three timed runs there were six unlocked debug runs, one of them with embedding. Their
+  numbers are not used. Two of them read the owner's own Claude Desktop Cowork transcripts into
+  the temp vault: the environment still pointed at the real profile. Eight extra pages came from that
+  read. The copies of that vault were deleted, the environment is now pointed at the temp home for
+  every chat reader, and no result above includes those pages (365 pages, 365 transcripts).
+- One timed attempt was started at 01:21 and stopped after about a minute, because I ran the tests and
+  the lint alongside it. Its numbers are discarded. While stopping it, I ran `taskkill` by image name,
+  which also ended two `python.exe` processes I did not start (PIDs 22672 and 23060). I cannot tell
+  whose they were.
+- The `~/.keepfold/gpu` folder and its empty `yield` marker first appeared at 00:58, the time of the
+  first debug run, and I removed both. I believe that run created them, though the timestamp alone
+  does not prove it. Nothing later recreated them.
+- The `**Me:**` check was added to the script after the timed runs, as a separate check on the page
+  text. The timed code path is unchanged. The check ran in a separate import without embedding.

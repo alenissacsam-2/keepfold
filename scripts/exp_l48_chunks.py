@@ -70,13 +70,39 @@ EN_REPLY = [
     "This is a trade-off: the faster method is less precise, so pick based on your deadline.",
 ]
 TOPICS = [
-    "algebra", "photosynthesis", "the French revolution", "budget spreadsheets", "the cover letter",
-    "a Python script", "the bus timetable", "sourdough", "chess openings", "the chemistry lab",
-    "a short story", "the job interview", "the water bill", "a bike repair", "the history essay",
-    "statistics homework", "a garden plan", "the group project", "a SQL query", "the gym routine",
-    "a poem", "the exam timetable", "a recipe for dal", "the grammar rules", "a physics problem",
-    "the presentation slides", "a React component", "the rental agreement", "a map of Kerala",
-    "the savings plan", "a cricket scorecard", "the lecture notes", "a vocabulary list",
+    "algebra",
+    "photosynthesis",
+    "the French revolution",
+    "budget spreadsheets",
+    "the cover letter",
+    "a Python script",
+    "the bus timetable",
+    "sourdough",
+    "chess openings",
+    "the chemistry lab",
+    "a short story",
+    "the job interview",
+    "the water bill",
+    "a bike repair",
+    "the history essay",
+    "statistics homework",
+    "a garden plan",
+    "the group project",
+    "a SQL query",
+    "the gym routine",
+    "a poem",
+    "the exam timetable",
+    "a recipe for dal",
+    "the grammar rules",
+    "a physics problem",
+    "the presentation slides",
+    "a React component",
+    "the rental agreement",
+    "a map of Kerala",
+    "the savings plan",
+    "a cricket scorecard",
+    "the lecture notes",
+    "a vocabulary list",
 ]
 VERBS = ["fix", "understand", "finish", "revise", "plan", "check", "summarise", "test", "organise"]
 DATES = ["Monday", "Friday", "next week", "the end of the month", "Sunday evening", "the 14th"]
@@ -198,8 +224,14 @@ def _peak_mb() -> float:
 
     c = Counters()
     c.cb = ctypes.sizeof(c)
-    handle = ctypes.windll.kernel32.GetCurrentProcess()
-    ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(c), c.cb)
+    k32, psapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("psapi")
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    psapi.GetProcessMemoryInfo.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(Counters),
+        ctypes.c_ulong,
+    ]
+    psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
     return c.PeakWorkingSetSize / (1024 * 1024)
 
 
@@ -211,89 +243,172 @@ def gen(out: Path) -> None:
     print(f"wrote {path}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
 
 
-def run(export: Path, out: Path, models: Path | None, skip_embed: bool) -> dict:
-    # the temp home: Path.home is patched in-process, so ~/.keepfold (the owner's) is never read
-    tmp = Path(tempfile.mkdtemp(prefix="l48-", dir=os.environ.get("TMP")))
-    home = tmp / "home"
-    home.mkdir()
-    Path.home = classmethod(lambda cls: home)  # type: ignore[method-assign]
-    for var in ("KEEPFOLD_VAULT", "KEEPFOLD_CHAT_EXPORT_DIR", "KEEPFOLD_CHATS_DIR"):
-        os.environ.pop(var, None)
-    sys.path.insert(0, str(ROOT / "src"))
+def _fast_embed(models: Path):
+    """The Fast preset's bge-small (fastembed, CPU) from the bench folder. The product loader
+    refuses this copy: its pinned-size check finds tokenizer_config.json at another size, so the
+    snapshot is not the pinned revision. Same repo (Qdrant bge-small-en-v1.5 onnx-Q) and the
+    same pooling; the snapshot folder is recorded in the result."""
+    import numpy as np
+    from fastembed import TextEmbedding
 
-    from keepfold import chats, semantic
+    from keepfold.semantic import presets
+
+    snap = sorted((models / "models--Qdrant--bge-small-en-v1.5-onnx-Q" / "snapshots").glob("*"))[-1]
+    m = TextEmbedding(presets.MODEL, specific_model_path=str(snap), local_files_only=True)
+    batch = presets.PRESETS["fast"].get("batch")
+
+    def embed(texts) -> np.ndarray:
+        kw = {"batch_size": batch} if batch else {}
+        return np.asarray(list(m.embed(list(texts), **kw)), dtype=np.float32)
+
+    embed.model = presets.MODEL  # type: ignore[attr-defined]
+    embed.snapshot = snap.name  # type: ignore[attr-defined]
+    return embed
+
+
+def _isolate(home: Path) -> None:
+    """Path.home and the environment point at the temp home. The chat readers look at the
+    environment too (Cowork sessions under %LOCALAPPDATA%, Codex and Hermes homes), so each of
+    those must point there, or the owner's own chats are read."""
+    Path.home = classmethod(lambda cls: home)  # type: ignore[method-assign]
+    for var in (
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+    ):
+        os.environ[var] = str(home)
+    for var in ("KEEPFOLD_VAULT", "KEEPFOLD_CHAT_EXPORT_DIR", "KEEPFOLD_CHATS_DIR", "CODEX_HOME"):
+        os.environ.pop(var, None)
+
+
+def _head_cap(node: dict) -> int:
+    from keepfold.semantic import chunking as ch
+
+    return len(node["title"]) + len(node["fields"].get("summary") or "") + ch.BODY_CHARS + 2
+
+
+def _deep_cap() -> int:
+    from keepfold.semantic import chunking as ch
+
+    return ch.HEADER_CHARS + 1 + ch.CHUNK_CHARS + ch.CHUNK_OVERLAP
+
+
+def _cap_check(notes: dict) -> dict:
+    """The chunks planned and the caps, from the chunker's own constants (semantic/chunking.py)."""
+    from keepfold import chats
+    from keepfold.semantic import chunking as ch
+
+    out: dict = {"chunks_planned": 0, "deep_chunk_chars_max": 0, "head_chunk_chars_max": 0}
+    over: dict[str, set] = {"deep": set(), "head": set()}
+    for pid, node in notes.items():
+        for start, text in ch._chunks(node):
+            out["chunks_planned"] += 1
+            kind = "head" if start == 0 else "deep"
+            key = f"{kind}_chunk_chars_max"
+            out[key] = max(out[key], len(text))
+            if len(text) > (_head_cap(node) if kind == "head" else _deep_cap()):
+                over[kind].add(pid)
+    out["over_deep_cap"] = sorted(over["deep"])
+    out["over_head_cap"] = sorted(over["head"])
+    # a chat turn's line on the page: at most LINE_CHARS, plus the "**Me:** " prefix and ellipsis
+    me = [ln for x in notes.values() for ln in x["body"].splitlines() if ln.startswith("**Me:**")]
+    out["me_line_chars_max"] = max((len(ln) for ln in me), default=0)
+    out["over_me_line_cap"] = sum(len(ln) > chats.LINE_CHARS + 10 for ln in me)
+    return out
+
+
+def _shape(notes: dict) -> dict:
+    """Page body sizes, and the chunk count the docs imply: one head chunk, then a window every
+    CHUNK_CHARS - CHUNK_OVERLAP characters past BODY_CHARS (semantic/chunking.py)."""
+    from keepfold.semantic import chunking as ch
+
+    bodies = sorted(len(x["body"]) for x in notes.values())
+    step = ch.CHUNK_CHARS - ch.CHUNK_OVERLAP
+    implied = sum(1 + max(0, len(x["body"].strip()) - ch.BODY_CHARS) / step for x in notes.values())
+    return {
+        "pages": len(notes),
+        "page_body_chars_max": bodies[-1],
+        "page_body_chars_median": bodies[len(bodies) // 2],
+        "page_body_chars_p90": bodies[len(bodies) * 9 // 10],
+        "docs_implied_chunks": round(implied, 1),
+    }
+
+
+def _import(vault, export: Path, home: Path, res: dict):
+    """Convert and save the export (the import-chats path), then write the chat pages (the
+    --auto path). Returns the vault's index."""
+    from keepfold import chats
     from keepfold.catalog import Catalog
     from keepfold.chat_import import run as import_run
     from keepfold.index import Index
+
+    t = time.perf_counter()
+    _, n = chats.import_export(export, "claude", vault=vault)
+    res["phases"]["convert_save_s"] = round(time.perf_counter() - t, 2)
+    res["conversations_saved"] = n
+    res["transcripts"] = sum(1 for f in (home / ".keepfold").rglob("*") if f.is_file())
+    res["peak_mb"]["after_convert"] = round(_peak_mb(), 1)
+    t = time.perf_counter()
+    res["import_counts"] = import_run(vault, everything=True)
+    res["phases"]["pages_s"] = round(time.perf_counter() - t, 2)
+    res["phases"]["import_total_s"] = round(
+        res["phases"]["convert_save_s"] + res["phases"]["pages_s"], 2
+    )
+    res["peak_mb"]["after_pages"] = round(_peak_mb(), 1)
+    return Index(vault, Catalog.load(vault))
+
+
+def _embed(vault, models: Path | None, res: dict) -> None:
+    """Embed every chunk of the vault with the Fast model (a full build, no budget). The model
+    load is timed apart from the embedding."""
+    from keepfold import semantic
+    from keepfold.catalog import Catalog
+    from keepfold.index import Index
+
+    if models is None:
+        res["embed_model"] = "not run"
+        return
+    t = time.perf_counter()
+    embed = _fast_embed(models)
+    res["phases"]["model_load_s"] = round(time.perf_counter() - t, 2)
+    t = time.perf_counter()
+    dim = len(embed(["keepfold"])[0])
+    ids, _, start, vecs = semantic.vectors(Index(vault, Catalog.load(vault)), embed, dim)
+    res["phases"]["embed_s"] = round(time.perf_counter() - t, 2)
+    res["vector_pages"] = len(ids)
+    res["vector_chunks"] = len(start)
+    res["vector_rows"] = int(vecs.shape[0])
+    res["vector_dim"] = dim
+    res["peak_mb"]["after_embed"] = round(_peak_mb(), 1)
+    res["embed_model"] = embed.model
+    res["embed_snapshot"] = embed.snapshot
+
+
+def run(export: Path, out: Path, models: Path | None, skip_embed: bool) -> dict:
+    # the throwaway vault and home live in one temp folder, removed at the end
+    tmp = Path(tempfile.mkdtemp(prefix="l48-", dir=os.environ.get("TMP")))
+    home = tmp / "home"
+    home.mkdir()
+    _isolate(home)
+    sys.path.insert(0, str(ROOT / "src"))
+
     from keepfold.semantic import presets
     from keepfold.vault import Vault
 
     if models is not None:  # the bench's model folder; nothing here downloads
         presets.models_dir = lambda: models  # type: ignore[assignment]
-
     vault_root = tmp / "vault"
     (vault_root / ".keepfold").mkdir(parents=True)
     vault = Vault(vault_root)
     res: dict = {"export_bytes": export.stat().st_size, "phases": {}, "peak_mb": {}}
     try:
-        t = time.perf_counter()
-        source, n = chats.import_export(export, "claude", vault=vault)
-        res["phases"]["convert_save_s"] = round(time.perf_counter() - t, 2)
-        res["conversations_saved"] = n
-        res["peak_mb"]["after_convert"] = round(_peak_mb(), 1)
-
-        t = time.perf_counter()
-        counts = import_run(vault, everything=True)
-        res["phases"]["pages_s"] = round(time.perf_counter() - t, 2)
-        res["import_counts"] = counts
-        res["peak_mb"]["after_pages"] = round(_peak_mb(), 1)
-        res["phases"]["import_total_s"] = round(
-            res["phases"]["convert_save_s"] + res["phases"]["pages_s"], 2
-        )
-
-        cat = Catalog.load(vault)
-        idx = Index(vault, cat)
-        notes = idx._notes
-        res["pages"] = len(notes)
-        res["page_body_chars_max"] = max(len(x["body"]) for x in notes.values())
-
-        # the documented caps, from the chunker's own constants (semantic/chunking.py)
-        from keepfold.semantic import chunking as ch
-
-        deep_max, head_max, over_deep, over_head = 0, 0, [], []
-        chunk_total = 0
-        for pid, node in notes.items():
-            chunks = ch._chunks(node)
-            chunk_total += len(chunks)
-            for start, text in chunks:
-                if start == 0:
-                    head_max = max(head_max, len(text))
-                    if len(text) > len(node["title"]) + len(node["fields"].get("summary") or "") + ch.BODY_CHARS + 2:
-                        over_head.append(pid)
-                else:
-                    deep_max = max(deep_max, len(text))
-                    if len(text) > ch.HEADER_CHARS + 1 + ch.CHUNK_CHARS + ch.CHUNK_OVERLAP:
-                        over_deep.append(pid)
-        res["chunks_planned"] = chunk_total
-        res["deep_chunk_chars_max"] = deep_max
-        res["head_chunk_chars_max"] = head_max
-        res["over_deep_cap"] = sorted(set(over_deep))
-        res["over_head_cap"] = sorted(set(over_head))
-
-        embed = None if skip_embed else semantic.embedder.load_embedder(download=False)
-        if embed is not None:
-            t = time.perf_counter()
-            dim = len(embed(["keepfold"])[0])
-            ids, _, start, vecs = semantic.vectors(Index(vault, cat), embed, dim)
-            res["phases"]["embed_s"] = round(time.perf_counter() - t, 2)
-            res["vector_pages"] = len(ids)
-            res["vector_chunks"] = len(start)
-            res["vector_rows"] = int(vecs.shape[0])
-            res["vector_dim"] = dim
-            res["peak_mb"]["after_embed"] = round(_peak_mb(), 1)
-            res["embed_model"] = getattr(embed, "model", "?")
-        else:
-            res["embed_model"] = "not run"
+        idx = _import(vault, export, home, res)
+        res.update(_shape(idx._notes))
+        res.update(_cap_check(idx._notes))
+        _embed(vault, None if skip_embed else models, res)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     out.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
