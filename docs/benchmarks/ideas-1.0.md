@@ -557,3 +557,11 @@ Big-O drops coefficients, ignores the log base and has no log of a sum; boolean 
 8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
 "under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
 in the owner's log, RESULTS-E5 X5.1/X5.2).
+
+## L25 (X2.17): typed query operators (`kind:`, `since:`, `tag:`, `person:`): INFO, not built
+
+Pre-registered in `docs/benchmarks/prereg/L25.md`; `uv run python scripts/l25_gap.py`. Bar: gap of 5 percent of questions (the source's own bar is a 3-point precision gain).
+
+- 912 questions (692 + 220 held-out), 80 of type date. `keepfold.query.parse` reads a range from 62 of them. The 18 misses (2.0 percent of 912, 2.6 percent of the 692) are all in languages the date grammar does not cover (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Thai, Burmese, Khmer, Gujarati, Sinhala, Arabic, Konkani); the shipped `since`/`until` args already carry that range for an agent, and the fix for a typed question is date grammar for those languages, not an operator.
+- kind, tag, person and exclusion cues: 0 questions each in the bench.
+- Gap 18 of 912 (2.0 percent) is under the 5 percent bar, and even if all 18 were fixed the gain is capped at 2.6 points of the 692, under the source's 3. The source's 30 power-user queries do not exist as a fixture. No operator parsing was built (kill rule).
