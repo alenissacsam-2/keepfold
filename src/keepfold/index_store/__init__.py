@@ -32,7 +32,7 @@ import sqlite3
 import threading
 import weakref
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from keepfold import cachedir, hot, pkgforward, vault_format
 from keepfold.vault import Vault
@@ -186,6 +186,64 @@ class IndexStore(
         self._check_con: sqlite3.Connection | None = None
         self._check_stop = threading.Event()  # ends a check that still waits its delay
 
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .consts import (  # noqa: F401
+        BATCH,
+        BG_SCAN_PAGES,
+        BODY_MEMO_BYTES,
+        BODY_MEMO_MAX,
+        CHECK_DELAY_S,
+        CHECK_EVERY_S,
+        DROPPED,
+        FLAGGING_KINDS,
+        FOLDS_SAME,
+        FORMAT,
+        GONE_KEEP,
+        HIDDEN,
+        HIDING_KINDS,
+        LAZY_ABOVE,
+        MMAP_BYTES,
+        OPEN,
+        PARALLEL_MIN,
+        PRIVATE,
+        RACY_NS,
+        SCAN_FLOOR_S,
+        SCAN_IDLE_X,
+        WAL_CAP,
+    )
+    from .dbutil import _busy, _corrupt, _now_ns, _retry, _unlink  # noqa: F401
+    from .lazy import LazyRow, _thawing, lazy_above  # noqa: F401
+    from .netcheck import _LOCAL_FUSE, _REMOTE_FS, network_reason, remote_fs  # noqa: F401
+    from .parallel import _make_pool  # noqa: F401
+    from .prepare import _hash, _Prep  # noqa: F401
+    from .registry import (  # noqa: F401
+        _REGISTRY,
+        _REGISTRY_LOCK,
+        _flush_at_exit,
+        _identity,
+        _on_track,
+        let_go,
+        release_root,
+    )
+    from .schema import (  # noqa: F401
+        _FTS_COLS,
+        _VIEW_COLS,
+        DROP_FTS,
+        FTS_TABLES,
+        GRAPH_TABLES,
+        NEW,
+        SHAPED,
+        TABLES,
+        _code_shape,
+        _derived_sql,
+        _fts_tables,
+        _shape,
+        _tables,
+        run_statements,
+    )
+    from .writes import _Clash  # noqa: F401
 
 pkgforward.install(
     __name__,

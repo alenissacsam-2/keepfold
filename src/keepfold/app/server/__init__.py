@@ -27,6 +27,7 @@ file).
 
 import json  # noqa: F401  (tests read server.json and server.threading)
 import threading  # noqa: F401
+from typing import TYPE_CHECKING
 
 from keepfold import pkgforward
 from keepfold.app import actions, status  # noqa: F401  (tests patch server.actions)
@@ -51,4 +52,69 @@ from . import application, http_handler, jobs, lifecycle, loops, opener, routing
 
 # Dependency order: each module imports only the ones before it.
 _MODULES = (web, opener, jobs, routing, application, http_handler, loops, lifecycle)
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .application import NONCE_MAX, NONCE_TTL_S, PIGGYBACK, PRIVATE_S, READ_ONLY, App  # noqa: F401
+    from .http_handler import KEEPALIVE_S, MAX_BODY, WAKE_ROUTES, _handler  # noqa: F401
+    from .jobs import Job, Jobs  # noqa: F401
+    from .lifecycle import (  # noqa: F401
+        MAX_CONNECTIONS,
+        PORT,
+        WARM_STATUS,
+        _ask_shown,
+        _drop_state,
+        _save_state,
+        _Server,
+        _warm,
+        finish,
+        make_server,
+        nonce_link,
+        open_browser,
+        run,
+        running_url,
+        show_capture,
+        show_window,
+        start,
+        start_migrations,
+        start_url,
+        state_file,
+    )
+    from .loops import (  # noqa: F401
+        IDLE_S,
+        UPDATE_EVERY_S,
+        UPDATE_FIRST_S,
+        WATCH_S,
+        auto,
+        bot,
+        chats,
+        forget_due,
+        routines,
+        tidy,
+        updates,
+        watch,
+    )
+    from .opener import _obsidian, _open, _open_note, _open_path, _opener  # noqa: F401
+    from .routing import GET_ROUTES, POST_ROUTES  # noqa: F401
+    from .web import (  # noqa: F401
+        _CSS,
+        _HTML,
+        _JS,
+        CSP,
+        HOST,
+        MAX_UPLOAD,
+        PAGES,
+        PICTURE,
+        PICTURE_MAX,
+        QUERY_GETS,
+        STATIC,
+        UPLOAD,
+        UPLOAD_EXT,
+        WEB,
+        build_id,
+        expired,
+        reopen,
+        snapshot_name,
+    )
+
 pkgforward.install(__name__, _MODULES)

@@ -58,6 +58,8 @@ restore checks before it unpacks), `opening` (a plain or sealed file opened as a
 (the restore itself) and `verifying` (restore into a temp folder and compare).
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 
 from . import (
@@ -86,4 +88,132 @@ _SUBMODULES = (
     restoring,
     verifying,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .checks import (  # noqa: F401
+        MAX_KEYS,
+        MAX_MEMBER,
+        MAX_TOTAL,
+        RATIO,
+        RATIO_FROM,
+        _check,
+        _check_members,
+        _check_room,
+        _require_empty,
+        _zip_stamp,
+    )
+    from .ledger import (  # noqa: F401
+        _append_ledger_rows,
+        _check_ledger_keys,
+        _mirror,
+        _new_ledger_events,
+        _relay,
+        _restamp,
+        log,
+    )
+    from .opening import _identities, _LazyKeyring, _open_zip  # noqa: F401
+    from .paths import (  # noqa: F401
+        CHAT_DIR,
+        CHAT_FILE,
+        CHAT_STATE,
+        CHATS_PREFIX,
+        EXTRA_DIR,
+        ID_RE,
+        KEYS_MEMBER,
+        SEALED_DIR,
+        SETTINGS_MEMBER,
+        SNAP_MAX_AGE,
+        SNAP_PREFIX,
+        ZIP_RE,
+        _backup_cfg,
+        _refuse,
+        _vault_id,
+        age_days,
+        auto_keep,
+        base,
+        due,
+        encrypted,
+        folder,
+        folder_size,
+        last,
+        restored_folder,
+        same_drive,
+        stale,
+        sweep_snapshots,
+        tmp_dir,
+        unsaved,
+        zips,
+    )
+    from .planning import (  # noqa: F401
+        DBS,
+        OWN_TEXT,
+        VECTOR_DBS,
+        _check_space,
+        _dbs,
+        _exclusions,
+        _git_files,
+        _Plan,
+        _plan,
+        _size,
+        _walk,
+        private_files,
+        private_words,
+        public_events,
+        without_words,
+    )
+    from .restoring import _chat_members, _drop_git_code, _extract, _unpack, _unpack_name, restore  # noqa: F401
+    from .sealed_files import (  # noqa: F401
+        _authentic,
+        _escrow_clash,
+        _kid,
+        _lock,
+        _own_folder,
+        _put_identity,
+        _recipients,
+        _ring,
+        _sealing,
+        _shred,
+        _shreddable,
+        _stanzas,
+        _write_sealed,
+        kinds,
+        shred_before,
+    )
+    from .settings_carry import (  # noqa: F401
+        _DROP,
+        _SECRETISH,
+        DENY,
+        MAX_SETTINGS,
+        SETTINGS_KEYS,
+        _clean,
+        _flat,
+        _read_settings,
+        _settings_text,
+        apply_settings,
+        settings,
+        settings_diff,
+    )
+    from .verifying import (  # noqa: F401
+        _compare_kept,
+        _compare_restored,
+        _kept,
+        _unrestamp,
+        newer_line,
+        record_verified,
+        verify,
+    )
+    from .writing import (  # noqa: F401
+        KEEP,
+        _add,
+        _add_chats,
+        _add_db_snapshot,
+        _fill,
+        _prune,
+        _write_plain,
+        backup,
+        backup_for_device,
+        sqlite_ro_uri,
+    )
+
 pkgforward.install(__name__, _SUBMODULES)

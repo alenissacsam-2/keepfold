@@ -31,6 +31,8 @@ and setting or deleting X changes the owner module (`keepfold.pkgforward`), so a
 package reaches the code that reads the name.
 """
 
+from typing import TYPE_CHECKING
+
 from keepfold import pkgforward
 from keepfold.browse.sites import (
     browse_lock,
@@ -42,6 +44,87 @@ from keepfold.browse.sites import (
     recording,
     site_keys,
 )
+
+if TYPE_CHECKING:
+    # Static view only: pkgforward.install copies these names in at run time.
+    from .browse_lock import BUSY, LOCK, WAIT_S, busy, held  # noqa: F401
+    from .day_counts import (  # noqa: F401
+        _LEAN,
+        CACHE,
+        DAYS,
+        VERDICTS,
+        _days_store,
+        _json_days,
+        _lean,
+        _load,
+        _put_days,
+        _rows,
+        _save,
+        days_gen,
+        lean_days,
+        load_cache,
+        load_days,
+        load_verdicts,
+        stored_days,
+    )
+    from .llm_pass import (  # noqa: F401
+        DESC_PROMPT,
+        LLM_CANDIDATES,
+        LLM_TITLES,
+        SAVE_EVERY,
+        VECTOR_BUDGET_S,
+        _clean,
+        _hubs,
+        deepen,
+        update_vectors,
+    )
+    from .page_model import Page, _deep, _shown, _sides, _valid_desc, pages  # noqa: F401
+    from .page_text import (  # noqa: F401
+        _OURS,
+        CSV_PATH,
+        DIR,
+        HIDDEN,
+        HIDDEN_CSV,
+        HIDDEN_INDEX_ID,
+        HIDDEN_PROFILE_ID,
+        HIDDEN_SITES_DIR,
+        INDEX_ID,
+        PER_CATEGORY,
+        PROFILE_ID,
+        SITES_DIR,
+        TOP_PAGES,
+        TOP_RELATED,
+        TOP_SEARCHES,
+        TOP_SITES,
+        WEEKDAYS,
+        _csv,
+        _day,
+        _dur,
+        _fm,
+        _index_text,
+        _ours,
+        _page_text,
+        _profile_text,
+        on_disk,
+    )
+    from .page_write import PROGRESS_S, WRITE_CHUNK, write  # noqa: F401
+    from .recording import CO_KEYS, LED_S, SESSION_GAP, record, save_days  # noqa: F401
+    from .site_keys import (  # noqa: F401
+        _HOSTS,
+        _IP,
+        LABELS,
+        _h,
+        _host_category,
+        _key,
+        _key_site,
+        _split,
+        _urls,
+        host_of,
+        page_id,
+        site_category,
+        site_of,
+        url_host,
+    )
 
 pkgforward.install(
     __name__,
