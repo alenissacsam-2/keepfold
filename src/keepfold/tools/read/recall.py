@@ -191,7 +191,6 @@ class RecallTools(ToolHost):
             near=not picks,
             keep=keep,
             typed=call.query,
-            timed=self._timed(q),
         )
         if keep is not None or q is not None and q.sort:
 

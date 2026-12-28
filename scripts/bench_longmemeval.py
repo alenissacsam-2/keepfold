@@ -26,7 +26,7 @@ Retrieval only, no reader or judge. Results: .bench/results/longmemeval-<stamp>.
 
     uv run python scripts/bench_longmemeval.py --data .bench/longmemeval/longmemeval_s_cleaned.json
         [--models bm25,bge-small,gemma2] [--limit 150 --seed 0] [--types temporal-reasoning,...]
-        [--time A|B|C|D] [--noans <dir>/dated_noans.jsonl]
+        [--noans <dir>/dated_noans.jsonl]
 
 `--noans` runs E-TIME's dated no-answer slice (docs/benchmarks/prereg/E-TIME.md, Data) instead of
 the LongMemEval questions: each item asks its month question of its source question's haystack
@@ -454,12 +454,6 @@ def _parse_args() -> argparse.Namespace:
     ap.add_argument("--rare", default="off", help="E-RARE arms: off, B, C, comma separated")
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
     ap.add_argument(
-        "--time",
-        default="A",
-        choices=("A", "B", "C", "D"),
-        help="E-TIME arm: query.TIME_ARM for the whole run (docs/benchmarks/prereg/E-TIME.md)",
-    )
-    ap.add_argument(
         "--half",
         choices=("all", "dev", "held"),
         default="all",
@@ -568,9 +562,6 @@ def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str])
 def main() -> None:
     a = _parse_args()
     types = [t for t in a.types.split(",") if t]
-    from keepfold import query  # E-TIME: one arm per run, read once per query by the product
-
-    query.TIME_ARM = a.time
     with a.data.open(encoding="utf-8") as f:
         every = json.load(f)
     if a.noans:
@@ -581,7 +572,6 @@ def main() -> None:
         qs = sample(every, a.limit, a.seed, types, a.abs)
     del every
     res = _result(a, qs, _run_questions(a, qs), types)
-    res["time"] = a.time
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"longmemeval-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")

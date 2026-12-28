@@ -365,6 +365,81 @@ script was fixed twice before this run, with no change to its questions, arms or
 sized from the raw width (the rank-16 and rank-32 arms write narrower vectors), and the dev mean
 read zero-hit questions, which score only Empty. The script is at commit dd8ab268 on `lead/pack`.
 
+## E-TIME, 28 Dec 2026: time-scoped questions (scored; arms B, C, D removed, default A)
+
+Pre-registered in [prereg/E-TIME.md](prereg/E-TIME.md) (7b13b608, note 14505fb6) before any arm was
+scored. Arms B, C, D were added in fb3382ea behind `query.TIME_ARM` (default A) and are removed again
+(see Removal below). Runs: 2aa4f160 (`--half`) and 90a97b99 (`--noans`); the arm runs were made with
+`--time` from those commits. Scorer: [scripts/bench_etime_score.py](../../scripts/bench_etime_score.py).
+Fast (`bge-small`) only; no Best; no MemLife.
+
+**Status: scored, all three arms fail.** The LongMemEval temporal line fails for B, C and D. The MemLife
+S2 line, the non-temporal answerable guard and the wrong-date rate were not run, so no bar is read as
+passed. Nothing is flipped to default.
+
+Arm B (no score cut for held dated pages), run after the C and D runs with the same queue, same flags
+(dev, then held, then the dated no-answer slice; bench.lock3):
+
+| arm B | dev R_any@10 gain vs A (63) | held R_any@10 gain vs A (64) |
+|---|---|---|
+| B minus A | +0.000 [+0.000, +0.000] | -0.016 [-0.047, +0.000] |
+
+Arm B's dated no-answer slice keeps the recall Abstain share at 0.700 (28 of 40), the same as A, C
+and D. B's temporal numbers equal C's and D's on both halves.
+
+LongMemEval-S temporal, answerable questions only (dev 63, held 64; the `_abs` items have no gold),
+recall surface, R_any@10, Fast. Paired bootstrap over questions, 10,000 draws, seed 0:
+
+| arm | dev R_any@10 (63) | dev gain vs A (95%) | held R_any@10 (64) | held gain vs A (95%) |
+|---|---|---|---|---|
+| A (today) | 0.921 | | 0.906 | |
+| B | 0.921 | +0.000 [+0.000, +0.000] | 0.891 | -0.016 [-0.047, +0.000] |
+| C | 0.921 | +0.000 [+0.000, +0.000] | 0.891 | -0.016 [-0.047, +0.000] |
+| D | 0.921 | +0.000 [+0.000, +0.000] | 0.891 | -0.016 [-0.047, +0.000] |
+
+The search surface is identical under A, C and D (dev 0.794, held 0.875). The prereg expected C to
+reach 0.945 to 0.965 on the temporal set; on held it fell from 0.906 to 0.891 and on dev it did not
+move. The expected lift did not show up on either half.
+
+No-answer slice (40 dated items, Fast):
+
+| arm | recall Abstain share | recall Empty | search Abstain |
+|---|---|---|---|
+| A | 0.700 (28 of 40) | 0.000 | 0.175 |
+| B | 0.700 (28 of 40) | 0.000 | 0.175 |
+| C | 0.700 (28 of 40) | 0.000 | 0.175 |
+| D | 0.700 (28 of 40) | 0.000 | 0.175 |
+
+Bar lines as written (prereg kill bar):
+
+| line | B | C | D | status |
+|---|---|---|---|---|
+| S2 held-out paired gain LB >= +0.05, or LongMemEval held-out gain LB >= +0.025 | LME LB -0.047 (point -0.016) fails; S2 not run | LME LB -0.047 (point -0.016) fails; S2 not run | same as C | not met for B, C and D |
+| non-temporal answerable R@10 pooled LB >= -0.005 | not run | not run | not run | not measured |
+| no-answer abstain share point not down (A 0.700) | 0.700 | 0.700 | 0.700 | holds for B, C and D |
+| no-answer false-absent point <= 0.5%, UB <= 1.0% | not measured on this slice | not measured on this slice | not measured on this slice | not measured |
+| wrong-date rate increase UB <= 1 pt | not run | not run | not run | not measured |
+| held-out false-absent point <= 0.5% | not measured | not measured | not measured | not measured |
+
+The false-absent lines are the abstention gate's budget (docs/benchmarks/abstention.md), which these
+arms do not change; these runs do not compute it. Held answerable questions flagged by recall: 26.6%
+under A, 28.1% under C and D (one more flagged question).
+
+Decision: no arm clears its bar, so nothing is flipped to default. B, C and D all fail the LongMemEval
+sub-line (held point -1.6 pts, LB -4.7 pts, bar +2.5). The MemLife S2 disjunct is not measured; the 28 Dec
+status puts held-out S2 at ceiling, so it cannot carry the bar. Per the kill rule, the three arms are
+removed: the code paths for B, C and D, the `--time` flag of `bench_longmemeval.py`, the `timed` plumbing
+of the search and the `test_time_arms.py` tests. A stays the default with unchanged behaviour.
+
+Removal (the commits are the record):
+- fb3382ea: the arms B, C and D and the `--time` flag. Removed by the commit "E-TIME: remove arms B, C, D" (this section's
+  update rides in the same commit).
+- Kept: `--half` (2aa4f160) and `--noans` (90a97b99) in `scripts/bench_longmemeval.py`, the scorer
+  `scripts/bench_etime_score.py`, the prereg. The run files (dev, held and noans for A, C, D and B) are
+  session files outside the repo, not tracked.
+- `index_store/consts.py` `FOLDS_SAME` gains the stamp `6da4762de5b28765` (the stamp with the arms);
+  `tests/test_folds_stamp.py` records `6a467bce86d79d05` and AST `42784edec81943ce`. Derived rows do not change.
+
 ## E-S18: closing the multi-hop gap (27 Dec 2026)
 
 Pre-registered in `docs/benchmarks/prereg/E-S18.md` (commit `811d4fa7`: the Fast diagnosis, three arm families, the fit rule and the kill bar; `26be21b8`: the Best diagnosis, before any Best arm score was read). MemLife S18: two facts share a bridge name, in sessions at least 5 apart, and a hit needs both pages in the top 10. On the 36 held-out worlds Fast scored 72.9 and Best 72.2, bm25 94.4.

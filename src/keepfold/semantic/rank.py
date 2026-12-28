@@ -64,7 +64,6 @@ def recall(
     near: bool = False,
     keep=None,
     typed: str | None = None,
-    timed=None,
 ) -> list[dict]:
     """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
     phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
@@ -113,7 +112,6 @@ def recall(
         keep,
         typed,
         plain,
-        timed,
     )
 
 
@@ -249,7 +247,6 @@ def _rank(
     keep=None,
     typed: str | None = None,
     plain: str | None = None,
-    timed=None,
 ) -> list[dict]:
     """Score the pages for `query`, give the graph its slots, and return the hit rows.
     `recall` documents the arguments; `plain` is the query before the alias titles were added."""
@@ -270,7 +267,6 @@ def _rank(
         keep=keep,
         marks=keyword_arm._marks(query if typed is None else typed),
         plain=plain,
-        timed=timed,
     )
     scored = _score_candidates(scoring)
     score = scored.score
@@ -328,7 +324,6 @@ def _start_scoring(
     keep,
     marks: str,
     plain: str | None = None,
-    timed=None,
 ) -> _Scoring:
     """Read everything the scoring of `query` needs: the arms, the cosines, the weights."""
     model_fusion = fusion_table.fusion(embed)
@@ -348,7 +343,6 @@ def _start_scoring(
         floor = _floor_for(model_fusion, arm, near)
         cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks, plain=plain)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
-    arms = (keyword_raw, phonetic_raw, marks)
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
     shown = index.memo("shown_ids", lambda: frozenset(index._notes))  # one membership test per page
@@ -357,7 +351,9 @@ def _start_scoring(
     def usable(i: str) -> bool:  # a page the filters drop would only take a pin slot
         return final_score(i, 1.0) > 0
 
-    rare, pair = _pins(index, plain or query, arms, usable, timed) if use_cos else ({}, frozenset())
+    rare, pair = (
+        _pins(index, plain or query, keyword_raw, marks, usable) if use_cos else ({}, frozenset())
+    )
     return _Scoring(
         index=index,
         embed=embed,
@@ -391,19 +387,15 @@ def _start_scoring(
     )
 
 
-def _pins(index: Index, query: str, arms: tuple, usable, timed):
-    """(E-RARE and E-TIME pinned page -> score, E-S18 pair pages) for a query whose cosine counts:
-    the pages the cosine floor's cover rule lets by without covering the query. `arms` is
-    (keyword_raw, phonetic_raw, marks); `usable(id)` is False for a page the filters (since,
-    until, source, -word, quiet) drop, which would only take a pin slot."""
-    keyword_raw, phonetic_raw, marks = arms
+def _pins(index: Index, query: str, keyword_raw: Mapping[str, float], marks: str, usable):
+    """(E-RARE pinned page -> score, E-S18 pair pages) for a query whose cosine counts: the pages
+    the cosine floor's cover rule lets by without covering the query. `usable(id)` is False for a
+    page the filters (since, until, source, -word, quiet) drop, which would only take a pin slot."""
     rare = (
         keyword_arm.rare_pages(index, query, marks, fusion_table.W_PHON, usable)
         if RARE_ARM in ("B", "C")
         else {}
     )
-    if timed is not None:  # E-TIME C/D: merged into the pins, so the floor lets them by
-        rare = {**rare, **_time_pins(keyword_raw, phonetic_raw, timed)}
     pair = _pair_pins(index, query, keyword_raw, usable) if PAIR_ARM != "off" else frozenset()
     return rare, pair
 
@@ -610,15 +602,6 @@ def _candidate_cosines(
         zip((arm.ids[r] for r in rows.tolist()), arm.best_cos[rows].tolist(), strict=True)
     )
     return cosine_raw, outside_max
-
-
-def _time_pins(keyword_raw, phonetic_raw, timed) -> dict[str, float]:
-    """E-TIME arms C and D (Reply 4.7: the cosine floor only): the pages dated in the query's
-    range (`timed`) that hold a content term of the query, exact or phonetic, keep their place past
-    the floor. A page with no content-term match stays under it."""
-    ids = set(keyword_raw) | set(phonetic_raw)
-    pins = {i: max(keyword_raw.get(i, 0.0), phonetic_raw.get(i, 0.0)) for i in ids if timed(i)}
-    return dict(sorted(pins.items(), key=lambda kv: (-kv[1], kv[0])))  # best first, same each run
 
 
 def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
@@ -905,7 +888,6 @@ def search(
     near: bool = False,
     keep=None,
     typed: str | None = None,
-    timed=None,
 ) -> tuple[list[dict], str]:
     """`recall` with the downloaded model; without the embedder, keyword + graph and the
     NOT_SET_UP notice (never a download)."""
@@ -923,5 +905,4 @@ def search(
         near=near,
         keep=keep,
         typed=typed,
-        timed=timed,
     ), "" if embed else embedder.NOT_SET_UP

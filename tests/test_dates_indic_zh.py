@@ -240,3 +240,8 @@ def test_a_count_after_a_vowel_sign_of_the_script_is_not_a_date_as_after_a_space
     count = langpack.load(code)["dates"]["n_days_ago"][0].replace("{n}", "5")
     assert dates.when(f"x {count}", TODAY) == (date(2026, 11, 29), date(2026, 12, 1))
     assert dates.when(f"{sign}{count}", TODAY) is None
+
+
+def test_next_week_is_no_date():
+    """A future range has no past day to search, so "next week" reads to nothing."""
+    assert dates.when("heaps next week", TODAY) is None
