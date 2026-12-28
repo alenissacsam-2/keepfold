@@ -356,7 +356,7 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     Counts. A dry run (`plan`) changes nothing and skips the queued log rows of this process
     (they are in memory until written)."""
     ledger = chat_stores._ledger_pages(vault)  # before the events are rewritten: a warm parse
-    ledger = _move_pages(vault, targets.moves, ledger, plan)
+    ledger = _move_pages(vault, targets, ledger, plan)
     scrub.UNREAD[0] = 0
     out = {"events": _sweep_events(vault, event, targets.needles, plan=plan)}
     out["pages"] = _sweep_own_pages(vault, targets, ledger, plan)
@@ -370,11 +370,14 @@ def _walk(vault: Vault, event, targets: _Targets, plan: list | None = None) -> d
     return {k: n for k, n in out.items() if n}
 
 
-def _move_pages(vault: Vault, moves: dict[Path, Path], ledger: list[Path], plan=None):
-    """Each page of `moves` renamed (`Vault.move`: the index store syncs both ids) and every page
-    that names one by its old id (its own `id:` line, a link) now naming the new; `ledger` with
-    the new paths. A copy of the new id already there (the other device's, synced in) stays and
-    the old file goes. A dry run records the pages."""
+def _move_pages(vault: Vault, targets: _Targets, ledger: list[Path], plan=None):
+    """Each page of `targets.moves` renamed (`Vault.move`: the index store syncs both ids) and
+    every page that names one by its old id (its own `id:` line, a link) now naming the new;
+    `ledger` with the new paths. When the new id is already there (the other device's, synced
+    in), the old file goes if it holds the same once scrubbed, else it is kept as a sync conflict
+    copy of the new page (scrubbed, no old id) and nothing is overwritten. A dry run records
+    the pages."""
+    moves = targets.moves
     if plan is not None:
         for src in moves:
             scrub._would(plan, "page ids renamed", src, 1)
@@ -383,12 +386,42 @@ def _move_pages(vault: Vault, moves: dict[Path, Path], ledger: list[Path], plan=
         if not src.is_file():
             continue
         if dst.exists():
-            vault.remove(src)
+            _keep_apart(vault, src, dst, targets)
         else:
             vault.move(src, dst)
     if moves:
         _retarget(vault, _Renaming(None, moves))
     return [moves.get(p, p) for p in ledger]
+
+
+def _keep_apart(vault: Vault, src: Path, dst: Path, targets: _Targets) -> None:
+    """`src` (an old id) where `dst` (its new id) already exists: removed when its text, scrubbed,
+    is `dst`'s; else that scrubbed text is written as a conflict copy of `dst` first
+    (`sync.pages._write_copy`, the engine's naming: `sync_copies.find` lists it) and then `src`
+    is removed."""
+    from datetime import UTC, datetime
+
+    from keepfold.sync import pages
+
+    pat = (
+        targets.chat_pat
+        if src.parent.relative_to(vault.root).as_posix() in CHAT_DIRS
+        else targets.pat
+    )
+    try:
+        text = src.read_bytes().decode("utf-8")
+        mine = dst.read_bytes().decode("utf-8")
+    except OSError, UnicodeDecodeError:  # not text we can scrub: the old file goes unread
+        scrub.unread()
+        vault.remove(src)
+        return
+    if pat is not None:
+        text = pat.sub(scrub.MARK, text)
+    if pages.digest(text) != pages.digest(mine):
+        pages._write_copy(
+            vault, dst, text, "forget0", datetime.now(UTC)
+        )  # 7 characters, as a device id
+    vault.remove(src)
 
 
 def _retarget(vault: Vault, ren: _Renaming) -> None:

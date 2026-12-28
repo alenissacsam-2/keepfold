@@ -5,7 +5,7 @@ import pytest
 from sync_world import commit, edit, event_ids, log_event, pair
 
 from keepfold import devicekeys as dk
-from keepfold import forget, seal, verify_forgotten
+from keepfold import forget, seal, sync_copies, verify_forgotten
 from keepfold.events import EventLog
 from keepfold.sync import bundle, engine, pairing, relay
 from keepfold.vault import Vault, VaultError
@@ -210,10 +210,11 @@ def test_a_forget_on_a_renames_the_slug_id_page_on_b_to_the_same_new_id(tmp_path
         )
 
 
-def test_a_page_b_edited_meanwhile_gets_the_new_id_too(tmp_path, root):
-    """B edited the slug-id page before it applied the forget, so A's deletion of the old id does
-    not apply there: the ledger's apply renames it (or drops it where A's copy of the new id
-    arrived), and the old id never goes back to A."""
+def test_a_page_b_edited_meanwhile_is_kept_as_a_conflict_copy_of_the_new_id(tmp_path, root):
+    """B edited the slug-id page before it applied the forget. A's deletion of the old id does
+    not apply there, so the ledger's apply gives it the new id, which A's copy already holds:
+    B's edit is kept beside it as a conflict copy (scrubbed, no old id), nothing is overwritten,
+    and neither the old id nor the forgotten words are left on B or go back to A."""
     v = Vault(root)
     v.create_note("note", "bike", {"title": "Bike"}, BIKE)
     v.create_note("note", "royal-enfield-hunter-service", {"title": "S"}, "# Service\n\nOil.\n")
@@ -221,18 +222,39 @@ def test_a_page_b_edited_meanwhile_gets_the_new_id_too(tmp_path, root):
     world = pair(tmp_path / "world", root)
     commit(world.paths["b"])
     with world.on("b"):
-        edit(world.vault("b"), "note", "royal-enfield-hunter-service", lambda t: t + "More oil.\n")
+        edit(
+            world.vault("b"),
+            "note",
+            "royal-enfield-hunter-service",
+            lambda t: t + f"More oil for my {PHRASE}.\n",
+        )
     with world.on("a"):
         forget.forget(world.vault("a"), "bike", also=(PHRASE,))
     (new,) = [p.stem for p in (world.paths["a"] / "notes").glob("page-*.md")]
     for who in "abab":
         world.sync(who)
+    a, b = (world.paths[x] / "notes" for x in "ab")
+    assert [p.stem for p in a.glob("*.md")] == [new]
+    assert (b / f"{new}.md").read_text("utf-8") == (a / f"{new}.md").read_text("utf-8")
+    (copy,) = [p for p in b.glob("*.md") if p.stem != new]  # B's edit, kept apart
+    assert copy.name.startswith(f"{new}.sync-conflict-")
+    kept = copy.read_text("utf-8")
+    assert "More oil for my [forgotten]." in kept and PHRASE not in kept
+    assert sync_copies.original(copy.name) == f"{new}.md"
     for who in "ab":
-        root_ = world.paths[who]
-        assert [p.stem for p in (root_ / "notes").glob("*.md")] == [new], who
-        raw = b"".join(
-            p.read_bytes()
-            for p in root_.rglob("*")
-            if p.is_file() and ".git" not in p.relative_to(root_).parts
-        )
-        assert b"royal-enfield-hunter-service" not in raw, who
+        assert clean(world, who)["exit"] == 0, (who, clean(world, who)["found"])
+
+
+def test_identical_content_under_the_new_id_just_drops_the_old_file(tmp_path, root):
+    """The first test above, with B not having edited the page: one file, no copy."""
+    v = Vault(root)
+    v.create_note("note", "bike", {"title": "Bike"}, BIKE)
+    v.create_note("note", "royal-enfield-hunter-service", {"title": "S"}, "# Service\n\nOil.\n")
+    commit(root)
+    world = pair(tmp_path / "world", root)
+    commit(world.paths["b"])
+    with world.on("a"):
+        forget.forget(world.vault("a"), "bike", also=(PHRASE,))
+    for who in "abab":
+        world.sync(who)
+    assert len(list((world.paths["b"] / "notes").glob("*.md"))) == 1
