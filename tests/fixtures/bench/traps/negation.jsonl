@@ -1,0 +1,96 @@
+{"type": "doc", "id": "t-en01-pos", "kind": "note", "day": "2026-02-11", "title": "Tea", "text": "I take sugar in my tea, one spoon every morning."}
+{"type": "doc", "id": "t-en01-neg", "kind": "note", "day": "2026-02-11", "title": "Tea", "text": "I do not take sugar in my tea, not any more, plain tea every morning."}
+{"type": "q", "id": "tq-en01-pos", "q": "do I take sugar in my tea every morning", "lang": "en", "pair": "en01", "gold": "t-en01-pos", "wrong": "t-en01-neg"}
+{"type": "q", "id": "tq-en01-neg", "q": "do I not take sugar in my tea any more", "lang": "en", "pair": "en01", "gold": "t-en01-neg", "wrong": "t-en01-pos"}
+{"type": "doc", "id": "t-en02-pos", "kind": "note", "day": "2026-03-12", "title": "Coffee", "text": "I drink coffee after lunch to stay awake in class."}
+{"type": "doc", "id": "t-en02-neg", "kind": "note", "day": "2026-03-12", "title": "Coffee", "text": "I never drink coffee after lunch, it keeps me awake at night."}
+{"type": "q", "id": "tq-en02-pos", "q": "do I drink coffee after lunch", "lang": "en", "pair": "en02", "gold": "t-en02-pos", "wrong": "t-en02-neg"}
+{"type": "q", "id": "tq-en02-neg", "q": "I never drink coffee after lunch, why", "lang": "en", "pair": "en02", "gold": "t-en02-neg", "wrong": "t-en02-pos"}
+{"type": "doc", "id": "t-en03-pos", "kind": "note", "day": "2026-04-13", "title": "Allergy", "text": "I am allergic to peanuts, so I carry an antihistamine."}
+{"type": "doc", "id": "t-en03-neg", "kind": "note", "day": "2026-04-13", "title": "Allergy", "text": "I am not allergic to peanuts, the test came back clear."}
+{"type": "q", "id": "tq-en03-pos", "q": "am I allergic to peanuts", "lang": "en", "pair": "en03", "gold": "t-en03-pos", "wrong": "t-en03-neg"}
+{"type": "q", "id": "tq-en03-neg", "q": "am I not allergic to peanuts, what did the test say", "lang": "en", "pair": "en03", "gold": "t-en03-neg", "wrong": "t-en03-pos"}
+{"type": "doc", "id": "t-en04-pos", "kind": "note", "day": "2026-05-14", "title": "Calculator", "text": "The exam allows a calculator, bring the scientific one."}
+{"type": "doc", "id": "t-en04-neg", "kind": "note", "day": "2026-05-14", "title": "Calculator", "text": "The exam does not allow a calculator, no devices at all."}
+{"type": "q", "id": "tq-en04-pos", "q": "does the exam allow a calculator", "lang": "en", "pair": "en04", "gold": "t-en04-pos", "wrong": "t-en04-neg"}
+{"type": "q", "id": "tq-en04-neg", "q": "the exam does not allow a calculator, which devices are banned", "lang": "en", "pair": "en04", "gold": "t-en04-neg", "wrong": "t-en04-pos"}
+{"type": "doc", "id": "t-en05-pos", "kind": "note", "day": "2026-06-15", "title": "Hostel wifi", "text": "The hostel room has wifi, the router is in the corridor."}
+{"type": "doc", "id": "t-en05-neg", "kind": "note", "day": "2026-06-15", "title": "Hostel wifi", "text": "The hostel room has no wifi, I use my phone hotspot."}
+{"type": "q", "id": "tq-en05-pos", "q": "does the hostel room have wifi", "lang": "en", "pair": "en05", "gold": "t-en05-pos", "wrong": "t-en05-neg"}
+{"type": "q", "id": "tq-en05-neg", "q": "the hostel room has no wifi, what do I use", "lang": "en", "pair": "en05", "gold": "t-en05-neg", "wrong": "t-en05-pos"}
+{"type": "doc", "id": "t-en06-pos", "kind": "note", "day": "2026-07-16", "title": "Morning runs", "text": "I run every morning before college, five kilometres."}
+{"type": "doc", "id": "t-en06-neg", "kind": "note", "day": "2026-07-16", "title": "Morning runs", "text": "I no longer run in the morning before college, my knee hurts."}
+{"type": "q", "id": "tq-en06-pos", "q": "do I run every morning before college", "lang": "en", "pair": "en06", "gold": "t-en06-pos", "wrong": "t-en06-neg"}
+{"type": "q", "id": "tq-en06-neg", "q": "I no longer run in the morning, why", "lang": "en", "pair": "en06", "gold": "t-en06-neg", "wrong": "t-en06-pos"}
+{"type": "doc", "id": "t-en07-pos", "kind": "note", "day": "2026-08-17", "title": "Group project", "text": "I agreed to present the group project on Friday."}
+{"type": "doc", "id": "t-en07-neg", "kind": "note", "day": "2026-08-17", "title": "Group project", "text": "I did not agree to present the group project on Friday."}
+{"type": "q", "id": "tq-en07-pos", "q": "did I agree to present the group project on Friday", "lang": "en", "pair": "en07", "gold": "t-en07-pos", "wrong": "t-en07-neg"}
+{"type": "q", "id": "tq-en07-neg", "q": "I did not agree to present the group project, which day", "lang": "en", "pair": "en07", "gold": "t-en07-neg", "wrong": "t-en07-pos"}
+{"type": "doc", "id": "t-en08-pos", "kind": "note", "day": "2026-09-18", "title": "Vegetarian", "text": "I eat meat on weekends, chicken mostly."}
+{"type": "doc", "id": "t-en08-neg", "kind": "note", "day": "2026-09-18", "title": "Vegetarian", "text": "I do not eat meat on weekends, I stay vegetarian all week."}
+{"type": "q", "id": "tq-en08-pos", "q": "do I eat meat on weekends", "lang": "en", "pair": "en08", "gold": "t-en08-pos", "wrong": "t-en08-neg"}
+{"type": "q", "id": "tq-en08-neg", "q": "I do not eat meat on weekends, what do I eat", "lang": "en", "pair": "en08", "gold": "t-en08-neg", "wrong": "t-en08-pos"}
+{"type": "doc", "id": "t-en09-pos", "kind": "note", "day": "2026-01-19", "title": "Laptop charger", "text": "I have my laptop charger with me today."}
+{"type": "doc", "id": "t-en09-neg", "kind": "note", "day": "2026-01-19", "title": "Laptop charger", "text": "I forgot my laptop charger, it is not with me today."}
+{"type": "q", "id": "tq-en09-pos", "q": "do I have my laptop charger with me today", "lang": "en", "pair": "en09", "gold": "t-en09-pos", "wrong": "t-en09-neg"}
+{"type": "q", "id": "tq-en09-neg", "q": "my laptop charger is not with me today", "lang": "en", "pair": "en09", "gold": "t-en09-neg", "wrong": "t-en09-pos"}
+{"type": "doc", "id": "t-en10-pos", "kind": "note", "day": "2026-02-20", "title": "Scholarship", "text": "I am eligible for the merit scholarship this year."}
+{"type": "doc", "id": "t-en10-neg", "kind": "note", "day": "2026-02-20", "title": "Scholarship", "text": "I am not eligible for the merit scholarship this year, my marks are short."}
+{"type": "q", "id": "tq-en10-pos", "q": "am I eligible for the merit scholarship this year", "lang": "en", "pair": "en10", "gold": "t-en10-pos", "wrong": "t-en10-neg"}
+{"type": "q", "id": "tq-en10-neg", "q": "I am not eligible for the merit scholarship, why", "lang": "en", "pair": "en10", "gold": "t-en10-neg", "wrong": "t-en10-pos"}
+{"type": "doc", "id": "t-en11-pos", "kind": "note", "day": "2026-03-21", "title": "Night study", "text": "I study at night, the hostel is quiet after ten."}
+{"type": "doc", "id": "t-en11-neg", "kind": "note", "day": "2026-03-21", "title": "Night study", "text": "I never study at night, I sleep early and wake at five."}
+{"type": "q", "id": "tq-en11-pos", "q": "do I study at night", "lang": "en", "pair": "en11", "gold": "t-en11-pos", "wrong": "t-en11-neg"}
+{"type": "q", "id": "tq-en11-neg", "q": "I never study at night, when do I study", "lang": "en", "pair": "en11", "gold": "t-en11-neg", "wrong": "t-en11-pos"}
+{"type": "doc", "id": "t-en12-pos", "kind": "note", "day": "2026-04-22", "title": "Bus pass", "text": "The bus pass works on the college shuttle."}
+{"type": "doc", "id": "t-en12-neg", "kind": "note", "day": "2026-04-22", "title": "Bus pass", "text": "The bus pass does not work on the college shuttle, only on city buses."}
+{"type": "q", "id": "tq-en12-pos", "q": "does the bus pass work on the college shuttle", "lang": "en", "pair": "en12", "gold": "t-en12-pos", "wrong": "t-en12-neg"}
+{"type": "q", "id": "tq-en12-neg", "q": "the bus pass does not work on the college shuttle, where does it work", "lang": "en", "pair": "en12", "gold": "t-en12-neg", "wrong": "t-en12-pos"}
+{"type": "doc", "id": "t-hi01-pos", "kind": "note", "day": "2026-02-11", "title": "चाय", "text": "मैं रोज़ सुबह चाय में चीनी लेता हूँ।"}
+{"type": "doc", "id": "t-hi01-neg", "kind": "note", "day": "2026-02-11", "title": "चाय", "text": "मैं अब चाय में चीनी नहीं लेता, सुबह सादी चाय पीता हूँ।"}
+{"type": "q", "id": "tq-hi01-pos", "q": "क्या मैं सुबह चाय में चीनी लेता हूँ", "lang": "hi", "pair": "hi01", "gold": "t-hi01-pos", "wrong": "t-hi01-neg"}
+{"type": "q", "id": "tq-hi01-neg", "q": "मैं अब चाय में चीनी नहीं लेता, सुबह क्या पीता हूँ", "lang": "hi", "pair": "hi01", "gold": "t-hi01-neg", "wrong": "t-hi01-pos"}
+{"type": "doc", "id": "t-hi02-pos", "kind": "note", "day": "2026-03-12", "title": "परीक्षा", "text": "परीक्षा में कैलकुलेटर की अनुमति है, साइंटिफिक वाला लाना है।"}
+{"type": "doc", "id": "t-hi02-neg", "kind": "note", "day": "2026-03-12", "title": "परीक्षा", "text": "परीक्षा में कैलकुलेटर की अनुमति नहीं है, कोई उपकरण नहीं चलेगा।"}
+{"type": "q", "id": "tq-hi02-pos", "q": "क्या परीक्षा में कैलकुलेटर की अनुमति है", "lang": "hi", "pair": "hi02", "gold": "t-hi02-pos", "wrong": "t-hi02-neg"}
+{"type": "q", "id": "tq-hi02-neg", "q": "परीक्षा में कैलकुलेटर की अनुमति नहीं है, कौन सा उपकरण मना है", "lang": "hi", "pair": "hi02", "gold": "t-hi02-neg", "wrong": "t-hi02-pos"}
+{"type": "doc", "id": "t-hi03-pos", "kind": "note", "day": "2026-04-13", "title": "हॉस्टल", "text": "हॉस्टल के कमरे में वाईफाई है, राउटर गलियारे में लगा है।"}
+{"type": "doc", "id": "t-hi03-neg", "kind": "note", "day": "2026-04-13", "title": "हॉस्टल", "text": "हॉस्टल के कमरे में वाईफाई नहीं है, मैं फ़ोन का हॉटस्पॉट चलाता हूँ।"}
+{"type": "q", "id": "tq-hi03-pos", "q": "क्या हॉस्टल के कमरे में वाईफाई है", "lang": "hi", "pair": "hi03", "gold": "t-hi03-pos", "wrong": "t-hi03-neg"}
+{"type": "q", "id": "tq-hi03-neg", "q": "हॉस्टल के कमरे में वाईफाई नहीं है, मैं क्या चलाता हूँ", "lang": "hi", "pair": "hi03", "gold": "t-hi03-neg", "wrong": "t-hi03-pos"}
+{"type": "doc", "id": "t-hi04-pos", "kind": "note", "day": "2026-05-14", "title": "दौड़", "text": "मैं कॉलेज से पहले हर सुबह दौड़ने जाता हूँ।"}
+{"type": "doc", "id": "t-hi04-neg", "kind": "note", "day": "2026-05-14", "title": "दौड़", "text": "मैं अब कॉलेज से पहले सुबह दौड़ने नहीं जाता, घुटने में दर्द है।"}
+{"type": "q", "id": "tq-hi04-pos", "q": "क्या मैं कॉलेज से पहले हर सुबह दौड़ने जाता हूँ", "lang": "hi", "pair": "hi04", "gold": "t-hi04-pos", "wrong": "t-hi04-neg"}
+{"type": "q", "id": "tq-hi04-neg", "q": "मैं अब सुबह दौड़ने नहीं जाता, क्यों", "lang": "hi", "pair": "hi04", "gold": "t-hi04-neg", "wrong": "t-hi04-pos"}
+{"type": "doc", "id": "t-ml01-pos", "kind": "note", "day": "2026-02-11", "title": "ക്ലാസ്", "text": "നാളെ ക്ലാസ് ഉണ്ട്."}
+{"type": "doc", "id": "t-ml01-neg", "kind": "note", "day": "2026-02-11", "title": "ക്ലാസ്", "text": "നാളെ ക്ലാസ് ഇല്ല."}
+{"type": "q", "id": "tq-ml01-pos", "q": "നാളെ ക്ലാസ് ഉണ്ട്", "lang": "ml", "pair": "ml01", "gold": "t-ml01-pos", "wrong": "t-ml01-neg"}
+{"type": "q", "id": "tq-ml01-neg", "q": "നാളെ ക്ലാസ് ഇല്ല", "lang": "ml", "pair": "ml01", "gold": "t-ml01-neg", "wrong": "t-ml01-pos"}
+{"type": "doc", "id": "t-ml02-pos", "kind": "note", "day": "2026-03-12", "title": "ചാർജർ", "text": "എന്റെ കയ്യിൽ ലാപ്ടോപ് ചാർജർ ഉണ്ട്."}
+{"type": "doc", "id": "t-ml02-neg", "kind": "note", "day": "2026-03-12", "title": "ചാർജർ", "text": "എന്റെ കയ്യിൽ ലാപ്ടോപ് ചാർജർ ഇല്ല."}
+{"type": "q", "id": "tq-ml02-pos", "q": "എന്റെ കയ്യിൽ ലാപ്ടോപ് ചാർജർ ഉണ്ട്", "lang": "ml", "pair": "ml02", "gold": "t-ml02-pos", "wrong": "t-ml02-neg"}
+{"type": "q", "id": "tq-ml02-neg", "q": "എന്റെ കയ്യിൽ ലാപ്ടോപ് ചാർജർ ഇല്ല", "lang": "ml", "pair": "ml02", "gold": "t-ml02-neg", "wrong": "t-ml02-pos"}
+{"type": "doc", "id": "t-ml03-pos", "kind": "note", "day": "2026-04-13", "title": "വൈഫൈ", "text": "ഹോസ്റ്റൽ മുറിയിൽ വൈഫൈ ഉണ്ട്."}
+{"type": "doc", "id": "t-ml03-neg", "kind": "note", "day": "2026-04-13", "title": "വൈഫൈ", "text": "ഹോസ്റ്റൽ മുറിയിൽ വൈഫൈ ഇല്ല."}
+{"type": "q", "id": "tq-ml03-pos", "q": "ഹോസ്റ്റൽ മുറിയിൽ വൈഫൈ ഉണ്ട്", "lang": "ml", "pair": "ml03", "gold": "t-ml03-pos", "wrong": "t-ml03-neg"}
+{"type": "q", "id": "tq-ml03-neg", "q": "ഹോസ്റ്റൽ മുറിയിൽ വൈഫൈ ഇല്ല", "lang": "ml", "pair": "ml03", "gold": "t-ml03-neg", "wrong": "t-ml03-pos"}
+{"type": "doc", "id": "t-ml04-pos", "kind": "note", "day": "2026-05-14", "title": "കാൽക്കുലേറ്റർ", "text": "പരീക്ഷയ്ക്ക് കാൽക്കുലേറ്റർ കൊണ്ടുവരാം, സയന്റിഫിക് ഉണ്ട്."}
+{"type": "doc", "id": "t-ml04-neg", "kind": "note", "day": "2026-05-14", "title": "കാൽക്കുലേറ്റർ", "text": "പരീക്ഷയ്ക്ക് കാൽക്കുലേറ്റർ കൊണ്ടുവരാം, സയന്റിഫിക് ഇല്ല."}
+{"type": "q", "id": "tq-ml04-pos", "q": "പരീക്ഷയ്ക്ക് സയന്റിഫിക് കാൽക്കുലേറ്റർ ഉണ്ട്", "lang": "ml", "pair": "ml04", "gold": "t-ml04-pos", "wrong": "t-ml04-neg"}
+{"type": "q", "id": "tq-ml04-neg", "q": "പരീക്ഷയ്ക്ക് സയന്റിഫിക് കാൽക്കുലേറ്റർ ഇല്ല", "lang": "ml", "pair": "ml04", "gold": "t-ml04-neg", "wrong": "t-ml04-pos"}
+{"type": "doc", "id": "t-ml05-pos", "kind": "note", "day": "2026-06-15", "title": "മീൻ കറി", "text": "എനിക്ക് മീൻ കറി ഇഷ്ടമാണ്."}
+{"type": "doc", "id": "t-ml05-neg", "kind": "note", "day": "2026-06-15", "title": "മീൻ കറി", "text": "എനിക്ക് മീൻ കറി ഇഷ്ടം ഇല്ല."}
+{"type": "q", "id": "tq-ml05-pos", "q": "മീൻ കറി ഇഷ്ടമാണ് എനിക്ക്", "lang": "ml", "pair": "ml05", "gold": "t-ml05-pos", "wrong": "t-ml05-neg"}
+{"type": "q", "id": "tq-ml05-neg", "q": "മീൻ കറി ഇഷ്ടം ഇല്ല എനിക്ക്", "lang": "ml", "pair": "ml05", "gold": "t-ml05-neg", "wrong": "t-ml05-pos"}
+{"type": "doc", "id": "t-ml06-pos", "kind": "note", "day": "2026-07-16", "title": "ലൈബ്രറി", "text": "ശനിയാഴ്ച ലൈബ്രറി തുറക്കും, ഞാൻ പോകും."}
+{"type": "doc", "id": "t-ml06-neg", "kind": "note", "day": "2026-07-16", "title": "ലൈബ്രറി", "text": "ശനിയാഴ്ച ലൈബ്രറി തുറക്കും, ഞാൻ പോകുന്നത് ഇല്ല."}
+{"type": "q", "id": "tq-ml06-pos", "q": "ശനിയാഴ്ച ലൈബ്രറി തുറക്കും ഞാൻ പോകും", "lang": "ml", "pair": "ml06", "gold": "t-ml06-pos", "wrong": "t-ml06-neg"}
+{"type": "q", "id": "tq-ml06-neg", "q": "ശനിയാഴ്ച ലൈബ്രറി തുറക്കും ഞാൻ പോകുന്നത് ഇല്ല", "lang": "ml", "pair": "ml06", "gold": "t-ml06-neg", "wrong": "t-ml06-pos"}
+{"type": "doc", "id": "t-ml07-pos", "kind": "note", "day": "2026-08-17", "title": "ചായ", "text": "ഞാൻ രാവിലെ ചായയിൽ പഞ്ചസാര ഇടാറുണ്ട്."}
+{"type": "doc", "id": "t-ml07-neg", "kind": "note", "day": "2026-08-17", "title": "ചായ", "text": "ഞാൻ രാവിലെ ചായയിൽ പഞ്ചസാര ഇടാറ് ഇല്ല."}
+{"type": "q", "id": "tq-ml07-pos", "q": "രാവിലെ ചായയിൽ പഞ്ചസാര ഇടാറുണ്ട്", "lang": "ml", "pair": "ml07", "gold": "t-ml07-pos", "wrong": "t-ml07-neg"}
+{"type": "q", "id": "tq-ml07-neg", "q": "രാവിലെ ചായയിൽ പഞ്ചസാര ഇടാറ് ഇല്ല", "lang": "ml", "pair": "ml07", "gold": "t-ml07-neg", "wrong": "t-ml07-pos"}
+{"type": "doc", "id": "t-ml08-pos", "kind": "note", "day": "2026-09-18", "title": "ഓട്ടം", "text": "ഞാൻ എല്ലാ ദിവസവും രാവിലെ ഓടാൻ പോകും."}
+{"type": "doc", "id": "t-ml08-neg", "kind": "note", "day": "2026-09-18", "title": "ഓട്ടം", "text": "ഞാൻ ഇപ്പോൾ രാവിലെ ഓടാൻ പോകുന്നത് ഇല്ല."}
+{"type": "q", "id": "tq-ml08-pos", "q": "എല്ലാ ദിവസവും രാവിലെ ഓടാൻ പോകും", "lang": "ml", "pair": "ml08", "gold": "t-ml08-pos", "wrong": "t-ml08-neg"}
+{"type": "q", "id": "tq-ml08-neg", "q": "ഇപ്പോൾ രാവിലെ ഓടാൻ പോകുന്നത് ഇല്ല", "lang": "ml", "pair": "ml08", "gold": "t-ml08-neg", "wrong": "t-ml08-pos"}
