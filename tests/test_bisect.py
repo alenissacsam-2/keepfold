@@ -2,6 +2,7 @@
 experiment's numbers), and the study flow's hook: off changes nothing, on names the weak concept
 through ordinary ask and grade events."""
 
+import json
 import random
 
 import pytest
@@ -9,6 +10,7 @@ from conftest import events, run
 
 from keepfold import taint
 from keepfold.planner.bisect import Bisect
+from keepfold.tools.keepfold import Keepfold
 
 
 def hunt(concepts, unknown, slip, guess, rng, probes=1):
@@ -111,3 +113,30 @@ def test_flag_on_leaves_a_single_concept_or_right_answer_alone(root):
     with taint.pinned({"study": {"bisect": True}}):
         single = ask_grade(root, "two-pointers", None, "wrong")
     assert "bisect_probe" not in single and single["next"].startswith("Teach the gap")
+
+
+def test_flag_on_probe_never_names_a_concept_the_client_may_not_see(root, monkeypatch):
+    """SECREV6 L4: an ask's `also` can hold a concept hidden from this client by the time it
+    grades; the narrowing starts from the visible concepts only, so no hidden id is echoed."""
+    out = {}
+
+    async def body(call):
+        await call("keepfold_start", {"model": "m", "mode": "learn"})
+        a = await call(
+            "keepfold_ask",
+            {
+                "concept": "two-pointers",
+                "also": ["arrays-basics"],
+                "item_type": "recall",
+                "question": "q",
+            },
+        )
+        monkeypatch.setattr(Keepfold, "_hidden", lambda self: {"arrays-basics"})
+        out["grade"] = await call(
+            "keepfold_grade", {"item_id": a["item_id"], "learner_answer": "x", "verdict": "wrong"}
+        )
+
+    with taint.pinned({"study": {"bisect": True}}):
+        run(root, body)
+    assert "arrays-basics" not in json.dumps(out["grade"])
+    assert "bisect_probe" not in out["grade"]  # one visible concept left: nothing to narrow

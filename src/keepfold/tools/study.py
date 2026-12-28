@@ -633,8 +633,9 @@ class StudyTools(ToolHost):
     def _bisect_items(self, item_id, concept, also) -> list[str]:
         """The concept ids a single grade covers (`study.bisect` only), the ask's or the call's."""
         if item_id:
-            ask = self._ask_event(item_id)
-            return [ask["object"], *ask.get("also", [])]
+            ask, hide = self._ask_event(item_id), self._hidden()
+            ids = (ask["object"], *ask.get("also", []))  # `also` is not hidden with the object
+            return [i for i in ids if self._sees(i.partition(":")[2], hide)]
         if concept:
             hide = self._hidden()
             return [f"concept:{self._concept(c, hide)}" for c in [concept, *(also or [])]]
