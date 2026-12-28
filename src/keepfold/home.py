@@ -1110,12 +1110,14 @@ def cold_due(states: dict, catalog, hidden: set[str], day: str) -> list[str]:
     """Concepts the check may offer: cloud-visible, due today or tomorrow (planner.is_due),
     most overdue (earliest next_due) first."""
     tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    skip = planner.holdout.held(states)  # held-out concepts are never offered
     due = [
         c
         for c, st in states.items()
         if c in catalog.entries
         and audience_of_study([c], hidden) is Audience.CLOUD
         and planner.is_due(st, tomorrow)
+        and c not in skip
     ]
     return sorted(due, key=lambda c: (states[c].next_due or "", c))
 

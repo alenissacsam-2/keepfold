@@ -9,13 +9,17 @@ pure hash rule, so nothing is stored and a rerun gives the same sets.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from collections.abc import Iterable
 
 from keepfold import levels, taint
+from keepfold.events import EventLog, kind_key
+from keepfold.vault import VaultError
 
 HOLD_PERCENT = 5
 MIN_PER_ARM = 20  # below this many concepts in an arm the rates are not shown
+MARKER = "holdout_on"  # the log event that dates the start; it holds no numbers
 _SEED = "keepfold-holdout-v1:"
 
 
@@ -35,21 +39,46 @@ def held(ids: Iterable[str]) -> set[str]:
     return {c for c in ids if is_held(c)} if enabled() else set()
 
 
+def started_day(events: Iterable[dict]) -> str | None:
+    """The day of the first marker event, or None before the holdout was ever on."""
+    days = [(e["ts"], e.get("day")) for e in events if kind_key(e) == "log:" + MARKER]
+    return min(days)[1] if days else None
+
+
+def mark_started(vault, events: Iterable[dict]) -> None:
+    """With the switch on and no marker yet, log one (a keyed log event, so a retry repeats
+    nothing). Planning never fails because the log cannot be written."""
+    if enabled() and started_day(events) is None:
+        with contextlib.suppress(VaultError, OSError):
+            EventLog(vault).append(
+                session="cli",
+                kind="log",
+                source="run",
+                key=MARKER,
+                fields={"payload": {"kind": MARKER}},
+            )
+
+
 def readout(events: Iterable[dict], problem_concepts=None) -> dict:
     """Per arm, the concepts with two or more graded answers and how many of them were correct
-    the last time (the "next assessment" after an earlier one). `rates` is None below the floor."""
+    the last time (the "next assessment" after an earlier one) when it came on or after the day
+    the holdout started. `rates` is None below the floor, and before any start marker."""
+    events = list(events)
+    since = started_day(events)
     graded: dict[str, list[str]] = {}
-    for it in levels._items(list(events), problem_concepts):
+    last_day: dict[str, str] = {}
+    for it in levels._items(events, problem_concepts):
         if it.concept and it.verdict:
             graded.setdefault(it.concept, []).append(it.verdict)
+            last_day[it.concept] = str(it.ev.get("day") or "")
     arms = {"held": [0, 0], "scheduled": [0, 0]}  # [concepts, last answer correct]
     for concept, verdicts in graded.items():
-        if len(verdicts) > 1:
+        if len(verdicts) > 1 and since and last_day[concept] >= since:
             arm = arms["held" if is_held(concept) else "scheduled"]
             arm[0] += 1
             arm[1] += verdicts[-1] == "correct"
     n_held, n_sched = arms["held"][0], arms["scheduled"][0]
-    enough = min(n_held, n_sched) >= MIN_PER_ARM
+    enough = since is not None and min(n_held, n_sched) >= MIN_PER_ARM
     rates = {k: round(c / n, 3) for k, (n, c) in arms.items()} if enough else None
     return {"n_held": n_held, "n_scheduled": n_sched, "rates": rates}
 
