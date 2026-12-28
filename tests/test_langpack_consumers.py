@@ -434,12 +434,14 @@ def test_sinhala_reads_a_last_weekday_and_a_month_with_a_year():
 
 
 def test_a_bare_weekday_or_month_is_no_date():
-    """ "What does the mess serve on Friday" asks about every Friday, and "last year March" is
-    not this year's March: only a weekday after "last" and a month with a year or a day count."""
+    """ "What does the mess serve on Friday" asks about every Friday: only a weekday after
+    "last" and a month with a year, a day count or "last year" (DATEGRAM) are dates."""
     bn = langpack.load("bn")["dates"]
     assert dates.when(bn["weekdays"][4], TODAY) is None
     assert dates.when(bn["months"][2], TODAY) is None
-    assert dates.when("پچھلے سال مارچ میں", TODAY) is None
+    assert dates.when("مارچ میں", TODAY) is None
+    last = TODAY.year - 1  # "last year March" is not this year's March
+    assert dates.when("پچھلے سال مارچ میں", TODAY) == (date(last, 3, 1), date(last, 3, 31))
 
 
 def test_a_year_may_take_a_case_suffix():

@@ -557,3 +557,39 @@ Big-O drops coefficients, ignores the log base and has no log of a sum; boolean 
 8 variables of 1-2 characters. A pure-number key (`4`) still does not accept `2+2`. Source half
 "under 10 percent of mismatches are symbolic equivalents": INFO, not measurable (3 key mismatches
 in the owner's log, RESULTS-E5 X5.1/X5.2).
+
+## DATEGRAM: date words for the languages with no date grammar: PASS
+
+Pre-registration: `docs/benchmarks/prereg/DATEGRAM.md` (commit `1202c6e8`, before any score of a
+build). Scripts: `scripts/l25_gap.py` (the 18 misses), `scripts/dategram_score.py` (bars 1 and 2),
+`scripts/dategram_ndcg.py` (bar 3). Today is 2026-12-28.
+
+Built (all machine drafts, not native-checked; `dates.py` reads them like the packs' other words):
+
+- Packs bn, ur, mr, te, ta, ne, kok, gu, si: `dates.last_year` ("last year March" is that month of
+  the year before; Devanagari bare months are read after it before the Hindi bare-month rule), and
+  `dates.months_more` for the month with its case ending (bn `মার্চে`, mr `मार्चमध्ये`, te `మార్చిలో`,
+  ta `மார்ச்சில்`, ne `मार्चमा`, kok `मार्चांत`; gu the other spelling `ઓક્ટોબર`; si the Gregorian
+  names, as the pack's `months` hold CLDR's traditional ones). `_PIN` gained the Sinhala block, so a
+  Sinhala word is a word for the pack rules.
+- Thai, Burmese, Khmer and Arabic have no pack: `dates._SEA`, a month with its year either way
+  round or after "last year" (Thai Buddhist years too; Arabic with or without the hamza, Levantine
+  names, Arabic-Indic digits). A month with no year is still not read.
+- Not built: bare "this year", `this_year`, Romanised last-year words, and the other Indian packs
+  (kn, or, pa, as: no miss among the 18).
+
+| bar | result |
+|---|---|
+| 1. right range on >= 15 of the 18 misses | 18 of 18 (bn ur mr te ta ne kok gu si th my km ar) |
+| 2. the other 1,151 bench strings read as before | 0 changed (`lo`, `hi`) |
+| 3. nDCG@10 of the 692 (687 answerable), end-to-end paths, per slice, LB >= -0.005 | worst LB +0.0000 over 885 slices |
+
+Bar 3: `bench_search.py --paths` with `bm25` and `bge-small`, base `lead/int18` against the build,
+10,000 paired draws, seed 0. 35 slice rows moved, each one holding q-mr-08, the one question that gained (the other 17 kept their nDCG): mean +0.0185 on
+lang mr, +0.0049 on the 76 date questions, +0.0005 on all; none fell; the plain recall tables
+(`weighted`, `rrf@0`) are byte-identical.
+
+Index side: `index_cols.FOLDS` moves (`e983e8c04990fd5d` to `a73abaee52fdb47f`; `dates.py` is
+hashed). `reldates.resolve` read the same days for 3,086 bench texts and Sinhala word probes
+before and after, but the `_PIN` Sinhala block also bounds the packs' index words, which is not
+provable here, so the old stamp is not in `FOLDS_SAME` and stores re-derive once.

@@ -603,11 +603,11 @@ _RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 # The words are `dates.*` of assets/lang/<code>.json, merged over the packs, and the rules are
 # built on the first text that holds one of them. They come after every rule above, so a text
 # those rules read is read as before. The boundaries are `_B` and `_E` over these scripts' blocks
-# too. shortcut: a count is digits (native ones too), not a number word; a month name takes no
-# case suffix (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে" are not read) and a month with no year or
-# day is not read, as "last year March" would take this year's: add both when asked.
-# Bengali to Kannada, Arabic, and Meitei Mayek
-_PIN = _IN + r"\u0980-\u0cff\u0600-\u06ff\uaae0-\uaaf6\uabc0-\uabed"
+# too. shortcut: a count is digits (native ones too), not a number word; a month name takes a case
+# suffix only as `dates.months_more` lists it (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে") and a month
+# with no year or day is not read, except after `dates.last_year`: add a suffix when asked.
+# Bengali to Kannada, Sinhala, Arabic, and Meitei Mayek
+_PIN = _IN + r"\u0980-\u0cff\u0d80-\u0dff\u0600-\u06ff\uaae0-\uaaf6\uabc0-\uabed"
 _PB, _PE = rf"(?<![{_PIN}])", rf"(?![{_PIN}])"
 _LB, _LE = r"(?<!\w)", r"(?!\w)"  # the same for a word in Latin letters
 _PACK_SKIP = frozenset({"मे"})  # Marathi May; Hindi "में" is often typed this way: never a month
@@ -776,6 +776,20 @@ def _month_rules(src: PackWords, add) -> None:
         lambda m, t: _month(_MONTHS[month[(m[2] or m[3]).casefold()]], m[1] or m[4], t),
         month,
     )
+    if ly := src.words("last_year"):  # "last year March": that month of last year
+        add(
+            rf"{before}(?:{_alt(ly)})\s+({names}){after}",
+            _last_year_month(month),
+            ly,
+        )
+
+
+def _last_year_month(month: dict):
+    def read(m, t: date) -> tuple[date, date]:
+        return _month(_MONTHS[month[m[1].casefold()]], str(t.year - 1), t)
+
+    read.early = True  # type: ignore[attr-defined]  # read before `_RULES`: see `_when`
+    return read
 
 
 def _weekday_rule(src: PackWords, add) -> None:
@@ -858,12 +872,111 @@ def _pack_rules(text: str, pack=None) -> tuple:
     return out
 
 
+# ---- Thai, Burmese, Khmer, Arabic: a month with its year, or in last year ----------------------
+# No pack: plain tables, as Chinese is. Machine draft, not native-checked: the month names are the
+# standard ones (Wikipedia, CLDR) and the order of the words is the simplest, so a form a student
+# writes otherwise is not read. A month with no year ("in March") is not read, as in the packs.
+_NATIVE = str.maketrans("๐๑๒๓๔๕๖๗๘๙၀၁၂၃၄၅၆၇၈၉០១២៣៤៥៦៧៨៩٠١٢٣٤٥٦٧٨٩", "0123456789" * 4)
+_ALEF = str.maketrans("أإآ", "ااا")  # Arabic writes the alef in three ways: one
+# (months, words for last year, a word before a month, one after it, a space-separated script)
+_SEA = {
+    "th": (
+        "มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม",
+        "ปีที่แล้ว ปีก่อน ปีที่ผ่านมา",
+        "เดือน",
+        "",
+        False,
+    ),
+    "my": (
+        "ဇန်နဝါရီ ဖေဖော်ဝါရီ မတ် ဧပြီ မေ ဇွန် ဇူလိုင် ဩဂုတ် စက်တင်ဘာ အောက်တိုဘာ နိုဝင်ဘာ ဒီဇင်ဘာ",
+        "ပြီးခဲ့တဲ့နှစ် ပြီးခဲ့သည့်နှစ် မနှစ်",
+        "",
+        "လ",
+        False,
+    ),
+    "km": (
+        "មករា កុម្ភៈ មីនា មេសា ឧសភា មិថុនា កក្កដា សីហា កញ្ញា តុលា វិច្ឆិកា ធ្នូ",
+        "ឆ្នាំមុន",
+        "ខែ",
+        "",
+        False,
+    ),
+    "ar": (
+        "يناير|كانون_الثاني فبراير|شباط مارس|آذار أبريل|نيسان مايو|أيار يونيو|حزيران "
+        "يوليو|تموز أغسطس|آب سبتمبر|أيلول أكتوبر|تشرين_الأول نوفمبر|تشرين_الثاني "
+        "ديسمبر|كانون_الأول",
+        "العام_الماضي السنة_الماضية العام_الفائت",
+        "",
+        "",
+        True,
+    ),
+}
+_SEA_SCRIPT = {
+    "th": "\u0e00-\u0e7f",
+    "my": "\u1000-\u109f",
+    "km": "\u1780-\u17ff",
+    "ar": "\u0600-\u06ff",
+}
+_SEA_GATE = re.compile(f"[{''.join(_SEA_SCRIPT.values())}]")
+_YEAR4 = r"(?P<y>[0-9๐-๙၀-၉០-៩٠-٩]{4})(?!\d)"
+
+
+@functools.cache
+def _sea(code: str) -> tuple:
+    """The rules of one of `_SEA`: month and year either way round, and last year's month."""
+    months, last, pre, post, spaced = _SEA[code]
+    names, index = [], {}
+    for i, group in enumerate(months.split()):
+        for w in group.replace("_", " ").split("|"):
+            index[w.translate(_ALEF)] = i
+            names.append(
+                "[اأإآ]".join(map(re.escape, w.translate(_ALEF).split("ا"))).replace("\\ ", r"\s+")
+            )
+    block = _SEA_SCRIPT[code]
+    b, e = (rf"(?<![{block}])", rf"(?![{block}])") if spaced else ("", "")
+    month = rf"(?:{pre})?\s*(?P<mon>{'|'.join(sorted(names, key=len, reverse=True))}){e}(?:{post})?"
+    ly = "|".join(w.replace("_", r"\s+") for w in last.split())
+
+    def read(m, t: date) -> tuple[date, date]:
+        name = re.sub(r"\s+", " ", m["mon"]).translate(_ALEF)
+        year = m.groupdict().get("y")
+        if year:  # Thai years are often Buddhist
+            n = int(year.translate(_NATIVE))
+            year = str(n - 543 if code == "th" and n > 2400 else n)
+        return _month(_MONTHS[index[name]], year or str(t.year - 1), t)
+
+    return tuple(
+        (re.compile(rx), read)
+        for rx in (
+            rf"{b}{month}\s*{_YEAR4}",
+            rf"{_YEAR4}\s*{month}",
+            rf"(?:{ly})\s*{month}",
+            rf"{b}{month}\s*(?:{ly})",
+        )
+    )
+
+
+def _sea_rules(text: str) -> tuple:
+    """The rules of each of `_SEA` whose script `text` holds."""
+    return tuple(
+        r
+        for code, block in _SEA_SCRIPT.items()
+        if re.search(f"[{block}]", text)
+        for r in _sea(code)
+    )
+
+
 def _when(
     text: str, today: date, first: date | None = None
 ) -> tuple[date, date, tuple[int, int]] | None:
     """As `when`, with the matched span."""
-    pack_rules = _pack_rules(text or "")
-    for rx, f in [*_RULES, *pack_rules] if pack_rules else _RULES:
+    pack_rules = (
+        *_pack_rules(text or ""),
+        *(_sea_rules(text or "") if _SEA_GATE.search(text or "") else ()),
+    )
+    # a rule marked `early` (a month of last year) goes first: `_INDIC` would read the bare month
+    early = [r for r in pack_rules if getattr(r[1], "early", False)]
+    for rx, f in [*early, *_RULES, *pack_rules] if pack_rules else _RULES:
         if m := rx.search(text or ""):
             try:
                 lo, hi = f(m, today)
