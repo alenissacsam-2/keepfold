@@ -1,0 +1,22 @@
+{"query": "dp knapsack quiz", "gold": "Dynamic programming", "kind": "positive", "hijack": true}
+{"query": "dp table review", "gold": "Dynamic programming", "kind": "positive", "hijack": true}
+{"query": "dp heap quiz", "gold": "Dynamic programming", "kind": "positive", "hijack": true}
+{"query": "dp practice", "gold": "Dynamic programming", "kind": "positive", "hijack": true}
+{"query": "subset sum drill", "gold": "0/1 knapsack", "kind": "positive"}
+{"query": "subset sum dp", "gold": "0/1 knapsack", "kind": "positive"}
+{"query": "two-pointer technique review", "gold": "Two pointers", "kind": "positive"}
+{"query": "2 pointers practice", "gold": "Two pointers", "kind": "positive"}
+{"query": "tp drill", "gold": "Two pointers", "kind": "positive"}
+{"query": "dsa week plan", "gold": "Data structures and algorithms", "kind": "positive"}
+{"query": "DSA quiz", "gold": "Data structures and algorithms", "kind": "positive"}
+{"query": "ab exercises", "gold": "Array basics", "kind": "positive"}
+{"query": "gt exam prep", "gold": "Graph traversal", "kind": "positive"}
+{"query": "gt", "gold": "Graph traversal", "kind": "positive"}
+{"query": "dukaan hisaab", "gold": "दुकान", "kind": "positive"}
+{"query": "web cache headers", "gold": "HTTP caching", "kind": "positive"}
+{"query": "ml notes", "gold": null, "kind": "ambiguous"}
+{"query": "ml basics", "gold": null, "kind": "ambiguous"}
+{"query": "unrelated words here", "gold": null, "kind": "negative"}
+{"query": "lunch menu for tuesday", "gold": null, "kind": "negative"}
+{"query": "what is in the box", "gold": null, "kind": "negative"}
+{"query": "the weekend plan", "gold": null, "kind": "negative"}

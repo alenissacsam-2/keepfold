@@ -1,0 +1,16 @@
+[
+  {"rel": "concepts/dynamic-programming.md", "front": "title: \"Dynamic programming\"\naliases: [\"DP table\"]\n", "body": "Overlapping subproblems are cached so each one is solved once, bottom up or top down."},
+  {"rel": "concepts/knapsack.md", "front": "title: \"0/1 knapsack\"\naliases: [\"subset sum\"]\n", "body": "Choose items under a weight limit; each item is taken or left, never split, so a table over capacity works."},
+  {"rel": "concepts/two-pointers.md", "front": "title: \"Two pointers\"\naliases: [\"2 pointers\", \"two-pointer technique\"]\n", "body": "Move a left and a right index through a sorted array to find pairs or to shrink a window."},
+  {"rel": "domains/dsa.md", "front": "title: \"Data structures and algorithms\"\naliases: [\"DSA\"]\n", "body": "The whole study area: arrays, graphs, trees, sorting, dynamic programming and their costs."},
+  {"rel": "concepts/array-basics.md", "front": "title: \"Array basics\"\naliases: []\n", "body": "Indexing, contiguous memory, and the cost of inserting in the middle of an array."},
+  {"rel": "concepts/graph-traversal.md", "front": "title: \"Graph traversal\"\n", "body": "Breadth first and depth first walks over adjacency lists, with a visited set."},
+  {"rel": "concepts/dukaan.md", "front": "title: \"दुकान\"\n", "body": "A shop: the word used in the Hindi lessons on buying, change and bills."},
+  {"rel": "notes/dp-hub.md", "front": "title: \"Dynamic hub\"\ntags: [topic]\naliases: [dp]\n", "body": "A topic hub that links the dynamic programming pages and the drills that use them."},
+  {"rel": "concepts/machine-learning.md", "front": "title: \"Machine learning\"\naliases: [\"ML\"]\n", "body": "Models fitted to data; the study notes cover regression, trees and evaluation splits."},
+  {"rel": "concepts/markup-language.md", "front": "title: \"Markup language\"\naliases: [\"ML\"]\n", "body": "Tags that describe a document: HTML, XML and the rules for nesting them."},
+  {"rel": "concepts/heaps.md", "front": "title: \"Heaps\"\naliases: []\n", "body": "A complete tree in an array where the parent is always the smallest or largest child."},
+  {"rel": "problems/two-sum.md", "front": "title: \"Two Sum\"\n", "body": "Find two numbers that add to a target; a hash map answers it in one pass."},
+  {"rel": "problems/two-sum-ii.md", "front": "title: \"Two Sum II\"\n", "body": "The same target on a sorted array; two pointers answer it without extra memory."},
+  {"rel": "concepts/http-caching.md", "front": "title: \"HTTP caching\"\naliases: [\"web cache\"]\n", "body": "Cache-control headers, validators and when a browser may reuse a stored response."}
+]
