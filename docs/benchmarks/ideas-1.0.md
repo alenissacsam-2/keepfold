@@ -882,3 +882,24 @@ bootstrap 10,000 draws, seed 0). PASS.
   already lost.
 - Caveat 3: the planner's stability estimate is the truth times lognormal noise (sigma 0.4); a
   real FSRS fit is not modelled.
+
+## L33 (X6.12): per-topic prime cards
+
+Pre-registration: `docs/benchmarks/prereg/L33.md`. Script: `scripts/bench_prime_ablate.py`, arm `topics`
+(`--bench bench --split held [--pairs]`), off by default. Bm25 only (no model). Paired bootstrap, 10,000
+draws, seed 0.
+
+Verdict: **FAIL** (kill bar 1). The question set has no multi-topic questions, so the second-topic metric
+used a constructed probe: 239 pairs `a ; b` of single-gold judge questions, same language.
+
+| set | metric | full | topics | diff [95% CI] | bar |
+|---|---|---|---|---|---|
+| probe (n=239) | second topic's gold named | 0.707 | 0.715 | +0.008 [-0.029, +0.046] | >= +0.03 and LB > 0: FAIL |
+| probe | first topic's gold named | | | +0.054 [+0.021, +0.092] | not down > 0.01: pass |
+| single-topic judge (n=560) | gold coverage | 0.733 | 0.733 | +0.000 (identical, no slice moves) | not down > 0.01: pass |
+| prime characters | probe / single | | | -0.4% / +0.0% | not up > 5%: pass |
+
+The first topic gains because a clause alone ranks its gold above the other topic's competing hits; the
+second does not, since the whole-prompt ranking already names its gold about as often (0.707). The probe's
+join `;` feeds the splitter, which favours the arm; real mixed prompts split worse. Not built into the
+product; the script arm stays.
