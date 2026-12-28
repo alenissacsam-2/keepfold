@@ -436,3 +436,52 @@ def test_exit_check_is_absent_outside_the_student_edition(world, monkeypatch):
     monkeypatch.setattr(flags, "edition", lambda: "personal")
     ctx = _exit_run(world, [("taught", ""), ("t", "what about edges"), ("t", "and weights")])
     assert all("not checked yet" not in c for c in ctx)
+
+
+def _pref(text, tier, day, section="Learning"):
+    return {
+        "page": "preferences",
+        "status": "live",
+        "section": section,
+        "text": text,
+        "tier": tier,
+        "day": day,
+        "id": "c-" + text[:5].lower().replace(" ", ""),
+    }
+
+
+def test_style_slots_rank_and_say_why_each_line_dropped():
+    rows = [
+        _pref("Worked example before the rule", "confirmed", "2026-12-01"),
+        _pref("worked example before the rule", "typed", "2026-11-01"),  # older duplicate
+        _pref("Short answers, no preamble", "confirmed", "2026-12-02"),
+        _pref("Metric units please", "typed", "2026-12-03"),  # off topic: a slot too many
+        _pref("Likes analogies", "agent", "2026-12-04"),  # an AI guess
+        _pref("Likes diagrams", "exposed", "2026-12-05"),
+    ]
+    kept, drops = teacher.style_slots(
+        rows,
+        lambda r: r["tier"] not in ("agent", "exposed"),
+        "teach dijkstra with a worked example",
+    )
+    assert [r["text"] for r in kept] == [
+        "Worked example before the rule",
+        "Short answers, no preamble",
+    ]
+    assert {(r["text"], why) for r, why in drops} == {
+        ("worked example before the rule", teacher.OLDER_DUPLICATE),
+        ("Metric units please", teacher.OVER_LIMIT),
+        ("Likes analogies", teacher.NOT_YOURS),
+        ("Likes diagrams", teacher.NOT_YOURS),
+    }
+
+
+def test_the_card_carries_the_slots_and_prime_explains_the_drops(world):
+    (world.root / "me" / "preferences.md").write_text(
+        "# Preferences\n\n## Learning\n- Likes a worked example before the rule. ^c-aaaaa\n"
+        "- Likes short answers. ^c-bbbbb\n- Likes it in French. ^c-ccccc\n",
+        encoding="utf-8",
+    )
+    out = prime(world, "Teach me Dijkstra")
+    assert "Style: " in teacher_block(out)
+    assert [d["why"] for d in out["teach"]["style_dropped"]] == [teacher.OVER_LIMIT]

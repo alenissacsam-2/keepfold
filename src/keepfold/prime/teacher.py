@@ -29,7 +29,8 @@ __all__ = [
     "Facts",
     "card",
     "taught_facts",
-    "style_line",
+    "style_slots",
+    "STYLE_SLOTS",
 ]
 
 TEACH, CLARIFY, TALK, UNKNOWN = "teach", "clarify", "talk", "unknown"
@@ -256,15 +257,43 @@ def taught_facts(events: list[dict], concept: str) -> tuple[tuple[str, str] | No
 STYLE_SECTION = re.compile(r"learn|study|teach|explain", re.IGNORECASE)
 
 
-def style_line(rows: list[dict], is_yours) -> str:
-    """The first live preference line, in a learning-ish section, that the user wrote or
-    confirmed (`is_yours(row)`: not an AI app's guess); "" when there is none."""
-    for r in rows:
-        if (
-            r["page"] == "preferences"
-            and r["status"] == "live"
-            and STYLE_SECTION.search(r["section"])
-            and is_yours(r)
-        ):
-            return r["text"]
-    return ""
+STYLE_SLOTS = 2  # style lines a card carries
+OVER_LIMIT = "dropped: over slot limit"
+OLDER_DUPLICATE = "dropped: older duplicate"
+NOT_YOURS = "dropped: not confirmed by you"
+
+
+def _style_candidates(rows: list[dict], is_yours) -> tuple[dict[str, dict], list]:
+    """(newest line of each text, [(row, drop reason)] for AI guesses and older copies)."""
+    cands = [
+        r
+        for r in rows
+        if r["page"] == "preferences"
+        and r["status"] == "live"
+        and STYLE_SECTION.search(r["section"])
+    ]
+    drops = [(r, NOT_YOURS) for r in cands if not is_yours(r)]
+    best: dict[str, dict] = {}
+    for r in (r for r in cands if is_yours(r)):
+        key = " ".join(r["text"].lower().split())
+        old = best.get(key)
+        if old is not None:
+            drops.append(
+                (old if (r.get("day") or "") >= (old.get("day") or "") else r, OLDER_DUPLICATE)
+            )
+        if old is None or (r.get("day") or "") >= (old.get("day") or ""):
+            best[key] = r
+    return best, drops
+
+
+def style_slots(rows: list[dict], is_yours, prompt: str = ""):
+    """(the claim rows that take the STYLE_SLOTS style slots, [(row, drop reason)] for the rest).
+    Candidates: live preference lines in a learning-ish section. A line that is not `is_yours(row)`
+    (an AI app's guess) never takes a slot; of equal lines the newest stays; the rest rank by the
+    prompt words they hold, then a confirmed tier over a typed one, then the newest day."""
+    best, drops = _style_candidates(rows, is_yours)
+    words = {w.lower() for w in re.findall(r"\w+", prompt) if len(w) > 3}
+    live = sorted(best.values(), key=lambda r: r.get("day") or "", reverse=True)
+    live.sort(key=lambda r: (-sum(w in r["text"].lower() for w in words), r["tier"] != "confirmed"))
+    drops += [(r, OVER_LIMIT) for r in live[STYLE_SLOTS:]]
+    return live[:STYLE_SLOTS], drops
