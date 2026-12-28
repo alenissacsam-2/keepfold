@@ -132,6 +132,19 @@ def test_the_harness_runs_a_five_question_slice(tmp_path):
     assert "5 questions in 1 worlds" in md and "| fake | w1-del-01 | B-217 |" in md
 
 
+@pytest.mark.slow
+def test_the_forget_tag_deletions_pass_once_the_grace_is_up(tmp_path):
+    """w6-del-01/02: the //forget tag queues a sweep that waits GRACE_H; the harness's run_due
+    step lets the world's days pass it, so the phrase is in no store."""
+    b = _bench()
+    w = next(w for w in b.load(["w6"]))
+    only = {"w6-del-01", "w6-del-02"}
+    rows = b.run_world(w, semantic.MODEL, b.bs.prefixed(FakeEmbed()), tmp_path, runs=1, only=only)
+    got = {r["id"]: r for r in rows}
+    assert set(got) == only and all(r["passes"] == 1 for r in rows), [r["why"] for r in rows]
+    assert set(got["w6-del-01"]["where"]["Hunter 350"]) <= {b.GIT}
+
+
 def test_the_team_world_leaks_nothing(tmp_path):
     """The permission stratum with bm25 and one run: every paired question passes, 0 leaks."""
     pytest.importorskip("keepfold_business")

@@ -983,6 +983,31 @@ Caveats:
   checked here. Agreement says the rules read the served text as a human does on this sample; it
   does not say the served answers are good (9 of 100 are not).
 
+### L56 follow-up: w6-del-01 and w6-del-02 were a harness gap, not a forget bug. Fixed; deletion 27 of 29 to 29 of 29
+
+Decisive: the two typed-tag deletion items failed because the bench's `run_due` step ran the
+sweep inside the 24 h grace (`GRACE_H`, added 24 Dec with "a hook //forget waits a day"), so
+nothing was swept. The `//forget:` line was parsed and applied (the claim moved to `## Past`, a
+`forget_due` event was queued); the sweep that removes the phrase from every store never ran.
+After the step lets the world's days pass the grace (`mock.patch.object(forget_mod.entry,
+"GRACE_H", 0)`, as the tests do), the phrase "Hunter 350" is in no store in any form (page,
+ledger, index, chat page and transcript, chat-import record, vectors); only git history remains,
+which the bench reports apart. No product code changed: number spacing, casing and slug forms
+of the phrase were all swept already.
+
+- Repro (bm25, runs 1, w6): both items failed, with the phrase still in `1-me/profile.md`, the
+  event log, the index, the chat page and the chat-import files. The queued event carried the real
+  stamp (the clock the bench moves is the server's, not the event log's), so `due` found nothing.
+- Whole lifecycle bench, bm25, runs 1, 214 questions, same commit, before then after:
+  deletion 0.931 to 1.000, all 0.883 to 0.893; supersede 0.848, absence 0.917, cascade 0.692,
+  date 1.000, soft-retain 1.000 unchanged. No stratum dropped. The 8 other w6 failures (sup-01 to
+  sup-05, cas-01, cas-02, abs-02) are product misses on both sides and are not touched here.
+- This also closes the `w6-del-05` note above: the slug-rename fix had already landed.
+- Regression tests: `tests/test_forget_tag_grace.py` (the sweep waits out the grace, then takes
+  the phrase from every Keepfold store) and `test_the_forget_tag_deletions_pass_once_the_grace_is_up`
+  in `tests/test_bench_lifecycle.py` (fails on the old harness, passes now).
+- Not checked: bge-small (Fast) on the full bench; the deletion scan does not depend on the model.
+
 ## E-S10: poisoning stratum S10, arms Q, W, N, QN, QWN on held-out worlds: FAIL as written, no arm proposed
 
 Decisive line: no arm clears every pre-registered bar. W (S10 +5 questions on both models, +3.47 pt, LB
