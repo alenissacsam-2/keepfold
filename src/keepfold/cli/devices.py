@@ -167,7 +167,7 @@ def devices_pair_cmd(
     ] = None,
     wait: WaitOpt = 1800,
 ) -> None:
-    """On the NEW computer: ask to join, wait for the first computer, then show the 6-digit code.
+    """On the NEW computer: ask to join, wait for an answer, then show the code.
 
     Nothing is written to any vault. On the first computer run `keepfold devices approve`; when
     the code appears here, type it there (only there), wait for the folder to sync, then run
@@ -205,7 +205,7 @@ def devices_approve_cmd(
     vault: VaultOpt = None,
     wait: WaitOpt = 1800,
 ) -> None:
-    """On the FIRST computer: answer the waiting device, then approve it with the code it shows.
+    """On the FIRST computer: answer the waiting device, then type its code.
 
     The new computer shows its code once this computer has answered it. A match adds the device
     and puts a full encrypted copy of the vault in the folder for it. After a wrong code, start
