@@ -6,6 +6,7 @@ the flow. Pairing needs a person on both computers: the code shown on the new on
 first one. No command prints a key.
 """
 
+import re
 from pathlib import Path
 from typing import Annotated
 
@@ -16,6 +17,10 @@ from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_
 from keepfold.cli.exchange import sync_app
 
 devices_app = typer.Typer(no_args_is_help=True, help="Pair, list and revoke your devices.")
+usb_app = typer.Typer(no_args_is_help=True, help="Carry sync on a USB drive.")
+git_app = typer.Typer(no_args_is_help=True, help="Carry sync through a git repository.")
+sync_app.add_typer(usb_app, name="usb")
+sync_app.add_typer(git_app, name="git")
 
 FolderOpt = Annotated[
     Path | None,
@@ -67,14 +72,25 @@ def sync_setup_cmd(
 @sync_app.command("now")
 @cli_command
 def sync_now_cmd(folder: FolderOpt = None, vault: VaultOpt = None) -> None:
-    """Sync with your other devices now: apply what they wrote, send what changed here."""
-    from keepfold.sync import engine
+    """Sync with your other devices now: apply what they wrote, send what changed here.
 
-    _echo_report(engine.sync_now(open_vault(vault), folder))
+    Also carries to and from a USB drive that is plugged in and a git repository you set up.
+    With --folder only that folder is used."""
+    from keepfold.sync import engine, transports
+
+    v = open_vault(vault)
+    if folder is not None:
+        return _echo_report(engine.sync_now(v, folder))
+    done = transports.sync_all(v)
+    prefix = {"info": "", "warn": "warning: ", "error": "problem: "}
+    for ln in done.lines:  # a way that is only unavailable warns and exits 0
+        typer.echo(f"{prefix[ln.level]}{ln.way}: {ln.text}", err=ln.level != "info")
+    return _echo_report(done.round, any(not ln.ok for ln in done.lines))
 
 
-def _echo_report(r) -> None:
-    """What a round did; the problems go to stderr and make the exit code 1."""
+def _echo_report(r, failed: bool = False) -> None:
+    """What a round did; the problems go to stderr and make the exit code 1 (`failed`: a way
+    that was already reported failed)."""
     typer.echo(
         f"sent {r.sent} bundle(s); applied {r.applied} ({r.events} events, {r.pages} pages, "
         f"{r.conflicts} conflict copies, {r.refused} refused); pruned {r.pruned}"
@@ -83,7 +99,7 @@ def _echo_report(r) -> None:
         typer.echo(f"{r.waiting} bundle(s) wait for an earlier one to reach the folder")
     for problem in r.problems:
         typer.echo(f"problem: {problem}", err=True)
-    if r.problems:
+    if r.problems or failed:
         raise typer.Exit(1)
 
 
@@ -118,14 +134,17 @@ def sync_accept_clock_cmd(
 def sync_status_cmd(
     as_json: JsonOpt = False, folder: FolderOpt = None, vault: VaultOpt = None
 ) -> None:
-    """Show the sync folder, the devices, and how many bundles wait to be applied here."""
+    """Show the sync folder, the devices, how many bundles wait, the ways and the last result."""
     from datetime import datetime
 
-    from keepfold.sync import engine
+    from keepfold.sync import engine, transports
 
-    s = engine.status(open_vault(vault), folder)
+    v = open_vault(vault)
+    s = engine.status(v, folder)
+    last = transports.last_result()
+    ways = transports.ways_status(v)
     if as_json:
-        return echo_json(s)
+        return echo_json({**s, "ways": ways, "last": last and {**last, "lines": [*last["lines"]]}})
     when = (
         datetime.fromtimestamp(s["last_ok"]).isoformat(" ", "seconds") if s["last_ok"] else "never"
     )
@@ -140,7 +159,89 @@ def sync_status_cmd(
                 f"  held: bundle {held['seq']} has an event {held['text']} ahead of this clock; "
                 f"`keepfold sync accept-clock {d['kid']}` applies it"
             )
+    _echo_ways(ways, last)
     return None
+
+
+def _echo_ways(ways: list[dict], last: dict | None) -> None:
+    for w in ways:
+        typer.echo(f"{w['way']}: {w['state']}")
+    if last:
+        typer.echo(f"last sync with the ways above: {last['at']}")
+        for ln in last["lines"]:
+            typer.echo(f"  {ln.way}: {ln.level.value}  {ln.text}")
+
+
+@usb_app.command("setup")
+@cli_command
+def sync_usb_setup_cmd(
+    drive: Annotated[Path, typer.Argument(help="The drive (for example E:\\) or a folder on it.")],
+    name: NameOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Make a Keepfold Sync folder on a USB drive and turn sync on for this computer.
+
+    `keepfold sync now` then carries to and from the drive whenever it is plugged in. The drive
+    holds the same encrypted files a sync folder holds, nothing readable."""
+    from keepfold.sync import drives, relay, transports
+    from keepfold.vault import invalid
+
+    v = open_vault(vault)
+    where = relay.check_folder(drive, v.root)
+    _, family = transports.ensure_local_relay(v, _name(name))
+    try:
+        folder = drives.setup_drive(where, family)
+    except ValueError as e:
+        raise invalid(str(e)) from None
+    typer.echo(
+        f"drive folder: {folder}\n"
+        "`keepfold sync now` carries to and from it when it is plugged in. "
+        "Unplug it only after that command finishes."
+    )
+
+
+@git_app.command("setup")
+@cli_command
+def sync_git_setup_cmd(
+    remote: Annotated[
+        str, typer.Argument(help="An https://, ssh:// or file:// address, or user@host:path.")
+    ],
+    branch: Annotated[str, typer.Option("--branch", help="The branch to use.")] = "main",
+    name: NameOpt = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Use a private git repository to carry the encrypted sync files.
+
+    Git uses your own sign-in (Git Credential Manager, an SSH key or a deploy key). Keepfold never
+    asks for, stores or prints a password or token, so an address with one in it is refused."""
+    from keepfold import taint
+    from keepfold.sync import gitrelay, transports
+    from keepfold.vault import invalid
+
+    gitrelay.check_remote(remote)
+    if re.search(r"://[^/@\s]*:[^/@\s]*@", remote):
+        raise invalid("Leave the password or token out of the address; git uses your own sign-in.")
+    branch = branch.strip()
+    gitrelay.GitRelay(remote, Path("unused.git"), branch=branch)  # checks the branch and git
+    v = open_vault(vault)
+    transports.ensure_local_relay(v, _name(name))
+    taint.write_config(
+        lambda cfg: {
+            "sync": {
+                **(cfg.get("sync") or {}),
+                "git": {
+                    **((cfg.get("sync") or {}).get("git") or {}),
+                    "remote": remote,
+                    "branch": branch,
+                },
+            }
+        }
+    )
+    typer.echo(
+        f"git remote: {transports.remote_host(remote)} (branch {branch})\n"
+        "Make the repository private. The app syncs every 10 minutes; `keepfold sync now` runs "
+        "it at once."
+    )
 
 
 @devices_app.command("pair")

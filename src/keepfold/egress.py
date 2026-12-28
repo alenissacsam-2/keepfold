@@ -119,6 +119,16 @@ REGISTRY: tuple[Egress, ...] = (
         switch="web.agent_fetch",
     ),
     Egress(
+        "sync/gitrelay.py",
+        "the git remote you set, through git",
+        "encrypted, signed sync bundles, the public device list and signed acknowledgements; the "
+        "host sees how many devices you have, file sizes and times, and your IP address, never "
+        "note text; git uses your own sign-in, and Keepfold stores no password or token",
+        "only after you set a remote (`keepfold sync git setup`); every 10 minutes and when you "
+        "click Sync now",
+        switch="sync.git.remote",
+    ),
+    Egress(
         "bot/client.py",
         "api.telegram.org",
         "a request for new messages to your Telegram bot and its replies: the notes titles and "
@@ -209,12 +219,14 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
 
     if taint.config_error() or taint.local_model_only():  # local model only: loopback entries only
         return False
-    *path, key = e.switch.split(".")  # "sync.lan.listen" reads sync: lan: listen:
+    *path, key = e.switch.split(".")  # "section.key" or nested, e.g. "sync.lan.listen", "sync.git.remote"
     s = taint.config()
     for part in path:
         s = s.get(part) if isinstance(s, dict) else None
     v = s.get(key) if isinstance(s, dict) else None
-    on = v is True  # every switch is off unless set to true (app.update_check too, since 28 Dec)
+    # every switch is off unless set to true (app.update_check too, since 28 Dec); a remote
+    # address (sync.git.remote) is on while it is a non-empty string
+    on = v is True or (key == "remote" and isinstance(v, str) and bool(v.strip()))
     if on and stamp:
         _stamp(module)
     return on
