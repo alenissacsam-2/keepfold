@@ -159,6 +159,11 @@ def host_name() -> str:
     return (platform.node() or "This computer")[:NAME_MAX]
 
 
+def short_kid(kid: str) -> str:
+    """A device id the owner can compare across two screens: its first 4 and last 4 characters."""
+    return f"{kid[:4]}-{kid[-4:]}"
+
+
 def label(kid: str) -> str:
     """The name a device goes by in the list and the relay: a hash of its id, stable for the
     device and saying nothing about it. The person's own name for it stays in `_names_path`."""

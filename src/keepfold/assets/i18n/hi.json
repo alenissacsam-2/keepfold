@@ -3439,5 +3439,7 @@
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} से यह पेज लाया जाता है",
   "Waiting for {job}": "{job} का इंतज़ार है",
   "No model ran; your notes stay here.": "कोई मॉडल नहीं चला; आपके नोट यहीं रहते हैं।",
-  "Search saved pages": "सेव किए पेज खोजें"
+  "Search saved pages": "सेव किए पेज खोजें",
+  "Its ID is {id}. It must be the same on that computer. If it is not, or you do not know it, do not add it.": "इसकी ID {id} है। उस कंप्यूटर पर भी यही होनी चाहिए। न हो, या आप इसे न जानते हों, तो इसे न जोड़ें।",
+  "This computer's ID is {id}. The other computer shows it too.": "इस कंप्यूटर की ID {id} है। दूसरा कंप्यूटर भी इसे दिखाता है।"
 }

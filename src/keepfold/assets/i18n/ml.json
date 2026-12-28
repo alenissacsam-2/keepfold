@@ -3438,5 +3438,7 @@
   "{ctrl}+{enter} fetches this page": "{ctrl}+{enter} ഈ പേജ് എടുക്കും",
   "Waiting for {job}": "{job} കാത്തിരിക്കുന്നു",
   "No model ran; your notes stay here.": "മോഡൽ ഒന്നും പ്രവർത്തിച്ചില്ല; നിങ്ങളുടെ നോട്ടുകൾ ഇവിടെത്തന്നെ നിൽക്കും.",
-  "Search saved pages": "സേവ് ചെയ്ത പേജുകൾ തിരയുക"
+  "Search saved pages": "സേവ് ചെയ്ത പേജുകൾ തിരയുക",
+  "Its ID is {id}. It must be the same on that computer. If it is not, or you do not know it, do not add it.": "ഇതിൻ്റെ ID {id} ആണ്. ആ കമ്പ്യൂട്ടറിലും ഇതേ ID ആയിരിക്കണം. അങ്ങനെയല്ലെങ്കിലോ ഇത് അറിയില്ലെങ്കിലോ, ഇത് ചേർക്കരുത്.",
+  "This computer's ID is {id}. The other computer shows it too.": "ഈ കമ്പ്യൂട്ടറിൻ്റെ ID {id} ആണ്. മറ്റേ കമ്പ്യൂട്ടറും ഇത് കാണിക്കും."
 }

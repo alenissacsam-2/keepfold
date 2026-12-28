@@ -11,7 +11,7 @@ import './devices.css';
 /* Settings > Devices: the computers that share this vault through a sync folder (keepfold.sync). The new computer shows a 6-digit code; the first
    one types it here. A device that is revoked gets no new data. The folder holds public keys and encrypted files only, and no screen shows a key. */
 type Device = { kid: string; name: string; revoked_at?: string | null; this_device: boolean; last_sync?: number | null };
-type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: { kid: string; name: string }[] };
+type Data = { folder?: string | null; folder_exists: boolean; enrolled: boolean; last_ok?: number | null; devices: Device[]; waiting: { kid: string; name: string; short: string }[] };
 
 const reload = () => loadSection('devices');
 const WATCH_MS = 4000; // the same interval as Phone's pairing watch (phone.tsx)
@@ -27,7 +27,7 @@ function useForm(run: () => Promise<void>) {
   return { error, submit, fail: setError };
 }
 
-function Approve({ w, only }: { w: { kid: string; name: string }; only: boolean }) {
+function Approve({ w, only }: { w: { kid: string; name: string; short: string }; only: boolean }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const form = useForm(async () => {
@@ -43,6 +43,7 @@ function Approve({ w, only }: { w: { kid: string; name: string }; only: boolean 
   return (
     <form className="dv-form" onSubmit={form.submit} noValidate>
       <label htmlFor={id}>{t('Code shown on {name}', { name: w.name })}</label>
+      <p className="help">{t('Its ID is {id}. It must be the same on that computer. If it is not, or you do not know it, do not add it.', { id: w.short })}</p>
       <div className="st-field-row">
         <Input id={id} className="st-in dv-in" value={code} inputMode="numeric" autoComplete="off" maxLength={6} spellCheck={false}
           aria-invalid={form.error ? true : undefined} aria-describedby={`${id}-e`} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
@@ -68,10 +69,10 @@ function AddAnother({ d }: { d: Data }) {
 /** On a computer that is not on the list yet: the folder the first computer set up, then the code to read out. */
 function JoinHere() {
   const [folder, setFolder] = useState('');
-  const [shown, setShown] = useState<{ code: string; approver: string; folder: string } | null>(null);
+  const [shown, setShown] = useState<{ code: string; approver: string; short: string; folder: string } | null>(null);
   const form = useForm(async () => {
     if (!folder.trim()) { form.fail(t('Type the sync folder.')); return; }
-    setShown({ ...(await api<{ code: string; approver: string }>('/api/devices/pair', { folder })), folder });
+    setShown({ ...(await api<{ code: string; approver: string; short: string }>('/api/devices/pair', { folder })), folder });
   });
   return (
     <Panel title={t('Add this computer')} id="dv-join">
@@ -89,6 +90,7 @@ function JoinHere() {
         <div className="pad dv-shown" id="dv-shown">
           <p className="dv-code t-display" aria-label={shown.code.split('').join(' ')}>{shown.code}</p>
           <p>{t('On {name}, open Devices in Keepfold and type this code. Keep it to yourself until then.', { name: shown.approver })}</p>
+          <p>{t('This computer\'s ID is {id}. The other computer shows it too.', { id: shown.short })}</p>
           <p className="help">{t('When it says added, run this here to bring your notes over:')}</p>
           <Pre text={`keepfold devices join --folder "${shown.folder}" --into <an empty folder>`} />
         </div>
