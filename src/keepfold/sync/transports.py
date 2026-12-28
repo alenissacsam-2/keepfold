@@ -10,7 +10,7 @@ The relay is `sync.folder`: a plain folder this computer owns (`ensure_local_rel
 `~/.keepfold/sync/relay/<family>`), or a shared folder a sync tool carries. The ways only mirror
 it (`keepfold.sync.mirror`); they never open a bundle.
 
-To add a way (the same-network one): write a `_<name>(ctx)` that returns a `Way` or None, and put
+To add a way: write a `_<name>(ctx)` that returns a `Way` or None, and put
 it in `WAY_BUILDERS`. Its `pull` and `push` return a `Done` or raise `VaultError`."""
 
 from __future__ import annotations
@@ -250,8 +250,33 @@ def _git(ctx: Ctx) -> Way | None:
     return Way("git", pull, push)
 
 
-# one per way, in the order they run; the same-network way is added here by its own package
-WAY_BUILDERS: list[tuple[str, Callable[[Ctx], Way | None]]] = [("usb", _usb), ("git", _git)]
+_LAN_FAILED = ("could not be reached", "connection was refused", "not an address")
+
+
+def _lan(ctx: Ctx) -> Way | None:
+    """Same network: reaches out only while `sync.lan.discover` is on (the remembered, typed and
+    discovered peers). One visit pulls and pushes, so it all runs in the pull step; a peer that
+    is away is a warning line."""
+    if not ctx.cfg["lan"]["discover"]:
+        return None
+    from keepfold.sync.lan import client
+
+    def pull(c: Ctx) -> Done:
+        if not egress.allowed(client.MODULE, stamp=True):
+            return Done("left off (Local model only is on, or settings cannot be read)")
+        lines = client.sync_peers(c.vault, folder=c.local)
+        gone = [ln for ln in lines if any(m in ln for m in _LAN_FAILED)]
+        return Done("; ".join(ln for ln in lines if ln not in gone), warnings=gone)
+
+    return Way("lan", pull, lambda c: Done(""))
+
+
+# one per way, in the order they run
+WAY_BUILDERS: list[tuple[str, Callable[[Ctx], Way | None]]] = [
+    ("usb", _usb),
+    ("git", _git),
+    ("lan", _lan),
+]
 
 
 # -- the round -----------------------------------------------------------------------------------

@@ -240,11 +240,13 @@ def sync_peers(
         return []
     where = relay.folder_for(vault.root, folder)
     if addrs is None:
+        if not cfg.discover:  # the person has not asked this computer to look for the others
+            return []
         remembered = [p["addr"] for p in load_peers().values()]
         found = _discovered(vault, cfg)
         addrs = list(dict.fromkeys(remembered + [format_hostport(h, p) for h, p in found]))
         if not addrs:
-            return ["No other computer was found on this network."] if cfg.discover else []
+            return ["No other computer was found on this network."]
     lines, seen = [], {me}
     for text in addrs:
         try:
@@ -369,7 +371,9 @@ def _push(
 def _guest_link(host: str, port: int, key) -> Link:
     cfg = srv.settings()
     sock = connect(host, port, cfg, pairing=True)
-    ch = channel.initiate(sock, None, mode=channel.GUEST, guest_key=key)
+    ch = channel.initiate(
+        sock, None, mode=channel.GUEST, guest_key=key, guest_seal_pub=dk.own_seal_pub()
+    )
     if ch.peer_kid == dk.kid_of(key.public_key().public_bytes_raw()):  # a reflection
         ch.close()
         raise ChannelError("unknown_peer")
@@ -381,7 +385,7 @@ def guest_request(host: str, port: int, key, pending: bytes) -> str:
     pairing window. `key` is this device's sign key (`devicekeys.own_sign_key`); the entry's kid
     must be the one that key makes. Returns the session's 6-digit code (`Channel.sas`) to show:
     the person compares it with the one on the first computer (`Server.guest_codes`), which is
-    what proves who is who. "" while channel.py has no `sas` (see `server.session_code`)."""
+    what proves who is who."""
     kid = dk.kid_of(key.public_key().public_bytes_raw())
     link = _guest_link(host, port, key)
     try:

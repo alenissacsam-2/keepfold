@@ -7,6 +7,7 @@ in as `Path.home`; never the real one), listens on 127.0.0.1 with a free port an
 Then reads one command per line on stdin and answers each with `OK` or `ERR <code>`:
     window                  open the pairing window
     idle                    wait until no round of this vault is running
+    code <kid>              print the session code shown for a guest
     approve <kid> <code>    approve a waiting device (`pairing.approve`)
     revoke <kid>            revoke a device (`pairing.revoke`)
     quit                    stop"""
@@ -37,6 +38,9 @@ def main(home: Path, vault_path: Path, relay_path: Path) -> None:
             elif cmd == "idle":  # wait until no round of this vault is running
                 with vault.job_lock(engine.LOCK, 120.0, "busy"):
                     pass
+            elif cmd == "code":  # the code the first computer's screen shows for this guest
+                print(f"CODE {server.guest_codes[args[0]]}", flush=True)
+                continue
             elif cmd == "approve":
                 pairing.approve(vault, relay_path, args[0], args[1])
             elif cmd == "revoke":

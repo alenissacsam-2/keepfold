@@ -126,8 +126,10 @@ def test_a_third_device_pairs_over_the_connection_and_is_refused_once_revoked(wo
         b_kid = dk.devices(w.vault("b"))[1]["kid"]
         asked = pairing.request(folder_c, "Phone 2", b_kid)
         pending = relay.pending_path(folder_c, asked["entry"]["kid"]).read_bytes()
-        client.guest_request("127.0.0.1", peer.port, key, pending)
+        shown_c = client.guest_request("127.0.0.1", peer.port, key, pending)
     kid_c = asked["entry"]["kid"]
+    assert len(shown_c) == 6 and shown_c.isdigit()
+    assert peer.cmd(f"code {kid_c}") == f"CODE {shown_c}"  # both screens show the same session code
     assert peer.cmd(f"approve {kid_c} {asked['code']}") == "OK"
     with dev_c.on():
         client.guest_fetch("127.0.0.1", peer.port, key, folder_c)

@@ -397,6 +397,11 @@ THREADS = {
     "the prime (WB4)",
     ("foldcache.py", "_commit"): "writes a fold checkpoint slot off the call (R72 T6); a failure "
     "is logged once and the fold runs in memory",
+    ("sync/lan/server.py", "self._accept_loop"): "the LAN sync listener's accept loop "
+    "(sync.lan.listen), off the caller",
+    ("sync/lan/server.py", "self._session"): "one paired device's LAN sync session, so a slow "
+    "peer never holds the accept loop",
+    ("sync/lan/discover.py", "self._loop"): "the LAN discovery responder's UDP loop",
     ("app/hello.py", "_front"): "brings the Windows Hello prompt to the front while it waits",
     ("app/routes/system.py", "warm"): "Status and Setup's slow probes, once at start",
     ("app/server/jobs.py", "body"): "a Job, one at a time (Jobs.start)",

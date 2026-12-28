@@ -239,6 +239,12 @@ def own_sign_key() -> Ed25519PrivateKey:
     return _keys()[0]
 
 
+def own_seal_pub() -> bytes:
+    """This device's raw seal public key (32 bytes), made if missing: what a pair guest puts in
+    the LAN handshake (`sync.lan.channel` mode 1)."""
+    return _keys()[2]
+
+
 def sign_keys(vault: Vault) -> dict[str, Ed25519PublicKey]:
     """{kid: public sign key} of every device on the vault's list, revoked ones too (revocation
     does not reach back: a revoked device's old signatures still count). Empty when there is no

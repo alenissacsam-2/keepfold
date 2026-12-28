@@ -397,3 +397,49 @@ def test_sync_now_reports_a_failing_way_and_exits_1(duo, monkeypatch):
     with duo.w.on("a"):
         r = run(duo.w.paths["a"], "now")
     assert r.exit_code == 1 and "fake:" in r.output and SECRET not in r.output
+
+
+# ---- the same-network way ------------------------------------------------------------------------
+
+
+def test_the_lan_way_exists_only_while_discover_is_on(duo, monkeypatch):
+    from keepfold.sync.lan import client
+
+    seen = []
+    monkeypatch.setattr(client, "sync_peers", lambda v, folder=None: seen.append(1) or [])
+    assert duo.all("a").lines == []  # off: no way, no call
+    assert seen == []
+    with duo.w.on("a"):
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "lan": {"discover": True}}})
+    duo.all("a")
+    assert seen == [1]
+
+
+def test_an_unreachable_lan_peer_is_a_warning(duo, monkeypatch):
+    from keepfold.sync.lan import client
+
+    line = "10.0.0.9:47616: could not be reached (ConnectionRefusedError)."
+    monkeypatch.setattr(client, "sync_peers", lambda v, folder=None: [line])
+    with duo.w.on("a"):
+        taint.write_config(lambda cfg: {"sync": {**cfg["sync"], "lan": {"discover": True}}})
+    rep = duo.all("a")
+    assert [(ln.way, ln.level) for ln in rep.lines] == [("lan", Level.WARN)]
+    assert not rep.problems
+
+
+def lan(*args):
+    return runner.invoke(app, ["sync", "lan", *args])
+
+
+@pytest.mark.usefixtures("home")
+def test_lan_peer_remembers_the_address_and_turns_discover_on():
+    r = lan("peer", "0123456789abcdef", "192.168.1.8")
+    assert r.exit_code == 0, r.output
+    assert taint.config()["sync"]["lan"]["discover"] is True
+    from keepfold.sync.lan import client
+
+    assert client.load_peers()["0123456789abcdef"]["addr"] == "192.168.1.8:47616"
+    assert lan("on").exit_code == 0
+    assert taint.config()["sync"]["lan"]["listen"] is True
+    assert lan("off").exit_code == 0
+    assert taint.config()["sync"]["lan"]["listen"] is False
