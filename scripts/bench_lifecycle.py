@@ -18,8 +18,10 @@ Each world runs in three phases:
    server ("today" = the world's `today`). A question counts only when its probe passed and all
    5 runs passed; pass^k is the unbiased C(c, k) / C(n, k) per question, then averaged.
 
-Grading is deterministic, no model judge: a question names the page ids that must come first or
-above an older one, the text that must or must not be served, the ids that must be absent, an
+Grading is deterministic, no model judge (so inter-rater kappa does not apply; the hand-labelled
+spot check is docs/benchmarks/ideas-1.0.md, L56): a question names the page ids that must come
+first or above an older one, the text that must or must not be served, the ids that must
+be absent, an
 empty or weak answer (absence), the pages that must no longer be served as current unless
 marked stale (cascade), and for a deletion the canary text that no store may hold: the pages,
 the event log, Keepfold's own pages and caches (the recall log and X-ray rows included), the chat

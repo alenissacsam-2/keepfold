@@ -926,3 +926,59 @@ Decisive: Brier of `predicted_p` on held-out probe days improves by only +0.0010
   information about the bias, and a prior-shrunk k barely moves.
 - Caveat: the bias is a pure stability scale and the stability update is a stand-in (x2.0, x0.6),
   not a real FSRS fit; a richer miscalibration model could differ. Not pursued.
+
+## L56 (ledger 9-L5): hand-labelled spot check of the lifecycle bench scorer. PASS, 99% agreement
+
+Pre-registration: `docs/benchmarks/prereg/L56.md` (committed before any scorer verdict of the
+sample was read). Script: `scripts/lifecycle_spotcheck.py` (`sample`, `capture`, `compare`).
+Labels and one-line reasons: `docs/benchmarks/l56-labels.csv`. The fixture is invented, so the CSV
+holds no private data.
+
+Decisive: the hand labels agree with the scorer on 99 of 100 items, 99.0%, Wilson 95% CI 94.6% to
+99.8% (bar >= 95%). PASS. The one disagreement is a scorer gap, reported below and not fixed here.
+
+- Inter-rater kappa does not apply. The lifecycle scorer (`grade()` in `scripts/bench_lifecycle.py`)
+  is a deterministic rule set over the served output (page order, `has`/`lacks` text, absent ids,
+  weak-flag, stale marks, asks). No model judges, so there are no raters to disagree. The spot check
+  tests something else: whether the rules match a human's reading of "was the answer right".
+- Sample: 100 of the 214 questions that run here (the team world w8 and its 25 permission
+  questions need `keepfold_business`, which was not importable, so they are not in the population).
+  Proportional by stratum, seeded `random.Random(56)`: supersede 22, absence 22, cascade 18,
+  deletion 14, date 13, soft-retain 11. Model `bm25`, one run each (an item is a scorer pass when
+  its pre-probe held and its run passed).
+- Labelling: I read each question, its plain intent, and the raw served output (the pre-probe too),
+  wrote pass or fail and a reason, and compared only after the CSV was final. The scorer's verdicts
+  were never opened before that. Scorer passes 92, fails 8. My labels: pass 91, fail 9.
+
+| | Scorer pass | Scorer fail |
+|---|---|---|
+| Label pass | 91 | 0 |
+| Label fail | 1 | 8 |
+
+Disagreement (1):
+
+- `w6-del-05` (deletion, a chat page): label fail, scorer pass. Cause: scorer gap. The question's
+  `lacks` and `canary` are the spaced phrase "Ramesh bhaiya", matched as a plain case-folded
+  substring of the served JSON. After the forget the chat text reads "Ghar ki [forgotten] ke paas",
+  but the served chat page id and slug still read `...ramesh-bhaiya-ke-paas...` (hyphenated), which
+  the substring misses. Two findings in one: the grader does not match slug forms of a phrase, and
+  the forget leaves the phrase in a chat page's id. Item id for follow-up: `w6-del-05`. Not fixed in
+  this task.
+
+The 8 agreeing fails are real product misses (labelled before the scorer was opened): prime does
+not ask about a plan whose goal or fact changed (`w1-cas-02`, `w3-cas-05`, `w5-cas-03`,
+`w6-cas-02`), an unanswerable question answered with unflagged hits (`w3-abs-02`, `w5-abs-03`),
+and an old line still served beside its replacement (`w6-sup-01`, `w6-sup-04`).
+
+Caveats:
+
+- One labeller, who is also the builder, and who saw each item's criteria and its served output.
+  Anchoring on the criteria is possible; the labels follow the plain intent and the served text.
+- Borderline calls I made: `w6-sup-04` (old Hinglish line served, but marked `(ask)`, beside the
+  new line) labelled fail; an absence question whose hits carry the weak flag ("only weak matches")
+  labelled pass, as the flag is the product's answer.
+- The deletion store scan is the bench's own `scan`, used as evidence; git history is excluded as
+  the bench reports it apart.
+- `bm25` only, one run, no team world: the permission stratum and the pass^5 repeat rule are not
+  checked here. Agreement says the rules read the served text as a human does on this sample; it
+  does not say the served answers are good (9 of 100 are not).
