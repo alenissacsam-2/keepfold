@@ -132,9 +132,13 @@ def test_picks_never_reach_prime_context_or_the_xray(fresh):
         p.relative_to(SRC).as_posix()
         for p in SRC.rglob("*.py")
         if "intent.json" in p.read_text(encoding="utf-8")
-        or any(
-            isinstance(n, (ast.Import, ast.ImportFrom))
-            and "intent" in [a.name.split(".")[-1] for a in n.names]
+        or any(  # keepfold.intent only; chat's own `intent` step is another name
+            (
+                isinstance(n, ast.ImportFrom)
+                and n.module == "keepfold"
+                and "intent" in [a.name for a in n.names]
+            )
+            or (isinstance(n, ast.Import) and "keepfold.intent" in [a.name for a in n.names])
             for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
         )
     )

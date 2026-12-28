@@ -295,7 +295,7 @@ class _Stub:
     """Just what PatchGates._unsaid reads: a clean chat whose one logged turn is `said`."""
 
     def __init__(self, said):
-        self.session = type("S", (), {"exposed": False})()
+        self.live_session = type("S", (), {"exposed": False})()
         self._said = said
 
     def _user_turns(self):
