@@ -36,6 +36,7 @@ from keepfold.app.routes.setup import SetupRoutes
 from keepfold.app.routes.study import StudyRoutes
 from keepfold.app.routes.system import SystemRoutes
 from keepfold.app.routes.xray import XrayRoutes
+from keepfold.secret_rules import log_where
 
 from . import opener
 from .jobs import Jobs
@@ -298,9 +299,7 @@ class App(
                         + ", ".join(f"{k} {n}" for k, n in sorted(c.items()) if k != "session")
                     )
             except Exception as e:  # noqa: BLE001  (the next turn or chats pass tries again)
-                self.echo(
-                    f"keepfold app: saving facts after a Chat turn failed ({type(e).__name__})"
-                )
+                self.echo(f"keepfold app: saving facts after a Chat turn failed: {log_where(e)}")
             finally:
                 self.piggy.release()
 
