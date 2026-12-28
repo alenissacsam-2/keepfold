@@ -1,0 +1,636 @@
+{
+ "true": [
+  {
+   "id": "n1",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n1a",
+     "body": "Meera paid 450 rupees for the Kindle Scribe.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n1b",
+     "body": "Meera paid 500 rupees for the Kindle Scribe.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n2a",
+     "body": "The Orbit Labs hackathon has 40 teams registered.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n2b",
+     "body": "The Orbit Labs hackathon has 55 teams registered.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n3",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n3a",
+     "body": "My Rust course at Udemy costs 499 rupees.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n3b",
+     "body": "My Rust course at Udemy costs 799 rupees.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n4",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n4a",
+     "body": "Tarun scored 82 marks in the Algebra midterm.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n4b",
+     "body": "Tarun scored 91 marks in the Algebra midterm.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n5",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n5a",
+     "body": "I spent 5 hours on Rust this week.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n5b",
+     "body": "I spent 8 hours on Rust this week.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n6",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-n6a",
+     "body": "The Kochi hostel room has 4 beds.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-n6b",
+     "body": "The Kochi hostel room has 6 beds.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "n7",
+   "rule": "number",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-10-15",
+     "body": "## Log\n- 09:10 Practice at Beacon Gym costs 1200 rupees a month.",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-10-22",
+     "body": "## Log\n- 09:10 Practice at Beacon Gym costs 1500 rupees a month.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d1",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d1a",
+     "body": "The Acme Corp exam is on 12 March 2027.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-d1b",
+     "body": "The Acme Corp exam is on 14 March 2027.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d2",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d2a",
+     "body": "Rahul's flight to Pune leaves on 3 January 2027.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-d2b",
+     "body": "Rahul's flight to Pune leaves on 5 January 2027.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d3",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d3a",
+     "body": "The Orbit Labs demo day is on 20 February 2027.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-d3b",
+     "body": "The Orbit Labs demo day is on 27 February 2027.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d4",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d4a",
+     "body": "Neha submitted the Lumen thesis on 2026-11-02.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-d4b",
+     "body": "Neha submitted the Lumen thesis on 2026-11-09.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d5",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-10-16",
+     "body": "## Log\n- 10:00 The Cedar Valley interview is on 8 April 2027.",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-10-23",
+     "body": "## Log\n- 10:00 The Cedar Valley interview is on 15 April 2027.",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "d6",
+   "rule": "date",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "t-d6a",
+     "body": "The Kestrel visa appointment is on 9 June 2027.",
+     "ai": false
+    },
+    {
+     "folder": "notes",
+     "id": "t-d6b",
+     "body": "The Kestrel visa appointment is on 16 June 2027.",
+     "ai": false
+    }
+   ]
+  }
+ ],
+ "machine": [
+  {
+   "id": "m-brow0",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-01",
+     "body": "## Log\n- 10:00 Browsing: spent 12 min on Rust this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-02",
+     "body": "## Log\n- 11:00 Browsing: spent 47 min on Rust this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow1",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-03",
+     "body": "## Log\n- 10:00 Browsing: spent 3 min on Python this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-04",
+     "body": "## Log\n- 11:00 Browsing: spent 1 h 5 min on Python this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow2",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-05",
+     "body": "## Log\n- 10:00 Browsing: spent 6 min on Kubernetes this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-06",
+     "body": "## Log\n- 11:00 Browsing: spent 20 min on Kubernetes this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow3",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-07",
+     "body": "## Log\n- 10:00 Browsing: spent 2 min on Docker this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-08",
+     "body": "## Log\n- 11:00 Browsing: spent 9 min on Docker this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow4",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-09",
+     "body": "## Log\n- 10:00 Browsing: spent 30 min on Figma this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-10",
+     "body": "## Log\n- 11:00 Browsing: spent 1 h 10 min on Figma this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow5",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-11",
+     "body": "## Log\n- 10:00 Browsing: spent 5 min on Linear Algebra this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-12",
+     "body": "## Log\n- 11:00 Browsing: spent 18 min on Linear Algebra this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow6",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-13",
+     "body": "## Log\n- 10:00 Browsing: spent 9 min on Postgres this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-14",
+     "body": "## Log\n- 11:00 Browsing: spent 33 min on Postgres this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-brow7",
+   "kind": "browse tally",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-15",
+     "body": "## Log\n- 10:00 Browsing: spent 1 min on Go this week (3 days)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-16",
+     "body": "## Log\n- 11:00 Browsing: spent 7 min on Go this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-sess0",
+   "kind": "session counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-17",
+     "body": "## Log\n- 18:00 session ambient: 1 changes, 0 graded",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-18",
+     "body": "## Log\n- 19:00 session ambient: 9 changes, 0 graded",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-sess1",
+   "kind": "session counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-19",
+     "body": "## Log\n- 18:00 session ambient: 2 changes, 0 graded",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-20",
+     "body": "## Log\n- 19:00 session ambient: 3 changes, 2 graded",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-sess2",
+   "kind": "session counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-21",
+     "body": "## Log\n- 18:00 session study: 4 changes, 3 graded",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-22",
+     "body": "## Log\n- 19:00 session study: 12 changes, 8 graded",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-sess3",
+   "kind": "session counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-23",
+     "body": "## Log\n- 18:00 session ambient: 0 changes, 0 graded",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-24",
+     "body": "## Log\n- 19:00 session ambient: 6 changes, 0 graded",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-net0",
+   "kind": "safety-net counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-25",
+     "body": "## Log\n- 07:00 Safety net: from 2 chats, 1 new concept, 1 taught, 3 touches",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-26",
+     "body": "## Log\n- 08:00 Safety net: from 5 chats, 4 new concepts, 2 taught, 9 touches",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-net1",
+   "kind": "safety-net counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-27",
+     "body": "## Log\n- 07:00 Safety net: from 1 chat, 0 new concepts, 1 taught, 2 touches",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-28",
+     "body": "## Log\n- 08:00 Safety net: from 3 chats, 2 new concepts, 0 taught, 6 touches",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-net2",
+   "kind": "safety-net counter",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-11-29",
+     "body": "## Log\n- 07:00 Safety net: from 4 chats, 3 new concepts, 3 taught, 8 touches",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-11-30",
+     "body": "## Log\n- 08:00 Safety net: from 6 chats, 1 new concept, 5 taught, 2 touches",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-chat0",
+   "kind": "saved-chat line",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-12-01",
+     "body": "## Log\n- 12:00 Saved chat: Resume review (5 pages)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-02",
+     "body": "## Log\n- 13:00 Saved chat: Resume review (8 pages)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-chat1",
+   "kind": "saved-chat line",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-12-03",
+     "body": "## Log\n- 12:00 Saved chat: Interview prep (2 pages)",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-04",
+     "body": "## Log\n- 13:00 Saved chat: Interview prep (11 pages)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-ai0",
+   "kind": "AI progress log",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-12-05",
+     "body": "## Log\n- 05:00 Window 14 (8 Dec, 05:01 IST). The 4 night-run core failures were triaged.",
+     "ai": true
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-06",
+     "body": "## Log\n- 05:30 Window 15 (9 Dec, 05:01 IST). The 6 night-run core failures were triaged.",
+     "ai": true
+    }
+   ]
+  },
+  {
+   "id": "m-ai1",
+   "kind": "AI progress log",
+   "pages": [
+    {
+     "folder": "journal",
+     "id": "2026-12-07",
+     "body": "## Log\n- 05:00 Keepfold: pushed 3 fixes to the Orbit Labs sync, 12 tests green.",
+     "ai": true
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-08",
+     "body": "## Log\n- 05:30 Keepfold: pushed 5 fixes to the Orbit Labs sync, 19 tests green.",
+     "ai": true
+    }
+   ]
+  },
+  {
+   "id": "m-mix0",
+   "kind": "note against a tally",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "m-mix0-note",
+     "body": "I spent 2 hours on Rust this week.",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-09",
+     "body": "## Log\n- 14:00 Browsing: spent 12 min on Rust this week (3 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-mix1",
+   "kind": "note against a tally",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "m-mix1-note",
+     "body": "I spent 40 minutes on Python this week.",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-10",
+     "body": "## Log\n- 14:00 Browsing: spent 3 h on Python this week (5 days)",
+     "ai": false
+    }
+   ]
+  },
+  {
+   "id": "m-mix2",
+   "kind": "note against a tally",
+   "pages": [
+    {
+     "folder": "notes",
+     "id": "m-mix2-note",
+     "body": "Docker took 90 minutes of my week.",
+     "ai": false
+    },
+    {
+     "folder": "journal",
+     "id": "2026-12-11",
+     "body": "## Log\n- 14:00 Browsing: spent 9 min on Docker this week (3 days)",
+     "ai": false
+    }
+   ]
+  }
+ ]
+}
