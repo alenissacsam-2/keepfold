@@ -126,7 +126,10 @@
     "off",
     "ok",
     "keepfold devices join --folder \"{}\" --into <an empty folder>",
-    "keepfold sync setup --folder <a folder outside your notes folder>"
+    "keepfold sync setup --folder <a folder outside your notes folder>",
+    "Syncing your computers",
+    "Google Drive",
+    "keepfold sync git setup <remote>"
   ],
   "src/screens/phone.tsx": [
     "off",

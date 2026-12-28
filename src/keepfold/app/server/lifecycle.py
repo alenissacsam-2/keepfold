@@ -299,6 +299,14 @@ def _sweep_tmp(app: App) -> None:
     app._vault().sweep_tmp()
 
 
+def _start_lan(app: App) -> None:
+    """The same-network listener, when `sync.lan.listen` is on and this device is on the list;
+    otherwise nothing opens. The Devices page starts and stops it when the switch changes."""
+    from keepfold.sync.lan import server
+
+    server.start_if_enabled(app._vault())
+
+
 def _start_brain(app: App, safe: bool) -> None:
     """The brain port, up while the app runs: with a vault it is that vault's brain (a running
     `keepfold brain` is asked to yield first, up to 10 s); without one the window-level
@@ -357,6 +365,7 @@ def _start_steps(app: App, safe: bool) -> None:
         if _quietly(start_migrations, app) is None:  # else its job moves the stores at its end
             _quietly(start_local_move, app)
         _quietly(_sweep_tmp, app)
+        _quietly(_start_lan, app)
         threading.Thread(
             target=_warm, args=(app.root,), daemon=True, name="keepfold-app-embedder"
         ).start()
@@ -418,6 +427,9 @@ def finish(srv: ThreadingHTTPServer, app: App) -> None:
     """After serving: app.json, brain.json and unused uploads go; the ports close."""
     app.finished = True  # first: the watch thread wakes on stop
     app.stop.set()
+    from keepfold.sync.lan import server
+
+    server.stop()
     if getattr(app, "brain", None) is not None:
         app.brain.close()
     _drop_state(app)

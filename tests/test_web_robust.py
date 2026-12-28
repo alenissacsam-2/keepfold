@@ -89,8 +89,9 @@ def test_the_touch_text_and_figure_rules_are_in_the_base_sheet():
 # them by more has to say so here. The live bundle is over 1 MB; splitting it was cut (it would
 # need shared chunks the dashboard snapshot cannot inline), so this budget stops it growing.
 # The two css caps were re-measured 27 Dec after the UI top-20 rows
-# (dash.css 196,065, next.css 276,091, plus 2 KB).
-BUDGET = {"next.js": 1_516_000, "dash.js": 1_048_000, "next.css": 278_100, "dash.css": 198_100}
+# (dash.css 196,065, next.css 276,091, plus 2 KB). next.js was re-measured 29 Dec after the
+# Devices "How your computers meet" panel (1,518,486, plus 2 KB).
+BUDGET = {"next.js": 1_520_500, "dash.js": 1_048_000, "next.css": 278_100, "dash.css": 198_100}
 
 
 @pytest.mark.parametrize("name", sorted(BUDGET))

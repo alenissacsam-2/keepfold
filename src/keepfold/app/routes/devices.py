@@ -8,13 +8,22 @@ answers who must approve it; POST /api/devices/pair/code (the new computer, poll
 POST /api/devices/challenge (the first computer, when its waiting list shows a request) answers a
 new computer's request, at most three times in half an hour; POST /api/devices/approve (the first
 computer) takes the code typed from the new one; POST /api/devices/revoke revokes a device. The
-relay folder holds public keys and ciphertext only; no route answers a key."""
+relay folder holds public keys and ciphertext only; no route answers a key.
+
+The ways the computers meet: GET /api/devices also answers `ways` (the same-network listener, a
+USB drive, the sync folder, a git remote: its host name only) and `last_round`; POST
+/api/devices/sync-now runs one round over every way as a job; POST /api/devices/lan and
+/api/devices/lan/overlay are the two switches (the listener starts and stops with the first);
+POST /api/devices/lan/pair-window opens the 10-minute window; POST /api/devices/usb/setup
+makes a drive a sync drive."""
 
 from __future__ import annotations
 
 import functools
+from datetime import UTC, datetime
 from pathlib import Path
 
+from keepfold.app.routes._common import _bool
 from keepfold.app.routes.host import AppHost
 from keepfold.vault import VaultError
 
@@ -44,6 +53,105 @@ def _last_sync(folder: Path, kid: str) -> float | None:
     return max(times, default=None)
 
 
+def _lan_config(**keys) -> None:
+    """Set keys of `sync.lan` in config.yaml, its other keys kept (under the config lock)."""
+    from keepfold import taint
+
+    def merge(cfg: dict) -> dict:
+        sync = cfg.get("sync") if isinstance(cfg.get("sync"), dict) else {}
+        lan = sync.get("lan") if isinstance(sync.get("lan"), dict) else {}
+        return {"sync": {**sync, "lan": {**lan, **keys}}}
+
+    taint.write_config(merge)
+
+
+def _usb_row(devs: list[dict]) -> dict:
+    """{state: plugged | unplugged | not_set_up, label, foreign}: a drive that carries this
+    vault's marker, or one of another vault (left alone). `unplugged` once a drive was set up
+    here (`sync.usb.set_up`)."""
+    from keepfold import taint
+    from keepfold.sync import drives
+
+    try:
+        found = drives.find_relay_drives(devs[0]["kid"])
+    except VaultError, OSError:
+        found = []
+    mine = next((d for d in found if not d.foreign), None)
+    usb = (taint.config().get("sync") or {}).get("usb")
+    was = isinstance(usb, dict) and usb.get("set_up") is True
+    state = "plugged" if mine else "unplugged" if was else "not_set_up"
+    return {
+        "state": state,
+        "label": str(mine.root) if mine else None,
+        "foreign": any(d.foreign for d in found),
+    }
+
+
+def _lan_row(me: str | None, names: dict[str, str]) -> dict:
+    from keepfold import devicekeys as dk
+    from keepfold.sync.lan import client, server
+
+    cfg, live = server.settings(), server.current()
+    window = live is not None and live.limits.window_open()
+    return {
+        "listen": cfg.listen,
+        "overlay": cfg.overlay,
+        "listening": live is not None,
+        "addresses": server.local_addresses(live.port) if live else [],
+        "window": {"label": dk.label(me), "left": round(live.limits.window_left())}
+        if live and window and me
+        else None,
+        "peers": [
+            {"name": names[k], "last_sync": p["last_ok"] or None}
+            for k, p in client.load_peers().items()
+            if k in names
+        ],
+    }
+
+
+def _ways(devs: list[dict], me: str | None, folder: Path | None, here: bool) -> dict:
+    """The row of each way, no key or address of a remote in it: a git remote is its host only."""
+    from keepfold.sync import drives, transports
+
+    remote = transports.settings()["git"]["remote"].strip()
+    try:
+        kind = drives.folder_kind(folder).kind if folder and here else "plain"
+    except OSError:
+        kind = "plain"
+    return {
+        "lan": _lan_row(me, {d["kid"]: d["name"] for d in devs}),
+        "usb": _usb_row(devs),
+        "folder": {"path": str(folder), "exists": here, "kind": kind} if folder else None,
+        "git": transports.remote_host(remote) if remote else None,
+    }
+
+
+def _last_round() -> dict | None:
+    """The last `sync_all` on this computer: {at (epoch seconds), ways that carried something,
+    problem: the first error, else the first warning, as {way, text, error}}."""
+    from keepfold.sync import engine, transports
+    from keepfold.sync.transports import Level
+
+    last = transports.last_result()
+    if last is None:
+        return None
+    try:
+        at = datetime.strptime(last["at"], engine.TIME_FORMAT).replace(tzinfo=UTC).timestamp()
+    except ValueError:
+        return None
+    lines = last["lines"]
+    bad = next((x for x in lines if x.level is Level.ERROR), None) or next(
+        (x for x in lines if x.level is Level.WARN), None
+    )
+    return {
+        "at": at,
+        "ways": list(dict.fromkeys(x.way for x in lines if x.level is Level.INFO)),
+        "problem": {"way": bad.way, "text": bad.text, "error": bad.level is Level.ERROR}
+        if bad
+        else None,
+    }
+
+
 class DevicesRoutes(AppHost):
     GET = {"/api/devices": "devices_view"}
     POST = {
@@ -52,6 +160,11 @@ class DevicesRoutes(AppHost):
         "/api/devices/challenge": "devices_challenge",
         "/api/devices/approve": "devices_approve",
         "/api/devices/revoke": "devices_revoke",
+        "/api/devices/sync-now": "devices_sync_now",
+        "/api/devices/lan": "devices_lan",
+        "/api/devices/lan/overlay": "devices_lan_overlay",
+        "/api/devices/lan/pair-window": "devices_lan_window",
+        "/api/devices/usb/setup": "devices_usb_setup",
         "/api/review/sync-copies": "review_sync_copies",
     }
 
@@ -71,6 +184,8 @@ class DevicesRoutes(AppHost):
             "folder": str(folder) if folder else None,
             "folder_exists": here,
             "enrolled": enrolled,
+            "ways": _ways(devs, me, folder, here) if enrolled else None,
+            "last_round": _last_round() if enrolled else None,
             "last_ok": (st.load(v)["last_ok"] or None) if enrolled else None,
             "devices": [
                 {
@@ -171,6 +286,95 @@ class DevicesRoutes(AppHost):
         v = self._vault()
         record = pairing.revoke(v, relay.folder_for(v.root, None), kid)
         return {"ok": True, "name": record["name"]}
+
+    @_refuse
+    def devices_sync_now(self, body: dict) -> dict:
+        """{}: one round over every way (`transports.sync_all`) as a job; `busy` while another job
+        runs. A refusal or an engine problem fails the job; a way that is not there is only a
+        line in the last round."""
+        from keepfold.sync import relay, transports
+
+        if relay.configured() is None:
+            raise ValueError("Sync is not set up on this computer.")
+        v = self._vault()
+
+        def run(job) -> dict:
+            if problems := transports.sync_all(v).problems:
+                raise RuntimeError("; ".join(problems))
+            return {"ok": True}
+
+        return self.jobs.start("Syncing your computers", "devices", run)
+
+    @_refuse
+    def devices_lan(self, body: dict) -> dict:
+        """{"on": bool}: `sync.lan.listen`, and the listener starts or stops with it. {ok,
+        listening}: not listening after an on means it could not start (Local model only is on, or
+        the port is taken)."""
+        from keepfold import devicekeys as dk
+        from keepfold.sync.lan import server
+
+        on, v = _bool(body, "on"), self._vault()
+        if on:
+            dk.enrolled_kid(v)
+        _lan_config(listen=on)
+        server.stop()
+        if on:
+            server.start_if_enabled(v)
+        return {"ok": True, "listening": server.current() is not None}
+
+    @_refuse
+    def devices_lan_overlay(self, body: dict) -> dict:
+        """{"on": bool}: `sync.lan.overlay` (Tailscale and WireGuard addresses). Only while the
+        listener switch is on; the listener restarts to read it."""
+        from keepfold.sync.lan import server
+
+        on, v = _bool(body, "on"), self._vault()
+        if not server.settings().listen:
+            raise ValueError("Turn on Same network first.")
+        _lan_config(overlay=on)
+        server.stop()
+        server.start_if_enabled(v)
+        return {"ok": True, "listening": server.current() is not None}
+
+    @_refuse
+    def devices_lan_window(self, body: dict) -> dict:
+        """{}: open the 10-minute pairing window of the listener. {ok, label: this computer's short
+        ID, left: seconds}."""
+        from keepfold import devicekeys as dk
+        from keepfold.sync.lan import server
+
+        live = server.current()
+        if live is None:
+            raise ValueError("Turn on Same network first.")
+        live.open_pair_window()
+        return {"ok": True, "label": dk.label(live.me), "left": round(live.limits.window_left())}
+
+    @_refuse
+    def devices_usb_setup(self, body: dict) -> dict:
+        """{"path": the drive or a folder on it}: make a Keepfold Sync folder there with the marker
+        (`keepfold sync usb setup`). A drive of another vault is refused."""
+        from keepfold import devicekeys as dk
+        from keepfold import taint
+        from keepfold.sync import drives, relay, transports
+
+        path = body.get("path")
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError("path must be the drive or a folder on it")
+        v = self._vault()
+        where = relay.check_folder(path, v.root)
+        _, family = transports.ensure_local_relay(v, dk.host_name())
+        try:
+            drives.setup_drive(where, family)
+        except ValueError as e:
+            raise ValueError(str(e)) from None
+
+        def mark(cfg: dict) -> dict:
+            sync = cfg.get("sync") if isinstance(cfg.get("sync"), dict) else {}
+            usb = sync.get("usb") if isinstance(sync.get("usb"), dict) else {}
+            return {"sync": {**sync, "usb": {**usb, "set_up": True}}}
+
+        taint.write_config(mark)
+        return {"ok": True, "label": str(where)}
 
     @_refuse
     def review_sync_copies(self, body: dict) -> dict:
