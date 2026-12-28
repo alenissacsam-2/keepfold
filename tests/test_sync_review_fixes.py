@@ -72,10 +72,11 @@ def test_a_bundle_header_to_alone_never_prunes(w):
     doc = json.loads(head[len(bundle.MAGIC) :])
     doc["to"] = []  # not signed: the hint can be rewritten by anyone with the folder
     path.write_bytes(bundle.MAGIC + json.dumps(doc).encode() + b"\n" + blob)
-    assert w.sync("a").pruned == 0 and relay.bundle_seqs(w.relay, kid_a) == [1]
+    r = w.sync("a")  # the edited bundle is mended by a catch-up (bundle 2), never pruned
+    assert r.pruned == 0 and r.sent == 1 and relay.bundle_seqs(w.relay, kid_a) == [1, 2]
 
 
-def test_a_skipped_bundle_that_a_later_one_names_is_reported(w):
+def test_a_bundle_hidden_by_the_header_hint_is_mended_not_stuck(w):
     kid_a = _kid(w, "a")
     with w.on("a"):
         edit(w.vault("a"), "note", "zebra", lambda t: t + "p\n")
@@ -87,9 +88,9 @@ def test_a_skipped_bundle_that_a_later_one_names_is_reported(w):
     path.write_bytes(bundle.MAGIC + json.dumps(doc).encode() + b"\n" + blob)
     with w.on("a"):
         edit(w.vault("a"), "note", "zebra", lambda t: t + "q\n")
-    w.sync("a")
+    w.sync("a")  # sees the edit and sends b a catch-up that chains from what b applied
     r = w.sync("b")
-    assert r.applied == 0 and "bundle_skipped" in r.problems[0]
+    assert r.applied >= 1 and not r.problems and r.waiting == 0
 
 
 @pytest.mark.parametrize("bad", [True, 1.0])
