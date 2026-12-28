@@ -119,10 +119,6 @@
   "src/keepfold/delta.py": {
    "positional_args": 1
   },
-  "src/keepfold/devicekeys.py": {
-   "cognitive": 1,
-   "nested_blocks": 1
-  },
   "src/keepfold/duplicates.py": {
    "positional_args": 1
   },

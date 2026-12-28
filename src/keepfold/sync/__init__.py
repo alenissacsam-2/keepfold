@@ -13,5 +13,6 @@ and `crashpoint` are its parts.
 
 Rules: the relay is never inside the vault and never holds it; a file from the relay is size
 capped and checked (signer, then signature) before it is decrypted; a copy of the device list
-is adopted only when it extends ours (`devicekeys.adopt_list`).
+is adopted when it extends ours, and a copy that grew apart from ours is merged
+(`devicekeys.adopt_list`).
 """
