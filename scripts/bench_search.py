@@ -178,10 +178,22 @@ def _page(root: Path, rel: str, fields: dict, body: str) -> None:
     p.write_text(f"---\n{fm}---\n{body}\n", encoding="utf-8", newline="\n")  # LF on every OS
 
 
+def _qphrase() -> dict[str, str]:
+    """X2.8 arm: KEEPFOLD_QPHRASE names the 2B's phrasings (scripts/exp_qphrase.py gen): {id: the
+    questions, one line}, appended to that page's body in this bench vault only."""
+    if not (f := os.environ.get("KEEPFOLD_QPHRASE")):
+        return {}
+    rows = [json.loads(x) for x in Path(f).read_text("utf-8").splitlines() if x.strip()]
+    return {r["id"]: " ".join(q for qs in r["q"].values() for q in qs) for r in rows}
+
+
 def make_vault(root: Path, docs: list[dict]) -> Index:
     """The corpus as vault pages, and the index over them."""
+    extra = _qphrase()
     for d in docs:
         head = f"# {d['title']}\n\n"
+        if d["id"] in extra:
+            d = {**d, "text": f"{d['text']}\n\nQuestions: {extra[d['id']]}"}
         if d["kind"] == "note":
             _page(
                 root,

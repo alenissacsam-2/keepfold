@@ -21,6 +21,9 @@
   "ee/keepfold_business/src/keepfold_business/store.py": {
    "positional_args": 2
   },
+  "scripts/bench_search.py": {
+   "long_module": 1
+  },
   "src/keepfold/agent_eval.py": {
    "cognitive": 1
   },
