@@ -620,7 +620,13 @@ def fill_later(index: Index, embed, dim: int) -> threading.Thread | None:
     pages and a near test's concepts, then by need), then the rest in that order, saved every
     FILL_SAVE_S, so the next search scores them. One thread per store at a time (None when one
     runs). It works on a copy of the index's page tables: the caller's refresh may change the
-    index meanwhile."""
+    index meanwhile. On battery it starts nothing (None): the next search asks again. The same
+    power rule as the night tick (`night.tick.POWER_KNOWN`, `browse.titles.plugged_in`)."""
+    from keepfold.browse import titles
+    from keepfold.night import tick
+
+    if tick.POWER_KNOWN and not titles.plugged_in():
+        return None
     key = vector_cache._mem_key(index.vault.root, presets.model_of(embed, dim))
     snap = copy.copy(index)
     snap._notes, snap._ids, snap._stats = dict(index._notes), dict(index._ids), dict(index._stats)
