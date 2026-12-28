@@ -370,7 +370,7 @@ read zero-hit questions, which score only Empty. The script is at commit dd8ab26
 Pre-registered in [prereg/E-TIME.md](prereg/E-TIME.md) (7b13b608, note 14505fb6) before any arm was
 scored. Arms B, C, D were added in fb3382ea behind `query.TIME_ARM` (default A) and are removed again
 (see Removal below). Runs: 2aa4f160 (`--half`) and 90a97b99 (`--noans`); the arm runs were made with
-`--time` from those commits. Scorer: [scripts/bench_etime_score.py](../../scripts/bench_etime_score.py).
+`--time` from those commits. Scorer: `scripts/bench_etime_score.py`, in commit 290828ca9.
 Fast (`bge-small`) only; no Best; no MemLife.
 
 **Status: scored, all three arms fail.** The LongMemEval temporal line fails for B, C and D. The MemLife
@@ -435,7 +435,7 @@ Removal (the commits are the record):
 - fb3382ea: the arms B, C and D and the `--time` flag. Removed by the commit "E-TIME: remove arms B, C, D" (this section's
   update rides in the same commit).
 - Kept: `--half` (2aa4f160) and `--noans` (90a97b99) in `scripts/bench_longmemeval.py`, the scorer
-  `scripts/bench_etime_score.py`, the prereg. The run files (dev, held and noans for A, C, D and B) are
+  `scripts/bench_etime_score.py` (commit 290828ca9), the prereg. The run files (dev, held and noans for A, C, D and B) are
   session files outside the repo, not tracked.
 - `index_store/consts.py` `FOLDS_SAME` gains the stamp `6da4762de5b28765` (the stamp with the arms);
   `tests/test_folds_stamp.py` records `6a467bce86d79d05` and AST `42784edec81943ce`. Derived rows do not change.
