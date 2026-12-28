@@ -46,6 +46,21 @@ jobs:
         if: runner.os == 'Linux'
       - run: uv run pytest -n auto --dist loadgroup -m "not slow" -q
 
+  # the Business edition's tests (ee/keepfold_business) sit outside the core's testpaths, so the
+  # test job never runs them. Linux only, to keep the cost low; 58 min measured locally at -n 4
+  # on a busy machine (Idle priority), so 2x headroom.
+  business:
+    name: business tests (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --locked --all-packages
+      - run: uv run pytest ee/keepfold_business/tests -n auto --dist loadgroup -m "not slow" -q
+
   # the committed build of web/ (src/keepfold/assets/web, shipped in the wheel) must be exactly what
   # the source makes: fixed pins, no install scripts, no cache, no secrets, read-only token
   web:
