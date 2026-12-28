@@ -2,6 +2,8 @@
 (one self-rated card, written as a `grade` event through keepfold_grade's own path). Made-up
 vaults only (tests/fixtures/vault_mini)."""
 
+import http.client
+import json
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,6 +17,24 @@ from keepfold.vault import Vault
 FIXTURES = Path(__file__).parent / "fixtures"
 LONG_AGO = timedelta(days=9)
 HOSTILE = "Why [two pointers](http://evil.test/x) work? ![x](http://evil.test/p.png) <b>now</b>"
+
+
+def _refused_length_alone(app, body: dict) -> int:
+    """The status of a POST whose declared length is over the cap. Only the headers are
+    sent: the server refuses on the length and closes without reading the body, and a
+    client still sending that body gets a reset (macOS CI), so the body is not sent."""
+    data = json.dumps(body).encode()
+    c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
+    c.putrequest("POST", "/api/study/review", skip_host=True)
+    c.putheader("Host", f"127.0.0.1:{app.port}")
+    c.putheader("X-Keepfold-Token", app.token)
+    c.putheader("Content-Type", "application/json")
+    c.putheader("Content-Length", str(len(data)))
+    c.endheaders()
+    r = c.getresponse()
+    r.read()
+    c.close()
+    return r.status
 
 
 def _event(log: EventLog, kind: str, concept: str, ago: timedelta, **fields) -> None:
@@ -163,6 +183,6 @@ def test_the_key_the_origin_and_the_size_are_checked_as_everywhere(root, served)
     assert call(served, "POST", "/api/study/review", body, token=False)[0] == 401
     assert call(served, "POST", "/api/study/review", body, token="wrong")[0] == 401
     assert call(served, "POST", "/api/study/review", body, origin="http://evil.test")[0] == 403
-    assert call(served, "POST", "/api/study/review", {**body, "pad": "x" * 70_000})[0] == 413
+    assert _refused_length_alone(served, {**body, "pad": "x" * 70_000}) == 413
     assert call(served, "POST", "/api/study/review", body, ctype="text/plain")[0] == 415
     assert _ids(root) == before
