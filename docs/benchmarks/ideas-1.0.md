@@ -853,3 +853,32 @@ the 1 to 2 sampled losses where the winner holds clearly fewer terms than the go
 phonetic-only golds): about +0.005 nDCG@10 at 10k, well under the 0.03 lost. Not worth building for
 this alone; the loss is ordinary lexical competition at scale. Limits: FLORES is news and travel prose, not study notes; the held-term
 counts are rough; no per-question significance test; Chinese notes count whitespace words (about 250 per note).
+
+## L36 (X8.11): does `_risk_boost` cut the expected recall loss? PASS on the fixture, with a caveat
+
+Pre-registration: `docs/benchmarks/prereg/L36.md` (commit `fda8ae28`, before any score). Script:
+`scripts/exp_l36_student.py` (200 seeded fixture students, 30 concepts, 80 days, true exponential
+forgetting with stability growth, late reviews from skipped days; about 20 s, offline). No product
+code changed.
+
+Decisive: the current `_risk` (reading the real `_risk_boost`) beats no boost by +0.276
+exam-weighted expected recall at the exam day (bar >= +0.01, 2.5th percentile +0.262, paired
+bootstrap 10,000 draws, seed 0). PASS.
+
+| Arm | Exam-weighted recall | Unweighted mean recall |
+|---|---|---|
+| A current `_risk` with `_risk_boost` | 0.362 | 0.116 |
+| B no boost (1 - recall estimate) | 0.086 | 0.087 |
+| C overdue days (due-date order) | 0.185 | 0.188 |
+
+- A - B: +0.276 exam-weighted, +0.028 unweighted. A - C: +0.177 exam-weighted, -0.072 unweighted
+  (reported, no bar).
+- Caveat 1: the fixture student is overloaded (3 reviews a day for 30 concepts), so absolute
+  recall is low. An exploratory run (not pre-registered) at 6 a day gave A 0.654, B 0.352, C 0.486
+  exam-weighted: same ordering.
+- Caveat 2: the boost only touches the exam concepts, so the exam-weighted metric favours it by
+  construction; the unweighted column shows the price (A loses to plain overdue order, C, by 0.072
+  on all concepts). Ranking by 1 - recall alone is the worst arm because it chases the concepts
+  already lost.
+- Caveat 3: the planner's stability estimate is the truth times lognormal noise (sigma 0.4); a
+  real FSRS fit is not modelled.
