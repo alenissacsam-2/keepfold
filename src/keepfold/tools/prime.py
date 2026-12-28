@@ -10,6 +10,7 @@ in a fixed order and each step reads what the earlier ones left.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -120,7 +121,8 @@ def _new_ground(core, xr: dict, chat: str | None) -> bool:
 
 def _touched_ids(e: dict) -> list:
     """The page ids one event names: the page of a `change`, the ids of a `touch` log."""
-    p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
+    payload = e.get("payload")
+    p = payload if isinstance(payload, dict) else {}
     c = p.get("change") if e.get("kind") == "change" else None
     if isinstance(c, dict):
         return [c.get("id")]
@@ -142,7 +144,7 @@ def _xray_extra(settle: tuple, chat: str | None, xr: dict) -> dict:
     }
 
 
-def _cache_hit(core, got: tuple, notes: dict) -> tuple[list[str], dict, list[dict]]:
+def _cache_hit(core, got: tuple, notes: Mapping[str, dict]) -> tuple[list[str], dict, list[dict]]:
     """A prime the brain's cache holds: a hit skips only the computation, so the exposures the
     miss made (a visit or an outside page served exposes the session) are made again."""
     parts, xr, hits, seen = got

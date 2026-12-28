@@ -6,7 +6,7 @@ lists and, for a vault, nothing else; out: states, never written anywhere."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
 from keepfold import events as _events
@@ -29,7 +29,7 @@ __all__ = (
 def fold(
     events: Iterable[dict],
     today: str,
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
     high_retention: set[str] | None = None,
     version: int = FOLD_VERSION,
 ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
@@ -49,7 +49,7 @@ def fold(
 def fold_last_questions(
     events: Iterable[dict],
     today: str,
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
     high_retention: set[str] | None = None,
 ) -> tuple[dict[str, ConceptState], dict[str, MistakeState], dict[str, str]]:
     """`fold`, and the last question asked on each concept (what `cached.last_questions` reads)."""
@@ -76,7 +76,7 @@ def _replayed(events: Iterable[dict], problem_concepts, version: int) -> _Acc:
 def mistakes_as_of(
     events: Iterable[dict],
     day: str,
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
 ) -> dict[str, MistakeState]:
     """`fold(old, day, ...)[1]` for old = the events whose day is not after `day` (a missing day
     reads as before it): the mistakes as the log stood then, a later void, remap or regrade not
@@ -116,7 +116,7 @@ def predicted_p(
     events: Iterable[dict],
     concept: str,
     now: datetime,
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
 ) -> float:
     """Retrievability of the same FSRS-6 card `fold` builds (unjittered) from the days before
     `now`'s local day; 0.5 with no reviews. Today's items are left out: they follow feedback, so
@@ -139,7 +139,7 @@ def predicted_p(
 
 def calibration(
     events: Iterable[dict],
-    problem_concepts: dict[str, str | list[str]] | None = None,
+    problem_concepts: Mapping[str, str | list[str]] | None = None,
 ) -> dict[str, tuple[int, int]]:
     """state -> (concept-days, passes): for each local day with a graded primary item on a
     concept, its state from the events before that day, and whether the day's first item was

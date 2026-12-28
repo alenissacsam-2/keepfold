@@ -132,7 +132,7 @@ class RecallTools(ToolHost):
         call = _Recall(query, limit, hops, check, chats, since, until, source)
         call.sentences = self._check_sentences(query) if check else []
         call.explicit = not check and as_of is not None  # as_of beats the question's range
-        call.held_day = self._as_of_range(as_of) if call.explicit else None
+        call.held_day = self._as_of_range(as_of) if as_of is not None and call.explicit else None
         self._refresh_index()
         # a date, an order or a service in the words filters and sorts (keepfold.query); a
         # check is the user's own text, never a search question
@@ -323,7 +323,7 @@ class RecallTools(ToolHost):
         )
 
         for h, row in zip(call.hits[:EVIDENCE], out["hits"], strict=False):
-            n = self.index._notes[h["id"]]
+            n: dict[str, Any] = self.index._notes[h["id"]]
             if (body := self._passage_body(h["id"])) != n["body"]:
                 n = {**n, "body": body}
             row["at"], text = semantic.passage(n, h.get("at", 0), call.query)

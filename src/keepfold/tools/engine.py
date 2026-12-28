@@ -8,8 +8,10 @@ import gc
 import itertools
 import threading
 import time
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 from keepfold import (
     access,
@@ -253,8 +255,8 @@ class Engine:
     def _put_in_space(self, kind: str, nid: str) -> None:
         """Put the page just created in the first space of the app limited to some spaces that
         made it; nothing for the owner's clicks or an app no rule names."""
-        if self._narrowed():
-            self.vault.set_space(kind, nid, spaces.first(self.vault, self.sessions.client))
+        if self._narrowed() and (space := spaces.first(self.vault, self.sessions.client)):
+            self.vault.set_space(kind, nid, space)
 
     def _narrowed(self) -> bool:
         """Is this MCP client narrowed to some spaces (keepfold.spaces)? Never the owner's own
@@ -380,10 +382,10 @@ class Engine:
                 self._bind_session(perm, label)
             self.catalog = Catalog.load(self.vault)
             marked = self._is_keyed_write(name, kwargs, key)
-            if marked and (replay := self._keyed(key, label)) is not None:
+            if marked and key is not None and (replay := self._keyed(key, label)) is not None:
                 return replay
             out = fn(**kwargs)
-            if marked and "error" not in out:  # the key outlives a restart
+            if marked and key is not None and "error" not in out:  # the key outlives a restart
                 self._record_keyed(label, out, key)
             self._expose_and_lease(name, kwargs)
         except VaultError as e:
@@ -434,6 +436,13 @@ class Engine:
             self._reset()
         self.session = s
 
+    @property
+    def live_session(self) -> session_mod.Session:
+        """The session this call runs in: `_bind_session` set it before any tool body runs."""
+        if self.session is None:  # never: the call wrapper binds first
+            raise RuntimeError("no session is bound to this call")
+        return self.session
+
     @staticmethod
     def _is_keyed_write(name: str, kwargs: dict, key: str | None) -> bool:
         """A file-writing call sent with a `key`: a repeat of that key returns the first result."""
@@ -469,7 +478,7 @@ class Engine:
         out = {"error": e.code, "message": str(e)}
         if e.code == "unknown_concept":  # where a new concept can go (dogfood r4 #10)
             out["message"] += " " + self.catalog.area_hint()
-        if getattr(e, "did_you_mean", None):
+        if e.did_you_mean:
             out["did_you_mean"] = list(e.did_you_mean)
         out["next"] = ERROR_NEXT.get(e.code, "Fix the call as the message says and retry.")
         return out
@@ -691,7 +700,7 @@ class Engine:
         predicted_p: float | None = None,
         source: str = "tutor",
     ) -> dict:
-        s = self.session
+        s = self.live_session
         return self.log.append(
             session=s.id,
             kind=kind,
@@ -705,7 +714,7 @@ class Engine:
         )
 
     def _grader(self) -> dict:
-        return {"client": self.sessions.client or "unknown", "model": self.session.model}
+        return {"client": self.sessions.client or "unknown", "model": self.live_session.model}
 
     def _next(self, default: str) -> str:
         if self._core_only():
@@ -781,7 +790,7 @@ class Engine:
         return list(self.log.iter_events())
 
     @staticmethod
-    def _state(states: dict, cid: str) -> str:
+    def _state(states: Mapping[str, Any], cid: str) -> str:
         st = states.get(cid)
         return st.state if st else "not_started"
 

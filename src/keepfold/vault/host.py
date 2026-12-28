@@ -3,8 +3,8 @@
 `Vault` is five mixins plus the state and the path helpers in `handle.py`. `VaultHost` declares
 what the mixins take from `Vault` itself (`root`, the lock fields, `KIND_DIRS`, `path_for`, ...),
 and the other names type a mixin as the ones it calls: write -> txn -> lock and pending. A call
-the other way (lock -> txn's `_recover`, txn -> write's `_remove`) is not declared. At run time
-every name here is `object`: bases and attributes do not change.
+the other way (lock -> txn's `_recover`, txn -> write's `_remove`) is declared on `_VaultState`.
+At run time every name here is `object`: bases and attributes do not change.
 """
 
 from __future__ import annotations
@@ -35,6 +35,8 @@ if TYPE_CHECKING:
         def _track(self, path: Path) -> None: ...
         def cache_folder(self) -> Path: ...
         def state_folder(self) -> Path | None: ...
+        def _recover(self) -> None: ...  # TxnMixin, called by `lock`
+        def _remove(self, path: Path) -> bool: ...  # WriteMixin, called by Txn's rollback
 
     class _LockAndPending(PendingMixin, LockMixin):
         """Txn uses both."""

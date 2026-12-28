@@ -8,6 +8,7 @@ import re
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from ruamel.yaml.comments import CommentedMap
 
@@ -28,6 +29,9 @@ from .schema import (
     check_minute,
 )
 from .secret_scan import scan_secrets
+
+if TYPE_CHECKING:
+    from .handle import Vault
 
 log = logging.getLogger(__package__)
 
@@ -88,6 +92,8 @@ class WriteMixin(WriteHost):
         seams.check(self.root, "write")
 
         def unchanged() -> bool:
+            if expect is None:  # never called then: `guard` is None below
+                return True
             st = path.stat()
             return (st.st_mtime_ns, st.st_size) == (expect.st_mtime_ns, expect.st_size)
 
@@ -332,7 +338,9 @@ class WriteMixin(WriteHost):
 
         with self.lock():
             if not self.path_for("journal", day).is_file():
-                up = journal_up(self, day)  # Obsidian's graph: day -> month -> topic map
+                up = journal_up(
+                    cast("Vault", self), day
+                )  # only Vault mixes this class in  # Obsidian's graph: day -> month -> topic map
                 self.create_note(
                     "journal",
                     day,

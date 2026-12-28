@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import zip_longest
 from typing import Any
 
@@ -135,6 +135,11 @@ def resurfaced_idea(core, p: Pick) -> dict | None:
     return None
 
 
+def _unattributed(_id: str) -> str:
+    """`Pick.og` until `search` sets it."""
+    return origin.YOU
+
+
 @dataclass
 class Pick:
     """What `_prime_select` hands from one block to the next: the blocks so far, the budget left
@@ -149,16 +154,18 @@ class Pick:
     left: list[int]  # [characters left], shared with `put`
     put: Callable
     quiet: Any = None
-    hits: list[dict] | None = None
+    hits: list[dict] = field(default_factory=list)
     hub: str | None = None
-    said: dict | None = None  # recall hit id -> its summary or title
-    notes: dict | None = None  # the index's pages: no private or hidden one
-    og: Callable | None = None  # page id -> who wrote it
-    books: list[str] | None = None  # the playbook ids already served
-    shown: set[str] | None = None  # ids a block above served: out of Related and Lately
+    said: dict = field(default_factory=dict)  # recall hit id -> its summary or title
+    notes: dict = field(default_factory=dict)  # the index's pages: no private or hidden one
+    og: Callable[[str], str] = _unattributed  # page id -> who wrote it
+    books: list[str] = field(default_factory=list)  # the playbook ids already served
+    shown: set[str] = field(
+        default_factory=set
+    )  # ids a block above served: out of Related and Lately
     q: Any = None  # what a date, an order or a service in the prompt asks for
     today: str = ""  # the local day, for a decision's missed review
-    arms: dict | None = None  # page id -> how the search found it (a hit's `match`)
+    arms: dict = field(default_factory=dict)  # page id -> how the search found it (a hit's `match`)
     view: Any = None  # the one read of the log `start` made (its events are `evs`)
     toolkit_room: int = 0  # kept from the start for the toolkit block; `put_toolkit` returns it
 

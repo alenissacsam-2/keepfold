@@ -7,7 +7,7 @@ that needs it."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -143,7 +143,7 @@ class _Items:
     one event into its `_Item`; `_items` runs a whole list through it, the levels accumulator
     one event at a time."""
 
-    def __init__(self, problem_concepts: dict[str, str | list[str]] | None = None):
+    def __init__(self, problem_concepts: Mapping[str, str | list[str]] | None = None):
         self.problems = problem_concepts or {}
         self.remap: dict[str, str] = {}  # ref -> object, last one wins
         self.asks: dict[str, dict] = {}  # ask id -> its _ASK_KEYS fields
@@ -324,7 +324,9 @@ def shared() -> dict | None:
 
 
 def _stream(
-    events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None, share: bool = True
+    events: Iterable[dict],
+    problem_concepts: Mapping[str, str | list[str]] | None,
+    share: bool = True,
 ) -> tuple[list[dict], list[_Item | None], _Items]:
     """The placed events, each one's `_Item` (None when it is not evidence) and the `_Items`
     state after the last one. Shared inside `sharing()` while the events are the same objects."""
@@ -352,7 +354,7 @@ def _stream(
 
 def _items(
     events: Iterable[dict],
-    problem_concepts: dict[str, str | list[str]] | None,
+    problem_concepts: Mapping[str, str | list[str]] | None,
 ) -> Iterator[_Item]:
     """Apply void, regrade and remap, resolve each event's concept, and pull out its verdict."""
     return (it for it in _stream(events, problem_concepts)[1] if it is not None)

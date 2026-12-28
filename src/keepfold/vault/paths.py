@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import tempfile
-from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from .errors import invalid
 
@@ -78,7 +78,7 @@ def relative_in(root: Path, value: object) -> Path | None:
     return path if inside(root, path) else None
 
 
-def sqlite_ro_uri(p: PurePath) -> str:
+def sqlite_ro_uri(p: Path) -> str:
     """A read-only SQLite URI for `p`. SQLite rejects a URI authority, so a UNC path (a share,
     or a mapped drive after resolve()) keeps an empty one: file:////server/share/..."""
     u = p.as_uri()

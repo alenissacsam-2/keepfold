@@ -595,7 +595,7 @@ class StudyTools(ToolHost):
             return self._quiz_result(items, concept, key)
         if learner_answer is None:
             raise invalid("learner_answer is required (or items for a batch).")
-        items = self._bisect_items(item_id, concept, also) if flags.study_bisect() else None
+        covered = self._bisect_items(item_id, concept, also) if flags.study_bisect() else None
         fields, answer_key, problem_ref = self._graded_item(
             item_id,
             concept=concept,
@@ -626,8 +626,8 @@ class StudyTools(ToolHost):
         ev = self._append("grade", fields, key, predicted_p=p)
         out |= self._released(problem_ref)
         res = self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
-        if items and self.session.mode != "mock":
-            self._bisect_step(res, items, ev["verdict"])
+        if covered and self.live_session.mode != "mock":
+            self._bisect_step(res, covered, ev["verdict"])
         return res
 
     def _bisect_items(self, item_id, concept, also) -> list[str]:
@@ -653,12 +653,12 @@ class StudyTools(ToolHost):
         if b.culprit:
             out["bisect_culprit"] = b.culprit
             out["next"] += f" Weak concept found by probing: {b.culprit}. Teach it, then re-test."
-        else:
-            first, *rest = b.probe
-            out["bisect_probe"] = b.probe
+        elif (probe := b.probe) is not None:  # no culprit yet, so the next probe is set
+            first, *rest = probe
+            out["bisect_probe"] = probe
             out["next"] += (
                 f" Several concepts sat behind this miss. Ask one short probe over only "
-                f"{', '.join(b.probe)} (keepfold_ask concept={first}"
+                f"{', '.join(probe)} (keepfold_ask concept={first}"
                 f"{', also=' + str(rest) if rest else ''}), then grade it."
             )
 
@@ -726,7 +726,7 @@ class StudyTools(ToolHost):
         }
         if ev.get("model_verdict"):
             out["verdict"] = ev["verdict"]
-        out["next"] = self._next(_grade_next(self.session.mode, ev["verdict"], unnamed_miss))
+        out["next"] = self._next(_grade_next(self.live_session.mode, ev["verdict"], unnamed_miss))
         if out.get("similar_mistakes"):
             out["next"] += (
                 f" Similar mistakes exist ({', '.join(out['similar_mistakes'])}); "
@@ -793,7 +793,7 @@ class StudyTools(ToolHost):
             for c in dict.fromkeys(_concept_id(f) for f in batch)
         ]
         right = sum(f["verdict"] == "correct" for f in batch)
-        mode = self.session.mode
+        mode = self.live_session.mode
         if (
             mode != "mock"
             and not self.asked_confidence  # how sure: asked on 2 mock phases only

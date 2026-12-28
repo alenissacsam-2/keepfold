@@ -285,13 +285,13 @@ class Served(EngineHost):
         since = (datetime.now(UTC) - timedelta(seconds=CHAT_IDLE)).strftime(xray.TS)
         rows = xray.rows(self.vault, since)
         served = reconsolidate.served_ids(rows, self.sessions.client, cid)
-        return cid or self.session.id, served | self._chat_served.get(cid, set())
+        return cid or self.live_session.id, served | self._chat_served.get(cid, set())
 
     def _matched(self) -> list[str]:
         """The concepts this session touched or logged: a new concept's area comes from them."""
         return sorted(
             c
-            for c in {*self.session.touched, *self.touched}
+            for c in {*self.live_session.touched, *self.touched}
             if getattr(self.catalog.entries.get(c), "kind", None) == "concept"
         )
 
@@ -323,14 +323,14 @@ class Served(EngineHost):
                 if e.code != "unknown_concept":
                     raise
                 clean = safety_net.clean_name(name)
-                if clean is None or self.session.mode == "review":
+                if clean is None or self.live_session.mode == "review":
                     out.append((name, None, False))
                     continue
                 linker = linker or safety_net.Linker(
                     self.vault, self.catalog, self.index, hide, semantic._embedder
                 )
                 cid, made = linker.link(clean, matched, text, parent, weak=weak_why)
-            if made:
+            if made and cid is not None:  # a created concept always has its id
                 self._put_in_space("concept", cid)  # a concept a log made is in the app's space
                 self.sessions.note(
                     "added",

@@ -283,7 +283,7 @@ class FindTools(ToolHost):
         cap = TIMELINE_MAX if limit is None else max(1, min(TIMELINE_MAX, int(limit)))
         idx = self.index
         aid = self._timeline_anchor((query or "").strip())
-        if aid not in idx._notes:  # a page this client may not see answers as no anchor
+        if aid is None or aid not in idx._notes:  # a page this client may not see: no anchor
             return {
                 **_find_out([]),
                 "next": self._next(
@@ -302,7 +302,9 @@ class FindTools(ToolHost):
                 ),
             }
         lo, hi = _timeline_window(day, since, until)
-        rows = self._timeline_rows(aid, day or since, (lo, hi), source=source, cap=cap, paths=paths)
+        rows = self._timeline_rows(
+            aid, day or since or "", (lo, hi), source=source, cap=cap, paths=paths
+        )
         return self._timeline_result(aid, rows, lo, hi)
 
     def _timeline_anchor(self, words: str) -> str | None:

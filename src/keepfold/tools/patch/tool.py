@@ -188,6 +188,7 @@ class PatchTool(ToolHost):
         until: str | None = None,
         supersedes: list[str] | None = None,
         ctx: Context | None = None,
+        # ty: ignore[invalid-parameter-default] -- `Resolve` fills `click` per call; None is a placeholder
         click: Annotated[ElicitationResult[_Yes], Resolve(_ask_click)] = None,
         ids: list[str] | None = None,
     ) -> dict[str, Any]:
@@ -306,7 +307,7 @@ class PatchTool(ToolHost):
         outside text may not change them (no me/ page takes set_field)."""
         if (
             call.kind == "me"
-            and self.session.exposed
+            and self.live_session.exposed
             and not self.app_clicks
             and call.op in ("append_to_section", "revise", "retire")
             and call.nid in ("teaching-contract", "profile")
@@ -845,5 +846,5 @@ class PatchTool(ToolHost):
         if call.sup:  # explicit pairs, shown alike
             change["supersedes"] = call.sup
         if call.update or call.sup:
-            olds = [call.update["id"]] if call.update else [s["claim"] for s in call.sup]
+            olds = [call.update["id"]] if call.update else [s["claim"] for s in call.sup or ()]
             change.update(self._rests(call.nid, olds, call.text.removeprefix("- ")))

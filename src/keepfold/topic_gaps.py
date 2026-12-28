@@ -9,7 +9,8 @@ escapes it. Pure."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from keepfold import render
 
@@ -19,7 +20,13 @@ SAYS = "Not shown yet. Ask the user about these before you assume anything:"
 MAX = 4  # concepts with a gap per call
 
 
-def of(cid: str, states: dict, catalog, notes: dict, sees: Callable[[str], bool]) -> list[str]:
+def of(
+    cid: str,
+    states: Mapping[str, Any],
+    catalog,
+    notes: Mapping[str, dict],
+    sees: Callable[[str], bool],
+) -> list[str]:
     """The gaps of concept `cid`, in words: asked and never answered, prerequisites never passed
     (those `sees` may see) and no summary on its page."""
     st, out = states.get(cid), []
@@ -40,7 +47,11 @@ def of(cid: str, states: dict, catalog, notes: dict, sees: Callable[[str], bool]
 
 
 def lines(
-    ids: list[str], states: dict, catalog, notes: dict, sees: Callable[[str], bool]
+    ids: list[str],
+    states: Mapping[str, Any],
+    catalog,
+    notes: Mapping[str, dict],
+    sees: Callable[[str], bool],
 ) -> list[str]:
     """`- [[id]] title: gap; gap` for each of up to MAX concepts of `ids` that has a gap."""
     out = []

@@ -274,6 +274,14 @@ def _check_options(fields: dict) -> None:
         raise invalid("chosen must be one of options (and needs options).")
 
 
+def _review_day(decided_on: str) -> str:
+    """The day a decision made on `decided_on` is followed up, REVIEW_DAYS later."""
+    day = loops.parse_day(decided_on)
+    if day is None:  # the caller checked the date, so it parses
+        raise invalid("date must be a date like 2026-11-30.")
+    return (day + timedelta(days=loops.REVIEW_DAYS)).isoformat()
+
+
 def _check_series(fields: dict) -> None:
     """A note's or resource's `series` reads `<name>, N of M` (lecture 3 of 12), 1 <= N <= M."""
     if "series" in fields and series_parts(fields["series"]) is None:
@@ -328,7 +336,13 @@ class AddTools(SyllabusTools):
         else:  # a page added after the chat read outside text says so (`exposed`)
             left += _fold_assessment_kind(kind, fields)
             nid = self._add_note(
-                kind, title, parent, fields, force, raw_text=raw_text, exposed=self.session.exposed
+                kind,
+                title,
+                parent,
+                fields,
+                force,
+                raw_text=raw_text,
+                exposed=self.live_session.exposed,
             )
         return self._added(kind, nid, title, fields, left)
 
@@ -349,7 +363,7 @@ class AddTools(SyllabusTools):
         track of that title."""
         if kind != "track":
             raise invalid("syllabus is only for kind track.")
-        if self.session.mode == "review":
+        if self.live_session.mode == "review":
             raise VaultError(
                 "read_only_mode",
                 "Review mode cannot add a track; note it and add it in a learn session.",
@@ -408,7 +422,7 @@ class AddTools(SyllabusTools):
         self, kind: str, title: str, parent: str | None, fields: dict, *, force: bool, areas
     ) -> str:
         """A domain, area or concept, through the catalog (only a concept takes areas)."""
-        if self.session.mode == "review":
+        if self.live_session.mode == "review":
             raise VaultError(
                 "read_only_mode",
                 f"Review mode cannot add a {kind}; note it and add it in a learn session.",
@@ -493,7 +507,7 @@ class AddTools(SyllabusTools):
             raise invalid("A handoff takes only title (its text), fields.scope and fields.to.")
         # fail closed: another app would read the note, so outside text or private browsing
         # must not be able to write one
-        if self.session.exposed:
+        if self.live_session.exposed:
             raise VaultError(
                 "refused_exposed",
                 "This chat has read outside text (a source, a "
@@ -836,8 +850,7 @@ class AddTools(SyllabusTools):
         fields = _checked_cues(fields)  # only a loop or decision may hold `cues` (ADD_FIELDS)
         if kind == "decision":  # follow up REVIEW_DAYS after the decision
             _check_options(fields)
-            review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)
-            fields.setdefault("review_on", review_day.isoformat())
+            fields.setdefault("review_on", _review_day(fields["date"]))
         _check_series(fields)
         _link_forms(fields)
         if fields.get("source") is not None:
