@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import random
-import sys
 import tempfile
 from pathlib import Path
 
-import bench_search as bs
 import bench_scale_vault as sv
+import bench_search as bs
+
 from keepfold import semantic
 
 SIZES = (2000, 5000, 10000)
@@ -50,7 +49,7 @@ def distractors(docs: list[dict], n: int, arm: str, seed: int = 0) -> list[dict]
     return out
 
 
-def measure(key: str, arm: str, size: int, docs, qs, negs) -> dict:
+def measure(key: str, arm: str, size: int, *, docs, qs, negs) -> dict:
     name = bs.MODELS[key]["name"]
     with tempfile.TemporaryDirectory(prefix="keepfold-x215-", ignore_cleanup_errors=True) as tmp:
         idx = bs.make_vault(Path(tmp) / "v", docs + distractors(docs, size - len(docs), arm))
@@ -62,7 +61,7 @@ def measure(key: str, arm: str, size: int, docs, qs, negs) -> dict:
         rows = bs.run(idx, qs, embed, **kw)
         neg = bs.run(idx, negs, embed, **kw)
         semantic.release()
-    sc = [(bs.scores(r["got"], q["rel"]), r, q) for r, q in zip(rows, qs)]
+    sc = [(bs.scores(r["got"], q["rel"]), r, q) for r, q in zip(rows, qs, strict=True)]
     n = len(sc)
     return {
         "model": key,
@@ -84,13 +83,17 @@ def main() -> None:
     ap.add_argument("--sizes", default=",".join(map(str, SIZES)))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    docs, qs, negs = bs.load("docs.jsonl"), bs.load("questions.jsonl"), bs.load("negatives-5dec.jsonl")
+    docs, qs, negs = (
+        bs.load("docs.jsonl"),
+        bs.load("questions.jsonl"),
+        bs.load("negatives-5dec.jsonl"),
+    )
     qs = [q for q in qs if q["rel"]]
     out = Path(a.out)
     for key in a.models.split(","):
         for arm in a.arms.split(","):
             for size in map(int, a.sizes.split(",")):
-                r = measure(key, arm, size, docs, qs, negs)
+                r = measure(key, arm, size, docs=docs, qs=qs, negs=negs)
                 print(json.dumps(r), flush=True)
                 with out.open("a", encoding="utf-8", newline="\n") as f:
                     f.write(json.dumps(r) + "\n")
