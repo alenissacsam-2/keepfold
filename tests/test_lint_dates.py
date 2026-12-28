@@ -1,6 +1,7 @@
 """E2.13: the STN date-conflict lint. Synthetic notes only (tests/fixtures/dates_stn.jsonl)."""
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -58,3 +59,23 @@ def test_the_finding_is_off_by_default(root):
     _note(root, "notes", "one", {"title": "One"}, "The exam is on 2026-03-10.\n")
     _note(root, "notes", "two", {"title": "Two"}, "The exam is on 2026-03-12.\n")
     assert not [f for f in lint_report(Vault(root))[0] if f["kind"] == "date_conflict"]
+
+
+def test_a_huge_whitespace_run_or_a_long_chain_is_bounded():
+    """SECREV6 L5: three regexes were quadratic on a whitespace run, and a chain of clauses made
+    Bellman-Ford V x E; a note is untrusted text."""
+    t = time.perf_counter()
+    assert conflicts([("a", "x" + " " * 200_000 + "y 1")]) == []
+    chain = " ".join(f"E{i} is 1 day after E{i + 1}." for i in range(5000))
+    assert conflicts([("b", chain)]) == []
+    wide = [(f"p{i}", f"E{i} is 1 day after E{i + 1}.") for i in range(1500)]
+    wide.append(("q", "E1500 is 1 day after E0."))  # a real cycle, in a group too big to search
+    assert conflicts(wide) == []
+    assert time.perf_counter() - t < 1.5
+
+
+def test_a_conflict_inside_the_bounds_is_still_found():
+    both = "Launch is 2026-03-10. Launch is 2026-03-12."
+    assert conflicts([("a", " ".join(["Fill 1 is 1 day after Fill 2."] * 20) + " " + both)]) == [
+        ("a",)
+    ]

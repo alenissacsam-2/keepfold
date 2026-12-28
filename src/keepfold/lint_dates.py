@@ -13,12 +13,22 @@ day with `Written on <date>.`, which then anchors "tomorrow" and the like.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date
 
 from keepfold.dates import _when
+
+log = logging.getLogger(__name__)
+
+# Bounds on what a note body can cost (it is untrusted text): a clause longer than MAX_CLAUSE
+# characters is no statement, a page gives its first MAX_EDGES edges, and a group of more than
+# MAX_NODES nodes is not searched for a cycle (V rounds over E edges).
+MAX_CLAUSE = 300
+MAX_EDGES = 200
+MAX_NODES = 1000
 
 _SENT = re.compile(r"(?<=\.)\s+|[\n;]+")
 _WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
@@ -125,20 +135,24 @@ def statements(page: str, body: str) -> list[tuple]:
     """The edges `(u, v, w, page)` one note's body gives: `day(v) - day(u) <= w`."""
     if not _HINT.search(body):
         return []
-    sents = [s.strip() for s in _SENT.split(body) if s.strip()]
+    sents = [c for s in _SENT.split(body) if (c := " ".join(s.split()))]  # one space per run
     anchors = [d[0] for s in sents if (m := _ANCHOR.match(s)) and (d := _stable_day(m["d"]))]
     anchor = anchors[-1] if anchors else None
-    return [
-        e
-        for s in sents
-        if not _ANCHOR.match(s) and (anchor or _HINT.search(s))
-        for e in _edges_of(s, page, anchor)
-    ]
+    out: list[tuple] = []
+    for s in sents:
+        if len(s) <= MAX_CLAUSE and not _ANCHOR.match(s) and (anchor or _HINT.search(s)):
+            out += _edges_of(s, page, anchor)
+            if len(out) >= MAX_EDGES:
+                return out[:MAX_EDGES]
+    return out
 
 
 def _cycle(edges: list[tuple]) -> list[tuple] | None:
     """One negative cycle of `edges` (Bellman-Ford from a virtual source), or None."""
     nodes = {x for e in edges for x in e[:2]}
+    if len(nodes) > MAX_NODES:
+        log.info("lint_dates: a group of %d dated events is too big to check", len(nodes))
+        return None
     dist = dict.fromkeys(nodes, 0)
     pred: dict[str, tuple] = {}
     last = None
