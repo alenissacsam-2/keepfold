@@ -399,3 +399,20 @@ def study_deck_import(
         return typer.echo("(preview only: add --yes to import)")
     typer.echo(f"added {len(prev.new)} cards to [[{deck_pack.apply(v, prev)}]]")
     return None
+
+
+@study_app.command("holdout", epilog=examples("keepfold study holdout"))
+@cli_command
+def study_holdout(vault: VaultOpt = None) -> None:
+    """Memory holdout readout: recall of held-out concepts against scheduled ones.
+
+    Needs `study: {holdout: true}` in config.yaml to hold concepts out; prints counts, and the
+    two rates once each arm has enough concepts."""
+    from keepfold import levels
+    from keepfold.events import EventLog
+    from keepfold.planner import holdout
+
+    refuse_if_excluded("print the holdout readout")
+    v = open_vault(vault)
+    res = holdout.readout(EventLog(v).iter_events(), levels.problem_concepts(v))
+    typer.echo(holdout.readout_line(res))

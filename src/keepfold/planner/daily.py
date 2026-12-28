@@ -36,6 +36,7 @@ from keepfold.planner.assessments import (
     readiness,
     recall_on_day,
 )
+from keepfold.planner.holdout import held, mark_started
 from keepfold.planner.plans import _subject, plans
 from keepfold.planner.practice import sweep
 from keepfold.planner.states import (
@@ -166,7 +167,9 @@ def today(
         return sweep(vault, catalog, states, now=now, events=events)
     day = date.fromisoformat(local_day(now))
     events = list(EventLog(vault).iter_events()) if events is None else list(events)
-    plan = _Plan(vault, catalog, states, day, hidden(vault, catalog))
+    mark_started(vault, events)
+    # held-out concepts (study.holdout) are skipped like private ones: no lane lists them
+    plan = _Plan(vault, catalog, states, day, hidden(vault, catalog) | held(states))
     out = _carried_lanes(plan)
     pcs = levels.problem_concepts(vault)
     tracks = plans(vault, catalog, plan.private, pcs)

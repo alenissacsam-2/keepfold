@@ -64,10 +64,11 @@ def _review_notes(vault, day: str) -> list[tuple[str, str]]:
     """One note counting the reviews due today (non-private concepts only), or none."""
     from keepfold import planner
     from keepfold.catalog import Catalog
+    from keepfold.planner import holdout
 
     cat = Catalog.load(vault)
     states, _ = planner.current_states(vault, day, cat)
-    hide = planner.hidden(vault, cat)
+    hide = planner.hidden(vault, cat) | holdout.held(states)
     n = sum(1 for c, st in states.items() if c not in hide and planner.is_due(st, day))
     if not n:
         return []
