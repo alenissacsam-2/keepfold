@@ -33,124 +33,132 @@ export type Io<C> = {
   undo?: (said: string, undo: () => void, closed: () => void, ms: number) => () => void;
 };
 
+/** What the queue holds between calls; the functions below read and change it, `answerQueue` makes one. */
+type Q<C> = {
+  answered: Set<string>;
+  leaving: Set<string>; // answered, the card is still fading: a second press on it does nothing
+  fading: Set<Promise<void>>; // the cards still fading: the list is not asked again before they are gone
+  jobs: Job<C>[];
+  finished: Job<C>[]; // answers done, not yet said
+  held: Map<Job<C>, () => void>; // answers waiting for Undo, each with the call that closes its toast
+  told: WeakSet<Job<C>>; // held answers: the Undo toast said them when they were pressed
+  draining: boolean;
+  lastError: number; // an error toast stays 6 s: no success toast may take its place
+  sayTimer: ReturnType<typeof setTimeout> | undefined;
+  carry: Record<string, unknown>; // what an answer sends besides "done" (the forget receipt) goes into the next view
+};
+
+function restore<C>(io: Io<C>, q: Q<C>, ids: string[]) {
+  ids.forEach((id) => { q.answered.delete(id); q.leaving.delete(id); });
+  io.restored(ids);
+}
+
+/** The toast for the answers that finished together: its own words for one, the group's words when they share one, else a count. */
+function sayFinished<C>(io: Io<C>, q: Q<C>) {
+  const done = q.finished.splice(0).filter((j) => j.said);
+  if (!done.length || Date.now() - q.lastError < 6000) return;
+  if (done.length === 1) return io.ok(done[0].said!);
+  const many = done.every((j) => j.many && j.many === done[0].many) ? done[0].many! : io.saved;
+  io.ok(many.replace('{n}', String(done.length))); // already in the page's language; a count only
+}
+
+async function runJob<C>(io: Io<C>, q: Q<C>, j: Job<C>): Promise<unknown> {
+  const r = await io.post(j.path, j.body);
+  if (!r) {
+    q.lastError = Date.now();
+    restore(io, q, j.ids);
+    return null;
+  }
+  if (r.receipt_lines) q.carry = { receipt: r.receipt, receipt_lines: r.receipt_lines };
+  j.after?.();
+  if (!q.told.has(j)) q.finished.push(j);
+  clearTimeout(q.sayTimer); // answers that end within 0.4 s of each other share a toast
+  q.sayTimer = setTimeout(() => sayFinished(io, q), q.jobs.length ? 400 : 0);
+  return r;
+}
+
+/** After the last answer: the list asked again and drawn in place (no skeleton, nothing dims), then the answered cards are let go. */
+async function refresh<C>(io: Io<C>, q: Q<C>, cx: C, last: unknown) {
+  const waiting = new Set([...q.held.keys()].flatMap((j) => j.ids)); // a held answer's card stays gone
+  const mine = [...q.answered].filter((id) => !waiting.has(id));
+  let view = last && Array.isArray((last as { today?: unknown }).today) ? last : null; // a POST that sent the view whole
+  if (!view) view = await io.view().catch(() => null);
+  if (!view) return; // the cards stay answered; the next refresh draws them
+  const send = { ...(view as object), ...q.carry };
+  q.carry = {};
+  io.show(cx, send, () => mine.forEach((id) => q.answered.delete(id)));
+}
+
+async function drain<C>(io: Io<C>, q: Q<C>) {
+  if (q.draining) return;
+  q.draining = true;
+  try {
+    while (q.jobs.length) {
+      let cx: C | null = null, last: unknown = null;
+      while (q.jobs.length) {
+        const j = q.jobs.shift()!;
+        cx = j.cx;
+        last = await runJob(io, q, j);
+      }
+      io.saving?.(false); // every POST of this run has answered
+      await Promise.all([...q.fading]); // a card that is still leaving is let go after it, never before
+      if (cx) await refresh(io, q, cx, last);
+    }
+  } finally {
+    q.draining = false;
+    io.saving?.(false);
+  }
+}
+
+/** The held answers (or only `one`) go to the queue now. */
+function sendHeld<C>(io: Io<C>, q: Q<C>, one?: Job<C>) {
+  for (const [j, close] of [...q.held]) {
+    if (one && j !== one) continue;
+    q.held.delete(j); // before the close: the toast's `closed` finds nothing left to send
+    close();
+    io.saving?.(true);
+    q.jobs.push(j);
+  }
+  void drain(io, q);
+}
+
+/** Undo: the card comes back where it was, nothing was sent. Too late (the answer already went out) does nothing. */
+function undo<C>(io: Io<C>, q: Q<C>, job: Job<C>) {
+  if (!q.held.delete(job)) return;
+  restore(io, q, job.ids);
+}
+
+/** Put an answer in the queue (its POST starts when the ones before it are done). `ids`: the cards it answers; `many`: the words for two or
+ *  more of its kind ({n}). `now`: the cards go at once (an answer from a button that is not on the card, which has no fade of its own). */
+function enqueue<C>(io: Io<C>, q: Q<C>, job: Job<C>, now = false) {
+  const ms = job.hold && io.undo ? (io.holdMs?.() ?? 0) : 0;
+  job.ids.forEach((id) => (now ? q.answered : q.leaving).add(id));
+  if (ms > 0) {
+    sendHeld(io, q);
+    q.held.set(job, io.undo!(job.said ?? '', () => undo(io, q, job), () => sendHeld(io, q, job), ms));
+    q.told.add(job);
+  } else {
+    io.saving?.(true);
+    q.jobs.push(job);
+    void drain(io, q);
+  }
+  if (now) io.drawn();
+}
+
 export function answerQueue<C>(io: Io<C>) {
-  const answered = new Set<string>();
-  const leaving = new Set<string>(); // answered, the card is still fading: a second press on it does nothing
-  const fading = new Set<Promise<void>>(); // the cards still fading: the list is not asked again before they are gone
-  const jobs: Job<C>[] = [];
-  const finished: Job<C>[] = []; // answers done, not yet said
-  const held = new Map<Job<C>, () => void>(); // answers waiting for Undo, each with the call that closes its toast
-  const told = new WeakSet<Job<C>>(); // held answers: the Undo toast said them when they were pressed
-  let draining = false;
-  let lastError = 0; // an error toast stays 6 s: no success toast may take its place
-  let sayTimer: ReturnType<typeof setTimeout> | undefined;
-  let carry: Record<string, unknown> = {}; // what an answer sends besides "done" (the forget receipt) goes into the next view
-
-  /** The cards the owner has not answered yet. */
-  const open = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x) => !answered.has(x.id));
-
-  const restore = (ids: string[]) => {
-    ids.forEach((id) => { answered.delete(id); leaving.delete(id); });
-    io.restored(ids);
+  const q: Q<C> = {
+    answered: new Set(), leaving: new Set(), fading: new Set(), jobs: [], finished: [], held: new Map(), told: new WeakSet(),
+    draining: false, lastError: 0, sayTimer: undefined, carry: {},
   };
 
-  /** The toast for the answers that finished together: its own words for one, the group's words when they share one, else a count. */
-  function sayFinished() {
-    const done = finished.splice(0).filter((j) => j.said);
-    if (!done.length || Date.now() - lastError < 6000) return;
-    if (done.length === 1) return io.ok(done[0].said!);
-    const many = done.every((j) => j.many && j.many === done[0].many) ? done[0].many! : io.saved;
-    io.ok(many.replace('{n}', String(done.length))); // already in the page's language; a count only
-  }
-
-  async function runJob(j: Job<C>): Promise<unknown> {
-    const r = await io.post(j.path, j.body);
-    if (!r) {
-      lastError = Date.now();
-      restore(j.ids);
-      return null;
-    }
-    if (r.receipt_lines) carry = { receipt: r.receipt, receipt_lines: r.receipt_lines };
-    j.after?.();
-    if (!told.has(j)) finished.push(j);
-    clearTimeout(sayTimer); // answers that end within 0.4 s of each other share a toast
-    sayTimer = setTimeout(sayFinished, jobs.length ? 400 : 0);
-    return r;
-  }
-
-  /** After the last answer: the list asked again and drawn in place (no skeleton, nothing dims), then the answered cards are let go. */
-  async function refresh(cx: C, last: unknown) {
-    const waiting = new Set([...held.keys()].flatMap((j) => j.ids)); // a held answer's card stays gone
-    const mine = [...answered].filter((id) => !waiting.has(id));
-    let view = last && Array.isArray((last as { today?: unknown }).today) ? last : null; // a POST that sent the view whole
-    if (!view) view = await io.view().catch(() => null);
-    if (!view) return; // the cards stay answered; the next refresh draws them
-    const send = { ...(view as object), ...carry };
-    carry = {};
-    io.show(cx, send, () => mine.forEach((id) => answered.delete(id)));
-  }
-
-  async function drain() {
-    if (draining) return;
-    draining = true;
-    try {
-      while (jobs.length) {
-        let cx: C | null = null, last: unknown = null;
-        while (jobs.length) {
-          const j = jobs.shift()!;
-          cx = j.cx;
-          last = await runJob(j);
-        }
-        io.saving?.(false); // every POST of this run has answered
-        await Promise.all([...fading]); // a card that is still leaving is let go after it, never before
-        if (cx) await refresh(cx, last);
-      }
-    } finally {
-      draining = false;
-      io.saving?.(false);
-    }
-  }
-
-  /** Put an answer in the queue (its POST starts when the ones before it are done). `ids`: the cards it answers; `many`: the words for two or
-   *  more of its kind ({n}). `now`: the cards go at once (an answer from a button that is not on the card, which has no fade of its own). */
-  function enqueue(job: Job<C>, now = false) {
-    const ms = job.hold && io.undo ? (io.holdMs?.() ?? 0) : 0;
-    job.ids.forEach((id) => (now ? answered : leaving).add(id));
-    if (ms > 0) {
-      sendHeld();
-      held.set(job, io.undo!(job.said ?? '', () => undo(job), () => sendHeld(job), ms));
-      told.add(job);
-    } else {
-      io.saving?.(true);
-      jobs.push(job);
-      void drain();
-    }
-    if (now) io.drawn();
-  }
-
-  /** The held answers (or only `one`) go to the queue now. */
-  function sendHeld(one?: Job<C>) {
-    for (const [j, close] of [...held]) {
-      if (one && j !== one) continue;
-      held.delete(j); // before the close: the toast's `closed` finds nothing left to send
-      close();
-      io.saving?.(true);
-      jobs.push(j);
-    }
-    void drain();
-  }
+  /** The cards the owner has not answered yet. */
+  const open = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x) => !q.answered.has(x.id));
 
   // a window that is closed or hidden must not lose a held answer (a Node test has no page to listen to)
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => { if (document.hidden) sendHeld(); });
-    addEventListener('pagehide', () => sendHeld());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sendHeld(io, q); });
+    addEventListener('pagehide', () => sendHeld(io, q));
   }
 
-  /** Undo: the card comes back where it was, nothing was sent. Too late (the answer already went out) does nothing. */
-  function undo(job: Job<C>) {
-    if (!held.delete(job)) return;
-    restore(job.ids);
-  }
-
-  return { answered, leaving, fading, open, enqueue };
+  return { answered: q.answered, leaving: q.leaving, fading: q.fading, open, enqueue: (job: Job<C>, now = false) => enqueue(io, q, job, now) };
 }

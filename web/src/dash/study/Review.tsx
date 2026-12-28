@@ -46,6 +46,30 @@ function CardFace({ card, shown, failed, reveal, rate }: { card: Card; shown: bo
   );
 }
 
+/** Focus follows the one action that is next: Show answer, then Good, then (at the end) Done. */
+function useNextFocus(at: number, shown: boolean) {
+  useEffect(() => {
+    const go = () => { const el = document.querySelector<HTMLElement>('.st4-rv [data-st4-next]'); if (el && document.activeElement !== el) el.focus(); };
+    go();
+    const id = setTimeout(go, 40); // the dialog gives focus to its popup when the button that had it goes; take it back
+    // ...and when it does that later than 40 ms (a busy page): whenever the popup itself holds focus, the next action takes it
+    const back = (e: FocusEvent) => { if ((e.target as HTMLElement).classList?.contains('st4-rv')) go(); };
+    document.addEventListener('focusin', back);
+    return () => { clearTimeout(id); document.removeEventListener('focusin', back); };
+  }, [at, shown]);
+}
+
+/** The end of a run: how many were rated, when the next one is due, and Done. */
+function endCard(rated: number, next: ReturnType<typeof nextReview> | null | undefined, close: () => void) {
+  return (
+    <div className="st4-rv-card st4-rv-end">
+      <p className="st4-rv-q">{tn(rated, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
+      {next && <p className="t-soft">{tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when })}</p>}
+      <Btn variant="primary" data-st4-next="" onClick={close}>{t('Done')}</Btn>
+    </div>
+  );
+}
+
 /** One run through the cards. Mounted fresh on each open, so it starts at the first card with nothing shown. */
 function Session({ cards, close }: { cards: Card[]; close: () => void }) {
   const [at, setAt] = useState(0), [shown, setShown] = useState(false), [rated, setRated] = useState(0), [failed, setFailed] = useState(false);
@@ -56,16 +80,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
     keyHold.set({ held: true }); // the digits rate a card here; they do not switch sections
     return () => keyHold.set({ held: false });
   }, []);
-  // focus follows the one action that is next: Show answer, then Good, then (at the end) Done
-  useEffect(() => {
-    const go = () => { const el = document.querySelector<HTMLElement>('.st4-rv [data-st4-next]'); if (el && document.activeElement !== el) el.focus(); };
-    go();
-    const id = setTimeout(go, 40); // the dialog gives focus to its popup when the button that had it goes; take it back
-    // ...and when it does that later than 40 ms (a busy page): whenever the popup itself holds focus, the next action takes it
-    const back = (e: FocusEvent) => { if ((e.target as HTMLElement).classList?.contains('st4-rv')) go(); };
-    document.addEventListener('focusin', back);
-    return () => { clearTimeout(id); document.removeEventListener('focusin', back); };
-  }, [at, shown]);
+  useNextFocus(at, shown);
 
   const rate = async (rating: number) => {
     if (!card || !shown || busy.current) return;
@@ -125,11 +140,7 @@ function Session({ cards, close }: { cards: Card[]; close: () => void }) {
           <CardFace key={card.id} card={card} shown={shown} failed={failed} reveal={() => setShown(true)} rate={(n) => void rate(n)} />
         )
         : (
-          <div className="st4-rv-card st4-rv-end">
-            <p className="st4-rv-q">{tn(rated, 'You reviewed {n} card.', 'You reviewed {n} cards.')}</p>
-            {next && <p className="t-soft">{tr('Next: {title} on {day}.', { title: <span data-user-content>{next.title}</span>, day: next.when })}</p>}
-            <Btn variant="primary" data-st4-next="" onClick={close}>{t('Done')}</Btn>
-          </div>
+          endCard(rated, next, close)
         )}
     </div>
   );

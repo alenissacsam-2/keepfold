@@ -40,6 +40,36 @@ function build(q: string, list: PaletteAction[]): Group[] {
   return out;
 }
 
+/* Arrow, Home, End and Enter on the search input; the input keeps focus, only the active row moves. */
+function navigate(e: React.KeyboardEvent, at: number, count: number, setSel: (i: number) => void, enter: () => void) {
+  if (e.nativeEvent.isComposing) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(at + 1, count - 1)); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(at - 1, 0)); }
+  else if (e.key === 'Home') { e.preventDefault(); setSel(0); }
+  else if (e.key === 'End') { e.preventDefault(); setSel(count - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); enter(); }
+}
+
+/* The grouped option rows; the pill sits on the active one. */
+function renderGroups(groups: Group[], at: number, q: string, setSel: (i: number) => void, run: (r: Row) => void) {
+  let n = -1;
+  return groups.map((g) => (
+    <div key={g.heading} className="apal-group" role="group" aria-label={headText(g.heading)}>
+      <p className="apal-head" aria-hidden="true">{headText(g.heading)}</p>
+      {g.rows.map((r) => {
+        const i = ++n;
+        return (
+          <div key={r.value} id={'apal-opt-' + i} role="option" aria-selected={i === at} className="apal-row" data-selected={i === at}
+            onMouseMove={() => i !== at && setSel(i)} onClick={() => run(r)}>
+            {i === at && <m.span layoutId={'apal-sel-' + q} className="apal-pill" aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />}
+            <span className="apal-t">{r.title}</span>
+          </div>
+        );
+      })}
+    </div>
+  ));
+}
+
 export default function AppPalette() {
   const { open, from } = useStore(paletteUi);
   useStore(registryVersion);
@@ -76,7 +106,6 @@ export default function AppPalette() {
     closePalette();
     r.run();
   };
-  let n = -1;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && closePalette()} onOpenChangeComplete={(o) => { if (!o) { setQ(''); setSel(0); } }}>
       <Dialog.Portal>
@@ -88,31 +117,10 @@ export default function AppPalette() {
             ref={input} look="line" className="apal-input" role="combobox" aria-expanded="true" aria-controls="apal-list" aria-autocomplete="list"
             aria-activedescendant={flat.length ? 'apal-opt-' + at : undefined} placeholder={t('Search or run an action')} aria-label={t('Search or run an action')}
             value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(at + 1, flat.length - 1)); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(at - 1, 0)); }
-              else if (e.key === 'Home') { e.preventDefault(); setSel(0); }
-              else if (e.key === 'End') { e.preventDefault(); setSel(flat.length - 1); }
-              else if (e.key === 'Enter') { e.preventDefault(); run(flat[at]); }
-            }}
+            onKeyDown={(e) => navigate(e, at, flat.length, setSel, () => run(flat[at]))}
           />
           <m.div layoutScroll id="apal-list" className="apal-list" role="listbox" aria-label={t('Actions')}>
-            {groups.map((g) => (
-              <div key={g.heading} className="apal-group" role="group" aria-label={headText(g.heading)}>
-                <p className="apal-head" aria-hidden="true">{headText(g.heading)}</p>
-                {g.rows.map((r) => {
-                  const i = ++n;
-                  return (
-                    <div key={r.value} id={'apal-opt-' + i} role="option" aria-selected={i === at} className="apal-row" data-selected={i === at}
-                      onMouseMove={() => i !== at && setSel(i)} onClick={() => run(r)}>
-                      {i === at && <m.span layoutId={'apal-sel-' + q} className="apal-pill" aria-hidden="true" transition={canMove() ? SPRING.lens : { duration: 0 }} />}
-                      <span className="apal-t">{r.title}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+            {renderGroups(groups, at, q, setSel, run)}
           </m.div>
           {q.trim() && !flat.length && <p className="apal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
           <p className="apal-foot">{t('Enter runs, arrows move, Esc closes.')}</p>

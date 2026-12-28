@@ -2,7 +2,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Command } from 'cmdk';
 import { FileText, type LucideIcon } from 'lucide-react';
 import * as m from 'motion/react-m';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
 import { toast } from '../feedback';
 import { t } from '../i18n';
@@ -128,6 +128,14 @@ function ResultList({ groups, go, sel, q }: { groups: ReturnType<typeof build>; 
   );
 }
 
+/** Enter on the search box, while the debounce still holds an older query: run the newest text now instead. */
+function enterKey(e: KeyboardEvent, pending: boolean, run: () => void) {
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing || !pending) return;
+  e.preventDefault();
+  e.stopPropagation();
+  run();
+}
+
 export default function Palette({ sections }: { sections: Section[] }) {
   const { open, q: saved, from } = useStore(palette);
   const home = useStore(dash).home;
@@ -143,18 +151,20 @@ export default function Palette({ sections }: { sections: Section[] }) {
   const box = useRef<HTMLDivElement | null>(null);
   const mounted = useCallback((el: HTMLDivElement | null) => { box.current = el; if (el) morphOpen(el, asker.current); }, []);
   useLayoutEffect(() => { if (!open && box.current) morphClose(box.current, asker.current); }, [open]);
-
   const groups = useMemo(() => (home ? build(home, q.trim(), sections, theme) : []), [home, q, sections, theme.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = groups.flatMap((g) => g.rows);
-  const at = Math.max(0, Math.min(sel, rows.length - 1)); // a live update can shorten the list: the index is clamped
-  const trimmed = q.trim();
-
+  const at = Math.max(0, Math.min(sel, rows.length - 1)), trimmed = q.trim(); // a live update can shorten the list: the index is clamped
   useEffect(() => {
     setRecall(open && !!trimmed); // the eyes scan while a search shows results
     return () => setRecall(false);
   }, [open, trimmed]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const flush = (v: string) => { // the results follow this text now
+    clearTimeout(timer.current);
+    setQ(v);
+    setSel(0);
+  };
   const go = (r: Row | undefined) => {
     if (!r) return;
     palette.set({ q: text });
@@ -162,24 +172,15 @@ export default function Palette({ sections }: { sections: Section[] }) {
     closePalette();
     r.run();
   };
-
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && (palette.set({ q: text }), closePalette())}>
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim pal-scrim" />
         <Dialog.Popup
           ref={mounted} className="palette" aria-modal="true"
-          initialFocus={() => {
-            input.current?.select();
-            return input.current;
-          }}
+          initialFocus={() => { input.current?.select(); return input.current; }}
           finalFocus={() => { const skip = toReader.current; toReader.current = false; return skip ? false : from?.isConnected ? from : true; }}
-          onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault(); // a modal search: Tab stays on the search box, the arrows move
-              input.current?.focus();
-            }
-          }}
+          onKeyDown={(e) => { if (e.key === 'Tab') { e.preventDefault(); input.current?.focus(); } }} // a modal search: Tab stays on the search box, the arrows move
         >
           <Dialog.Title className="visually-hidden">{t('Search')}</Dialog.Title>
           <Command
@@ -198,23 +199,13 @@ export default function Palette({ sections }: { sections: Section[] }) {
               onValueChange={(v) => {
                 setText(v);
                 clearTimeout(timer.current);
-                timer.current = window.setTimeout(() => {
-                  setQ(v);
-                  setSel(0);
-                }, 120);
+                timer.current = window.setTimeout(() => flush(v), 120);
               }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing || !home) return;
+              onKeyDown={(e) => enterKey(e, !!home && text !== q, () => {
                 // Enter flushes the debounce and runs the selected row of what the text now finds
-                if (text !== q) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  clearTimeout(timer.current);
-                  setQ(text);
-                  setSel(0);
-                  go(build(home, text.trim(), sections, theme).flatMap((g) => g.rows)[0]);
-                }
-              }}
+                flush(text);
+                go(build(home!, text.trim(), sections, theme).flatMap((g) => g.rows)[0]);
+              })}
             />
             <ResultList groups={groups} go={go} sel={rows[at]?.value ?? ''} q={q} />
             {trimmed && !rows.length && <p className="pal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
