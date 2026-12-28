@@ -39,7 +39,7 @@ class Egress(NamedTuple):
 REGISTRY: tuple[Egress, ...] = (
     Egress(
         "update.py",
-        "github.com",
+        "api.github.com, github.com and its download hosts",
         "a request for the newest Keepfold version (nothing about you, not even your version) "
         "and, when there is a newer one, the installer and its checksum",
         "a minute after the app starts and every 6 hours while it runs, unless Status → "
@@ -49,7 +49,7 @@ REGISTRY: tuple[Egress, ...] = (
     ),
     Egress(
         "app/wizard.py",
-        "ollama.com, git-scm.com and LM Studio's catalogue",
+        "ollama.com, registry.ollama.ai, git-scm.com and LM Studio's catalogue",
         "the name of a local model to look up its size, and the downloads of Ollama, Git "
         "or a local model (through winget, Homebrew, ollama pull or lms get)",
         "only when you click Install, Download or Get in Setup or Local model",
@@ -81,7 +81,8 @@ REGISTRY: tuple[Egress, ...] = (
         "semantic/model_load.py",
         "huggingface.co",
         "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
-        "once, into ~/.keepfold/models)",
+        "once, into ~/.keepfold/models) and, only if you force it with `keepfold model "
+        "download nli --force`, the disagreement checker",
         "only when you run `keepfold model download` or click Use this model in Setup; "
         "searches never download",
         switch="click",

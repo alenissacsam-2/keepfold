@@ -1,6 +1,7 @@
 """Every way the business package reaches out, in one place. The team server makes
-two kinds of outbound call: to the firm's own OIDC provider, at a web sign-in, and, with zero
-egress off, to an AI app's client metadata document when it signs in by browser. Every such
+outbound calls listed in REGISTRY below: the firm's OIDC provider, an AI app's client metadata
+document (zero egress off), SIEM and webhook endpoints, connector upstreams, a backup key service
+(keys only, never page text) and a memory tool's API. Every such
 request goes through `fetch` here; `tests/test_egress_kb.py` fails when another module of this
 package reaches the network.
 
