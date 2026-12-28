@@ -508,3 +508,25 @@ will be noisier, so the field gain is likely lower.
 
 Built: `also` (list of up to 3 phrasings, 300 characters each) on `keepfold_recall`, in
 `tools/read/recall.py`; docs/tools.md row, contract snapshot (a new optional property).
+
+## L27: prompts shown while importing 2,000 pages (X7.21)
+
+Bar (fallback, the source has no numeric bar; see docs/benchmarks/prereg/L27.md): at most 3
+prompts for a 2,000-page folder import, and no per-page prompt.
+
+Route: `keepfold import <folder of .md notes>` (Obsidian-style), 2,000 synthetic pages, with
+stdin and stdout treated as a terminal (worst case). Run once, `tests/test_import_prompts.py`,
+temporary home and vault only.
+
+| Kind of prompt | Count | Where |
+| --- | --- | --- |
+| Tier question (`typer.prompt`, once per source, then remembered) | 1 | src/keepfold/cli/imports.py `_ask_tier` (line ~831), asked from `_pick_source_and_tier` via `sources.pick_tier` |
+| Topic or synced-forget confirmation (`typer.confirm`) | 0 | not reached for a notes folder |
+| Per-page prompt | 0 | none |
+| App dialog | 0 | not on the CLI import path |
+
+Total: 1 prompt against a bar of 3. Pass. Review cards are not prompts; the notes import
+writes pages and loops only (2,000 new notes reported, no card-by-card confirmation).
+
+Test: `tests/test_import_prompts.py`. The 200-page test is in the quick loop; the 2,000-page
+test is `slow`. Result: 2,000 pages, prompts=1 bar=3, pass.
