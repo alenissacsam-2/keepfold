@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-from keepfold import egress, flags
+from keepfold import egress
 
 _REFUSED = "localllm: only a loopback runner is allowed"
 _CLOUD = "localllm: a cloud model is refused; browsing never leaves this machine"
@@ -301,21 +301,14 @@ class Runner:
         timeout: float = STREAM_TIMEOUT,
         cancel=None,
         on_thinking=None,
-        cite_n: int | None = None,
     ):
         """Yield the answer's text pieces as the runner streams them ({role, content}
         `messages`, the last one the user's). Loopback only, like every call here. The thinking
         of a reasoning model is never yielded: `on_thinking()` is called while it arrives.
         `timeout` is per read (a CPU's first token can take minutes); a set `cancel`
         (threading.Event) stops at the next line and closes the response. Raises OSError (no
-        answer, timeout, HTTP error) or ValueError (a refused url). With `cite_n` (the number of
-        passages given), flags.llm_grammar on and an openai-kind runner, the answer comes from
-        `_grammar_answer` instead, whole."""
+        answer, timeout, HTTP error) or ValueError (a refused url)."""
         msgs = [{"role": m["role"], "content": m["content"]} for m in messages]
-        if cite_n and self.kind == "openai" and flags.llm_grammar():
-            if text := self._grammar_answer(msgs, temperature, max_tokens, timeout, cite_n):
-                yield text
-            return
         url, body = self._request_body(
             msgs, stream=True, temperature=temperature, max_tokens=max_tokens, json_mode=False
         )
@@ -342,47 +335,6 @@ class Runner:
             raise OSError(f"the runner's answer broke off ({type(e).__name__})") from e
         if out := strip.flush():
             yield out
-
-    def _grammar_answer(
-        self, msgs: list[dict], temperature: float, max_tokens: int, timeout: float, n: int
-    ) -> str:
-        """The answer under a json_schema {answer, cites: numbers 1..n}, as "answer [a, b]"; ""
-        when the reply is not that JSON. The empty-think prefill is dropped (the runner refuses
-        it under a grammar) and `reasoning_effort: none` skips the thinking instead."""
-        url, body = self._request_body(
-            msgs, stream=False, temperature=temperature, max_tokens=max_tokens, json_mode=False
-        )
-        if body["messages"][-1]["role"] == "assistant":
-            body["messages"] = body["messages"][:-1]
-        body["reasoning_effort"] = "none"
-        body["response_format"] = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "answer",
-                "strict": True,
-                "schema": {
-                    "type": "object",
-                    "properties": {
-                        "answer": {"type": "string"},
-                        "cites": {
-                            "type": "array",
-                            "items": {"type": "integer", "enum": list(range(1, n + 1))},
-                            "minItems": 1,
-                        },
-                    },
-                    "required": ["answer", "cites"],
-                    "additionalProperties": False,
-                },
-            },
-        }
-        try:
-            out = self._post(url, body, timeout)
-            got = json.loads(_clean(out["choices"][0]["message"]["content"]))
-            return f"{got['answer'].strip()} [{', '.join(str(int(c)) for c in got['cites'])}]"
-        except (http.client.HTTPException, KeyError, IndexError, TypeError, ValueError) as e:
-            if str(e) == _REFUSED:
-                raise
-            return ""
 
     def ping(self, timeout: float = _TIMEOUT) -> float | None:
         """Seconds a one-token reply takes, or None when the runner did not answer."""
