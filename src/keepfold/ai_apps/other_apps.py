@@ -12,6 +12,7 @@ from .json_targets import JsonTarget
 
 __all__ = (
     "CLINE_ID",
+    "ROO_ID",
     "_vscode_user",
     "_zed_dir",
     "ZED_NOTE",
@@ -28,16 +29,16 @@ __all__ = (
 
 
 CLINE_ID = "saoudrizwan.claude-dev"  # Cline's VS Code extension id (publisher.name)
+ROO_ID = "rooveterinaryinc.roo-cline"  # Roo Code's VS Code extension id
 
 
-def _vscode_user() -> Path:
+def _vscode_user(app: str = "Code") -> Path:
+    """The user-data folder of VS Code, or of a fork with the same layout (Trae: app="Trae")."""
     if sys.platform == "win32":
-        return Path(
-            os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", "Code", "User"
-        )
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", app, "User")
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Code" / "User"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "Code", "User")
+        return Path.home() / "Library" / "Application Support" / app / "User"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", app, "User")
 
 
 def _zed_dir() -> Path:

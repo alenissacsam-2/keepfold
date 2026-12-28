@@ -131,6 +131,7 @@ if TYPE_CHECKING:
     from .other_apps import (  # noqa: F401
         CLINE_ID,
         PRIVATE,
+        ROO_ID,
         ZED_NOTE,
         Antigravity,
         CommentedJson,

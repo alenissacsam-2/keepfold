@@ -41,6 +41,11 @@ DEFAULT = {
         {"match": "antigravity", "scopes": CODING},
         {"match": "cline", "scopes": CODING},
         {"match": "opencode", "scopes": CODING},
+        # UNCONFIRMED client names (from memory of their sources, none checked offline): Roo Code
+        # "Roo Code", Cherry Studio "Cherry Studio", Trae
+        {"match": "roocode", "scopes": CODING},
+        {"match": "cherrystudio", "scopes": CODING},
+        {"match": "trae", "scopes": CODING},
         # OpenClaw's MCP client names itself openclaw-bundle-mcp (openclaw/openclaw
         # src/agents/agent-bundle-mcp-runtime.ts)
         {"match": "openclaw", "scopes": CODING},
