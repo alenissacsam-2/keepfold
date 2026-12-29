@@ -36,6 +36,7 @@ from keepfold.cli import (
     pocket,
     privacy,
     recovery,  # noqa: F401
+    remote,
     routines,
     rules,
     scaffold,
@@ -156,6 +157,7 @@ for _name, _sub in (
     ("toolkit", toolkit.toolkit_app),
     ("trust", trust.trust_app),
     ("verify", verify.verify_app),
+    ("remote", remote.remote_app),
 ):
     app.add_typer(_sub, name=_name)
 
