@@ -2,6 +2,8 @@
 concept on the topic, what the user has not shown yet (asked and never answered, a prerequisite
 never passed, no summary written) so the AI app asks instead of guessing."""
 
+import threading
+import time
 from datetime import UTC, datetime
 from types import SimpleNamespace as NS
 
@@ -90,6 +92,26 @@ def test_context_without_a_topic_or_without_gaps_adds_no_block(root, monkeypatch
     k = core(root, monkeypatch)
     k.catalog.entries["two-pointers"].requires.clear()  # nothing needed first
     assert "## Gaps" not in k.keepfold_context(topic="two pointers")["context"]
+
+
+def test_a_core_and_its_index_build_share_one_catalog(root, monkeypatch):
+    """`catalog` is parsed once even when the caller and the index thread ask at the same time
+    (cached_property takes no lock: the last write won, and an edit to `k.catalog` was lost)."""
+    from keepfold import catalog as catalog_mod
+
+    real, asked = catalog_mod.Catalog.load.__func__, threading.Event()
+
+    def slow(cls, vault):
+        asked.set()  # the index thread is inside its parse ...
+        time.sleep(0.3)  # ... while this thread asks too
+        return real(cls, vault)
+
+    monkeypatch.setattr(catalog_mod.Catalog, "load", classmethod(slow))
+    monkeypatch.setattr(semantic, "_embedder", None)
+    k = Keepfold(Vault(root))
+    assert asked.wait(20)
+    mine = k.catalog
+    assert k.index.catalog is mine is k.catalog
 
 
 def test_a_related_line_in_context_carries_its_date(root, monkeypatch):
