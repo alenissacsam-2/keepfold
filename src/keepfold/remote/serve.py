@@ -25,6 +25,7 @@ import re
 import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import BinaryIO
 
 from keepfold import remote_guard
@@ -94,7 +95,7 @@ def _payload(stdin: BinaryIO) -> dict:
     return payload
 
 
-def _allowed(probe) -> tuple[bool, str | None]:
+def _allowed(probe) -> tuple[bool, Path | None]:
     """(may serve a read or an event here, the vault's folder or None): remote_guard over SSH only
     from an encrypted disk, or with the override, which warns on stderr. The vault is the hooks'
     (taint._vault_root: config.yaml's, or KEEPFOLD_VAULT when none is set)."""
@@ -107,12 +108,16 @@ def _allowed(probe) -> tuple[bool, str | None]:
     return ok, root
 
 
-def _string(payload: dict, key: str, *, optional: bool = False) -> str | None:
-    """`payload[key]`, which must be a string (None allowed when `optional`)."""
-    value = payload.get(key)
-    if isinstance(value, str) or (optional and value is None):
+def _string(payload: dict, key: str) -> str:
+    """`payload[key]`, which must be a string."""
+    if isinstance(value := payload.get(key), str):
         return value
     raise Refusal(f"keepfold remote-hook: {key} must be a string")
+
+
+def _opt_string(payload: dict, key: str) -> str | None:
+    """`payload[key]`, which must be a string or absent/null."""
+    return None if payload.get(key) is None else _string(payload, key)
 
 
 def _prime(payload: dict, opts: dict[str, str], probe) -> int:
@@ -144,7 +149,7 @@ def _taint(payload: dict, opts: dict[str, str], probe) -> int:
     from keepfold import taint
 
     tool = _string(payload, "tool_name")
-    sid = _string(payload, "session_id", optional=True)
+    sid = _opt_string(payload, "session_id")
     label = opts.get("--remote-label")
     key = None if label is None else split(label)[0]
     return 0 if taint.run_remote(sid, tool[:TOOL_MAX], key) else 1

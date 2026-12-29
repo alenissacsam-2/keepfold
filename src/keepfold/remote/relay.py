@@ -110,7 +110,10 @@ class _Link:
 
     def message(self) -> str:
         """The text for requests in flight, from how the last ssh ended."""
-        stream = self.stream
+        if (stream := self.stream) is None:  # no ssh was started: nothing ended
+            self.cls = transport.classify(transport.NOT_STARTED, [])
+            self.text = f"Keepfold server unreachable: ssh did not start.{HINT}"[:MESSAGE_MAX]
+            return self.text
         try:
             code = stream.p.wait(EXIT_WAIT_S)
         except subprocess.TimeoutExpired:  # stdout closed but ssh lives on: it is killed next
@@ -118,7 +121,7 @@ class _Link:
         end = time.monotonic() + DRAIN_WAIT_S
         while not stream.p.stderr.closed and time.monotonic() < end:
             time.sleep(0.01)  # the drain thread has the last stderr lines when it closes the pipe
-        tail = list(stream.stderr_tail)
+        tail = list(getattr(stream, "stderr_tail", ()))  # an SshStream, typed as its _Child base
         self.cls = transport.classify(code, tail)
         why = (
             "the server ended the connection."

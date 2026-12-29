@@ -134,7 +134,7 @@ def make(cfg: Remote, dirs: tuple) -> str | None:
     key = _key(cfg.label_salt, folder)
     if cfg.label_mode == "hash":
         return key
-    base = _base(dirs)
+    base = _base(dirs) or str(folder)  # anchor found a folder, so one of dirs is a string
     found = projectid.names(base) or [Path(base).name]
     names = [n for n in dict.fromkeys(slug(n) for n in found) if n][:MAX_NAMES]
     return f"{key}:{','.join(names)}" if names else key

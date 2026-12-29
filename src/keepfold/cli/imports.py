@@ -343,11 +343,11 @@ def _say_chat_caps(vault) -> None:
     )
 
 
-def _run_estimated(run, dry_run: bool, capped: bool = True) -> dict:
-    """`run(dry)`, preceded by a dry pass that prints the estimate when this is a real run."""
+def _run_estimated(do_import, dry_run: bool, capped: bool = True) -> dict:
+    """`do_import(dry)`, preceded by a dry pass that prints the estimate when this is a real run."""
     if capped and not dry_run:
-        _say_estimate(run(True))
-    return run(dry_run)
+        _say_estimate(do_import(True))
+    return do_import(dry_run)
 
 
 def _say_estimate(r: dict) -> None:
